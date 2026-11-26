@@ -339,3 +339,27 @@ def test_the_command_refuses_more_than_five_thousand_valid_results_before_writin
     canonical = _command("sarif", "--report", str(report_path), "--review", str(review_path))
     assert canonical.returncode == 0, canonical.stderr
     assert len(json.loads(canonical.stdout)["runs"][0]["results"]) == len(report.candidates)
+
+
+def test_related_locations_count_with_the_result_s_own_locations(
+    profiled_document: dict[str, Any],
+) -> None:
+    """One location and 999 related locations make 1,000 and pass; one more related is refused.
+
+    Parameters
+    ----------
+    profiled_document : dict[str, Any]
+        A real GitHub profile document.
+    """
+    document = copy.deepcopy(profiled_document)
+    result = document["runs"][0]["results"][0]
+    location = result["locations"][0]
+    assert len(result["locations"]) == 1
+    result["relatedLocations"] = [{"id": index, **location} for index in range(1, 1_000)]
+    require_github_limits(document, "{}")
+    result["relatedLocations"].append({"id": 1_000, **location})
+    with pytest.raises(ValueError) as failure:
+        require_github_limits(document, "{}")
+    assert str(failure.value) == (
+        "GitHub code-scanning profile refuses 1001 locations per result; the limit is 1000"
+    )

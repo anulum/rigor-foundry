@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -30,6 +31,7 @@ from rigor_foundry.lockfile_integrity import (
     RULE_GUIDANCE,
     assess_lockfiles,
     berry_registry_declaration,
+    lockfile_findings,
     npm_registry_declaration,
     pnpm_configuration,
     scan_lockfile_integrity,
@@ -571,6 +573,62 @@ def test_the_go_mod_line_of_an_absent_requirement_reaches_text_json_and_sarif(
     ]
     assert result["properties"]["rigorFoundry/evidence"] == candidate.evidence
     assert result["locations"][0]["physicalLocation"]["region"]["startLine"] == 1
+    # The requiring go.mod line is the candidate's related anchor: in the report, SARIF and text.
+    [related] = report.related_anchors
+    assert (related.candidate_id, related.role) == (candidate.candidate_id, "requirement")
+    assert (related.anchor.path, related.anchor.line_start) == ("go.mod", 6)
+    assert report.to_dict()["related_anchors"] == [related.to_dict()]
+    assert result["relatedLocations"] == [
+        {
+            "id": 1,
+            "physicalLocation": {
+                "artifactLocation": {"uri": "go.mod"},
+                "region": {"startLine": 6, "endLine": 6},
+            },
+            "message": {"text": "requirement at go.mod:6"},
+        }
+    ]
+    [properties] = result["properties"]["rigorFoundry/relatedAnchors"]
+    assert (properties["role"], properties["blobOid"]) == ("requirement", related.anchor.blob_oid)
+    assert (
+        f"- Related: requirement `go.mod:6`; blob `{related.anchor.blob_oid}`\n"
+        in report_markdown(report)
+    )
+    # Only that one result carries related locations; every other result keeps its 1.3 shape.
+    results = json.loads(report_sarif(report))["runs"][0]["results"]
+    assert sum("relatedLocations" in item for item in results) == 1
+
+
+@pytest.mark.parametrize(
+    "note", ["go.mod:99", "go.mod:0", "go.mod:six", "go.work:1", "Cargo.toml:1"]
+)
+def test_a_required_at_note_that_names_no_scanned_line_gives_no_related_anchor(
+    tmp_path: Path, note: str
+) -> None:
+    """Past the file, line zero, no number, an untracked go.work or another file: evidence only.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned repository allocation.
+    note : str
+        The ``required_at`` value the entry is given (a recorded edit of the real one).
+    """
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_text("go.sum", GO_SUM)
+    repository.write_text("go.mod", GO_MOD + "require golang.org/x/text v0.3.6\n")
+    repository.commit()
+    inventory = load_git_inventory(repository.root)
+    [result] = assess_lockfiles(inventory)
+    assert lockfile_findings(inventory, (result,))[1]
+    entries = tuple(
+        replace(entry, notes=(("required_at", note),))
+        if dict(entry.notes).get("required_at")
+        else entry
+        for entry in result.entries
+    )
+    candidates, related = lockfile_findings(inventory, (replace(result, entries=entries),))
+    assert candidates and related == ()
 
 
 def test_poetry_reads_the_tracked_pyproject_beside_its_lockfile(tmp_path: Path) -> None:

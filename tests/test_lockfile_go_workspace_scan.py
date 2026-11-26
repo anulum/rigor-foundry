@@ -191,3 +191,33 @@ def test_two_members_that_disagree_reach_sc003_text_json_and_sarif_with_both_fil
         and item["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == "ws/go.work.sum"
     ]
     assert sarif["properties"]["rigorFoundry/evidence"] == candidate.evidence
+
+
+def test_a_replacement_go_work_names_is_the_related_anchor_of_its_missing_sum(
+    tmp_path: Path,
+) -> None:
+    """Without its go.work.sum lines, the replaced version's candidate points at the replace line."""
+    original = fixture_text(WORK / "go.work.sum.gz")
+    kept = "".join(
+        line
+        for line in original.splitlines(keepends=True)
+        if not line.startswith("github.com/pkg/errors v0.8.1")
+    )
+    assert kept != original
+    report = scan_repository(_repository(tmp_path / "r", {"ws/go.work.sum": kept}).root)
+    pairs = {
+        (item.role, item.anchor.path, item.anchor.line_start)
+        for item in report.related_anchors
+        if any(
+            candidate.candidate_id == item.candidate_id
+            and "required_at=go.work:8" in candidate.evidence
+            for candidate in report.candidates
+        )
+    }
+    assert pairs == {("replacement", "ws/go.work", 8)}
+    [result] = [
+        item
+        for item in json.loads(report_sarif(report))["runs"][0]["results"]
+        if "relatedLocations" in item
+    ]
+    assert result["relatedLocations"][0]["message"]["text"] == "replacement at ws/go.work:8"

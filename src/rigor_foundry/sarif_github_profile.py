@@ -87,7 +87,15 @@ def require_github_limits(document: dict[str, Any], rendered: str) -> None:
         counts.append(("rules per run", len(rules), 25_000))
         counts.append(("results per run", len(results), GITHUB_RESULT_LIMIT))
         counts += [("tags per rule", len(rule["properties"]["tags"]), 20) for rule in rules]
-        counts += [("locations per result", len(result["locations"]), 1_000) for result in results]
+        # Related locations count with the result's locations against GitHub's limit.
+        counts += [
+            (
+                "locations per result",
+                len(result["locations"]) + len(result.get("relatedLocations", [])),
+                1_000,
+            )
+            for result in results
+        ]
     compressed = len(gzip.compress(rendered.encode("utf-8"), mtime=0))
     counts.append(("gzip bytes per file", compressed, GITHUB_GZIP_LIMIT_BYTES))
     for label, count, limit in counts:

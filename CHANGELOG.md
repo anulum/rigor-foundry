@@ -110,6 +110,17 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Audit report schema `1.4` adds `related_anchors`: a second exact blob span for
+  a candidate, with its role, bound by the report digest. A Go version that
+  `go.mod` requires and `go.sum` does not list now carries the requiring line as
+  a `requirement` anchor, and one a `go.work` replacement names carries that
+  `replace` directive as a `replacement` anchor. SARIF exports it as
+  `relatedLocations` with a `rigorFoundry/relatedAnchors` property, the GitHub
+  profile counts it against the 1,000 locations of a result, and the Markdown
+  report lists it. Candidates and their identifiers do not change, nor does any
+  record that embeds a candidate. `report-diff` still reads historical `1.3`
+  reports, now named `audit-report-legacy` in the stable contract.
+
 - Lockfile integrity rules read PEP 751 `pylock.toml` and `pylock.<name>.toml`
   (rule pack `rigor-foundry/1.31.0`), the ninth kind, `lock-version` `"1.0"`.
   - **Each package** is classified by its one source; two sources are refused.

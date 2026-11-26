@@ -22,6 +22,7 @@ from .candidate_anchor import (
     RepositoryTreeAnchor,
     TrackedBlobAnchor,
     candidate_anchor_errors,
+    related_anchor_errors,
 )
 from .container import scan_container
 from .cra_rules import scan_cra
@@ -35,7 +36,7 @@ from .godfiles import scan_godfiles
 from .historical_checkout import describe_historical_ignored_paths, historical_inventory
 from .ignored_inventory import collect_ignored_inventory
 from .language_capabilities import suffixes_with
-from .lockfile_integrity import scan_lockfile_integrity
+from .lockfile_integrity import scan_lockfile_findings
 from .models import AuditPolicy, AuditReport, Candidate
 from .native_analysis import scan_native
 from .notebook_analysis import NOTEBOOK_SUFFIXES, scan_notebooks
@@ -236,6 +237,7 @@ def _scan_inventory(
             raise RuntimeError("CRA state changed during repository scan")
         if load_git_inventory(inventory.root, git_runner=runner) != inventory:
             raise RuntimeError("tracked repository state changed during CRA scan")
+    lockfile_found, related = scan_lockfile_findings(inventory)
     candidates = (
         *governance,
         *domain_governance_candidates(policy, policy_anchor),
@@ -249,7 +251,7 @@ def _scan_inventory(
         *scan_native(inventory, policy),
         *scan_reliability(inventory, policy),
         *scan_supply_chain(inventory, policy),
-        *scan_lockfile_integrity(inventory),
+        *lockfile_found,
         *scan_container(inventory, policy),
         *scan_github_actions(inventory),
         *scan_data_privacy(inventory, policy),
@@ -260,7 +262,10 @@ def _scan_inventory(
         *scan_api_compatibility(inventory, policy),
         *cra_candidates,
     )
-    anchor_errors = candidate_anchor_errors(inventory, candidates)
+    anchor_errors = (
+        *candidate_anchor_errors(inventory, candidates),
+        *related_anchor_errors(inventory, related),
+    )
     if anchor_errors:
         raise RuntimeError("candidate anchor verification failed: " + "; ".join(anchor_errors))
     return AuditReport.build(
@@ -276,4 +281,5 @@ def _scan_inventory(
         policy=policy,
         ignored_inventory_evidence=ignored_evidence,
         candidates=candidates,
+        related_anchors=related,
     )

@@ -11,11 +11,12 @@
 from __future__ import annotations
 
 import hashlib
+import posixpath
 from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Final
 
-from .candidate_anchor import RepositoryTreeAnchor, TrackedBlobAnchor
+from .candidate_anchor import RelatedAnchor, RelatedRole, RepositoryTreeAnchor, TrackedBlobAnchor
 from .git_inventory import GitInventory, TrackedFile
 from .lockfile_manifest import (
     ManifestCheck,
@@ -180,6 +181,34 @@ def _candidate(
     )
 
 
+# A go.mod required_at names a require line; a go.work required_at names a replace directive.
+_REQUIRED_AT_ROLES: Final[Mapping[str, RelatedRole]] = MappingProxyType(
+    {"go.mod": "requirement", "go.work": "replacement"}
+)
+
+
+def _required_at_anchor(
+    items: Mapping[str, TrackedFile], lock_path: str, required_at: str
+) -> tuple[RelatedRole, TrackedBlobAnchor] | None:
+    """Return the role and line of the ``go.mod`` or ``go.work`` line a ``required_at`` names.
+
+    The note names a file beside the lockfile and a line, such as ``go.mod:7``. ``None`` when the
+    file is not tracked with a scanned blob or the line lies outside it, so the evidence alone
+    keeps the requirement.
+    """
+    name, _, line = required_at.rpartition(":")
+    role = _REQUIRED_AT_ROLES.get(name)
+    if role is None or not line.isdigit() or int(line) < 1:
+        return None
+    item = items.get(posixpath.join(posixpath.dirname(lock_path), name))
+    if item is None or item.scanned_blob_id is None:
+        return None
+    try:
+        return role, TrackedBlobAnchor.build(item, line_start=int(line))
+    except ValueError:
+        return None
+
+
 def lockfile_candidates(
     inventory: GitInventory, results: tuple[LockfileResult, ...]
 ) -> tuple[Candidate, ...]:
@@ -198,8 +227,31 @@ def lockfile_candidates(
         One candidate per refused file, one per finding of each entry the lockfile records
         itself, and one per lockfile whose manifest hash has drifted, in result and entry order.
     """
+    return lockfile_findings(inventory, results)[0]
+
+
+def lockfile_findings(
+    inventory: GitInventory, results: tuple[LockfileResult, ...]
+) -> tuple[tuple[Candidate, ...], tuple[RelatedAnchor, ...]]:
+    """Return the candidates of the lockfile results and their related anchors.
+
+    Parameters
+    ----------
+    inventory : GitInventory
+        The tracked repository content the results were read from.
+    results : tuple[LockfileResult, ...]
+        The results of ``assess_lockfiles``.
+
+    Returns
+    -------
+    tuple[tuple[Candidate, ...], tuple[RelatedAnchor, ...]]
+        The candidates, as ``lockfile_candidates`` returns them, and one related anchor for each
+        candidate whose entry names the line that requires it: a ``requirement`` in ``go.mod``,
+        or a ``replacement`` in ``go.work``.
+    """
     items = {item.path: item for item in inventory.files}
     candidates: list[Candidate] = []
+    related: list[RelatedAnchor] = []
     for result in results:
         item = items[result.path]
         if result.refusal_reason is not None:
@@ -228,19 +280,25 @@ def lockfile_candidates(
                 if required_at is not None:
                     evidence += f"; required_at={required_at}"
                 confidence: Confidence = "medium" if finding in _MEDIUM_CONFIDENCE else "high"
-                candidates.append(
-                    _candidate(
-                        FINDING_RULE_IDS[finding],
-                        TrackedBlobAnchor.build(item, line_start=entry.line),
-                        "lockfile-entry",
-                        evidence,
-                        confidence,
-                    )
+                candidate = _candidate(
+                    FINDING_RULE_IDS[finding],
+                    TrackedBlobAnchor.build(item, line_start=entry.line),
+                    "lockfile-entry",
+                    evidence,
+                    confidence,
                 )
+                candidates.append(candidate)
+                requiring = (
+                    None
+                    if required_at is None
+                    else _required_at_anchor(items, result.path, required_at)
+                )
+                if requiring is not None:
+                    related.append(RelatedAnchor(candidate.candidate_id, *requiring))
         check = result.manifest_check
         if check is not None and check.state == "drift":
             candidates.append(_drift_candidate(item, result.file_sha256, check))
-    return tuple(candidates)
+    return tuple(candidates), tuple(related)
 
 
 def _drift_candidate(item: TrackedFile, file_sha256: str, check: ManifestCheck) -> Candidate:

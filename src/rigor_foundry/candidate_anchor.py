@@ -326,6 +326,170 @@ def candidate_anchor_from_dict(value: object) -> CandidateAnchor:
     return anchor
 
 
+RelatedRole = Literal["requirement", "manifest", "replacement", "manifest-path"]
+# The closed registry of what a second anchor may be to its candidate.
+RELATED_ROLES: frozenset[str] = frozenset(
+    {"requirement", "manifest", "replacement", "manifest-path"}
+)
+_RELATED_FIELDS = {"candidate_id", "role", "anchor"}
+
+
+@dataclass(frozen=True)
+class RelatedAnchor:
+    """A second exact blob span that one candidate's evidence names, with its role.
+
+    The audit report carries related anchors beside its candidates, bound by the report digest.
+    A candidate and its identifier stay as they are: the evidence that names the second span,
+    such as ``required_at=go.mod:<line>``, is already part of the identifier.
+
+    Parameters
+    ----------
+    candidate_id : str
+        The identifier of the candidate the span belongs to.
+    role : RelatedRole
+        What the span is to the candidate, such as the ``requirement`` in ``go.mod`` that a
+        ``go.sum`` candidate stands for.
+    anchor : TrackedBlobAnchor
+        The span, bound to the scanned blob like a candidate's own anchor.
+    """
+
+    candidate_id: str
+    role: RelatedRole
+    anchor: TrackedBlobAnchor
+
+    def __post_init__(self) -> None:
+        """Reject a malformed identifier, an unregistered role or another kind of anchor."""
+        _sha256_digest(self.candidate_id, "related.candidate_id")
+        if self.role not in RELATED_ROLES:
+            raise ValueError("related anchor role is unsupported")
+        if not isinstance(self.anchor, TrackedBlobAnchor):
+            raise ValueError("a related anchor must be a tracked-blob anchor")
+
+    def sort_key(self) -> tuple[str, str, str, int, int]:
+        """Return the canonical order: candidate, role, path, then the line span."""
+        anchor = self.anchor
+        return (self.candidate_id, self.role, anchor.path, anchor.line_start, anchor.line_end)
+
+    def to_dict(self) -> dict[str, object]:
+        """Serialise the candidate identifier, the role and the strict anchor."""
+        return {
+            "candidate_id": self.candidate_id,
+            "role": self.role,
+            "anchor": self.anchor.to_dict(),
+        }
+
+    @classmethod
+    def from_dict(cls, value: object) -> RelatedAnchor:
+        """Parse one strict related anchor.
+
+        Parameters
+        ----------
+        value : object
+            A mapping with exactly ``candidate_id``, ``role`` and ``anchor``.
+
+        Returns
+        -------
+        RelatedAnchor
+            The validated related anchor.
+
+        Raises
+        ------
+        ValueError
+            For another field set, a malformed identifier, an unregistered role or an anchor that
+            is not a tracked blob.
+        """
+        data = _mapping(value, "related anchor")
+        if set(data) != _RELATED_FIELDS:
+            raise ValueError("related anchor fields do not match the schema")
+        # The constructor refuses an unregistered role.
+        role = _string(data.get("role"), "related.role")
+        anchor = candidate_anchor_from_dict(data.get("anchor"))
+        if not isinstance(anchor, TrackedBlobAnchor):
+            raise ValueError("a related anchor must be a tracked-blob anchor")
+        return cls(
+            candidate_id=_sha256_digest(data.get("candidate_id"), "related.candidate_id"),
+            role=cast(RelatedRole, role),
+            anchor=anchor,
+        )
+
+
+def canonical_related(items: tuple[RelatedAnchor, ...]) -> tuple[RelatedAnchor, ...]:
+    """Return related anchors in canonical order, refusing a repeated candidate, role and span.
+
+    Parameters
+    ----------
+    items : tuple[RelatedAnchor, ...]
+        The related anchors in any order.
+
+    Returns
+    -------
+    tuple[RelatedAnchor, ...]
+        Sorted by candidate, role, path and line span, so the order a producer appended in
+        never matters.
+
+    Raises
+    ------
+    ValueError
+        When one candidate, role and span occur twice.
+    """
+    ordered = tuple(sorted(items, key=RelatedAnchor.sort_key))
+    if len(set(ordered)) != len(ordered):
+        raise ValueError("related anchors repeat one candidate, role and span")
+    return ordered
+
+
+def related_anchor_errors(
+    inventory: GitInventory, related: tuple[RelatedAnchor, ...]
+) -> tuple[str, ...]:
+    """Return indexed divergence of related anchors from one exact inventory.
+
+    Parameters
+    ----------
+    inventory : GitInventory
+        The tracked repository content the report was made from.
+    related : tuple[RelatedAnchor, ...]
+        The report's related anchors.
+
+    Returns
+    -------
+    tuple[str, ...]
+        One message per divergence, naming the related anchor's index.
+    """
+    errors: list[str] = []
+    for index, item in enumerate(related):
+        errors.extend(
+            f"related_anchors[{index}]: {error}" for error in item.anchor.errors(inventory)
+        )
+    return tuple(errors)
+
+
+def related_object_format_errors(
+    object_format: str, related: tuple[RelatedAnchor, ...]
+) -> tuple[str, ...]:
+    """Return related anchors whose blob identifier contradicts a declared Git object format.
+
+    Parameters
+    ----------
+    object_format : str
+        ``sha1`` or ``sha256``.
+    related : tuple[RelatedAnchor, ...]
+        The report's related anchors.
+
+    Returns
+    -------
+    tuple[str, ...]
+        One message per contradicting anchor; an unsupported format is one message.
+    """
+    if object_format not in {"sha1", "sha256"}:
+        return ("report object format is unsupported",)
+    expected_length = 40 if object_format == "sha1" else 64
+    return tuple(
+        f"related_anchors[{index}]: anchor object id length contradicts object format"
+        for index, item in enumerate(related)
+        if len(item.anchor.blob_oid) != expected_length
+    )
+
+
 @dataclass(frozen=True)
 class Candidate:
     """One anchored static signal that requires evidence review."""

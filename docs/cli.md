@@ -196,9 +196,10 @@ requires an explicit containing root. Reports expose the selected Git version,
 executable digest, and trust-policy digest; JSON reports additionally retain
 the resolved path, selected root, and provenance identity digest.
 
-JSON report schema 1.3 records `git_object_format`, the declared ignored-path
-evidence tuple and digest, and a strict discriminated
-anchor for every candidate. `tracked-blob` anchors include path, inclusive
+JSON report schema 1.4 records `git_object_format`, the declared ignored-path
+evidence tuple and digest, a strict discriminated
+anchor for every candidate, and `related_anchors`: each candidate's second exact
+blob spans, with their roles. `tracked-blob` anchors include path, inclusive
 `line_start`/`line_end`, exact scanned `blob_oid`, and `content_sha256`.
 `repository-tree` anchors include the path locus, fixed `1:1` state span,
 `tree_oid`, and `tracked_content_sha256`. Markdown output renders the same

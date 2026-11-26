@@ -158,8 +158,10 @@ path has a blob.
 
 Candidate identifiers bind the complete anchor. Report schema 1.3 also records
 the Git object format and digest-bound ignored evidence, so SHA-1 and SHA-256 repositories cannot be
-reinterpreted. Every anchor is checked against the same inventory before report
-construction. Human-readable excerpts remain separate, whitespace-normalised,
+reinterpreted. Report schema 1.4 adds `related_anchors`, a second exact blob span
+for a candidate, such as the `go.mod` line that requires what a `go.sum`
+candidate stands for, bound by the report digest. Every anchor, related ones
+included, is checked against the same inventory before report construction. Human-readable excerpts remain separate, whitespace-normalised,
 and limited to 512 UTF-8 bytes; large member sets carry a full count and
 SHA-256 with a bounded deterministic prefix.
 

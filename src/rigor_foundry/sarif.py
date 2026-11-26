@@ -13,7 +13,7 @@ import json
 from pathlib import PurePosixPath
 from typing import cast
 
-from .candidate_anchor import Candidate, RepositoryTreeAnchor
+from .candidate_anchor import Candidate, CandidateAnchor, RepositoryTreeAnchor
 from .cwe_mapping import (
     CWE_INFORMATION_URI,
     CWE_ORGANIZATION,
@@ -164,9 +164,8 @@ def _state(review: ReviewRecord | None) -> tuple[str, str, str]:
     return "informational", "note", "Audit candidate is an accepted boundary."
 
 
-def _anchor_properties(candidate: Candidate) -> dict[str, object]:
-    """Return exact machine-verifiable anchor evidence for one result."""
-    anchor = candidate.anchor
+def _anchor_properties(anchor: CandidateAnchor) -> dict[str, object]:
+    """Return exact machine-verifiable evidence for one anchor."""
     properties: dict[str, object] = {
         "schemaVersion": anchor.to_dict()["schema_version"],
         "kind": anchor.kind,
@@ -211,33 +210,46 @@ def _result(
         "rigorFoundry/gitObjectFormat": report.git_object_format,
         "rigorFoundry/rulePackVersion": report.rule_pack_version,
         "rigorFoundry/rulePackDigest": report.rule_pack_digest,
-        "rigorFoundry/anchor": _anchor_properties(candidate),
+        "rigorFoundry/anchor": _anchor_properties(candidate.anchor),
         "rigorFoundry/confidence": candidate.confidence,
         "rigorFoundry/evidence": candidate.evidence,
         "rigorFoundry/verification": candidate.verification,
     }
     if review_properties is not None:
         properties["rigorFoundry/review"] = review_properties
+    related = report.related_to(candidate.candidate_id)
+    if related:
+        properties["rigorFoundry/relatedAnchors"] = [
+            {"role": item.role, **_anchor_properties(item.anchor)} for item in related
+        ]
     anchor = candidate.anchor
-    return {
+    result: dict[str, object] = {
         "ruleId": candidate.rule_id,
         "ruleIndex": rule_index,
         "kind": kind,
         "level": level,
         "message": {"text": message},
-        "locations": [
-            {
-                "physicalLocation": {
-                    "artifactLocation": {"uri": _artifact_uri(anchor.path)},
-                    "region": {
-                        "startLine": anchor.line_start,
-                        "endLine": anchor.line_end,
-                    },
-                }
-            }
-        ],
+        "locations": [{"physicalLocation": _physical_location(anchor)}],
         "fingerprints": {"rigorFoundry/v1": candidate.candidate_id},
         "properties": properties,
+    }
+    if related:
+        result["relatedLocations"] = [
+            {
+                "id": index,
+                "physicalLocation": _physical_location(item.anchor),
+                "message": {"text": f"{item.role} at {item.anchor.path}:{item.anchor.line_start}"},
+            }
+            for index, item in enumerate(related, start=1)
+        ]
+    return result
+
+
+def _physical_location(anchor: CandidateAnchor) -> dict[str, object]:
+    """Return one SARIF physical location for an anchor's path and line span."""
+    return {
+        "artifactLocation": {"uri": _artifact_uri(anchor.path)},
+        "region": {"startLine": anchor.line_start, "endLine": anchor.line_end},
     }
 
 

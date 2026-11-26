@@ -1,0 +1,3 @@
+A work task of schema 1.0, written by RigorFoundry at commit dfa3a2c5 (audit report schema 1.3) from
+tests/test_work_models.py's task(). It witnesses that audit report 1.4 leaves the work-record 1.0 wire byte-identical:
+the record reads and re-serialises to these exact bytes.

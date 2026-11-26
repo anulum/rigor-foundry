@@ -138,6 +138,11 @@ def report_markdown(report: AuditReport) -> str:
             if isinstance(anchor, RepositoryTreeAnchor)
             else f"blob `{anchor.blob_oid}`; content SHA-256 `{anchor.content_sha256}`"
         )
+        related = tuple(
+            f"- Related: {item.role} `{item.anchor.path}:{item.anchor.line_start}`; "
+            f"blob `{item.anchor.blob_oid}`"
+            for item in report.related_to(candidate.candidate_id)
+        )
         lines.extend(
             (
                 f"### `{candidate.candidate_id}`",
@@ -146,6 +151,7 @@ def report_markdown(report: AuditReport) -> str:
                 f"confidence hint `{candidate.confidence}`)",
                 f"- Location: `{location}` ({anchor.kind})",
                 f"- Anchor: {anchor_identity}",
+                *related,
                 f"- Evidence: {candidate.evidence}",
                 f"- Why review: {candidate.rationale}",
                 f"- Verification: {candidate.verification}",

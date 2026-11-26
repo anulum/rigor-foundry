@@ -122,6 +122,14 @@ Its original evidence reference binding `1.0` adds no legacy schema header;
 review-attestation references keep schema `2.0`, the original complete owning
 digest and the unchanged `rigor-foundry.reviewer-attestation.v1` domain.
 
+Audit report `1.4`, from 2026-11-26, adds one field, `related_anchors`: a
+sorted, unique list of `{candidate_id, role, anchor}` naming a second exact
+blob span for a candidate, such as the `go.mod` line a `go.sum` candidate stands
+for. The report digest binds it; candidates and their identifiers are unchanged,
+and so is every record that embeds a candidate, `work-record` `1.0` included.
+The `1.3` reader is retained as `audit-report-legacy` for historical reports in
+`report-diff`.
+
 ## Compatibility rules
 
 - A published schema identifier is never reinterpreted. An incompatible wire

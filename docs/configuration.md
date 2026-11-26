@@ -33,8 +33,9 @@ Candidate-anchor schema 1.0 is a strict discriminated union:
   identity, and complete tracked-content SHA-256.
 
 Report schema 1.3 requires one anchor on every candidate and records
-`git_object_format`. Scanner version 0.3.0 verifies all anchors against the
-inventory that produced the report. Campaign schema 1.5 carries the object
+`git_object_format`; schema 1.4 adds `related_anchors`. Scanner version 0.3.0
+verifies all anchors, related ones included, against the inventory that produced
+the report. Campaign schema 1.5 carries the object
 format into independent-run input comparison. Campaign schema 1.9 additionally
 binds ignored inventory, campaign purpose, witness requirements, explicit
 inference identity, and structured built-in adapter evidence. Earlier report or campaign

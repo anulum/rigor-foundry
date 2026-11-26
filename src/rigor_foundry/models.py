@@ -10,12 +10,13 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import cast
 
 from .audit_primitives import (
     AUDIT_DOMAINS,
+    LEGACY_REPORT_SCHEMA_VERSION,
     POLICY_SCHEMA_VERSION,
     REVIEW_SCHEMA_VERSION,
     SCANNER_VERSION,
@@ -41,7 +42,10 @@ from .audit_primitives import (
 from .candidate_anchor import (
     Candidate,
     CandidateAnchor,
+    RelatedAnchor,
     candidate_object_format_errors,
+    canonical_related,
+    related_object_format_errors,
 )
 from .git_provenance import GitExecutableProvenance
 from .ignored_inventory import (
@@ -76,7 +80,7 @@ __all__ = (
     "require_string_tuple",
 )
 
-_REPORT_FIELDS = frozenset(
+LEGACY_REPORT_FIELDS = frozenset(
     {
         "schema_version",
         "scanner_version",
@@ -99,6 +103,67 @@ _REPORT_FIELDS = frozenset(
         "report_digest",
     }
 )
+REPORT_FIELDS = LEGACY_REPORT_FIELDS | {"related_anchors"}
+
+
+def related_anchor_errors_in_report(
+    candidates: tuple[Candidate, ...],
+    related: tuple[RelatedAnchor, ...],
+    git_object_format: str,
+) -> tuple[str, ...]:
+    """Return why a report's related anchors do not belong to it, in a fixed order.
+
+    Parameters
+    ----------
+    candidates : tuple[Candidate, ...]
+        The report's candidates.
+    related : tuple[RelatedAnchor, ...]
+        The report's related anchors, as recorded.
+    git_object_format : str
+        The report's Git object format.
+
+    Returns
+    -------
+    tuple[str, ...]
+        Empty when every anchor names one of the candidates, the list is canonical and unique,
+        and every blob identifier fits the object format.
+    """
+    try:
+        canonical = canonical_related(related)
+    except ValueError as error:
+        return (str(error),)
+    if canonical != related:
+        return ("related anchors are not in canonical order",)
+    known = {candidate.candidate_id for candidate in candidates}
+    unknown = [
+        f"related_anchors[{index}]: names no candidate of the report"
+        for index, item in enumerate(related)
+        if item.candidate_id not in known
+    ]
+    return (*unknown, *related_object_format_errors(git_object_format, related))
+
+
+def parse_related_anchors(value: object) -> tuple[RelatedAnchor, ...]:
+    """Parse a report's ``related_anchors`` array as recorded, without reordering it.
+
+    Parameters
+    ----------
+    value : object
+        The recorded array.
+
+    Returns
+    -------
+    tuple[RelatedAnchor, ...]
+        Each strict related anchor, in the recorded order.
+
+    Raises
+    ------
+    ValueError
+        When the value is not an array or an item is not a strict related anchor.
+    """
+    if not isinstance(value, list):
+        raise ValueError("report.related_anchors must be an array")
+    return tuple(RelatedAnchor.from_dict(item) for item in value)
 
 
 @dataclass(frozen=True)
@@ -123,6 +188,8 @@ class AuditReport:
     policy_digest: str
     ignored_inventory_digest: str
     report_digest: str
+    related_anchors: tuple[RelatedAnchor, ...] = ()
+    schema_version: str = SCHEMA_VERSION
 
     @classmethod
     def build(
@@ -140,6 +207,7 @@ class AuditReport:
         policy: AuditPolicy,
         ignored_inventory_evidence: tuple[IgnoredInventoryEvidence, ...] = (),
         candidates: tuple[Candidate, ...],
+        related_anchors: tuple[RelatedAnchor, ...] = (),
     ) -> AuditReport:
         """Build a sorted report and compute its integrity digest."""
         if git_object_format not in {"sha1", "sha256"}:
@@ -173,27 +241,11 @@ class AuditReport:
                 ),
             )
         )
-        body = {
-            "schema_version": SCHEMA_VERSION,
-            "scanner_version": SCANNER_VERSION,
-            "rule_pack_version": RULE_PACK_VERSION,
-            "rule_pack_digest": rule_pack_digest(),
-            "repository_root": repository_root,
-            "head": head,
-            "head_tree": head_tree,
-            "git_object_format": git_object_format,
-            "branch": branch,
-            "tracked_content_digest": tracked_content_digest,
-            "dirty_paths": sorted(dirty_paths),
-            "tracked_file_count": tracked_file_count,
-            "git_provenance": git_provenance.to_dict(),
-            "policy": policy.to_dict(),
-            "policy_digest": policy.policy_digest,
-            "ignored_inventory_evidence": [item.to_dict() for item in ignored_inventory_evidence],
-            "ignored_inventory_digest": ignored_digest,
-            "candidates": [item.to_dict() for item in ordered],
-        }
-        return cls(
+        related = canonical_related(related_anchors)
+        related_errors = related_anchor_errors_in_report(ordered, related, git_object_format)
+        if related_errors:
+            raise ValueError("; ".join(related_errors))
+        report = cls(
             scanner_version=SCANNER_VERSION,
             repository_root=repository_root,
             head=head,
@@ -211,13 +263,32 @@ class AuditReport:
             rule_pack_digest=rule_pack_digest(),
             policy_digest=policy.policy_digest,
             ignored_inventory_digest=ignored_digest,
-            report_digest=_sha256(body),
+            report_digest="",
+            related_anchors=related,
         )
+        return replace(report, report_digest=_sha256(report.body()))
 
-    def to_dict(self) -> dict[str, object]:
-        """Serialise the report with its integrity digest."""
-        return {
-            "schema_version": SCHEMA_VERSION,
+    def body(self) -> dict[str, object]:
+        """Return the report as its schema version writes it, without its integrity digest.
+
+        Returns
+        -------
+        dict[str, object]
+            Every field the report digest binds. Schema 1.4 includes ``related_anchors``;
+            a historical 1.3 report has none and writes no such field.
+
+        Raises
+        ------
+        ValueError
+            For a schema version this scanner does not write or read, or a 1.3 report
+            that carries related anchors.
+        """
+        if self.schema_version not in {SCHEMA_VERSION, LEGACY_REPORT_SCHEMA_VERSION}:
+            raise ValueError("unsupported report schema version")
+        if self.schema_version == LEGACY_REPORT_SCHEMA_VERSION and self.related_anchors:
+            raise ValueError("a 1.3 report carries no related anchors")
+        body: dict[str, object] = {
+            "schema_version": self.schema_version,
             "scanner_version": self.scanner_version,
             "rule_pack_version": self.rule_pack_version,
             "rule_pack_digest": self.rule_pack_digest,
@@ -237,8 +308,29 @@ class AuditReport:
             ],
             "ignored_inventory_digest": self.ignored_inventory_digest,
             "candidates": [item.to_dict() for item in self.candidates],
-            "report_digest": self.report_digest,
         }
+        if self.schema_version == SCHEMA_VERSION:
+            body["related_anchors"] = [item.to_dict() for item in self.related_anchors]
+        return body
+
+    def related_to(self, candidate_id: str) -> tuple[RelatedAnchor, ...]:
+        """Return the related anchors of one candidate, in canonical order.
+
+        Parameters
+        ----------
+        candidate_id : str
+            A candidate identifier of this report.
+
+        Returns
+        -------
+        tuple[RelatedAnchor, ...]
+            Its related anchors; empty for a candidate with none.
+        """
+        return tuple(item for item in self.related_anchors if item.candidate_id == candidate_id)
+
+    def to_dict(self) -> dict[str, object]:
+        """Serialise the report with its integrity digest."""
+        return {**self.body(), "report_digest": self.report_digest}
 
     def to_json(self) -> str:
         """Render deterministic human-readable JSON."""
@@ -248,10 +340,10 @@ class AuditReport:
     def from_dict(cls, value: object) -> AuditReport:
         """Parse a report and verify its digest and record identifiers."""
         data = _mapping(value, "report")
-        if frozenset(data) != _REPORT_FIELDS:
-            raise ValueError("report fields do not match the schema")
         if data.get("schema_version") != SCHEMA_VERSION:
             raise ValueError("unsupported report schema version")
+        if frozenset(data) != REPORT_FIELDS:
+            raise ValueError("report fields do not match the schema")
         if data.get("scanner_version") != SCANNER_VERSION:
             raise ValueError("unsupported scanner version")
         if data.get("rule_pack_version") != RULE_PACK_VERSION:
@@ -264,6 +356,7 @@ class AuditReport:
         raw_ignored = data.get("ignored_inventory_evidence")
         if not isinstance(raw_ignored, list):
             raise ValueError("report.ignored_inventory_evidence must be an array")
+        related = parse_related_anchors(data.get("related_anchors"))
         report = cls.build(
             repository_root=_string(data.get("repository_root"), "report.repository_root"),
             head=_string(data.get("head"), "report.head"),
@@ -286,7 +379,10 @@ class AuditReport:
             policy=AuditPolicy.from_dict(data.get("policy")),
             ignored_inventory_evidence=parse_ignored_evidence_array(raw_ignored),
             candidates=tuple(Candidate.from_dict(item) for item in raw_candidates),
+            related_anchors=related,
         )
+        if report.related_anchors != related:
+            raise ValueError("related anchors are not in canonical order")
         recorded_digest = _string(data.get("report_digest"), "report.report_digest")
         recorded_policy_digest = _string(
             data.get("policy_digest"),

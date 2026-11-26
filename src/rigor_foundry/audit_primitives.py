@@ -13,7 +13,9 @@ import hashlib
 import json
 from typing import Literal, cast
 
-REPORT_SCHEMA_VERSION = "1.3"
+# Report 1.4 adds related_anchors; 1.3 stays readable for historical reports (report diff).
+REPORT_SCHEMA_VERSION = "1.4"
+LEGACY_REPORT_SCHEMA_VERSION = "1.3"
 REVIEW_SCHEMA_VERSION = "1.0"
 SCHEMA_VERSION = REPORT_SCHEMA_VERSION
 POLICY_SCHEMA_VERSION = "1.4"

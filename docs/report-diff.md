@@ -4,6 +4,13 @@
 schema-1.0, content-addressed evidence record. It never scans a repository and
 never treats a missing historical report as an empty candidate set.
 
+It reads audit reports of schema 1.4 and historical reports of schema 1.3, each
+with its own exact field set. A 1.4 report carries `related_anchors`; a 1.3
+report carries none, and one that does is refused. Related anchors are verified
+with each report but are not compared, so a related anchor that changes while
+its candidate stays, such as a `go.mod` or `go.work` line whose bytes change at
+the same line number, does not appear in the diff.
+
 ```bash
 rigor report-diff \
   --before evidence/report-before.json \

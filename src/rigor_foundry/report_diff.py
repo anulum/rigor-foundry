@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Literal, cast
 
 from .audit_primitives import (
+    LEGACY_REPORT_SCHEMA_VERSION,
     SCHEMA_VERSION,
     canonical_digest,
     require_integer,
@@ -26,7 +27,14 @@ from .audit_primitives import (
 from .candidate_anchor import Candidate, candidate_object_format_errors
 from .git_provenance import GitExecutableProvenance
 from .ignored_inventory import ignored_inventory_digest, parse_ignored_evidence_array
-from .models import AuditPolicy, AuditReport
+from .models import (
+    LEGACY_REPORT_FIELDS,
+    REPORT_FIELDS,
+    AuditPolicy,
+    AuditReport,
+    parse_related_anchors,
+    related_anchor_errors_in_report,
+)
 
 REPORT_DIFF_SCHEMA_VERSION = "1.0"
 
@@ -64,29 +72,6 @@ _REPORT_DIFF_FIELDS = frozenset(
         "resolved_candidate_ids",
         "anchor_changes",
         "diff_digest",
-    }
-)
-_REPORT_FIELDS = frozenset(
-    {
-        "schema_version",
-        "scanner_version",
-        "rule_pack_version",
-        "rule_pack_digest",
-        "repository_root",
-        "head",
-        "head_tree",
-        "git_object_format",
-        "branch",
-        "tracked_content_digest",
-        "dirty_paths",
-        "tracked_file_count",
-        "git_provenance",
-        "policy",
-        "policy_digest",
-        "ignored_inventory_evidence",
-        "ignored_inventory_digest",
-        "candidates",
-        "report_digest",
     }
 )
 
@@ -148,6 +133,11 @@ def _verified_report(report: AuditReport, field: str) -> None:
     anchor_errors = candidate_object_format_errors(report.git_object_format, report.candidates)
     if anchor_errors:
         raise ValueError(f"{field} report: {'; '.join(anchor_errors)}")
+    related_errors = related_anchor_errors_in_report(
+        report.candidates, report.related_anchors, report.git_object_format
+    )
+    if related_errors:
+        raise ValueError(f"{field} report: {'; '.join(related_errors)}")
     if (
         ignored_inventory_digest(report.ignored_inventory_evidence)
         != report.ignored_inventory_digest
@@ -156,22 +146,34 @@ def _verified_report(report: AuditReport, field: str) -> None:
 
 
 def read_report_for_diff(path: Path) -> AuditReport:
-    """Read one exact schema-1.3 report without requiring the current rule pack.
+    """Read one exact schema-1.4 or historical schema-1.3 report without the current rule pack.
 
-    The report digest, nested policy/provenance/candidate identities, ignored
+    The report digest, nested policy/provenance/candidate identities, related anchors, ignored
     evidence, and Git object-format relationship are still verified. Only the
     normal scanner-version and current-rule-pack equality checks are relaxed so
     that an explicit compatibility declaration can represent historical input.
+    Each schema version is read with its own field set: a 1.3 report that carries
+    ``related_anchors`` is refused, and a 1.4 report must carry them.
     """
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"cannot read audit report {path}") from exc
     data = require_mapping(value, "historical audit report")
-    if frozenset(data) != _REPORT_FIELDS:
-        raise ValueError("historical audit-report fields do not match the schema")
-    if data.get("schema_version") != SCHEMA_VERSION:
+    schema_version = data.get("schema_version")
+    if schema_version == SCHEMA_VERSION:
+        fields = REPORT_FIELDS
+    elif schema_version == LEGACY_REPORT_SCHEMA_VERSION:
+        fields = LEGACY_REPORT_FIELDS
+    else:
         raise ValueError("unsupported historical audit-report schema version")
+    if frozenset(data) != fields:
+        raise ValueError("historical audit-report fields do not match the schema")
+    related = (
+        parse_related_anchors(data.get("related_anchors"))
+        if schema_version == SCHEMA_VERSION
+        else ()
+    )
     raw_candidates = data.get("candidates")
     raw_ignored = data.get("ignored_inventory_evidence")
     if not isinstance(raw_candidates, list):
@@ -219,6 +221,8 @@ def read_report_for_diff(path: Path) -> AuditReport:
             data.get("ignored_inventory_digest"), "report.ignored_inventory_digest"
         ),
         report_digest=_sha256(data.get("report_digest"), "report.report_digest"),
+        related_anchors=related,
+        schema_version=schema_version,
     )
     _verified_report(report, "historical")
     return report

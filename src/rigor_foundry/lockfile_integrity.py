@@ -23,6 +23,7 @@ import tomllib
 from collections.abc import Callable, Mapping
 from typing import Final, Literal
 
+from .candidate_anchor import RelatedAnchor
 from .git_inventory import GitInventory, TrackedFile
 from .lockfile_cargo import classify_cargo_lockfile
 from .lockfile_cargo_manifest import cargo_paths, escapes
@@ -63,6 +64,9 @@ from .lockfile_projection import (
 )
 from .lockfile_projection import (
     lockfile_candidates as lockfile_candidates,
+)
+from .lockfile_projection import (
+    lockfile_findings as lockfile_findings,
 )
 from .lockfile_pylock import LOCK_VERSION as PYLOCK_VERSION
 from .lockfile_pylock import classify_pylock_lockfile
@@ -539,3 +543,21 @@ def scan_lockfile_integrity(inventory: GitInventory) -> tuple[Candidate, ...]:
         Deterministic, anchored, needs-evidence candidates.
     """
     return lockfile_candidates(inventory, assess_lockfiles(inventory))
+
+
+def scan_lockfile_findings(
+    inventory: GitInventory,
+) -> tuple[tuple[Candidate, ...], tuple[RelatedAnchor, ...]]:
+    """Return the lockfile integrity candidates of one repository scan, with related anchors.
+
+    Parameters
+    ----------
+    inventory : GitInventory
+        The tracked repository content.
+
+    Returns
+    -------
+    tuple[tuple[Candidate, ...], tuple[RelatedAnchor, ...]]
+        The candidates of ``scan_lockfile_integrity`` and the anchors their evidence names.
+    """
+    return lockfile_findings(inventory, assess_lockfiles(inventory))

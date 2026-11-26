@@ -40,6 +40,7 @@ _SCHEMA_SYMBOLS = {
     "audit-policy": "audit_primitives.POLICY_SCHEMA_VERSION",
     "audit-policy-legacy": "audit_primitives.LEGACY_POLICY_SCHEMA_VERSION",
     "audit-report": "audit_primitives.REPORT_SCHEMA_VERSION",
+    "audit-report-legacy": "audit_primitives.LEGACY_REPORT_SCHEMA_VERSION",
     "bubblewrap-provenance": ("sandbox_provenance.BUBBLEWRAP_PROVENANCE_SCHEMA_VERSION"),
     "campaign": "campaign_models.CAMPAIGN_SCHEMA_VERSION",
     "candidate-anchor": "candidate_anchor.ANCHOR_SCHEMA_VERSION",

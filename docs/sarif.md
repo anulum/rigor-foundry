@@ -104,7 +104,8 @@ SHA-256 of the canonical document for the same report and reviews.
 
 Before anything is written, the profile refuses GitHub's documented upload limits:
 20 runs per file, 25,000 rules per run, 20 tags per rule, 1,000 locations per
-result and 10 MB of gzip-compressed SARIF per file. It also refuses more than
+result, with a result's related locations counted beside its own, and 10 MB of
+gzip-compressed SARIF per file. It also refuses more than
 5,000 results, because GitHub shows only the top 5,000 and would otherwise drop
 results silently. The error names the exceeded count and the command exits 2.
 
@@ -121,6 +122,14 @@ tracked-blob result includes the exact scanned Git blob OID and content
 SHA-256. A repository-tree result includes the exact HEAD tree OID and complete
 tracked-content SHA-256. Run properties also bind the report, policy, ignored
 inventory, tracked content, rule-pack, HEAD, tree, and Git object format.
+
+A candidate with related anchors in the report, such as the `go.mod` line that
+requires a module version a `go.sum` candidate stands for, exports them as
+`relatedLocations`. Each has an `id` from 1, the same physical-location form as
+the result's own location, and a message naming its role, such as
+`requirement at go.mod:7`. The `rigorFoundry/relatedAnchors` property keeps each
+role with the strict anchor. A result without related anchors carries neither
+field.
 
 The schema URI is exported as `SARIF_SCHEMA_URI`; its current value identifies
 the OASIS SARIF 2.1.0 Errata 01 JSON schema. `report_sarif` and the schema/version
