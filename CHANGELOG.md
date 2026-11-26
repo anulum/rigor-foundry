@@ -92,6 +92,24 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Lockfile integrity rules match Cargo's sourceless lockfile entries to the
+  tracked manifests (rule pack `rigor-foundry/1.30.0`). The `Cargo.toml` beside
+  a `Cargo.lock` is read as its workspace root, as Cargo reads it.
+  - **What is read:** members (globs over tracked directories, with `exclude`);
+    every path dependency, followed transitively, including inherited,
+    renamed and `[target.*]` forms; `[patch]` and `[replace]` paths; and
+    `[patch]` from a tracked `.cargo/config.toml`.
+  - **A match** is `local` with its `path`, and its `member` flag. A candidate
+    outside the repository is `path-escape`. Two crates with one name and
+    version are noted `path_ambiguous`, with no finding.
+  - **An entry no manifest explains** is `missing-digest`, noted
+    `path_unmatched`, because Cargo `--locked` refuses it. When a manifest
+    cannot be read, entries stay unverified.
+  - **A member's own `Cargo.lock`,** which Cargo does not read, records the new
+    provisional `ignored_lockfile_of` with the root lockfile.
+  - **The fixtures** are a workspace that Cargo 1.83.0 and 1.100.0 locked
+    identically, with Cargo's own verdicts.
+
 - Lockfile integrity rules read Go workspaces (rule pack
   `rigor-foundry/1.29.0`). A tracked `go.work.sum` is read with the `go.work`
   beside it and the `go.sum` of every member it uses.

@@ -20,6 +20,7 @@ from rigor_foundry.lockfile_model import (
     PIN_FAILURES,
     REFUSAL_REASONS,
     LockedEntry,
+    LockfileKind,
     LockfileRefusal,
     LockfileResult,
     RefusalReason,
@@ -236,6 +237,7 @@ def test_a_classified_and_a_refused_file_serialise_every_field() -> None:
         "manifest_hash": None,
         "manifest_check": None,
         "refusal_detail": None,
+        "ignored_lockfile_of": None,
     }
 
 
@@ -385,6 +387,31 @@ def test_a_refusal_detail_is_kept_only_on_a_refused_file_and_only_in_its_grammar
         with pytest.raises(ValueError, match="bounded, printable key=value of a refused file"):
             LockfileResult(
                 "go.work.sum", "a" * 64, "go", format_version, reason, (), refusal_detail=bad
+            )
+
+
+def test_only_a_classified_member_cargo_lock_names_the_root_lockfile() -> None:
+    """The member lockfile names another Cargo.lock; no other kind, refusal or path may."""
+    member = LockfileResult(
+        "crates/b/Cargo.lock", "a" * 64, "cargo", "4", None, (), ignored_lockfile_of="Cargo.lock"
+    )
+    assert member.to_dict()["ignored_lockfile_of"] == "Cargo.lock"
+    cases: tuple[tuple[LockfileKind, RefusalReason | None, str, str], ...] = (
+        ("go", None, "go.sum", "Cargo.lock"),
+        ("cargo", "unparseable", "crates/b/Cargo.lock", "Cargo.lock"),
+        ("cargo", None, "crates/b/Cargo.lock", "Cargo.toml"),
+        ("cargo", None, "Cargo.lock", "Cargo.lock"),
+    )
+    for kind, reason, path, ignored in cases:
+        with pytest.raises(ValueError, match=r"only a classified member Cargo\.lock"):
+            LockfileResult(
+                path,
+                "a" * 64,
+                kind,
+                None if reason else "4",
+                reason,
+                (),
+                ignored_lockfile_of=ignored,
             )
 
 

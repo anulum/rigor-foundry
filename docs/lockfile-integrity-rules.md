@@ -25,8 +25,9 @@ and `9.0`), `rigor-foundry/1.24.0` adds Cargo (`Cargo.lock` v1 to v4),
 `rigor-foundry/1.26.0` adds Poetry (`poetry.lock`, `lock-version` `2.0` and
 `2.1`), `rigor-foundry/1.27.0` adds Pipenv (`Pipfile.lock`, `pipfile-spec`
 6), `rigor-foundry/1.28.0` compares Poetry's and Pipenv's manifest hashes
-(`SC011`), and `rigor-foundry/1.29.0` reads Go workspaces (`go.work.sum`, with
-`go.work` and its members' `go.sum` files). Every lockfile kind the rules recognise is now classified. All the rules are in maturity probation.
+(`SC011`), `rigor-foundry/1.29.0` reads Go workspaces (`go.work.sum`, with
+`go.work` and its members' `go.sum` files), and `rigor-foundry/1.30.0` matches
+Cargo's sourceless entries to the tracked manifests' path crates. Every lockfile kind the rules recognise is now classified. All the rules are in maturity probation.
 
 ## One class per entry
 
@@ -249,17 +250,73 @@ and every token is validated:
   query asks for. The query is recorded as `git_reference` (`default-branch`
   when there is none), and a 64-hex commit is a sha256 one. A missing, short or
   non-hex fragment is `floating-ref`.
-- **Path packages and workspace members** have no source and are `local`, noted
-  `path_unverified: manifest`. The lockfile cannot show whether such an entry is
-  a real path dependency or a registry entry with its `source` and `checksum`
-  stripped; `cargo --locked` refuses that mismatch against `Cargo.toml`, and a
-  manifest rule is the place to check it.
+- **Path packages and workspace members** have no source and no checksum
+  (`encodable_source_id` at Cargo 0.101.0), so the lockfile alone cannot tell a
+  member, a path dependency, a `[patch]` or `[replace]` path, or a registry
+  entry with its `source` and `checksum` stripped. From `rigor-foundry/1.30.0`
+  each is matched to the crates the tracked manifests reach by path; see
+  [Cargo manifest paths](#cargo-manifest-paths).
 - **`[replace]`.** A package that names a `replace` is `graph-only`, noted
   `replaced_by`, and its replacement is classified as its own entry in the same
   file, so a Cargo `graph-only` entry always carries `replaced_by`. A `replace`
   that names no package in the file, or names one that itself carries a
   `replace` (a package replacing itself, a cycle or a chain, which Cargo never
   writes and which would hide an unpinned package), is `unparseable`.
+
+### Cargo manifest paths
+
+From `rigor-foundry/1.30.0`, the tracked `Cargo.toml` beside a `Cargo.lock` is
+read as its workspace root, together with everything it reaches by path, as
+Cargo 0.101.0 reads them (`find_path_deps`, `is_excluded`, `find_root`):
+
+- **Members** are `workspace.members`, as globs over the tracked directories,
+  and the root package when the root has `[package]`; a root with only
+  `[package]` is a one-member workspace. A path dependency under the root
+  joins the workspace too, unless `workspace.exclude` names it by whole path
+  components and `members` does not. One outside the root does not join.
+- **Path crates** are reached from every member's and path crate's dependency
+  tables (`dependencies`, `dev-dependencies` and `build-dependencies`, their
+  `[target.*]` forms, and inherited `{ workspace = true }` entries from
+  `workspace.dependencies`), followed transitively, and from the root's
+  `[patch.*]` and `[replace]` paths. A tracked `.cargo/config.toml` (or
+  `.cargo/config`) in the root's directory or above it in the repository adds
+  its `[patch.*]` paths, relative to the directory holding `.cargo`. A crate is
+  named by its `[package] name` and `version`; `version.workspace = true` takes
+  `[workspace.package] version`, and a missing version is `0.0.0`. A rename is
+  matched by its `package`.
+- **Matching a sourceless entry** by name and version:
+  - one crate in the repository: `local`, noted `path` with its
+    repository-relative directory, and `member: true` for a workspace member,
+    implicit ones included;
+  - a candidate outside the repository: `path-escape`, noted `path`. Its
+    manifest cannot be read, so it is known by the dependency's package name and
+    matches any version of it; its own path dependencies are not followed;
+  - two crates in the repository with one name and version (a member and a
+    vendored copy): the lockfile cannot say which it locked, so the entry stays
+    `local`, noted `path_unverified: manifest` and
+    `path_ambiguous: <dir>,<dir>`, with no finding;
+  - none, with every manifest read: Cargo `--locked` refuses such an entry
+    (exit 101) and Cargo otherwise resolves it again, so it is `unpinned`,
+    `missing-digest`, noted `path_unmatched: manifest`.
+- **What cannot be read decides nothing.** When the root `Cargo.toml` is
+  missing, untracked, not text or unparseable, when a manifest on a path is, or
+  a glob member has none, when a member is named only by a path outside the
+  repository, or when a tracked Cargo configuration cannot be read, every entry
+  without a match keeps `path_unverified: manifest`, with no finding. Matched
+  entries keep their match.
+- **Member lockfiles.** Cargo reads only the lockfile at the workspace root
+  (`lock_root`). A tracked `Cargo.lock` beside a member's `Cargo.toml` is still
+  classified, against its own manifest as root, and records
+  `ignored_lockfile_of: <root>/Cargo.lock`, the tracked root lockfile Cargo
+  uses instead. The root is found as `find_root` finds it: the package's own
+  `[workspace]`, else `package.workspace`, else the first directory above with a
+  `Cargo.toml` holding `[workspace]`, which must include the package. An
+  unreadable manifest on the way decides nothing.
+- **Limits.** A user-level Cargo configuration outside the repository, a lockfile
+  moved by `resolver.lockfile-path`, and every environment setting are not
+  tracked content and are not read; a clean checkout cannot reproduce them
+  either. A Git dependency's own path dependencies come inside its checkout,
+  which its commit pins.
 
 ## Go lockfiles
 
@@ -698,7 +755,8 @@ record:
 - `files` lists one record per tracked lockfile in path order, with `path`,
   `file_sha256`, `kind`, `format_version`, `status`, `refusal_reason`,
   `checksum_behavior`, `unused_patches`, `dropped_lines`, `manifest_hash`,
-  `manifest_check` and the provisional `refusal_detail`. `manifest_check` is `null` except for Poetry and Pipenv
+  `manifest_check`, the provisional `refusal_detail` and the provisional
+  `ignored_lockfile_of`. `manifest_check` is `null` except for Poetry and Pipenv
   lockfiles that were classified, where it holds `manifest_path`,
   `manifest_sha256`, `state`, `reason`, `recorded`, `hash_line`, `writer` and
   `accepted`;
@@ -707,8 +765,8 @@ record:
   `commit_hash_algorithm`, `origin`, `inherited_from`, `archive_commit` and
   `notes` (named evidence: `alias`, `also_in`, `alternate_registry`, `develop`,
   `digest_problem` with the cache keys, `excluded_at`, `file_hash`, `git_path`,
-  `git_reference`, `go_mod_digest`, `patch_hash`, `patch_source`,
-  `path_unverified`, `replaced_by`, `required_at`, `subdirectory`,
+  `git_reference`, `go_mod_digest`, `member`, `patch_hash`, `patch_source`, `path`,
+  `path_ambiguous`, `path_unmatched`, `path_unverified`, `replaced_by`, `required_at`, `subdirectory`,
   `tarball_url_dependency` or `unrecognised_algorithm`); `digest_scope` is `artifact`, `cache-archive`,
   `uncompressed-tar`, `parent-artifact` or `module-tree`;
 - `report_digest` is the SHA-256 of the canonical JSON of the report without
@@ -731,7 +789,11 @@ Node.js 26.13.0. Each pnpm release ran with a fresh store, so a repeated run
 writes the same bytes. The Cargo fixtures were generated by Cargo 1.40.0,
 1.47.0, 1.75.0, 1.83.0 and 1.100.0, against crates.io sources vendored once and
 read through source replacement, a loopback Git daemon and a loopback sparse
-registry serving crates.io's own crate and index line. The Go fixtures were
+registry serving crates.io's own crate and index line. The Cargo path workspace
+was locked by Cargo 1.83.0 and 1.100.0, which wrote the same lockfiles, with
+Cargo's own member list, its `--locked` verdicts (exit 101 for the copy with
+a registry entry's `source` and `checksum` removed) and `locate-project`
+recorded beside it; two complete runs wrote the same bytes. The Go fixtures were
 generated by Go 1.16.15, 1.17.13, 1.22.2 and 1.27.4, each with fresh module and
 build caches, against `proxy.golang.org` and `sum.golang.org`; every release
 wrote the same `go.sum`, and two complete runs wrote the same bytes. Go 1.27.4

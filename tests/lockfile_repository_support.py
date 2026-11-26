@@ -35,6 +35,17 @@ YARN1 = FIXTURES / "yarn-1.22.22-v1" / "yarn.lock.gz"
 BERRY = FIXTURES / "yarn-4.19.0-berry" / "yarn.lock.gz"
 PNPM = FIXTURES / "pnpm-9.15.9-v9" / "pnpm-lock.yaml.gz"
 CARGO = FIXTURES / "cargo-1.83.0-sparse-v4" / "Cargo.lock.gz"
+# The path workspace Cargo 1.83.0 and 1.100.0 locked, with the member b's own lockfile, stored flattened.
+CARGO_PATHS = FIXTURES / "cargo-1.100.0-paths"
+CARGO_PATH_FILES = {
+    "Cargo.lock": "Cargo.lock",
+    "Cargo.toml": "Cargo.toml",
+    "crates/a/Cargo.toml": "crates-a-Cargo.toml",
+    "crates/b/Cargo.lock": "crates-b-Cargo.lock",
+    "crates/b/Cargo.toml": "crates-b-Cargo.toml",
+    "vendor/inrepo/Cargo.toml": "vendor-inrepo-Cargo.toml",
+    "vendor/ryu/Cargo.toml": "vendor-ryu-Cargo.toml",
+}
 GO_SUM = FIXTURES / "go-1.27.4" / "go.sum.gz"
 GO_MOD = FIXTURES / "go-1.27.4" / "go.mod.gz"
 # The workspace Go 1.27.4 wrote: go.work, go.work.sum and two members, stored flattened.
@@ -153,6 +164,9 @@ def build_lockfile_repository(root: Path) -> GitRepository:
     repository.write_text("tools/yarn.lock", 'left-pad@^1.3.0:\n  version "1.3.0"\n')
     repository.write_text("empty/yarn.lock", "")
     repository.write_text("crates/Cargo.lock", fixture_text(CARGO))
+    # At the root, so the crate outside the workspace escapes the repository as it did for Cargo.
+    for path, name in CARGO_PATH_FILES.items():
+        repository.write_text(path, fixture_text(CARGO_PATHS / f"{name}.gz"))
     repository.write_text("go/go.sum", "example.com/mod v1.0.0 h1:abc=\n")
     repository.write_text("gomod/go.sum", fixture_text(GO_SUM))
     repository.write_text("gomod/go.mod", fixture_text(GO_MOD))

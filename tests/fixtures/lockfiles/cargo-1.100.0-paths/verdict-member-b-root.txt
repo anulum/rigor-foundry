@@ -1,0 +1,3 @@
+cargo 1.100.0 locate-project --workspace --message-format plain
+exit status: 0
+<output>/cargo-1.100.0-workspace/Cargo.toml

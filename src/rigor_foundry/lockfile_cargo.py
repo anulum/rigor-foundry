@@ -20,9 +20,16 @@ Each ``[[package]]`` is an entry, at the line of its header, which Cargo writes 
 artifact pinned by the 64-hex sha256 Cargo verifies on download; its origin is the index the
 lockfile names, ``crates.io`` for crates.io's two source IDs, and any other index is noted as an
 alternate registry. A Git package is pinned by the full commit after ``#``, whatever its query
-asks for, and the query is noted. A package with no source is local; its path is only in
-``Cargo.toml``, so it is noted as unverified. A package that names a ``replace`` is in the graph
-only: its replacement is fetched instead, and is classified as its own entry.
+asks for, and the query is noted. A package that names a ``replace`` is in the graph only: its
+replacement is fetched instead, and is classified as its own entry.
+
+A package with no source is a path crate, or a registry entry stripped of what pins it; only the
+manifests can tell. Matched by name and version to the crates ``lockfile_cargo_manifest`` reaches,
+it is local with its ``path`` (and ``member``), ``path-escape`` when a candidate lies outside the
+repository, and noted ``path_ambiguous`` with no finding when two crates in it share the name and
+version. With every manifest read and no match, Cargo ``--locked`` refuses it and Cargo otherwise
+resolves it again, so it is ``missing-digest`` with ``path_unmatched``. Without the manifests, or
+when one cannot be read, it stays local and noted ``path_unverified``.
 """
 
 from __future__ import annotations
@@ -32,6 +39,7 @@ from dataclasses import dataclass
 from typing import Final
 from urllib.parse import urlsplit
 
+from .lockfile_cargo_manifest import CargoPaths, escapes
 from .lockfile_digests import DigestReading, missing_digest, read_hex_digest
 from .lockfile_forms import artifact_entry, unknown_entry, vcs_entry
 from .lockfile_model import LockedEntry, LockfileRefusal
@@ -135,12 +143,50 @@ def _replaced_target(replace: str, packages: list[dict[str, object]]) -> None:
     raise LockfileRefusal("unparseable")
 
 
+def _sourceless(
+    key: str, line: int, package: dict[str, object], paths: CargoPaths | None
+) -> LockedEntry:
+    """Classify a package with no source by the path crates the manifests reach."""
+    unverified = ("path_unverified", "manifest")
+    if paths is None:
+        return LockedEntry(key, line, "local", notes=(unverified,))
+    found = paths.match(str(package["name"]), str(package["version"]))
+    if found.kind == "local":
+        member = (("member", "true"),) if found.member else ()
+        return LockedEntry(key, line, "local", notes=(*member, ("path", found.directories[0])))
+    if found.kind == "escape":
+        escaping = next(directory for directory in found.directories if escapes(directory))
+        shared = (
+            (("path_ambiguous", ",".join(found.directories)),)
+            if len(found.directories) > 1
+            else ()
+        )
+        return LockedEntry(
+            key,
+            line,
+            "unpinned",
+            ("path-escape",),
+            form="path",
+            notes=(("path", escaping), *shared),
+        )
+    if found.kind == "ambiguous":
+        return LockedEntry(
+            key, line, "local", notes=(("path_ambiguous", ",".join(found.directories)), unverified)
+        )
+    if found.kind == "unmatched":
+        return artifact_entry(
+            key, line, missing_digest(), None, set(), notes=(("path_unmatched", "manifest"),)
+        )
+    return LockedEntry(key, line, "local", notes=(unverified,))
+
+
 def _classify(
     key: str,
     line: int,
     package: dict[str, object],
     checksum: object,
     packages: list[dict[str, object]],
+    paths: CargoPaths | None,
 ) -> LockedEntry:
     """Classify one package."""
     replace = text_field(package, "replace")
@@ -149,7 +195,7 @@ def _classify(
         return LockedEntry(key, line, "graph-only", notes=(("replaced_by", replace),))
     source = text_field(package, "source")
     if source is None:
-        return LockedEntry(key, line, "local", notes=(("path_unverified", "manifest"),))
+        return _sourceless(key, line, package, paths)
     reading = _reading(checksum)
     if source.startswith(("registry+", "sparse+")):
         return _registry(key, line, source, reading)
@@ -158,13 +204,16 @@ def _classify(
     return unknown_entry(key, line)
 
 
-def classify_cargo_lockfile(text: str) -> CargoLockfile:
+def classify_cargo_lockfile(text: str, paths: CargoPaths | None = None) -> CargoLockfile:
     """Classify every entry of one ``Cargo.lock``.
 
     Parameters
     ----------
     text : str
         The lockfile text.
+    paths : CargoPaths | None
+        The path crates of the workspace rooted beside it, or ``None`` to leave every package
+        with no source unverified.
 
     Returns
     -------
@@ -192,6 +241,6 @@ def classify_cargo_lockfile(text: str) -> CargoLockfile:
                 f"{_CHECKSUM_KEY}{package['name']} {package['version']} ({_unfragmented(source)})"
             )
         )
-        entries.append(_classify(key, line, package, checksum, packages))
+        entries.append(_classify(key, line, package, checksum, packages, paths))
     unused = tables(table(document.get("patch", {})).get("unused", []))
     return CargoLockfile(version, tuple(entries), len(unused))

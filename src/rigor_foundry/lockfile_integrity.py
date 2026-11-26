@@ -17,27 +17,25 @@ ancestor's findings in the report, but not as candidates. A refused file becomes
 
 from __future__ import annotations
 
-import hashlib
 import os
 import posixpath
+import tomllib
 from collections.abc import Callable, Mapping
-from types import MappingProxyType
 from typing import Final, Literal
 
-from .candidate_anchor import RepositoryTreeAnchor, TrackedBlobAnchor
 from .git_inventory import GitInventory, TrackedFile
 from .lockfile_cargo import classify_cargo_lockfile
+from .lockfile_cargo_manifest import cargo_paths, escapes
 from .lockfile_go import MemberSums, classify_go_lockfile, classify_go_work_sum
 from .lockfile_gomod import parse_go_mod
 from .lockfile_gowork import parse_go_work
 from .lockfile_kinds import PNPM_LOCK, is_lockfile_path, lockfile_kind
 from .lockfile_manifest import (
-    ManifestCheck,
     TrackedManifest,
     pipenv_manifest_check,
     poetry_manifest_check,
 )
-from .lockfile_model import EntryFinding, LockfileKind, LockfileRefusal, LockfileResult
+from .lockfile_model import LockfileKind, LockfileRefusal, LockfileResult
 from .lockfile_npm import classify_npm_lockfile
 from .lockfile_npmrc import (
     DEFAULT_NPM_REGISTRY,
@@ -51,6 +49,21 @@ from .lockfile_pnpm import classify_pnpm_lockfile
 from .lockfile_pnpm_config import PnpmWorkspace, read_pnpm_workspace
 from .lockfile_poetry import classify_poetry_lockfile
 from .lockfile_poetry_sources import read_poetry_declaration
+from .lockfile_projection import (
+    DRIFT_RULE_ID as DRIFT_RULE_ID,
+)
+from .lockfile_projection import (
+    FINDING_RULE_IDS as FINDING_RULE_IDS,
+)
+from .lockfile_projection import (
+    REFUSED_RULE_ID as REFUSED_RULE_ID,
+)
+from .lockfile_projection import (
+    RULE_GUIDANCE as RULE_GUIDANCE,
+)
+from .lockfile_projection import (
+    lockfile_candidates as lockfile_candidates,
+)
 from .lockfile_yarn1 import classify_yarn1_lockfile
 from .lockfile_yarn_berry import classify_yarn_berry_lockfile
 from .lockfile_yarnrc import (
@@ -65,24 +78,8 @@ from .lockfile_yarnrc_yml import (
     YarnrcYml,
     read_yarnrc_yml,
 )
-from .models import Candidate, Confidence
-from .rule_guidance import RuleGuidance
+from .models import Candidate
 
-REFUSED_RULE_ID: Final = "SC003-lockfile-refused"
-DRIFT_RULE_ID: Final = "SC011-lockfile-manifest-drift"
-FINDING_RULE_IDS: Final[Mapping[EntryFinding, str]] = MappingProxyType(
-    {
-        "missing-digest": "SC004-lockfile-missing-digest",
-        "weak-digest": "SC005-lockfile-weak-digest",
-        "malformed-digest": "SC006-lockfile-malformed-digest",
-        "floating-ref": "SC007-lockfile-floating-ref",
-        "origin-mismatch": "SC008-lockfile-origin-mismatch",
-        "origin-unknown": "SC009-lockfile-origin-unknown",
-        "path-escape": "SC010-lockfile-path-escape",
-        "unknown-form": "SC012-lockfile-unknown-form",
-    }
-)
-_MEDIUM_CONFIDENCE: Final[frozenset[EntryFinding]] = frozenset({"origin-unknown", "unknown-form"})
 _NPMRC: Final = ".npmrc"
 _YARNRC: Final = ".yarnrc"
 _YARNRC_YML: Final = ".yarnrc.yml"
@@ -94,123 +91,6 @@ _PYPROJECT: Final = "pyproject.toml"
 _PIPFILE: Final = "Pipfile"
 # The last kind the dispatch reaches; adding a kind to ``LockfileKind`` breaks its type check.
 _LastKind = Literal["pipenv"]
-
-# Fixed rule guidance, the single source for the candidates below and the rule catalogue.
-RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
-    {
-        REFUSED_RULE_ID: RuleGuidance(
-            rationale=(
-                "A tracked lockfile could not be classified, so none of its entries has an "
-                "integrity verdict; an unread lockfile is never evidence that its "
-                "dependencies are pinned."
-            ),
-            verification=(
-                "Read the refusal reason in the candidate evidence. Regenerate the lockfile "
-                "with a supported tool version, remove the conflicting or hostile content, or "
-                "record why this lockfile kind is outside the review."
-            ),
-        ),
-        "SC004-lockfile-missing-digest": RuleGuidance(
-            rationale=(
-                "The locked artifact records no integrity digest, so the installer cannot "
-                "detect a substituted or tampered download."
-            ),
-            verification=(
-                "Regenerate the lockfile so the entry records a SHA-256 or stronger digest, "
-                "and confirm that the digest matches the artifact the registry serves."
-            ),
-        ),
-        "SC005-lockfile-weak-digest": RuleGuidance(
-            rationale=(
-                "The locked artifact is protected only by SHA-1 or MD5, whose collision "
-                "resistance no longer pins content against a capable adversary."
-            ),
-            verification=(
-                "Regenerate the lockfile with a current tool so the entry records SHA-512, "
-                "SHA-384 or SHA-256, and confirm the new digest against the registry."
-            ),
-        ),
-        "SC006-lockfile-malformed-digest": RuleGuidance(
-            rationale=(
-                "A listed digest does not decode: its algorithm, encoding or length is wrong. "
-                "A malformed digest beside a valid one is never ignored, because tools "
-                "differ in which one they check."
-            ),
-            verification=(
-                "Inspect the entry's digest text, find how it was produced, and regenerate "
-                "the entry from the registry rather than editing the digest by hand."
-            ),
-        ),
-        "SC007-lockfile-floating-ref": RuleGuidance(
-            rationale=(
-                "The VCS source names a branch, a tag or an abbreviated commit, so the code "
-                "it installs can change without the lockfile changing."
-            ),
-            verification=(
-                "Pin the dependency to a full commit id, or to a released version from the "
-                "registry with an accepted digest, and regenerate the lockfile."
-            ),
-        ),
-        "SC008-lockfile-origin-mismatch": RuleGuidance(
-            rationale=(
-                "The artifact resolves from a host that is not the registry the repository "
-                "declares, which can mean dependency confusion or an unreviewed mirror."
-            ),
-            verification=(
-                "Confirm that the host is an intended source, then declare it in the "
-                "repository's registry configuration, or regenerate the entry from the "
-                "declared registry."
-            ),
-        ),
-        "SC009-lockfile-origin-unknown": RuleGuidance(
-            rationale=(
-                "The repository's registry declaration cannot be read with certainty, so the "
-                "artifact's origin cannot be compared; an unknown origin is never a pass."
-            ),
-            verification=(
-                "Track the registry configuration in the repository without environment "
-                "interpolation or a replaced placeholder host, then rescan."
-            ),
-        ),
-        "SC010-lockfile-path-escape": RuleGuidance(
-            rationale=(
-                "A local dependency path resolves outside the repository root, so its "
-                "content is neither versioned nor reviewed with the repository."
-            ),
-            verification=(
-                "Move the dependency inside the repository, or replace it with a pinned "
-                "registry or VCS source."
-            ),
-        ),
-        DRIFT_RULE_ID: RuleGuidance(
-            rationale=(
-                "The lockfile records a hash of the manifest it was made from, and that hash "
-                "matches no form the tool that wrote it, or the current release, computes from "
-                "the tracked manifest, so the locked set may not be what the manifest declares."
-            ),
-            verification=(
-                "Regenerate the lockfile from the tracked manifest with the project's tool, or "
-                "restore the manifest the lockfile was made from, and confirm that the tool's own "
-                "freshness check passes."
-            ),
-        ),
-        "SC012-lockfile-unknown-form": RuleGuidance(
-            rationale=(
-                "The entry uses a form these rules do not know, so it has no integrity "
-                "verdict; an unknown form is reported rather than skipped."
-            ),
-            verification=(
-                "Identify how the entry is resolved and fetched, and confirm its integrity by "
-                "other means, or regenerate the lockfile with a supported tool."
-            ),
-        ),
-    }
-)
-
-
-def _sha256(text: str) -> str:
-    """Return the SHA-256 of a string, so evidence never copies repository text."""
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def _config_text(inventory: GitInventory, lock_path: str, name: str) -> tuple[bool, str | None]:
@@ -373,6 +253,82 @@ def _tracked_at(inventory: GitInventory, path: str) -> tuple[bool, str | None]:
     return not os.path.lexists(inventory.root / path), None
 
 
+def _cargo(inventory: GitInventory, item: TrackedFile, text: str) -> LockfileResult:
+    """Classify a ``Cargo.lock`` with the path crates of the workspace rooted beside it."""
+    tracked = frozenset(file.path for file in inventory.files)
+
+    def read(path: str) -> tuple[bool, str | None]:
+        return _tracked_at(inventory, path)
+
+    lock_dir = posixpath.dirname(item.path)
+    cargo = classify_cargo_lockfile(text, cargo_paths(lock_dir, read, tracked))
+    return LockfileResult(
+        item.path,
+        item.content_digest,
+        "cargo",
+        cargo.version,
+        None,
+        cargo.entries,
+        unused_patches=cargo.unused_patches,
+        ignored_lockfile_of=_ignored_lockfile_of(lock_dir, read, tracked),
+    )
+
+
+def _manifest_document(
+    read: Callable[[str], tuple[bool, str | None]], directory: str
+) -> tuple[bool, dict[str, object] | None]:
+    """Return whether a directory's ``Cargo.toml`` decides with certainty, and its parsed text."""
+    certain, text = read(posixpath.join(directory, "Cargo.toml"))
+    if not certain:
+        return False, None
+    if text is None:
+        return True, None
+    try:
+        return True, tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return False, None
+
+
+def _ignored_lockfile_of(
+    lock_dir: str, read: Callable[[str], tuple[bool, str | None]], tracked: frozenset[str]
+) -> str | None:
+    """Return the root ``Cargo.lock`` Cargo uses instead of a member's own, if there is one.
+
+    As Cargo's ``find_root`` does: a package whose own manifest has ``[workspace]`` is its own
+    root; ``package.workspace`` names the root explicitly; otherwise the first directory above with
+    a ``Cargo.toml`` holding ``[workspace]`` is the root. The member's own lockfile is then not read
+    when that root includes it. Only tracked text is read, and an unreadable manifest on the way
+    decides nothing.
+    """
+    certain, own = _manifest_document(read, lock_dir)
+    if not certain or own is None or "workspace" in own:
+        return None
+    package = own.get("package")
+    explicit = package.get("workspace") if isinstance(package, dict) else None
+    if isinstance(explicit, str):
+        root = posixpath.normpath(posixpath.join(lock_dir, explicit))
+        if escapes(root):
+            return None
+        candidates = ["" if root == "." else root]
+    else:
+        candidates = []
+        directory = lock_dir
+        while directory:
+            directory = posixpath.dirname(directory)
+            candidates.append(directory)
+    for directory in candidates:
+        certain, document = _manifest_document(read, directory)
+        if not certain:
+            return None
+        if document is None or "workspace" not in document:
+            continue
+        root_lock = posixpath.join(directory, "Cargo.lock")
+        if root_lock in tracked and lock_dir in cargo_paths(directory, read, tracked).members:
+            return root_lock
+        return None
+    return None
+
+
 def _go_workspace(inventory: GitInventory, item: TrackedFile, text: str) -> LockfileResult:
     """Classify a ``go.work.sum`` with the ``go.work`` beside it and every member's ``go.sum``."""
     lock_dir = posixpath.dirname(item.path)
@@ -481,16 +437,7 @@ def _assess(inventory: GitInventory, item: TrackedFile) -> LockfileResult:
             hosts, workspace = pnpm_configuration(inventory, item.path)
             version, entries = classify_pnpm_lockfile(text, lock_dir, hosts, workspace)
         elif kind == "cargo":
-            cargo = classify_cargo_lockfile(text)
-            return LockfileResult(
-                item.path,
-                item.content_digest,
-                kind,
-                cargo.version,
-                None,
-                cargo.entries,
-                unused_patches=cargo.unused_patches,
-            )
+            return _cargo(inventory, item, text)
         elif kind == "go" and posixpath.basename(item.path) == _GO_WORK_SUM:
             return _go_workspace(inventory, item, text)
         elif kind == "go":
@@ -569,102 +516,6 @@ def assess_lockfiles(inventory: GitInventory) -> tuple[LockfileResult, ...]:
         key=lambda item: item.path,
     )
     return tuple(_assess(inventory, item) for item in items)
-
-
-def _candidate(
-    rule_id: str,
-    anchor: TrackedBlobAnchor | RepositoryTreeAnchor,
-    symbol: str,
-    evidence: str,
-    confidence: Confidence,
-) -> Candidate:
-    """Build one supply-chain candidate with its rule's fixed guidance."""
-    guidance = RULE_GUIDANCE[rule_id]
-    return Candidate.build(
-        category="supply-chain",
-        rule_id=rule_id,
-        anchor=anchor,
-        symbol=symbol,
-        evidence=evidence,
-        confidence=confidence,
-        rationale=guidance.rationale,
-        verification=guidance.verification,
-    )
-
-
-def lockfile_candidates(
-    inventory: GitInventory, results: tuple[LockfileResult, ...]
-) -> tuple[Candidate, ...]:
-    """Return the candidates of the lockfile results.
-
-    Parameters
-    ----------
-    inventory : GitInventory
-        The tracked repository content the results were read from.
-    results : tuple[LockfileResult, ...]
-        The results of ``assess_lockfiles``.
-
-    Returns
-    -------
-    tuple[Candidate, ...]
-        One candidate per refused file, one per finding of each entry the lockfile records
-        itself, and one per lockfile whose manifest hash has drifted, in result and entry order.
-    """
-    items = {item.path: item for item in inventory.files}
-    candidates: list[Candidate] = []
-    for result in results:
-        item = items[result.path]
-        if result.refusal_reason is not None:
-            anchor: TrackedBlobAnchor | RepositoryTreeAnchor = (
-                TrackedBlobAnchor.build(item, line_start=1)
-                if item.text
-                else RepositoryTreeAnchor.build(inventory, path=item.path)
-            )
-            evidence = (
-                f"file_sha256={result.file_sha256}; kind={result.kind or 'unknown'}; "
-                f"reason={result.refusal_reason}"
-            )
-            if result.refusal_detail is not None:
-                evidence += f"; detail={result.refusal_detail}"
-            candidates.append(_candidate(REFUSED_RULE_ID, anchor, "lockfile", evidence, "high"))
-            continue
-        for entry in result.entries:
-            if entry.inherited_from is not None:
-                continue
-            for finding in entry.findings:
-                evidence = (
-                    f"file_sha256={result.file_sha256}; key_sha256={_sha256(entry.key)}; "
-                    f"class={entry.entry_class}; finding={finding}; origin={entry.origin or 'none'}"
-                )
-                required_at = dict(entry.notes).get("required_at")
-                if required_at is not None:
-                    evidence += f"; required_at={required_at}"
-                confidence: Confidence = "medium" if finding in _MEDIUM_CONFIDENCE else "high"
-                candidates.append(
-                    _candidate(
-                        FINDING_RULE_IDS[finding],
-                        TrackedBlobAnchor.build(item, line_start=entry.line),
-                        "lockfile-entry",
-                        evidence,
-                        confidence,
-                    )
-                )
-        check = result.manifest_check
-        if check is not None and check.state == "drift":
-            candidates.append(_drift_candidate(item, result.file_sha256, check))
-    return tuple(candidates)
-
-
-def _drift_candidate(item: TrackedFile, file_sha256: str, check: ManifestCheck) -> Candidate:
-    """Return the SC011 candidate of one lockfile whose manifest hash has drifted."""
-    writer = check.writer or ("none" if check.accepted == ("plette", "canonical") else "unknown")
-    evidence = (
-        f"file_sha256={file_sha256}; manifest={check.manifest_path}; "
-        f"manifest_sha256={check.manifest_sha256 or 'none'}; recorded={check.recorded or 'none'}; "
-        f"writer={writer}; accepted={','.join(check.accepted)}"
-    )
-    anchor = TrackedBlobAnchor.build(item, line_start=check.hash_line)
-    return _candidate(DRIFT_RULE_ID, anchor, "lockfile", evidence, "high")
 
 
 def scan_lockfile_integrity(inventory: GitInventory) -> tuple[Candidate, ...]:

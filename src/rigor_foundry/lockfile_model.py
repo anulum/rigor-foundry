@@ -313,6 +313,9 @@ class LockfileResult:
         and Pipenv; ``None`` for other kinds and refused files.
     refusal_detail : str | None
         The refusal's bounded ``key=value`` detail, when it has one; ``None`` otherwise.
+    ignored_lockfile_of : str | None
+        For a classified ``Cargo.lock`` of a workspace member, the root ``Cargo.lock`` Cargo
+        uses instead, so that a reviewer sees this file is not read; ``None`` otherwise.
     """
 
     path: str
@@ -327,6 +330,7 @@ class LockfileResult:
     manifest_hash: str | None = None
     manifest_check: ManifestCheck | None = None
     refusal_detail: str | None = None
+    ignored_lockfile_of: str | None = None
 
     def __post_init__(self) -> None:
         """Refuse a result that breaks the file-level rules."""
@@ -337,6 +341,16 @@ class LockfileResult:
         _require(
             self.dropped_lines is None or self.dropped_lines >= 0,
             "a dropped-line count is never negative",
+        )
+        _require(
+            self.ignored_lockfile_of is None
+            or (
+                self.kind == "cargo"
+                and self.refusal_reason is None
+                and self.ignored_lockfile_of.rsplit("/", 1)[-1] == "Cargo.lock"
+                and self.ignored_lockfile_of != self.path
+            ),
+            "only a classified member Cargo.lock names the root Cargo.lock used instead",
         )
         _require(bool(self.path), "a result needs its path")
         _require(
@@ -396,4 +410,5 @@ class LockfileResult:
             if self.manifest_check is None
             else self.manifest_check.to_dict(),
             "refusal_detail": self.refusal_detail,
+            "ignored_lockfile_of": self.ignored_lockfile_of,
         }

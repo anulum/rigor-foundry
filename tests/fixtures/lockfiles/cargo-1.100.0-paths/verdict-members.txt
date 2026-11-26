@@ -1,0 +1,5 @@
+cargo 1.100.0 metadata --offline --locked --format-version 1 --no-deps (packages and members)
+exit status: 0
+a 0.1.0 crates/a/Cargo.toml member
+b 0.1.0 crates/b/Cargo.toml member
+inrepo 0.1.0 vendor/inrepo/Cargo.toml member
