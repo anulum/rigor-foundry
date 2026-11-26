@@ -2434,6 +2434,162 @@
     {
       "checksum_behavior": null,
       "dropped_lines": null,
+      "entries": [
+        {
+          "archive_commit": null,
+          "class": "commit-pinned",
+          "commit_hash_algorithm": "sha1",
+          "digest_algorithms": [],
+          "digest_scope": null,
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "gitlib",
+          "line": 4,
+          "notes": {
+            "requested_revision": "main"
+          },
+          "origin": "127.0.0.1"
+        },
+        {
+          "archive_commit": null,
+          "class": "unpinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256"
+          ],
+          "digest_scope": "artifact",
+          "findings": [
+            "path-escape"
+          ],
+          "form": "artifact",
+          "inherited_from": null,
+          "key": "idna",
+          "line": 13,
+          "notes": {},
+          "origin": "local"
+        },
+        {
+          "archive_commit": null,
+          "class": "unpinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256"
+          ],
+          "digest_scope": "artifact",
+          "findings": [
+            "path-escape"
+          ],
+          "form": "artifact",
+          "inherited_from": null,
+          "key": "toml",
+          "line": 22,
+          "notes": {},
+          "origin": "local"
+        }
+      ],
+      "file_sha256": "9747dce2b487b5889e91d762f7f72a3fde633c2b3fe3036004efef80056084f3",
+      "format_version": "1.0",
+      "ignored_lockfile_of": null,
+      "kind": "pylock",
+      "manifest_check": null,
+      "manifest_hash": null,
+      "path": "pylock/pylock.toml",
+      "refusal_detail": null,
+      "refusal_reason": null,
+      "status": "classified",
+      "unused_patches": null
+    },
+    {
+      "checksum_behavior": null,
+      "dropped_lines": null,
+      "entries": [
+        {
+          "archive_commit": null,
+          "class": "artifact-pinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256"
+          ],
+          "digest_scope": "artifact",
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "attrs@22.1.0",
+          "line": 5,
+          "notes": {},
+          "origin": "files.pythonhosted.org"
+        },
+        {
+          "archive_commit": null,
+          "class": "artifact-pinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256",
+            "sha256"
+          ],
+          "digest_scope": "artifact",
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "idna@3.4",
+          "line": 10,
+          "notes": {
+            "file_host": "files.pythonhosted.org"
+          },
+          "origin": "pypi.org"
+        },
+        {
+          "archive_commit": null,
+          "class": "local",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [],
+          "digest_scope": null,
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "localpkg",
+          "line": 17,
+          "notes": {
+            "editable": "false"
+          },
+          "origin": null
+        },
+        {
+          "archive_commit": null,
+          "class": "artifact-pinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256",
+            "sha256"
+          ],
+          "digest_scope": "artifact",
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "six@1.16.0",
+          "line": 21,
+          "notes": {
+            "file_host": "files.pythonhosted.org"
+          },
+          "origin": "pypi.org"
+        }
+      ],
+      "file_sha256": "7c7f971231546dbe0653a78fec57adbd1a69bbf02ee399bb464ce2b1d439eca9",
+      "format_version": "1.0",
+      "ignored_lockfile_of": null,
+      "kind": "pylock",
+      "manifest_check": null,
+      "manifest_hash": null,
+      "path": "pylock/pylock.uv.toml",
+      "refusal_detail": null,
+      "refusal_reason": null,
+      "status": "classified",
+      "unused_patches": null
+    },
+    {
+      "checksum_behavior": null,
+      "dropped_lines": null,
       "entries": [],
       "file_sha256": "2064c0d477d3fafb2bee3eeb8c6f01ba48a30919c938d94e0aae2ea159f9e812",
       "format_version": null,
@@ -4002,25 +4158,25 @@
       "unused_patches": null
     }
   ],
-  "head": "14487cc94313f2df9d7c47084db455c0e54f2492",
-  "head_tree": "425d31d9de56e5917f75a52f367673bc4a593e01",
-  "report_digest": "2ab54abb7fd70e5500ff6448249e2389e604776f82fdfedc7cb0a68e9d1811b1",
-  "rule_pack_digest": "b187286476a23fb3cad28a9c496cbb5233920660d8cc96fc5c3f0ec37775d7fa",
-  "rule_pack_version": "rigor-foundry/1.30.0",
+  "head": "0dec314030ebf96b36a59cfd94998810d9a728a4",
+  "head_tree": "e0d385c197d12786fe634433eeecf0c8fb7ab1a8",
+  "report_digest": "bad40e0b5a4abd63a02bdfa352c675d29f6fd0f66fe2b5de86626a673dfa91c5",
+  "rule_pack_digest": "1a6ea571fa24d88be5ac2d5b3e62a9ae9d5b6b9411c0b5441f4648db54f77d11",
+  "rule_pack_version": "rigor-foundry/1.31.0",
   "schema": "rigor.lockfile-integrity-report.v1",
   "scope_note": "Installer configuration that weakens verification, such as Yarn's checksumBehavior, approvedGitRepositories, unsafeHttpWhitelist or enableStrictSsl, is evaluated by a separate configuration rule. A pinned entry is not proof that the installer verifies it.",
   "summary": {
     "classes": {
-      "artifact-pinned": 164,
-      "commit-pinned": 8,
+      "artifact-pinned": 167,
+      "commit-pinned": 9,
       "graph-only": 7,
-      "local": 29,
+      "local": 30,
       "unclassified": 1,
-      "unpinned": 11
+      "unpinned": 13
     },
-    "classified_files": 16,
-    "entries": 220,
-    "files": 24,
+    "classified_files": 18,
+    "entries": 227,
+    "files": 26,
     "findings": {
       "floating-ref": 1,
       "malformed-digest": 2,
@@ -4028,7 +4184,7 @@
       "missing-digest": 5,
       "origin-mismatch": 2,
       "origin-unknown": 4,
-      "path-escape": 2,
+      "path-escape": 4,
       "unknown-form": 1,
       "weak-digest": 1
     },
@@ -4051,5 +4207,5 @@
     },
     "refused_files": 8
   },
-  "tracked_content_digest": "55d0cc8a6d38acf9158556d653286ab9e186fbf31e2ef85cf62d5c3130337720"
+  "tracked_content_digest": "889869d4834e6caf041a5d4987d2cb750b33b4c7ea5431ce84eb830c6e55d4fc"
 }

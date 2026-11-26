@@ -27,7 +27,8 @@ and `9.0`), `rigor-foundry/1.24.0` adds Cargo (`Cargo.lock` v1 to v4),
 6), `rigor-foundry/1.28.0` compares Poetry's and Pipenv's manifest hashes
 (`SC011`), `rigor-foundry/1.29.0` reads Go workspaces (`go.work.sum`, with
 `go.work` and its members' `go.sum` files), and `rigor-foundry/1.30.0` matches
-Cargo's sourceless entries to the tracked manifests' path crates. Every lockfile kind the rules recognise is now classified. All the rules are in maturity probation.
+Cargo's sourceless entries to the tracked manifests' path crates, and
+`rigor-foundry/1.31.0` adds PEP 751 `pylock.toml` as the ninth kind. Every lockfile kind the rules recognise is now classified. All the rules are in maturity probation.
 
 ## One class per entry
 
@@ -69,7 +70,14 @@ and every token is validated:
   algorithm matches (`check_against_chunks`). Either way a weak hash is a way
   in. See the two sections below;
 - an `integrity` field that is present but empty is malformed; only an absent
-  field is `missing-digest`.
+  field is `missing-digest`;
+- **`pylock.toml` accepts the standard's own set.** Its hashes are keyed by
+  `hashlib` name, and the standard asks for a secure algorithm from
+  `hashlib.algorithms_guaranteed`, so for this kind only `sha3_256`,
+  `sha3_384`, `sha3_512`, `blake2b` (64 bytes) and `blake2s` (32 bytes) are
+  accepted beside the SHA-2 three, each as lowercase hex of its fixed length.
+  Every other kind keeps the table its consumer verifies with. See
+  [pylock.toml lockfiles](#pylocktoml-lockfiles).
 
 ## npm lockfiles
 
@@ -559,6 +567,65 @@ member `go.sum` files for the fixtures, so `format_version` is `go.work.sum`.
   It is recorded as the file's `manifest_hash`, a drift signal, and is compared
   with the `Pipfile`; see [Manifest drift](#manifest-drift).
 
+## pylock.toml lockfiles
+
+From `rigor-foundry/1.31.0`, a PEP 751 lock file (`pylock-toml.rst`,
+packaging.python.org) is read as the kind `pylock`. pip 25.1 and 26.3,
+uv 0.13.10, PDM 2.29.7 and Pipenv 2026.12.1 wrote the fixtures.
+
+- **Names and version.** `pylock.toml` and `pylock.<name>.toml`, with one name
+  and no dot in it, compared case-sensitively. `lock-version` must be the
+  string `"1.0"`; another minor, another major or a non-string is
+  `unsupported-version`, and a missing one is `missing-version`. A missing
+  `created-by` is `unparseable`; `format_version` is `1.0`.
+- **Entries.** Each `[[packages]]` table is an entry at its header line (an
+  inline `packages` array stands at its own line), keyed `name` or
+  `name@version`, with `#2`, `#3` … for a package listed again. Markers,
+  groups and `requires-python` are not read, so repeats are not a conflict.
+  A header counts in any TOML spelling of `packages`, quoted, literal or
+  escaped, and header lines must match the packages one for one, so a header
+  inside a multi-line string refuses the file `unparseable`. Without headers,
+  exactly one `packages =` line must stand before the first table.
+- **One source per package.** `vcs`, `directory`, `archive`, and `sdist` with
+  `wheels` exclude each other: two are `conflicting-entries`, as an installer
+  must refuse them, and none is `unknown-form`.
+- **`sdist` and `wheels`** pin only when every listed file has an accepted
+  hash: the installer picks one wheel for the platform, so one file without one
+  weakens some install. A weak hash anywhere in a table is `weak-digest`, and
+  an algorithm outside the set (`sha224`, `sha3_224`, the `shake` names) is
+  `malformed-digest`, noted `unrecognised_algorithm`. A hash name that is not
+  printable ASCII without whitespace, the empty name included, cannot be
+  noted and refuses the file `unparseable`.
+- **`archive`** pins by its hashes. Its `path`, read from the lock file's
+  directory, decides when given, as the standard says, and a `file:` URL beside
+  it is noted `file_url`. **A `file:` URL alone**, which pip writes for a local
+  file, names one machine's absolute path, with or without a host, so it is
+  `path-escape`; its hashes are still read. Wheels and sdists by `path` or by a
+  `file:` URL are read the same way.
+- **`directory`** is `local`, or `path-escape` outside the repository;
+  `editable` is noted when given.
+- **`vcs`** is `commit-pinned` by a 40- or 64-hex `commit-id`, and a missing or
+  short one is `floating-ref`; `requested-revision` is noted. A fragment of the
+  URL's own, such as `#egg=`, is set aside, so it never hides the commit. A
+  `vcs.path` checkout is `local` under the path rules.
+- **URLs `urllib` cannot split,** such as an unclosed IPv6 host, refuse the file
+  `unparseable` wherever they stand: `index`, `archive.url`, a file's `url` or
+  `vcs.url`. The scan goes on with every other file.
+- **Origins.** A `pylock.toml` declares no sources. The origin is the `index`
+  host when given, otherwise the file URL's host (`files.pythonhosted.org` for
+  PyPI's files), and a local file's is `local`. A file host other than the
+  index host is noted `file_host`, with no finding: PyPI's Simple API serves its
+  files from another host. There is no `origin-mismatch` or `origin-unknown`.
+- **Not read:** `[tool.*]` (PDM's own project hash and Pipenv's
+  `generation_date` included), `size`, `upload-time` and
+  `attestation-identities`.
+- **A limit: file contents are not read.** A well-formed hash that does not
+  match its file reads as pinned. Pipenv 2026.12.1's `pylock --generate` writes,
+  for a local file, the hash of PyPI's other distribution of that release (its
+  `Pipfile.lock` lists both), so an installer refuses the file while the rule
+  reads it as pinned; the fixture keeps it as written. Comparing a tracked
+  `archive.path` with its hash is a registered follow-up.
+
 ## Manifest drift
 
 `rigor-foundry/1.28.0` compares the manifest hash that a Poetry or Pipenv
@@ -690,10 +757,10 @@ A refused file names its reason and has no entry results.
 
 | Reason | When |
 |---|---|
-| `unparseable` | not one strict JSON object, a non-finite number, an entry or level that is not an object, or nesting past the parser's recursion limit; a `go.sum` with no `go.mod` beside it, a `go.sum` line without three fields, or a `go.mod` outside the grammar subset; a `go.work.sum` with no `go.work` beside it, or a `go.work` that Go refuses |
-| `missing-version` | no `lockfileVersion`, or no Poetry `lock-version` |
-| `unsupported-version` | a version the kind's rules do not read, such as an npm `lockfileVersion` other than 1, 2 or 3, or a pnpm branch lockfile |
-| `conflicting-entries` | a key repeated in one object, a version 2 legacy tree that disagrees with `packages`, a Yarn 1 field or specifier repeated, two different `go.sum` hashes of one line kind for one module version, in one file or across a Go workspace's `go.work.sum` and member `go.sum` files, two different `replace` targets for one module version, `[metadata.files]` in a Poetry 2.x lockfile, or a repeated source name in a `Pipfile.lock` |
+| `unparseable` | not one strict JSON object, a non-finite number, an entry or level that is not an object, or nesting past the parser's recursion limit; a `go.sum` with no `go.mod` beside it, a `go.sum` line without three fields, or a `go.mod` outside the grammar subset; a `go.work.sum` with no `go.work` beside it, or a `go.work` that Go refuses; a `pylock.toml` without `created-by`, with a package or source that is not the standard's shape, a hash name that is not printable ASCII without whitespace, a header that cannot be placed, or a URL that `urllib` cannot split; in any lockfile, a VCS source whose URL `urllib` cannot split |
+| `missing-version` | no `lockfileVersion`, or no Poetry or `pylock.toml` `lock-version` |
+| `unsupported-version` | a version the kind's rules do not read, such as an npm `lockfileVersion` other than 1, 2 or 3, a pnpm branch lockfile, or a `pylock.toml` `lock-version` other than the string `"1.0"` |
+| `conflicting-entries` | a key repeated in one object, a version 2 legacy tree that disagrees with `packages`, a Yarn 1 field or specifier repeated, two different `go.sum` hashes of one line kind for one module version, in one file or across a Go workspace's `go.work.sum` and member `go.sum` files, two different `replace` targets for one module version, `[metadata.files]` in a Poetry 2.x lockfile, a repeated source name in a `Pipfile.lock`, or two sources in one `pylock.toml` package |
 | `unreadable` | over the 8 MiB inventory limit, binary, or not UTF-8; for `go.sum`, a `go.mod` beside it that is untracked or not text; for `go.work.sum`, a `go.work` or member `go.sum` that is untracked or not text, or a member outside the repository |
 | `ambiguous-yarn-lock` | a `yarn.lock` with neither, or both, the `# yarn lockfile v1` header and a top-level `__metadata:` block; a byte-order mark is `unparseable` |
 | `unsupported-file-kind` | reserved for a recognised lockfile whose rules are not in this rule pack; since `rigor-foundry/1.27.0` every recognised kind has its rules |
@@ -764,9 +831,11 @@ record:
   `class`, `form`, `findings`, `digest_algorithms`, `digest_scope`,
   `commit_hash_algorithm`, `origin`, `inherited_from`, `archive_commit` and
   `notes` (named evidence: `alias`, `also_in`, `alternate_registry`, `develop`,
-  `digest_problem` with the cache keys, `excluded_at`, `file_hash`, `git_path`,
+  `digest_problem` with the cache keys, `editable`, `excluded_at`, `file_hash`, `file_host`,
+  `file_url`, `git_path`,
   `git_reference`, `go_mod_digest`, `member`, `patch_hash`, `patch_source`, `path`,
-  `path_ambiguous`, `path_unmatched`, `path_unverified`, `replaced_by`, `required_at`, `subdirectory`,
+  `path_ambiguous`, `path_unmatched`, `path_unverified`, `replaced_by`, `requested_revision`,
+  `required_at`, `subdirectory`,
   `tarball_url_dependency` or `unrecognised_algorithm`); `digest_scope` is `artifact`, `cache-archive`,
   `uncompressed-tar`, `parent-artifact` or `module-tree`;
 - `report_digest` is the SHA-256 of the canonical JSON of the report without
@@ -813,5 +882,12 @@ Pipenv 2020.11.15, 2022.12.19, 2023.12.1, 2024.4.1, 2025.0.4 and 2026.12.1, for
 one Pipfile adding an editable path, a development package and, from 2022, a
 custom category; 2023.12.1 and 2024.4.1 wrote the same lockfile. Pipenv records
 PyPI's sdist hash beside a local wheel's own, and 2020.11.15 records it for the
-loopback-index package too; both are accepted hashes. Every failing case is a
-recorded edit of one of them.
+loopback-index package too; both are accepted hashes. The `pylock.toml`
+fixtures were written by pip 25.1 and 26.3, uv 0.13.10, PDM 2.29.7 and Pipenv
+2026.12.1 for one set of requirements, and again for a Git source served by a
+loopback daemon and two local files, each checked against PyPI's sha256; uv
+refuses the `git://` source, as its recorded verdicts show. In pip's and PDM's
+local-file locks the generator's run directory is replaced by `/fixture` as a
+recorded edit, with the original and edited digests and a test that replays it.
+Two complete runs wrote the same bytes, apart from that directory and Pipenv's
+`generation_date`. Every failing case is a recorded edit of one of them.

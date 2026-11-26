@@ -24,7 +24,18 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Final, Literal
 
-DigestAlgorithm = Literal["sha512", "sha384", "sha256", "sha1", "md5"]
+DigestAlgorithm = Literal[
+    "sha512",
+    "sha384",
+    "sha256",
+    "sha1",
+    "md5",
+    "sha3_512",
+    "sha3_384",
+    "sha3_256",
+    "blake2b",
+    "blake2s",
+]
 DigestFinding = Literal["missing-digest", "weak-digest", "malformed-digest"]
 
 DIGEST_BYTES: Final[dict[DigestAlgorithm, int]] = {
@@ -33,8 +44,21 @@ DIGEST_BYTES: Final[dict[DigestAlgorithm, int]] = {
     "sha256": 32,
     "sha1": 20,
     "md5": 16,
+    # pylock.toml names hashlib algorithms; these five are secure and fixed-length, and only the
+    # pylock reader decodes them. blake2b and blake2s at their full hashlib digest sizes.
+    "sha3_512": 64,
+    "sha3_384": 48,
+    "sha3_256": 32,
+    "blake2b": 64,
+    "blake2s": 32,
 }
-ACCEPTED_ALGORITHMS: Final[frozenset[DigestAlgorithm]] = frozenset({"sha512", "sha384", "sha256"})
+ACCEPTED_ALGORITHMS: Final[frozenset[DigestAlgorithm]] = frozenset(
+    {"sha512", "sha384", "sha256", "sha3_512", "sha3_384", "sha3_256", "blake2b", "blake2s"}
+)
+# The algorithms every other kind mirrors from its own consumer: Poetry and Pipenv keep this table.
+MIRRORED_ALGORITHMS: Final[frozenset[DigestAlgorithm]] = frozenset(
+    {"sha512", "sha384", "sha256", "sha1", "md5"}
+)
 
 # ASCII whitespace as the SRI metadata grammar splits it: tab, line feed, form feed,
 # carriage return and space.

@@ -288,8 +288,8 @@ without its binding. `rigor verify-import --report REPORT.json
 tracked lockfile by how its content is pinned, and prints a summary with one
 line per finding of a recorded entry. `--json` prints the full
 `rigor.lockfile-integrity-report.v1` record instead. npm, Yarn 1, Yarn 2+,
-pnpm, Cargo, Go (`go.sum` and a workspace's `go.work.sum`), Poetry and Pipenv
-lockfiles are classified, a Poetry or
+pnpm, Cargo, Go (`go.sum` and a workspace's `go.work.sum`), Poetry, Pipenv and
+PEP 751 `pylock.toml` lockfiles are classified, a Poetry or
 Pipenv lockfile's manifest hash is compared with its tracked manifest, and a
 Cargo lockfile's sourceless entries are matched to its tracked manifests.
 The command shares the scan's Git provenance options. Findings and refusals

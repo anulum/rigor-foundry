@@ -92,6 +92,31 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Lockfile integrity rules read PEP 751 `pylock.toml` and `pylock.<name>.toml`
+  (rule pack `rigor-foundry/1.31.0`), the ninth kind, `lock-version` `"1.0"`.
+  - **Each package** is classified by its one source; two sources are refused.
+    `sdist` and `wheels` pin only when every file has an accepted hash, an
+    `archive` by its hashes with its `path` deciding, a `directory` as local,
+    and `vcs` by a full `commit-id`, even when its URL carries a fragment.
+  - **A hostile file is refused, not fatal.** A URL that `urllib` cannot
+    split, a hash name that is not printable ASCII without whitespace, or a
+    header that cannot be placed refuses the file `unparseable`, and the scan
+    goes on. A VCS source in any lockfile whose URL `urllib` cannot split is
+    refused the same way instead of ending the audit.
+  - **Headers count in every TOML spelling** of `packages`: quoted, literal
+    and escaped.
+  - **A `file:` archive URL alone,** which pip writes for a local file, names
+    one machine's path and is `path-escape`.
+  - **For this kind only,** the standard's `sha3_*`, `blake2b` and `blake2s`
+    hashes are accepted beside SHA-2. md5 and sha1 are weak anywhere.
+  - **The origin** is the `index` host, else the file's host, with a differing
+    file host noted.
+  - **File contents are not read,** so a well-formed hash that does not match
+    its file reads as pinned. Pipenv 2026.12.1 writes such hashes for local
+    files, and the docs state the limit.
+  - **The fixtures** come from pip, uv, PDM and Pipenv, including Git sources
+    from a loopback daemon.
+
 - Lockfile integrity rules match Cargo's sourceless lockfile entries to the
   tracked manifests (rule pack `rigor-foundry/1.30.0`). The `Cargo.toml` beside
   a `Cargo.lock` is read as its workspace root, as Cargo reads it.

@@ -1,0 +1,7 @@
+pipenv 2026.12.1 lock, then pylock --generate
+exit status: 0
+INFO:pip.subprocessor:warning: filtering not recognized by server, ignoring
+Locking  dependencies...
+Updated Pipfile.lock
+(5d031d355bb6c7175702f905867a5e153fc6d66e36bfb8b0c7afe4ab92c1f502)!
+Generated pylock.toml at pylock.toml

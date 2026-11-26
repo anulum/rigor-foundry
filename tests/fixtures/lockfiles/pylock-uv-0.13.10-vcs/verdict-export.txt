@@ -1,0 +1,6 @@
+uv 0.13.10 lock, then export --format pylock.toml
+exit status: 1
+Using CPython 3.13.18 interpreter at: /home/anulum/.local/share/uv/python/cpython-3.13-linux-x86_64-gnu/bin/python3.13
+error: Failed to build `rigor-pylock-vcs-fixture @ file://<output>/uv-0.13.10-export-vcs`
+  cause: Failed to parse entry: `gitlib`
+  cause: Unsupported Git URL scheme `git:` in `git://127.0.0.1:19451/gitlib.git` (expected one of `https:`, `ssh:`, or `file:`)

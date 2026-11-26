@@ -216,7 +216,8 @@ def test_a_hex_digest_that_does_not_decode_exactly_is_malformed(value: str) -> N
 def test_an_unknown_named_algorithm_is_refused_by_the_caller_contract() -> None:
     """A format that names an algorithm outside the table is a programming error."""
     with pytest.raises(ValueError, match="unsupported digest algorithm"):
-        read_hex_digest("sha3_256", _hex("sha256"))
+        # sha3_256 joined the table for pylock; sha224 stays outside it.
+        read_hex_digest("sha224", _hex("sha256"))
     with pytest.raises(ValueError, match="unsupported digest algorithm"):
         read_base64_digest("crc32", "AAAA")
 

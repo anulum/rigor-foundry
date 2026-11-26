@@ -19,9 +19,9 @@ import posixpath
 import re
 from dataclasses import dataclass
 from typing import Final
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
-from .lockfile_digests import DIGEST_BYTES, DigestReading, combine_readings, read_hex_digest
+from .lockfile_digests import MIRRORED_ALGORITHMS, DigestReading, combine_readings, read_hex_digest
 from .lockfile_model import (
     ENTRY_FINDINGS,
     PIN_FAILURES,
@@ -29,6 +29,7 @@ from .lockfile_model import (
     DigestScope,
     EntryFinding,
     LockedEntry,
+    LockfileRefusal,
 )
 
 VCS_URL_PREFIXES: Final = ("git+ssh://", "git+https://", "git+http://", "git+file://", "git://")
@@ -142,6 +143,52 @@ def unknown_entry(key: str, line: int) -> LockedEntry:
     return LockedEntry(key, line, "unclassified", ("unknown-form",))
 
 
+def url_parts(url: str) -> SplitResult:
+    """Split one URL a lockfile records, refusing the lockfile when ``urllib`` cannot.
+
+    Parameters
+    ----------
+    url : str
+        The URL as the lockfile records it.
+
+    Returns
+    -------
+    SplitResult
+        Its scheme, network location, path, query and fragment.
+
+    Raises
+    ------
+    LockfileRefusal
+        ``unparseable`` for a URL that ``urlsplit`` rejects, such as an unclosed IPv6 host, so
+        that one hostile file is refused instead of ending the audit.
+    """
+    try:
+        return urlsplit(url)
+    except ValueError as error:
+        raise LockfileRefusal("unparseable") from error
+
+
+def url_host(url: str) -> str | None:
+    """Return the host of one URL a lockfile records, refusing what ``urllib`` cannot split.
+
+    Parameters
+    ----------
+    url : str
+        The URL as the lockfile records it.
+
+    Returns
+    -------
+    str | None
+        The lowercase host, or ``None`` when the URL names none.
+
+    Raises
+    ------
+    LockfileRefusal
+        ``unparseable`` for a URL that ``urlsplit`` rejects.
+    """
+    return url_parts(url).hostname
+
+
 def is_vcs(spec: str) -> bool:
     """Return whether a source specification names a VCS checkout.
 
@@ -176,7 +223,7 @@ def vcs_host(spec: str) -> str | None:
             return host
     if spec.startswith("git+file://"):
         return None
-    return urlsplit(spec.removeprefix("git+")).hostname
+    return url_host(spec.removeprefix("git+"))
 
 
 def vcs_entry(
@@ -358,7 +405,7 @@ def listed_hashes(values: list[str]) -> ListedHashes:
     weak = False
     for value in values:
         algorithm, separator, digest = value.partition(":")
-        if not separator or algorithm not in DIGEST_BYTES:
+        if not separator or algorithm not in MIRRORED_ALGORITHMS:
             if separator:
                 unrecognised.add(algorithm)
             readings.append(DigestReading(algorithms=(), malformed_tokens=1))

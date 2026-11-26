@@ -41,6 +41,8 @@ YARN_BERRY = (
         ("ws/go.work.sum", "go"),
         ("poetry.lock", "poetry"),
         ("services/api/Pipfile.lock", "pipenv"),
+        ("pylock.toml", "pylock"),
+        ("deploy/pylock.spam.toml", "pylock"),
     ],
 )
 def test_a_lockfile_kind_follows_its_exact_file_name(path: str, kind: str) -> None:
@@ -68,6 +70,11 @@ def test_a_lockfile_kind_follows_its_exact_file_name(path: str, kind: str) -> No
         "lock",
         "pnpm-lock.yml",
         "pnpm-lock..yaml",
+        # PEP 751 names are case-sensitive, with one dot-free name between the dots.
+        "Pylock.toml",
+        "pylock.a.b.toml",
+        "pylock..toml",
+        "pylock.toml.gz",
     ],
 )
 def test_other_paths_are_not_lockfiles(path: str) -> None:

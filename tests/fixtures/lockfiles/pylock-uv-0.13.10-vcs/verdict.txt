@@ -1,0 +1,6 @@
+uv 0.13.10 pip compile --format pylock.toml
+exit status: 2
+error: Couldn't parse requirement in `requirements.in` at position 0
+  cause: Unsupported Git URL scheme `git:` in `git://127.0.0.1:19451/gitlib.git` (expected one of `https:`, `ssh:`, or `file:`)
+         gitlib @ git+git://127.0.0.1:19451/gitlib.git@main
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

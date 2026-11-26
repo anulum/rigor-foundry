@@ -24,6 +24,8 @@ from .lockfile_model import LockfileKind, LockfileRefusal
 YARN_LOCK: Final = "yarn.lock"
 PNPM_LOCK: Final = "pnpm-lock.yaml"
 _PNPM_BRANCH_LOCK: Final = re.compile(r"pnpm-lock\..+\.yaml")
+# PEP 751's names, case-sensitive: pylock.toml, or pylock.<name>.toml with no dot in the name.
+_PYLOCK: Final = re.compile(r"pylock\.toml|pylock\.[^.]+\.toml")
 _KINDS_BY_NAME: Final[dict[str, LockfileKind]] = {
     "package-lock.json": "npm",
     "npm-shrinkwrap.json": "npm",
@@ -49,11 +51,17 @@ def is_lockfile_path(path: str) -> bool:
     Returns
     -------
     bool
-        Whether its file name is one of the lockfile names, or a pnpm git-branch lockfile
-        (``pnpm-lock.<branch>.yaml``), which is reported rather than skipped.
+        Whether its file name is one of the lockfile names, a pnpm git-branch lockfile
+        (``pnpm-lock.<branch>.yaml``), which is reported rather than skipped, or a PEP 751
+        ``pylock.toml`` or ``pylock.<name>.toml``.
     """
     name = PurePosixPath(path).name
-    return name == YARN_LOCK or name in _KINDS_BY_NAME or is_pnpm_branch_lockfile(path)
+    return (
+        name == YARN_LOCK
+        or name in _KINDS_BY_NAME
+        or is_pnpm_branch_lockfile(path)
+        or _PYLOCK.fullmatch(name) is not None
+    )
 
 
 def is_pnpm_branch_lockfile(path: str) -> bool:
@@ -114,6 +122,8 @@ def lockfile_kind(path: str, text: str) -> LockfileKind:
     name = PurePosixPath(path).name
     if name == YARN_LOCK:
         return _yarn_kind(text)
+    if _PYLOCK.fullmatch(name) is not None:
+        return "pylock"
     kind = "pnpm" if is_pnpm_branch_lockfile(path) else _KINDS_BY_NAME.get(name)
     if kind is None:
         raise ValueError(f"not a lockfile path: {path}")

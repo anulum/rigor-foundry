@@ -25,7 +25,9 @@ from .lockfile_digests import DIGEST_BYTES, DigestAlgorithm
 if TYPE_CHECKING:
     from .lockfile_manifest import ManifestCheck
 
-LockfileKind = Literal["npm", "yarn-v1", "yarn-berry", "pnpm", "cargo", "go", "poetry", "pipenv"]
+LockfileKind = Literal[
+    "npm", "yarn-v1", "yarn-berry", "pnpm", "cargo", "go", "poetry", "pipenv", "pylock"
+]
 EntryClass = Literal[
     "artifact-pinned", "commit-pinned", "local", "unpinned", "unclassified", "graph-only"
 ]

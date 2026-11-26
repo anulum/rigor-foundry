@@ -73,8 +73,9 @@ def test_a_real_scan_raises_one_candidate_per_recorded_finding_and_refusal(tmp_p
         "SC007-lockfile-floating-ref": 1,
         "SC008-lockfile-origin-mismatch": 2,
         "SC009-lockfile-origin-unknown": 3,
-        # The Cargo crate outside the workspace root and the npm local-lib outside web/.
-        "SC010-lockfile-path-escape": 2,
+        # The Cargo crate outside the workspace root, the npm local-lib outside web/, and pip's
+        # two file: archives in pylock/pylock.toml.
+        "SC010-lockfile-path-escape": 4,
         "SC012-lockfile-unknown-form": 1,
     }
     confidence = {candidate.rule_id: candidate.confidence for candidate in lockfile}

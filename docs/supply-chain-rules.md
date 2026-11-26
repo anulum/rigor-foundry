@@ -57,7 +57,8 @@ to `1.27.0` extend them to Yarn 1, Yarn 2+, pnpm, Cargo, Go, Poetry and Pipenv l
 `rigor-foundry/1.28.0` adds `SC011`, manifest drift for Poetry and Pipenv, and
 `rigor-foundry/1.29.0` reads Go workspaces (`go.work.sum`), and
 `rigor-foundry/1.30.0` matches Cargo's sourceless entries to the tracked
-manifests' path crates. See
+manifests' path crates, and `rigor-foundry/1.31.0` reads PEP 751
+`pylock.toml`. See
 [Lockfile integrity rules](lockfile-integrity-rules.md).
 
 ## Calibration

@@ -64,6 +64,8 @@ from .lockfile_projection import (
 from .lockfile_projection import (
     lockfile_candidates as lockfile_candidates,
 )
+from .lockfile_pylock import LOCK_VERSION as PYLOCK_VERSION
+from .lockfile_pylock import classify_pylock_lockfile
 from .lockfile_yarn1 import classify_yarn1_lockfile
 from .lockfile_yarn_berry import classify_yarn_berry_lockfile
 from .lockfile_yarnrc import (
@@ -90,7 +92,7 @@ _GO_WORK_SUM: Final = "go.work.sum"
 _PYPROJECT: Final = "pyproject.toml"
 _PIPFILE: Final = "Pipfile"
 # The last kind the dispatch reaches; adding a kind to ``LockfileKind`` breaks its type check.
-_LastKind = Literal["pipenv"]
+_LastKind = Literal["pylock"]
 
 
 def _config_text(inventory: GitInventory, lock_path: str, name: str) -> tuple[bool, str | None]:
@@ -479,19 +481,24 @@ def _assess(inventory: GitInventory, item: TrackedFile) -> LockfileResult:
                 return LockfileResult(
                     item.path, item.content_digest, kind, version, None, entries, behavior
                 )
-        else:
-            last: _LastKind = kind
+        elif kind == "pipenv":
             pipenv = classify_pipenv_lockfile(text, lock_dir)
             pipfile = _tracked_manifest(inventory, item.path, _PIPFILE)
             return LockfileResult(
                 item.path,
                 item.content_digest,
-                last,
+                kind,
                 str(PIPFILE_SPEC),
                 None,
                 pipenv.entries,
                 manifest_hash=pipenv.meta_hash,
                 manifest_check=pipenv_manifest_check(text, pipenv.meta_hash, pipfile),
+            )
+        else:
+            last: _LastKind = kind
+            pylock = classify_pylock_lockfile(text, lock_dir)
+            return LockfileResult(
+                item.path, item.content_digest, last, PYLOCK_VERSION, None, pylock.entries
             )
     except LockfileRefusal as refusal:
         return _refused(item, kind, refusal)

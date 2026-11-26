@@ -17,7 +17,7 @@
       "reopen_triggers": [
         "anchored bytes change"
       ],
-      "report_digest": "e8315225d07eab3aa89eeca356c9d98c6a1b5c7b31164dd8a3dde7f4477ec451",
+      "report_digest": "cb4c9991d6b7328087c3aaa58ac5e0755f5593632a261ce0291e2da3bad51037",
       "reviewed_at": "2026-11-24T00:00:00Z",
       "reviewer": "RIGOR-FOUNDRY/fixture-reviewer",
       "severity": "P0",
@@ -40,7 +40,7 @@
       "reopen_triggers": [
         "anchored bytes change"
       ],
-      "report_digest": "e8315225d07eab3aa89eeca356c9d98c6a1b5c7b31164dd8a3dde7f4477ec451",
+      "report_digest": "cb4c9991d6b7328087c3aaa58ac5e0755f5593632a261ce0291e2da3bad51037",
       "reviewed_at": "2026-11-24T00:00:00Z",
       "reviewer": "RIGOR-FOUNDRY/fixture-reviewer",
       "severity": "P1",
@@ -63,7 +63,7 @@
       "reopen_triggers": [
         "anchored bytes change"
       ],
-      "report_digest": "e8315225d07eab3aa89eeca356c9d98c6a1b5c7b31164dd8a3dde7f4477ec451",
+      "report_digest": "cb4c9991d6b7328087c3aaa58ac5e0755f5593632a261ce0291e2da3bad51037",
       "reviewed_at": "2026-11-24T00:00:00Z",
       "reviewer": "RIGOR-FOUNDRY/fixture-reviewer",
       "severity": "P2",
@@ -86,7 +86,7 @@
       "reopen_triggers": [
         "anchored bytes change"
       ],
-      "report_digest": "e8315225d07eab3aa89eeca356c9d98c6a1b5c7b31164dd8a3dde7f4477ec451",
+      "report_digest": "cb4c9991d6b7328087c3aaa58ac5e0755f5593632a261ce0291e2da3bad51037",
       "reviewed_at": "2026-11-24T00:00:00Z",
       "reviewer": "RIGOR-FOUNDRY/fixture-reviewer",
       "severity": "P3",
@@ -109,7 +109,7 @@
       "reopen_triggers": [
         "anchored bytes change"
       ],
-      "report_digest": "e8315225d07eab3aa89eeca356c9d98c6a1b5c7b31164dd8a3dde7f4477ec451",
+      "report_digest": "cb4c9991d6b7328087c3aaa58ac5e0755f5593632a261ce0291e2da3bad51037",
       "reviewed_at": "2026-11-24T00:00:00Z",
       "reviewer": "RIGOR-FOUNDRY/fixture-reviewer",
       "severity": "P4",
@@ -130,7 +130,7 @@
       "reopen_triggers": [
         "anchored bytes change"
       ],
-      "report_digest": "e8315225d07eab3aa89eeca356c9d98c6a1b5c7b31164dd8a3dde7f4477ec451",
+      "report_digest": "cb4c9991d6b7328087c3aaa58ac5e0755f5593632a261ce0291e2da3bad51037",
       "reviewed_at": "2026-11-24T00:00:00Z",
       "reviewer": "RIGOR-FOUNDRY/fixture-reviewer",
       "severity": null,
@@ -151,7 +151,7 @@
       "reopen_triggers": [
         "anchored bytes change"
       ],
-      "report_digest": "e8315225d07eab3aa89eeca356c9d98c6a1b5c7b31164dd8a3dde7f4477ec451",
+      "report_digest": "cb4c9991d6b7328087c3aaa58ac5e0755f5593632a261ce0291e2da3bad51037",
       "reviewed_at": "2026-11-24T00:00:00Z",
       "reviewer": "RIGOR-FOUNDRY/fixture-reviewer",
       "severity": null,
@@ -168,7 +168,7 @@
       "owner": "",
       "rationale": "",
       "reopen_triggers": [],
-      "report_digest": "e8315225d07eab3aa89eeca356c9d98c6a1b5c7b31164dd8a3dde7f4477ec451",
+      "report_digest": "cb4c9991d6b7328087c3aaa58ac5e0755f5593632a261ce0291e2da3bad51037",
       "reviewed_at": "",
       "reviewer": "",
       "severity": null,
