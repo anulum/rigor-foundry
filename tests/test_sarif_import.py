@@ -285,6 +285,39 @@ def test_an_absolute_file_uri_resolves_only_under_the_named_checkout(
     assert [item.reason for item in unnamed.skipped] == ["outside-checkout-root"]
 
 
+def test_a_2000_base_chain_skips_its_result_and_the_import_goes_on(scanned: GitInventory) -> None:
+    """A crafted chain past the bound is one named skip, not a crash of the whole import.
+
+    Before DEF-RIG-011, resolving the chain recursed once per base, and 2000 bases raised
+    ``RecursionError`` out of the import. The same run's result 60 bases down the chain imports.
+    """
+
+    def chained(document: dict[str, Any]) -> None:
+        run = document["runs"][0]
+        bases: dict[str, Any] = {
+            f"B{index}": {"uri": "./", "uriBaseId": f"B{index + 1}"} for index in range(1999)
+        }
+        bases["B1999"] = {"uri": "src/", "uriBaseId": "%SRCROOT%"}
+        run["originalUriBaseIds"] = bases
+        first = run["results"][0]
+        second = copy.deepcopy(first)
+        first["locations"][0]["physicalLocation"]["artifactLocation"] = {
+            "uri": "app/settings.py",
+            "uriBaseId": "B0",
+        }
+        second["locations"][0]["physicalLocation"]["artifactLocation"] = {
+            "uri": "app/settings.py",
+            "uriBaseId": "B1940",
+        }
+        run["results"] = [first, second]
+
+    report = import_sarif(_variant(SEMGREP, chained), "semgrep", scanned, head=scanned.head)
+    assert [(item.result_index, item.reason) for item in report.skipped] == [
+        (0, "uri-base-chain-too-long")
+    ]
+    assert [item.anchor.path for item in report.imported_candidates] == ["src/app/settings.py"]
+
+
 def test_candidates_are_sorted_by_id_whatever_the_result_order(scanned: GitInventory) -> None:
     """Two findings in either order give the same report, with candidates sorted by id."""
     raw = json.loads(SEMGREP.read_bytes())

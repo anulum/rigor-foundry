@@ -11,125 +11,52 @@ from __future__ import annotations
 
 import copy
 import json
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
 import pytest
-from repository_audit_git_repository import GitRepository
+from sarif_import_locations_support import (
+    ROOT_ID,
+    Scanned,
+)
+from sarif_import_locations_support import (
+    anchored_result as _anchored,
+)
+from sarif_import_locations_support import (
+    at_fixture_location as _at,
+)
+from sarif_import_locations_support import (
+    location_roots as _roots,
+)
+from sarif_import_locations_support import (
+    route_fixture_result as _route,
+)
+from sarif_import_locations_support import (
+    scan_fixture as _scan,
+)
+from sarif_import_locations_support import (
+    scanned as scanned,
+)
+from sarif_import_locations_support import (
+    skip_reason as _skip,
+)
 
-from rigor_foundry.candidate_anchor import TrackedBlobAnchor
-from rigor_foundry.git_inventory import GitInventory, load_git_inventory
+from rigor_foundry.git_inventory import load_git_inventory
 from rigor_foundry.rules import RULES_BY_ID, rule_pack_digest
 from rigor_foundry.sarif import report_sarif
-from rigor_foundry.sarif_import_document import parse_sarif_document
-from rigor_foundry.sarif_import_locations import LocationRoots, RunLocations, route_result
+from rigor_foundry.sarif_import_locations import (
+    MAX_URI_BASE_CHAIN,
+    LocationRoots,
+    RunLocations,
+    route_result,
+)
 from rigor_foundry.sarif_import_records import (
     MAX_SNIPPET_BYTES,
     ImportedCandidate,
     ImportObservation,
-    ImportSkip,
 )
-from rigor_foundry.sarif_import_rules import RunRules
 from rigor_foundry.scanner import scan_repository
-
-ROOT_ID = "%SRCROOT%"
-
-
-@dataclass(frozen=True)
-class Scanned:
-    """A real repository, its inventory, and the SARIF that RigorFoundry exported for it."""
-
-    repository: GitRepository
-    inventory: GitInventory
-    sarif: str
-    run: dict[str, Any]
-    rules: RunRules
-
-
-def _scan(root: Path) -> Scanned:
-    """Commit a small real repository, scan it, and export its SARIF."""
-    repository = GitRepository.create(root)
-    repository.write_text("src/pkg/core.py", "VALUE = 1\nOTHER = 2\n")
-    repository.write_text(
-        "src/pkg/über file.py",
-        "import os  # noqa: F401\nVALUE = os.sep\nOTHER = 2  # type: ignore\n",
-    )
-    repository.write_text("tests/test_core.py", "from pkg.core import VALUE  # noqa: F401\n")
-    repository.write_policy()
-    repository.commit()
-    report = scan_repository(repository.root, Path("rigor-foundry-policy.json"))
-    sarif = report_sarif(report)
-    (run,) = parse_sarif_document(sarif.encode()).runs
-    rules = RunRules.build("semgrep", run)
-    return Scanned(repository, load_git_inventory(repository.root), sarif, run, rules)
-
-
-@pytest.fixture(scope="module")
-def scanned(tmp_path_factory: pytest.TempPathFactory) -> Scanned:
-    """Return one shared real scanned repository.
-
-    Parameters
-    ----------
-    tmp_path_factory : pytest.TempPathFactory
-        Owned module-scoped directory allocation.
-
-    Returns
-    -------
-    Scanned
-        The repository, its inventory and its exported SARIF.
-    """
-    return _scan(tmp_path_factory.mktemp("locations") / "repository")
-
-
-def _roots(scanned: Scanned, checkout: str | None = None) -> LocationRoots:
-    """Declare the scanned checkout, or another producer-side path, as the root."""
-    return LocationRoots(checkout or scanned.repository.root.as_posix(), frozenset({ROOT_ID}))
-
-
-def _route(
-    scanned: Scanned,
-    result: dict[str, Any],
-    run: dict[str, Any] | None = None,
-    roots: LocationRoots | None = None,
-    inventory: GitInventory | None = None,
-) -> ImportedCandidate | ImportObservation | ImportSkip:
-    """Route one result of the real run, or of a variant of it."""
-    locations = RunLocations.build(
-        scanned.run if run is None else run,
-        scanned.inventory if inventory is None else inventory,
-        roots or _roots(scanned),
-    )
-    return route_result("semgrep", result, scanned.rules, locations, run_index=0, result_index=0)
-
-
-def _at(scanned: Scanned, artifact: dict[str, Any], **region: Any) -> dict[str, Any]:
-    """Return the real exported result on ``src/pkg/core.py`` pointed at another location."""
-    result: dict[str, Any] = copy.deepcopy(
-        next(
-            item
-            for item in scanned.run["results"]
-            if item["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
-            == "src/pkg/core.py"
-        )
-    )
-    physical = result["locations"][0]["physicalLocation"]
-    physical["artifactLocation"] = artifact
-    physical["region"] = region or {"startLine": 2}
-    return result
-
-
-def _anchored(outcome: object) -> TrackedBlobAnchor:
-    """Return the anchor of an imported candidate, or fail."""
-    assert isinstance(outcome, ImportedCandidate), outcome
-    return outcome.anchor
-
-
-def _skip(outcome: object) -> str:
-    """Return the reason of a skip, or fail."""
-    assert isinstance(outcome, ImportSkip), outcome
-    return outcome.reason
 
 
 def test_our_own_exported_sarif_anchors_back_to_the_scanned_blobs(scanned: Scanned) -> None:
@@ -307,6 +234,159 @@ def test_a_base_chain_that_does_not_end_at_the_declared_root_is_skipped(
     run = {**scanned.run, "originalUriBaseIds": bases}
     result = _at(scanned, {"uri": "pkg/core.py", "uriBaseId": "SUB"})
     assert _skip(_route(scanned, result, run)) == reason
+
+
+class _CountingBases(dict[str, Any]):
+    """A run's ``originalUriBaseIds`` that counts how often one of its entries is read."""
+
+    def __init__(self, entries: dict[str, Any]) -> None:
+        """Hold the entries and start the count at zero."""
+        super().__init__(entries)
+        self.reads = 0
+
+    def __getitem__(self, key: str) -> Any:
+        """Count one entry read and return the entry."""
+        self.reads += 1
+        return super().__getitem__(key)
+
+
+def _chain(count: int, end: dict[str, Any], name: str = "B") -> dict[str, Any]:
+    """Return ``count`` bases, each naming the next through ``./``, the last being ``end``."""
+    bases: dict[str, Any] = {
+        f"{name}{index}": {"uri": "./", "uriBaseId": f"{name}{index + 1}"}
+        for index in range(count - 1)
+    }
+    bases[f"{name}{count - 1}"] = end
+    return bases
+
+
+def _at_src(scanned: Scanned) -> dict[str, Any]:
+    """Return the absolute ``file:`` base of the scanned checkout's ``src/`` directory."""
+    return {"uri": f"file://{quote(scanned.repository.root.as_posix())}/src/"}
+
+
+def _from_base(scanned: Scanned, locations: RunLocations, base_id: str, index: int = 0) -> object:
+    """Route the real result on ``src/pkg/core.py`` as ``pkg/core.py`` under ``base_id``."""
+    result = _at(scanned, {"uri": "pkg/core.py", "uriBaseId": base_id})
+    return route_result(
+        "semgrep", result, scanned.rules, locations, run_index=0, result_index=index
+    )
+
+
+def _locations(scanned: Scanned, bases: dict[str, Any]) -> RunLocations:
+    """Return one run's resolver over ``bases``, with its per-run memory still empty."""
+    return RunLocations.build(
+        {**scanned.run, "originalUriBaseIds": bases}, scanned.inventory, _roots(scanned)
+    )
+
+
+@pytest.mark.parametrize(
+    ("count", "at_root"), [(64, True), (65, True), (2000, True), (64, False), (65, False)]
+)
+def test_a_base_chain_resolves_up_to_its_bound_and_is_skipped_past_it(
+    scanned: Scanned, count: int, at_root: bool
+) -> None:
+    """A chain of 64 bases resolves; 65 or 2000 skip their result, with no recursion error.
+
+    Parameters
+    ----------
+    scanned : Scanned
+        The real scanned repository.
+    count : int
+        The bases in the chain, its last one included.
+    at_root : bool
+        Whether the last base names the declared root, or is an absolute ``file:`` base.
+    """
+    assert MAX_URI_BASE_CHAIN == 64
+    end = {"uri": "src/", "uriBaseId": ROOT_ID} if at_root else _at_src(scanned)
+    outcome = _from_base(scanned, _locations(scanned, _chain(count, end)), "B0")
+    if count <= MAX_URI_BASE_CHAIN:
+        expected = _anchored(_route(scanned, _at(scanned, {"uri": "src/pkg/core.py"})))
+        assert _anchored(outcome) == expected
+    else:
+        assert _skip(outcome) == "uri-base-chain-too-long"
+
+
+@pytest.mark.parametrize(
+    ("size", "reason"),
+    [(1, "uri-base-cycle"), (10, "uri-base-cycle"), (100, "uri-base-chain-too-long")],
+)
+def test_a_cycle_is_refused_and_a_cycle_past_the_bound_reaches_the_bound_first(
+    scanned: Scanned, size: int, reason: str
+) -> None:
+    """A cycle within the bound is ``uri-base-cycle``; a longer one stops at the bound.
+
+    Parameters
+    ----------
+    scanned : Scanned
+        The real scanned repository.
+    size : int
+        The bases on the cycle.
+    reason : str
+        The skip reason.
+    """
+    bases = _chain(size, {"uri": "./", "uriBaseId": "B0"})
+    assert _skip(_from_base(scanned, _locations(scanned, bases), "B0")) == reason
+
+
+def test_each_base_is_read_once_per_run_so_900_bases_cost_one_read_each(scanned: Scanned) -> None:
+    """Fifteen chains of 60 bases share one absolute base; each entry is read exactly once.
+
+    One result names each of the 901 bases, twice over. Resolving each result from scratch would
+    read 28,351 entries per pass, one walk per result.
+    """
+    entries: dict[str, Any] = {"SRC": _at_src(scanned)}
+    for chain in range(15):
+        entries.update(_chain(60, {"uri": "./", "uriBaseId": "SRC"}, name=f"C{chain}_"))
+    bases = _CountingBases(entries)
+    locations = _locations(scanned, bases)
+    expected = _anchored(_route(scanned, _at(scanned, {"uri": "src/pkg/core.py"})))
+    for _ in range(2):
+        for index, base_id in enumerate(sorted(entries)):
+            assert _anchored(_from_base(scanned, locations, base_id, index)) == expected
+    assert (len(entries), bases.reads) == (901, 901)
+
+
+def test_a_refused_base_is_remembered_and_a_shorter_walk_down_its_chain_still_resolves(
+    scanned: Scanned,
+) -> None:
+    """A 2000-base chain is walked to the bound once, however many results name its start."""
+    bases = _CountingBases(_chain(2000, {"uri": "src/", "uriBaseId": ROOT_ID}))
+    locations = _locations(scanned, bases)
+    for index in range(50):
+        assert _skip(_from_base(scanned, locations, "B0", index)) == "uri-base-chain-too-long"
+    assert bases.reads == MAX_URI_BASE_CHAIN
+    assert isinstance(_from_base(scanned, locations, "B1950"), ImportedCandidate)
+    assert bases.reads == MAX_URI_BASE_CHAIN + 50
+    assert isinstance(_from_base(scanned, locations, "B1951"), ImportedCandidate)
+    assert _skip(_from_base(scanned, locations, "B0")) == "uri-base-chain-too-long"
+    assert bases.reads == MAX_URI_BASE_CHAIN + 50
+
+
+@pytest.mark.parametrize("at_root", [True, False])
+def test_the_bound_does_not_depend_on_which_base_a_run_resolved_first(
+    scanned: Scanned, at_root: bool
+) -> None:
+    """A base resolved earlier still counts its whole depth toward a longer chain through it.
+
+    Parameters
+    ----------
+    scanned : Scanned
+        The real scanned repository.
+    at_root : bool
+        Whether the last base names the declared root, or is an absolute ``file:`` base.
+    """
+    end = {"uri": "src/", "uriBaseId": ROOT_ID} if at_root else _at_src(scanned)
+    bases = _chain(80, end)
+    later = _locations(scanned, bases)
+    assert isinstance(_from_base(scanned, later, "B40"), ImportedCandidate)
+    assert isinstance(_from_base(scanned, later, "B16"), ImportedCandidate)
+    assert _skip(_from_base(scanned, later, "B15")) == "uri-base-chain-too-long"
+    assert _skip(_from_base(scanned, later, "B0")) == "uri-base-chain-too-long"
+    first = _locations(scanned, bases)
+    assert _skip(_from_base(scanned, first, "B0")) == "uri-base-chain-too-long"
+    assert _skip(_from_base(scanned, first, "B15")) == "uri-base-chain-too-long"
+    assert isinstance(_from_base(scanned, first, "B16"), ImportedCandidate)
 
 
 ARTIFACTS: tuple[tuple[object, dict[str, Any], str], ...] = (

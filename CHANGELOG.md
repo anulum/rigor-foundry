@@ -15,6 +15,15 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `rigor import-sarif` no longer crashes on a long `uriBaseId` chain. Each
+  result's base chain was resolved by recursion, once per result. A crafted
+  file chaining 2000 `originalUriBaseIds` entries raised `RecursionError` out of
+  the import, and the cost per result grew with the square of the chain's
+  length. The chain is now walked without recursion, through at most 64 entries
+  (`MAX_URI_BASE_CHAIN`). A longer chain skips its result as
+  `uri-base-chain-too-long`, a cycle is still `uri-base-cycle`, and each base is
+  resolved once per run.
+
 - The v2 effect journal, permit anchor store, permit consumption ledger and
   recovery evidence store no longer import `fcntl` when they are imported. On a
   platform without POSIX file locks, such as Windows, importing them raised

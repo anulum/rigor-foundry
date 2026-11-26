@@ -15,6 +15,9 @@ Only tracked paths are anchored. They are resolved exactly and never followed:
   under the declared checkout root;
 - an absolute ``file:`` URI is accepted only under the declared checkout root.
 
+A base chain is walked without recursion, through at most ``MAX_URI_BASE_CHAIN`` entries,
+and each base is resolved once per run.
+
 Each URI and base URI is percent-decoded exactly once. Dot segments are then removed as
 RFC 3986 does, except that a ``..`` with nothing left to remove refuses the result instead
 of being dropped. The resolved path must equal one tracked inventory path exactly, compared
@@ -27,7 +30,7 @@ location is an unanchored observation, never a candidate.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any, Final
 from urllib.parse import unquote_to_bytes
@@ -49,6 +52,9 @@ from .sarif_import_rules import RunRules
 _SCHEME: Final = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*):")
 _DRIVE: Final = re.compile(r"[A-Za-z]:")
 _FORBIDDEN: Final = re.compile(r"[\x00-\x1f\x7f\\]")
+# The most originalUriBaseIds entries one base may chain through, its own included, before it
+# reaches a declared root or an absolute file: base. A longer chain skips its result.
+MAX_URI_BASE_CHAIN: Final = 64
 
 
 @dataclass(frozen=True)
@@ -182,6 +188,14 @@ def _line_span(physical: dict[str, Any]) -> tuple[int, int, dict[str, Any]]:
 
 
 @dataclass(frozen=True)
+class _ResolvedBase:
+    """The repository segments one base denotes, and how many entries its chain holds."""
+
+    segments: tuple[str, ...]
+    depth: int
+
+
+@dataclass(frozen=True)
 class RunLocations:
     """The location context of one run: declared roots, base URIs, artifacts, tracked files."""
 
@@ -190,6 +204,10 @@ class RunLocations:
     dirty_paths: frozenset[str]
     bases: dict[str, Any] | None
     artifacts: list[Any] | None
+    # Each base resolved in this run, and each refused base as the reason it was refused for.
+    _resolved_bases: dict[str, _ResolvedBase | str] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
 
     @classmethod
     def build(
@@ -233,12 +251,8 @@ class RunLocations:
             raise ResultSkipped(outside)
         return kept[len(root) :]
 
-    def _base_segments(self, base_id: str, seen: frozenset[str]) -> list[str]:
-        """Return the repository segments that one ``uriBaseId`` denotes."""
-        if base_id in self.roots.root_base_ids:
-            return []
-        if base_id in seen:
-            raise ResultSkipped("uri-base-cycle")
+    def _base_step(self, base_id: str) -> str | tuple[str, str]:
+        """Return the checkout path an absolute base names, or a relative base's URI and parent."""
         if self.bases is None:
             raise ResultSkipped("malformed-uri-base")
         if base_id not in self.bases:
@@ -256,11 +270,66 @@ class RunLocations:
         if absolute is not None:
             if parent is not None:
                 raise ResultSkipped("malformed-uri-base")
-            return self._under_checkout(absolute[:-1], "base-chain-not-at-root")
+            return absolute
         if parent is None:
             raise ResultSkipped("base-chain-not-at-root")
-        prefix = self._base_segments(parent, seen | {base_id})
-        return _without_dot_segments([*prefix, *_reference_segments(uri)[:-1]])
+        return uri, parent
+
+    def _walk_bases(self, base_id: str) -> _ResolvedBase:
+        """Walk one base's chain without recursion, refusing a cycle or a chain past the bound.
+
+        The walk ends at a declared root, at an absolute ``file:`` base, or at a base this run
+        has already resolved, whose own depth still counts toward the bound. Every base the
+        walk composes is remembered for the rest of the run.
+        """
+        chain: list[tuple[str, str]] = []
+        seen: set[str] = set()
+        current = base_id
+        while True:
+            if current in self.roots.root_base_ids:
+                end = _ResolvedBase((), 0)
+                break
+            known = self._resolved_bases.get(current)
+            if isinstance(known, _ResolvedBase):
+                end = known
+                break
+            if current in seen:
+                raise ResultSkipped("uri-base-cycle")
+            if len(chain) == MAX_URI_BASE_CHAIN:
+                raise ResultSkipped("uri-base-chain-too-long")
+            seen.add(current)
+            step = self._base_step(current)
+            if isinstance(step, str):
+                segments = self._under_checkout(step[:-1], "base-chain-not-at-root")
+                end = _ResolvedBase(tuple(segments), 1)
+                self._resolved_bases[current] = end
+                break
+            chain.append((current, step[0]))
+            current = step[1]
+        if end.depth + len(chain) > MAX_URI_BASE_CHAIN:
+            raise ResultSkipped("uri-base-chain-too-long")
+        for name, uri in reversed(chain):
+            segments = _without_dot_segments([*end.segments, *_reference_segments(uri)[:-1]])
+            end = _ResolvedBase(tuple(segments), end.depth + 1)
+            self._resolved_bases[name] = end
+        return end
+
+    def _base_segments(self, base_id: str) -> list[str]:
+        """Return the repository segments that one ``uriBaseId`` denotes, resolved once per run.
+
+        A refusal is remembered only for the base it was asked for: from a base further down
+        the same chain, the walk is shorter and may succeed.
+        """
+        known = self._resolved_bases.get(base_id)
+        if isinstance(known, str):
+            raise ResultSkipped(known)
+        if known is None:
+            try:
+                known = self._walk_bases(base_id)
+            except ResultSkipped as skipped:
+                self._resolved_bases[base_id] = skipped.reason
+                raise
+        return list(known.segments)
 
     def _artifact_uri(self, artifact: dict[str, Any]) -> tuple[str, str | None]:
         """Return the URI and base id an artifact location names, through ``run.artifacts``."""
@@ -296,7 +365,7 @@ class RunLocations:
             if base_id is not None:
                 raise ResultSkipped("absolute-uri-with-base")
             return "/".join(self._under_checkout(absolute, "outside-checkout-root"))
-        prefix = [] if base_id is None else self._base_segments(base_id, frozenset())
+        prefix = [] if base_id is None else self._base_segments(base_id)
         return "/".join(_without_dot_segments([*prefix, *_reference_segments(uri)]))
 
     def _tracked(self, path: str) -> TrackedFile:

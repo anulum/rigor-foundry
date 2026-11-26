@@ -162,6 +162,10 @@ and the SARIF export stay byte-identical.
   never through a symbolic link. The `startLine` to `endLine` span becomes the
   anchor. A result without a physical artifact location is an unanchored
   observation, and a non-finding `kind` is an observation wherever it points.
+  A `uriBaseId` may chain through at most 64 `originalUriBaseIds` entries, its
+  own included, before it reaches a declared root or an absolute `file:` base.
+  A longer chain skips its result as `uri-base-chain-too-long`, and a cycle
+  within the bound as `uri-base-cycle`. Each base is resolved once per run.
 - **Preservation.** Level, kind, baseline state, suppressions, fingerprints and
   properties are kept verbatim within fixed bounds, and by digest beyond them.
   Nothing is mapped onto RigorFoundry severity, confidence or category. A field
