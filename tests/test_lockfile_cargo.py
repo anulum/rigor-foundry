@@ -438,3 +438,11 @@ def test_a_replace_id_with_trailing_text_is_unparseable() -> None:
         'replace = "rigor-lockfile-fixture-cargo-replace 1.0.0 trailing"\n',
     )
     assert _refusal(edited) == "unparseable"
+
+
+def test_a_git_source_that_urllib_cannot_split_refuses_the_lockfile() -> None:
+    """A Git source with an unclosed IPv6 host is refused, instead of ending the whole audit."""
+    text = _text(V4)
+    source = 'source = "git+git://127.0.0.1:19420/vcs-lib.git?rev='
+    assert text.count(source) == 1
+    assert _refusal(text.replace(source, source.replace("://", "://[", 1))) == "unparseable"

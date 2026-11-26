@@ -25,10 +25,16 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from typing import Final, cast
-from urllib.parse import urlsplit
 
 from .lockfile_digests import missing_digest
-from .lockfile_forms import artifact_entry, listed_hashes, local_entry, unknown_entry, vcs_entry
+from .lockfile_forms import (
+    artifact_entry,
+    listed_hashes,
+    local_entry,
+    unknown_entry,
+    url_parts,
+    vcs_entry,
+)
 from .lockfile_json import json_key_lines, load_lockfile_json
 from .lockfile_model import EntryFinding, LockedEntry, LockfileRefusal
 from .lockfile_npmrc import url_host
@@ -160,7 +166,7 @@ def _classify(
         if scheme is None:
             notes = (*editable, ("file_hash", " ".join(hashes))) if hashes else editable
             return local_entry(key, line, lock_dir, file, notes=notes)
-        if urlsplit(file).scheme not in _REMOTE_SCHEMES:
+        if url_parts(file).scheme not in _REMOTE_SCHEMES:
             return unknown_entry(key, line)
         listed = listed_hashes(hashes)
         return artifact_entry(
@@ -204,7 +210,7 @@ def classify_pipenv_lockfile(text: str, lock_dir: str) -> PipenvLockfile:
     ------
     LockfileRefusal
         ``unparseable``, ``conflicting-entries``, ``missing-version`` or ``unsupported-version``,
-        with no entry results.
+        with no entry results; ``unparseable`` includes a ``file`` URL ``urllib`` cannot split.
     """
     document = load_lockfile_json(text)
     meta = _meta(document)

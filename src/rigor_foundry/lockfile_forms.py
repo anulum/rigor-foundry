@@ -160,33 +160,13 @@ def url_parts(url: str) -> SplitResult:
     ------
     LockfileRefusal
         ``unparseable`` for a URL that ``urlsplit`` rejects, such as an unclosed IPv6 host, so
-        that one hostile file is refused instead of ending the audit.
+        that one hostile file is refused instead of ending the audit. ``lockfile_npmrc.url_host``
+        differs: it reads an HTTP(S) registry host and answers ``None`` for anything else.
     """
     try:
         return urlsplit(url)
     except ValueError as error:
         raise LockfileRefusal("unparseable") from error
-
-
-def url_host(url: str) -> str | None:
-    """Return the host of one URL a lockfile records, refusing what ``urllib`` cannot split.
-
-    Parameters
-    ----------
-    url : str
-        The URL as the lockfile records it.
-
-    Returns
-    -------
-    str | None
-        The lowercase host, or ``None`` when the URL names none.
-
-    Raises
-    ------
-    LockfileRefusal
-        ``unparseable`` for a URL that ``urlsplit`` rejects.
-    """
-    return url_parts(url).hostname
 
 
 def is_vcs(spec: str) -> bool:
@@ -223,7 +203,7 @@ def vcs_host(spec: str) -> str | None:
             return host
     if spec.startswith("git+file://"):
         return None
-    return url_host(spec.removeprefix("git+"))
+    return url_parts(spec.removeprefix("git+")).hostname
 
 
 def vcs_entry(

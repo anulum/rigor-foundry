@@ -671,3 +671,13 @@ def test_a_plain_key_is_written_without_quotes() -> None:
     text = _edited('"ms@npm:2.1.2":\n', "ms-plain:\n")
     entry = _entries(text)["ms-plain"]
     assert (entry.entry_class, dict(entry.notes)) == ("artifact-pinned", {"alias": "ms-plain"})
+
+
+def test_a_commit_location_that_urllib_cannot_split_refuses_the_lockfile() -> None:
+    """A ``#commit=`` location with an unclosed IPv6 host is refused, not raised out of the audit."""
+    text = _edited(
+        "https://github.com/jonschlinkert/is-number", "https://[github.com/jonschlinkert/is-number"
+    )
+    with pytest.raises(LockfileRefusal) as refused:
+        _entries(text)
+    assert refused.value.reason == "unparseable"

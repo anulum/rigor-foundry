@@ -26,10 +26,17 @@ from __future__ import annotations
 
 import re
 from typing import Final
-from urllib.parse import parse_qs, urljoin, urlsplit
+from urllib.parse import SplitResult, parse_qs, urljoin
 
 from .lockfile_digests import DigestReading, missing_digest, read_sri
-from .lockfile_forms import artifact_entry, ordered, path_escapes, unknown_entry, vcs_entry
+from .lockfile_forms import (
+    artifact_entry,
+    ordered,
+    path_escapes,
+    unknown_entry,
+    url_parts,
+    vcs_entry,
+)
 from .lockfile_model import EntryFinding, LockedEntry
 from .lockfile_npmrc import url_host
 from .lockfile_pnpm_config import PnpmRegistryDeclaration
@@ -44,19 +51,19 @@ def _sorted_notes(notes: Notes, *extra: tuple[str, str]) -> Notes:
     return tuple(sorted((*notes, *extra)))
 
 
-def _segments(url: str) -> list[str]:
-    """Return a URL path's non-empty segments."""
-    return [segment for segment in urlsplit(url).path.split("/") if segment]
+def _segments(parts: SplitResult) -> list[str]:
+    """Return a split URL's non-empty path segments."""
+    return [segment for segment in parts.path.split("/") if segment]
 
 
-def _gitlab_reference(url: str, segments: list[str]) -> str | None:
+def _gitlab_reference(parts: SplitResult, segments: list[str]) -> str | None:
     """Return the reference of a GitLab archive URL, or ``None`` when it is not one."""
     if (
         len(segments) == 6
         and segments[:3] == ["api", "v4", "projects"]
         and segments[4:] == ["repository", "archive.tar.gz"]
     ):
-        return parse_qs(urlsplit(url).query).get("ref", [""])[0]
+        return parse_qs(parts.query).get("ref", [""])[0]
     for index in range(2, len(segments) - 1):
         if segments[index] == "-" and segments[index + 1] == "archive":
             if len(segments) == index + 4 and segments[index + 3].endswith(".tar.gz"):
@@ -77,19 +84,24 @@ def git_hosted_reference(url: str) -> str | None:
     -------
     str | None
         The reference, which is a commit only when pnpm would treat the archive as immutable.
+
+    Raises
+    ------
+    LockfileRefusal
+        ``unparseable`` for a URL that ``urllib`` cannot split.
     """
-    parts = urlsplit(url)
+    parts = url_parts(url)
     if parts.scheme != "https":
         return None
     host = (parts.hostname or "").lower()
-    segments = _segments(url)
+    segments = _segments(parts)
     if host == "codeload.github.com" and len(segments) == 4 and segments[2] == "tar.gz":
         return segments[3]
     if host == "bitbucket.org" and len(segments) == 4 and segments[2] == "get":
         name = segments[3]
         return name.removesuffix(".tar.gz") if name.endswith(".tar.gz") else None
     if host == "gitlab.com":
-        return _gitlab_reference(url, segments)
+        return _gitlab_reference(parts, segments)
     return None
 
 
@@ -157,7 +169,7 @@ def _tarball(
     """Classify a remote tarball, relative to the registry or absolute."""
     if "\\" in tarball:
         return unknown_entry(key, line)
-    absolute = bool(urlsplit(tarball).scheme)
+    absolute = bool(url_parts(tarball).scheme)
     declared = registry.registry_origin(name)[0]
     if not absolute and declared is None:
         return artifact_entry(key, line, reading, None, {*extra, "origin-unknown"}, notes=notes)
@@ -233,6 +245,11 @@ def classify_resolution(
     -------
     LockedEntry
         The classified entry.
+
+    Raises
+    ------
+    LockfileRefusal
+        ``unparseable`` for a tarball URL that ``urllib`` cannot split.
     """
     if resolution is None or resolution.kind != "mapping":
         return unknown_entry(key, line)

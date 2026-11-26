@@ -15,6 +15,15 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A lockfile holding a URL that `urllib` cannot split, such as an unclosed IPv6
+  host, is refused `unparseable` instead of ending the whole repository audit.
+  Cargo Git sources, Pipenv `file` URLs, pnpm tarballs and Yarn Berry
+  `#commit=` locations raised `ValueError` out of the scan, so one hostile
+  tracked lockfile cost every other finding. Each of those splits now goes
+  through one refusing helper. The registry host reader already answered no
+  host for such a URL, and Yarn 1 splits a URL only after that reader accepts
+  it.
+
 - `rigor import-sarif` no longer crashes on a long `uriBaseId` chain. Each
   result's base chain was resolved by recursion, once per result. A crafted
   file chaining 2000 `originalUriBaseIds` entries raised `RecursionError` out of

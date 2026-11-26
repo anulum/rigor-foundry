@@ -37,7 +37,7 @@ import json
 import posixpath
 import re
 from typing import Final
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import parse_qs, unquote
 
 from .lockfile_digests import DigestReading, missing_digest, read_hex_digest
 from .lockfile_forms import (
@@ -45,6 +45,7 @@ from .lockfile_forms import (
     artifact_entry,
     path_escapes,
     unknown_entry,
+    url_parts,
     vcs_entry,
 )
 from .lockfile_model import EntryFinding, LockedEntry, LockfileRefusal
@@ -256,7 +257,7 @@ def _git(
     full = FULL_COMMIT.fullmatch(commit) is not None and not any(
         name in parameters for name in _FLOATING_KEYS
     )
-    if urlsplit(location).hostname == _GITHUB and location.startswith("https:"):
+    if url_parts(location).hostname == _GITHUB and location.startswith("https:"):
         extra: set[EntryFinding] = set() if full else {"floating-ref"}
         return artifact_entry(
             key,
@@ -388,7 +389,8 @@ def classify_yarn_berry_lockfile(
     ------
     LockfileRefusal
         ``unparseable``, ``conflicting-entries``, ``missing-version`` or ``unsupported-version``,
-        with no entry results.
+        with no entry results; ``unparseable`` includes a ``#commit=`` location ``urllib``
+        cannot split.
     """
     try:
         document = parse_workflow_yaml(text, LOCKFILE_YAML_LIMITS)

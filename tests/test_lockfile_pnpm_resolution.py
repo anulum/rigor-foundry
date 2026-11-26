@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from rigor_foundry.lockfile_model import EntryFinding, LockedEntry
+from rigor_foundry.lockfile_model import EntryFinding, LockedEntry, LockfileRefusal
 from rigor_foundry.lockfile_pnpm_config import (
     UNKNOWN_PNPM_REGISTRY,
     pnpm_registry_declaration,
@@ -343,3 +343,30 @@ def test_a_backslash_in_a_tarball_is_unknown_because_urls_read_it_as_a_slash() -
     tarball = f"{chr(92) * 2}evil.example{chr(92)}ms.tgz"
     entry = _classify(f"{{integrity: {_integrity()}, tarball: '{tarball}'}}")
     assert entry.findings == ("unknown-form",)
+
+
+@pytest.mark.parametrize(
+    "resolution",
+    [
+        f"{{integrity: {_integrity()}, tarball: 'https://[codeload.github.com/o/r/tar.gz/{COMMIT}'}}",
+        f"{{integrity: {_integrity()}, tarball: 'https://[registry.example/ms.tgz'}}",
+    ],
+)
+def test_a_tarball_that_urllib_cannot_split_is_refused(resolution: str) -> None:
+    """An unclosed IPv6 host refuses the lockfile, instead of ending the whole audit.
+
+    Parameters
+    ----------
+    resolution : str
+        The resolution, written as YAML flow text.
+    """
+    with pytest.raises(LockfileRefusal) as refused:
+        _classify(resolution)
+    assert refused.value.reason == "unparseable"
+
+
+def test_git_hosted_reference_refuses_a_url_that_urllib_cannot_split() -> None:
+    """The public reader of archive URLs refuses rather than raising urllib's ValueError."""
+    with pytest.raises(LockfileRefusal) as refused:
+        git_hosted_reference("https://[gitlab.com/g/r/-/archive/main/r-main.tar.gz")
+    assert refused.value.reason == "unparseable"

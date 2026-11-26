@@ -37,11 +37,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from typing import Final
-from urllib.parse import urlsplit
 
 from .lockfile_cargo_manifest import CargoPaths, escapes
 from .lockfile_digests import DigestReading, missing_digest, read_hex_digest
-from .lockfile_forms import artifact_entry, unknown_entry, vcs_entry
+from .lockfile_forms import artifact_entry, unknown_entry, url_parts, vcs_entry
 from .lockfile_model import LockedEntry, LockfileRefusal
 from .lockfile_npmrc import url_host
 from .lockfile_toml import entry_keys, header_lines, load_document, table, tables, text_field
@@ -118,7 +117,7 @@ def _registry(key: str, line: int, source: str, reading: DigestReading) -> Locke
 
 def _git(key: str, line: int, source: str, reading: DigestReading) -> LockedEntry:
     """Classify a Git package by the precise commit after ``#``, noting what its query follows."""
-    reference = urlsplit(source.partition("#")[0]).query or "default-branch"
+    reference = url_parts(source.partition("#")[0]).query or "default-branch"
     return vcs_entry(key, line, source, reading, notes=(("git_reference", reference),))
 
 
@@ -223,7 +222,8 @@ def classify_cargo_lockfile(text: str, paths: CargoPaths | None = None) -> Cargo
     Raises
     ------
     LockfileRefusal
-        ``unparseable``, ``conflicting-entries`` or ``unsupported-version``, with no entry results.
+        ``unparseable``, ``conflicting-entries`` or ``unsupported-version``, with no entry results;
+        ``unparseable`` includes a Git source whose URL ``urllib`` cannot split.
     """
     document = load_document(text)
     packages = tables(document.get("package", []))

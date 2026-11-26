@@ -54,7 +54,6 @@ from .lockfile_forms import (
     local_entry,
     path_escapes,
     unknown_entry,
-    url_host,
     url_parts,
     vcs_entry,
 )
@@ -123,7 +122,7 @@ def _hashes(value: object) -> _Hashes:
 
 def _host(url: str | None) -> str | None:
     """Return a URL's host, or ``None``."""
-    return None if url is None else url_host(url)
+    return None if url is None else url_parts(url).hostname
 
 
 def _is_file_url(url: str) -> bool:

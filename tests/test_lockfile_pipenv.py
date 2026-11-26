@@ -460,3 +460,9 @@ def test_a_remote_file_reads_its_hashes_like_a_version_entry(
 def test_a_verified_source_carries_no_note() -> None:
     """Only verify_ssl false is noted."""
     assert _entries(_lock(P2026))[SIX].notes == ()
+
+
+def test_a_file_url_that_urllib_cannot_split_refuses_the_lockfile() -> None:
+    """A ``file`` URL with an unclosed IPv6 host is refused, instead of ending the whole audit."""
+    entry = {"file": "https://[files.pythonhosted.org/h-1.0-py3-none-any.whl", "hashes": []}
+    assert _refusal(_with_entry("default", "hostile", entry)) == "unparseable"
