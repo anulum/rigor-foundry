@@ -261,6 +261,7 @@
       "manifest_check": null,
       "manifest_hash": null,
       "path": "berry/yarn.lock",
+      "refusal_detail": null,
       "refusal_reason": null,
       "status": "classified",
       "unused_patches": null
@@ -275,6 +276,7 @@
       "manifest_check": null,
       "manifest_hash": null,
       "path": "bin/package-lock.json",
+      "refusal_detail": null,
       "refusal_reason": "unreadable",
       "status": "refused",
       "unused_patches": null
@@ -340,6 +342,7 @@
       "manifest_check": null,
       "manifest_hash": null,
       "path": "crates/Cargo.lock",
+      "refusal_detail": null,
       "refusal_reason": null,
       "status": "classified",
       "unused_patches": 1
@@ -354,6 +357,7 @@
       "manifest_check": null,
       "manifest_hash": null,
       "path": "empty/yarn.lock",
+      "refusal_detail": null,
       "refusal_reason": "ambiguous-yarn-lock",
       "status": "refused",
       "unused_patches": null
@@ -485,6 +489,7 @@
       "manifest_check": null,
       "manifest_hash": null,
       "path": "env/package-lock.json",
+      "refusal_detail": null,
       "refusal_reason": null,
       "status": "classified",
       "unused_patches": null
@@ -499,6 +504,7 @@
       "manifest_check": null,
       "manifest_hash": null,
       "path": "go/go.sum",
+      "refusal_detail": null,
       "refusal_reason": "unparseable",
       "status": "refused",
       "unused_patches": null
@@ -675,6 +681,7 @@
       "manifest_check": null,
       "manifest_hash": null,
       "path": "gomod/go.sum",
+      "refusal_detail": null,
       "refusal_reason": null,
       "status": "classified",
       "unused_patches": null
@@ -1566,6 +1573,7 @@
       "manifest_check": null,
       "manifest_hash": null,
       "path": "legacy/npm-shrinkwrap.json",
+      "refusal_detail": null,
       "refusal_reason": null,
       "status": "classified",
       "unused_patches": null
@@ -1580,6 +1588,7 @@
       "manifest_check": null,
       "manifest_hash": null,
       "path": "old/package-lock.json",
+      "refusal_detail": null,
       "refusal_reason": "unsupported-version",
       "status": "refused",
       "unused_patches": null
@@ -1703,6 +1712,7 @@
       "manifest_check": null,
       "manifest_hash": null,
       "path": "package-lock.json",
+      "refusal_detail": null,
       "refusal_reason": null,
       "status": "classified",
       "unused_patches": null
@@ -1717,6 +1727,7 @@
       "manifest_check": null,
       "manifest_hash": null,
       "path": "pip/Pipfile.lock",
+      "refusal_detail": null,
       "refusal_reason": "missing-version",
       "status": "refused",
       "unused_patches": null
@@ -1873,6 +1884,7 @@
       },
       "manifest_hash": "1c640c04791be8c49cb72eba2ec26632c4ed94daa5e96b70798cabab6b5fcee3",
       "path": "pipenv/Pipfile.lock",
+      "refusal_detail": null,
       "refusal_reason": null,
       "status": "classified",
       "unused_patches": null
@@ -1887,6 +1899,7 @@
       "manifest_check": null,
       "manifest_hash": null,
       "path": "pnpm/pnpm-lock.feature!x.yaml",
+      "refusal_detail": null,
       "refusal_reason": "unsupported-version",
       "status": "refused",
       "unused_patches": null
@@ -2090,6 +2103,7 @@
       "manifest_check": null,
       "manifest_hash": null,
       "path": "pnpm/pnpm-lock.yaml",
+      "refusal_detail": null,
       "refusal_reason": null,
       "status": "classified",
       "unused_patches": null
@@ -2213,6 +2227,7 @@
       },
       "manifest_hash": "e86c2d894ce8edb8dfeaee17d7acac6a677a690794afbc1bd808b769a3bd5a48",
       "path": "poetry/poetry.lock",
+      "refusal_detail": null,
       "refusal_reason": null,
       "status": "classified",
       "unused_patches": null
@@ -2227,6 +2242,7 @@
       "manifest_check": null,
       "manifest_hash": null,
       "path": "py/poetry.lock",
+      "refusal_detail": null,
       "refusal_reason": "missing-version",
       "status": "refused",
       "unused_patches": null
@@ -2241,6 +2257,7 @@
       "manifest_check": null,
       "manifest_hash": null,
       "path": "tools/yarn.lock",
+      "refusal_detail": null,
       "refusal_reason": "ambiguous-yarn-lock",
       "status": "refused",
       "unused_patches": null
@@ -2391,6 +2408,379 @@
       "manifest_check": null,
       "manifest_hash": null,
       "path": "web/package-lock.json",
+      "refusal_detail": null,
+      "refusal_reason": null,
+      "status": "classified",
+      "unused_patches": null
+    },
+    {
+      "checksum_behavior": null,
+      "dropped_lines": 0,
+      "entries": [
+        {
+          "archive_commit": null,
+          "class": "artifact-pinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256"
+          ],
+          "digest_scope": "module-tree",
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "github.com/davecgh/go-spew v1.1.0",
+          "line": 1,
+          "notes": {},
+          "origin": "github.com"
+        },
+        {
+          "archive_commit": null,
+          "class": "artifact-pinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256"
+          ],
+          "digest_scope": "module-tree",
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "github.com/pkg/errors v0.9.1",
+          "line": 3,
+          "notes": {},
+          "origin": "github.com"
+        },
+        {
+          "archive_commit": null,
+          "class": "artifact-pinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256"
+          ],
+          "digest_scope": "module-tree",
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "github.com/pmezard/go-difflib v1.0.0",
+          "line": 5,
+          "notes": {},
+          "origin": "github.com"
+        },
+        {
+          "archive_commit": null,
+          "class": "graph-only",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [],
+          "digest_scope": null,
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "github.com/stretchr/objx v0.1.0",
+          "line": 7,
+          "notes": {
+            "go_mod_digest": "present"
+          },
+          "origin": "github.com"
+        },
+        {
+          "archive_commit": null,
+          "class": "artifact-pinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256"
+          ],
+          "digest_scope": "module-tree",
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "github.com/stretchr/testify v1.7.0",
+          "line": 8,
+          "notes": {},
+          "origin": "github.com"
+        },
+        {
+          "archive_commit": null,
+          "class": "artifact-pinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256"
+          ],
+          "digest_scope": "module-tree",
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405",
+          "line": 10,
+          "notes": {},
+          "origin": "gopkg.in"
+        },
+        {
+          "archive_commit": null,
+          "class": "artifact-pinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256"
+          ],
+          "digest_scope": "module-tree",
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "gopkg.in/yaml.v3 v3.0.0-20200313102051-9f266ea9e77c",
+          "line": 12,
+          "notes": {},
+          "origin": "gopkg.in"
+        }
+      ],
+      "file_sha256": "9afdb804d73ec1fb1570a60f3e7943e4a7f49ee44889da50f5f663d73e8d12dc",
+      "format_version": "go.sum",
+      "kind": "go",
+      "manifest_check": null,
+      "manifest_hash": null,
+      "path": "work/a/go.sum",
+      "refusal_detail": null,
+      "refusal_reason": null,
+      "status": "classified",
+      "unused_patches": null
+    },
+    {
+      "checksum_behavior": null,
+      "dropped_lines": 0,
+      "entries": [
+        {
+          "archive_commit": null,
+          "class": "artifact-pinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256"
+          ],
+          "digest_scope": "module-tree",
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "github.com/davecgh/go-spew v1.1.1",
+          "line": 1,
+          "notes": {},
+          "origin": "github.com"
+        },
+        {
+          "archive_commit": null,
+          "class": "artifact-pinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256"
+          ],
+          "digest_scope": "module-tree",
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "github.com/pmezard/go-difflib v1.0.0",
+          "line": 3,
+          "notes": {},
+          "origin": "github.com"
+        },
+        {
+          "archive_commit": null,
+          "class": "artifact-pinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256"
+          ],
+          "digest_scope": "module-tree",
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "github.com/stretchr/testify v1.8.4",
+          "line": 5,
+          "notes": {},
+          "origin": "github.com"
+        },
+        {
+          "archive_commit": null,
+          "class": "artifact-pinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256"
+          ],
+          "digest_scope": "module-tree",
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "golang.org/x/text v0.3.6",
+          "line": 7,
+          "notes": {},
+          "origin": "golang.org"
+        },
+        {
+          "archive_commit": null,
+          "class": "graph-only",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [],
+          "digest_scope": null,
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "golang.org/x/tools v0.0.0-20180917221912-90fa682c2a6e",
+          "line": 9,
+          "notes": {
+            "go_mod_digest": "present"
+          },
+          "origin": "golang.org"
+        },
+        {
+          "archive_commit": null,
+          "class": "artifact-pinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256"
+          ],
+          "digest_scope": "module-tree",
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405",
+          "line": 10,
+          "notes": {},
+          "origin": "gopkg.in"
+        },
+        {
+          "archive_commit": null,
+          "class": "artifact-pinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256"
+          ],
+          "digest_scope": "module-tree",
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "gopkg.in/yaml.v3 v3.0.1",
+          "line": 12,
+          "notes": {},
+          "origin": "gopkg.in"
+        }
+      ],
+      "file_sha256": "c083ff716635bee4a3adc84eaff61f6030042297b5b49bcc54cf23d6c4039132",
+      "format_version": "go.sum",
+      "kind": "go",
+      "manifest_check": null,
+      "manifest_hash": null,
+      "path": "work/b/go.sum",
+      "refusal_detail": null,
+      "refusal_reason": null,
+      "status": "classified",
+      "unused_patches": null
+    },
+    {
+      "checksum_behavior": null,
+      "dropped_lines": 0,
+      "entries": [
+        {
+          "archive_commit": null,
+          "class": "artifact-pinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256"
+          ],
+          "digest_scope": "module-tree",
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "github.com/pkg/errors v0.8.1",
+          "line": 1,
+          "notes": {
+            "required_at": "go.work:8"
+          },
+          "origin": "github.com"
+        },
+        {
+          "archive_commit": null,
+          "class": "graph-only",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [],
+          "digest_scope": null,
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "github.com/stretchr/objx v0.4.0",
+          "line": 3,
+          "notes": {
+            "go_mod_digest": "present"
+          },
+          "origin": "github.com"
+        },
+        {
+          "archive_commit": null,
+          "class": "artifact-pinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256"
+          ],
+          "digest_scope": "module-tree",
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "github.com/stretchr/objx v0.5.0",
+          "line": 4,
+          "notes": {},
+          "origin": "github.com"
+        },
+        {
+          "archive_commit": null,
+          "class": "graph-only",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [],
+          "digest_scope": null,
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "github.com/stretchr/testify v1.7.1",
+          "line": 6,
+          "notes": {
+            "go_mod_digest": "present"
+          },
+          "origin": "github.com"
+        },
+        {
+          "archive_commit": null,
+          "class": "graph-only",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [],
+          "digest_scope": null,
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "github.com/stretchr/testify v1.8.0",
+          "line": 7,
+          "notes": {
+            "go_mod_digest": "present"
+          },
+          "origin": "github.com"
+        },
+        {
+          "archive_commit": null,
+          "class": "artifact-pinned",
+          "commit_hash_algorithm": null,
+          "digest_algorithms": [
+            "sha256"
+          ],
+          "digest_scope": "module-tree",
+          "findings": [],
+          "form": null,
+          "inherited_from": null,
+          "key": "golang.org/x/tools v0.0.0-20180917221912-90fa682c2a6e",
+          "line": 8,
+          "notes": {
+            "also_in": "work/b/go.sum:9"
+          },
+          "origin": "golang.org"
+        }
+      ],
+      "file_sha256": "c0be32dc575f81131ff8e504406909066a09c272f674613fc7d4eed826ef30bf",
+      "format_version": "go.work.sum",
+      "kind": "go",
+      "manifest_check": null,
+      "manifest_hash": null,
+      "path": "work/go.work.sum",
+      "refusal_detail": null,
       "refusal_reason": null,
       "status": "classified",
       "unused_patches": null
@@ -3416,30 +3806,31 @@
       "manifest_check": null,
       "manifest_hash": null,
       "path": "yarn.lock",
+      "refusal_detail": null,
       "refusal_reason": null,
       "status": "classified",
       "unused_patches": null
     }
   ],
-  "head": "af5df757d16e4a27028d3e17092adaca0f8b2ab7",
-  "head_tree": "577a7fae46a3214df74cdae450b404f1150415f5",
-  "report_digest": "8e10f4f061e43c119982370c69dfca18f9868c6761833c7aa6e40d62b5aea422",
-  "rule_pack_digest": "bf3de13e3fe7a12e3989f2db6b7b61ed05e708cafd44ed329d5d9643d23670f5",
-  "rule_pack_version": "rigor-foundry/1.28.0",
+  "head": "30cdcd947ae0c7bb28d76b26c64ddb9510edc72e",
+  "head_tree": "e9551e0f9c41129f67a1a13d9d84dca72a399354",
+  "report_digest": "c15ab58b5e8e044a9075114a1f6f3d7dcf4a27484eb3c6eb26d0619edabe4a98",
+  "rule_pack_digest": "8563e408390665174f508e7b93f04e9865f3614ab4c5aed63b93c5a8e8b6529e",
+  "rule_pack_version": "rigor-foundry/1.29.0",
   "schema": "rigor.lockfile-integrity-report.v1",
   "scope_note": "Installer configuration that weakens verification, such as Yarn's checksumBehavior, approvedGitRepositories, unsafeHttpWhitelist or enableStrictSsl, is evaluated by a separate configuration rule. A pinned entry is not proof that the installer verifies it.",
   "summary": {
     "classes": {
-      "artifact-pinned": 147,
+      "artifact-pinned": 162,
       "commit-pinned": 8,
-      "graph-only": 2,
+      "graph-only": 7,
       "local": 24,
       "unclassified": 1,
       "unpinned": 10
     },
-    "classified_files": 11,
-    "entries": 192,
-    "files": 19,
+    "classified_files": 14,
+    "entries": 212,
+    "files": 22,
     "findings": {
       "floating-ref": 1,
       "malformed-digest": 2,
@@ -3470,5 +3861,5 @@
     },
     "refused_files": 8
   },
-  "tracked_content_digest": "a65a4de52fd403d13228fd72988a3fae13a936f401cb4fc15de322cefcdb9429"
+  "tracked_content_digest": "d969607cf397690faf24a75f48fd09b3aea6232b40bebdf5fdc160407e78626f"
 }

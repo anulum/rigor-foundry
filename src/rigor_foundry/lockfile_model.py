@@ -16,6 +16,7 @@ breaks them.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal
 
@@ -92,6 +93,12 @@ _PINNED_CLASSES: Final[frozenset[EntryClass]] = frozenset(
     {"artifact-pinned", "commit-pinned", "local"}
 )
 _HEX: Final = frozenset("0123456789abcdef")
+# One key and a comma-separated list of repository-relative paths, with no evidence separator.
+# Every character must also be printable, so that no control or format character reaches evidence.
+_REFUSAL_DETAIL: Final = re.compile(r"[a-z_]+=[^;\s=][^;\s]{0,510}")
+# What a path inside a detail percent-encodes beside whitespace and non-printable characters: the
+# escape itself and the separators.
+_DETAIL_SEPARATORS: Final = frozenset("%;,=")
 
 
 class LockfileRefusal(Exception):
@@ -101,11 +108,51 @@ class LockfileRefusal(Exception):
     ----------
     reason : RefusalReason
         The named reason the file is refused.
+    detail : str | None
+        A bounded ``key=value`` naming what the reason concerns, such as
+        ``conflict_between=a/go.sum,b/go.sum``; never file contents or digest values.
     """
 
-    def __init__(self, reason: RefusalReason) -> None:
+    def __init__(self, reason: RefusalReason, detail: str | None = None) -> None:
         super().__init__(reason)
         self.reason: RefusalReason = reason
+        self.detail = detail
+
+
+def _detail_character(character: str) -> str:
+    """Return one path character as a detail holds it, percent-encoded as UTF-8 if it must be."""
+    if character in _DETAIL_SEPARATORS or character.isspace() or not character.isprintable():
+        return "".join(f"%{byte:02X}" for byte in character.encode("utf-8", "surrogatepass"))
+    return character
+
+
+def _valid_detail(detail: str) -> bool:
+    """Return whether a detail is one bounded, printable ``key=value``."""
+    return detail.isprintable() and _REFUSAL_DETAIL.fullmatch(detail) is not None
+
+
+def refusal_detail(key: str, paths: tuple[str, ...]) -> str | None:
+    """Return a refusal detail naming repository paths, or ``None`` when it would be too long.
+
+    Parameters
+    ----------
+    key : str
+        The detail's key, such as ``conflict_between``.
+    paths : tuple[str, ...]
+        The repository-relative paths it names, in order.
+
+    Returns
+    -------
+    str | None
+        ``key=path,path`` with ``%``, ``;``, ``,``, ``=``, whitespace and every non-printable
+        character (a control character, an ANSI escape or a bidirectional override) in each path
+        percent-encoded as UTF-8, so the detail keeps its grammar and reads as the path it names;
+        ``None`` when the result is past the bound, so a long path drops the detail rather than
+        the refusal.
+    """
+    value = ",".join("".join(_detail_character(character) for character in path) for path in paths)
+    detail = f"{key}={value}"
+    return detail if _valid_detail(detail) else None
 
 
 def _require(condition: bool, message: str) -> None:
@@ -264,6 +311,8 @@ class LockfileResult:
     manifest_check : ManifestCheck | None
         The comparison of that hash with the tracked manifest beside the lockfile, for Poetry
         and Pipenv; ``None`` for other kinds and refused files.
+    refusal_detail : str | None
+        The refusal's bounded ``key=value`` detail, when it has one; ``None`` otherwise.
     """
 
     path: str
@@ -277,6 +326,7 @@ class LockfileResult:
     dropped_lines: int | None = None
     manifest_hash: str | None = None
     manifest_check: ManifestCheck | None = None
+    refusal_detail: str | None = None
 
     def __post_init__(self) -> None:
         """Refuse a result that breaks the file-level rules."""
@@ -304,6 +354,11 @@ class LockfileResult:
         _require(
             self.refusal_reason is None or self.manifest_check is None,
             "a refused file has no manifest check",
+        )
+        _require(
+            self.refusal_detail is None
+            or (self.refusal_reason is not None and _valid_detail(self.refusal_detail)),
+            "a refusal detail is one bounded, printable key=value of a refused file",
         )
         _require(
             self.kind is not None or self.refusal_reason is not None,
@@ -340,4 +395,5 @@ class LockfileResult:
             "manifest_check": None
             if self.manifest_check is None
             else self.manifest_check.to_dict(),
+            "refusal_detail": self.refusal_detail,
         }

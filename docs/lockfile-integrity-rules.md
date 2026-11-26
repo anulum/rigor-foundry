@@ -24,8 +24,9 @@ and `9.0`), `rigor-foundry/1.24.0` adds Cargo (`Cargo.lock` v1 to v4),
 `rigor-foundry/1.25.0` adds Go (`go.sum`, read with the `go.mod` beside it),
 `rigor-foundry/1.26.0` adds Poetry (`poetry.lock`, `lock-version` `2.0` and
 `2.1`), `rigor-foundry/1.27.0` adds Pipenv (`Pipfile.lock`, `pipfile-spec`
-6), and `rigor-foundry/1.28.0` compares Poetry's and Pipenv's manifest hashes
-(`SC011`). Every lockfile kind the rules recognise is now classified. All the rules are in maturity probation.
+6), `rigor-foundry/1.28.0` compares Poetry's and Pipenv's manifest hashes
+(`SC011`), and `rigor-foundry/1.29.0` reads Go workspaces (`go.work.sum`, with
+`go.work` and its members' `go.sum` files). Every lockfile kind the rules recognise is now classified. All the rules are in maturity probation.
 
 ## One class per entry
 
@@ -328,8 +329,60 @@ and every token is validated:
 - **Known limits.** Build-list completeness, which pruned module graphs leave to
   `go.mod`, is the companion rule's. With `vendor/` and `-mod=vendor`, Go builds
   from the vendored tree without checking `go.sum`, so a pinned `go.sum` proves
-  nothing about vendored code. `go.work.sum`, written for Go workspaces, is not
-  read yet.
+  nothing about vendored code.
+
+### Go workspaces
+
+From `rigor-foundry/1.29.0`, a tracked `go.work.sum` is read as a workspace's
+sums, with the tracked `go.work` beside it and the `go.sum` of every member
+that `go.work` uses. Go 1.22.2 and 1.27.4 wrote the same `go.work.sum` and
+member `go.sum` files for the fixtures, so `format_version` is `go.work.sum`.
+
+- **The pair.** Go writes `go.work.sum` only beside a `go.work`, so one without
+  it is `unparseable`; a `go.work` that is present but untracked, or not text,
+  is `unreadable`. Lines are read as in `go.sum`.
+- **Reading `go.work`** follows Go's `modfile.ParseWork` and `LoadWorkFile`
+  (go1.27.4). `use` and `replace` are read, as lines or blocks; `go`,
+  `toolchain` and `godebug` are accepted and not read, and `godebug` may be a
+  block. A `go.work` is `unparseable` when it holds another directive (go.mod's
+  `module`, `require` and `exclude` included), another block, a `use` without
+  exactly one directory, a `replace` Go refuses, or one member twice, compared
+  as Go compares them after joining each with the directory of `go.work`. Two
+  different replacements of one module version are `conflicting-entries`, as Go
+  refuses them; an identical repeat is accepted.
+- **The union of the workspace's sums.** Go checks a hash against `go.work.sum`
+  and every member's `go.sum` (`haveModSumLocked`), so one module version's
+  lines can be split between them: Go wrote one version's `h1:` line to
+  `go.work.sum` and its `/go.mod` line to a member's `go.sum`. Each module
+  version in `go.work.sum` is one entry, classified as in `go.sum` from the
+  union of its lines across all these files, and a line taken from a member is
+  noted `also_in: <path>:<line>`.
+  - A member with no `go.sum` reads as empty, as in Go.
+  - A member `go.sum` that is present but untracked, or not text, and a member
+    outside the repository, are `unreadable`: the union is the workspace's
+    tracked files, so the whole `go.work.sum` is refused.
+  - Any two of these files with different hashes for one line of one module
+    version are `conflicting-entries`, a member against a member included,
+    because Go reads every one of them. The refusal names both files in
+    `refusal_detail` as `conflict_between=<path>,<path>`.
+  - A malformed line in any of them is `unparseable`.
+- **What the workspace requires.** The targets of `go.work`'s module
+  replacements are required, whether the replacement names a version on its
+  left (`replace m v1.0.0 => t v1.2.3`) or applies to every version
+  (`replace m => t v1.2.3`). A target without both lines in the union is
+  `missing-digest`, noted `required_at: go.work:<line>`, the first replacement
+  that names it; one that `go.work.sum` does not list stands at line 1. A
+  target whose two lines are both in a member's `go.sum` is pinned there, and
+  has no entry here. A local replacement is `local`, keyed by the module, or by
+  the module and version it replaces, and one outside the repository is
+  `path-escape`; the directory is read from the directory of `go.work`.
+- **Limits.** The rule runs no minimal version selection, so a version that
+  only the workspace selects is not computed and is not required here; Go
+  refuses a build that misses its sum. The workspace is the tracked `go.work`
+  beside `go.work.sum`: `GOWORK`, `GOFLAGS` and `GONOSUMDB` are environment,
+  not tracked content, and are not read. `go get` in workspace mode writes to
+  the member's `go.sum`, not to `go.work.sum`, as the fixtures record. Each
+  member's `go.sum` is also classified as its own lockfile, with its `go.mod`.
 
 ## Poetry lockfiles
 
@@ -580,20 +633,30 @@ A refused file names its reason and has no entry results.
 
 | Reason | When |
 |---|---|
-| `unparseable` | not one strict JSON object, a non-finite number, an entry or level that is not an object, or nesting past the parser's recursion limit; a `go.sum` with no `go.mod` beside it, a `go.sum` line without three fields, or a `go.mod` outside the grammar subset |
+| `unparseable` | not one strict JSON object, a non-finite number, an entry or level that is not an object, or nesting past the parser's recursion limit; a `go.sum` with no `go.mod` beside it, a `go.sum` line without three fields, or a `go.mod` outside the grammar subset; a `go.work.sum` with no `go.work` beside it, or a `go.work` that Go refuses |
 | `missing-version` | no `lockfileVersion`, or no Poetry `lock-version` |
 | `unsupported-version` | a version the kind's rules do not read, such as an npm `lockfileVersion` other than 1, 2 or 3, or a pnpm branch lockfile |
-| `conflicting-entries` | a key repeated in one object, a version 2 legacy tree that disagrees with `packages`, a Yarn 1 field or specifier repeated, two different `go.sum` hashes of one line kind for one module version, two different `replace` targets for one module version, `[metadata.files]` in a Poetry 2.x lockfile, or a repeated source name in a `Pipfile.lock` |
-| `unreadable` | over the 8 MiB inventory limit, binary, or not UTF-8; for `go.sum`, a `go.mod` beside it that is untracked or not text |
+| `conflicting-entries` | a key repeated in one object, a version 2 legacy tree that disagrees with `packages`, a Yarn 1 field or specifier repeated, two different `go.sum` hashes of one line kind for one module version, in one file or across a Go workspace's `go.work.sum` and member `go.sum` files, two different `replace` targets for one module version, `[metadata.files]` in a Poetry 2.x lockfile, or a repeated source name in a `Pipfile.lock` |
+| `unreadable` | over the 8 MiB inventory limit, binary, or not UTF-8; for `go.sum`, a `go.mod` beside it that is untracked or not text; for `go.work.sum`, a `go.work` or member `go.sum` that is untracked or not text, or a member outside the repository |
 | `ambiguous-yarn-lock` | a `yarn.lock` with neither, or both, the `# yarn lockfile v1` header and a top-level `__metadata:` block; a byte-order mark is `unparseable` |
 | `unsupported-file-kind` | reserved for a recognised lockfile whose rules are not in this rule pack; since `rigor-foundry/1.27.0` every recognised kind has its rules |
 | `unsupported-lock-version` | a Poetry `lock-version` below 2.0 |
+
+A refusal may carry `refusal_detail`, one bounded `key=value` naming what the
+reason concerns; it is `null` otherwise. Since `rigor-foundry/1.29.0` the only
+detail is `conflict_between=<path>,<path>`, the two files of a Go workspace
+that disagree. The paths are repository-relative, with `%`, `;`, `,`, `=`,
+whitespace and every non-printable character (control characters such as an
+ANSI escape, and format characters such as a bidirectional override)
+percent-encoded as UTF-8, so a path reads as the file it names. A detail longer
+than its bound is dropped while the refusal stands. A detail never holds file contents or a
+digest value.
 
 ## Rules
 
 | Rule | Finding | Confidence |
 | --- | --- | :---: |
-| `SC003-lockfile-refused` | one candidate per refused file, with its kind and reason in the evidence | high |
+| `SC003-lockfile-refused` | one candidate per refused file, with its kind and reason in the evidence, and its detail when it has one (`; detail=…`) | high |
 | `SC004-lockfile-missing-digest` | `missing-digest` | high |
 | `SC005-lockfile-weak-digest` | `weak-digest` | high |
 | `SC006-lockfile-malformed-digest` | `malformed-digest` | high |
@@ -634,15 +697,15 @@ record:
   evaluated by a separate configuration rule;
 - `files` lists one record per tracked lockfile in path order, with `path`,
   `file_sha256`, `kind`, `format_version`, `status`, `refusal_reason`,
-  `checksum_behavior`, `unused_patches`, `dropped_lines`, `manifest_hash` and
-  `manifest_check`. `manifest_check` is `null` except for Poetry and Pipenv
+  `checksum_behavior`, `unused_patches`, `dropped_lines`, `manifest_hash`,
+  `manifest_check` and the provisional `refusal_detail`. `manifest_check` is `null` except for Poetry and Pipenv
   lockfiles that were classified, where it holds `manifest_path`,
   `manifest_sha256`, `state`, `reason`, `recorded`, `hash_line`, `writer` and
   `accepted`;
 - each file lists its entries in line, then key, order, with `key`, `line`,
   `class`, `form`, `findings`, `digest_algorithms`, `digest_scope`,
   `commit_hash_algorithm`, `origin`, `inherited_from`, `archive_commit` and
-  `notes` (named evidence: `alias`, `alternate_registry`, `develop`,
+  `notes` (named evidence: `alias`, `also_in`, `alternate_registry`, `develop`,
   `digest_problem` with the cache keys, `excluded_at`, `file_hash`, `git_path`,
   `git_reference`, `go_mod_digest`, `patch_hash`, `patch_source`,
   `path_unverified`, `replaced_by`, `required_at`, `subdirectory`,
@@ -673,7 +736,12 @@ generated by Go 1.16.15, 1.17.13, 1.22.2 and 1.27.4, each with fresh module and
 build caches, against `proxy.golang.org` and `sum.golang.org`; every release
 wrote the same `go.sum`, and two complete runs wrote the same bytes. Go 1.27.4
 also wrote `tool`, `godebug` and `ignore` blocks into one `go.mod` through
-`go mod edit`. The Poetry fixtures were generated by Poetry 1.2.2, 1.3.2, 1.8.5,
+`go mod edit`. The Go workspace fixtures were generated by Go 1.22.2 and 1.27.4
+in the same way, for two members that require different versions of one module
+and a `go.work` that replaces a module with a version no member lists; both
+releases wrote the same `go.work.sum` and member `go.sum` files, a third case
+adds a requirement by `go get` in workspace mode, and two complete runs wrote
+the same bytes. The Poetry fixtures were generated by Poetry 1.2.2, 1.3.2, 1.8.5,
 2.0.1 and 2.5.2, each wheel checked against the sha256 PyPI publishes and its
 dependencies resolved as of its release, with fresh caches, for one project
 holding a PyPI package, a declared loopback index serving PyPI's own wheel, a

@@ -3,7 +3,7 @@
   "runs": [
     {
       "automationDetails": {
-        "id": "rigor-foundry/f5e4289f4373a739b6398891c6a78ba481f0792997d758bcfb0162238cd00585"
+        "id": "rigor-foundry/1617f1de9634c2b0489c64448668ba7680e675e8dfbf9afd71d3058caedee1a9"
       },
       "properties": {
         "rigorFoundry/branch": "main",
@@ -12,9 +12,9 @@
         "rigorFoundry/headTree": "5c95b612dd40be4f2d7703c9c28fd369917849f7",
         "rigorFoundry/ignoredInventoryDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "rigorFoundry/policyDigest": "da95ae16342324aa2ce0ba1654087b9dd42d7a6484cd06cc6c8cb4cd118f4117",
-        "rigorFoundry/reportDigest": "f5e4289f4373a739b6398891c6a78ba481f0792997d758bcfb0162238cd00585",
-        "rigorFoundry/rulePackDigest": "bf3de13e3fe7a12e3989f2db6b7b61ed05e708cafd44ed329d5d9643d23670f5",
-        "rigorFoundry/rulePackVersion": "rigor-foundry/1.28.0",
+        "rigorFoundry/reportDigest": "1617f1de9634c2b0489c64448668ba7680e675e8dfbf9afd71d3058caedee1a9",
+        "rigorFoundry/rulePackDigest": "8563e408390665174f508e7b93f04e9865f3614ab4c5aed63b93c5a8e8b6529e",
+        "rigorFoundry/rulePackVersion": "rigor-foundry/1.29.0",
         "rigorFoundry/trackedContentDigest": "c70921556482698f42f06f93a0a66ab7d8bdab747d8961c8939c0a05c77b7e28"
       },
       "results": [],

@@ -5,7 +5,10 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Go lockfile classification
-"""Classify every module version of a ``go.sum``, read together with the ``go.mod`` beside it.
+"""Classify every module version of a ``go.sum`` or a workspace's ``go.work.sum``.
+
+A ``go.sum`` is read together with the ``go.mod`` beside it, and a ``go.work.sum`` together with
+its ``go.work`` and the ``go.sum`` of every member it uses, whose lines it shares.
 
 ``go.sum`` has no format version; Go 1.16.15, 1.17.13, 1.22.2 and 1.27.4 wrote the same bytes for
 the fixtures here. It is read as Go's ``readGoSum`` reads it (``modfetch/fetch.go`` at go1.27.4):
@@ -20,19 +23,21 @@ that version, when it is missing its digest, as is a required version with ``h1:
 version ``go.mod`` requires with no ``go.sum`` line stands at line 1, noted with the requirement's
 ``go.mod`` line. A local ``replace`` is local, a module ``replace`` takes its target's class, and
 an excluded version is classified as written, with a note. The origin is the import path's host,
-which ``GOPROXY`` does not change.
+which ``GOPROXY`` does not change. ``classify_go_work_sum`` describes the workspace reading.
 """
 
 from __future__ import annotations
 
+import posixpath
 import re
 from dataclasses import dataclass
 from typing import Final, Literal
 
 from .lockfile_digests import DigestReading, missing_digest, read_base64_digest
 from .lockfile_forms import artifact_entry, path_escapes
-from .lockfile_gomod import GoModule
-from .lockfile_model import LockedEntry, LockfileRefusal
+from .lockfile_gomod import GoModule, GoReplacement
+from .lockfile_gowork import GoWork
+from .lockfile_model import LockedEntry, LockfileRefusal, refusal_detail
 
 # ``emptyGoModHash`` in ``src/cmd/go/internal/modfetch/fetch.go`` at go1.27.4: the hash of a
 # one-file tree holding an empty go.mod, which an old Go wrote for non-modules; Go drops it.
@@ -208,5 +213,148 @@ def classify_go_lockfile(text: str, module: GoModule, lock_dir: str) -> GoLockfi
         entries[key] = _classify(
             key, line, _origin(target[0]), sums.get(target), True, tuple(sorted(notes))
         )
+    ordered = sorted(entries.values(), key=lambda entry: (entry.line, entry.key))
+    return GoLockfile(tuple(ordered), dropped)
+
+
+@dataclass(frozen=True)
+class MemberSums:
+    """One ``use``d member's ``go.sum``, as a workspace reads it.
+
+    Parameters
+    ----------
+    path : str
+        The member's repository-relative ``go.sum`` path.
+    text : str
+        Its text; empty when the member has no ``go.sum``, which Go reads as empty.
+    """
+
+    path: str
+    text: str
+
+
+def _refuse_conflicts(files: list[tuple[str, dict[Module, _Sums]]]) -> None:
+    """Refuse two different hashes of one module version's line in any two of the files."""
+    seen: dict[tuple[Module, LineKind], tuple[str, str]] = {}
+    for path, sums in files:
+        for module, found in sums.items():
+            lines: tuple[tuple[LineKind, str | None], ...] = (
+                ("zip", found.zip),
+                ("mod", found.mod),
+            )
+            for kind, value in lines:
+                if value is None:
+                    continue
+                first = seen.setdefault((module, kind), (path, value))
+                if first[1] != value:
+                    raise LockfileRefusal(
+                        "conflicting-entries", refusal_detail("conflict_between", (first[0], path))
+                    )
+
+
+def _union(
+    module: Module, found: _Sums, members: list[tuple[str, dict[Module, _Sums]]]
+) -> tuple[_Sums, tuple[tuple[str, str], ...]]:
+    """Return one module version's lines across ``go.work.sum`` and the members, with notes."""
+    union = _Sums(found.line, found.zip, found.mod)
+    notes: set[tuple[str, str]] = set()
+    for path, sums in members:
+        other = sums.get(module)
+        if other is None:
+            continue
+        if union.zip is None and other.zip is not None:
+            union.zip = other.zip
+            notes.add(("also_in", f"{path}:{other.line}"))
+        if union.mod is None and other.mod is not None:
+            union.mod = other.mod
+            notes.add(("also_in", f"{path}:{other.line}"))
+    return union, tuple(sorted(notes))
+
+
+def classify_go_work_sum(
+    text: str, work: GoWork, members: tuple[MemberSums, ...], lock_dir: str
+) -> GoLockfile:
+    """Classify every module version of one ``go.work.sum``, read with its workspace.
+
+    Go checks a hash against ``go.work.sum`` and every ``use``d member's ``go.sum``
+    (``haveModSumLocked`` at go1.27.4), so a version's lines may be split between them; the
+    entry takes the union of its lines, with ``also_in`` naming where the rest is. The targets of
+    ``go.work``'s module replacements are the workspace's requirements, and one without both
+    lines anywhere is missing its digest at line 1; a local replacement is local or escapes.
+    No minimal version selection is run, so a version only the workspace selects is not
+    required here; Go refuses a build that misses its sum.
+
+    Parameters
+    ----------
+    text : str
+        The ``go.work.sum`` text.
+    work : GoWork
+        The ``go.work`` beside it.
+    members : tuple[MemberSums, ...]
+        Every ``use``d member's ``go.sum``.
+    lock_dir : str
+        The repository-relative POSIX directory holding ``go.work``; ``""`` for the root.
+
+    Returns
+    -------
+    GoLockfile
+        The entries and the count of dropped lines.
+
+    Raises
+    ------
+    LockfileRefusal
+        ``unparseable`` for a malformed line in any of the files, or ``conflicting-entries``,
+        with the two files as detail, for two different hashes of one line.
+    """
+    sums, dropped = _read_sums(text)
+    member_sums = [(member.path, _read_sums(member.text)[0]) for member in members]
+    _refuse_conflicts([(posixpath.join(lock_dir, "go.work.sum"), sums), *member_sums])
+    # A target named by more than one replacement is required at the first that names it.
+    required: dict[Module, GoReplacement] = {}
+    for item in work.replacements:
+        if item.target_version is not None:
+            required.setdefault((item.target, item.target_version), item)
+    entries: dict[str, LockedEntry] = {}
+    for module, found in sums.items():
+        union, notes = _union(module, found, member_sums)
+        key = f"{module[0]} {module[1]}"
+        requirement = (
+            (("required_at", f"go.work:{required[module].line}"),) if module in required else ()
+        )
+        entries[key] = _classify(
+            key,
+            found.line,
+            _origin(module[0]),
+            union,
+            module in required,
+            (*notes, *requirement),
+        )
+    for item in work.replacements:
+        if item.target_version is None:
+            at = ("required_at", f"go.work:{item.line}")
+            key = item.path if item.version is None else f"{item.path} {item.version}"
+            local_notes = (("replaced_by", item.target), at)
+            entries[key] = (
+                LockedEntry(
+                    key,
+                    1,
+                    "unpinned",
+                    ("path-escape",),
+                    form="path",
+                    origin="local",
+                    notes=local_notes,
+                )
+                if path_escapes(lock_dir, item.target)
+                else LockedEntry(key, 1, "local", origin="local", notes=local_notes)
+            )
+    for target, item in required.items():
+        if target in sums:
+            continue
+        covered, split = _union(target, _Sums(1), member_sums)
+        if covered.zip is not None and covered.mod is not None:
+            continue
+        key = f"{target[0]} {target[1]}"
+        at = ("required_at", f"go.work:{item.line}")
+        entries[key] = _classify(key, 1, _origin(target[0]), covered, True, (*split, at))
     ordered = sorted(entries.values(), key=lambda entry: (entry.line, entry.key))
     return GoLockfile(tuple(ordered), dropped)

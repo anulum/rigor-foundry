@@ -38,6 +38,7 @@ YARN_BERRY = (
         ("web/pnpm-lock.feature!login.yaml", "pnpm"),
         ("crates/tool/Cargo.lock", "cargo"),
         ("go.sum", "go"),
+        ("ws/go.work.sum", "go"),
         ("poetry.lock", "poetry"),
         ("services/api/Pipfile.lock", "pipenv"),
     ],

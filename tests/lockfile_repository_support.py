@@ -37,6 +37,16 @@ PNPM = FIXTURES / "pnpm-9.15.9-v9" / "pnpm-lock.yaml.gz"
 CARGO = FIXTURES / "cargo-1.83.0-sparse-v4" / "Cargo.lock.gz"
 GO_SUM = FIXTURES / "go-1.27.4" / "go.sum.gz"
 GO_MOD = FIXTURES / "go-1.27.4" / "go.mod.gz"
+# The workspace Go 1.27.4 wrote: go.work, go.work.sum and two members, stored flattened.
+GO_WORK = FIXTURES / "go-1.27.4-work"
+GO_WORK_FILES = {
+    "go.work": "go.work",
+    "go.work.sum": "go.work.sum",
+    "a/go.mod": "a-go.mod",
+    "a/go.sum": "a-go.sum",
+    "b/go.mod": "b-go.mod",
+    "b/go.sum": "b-go.sum",
+}
 POETRY_LOCK = FIXTURES / "poetry-2.5.2-lock-2.1" / "poetry.lock.gz"
 POETRY_PYPROJECT = FIXTURES / "poetry-2.5.2-lock-2.1" / "pyproject.toml.gz"
 PIPENV_LOCK = FIXTURES / "pipenv-2026.12.1" / "Pipfile.lock.gz"
@@ -146,6 +156,8 @@ def build_lockfile_repository(root: Path) -> GitRepository:
     repository.write_text("go/go.sum", "example.com/mod v1.0.0 h1:abc=\n")
     repository.write_text("gomod/go.sum", fixture_text(GO_SUM))
     repository.write_text("gomod/go.mod", fixture_text(GO_MOD))
+    for path, name in GO_WORK_FILES.items():
+        repository.write_text(f"work/{path}", fixture_text(GO_WORK / f"{name}.gz"))
     repository.write_text("py/poetry.lock", "[metadata]\n")
     repository.write_text("poetry/poetry.lock", fixture_text(POETRY_LOCK))
     repository.write_text("poetry/pyproject.toml", fixture_text(POETRY_PYPROJECT))

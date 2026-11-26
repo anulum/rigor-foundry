@@ -31,6 +31,7 @@ and must carry no version, and on Linux holds no backslash; any other target mus
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Final
 
@@ -162,7 +163,7 @@ def _tokens(line: str) -> list[str]:
     """Split one line into Go's tokens, as written, with its ``//`` comment removed.
 
     A double-quoted string stays quoted, so that ``"=>"`` or ``")"`` is never read as the arrow
-    or the end of a block, as in Go; ``_unquote`` reads it where Go calls ``parseString``.
+    or the end of a block, as in Go; ``go_unquote`` reads it where Go calls ``parseString``.
     """
     tokens: list[str] = []
     index = 0
@@ -200,7 +201,7 @@ def _word_character(character: str) -> bool:
     return character.isprintable() and character != " " and character not in _PUNCTUATION
 
 
-def _unquote(token: str) -> str:
+def go_unquote(token: str) -> str:
     """Return a path or version as Go's ``parseString`` reads it."""
     return token[1:-1] if token.startswith('"') else token
 
@@ -214,20 +215,20 @@ def _is_directory_path(target: str) -> bool:
     )
 
 
-def _replacement(arguments: list[str], line: int) -> GoReplacement:
+def go_replacement(arguments: list[str], line: int) -> GoReplacement:
     """Read one replacement as Go's ``parseReplace`` does, refusing a form it refuses."""
     arrow = 1 if arguments[1:2] == ["=>"] else 2
     if not arrow + 2 <= len(arguments) <= arrow + 3 or arguments[arrow] != "=>":
         raise LockfileRefusal("unparseable")
-    target = _unquote(arguments[arrow + 1])
+    target = go_unquote(arguments[arrow + 1])
     local = _is_directory_path(target)
     if local != (len(arguments) == arrow + 2) or (local and "\\" in target):
         raise LockfileRefusal("unparseable")
     return GoReplacement(
-        _unquote(arguments[0]),
-        _unquote(arguments[1]) if arrow == 2 else None,
+        go_unquote(arguments[0]),
+        go_unquote(arguments[1]) if arrow == 2 else None,
         target,
-        None if local else _unquote(arguments[arrow + 2]),
+        None if local else go_unquote(arguments[arrow + 2]),
         line,
     )
 
@@ -248,12 +249,57 @@ def _directive(verb: str, arguments: list[str], line: int, found: _Found) -> Non
     if verb not in _READ or set(arguments) & set(_PUNCTUATION):
         raise LockfileRefusal("unparseable")
     if verb == "replace":
-        found.replacements.append(_replacement(arguments, line))
+        found.replacements.append(go_replacement(arguments, line))
         return
     if len(arguments) != 2:
         raise LockfileRefusal("unparseable")
     target = found.requirements if verb == "require" else found.exclusions
-    target.append(GoRequirement(_unquote(arguments[0]), _unquote(arguments[1]), line))
+    target.append(GoRequirement(go_unquote(arguments[0]), go_unquote(arguments[1]), line))
+
+
+def go_statements(text: str, blocks: frozenset[str]) -> Iterator[tuple[str, list[str], int]]:
+    """Yield each directive line of a ``go.mod`` or ``go.work``, with blocks opened.
+
+    Parameters
+    ----------
+    text : str
+        The file text.
+    blocks : frozenset[str]
+        The directives the file accepts as blocks (``parseToFile`` for ``go.mod``,
+        ``ParseWork`` for ``go.work``).
+
+    Yields
+    ------
+    tuple[str, list[str], int]
+        The directive, its tokens and its 1-based line.
+
+    Raises
+    ------
+    LockfileRefusal
+        ``unparseable`` for a block Go does not accept, a malformed block line, or a block left
+        open.
+    """
+    block: str | None = None
+    for number, raw in enumerate(text.split("\n"), start=1):
+        tokens = _tokens(raw)
+        if not tokens:
+            continue
+        if block is not None:
+            if tokens[0] == ")":
+                if len(tokens) > 1:
+                    raise LockfileRefusal("unparseable")
+                block = None
+            else:
+                yield block, tokens, number
+            continue
+        if tokens[-1] == "(" or tokens[1:] == ["(", ")"]:
+            if tokens[1:] not in (["("], ["(", ")"]) or tokens[0] not in blocks:
+                raise LockfileRefusal("unparseable")
+            block = tokens[0] if len(tokens) == 2 else None
+            continue
+        yield tokens[0], tokens[1:], number
+    if block is not None:
+        raise LockfileRefusal("unparseable")
 
 
 def parse_go_mod(text: str) -> GoModule:
@@ -276,27 +322,8 @@ def parse_go_mod(text: str) -> GoModule:
         two different replacements of one module version, which Go refuses as conflicting.
     """
     found = _Found([], [], [])
-    block: str | None = None
-    for number, raw in enumerate(text.split("\n"), start=1):
-        tokens = _tokens(raw)
-        if not tokens:
-            continue
-        if block is not None:
-            if tokens[0] == ")":
-                if len(tokens) > 1:
-                    raise LockfileRefusal("unparseable")
-                block = None
-            else:
-                _directive(block, tokens, number, found)
-            continue
-        if tokens[-1] == "(" or tokens[1:] == ["(", ")"]:
-            if tokens[1:] not in (["("], ["(", ")"]) or tokens[0] not in _BLOCKS:
-                raise LockfileRefusal("unparseable")
-            block = tokens[0] if len(tokens) == 2 else None
-            continue
-        _directive(tokens[0], tokens[1:], number, found)
-    if block is not None:
-        raise LockfileRefusal("unparseable")
+    for verb, arguments, number in go_statements(text, _BLOCKS):
+        _directive(verb, arguments, number, found)
     targets: dict[tuple[str, str | None], tuple[str, str | None]] = {}
     for item in found.replacements:
         target = targets.setdefault((item.path, item.version), (item.target, item.target_version))

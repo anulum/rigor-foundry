@@ -1,0 +1,2 @@
+go1.27.4 build example.com/rigor-work-a/... example.com/rigor-work-b/... (workspace)
+exit status: 0

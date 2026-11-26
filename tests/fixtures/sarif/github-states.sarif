@@ -3,11 +3,11 @@
   "runs": [
     {
       "automationDetails": {
-        "id": "rigor-foundry/9b75ef8428b359ced35d7bc096c0f965707779e2c853fdfa26257a72e12cc444"
+        "id": "rigor-foundry/6ee05e84fe0153d26200ebbb4142051b3a2a3e252ae017f7ddc31badc8725e95"
       },
       "properties": {
         "rigorFoundry/branch": "main",
-        "rigorFoundry/canonicalDocumentDigest": "38a548f2e9d58f97c0b158ee0b5481c321151a0304a426680203a9468485a28f",
+        "rigorFoundry/canonicalDocumentDigest": "bdca0ec25c1f213c772bd3e8a88961c9a92f3e92879938dd24d9e392f68fc3db",
         "rigorFoundry/consumerProfile": "github-code-scanning",
         "rigorFoundry/gitObjectFormat": "sha1",
         "rigorFoundry/head": "ebdd2e6c79b452e03939b1ed69daa3bd9959bbaa",
@@ -20,9 +20,9 @@
           "unreviewed": 17
         },
         "rigorFoundry/policyDigest": "337869827cef06cc90297cb12217f19f76b57a989ee3f6dec9256e4fc0b4954d",
-        "rigorFoundry/reportDigest": "9b75ef8428b359ced35d7bc096c0f965707779e2c853fdfa26257a72e12cc444",
-        "rigorFoundry/rulePackDigest": "bf3de13e3fe7a12e3989f2db6b7b61ed05e708cafd44ed329d5d9643d23670f5",
-        "rigorFoundry/rulePackVersion": "rigor-foundry/1.28.0",
+        "rigorFoundry/reportDigest": "6ee05e84fe0153d26200ebbb4142051b3a2a3e252ae017f7ddc31badc8725e95",
+        "rigorFoundry/rulePackDigest": "8563e408390665174f508e7b93f04e9865f3614ab4c5aed63b93c5a8e8b6529e",
+        "rigorFoundry/rulePackVersion": "rigor-foundry/1.29.0",
         "rigorFoundry/trackedContentDigest": "df3504641b7e93484d5458eb122363375f4801abad8303605dac1facd051993d"
       },
       "results": [
@@ -65,17 +65,17 @@
             "rigorFoundry/gitObjectFormat": "sha1",
             "rigorFoundry/head": "ebdd2e6c79b452e03939b1ed69daa3bd9959bbaa",
             "rigorFoundry/headTree": "0f1b8f7b1715a9a71548e7abca392fdfea7981a6",
-            "rigorFoundry/reportDigest": "9b75ef8428b359ced35d7bc096c0f965707779e2c853fdfa26257a72e12cc444",
+            "rigorFoundry/reportDigest": "6ee05e84fe0153d26200ebbb4142051b3a2a3e252ae017f7ddc31badc8725e95",
             "rigorFoundry/review": {
               "decision": "valid",
-              "digest": "424802faf30467f76d0d272c4b9425464e9f6ea95d269cbaf4b54f1159687b20",
+              "digest": "b91a355454445ffd5f2765b863d334dcc0ae0f4f1094d6201cdb77c04c802cff",
               "reviewedAt": "2026-11-24T00:00:00Z",
               "reviewer": "RIGOR-FOUNDRY/fixture-reviewer",
               "severity": "P0",
               "severityProvenance": "review-record"
             },
-            "rigorFoundry/rulePackDigest": "bf3de13e3fe7a12e3989f2db6b7b61ed05e708cafd44ed329d5d9643d23670f5",
-            "rigorFoundry/rulePackVersion": "rigor-foundry/1.28.0",
+            "rigorFoundry/rulePackDigest": "8563e408390665174f508e7b93f04e9865f3614ab4c5aed63b93c5a8e8b6529e",
+            "rigorFoundry/rulePackVersion": "rigor-foundry/1.29.0",
             "rigorFoundry/verdictState": "valid",
             "rigorFoundry/verification": "Trace the argument to a trusted literal or a validated allow-list; otherwise replace the call with an explicit parser, dispatch table, or sandboxed evaluator."
           },
@@ -121,17 +121,17 @@
             "rigorFoundry/gitObjectFormat": "sha1",
             "rigorFoundry/head": "ebdd2e6c79b452e03939b1ed69daa3bd9959bbaa",
             "rigorFoundry/headTree": "0f1b8f7b1715a9a71548e7abca392fdfea7981a6",
-            "rigorFoundry/reportDigest": "9b75ef8428b359ced35d7bc096c0f965707779e2c853fdfa26257a72e12cc444",
+            "rigorFoundry/reportDigest": "6ee05e84fe0153d26200ebbb4142051b3a2a3e252ae017f7ddc31badc8725e95",
             "rigorFoundry/review": {
               "decision": "valid",
-              "digest": "f96995541418c78cb2b9d82a17b4146c2b13997c9ae1cb698eb9475dcc5c9caf",
+              "digest": "7bfdb548ef672537ac92543c6f8050c92c4ebaf4c96252b68dadb46761bce455",
               "reviewedAt": "2026-11-24T00:00:00Z",
               "reviewer": "RIGOR-FOUNDRY/fixture-reviewer",
               "severity": "P1",
               "severityProvenance": "review-record"
             },
-            "rigorFoundry/rulePackDigest": "bf3de13e3fe7a12e3989f2db6b7b61ed05e708cafd44ed329d5d9643d23670f5",
-            "rigorFoundry/rulePackVersion": "rigor-foundry/1.28.0",
+            "rigorFoundry/rulePackDigest": "8563e408390665174f508e7b93f04e9865f3614ab4c5aed63b93c5a8e8b6529e",
+            "rigorFoundry/rulePackVersion": "rigor-foundry/1.29.0",
             "rigorFoundry/verdictState": "valid",
             "rigorFoundry/verification": "Pass an argument vector without a shell (shell=False, or subprocess with a list), or prove every interpolated value is a trusted constant."
           },
@@ -177,17 +177,17 @@
             "rigorFoundry/gitObjectFormat": "sha1",
             "rigorFoundry/head": "ebdd2e6c79b452e03939b1ed69daa3bd9959bbaa",
             "rigorFoundry/headTree": "0f1b8f7b1715a9a71548e7abca392fdfea7981a6",
-            "rigorFoundry/reportDigest": "9b75ef8428b359ced35d7bc096c0f965707779e2c853fdfa26257a72e12cc444",
+            "rigorFoundry/reportDigest": "6ee05e84fe0153d26200ebbb4142051b3a2a3e252ae017f7ddc31badc8725e95",
             "rigorFoundry/review": {
               "decision": "valid",
-              "digest": "22a2be1c004ab162ccbf9e2961e2930dd39c5e9643a70a1901be6ca41b52ebd6",
+              "digest": "9c2a935e40e4eb95f7d6726bc1830c66f05863bd73e7cf5061727abba004329a",
               "reviewedAt": "2026-11-24T00:00:00Z",
               "reviewer": "RIGOR-FOUNDRY/fixture-reviewer",
               "severity": "P2",
               "severityProvenance": "review-record"
             },
-            "rigorFoundry/rulePackDigest": "bf3de13e3fe7a12e3989f2db6b7b61ed05e708cafd44ed329d5d9643d23670f5",
-            "rigorFoundry/rulePackVersion": "rigor-foundry/1.28.0",
+            "rigorFoundry/rulePackDigest": "8563e408390665174f508e7b93f04e9865f3614ab4c5aed63b93c5a8e8b6529e",
+            "rigorFoundry/rulePackVersion": "rigor-foundry/1.29.0",
             "rigorFoundry/verdictState": "valid",
             "rigorFoundry/verification": "Deserialize only trusted local data, or switch to a bounded safe format (yaml.safe_load, JSON, or a schema-validated parser) for any externally sourced bytes."
           },
@@ -233,17 +233,17 @@
             "rigorFoundry/gitObjectFormat": "sha1",
             "rigorFoundry/head": "ebdd2e6c79b452e03939b1ed69daa3bd9959bbaa",
             "rigorFoundry/headTree": "0f1b8f7b1715a9a71548e7abca392fdfea7981a6",
-            "rigorFoundry/reportDigest": "9b75ef8428b359ced35d7bc096c0f965707779e2c853fdfa26257a72e12cc444",
+            "rigorFoundry/reportDigest": "6ee05e84fe0153d26200ebbb4142051b3a2a3e252ae017f7ddc31badc8725e95",
             "rigorFoundry/review": {
               "decision": "valid",
-              "digest": "c40d6d123b4c36fec16aecfe7975e6851aa71f7c919c6895cfdb506b69b54803",
+              "digest": "8feb68b8ffdae67ed6afec7cd24fb350eeda512a511049ae80ac65d632f470b9",
               "reviewedAt": "2026-11-24T00:00:00Z",
               "reviewer": "RIGOR-FOUNDRY/fixture-reviewer",
               "severity": "P3",
               "severityProvenance": "review-record"
             },
-            "rigorFoundry/rulePackDigest": "bf3de13e3fe7a12e3989f2db6b7b61ed05e708cafd44ed329d5d9643d23670f5",
-            "rigorFoundry/rulePackVersion": "rigor-foundry/1.28.0",
+            "rigorFoundry/rulePackDigest": "8563e408390665174f508e7b93f04e9865f3614ab4c5aed63b93c5a8e8b6529e",
+            "rigorFoundry/rulePackVersion": "rigor-foundry/1.29.0",
             "rigorFoundry/verdictState": "valid",
             "rigorFoundry/verification": "Search integration and public-contract tests for this module's actual production surface; either record the named owner or add a dedicated real-surface test."
           },
@@ -289,17 +289,17 @@
             "rigorFoundry/gitObjectFormat": "sha1",
             "rigorFoundry/head": "ebdd2e6c79b452e03939b1ed69daa3bd9959bbaa",
             "rigorFoundry/headTree": "0f1b8f7b1715a9a71548e7abca392fdfea7981a6",
-            "rigorFoundry/reportDigest": "9b75ef8428b359ced35d7bc096c0f965707779e2c853fdfa26257a72e12cc444",
+            "rigorFoundry/reportDigest": "6ee05e84fe0153d26200ebbb4142051b3a2a3e252ae017f7ddc31badc8725e95",
             "rigorFoundry/review": {
               "decision": "valid",
-              "digest": "4b378b53149691523e98a111e86b7008a22f276ef1b7a4850c50fba81e623b95",
+              "digest": "6688231cd26e07794221dbcbfe4a0e9906934ba39dccc5e9ba5f3e1c51b7981e",
               "reviewedAt": "2026-11-24T00:00:00Z",
               "reviewer": "RIGOR-FOUNDRY/fixture-reviewer",
               "severity": "P4",
               "severityProvenance": "review-record"
             },
-            "rigorFoundry/rulePackDigest": "bf3de13e3fe7a12e3989f2db6b7b61ed05e708cafd44ed329d5d9643d23670f5",
-            "rigorFoundry/rulePackVersion": "rigor-foundry/1.28.0",
+            "rigorFoundry/rulePackDigest": "8563e408390665174f508e7b93f04e9865f3614ab4c5aed63b93c5a8e8b6529e",
+            "rigorFoundry/rulePackVersion": "rigor-foundry/1.29.0",
             "rigorFoundry/verdictState": "valid",
             "rigorFoundry/verification": "Enumerate the intended compatibility exports, downstream consumers, and generated API ownership; replace with explicit lazy or static exports unless the facade contract is documented and drift-gated."
           },

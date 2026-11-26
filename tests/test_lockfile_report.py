@@ -63,7 +63,7 @@ def test_the_command_prints_the_text_summary_and_exits_zero(
     assert main(["lockfile-integrity", "--root", str(repository.root)]) == 0
     text = capsys.readouterr().out
     assert text.startswith(
-        "lockfile integrity: 19 lockfiles, 11 classified, 8 refused, 192 entries\n"
+        "lockfile integrity: 22 lockfiles, 14 classified, 8 refused, 212 entries\n"
     )
     assert "go/go.sum: refused (unparseable)\n" in text
     assert "py/poetry.lock: refused (missing-version)\n" in text

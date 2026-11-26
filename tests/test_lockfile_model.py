@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import unquote
 
 import pytest
 
@@ -21,6 +22,8 @@ from rigor_foundry.lockfile_model import (
     LockedEntry,
     LockfileRefusal,
     LockfileResult,
+    RefusalReason,
+    refusal_detail,
 )
 
 FILE_SHA256 = "a" * 64
@@ -232,6 +235,7 @@ def test_a_classified_and_a_refused_file_serialise_every_field() -> None:
         "dropped_lines": None,
         "manifest_hash": None,
         "manifest_check": None,
+        "refusal_detail": None,
     }
 
 
@@ -276,7 +280,112 @@ def test_a_refusal_carries_its_named_reason() -> None:
     """A refusal raised by a parser carries the reason the result will record."""
     refusal = LockfileRefusal("unsupported-version")
     assert refusal.reason == "unsupported-version"
+    assert refusal.detail is None
     assert str(refusal) == "unsupported-version"
+    detailed = LockfileRefusal("conflicting-entries", "conflict_between=a/go.sum,b/go.sum")
+    assert (detailed.reason, detailed.detail) == (
+        "conflicting-entries",
+        "conflict_between=a/go.sum,b/go.sum",
+    )
+
+
+@pytest.mark.parametrize(
+    ("paths", "detail"),
+    [
+        (("a/go.sum", "b/go.sum"), "conflict_between=a/go.sum,b/go.sum"),
+        (("go.work.sum", "my mod/go.sum"), "conflict_between=go.work.sum,my%20mod/go.sum"),
+        (("a;b/go.sum", "c,d=e/go.sum"), "conflict_between=a%3Bb/go.sum,c%2Cd%3De/go.sum"),
+        (("100%/go.sum", "tab\tnl\n/go.sum"), "conflict_between=100%25/go.sum,tab%09nl%0A/go.sum"),
+        (("p" * 255, "q" * 255), "conflict_between=" + "p" * 255 + "," + "q" * 255),
+        (("p" * 255, "q" * 256), None),
+    ],
+)
+def test_a_refusal_detail_encodes_its_separators_and_drops_past_its_bound(
+    paths: tuple[str, ...], detail: str | None
+) -> None:
+    """Paths keep the detail's grammar, and a detail past its bound is dropped, never cut.
+
+    Parameters
+    ----------
+    paths : tuple[str, ...]
+        The repository paths named.
+    detail : str | None
+        The detail, or ``None`` past the bound.
+    """
+    assert refusal_detail("conflict_between", paths) == detail
+
+
+def _percent(*octets: int) -> str:
+    """Return UTF-8 octets as a detail percent-encodes them."""
+    return "".join(f"%{octet:02X}" for octet in octets)
+
+
+@pytest.mark.parametrize(
+    ("path", "encoded"),
+    [
+        # ESC starting an ANSI colour sequence, BEL, DEL and a Latin-1 control character.
+        ("esc\x1b[31mred/go.sum", f"esc{_percent(0x1B)}[31mred/go.sum"),
+        ("bel\x07/go.sum", f"bel{_percent(0x07)}/go.sum"),
+        ("del\x7f/go.sum", f"del{_percent(0x7F)}/go.sum"),
+        ("c1\x9b/go.sum", f"c1{_percent(0xC2, 0x9B)}/go.sum"),
+        # RIGHT-TO-LEFT OVERRIDE and ZERO WIDTH SPACE: format characters that change how a path reads.
+        ("rlo\u202egp/go.sum", f"rlo{_percent(0xE2, 0x80, 0xAE)}gp/go.sum"),
+        ("zw\u200b/go.sum", f"zw{_percent(0xE2, 0x80, 0x8B)}/go.sum"),
+        # A printable non-ASCII name stays as written.
+        ("café/go.sum", "café/go.sum"),
+    ],
+)
+def test_control_and_format_characters_in_a_path_are_percent_encoded(
+    path: str, encoded: str
+) -> None:
+    """Nothing that a terminal or a bidi renderer would act on reaches the evidence raw.
+
+    Parameters
+    ----------
+    path : str
+        A member path with one control or format character, or none.
+    encoded : str
+        How the detail holds it.
+    """
+    detail = refusal_detail("conflict_between", (path, "ok/go.sum"))
+    assert detail == f"conflict_between={encoded},ok/go.sum"
+    assert (
+        unquote(detail.removeprefix("conflict_between="), errors="strict") == f"{path},ok/go.sum"
+    )
+
+
+def test_unicode_whitespace_in_a_path_is_percent_encoded_as_utf8() -> None:
+    """A no-break space keeps the grammar and decodes back as UTF-8 to the path it came from."""
+    path = "nbsp\u00a0/go.sum"
+    detail = refusal_detail("conflict_between", (path, "ok/go.sum"))
+    assert detail is not None
+    assert not any(character.isspace() for character in detail)
+    assert (
+        unquote(detail.removeprefix("conflict_between="), errors="strict") == f"{path},ok/go.sum"
+    )
+
+
+def test_a_refusal_detail_is_kept_only_on_a_refused_file_and_only_in_its_grammar() -> None:
+    """The result records the detail of its refusal, and nothing else, in the report."""
+    detail = "conflict_between=a/go.sum,b/go.sum"
+    refused = LockfileResult(
+        "go.work.sum", "a" * 64, "go", None, "conflicting-entries", (), refusal_detail=detail
+    )
+    assert refused.to_dict()["refusal_detail"] == detail
+    cases: tuple[tuple[str | None, RefusalReason | None, str], ...] = (
+        ("go.work.sum", None, detail),
+        (None, "conflicting-entries", "conflict_between=a; b"),
+        (None, "conflicting-entries", "Conflict=a"),
+        (None, "conflicting-entries", "conflict_between="),
+        (None, "conflicting-entries", "conflict_between=" + "x" * 512),
+        (None, "conflicting-entries", "conflict_between=a\x1b[31m/go.sum"),
+        (None, "conflicting-entries", "conflict_between=a\u202e/go.sum"),
+    )
+    for format_version, reason, bad in cases:
+        with pytest.raises(ValueError, match="bounded, printable key=value of a refused file"):
+            LockfileResult(
+                "go.work.sum", "a" * 64, "go", format_version, reason, (), refusal_detail=bad
+            )
 
 
 def test_an_unused_patch_count_is_never_negative() -> None:

@@ -30,6 +30,7 @@ _KINDS_BY_NAME: Final[dict[str, LockfileKind]] = {
     "pnpm-lock.yaml": "pnpm",
     "Cargo.lock": "cargo",
     "go.sum": "go",
+    "go.work.sum": "go",
     "poetry.lock": "poetry",
     "Pipfile.lock": "pipenv",
 }

@@ -27,8 +27,9 @@ from typing import Final, Literal
 from .candidate_anchor import RepositoryTreeAnchor, TrackedBlobAnchor
 from .git_inventory import GitInventory, TrackedFile
 from .lockfile_cargo import classify_cargo_lockfile
-from .lockfile_go import classify_go_lockfile
+from .lockfile_go import MemberSums, classify_go_lockfile, classify_go_work_sum
 from .lockfile_gomod import parse_go_mod
+from .lockfile_gowork import parse_go_work
 from .lockfile_kinds import PNPM_LOCK, is_lockfile_path, lockfile_kind
 from .lockfile_manifest import (
     ManifestCheck,
@@ -87,6 +88,8 @@ _YARNRC: Final = ".yarnrc"
 _YARNRC_YML: Final = ".yarnrc.yml"
 _PNPM_WORKSPACE: Final = "pnpm-workspace.yaml"
 _GO_MOD: Final = "go.mod"
+_GO_WORK: Final = "go.work"
+_GO_WORK_SUM: Final = "go.work.sum"
 _PYPROJECT: Final = "pyproject.toml"
 _PIPFILE: Final = "Pipfile"
 # The last kind the dispatch reaches; adding a kind to ``LockfileKind`` breaks its type check.
@@ -359,11 +362,46 @@ def _beside(inventory: GitInventory, lock_path: str, name: str) -> tuple[bool, s
     Returns whether it was read with certainty, and its text; ``(True, None)`` when there is
     none. A file that is present but untracked, or tracked but not text, is uncertain.
     """
-    path = posixpath.join(posixpath.dirname(lock_path), name)
+    return _tracked_at(inventory, posixpath.join(posixpath.dirname(lock_path), name))
+
+
+def _tracked_at(inventory: GitInventory, path: str) -> tuple[bool, str | None]:
+    """Return whether one repository path reads with certainty, and its tracked text."""
     for item in inventory.files:
         if item.path == path:
             return item.text is not None, item.text
     return not os.path.lexists(inventory.root / path), None
+
+
+def _go_workspace(inventory: GitInventory, item: TrackedFile, text: str) -> LockfileResult:
+    """Classify a ``go.work.sum`` with the ``go.work`` beside it and every member's ``go.sum``."""
+    lock_dir = posixpath.dirname(item.path)
+    certain, go_work = _beside(inventory, item.path, _GO_WORK)
+    if not certain:
+        raise LockfileRefusal("unreadable")
+    if go_work is None:
+        raise LockfileRefusal("unparseable")
+    work = parse_go_work(go_work, lock_dir)
+    members: list[MemberSums] = []
+    for directory in work.member_directories(lock_dir):
+        # A member outside the repository is not tracked content, so the union cannot be read.
+        if posixpath.isabs(directory) or directory == ".." or directory.startswith("../"):
+            raise LockfileRefusal("unreadable")
+        path = posixpath.normpath(posixpath.join(directory, "go.sum"))
+        certain, sums = _tracked_at(inventory, path)
+        if not certain:
+            raise LockfileRefusal("unreadable")
+        members.append(MemberSums(path, sums or ""))
+    go = classify_go_work_sum(text, work, tuple(members), lock_dir)
+    return LockfileResult(
+        item.path,
+        item.content_digest,
+        "go",
+        _GO_WORK_SUM,
+        None,
+        go.entries,
+        dropped_lines=go.dropped_lines,
+    )
 
 
 def _tracked_manifest(inventory: GitInventory, lock_path: str, name: str) -> TrackedManifest:
@@ -412,7 +450,9 @@ def _refused(
     item: TrackedFile, kind: LockfileKind | None, reason: LockfileRefusal
 ) -> LockfileResult:
     """Return the result of a whole file refused for one named reason."""
-    return LockfileResult(item.path, item.content_digest, kind, None, reason.reason, ())
+    return LockfileResult(
+        item.path, item.content_digest, kind, None, reason.reason, (), refusal_detail=reason.detail
+    )
 
 
 def _assess(inventory: GitInventory, item: TrackedFile) -> LockfileResult:
@@ -451,6 +491,8 @@ def _assess(inventory: GitInventory, item: TrackedFile) -> LockfileResult:
                 cargo.entries,
                 unused_patches=cargo.unused_patches,
             )
+        elif kind == "go" and posixpath.basename(item.path) == _GO_WORK_SUM:
+            return _go_workspace(inventory, item, text)
         elif kind == "go":
             certain, go_mod = _beside(inventory, item.path, _GO_MOD)
             if not certain:
@@ -582,6 +624,8 @@ def lockfile_candidates(
                 f"file_sha256={result.file_sha256}; kind={result.kind or 'unknown'}; "
                 f"reason={result.refusal_reason}"
             )
+            if result.refusal_detail is not None:
+                evidence += f"; detail={result.refusal_detail}"
             candidates.append(_candidate(REFUSED_RULE_ID, anchor, "lockfile", evidence, "high"))
             continue
         for entry in result.entries:

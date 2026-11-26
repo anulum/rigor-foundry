@@ -86,6 +86,27 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Lockfile integrity rules read Go workspaces (rule pack
+  `rigor-foundry/1.29.0`). A tracked `go.work.sum` is read with the `go.work`
+  beside it and the `go.sum` of every member it uses.
+  - **Each module version** in `go.work.sum` is classified from the union of its
+    lines across all these files, because Go checks every one of them. A line
+    taken from a member is noted `also_in`.
+  - **Required:** the targets of `go.work`'s module replacements, with or
+    without a version on the left. One without both lines is missing its
+    digest, noted with the `go.work` line.
+  - **Refused:**
+    - two files that disagree on one hash, as `conflicting-entries`. The new
+      provisional `refusal_detail` names both files, and SC003's evidence ends
+      with it;
+    - a `go.work` that Go refuses, or none, as `unparseable`;
+    - an untracked or non-text workspace file, or a member outside the
+      repository, as `unreadable`.
+  - **Not read:** no minimal version selection is run, and `GOWORK`, `GOFLAGS`
+    and `GONOSUMDB` are environment.
+  - **The fixtures** are a workspace written by Go 1.22.2 and 1.27.4, and a
+    `go get` case.
+
 - `SC011-lockfile-manifest-drift` (rule pack `rigor-foundry/1.28.0`) compares
   the manifest hash that a Poetry or Pipenv lockfile records with the tracked
   `pyproject.toml` or `Pipfile` beside it. Each tool's own hash is mirrored as
