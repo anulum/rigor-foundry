@@ -76,6 +76,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Refresh the pinned Debian package snapshot to include patched PCRE2, Perl,
   SQLite and libssh2 packages while retaining the digest-pinned container base.
 - Update the VS Code extension's js-yaml lock to 4.3.2 for GHSA-2883-xcg3-v3hh.
+- Override the VS Code extension's development tooling to glob 14.0.2
+  (GHSA-3g3m-2fjr-6pw4) and minimatch 11.0.1 (GHSA-g3hv-75wg-m249) for every
+  tool except typedoc. typedoc 0.28.20 calls minimatch's `matchOne`, which
+  minimatch 11 made private, so it keeps minimatch 10.2.6, and the npm audit
+  reports that one path until a compatible typedoc release. A test pins the
+  override set, so no other package can resolve an unpatched copy.
 
 - Run Semgrep outside the audited dependency profiles: the repository policy scan
   uses the official digest-pinned Semgrep 1.184.0 image without network access,

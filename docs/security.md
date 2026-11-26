@@ -110,6 +110,16 @@ require hashes, avoid installation and fail when dependency collection fails.
 The npm audit includes development dependencies and uses the default failure
 threshold. Advisory findings and registry errors block the jobs.
 
+The extension's lock overrides glob to 14.0.2 and minimatch to 11.0.1 for every
+development tool that requires them, fixing GHSA-3g3m-2fjr-6pw4 and
+GHSA-g3hv-75wg-m249 on those paths. typedoc 0.28.20 is the one exception: it
+calls minimatch's `matchOne`, which minimatch 11 made private
+([TypeStrong/typedoc#3150](https://github.com/TypeStrong/typedoc/issues/3150)),
+so it keeps minimatch 10.2.6. The npm audit reports that path until a compatible
+release exists; no waiver hides it. `tests/test_editor_dependency_overrides.py`
+pins the override set and fails if any other package resolves an unpatched
+copy. None of these development tools is packaged into the extension.
+
 The repository's dependency-waiver guard also checks the actual Git-visible
 lock inventory, exact scanner commands, event enrolment and the aggregate
 `security-gate`. Both scanner jobs must succeed, including when one is skipped
