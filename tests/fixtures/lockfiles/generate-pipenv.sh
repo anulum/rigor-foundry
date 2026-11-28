@@ -100,9 +100,11 @@ TOML
   fi
   interpreter=$(uv python find "$python" < /dev/null)
   s="$R/state-$release"
-  # A fresh cache and virtualenv directory per release, so no release reads another's state.
-  (cd "$d" && PIPENV_CACHE_DIR="$s/cache" PIP_CACHE_DIR="$s/pip-cache" WORKON_HOME="$s/venvs" \
-    XDG_CACHE_HOME="$s/xdg" PIPENV_VENV_IN_PROJECT=0 PIPENV_IGNORE_VIRTUALENVS=1 PIPENV_YES=1 \
+  # Pipenv 2020.11.15 treats any non-empty PIPENV_VENV_IN_PROJECT value as true.
+  # Unset it in the subshell to keep each release's virtualenv under its own WORKON_HOME.
+  (unset PIPENV_VENV_IN_PROJECT
+    cd "$d" && PIPENV_CACHE_DIR="$s/cache" PIP_CACHE_DIR="$s/pip-cache" WORKON_HOME="$s/venvs" \
+    XDG_CACHE_HOME="$s/xdg" PIPENV_IGNORE_VIRTUALENVS=1 PIPENV_YES=1 \
     PIPENV_NOSPIN=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
     "$T/pipenv-$release/venv/bin/pipenv" lock --python "$interpreter" < /dev/null > "$R/pipenv-$release.log" 2>&1) \
     || { tail -30 "$R/pipenv-$release.log"; exit 1; }
