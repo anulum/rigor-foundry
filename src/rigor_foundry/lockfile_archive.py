@@ -12,10 +12,14 @@ from __future__ import annotations
 import posixpath
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import Literal
 
-from .git_inventory import GitInventory
+from .git_inventory import GitInventory, TrackedFile, read_tracked_supplemental_digest
 from .lockfile_digests import DIGEST_BYTES, read_hex_digest
 from .lockfile_forms import path_escapes
+from .stable_reads import StableReadError, SupplementalDigestAlgorithm
+
+NpmArchiveAlgorithm = Literal["sha512", "sha384", "sha256"]
 
 _LFS_VERSION_LINE = "version https://git-lfs.github.com/spec/v1"
 
@@ -35,11 +39,13 @@ def unverified_archive_notes(reasons: Iterable[str]) -> tuple[tuple[str, str], .
 
 
 class LocalArchiveDigests:
-    """Look up local archives and compare their declared hashes without rereading them."""
+    """Compare declared local archive hashes with file identities bound to the scan."""
 
     def __init__(self, inventory: GitInventory) -> None:
         """Index the scan's tracked paths, dirty paths and effective filter attributes."""
-        self._files = {item.path: item for item in inventory.files}
+        self._inventory = inventory
+        self._supplemental: dict[tuple[str, SupplementalDigestAlgorithm], str | ArchiveCheck] = {}
+        self._files: dict[str, TrackedFile] | None = None
         self._dirty = frozenset(inventory.dirty_paths)
         self._lfs = inventory.lfs_filtered_paths
 
@@ -70,7 +76,57 @@ class LocalArchiveDigests:
         ]
         if not valid:
             return ArchiveCheck()
+        item = self._archive(lock_dir, path)
+        if isinstance(item, ArchiveCheck):
+            return item
+        expected = [digest for name, digest in valid if name == "sha256"]
+        if not expected:
+            return ArchiveCheck(unverified=tuple(sorted({name for name, _ in valid})))
+        return ArchiveCheck(mismatch=item.content_digest not in expected)
+
+    def check_npm(
+        self,
+        lock_dir: str,
+        path: str,
+        algorithm: NpmArchiveAlgorithm,
+        expected: tuple[bytes, ...],
+    ) -> ArchiveCheck:
+        """Compare accepted SRI values for the selected algorithm of one local tarball.
+
+        SHA-256 is already in the inventory. SHA-384 and SHA-512 obtain one
+        bounded, identity-checked reread per tracked path and algorithm.
+        """
+        item = self._archive(lock_dir, path)
+        if isinstance(item, ArchiveCheck):
+            return item
+        if algorithm == "sha256":
+            digest = item.content_digest
+        else:
+            supplemental = self._read_supplemental(item, algorithm)
+            if isinstance(supplemental, ArchiveCheck):
+                return supplemental
+            digest = supplemental
+        return ArchiveCheck(mismatch=bytes.fromhex(digest) not in expected)
+
+    def _read_supplemental(
+        self, item: TrackedFile, algorithm: SupplementalDigestAlgorithm
+    ) -> str | ArchiveCheck:
+        """Reuse the assessment's one supplemental digest or its exact read refusal."""
+        key = (item.path, algorithm)
+        if key not in self._supplemental:
+            try:
+                self._supplemental[key] = read_tracked_supplemental_digest(
+                    self._inventory, item, algorithm
+                )
+            except StableReadError as exc:
+                self._supplemental[key] = ArchiveCheck(unverified=(exc.reason,))
+        return self._supplemental[key]
+
+    def _archive(self, lock_dir: str, path: str) -> TrackedFile | ArchiveCheck:
+        """Locate a comparable archived file or identify why comparison is unavailable."""
         relative = posixpath.normpath(posixpath.join(lock_dir, path))
+        if self._files is None:
+            self._files = {item.path: item for item in self._inventory.files}
         item = self._files.get(relative)
         if item is None:
             return ArchiveCheck(unverified=("untracked",))
@@ -85,7 +141,4 @@ class LocalArchiveDigests:
             return ArchiveCheck(unverified=(item.content_kind,))
         if relative in self._dirty:
             return ArchiveCheck(unverified=("dirty",))
-        expected = [digest for name, digest in valid if name == "sha256"]
-        if not expected:
-            return ArchiveCheck(unverified=tuple(sorted({name for name, _ in valid})))
-        return ArchiveCheck(mismatch=item.content_digest not in expected)
+        return item

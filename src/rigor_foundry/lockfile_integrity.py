@@ -34,6 +34,7 @@ from .lockfile_gowork import parse_go_work
 from .lockfile_kinds import (
     PNPM_LOCK,
     is_lockfile_path,
+    is_npm_lockfile_path,
     is_python_archive_lockfile_path,
     lockfile_kind,
 )
@@ -441,7 +442,7 @@ def _assess(
     try:
         if kind == "npm":
             npm = npm_registry_declaration(inventory, item.path)
-            version, entries = classify_npm_lockfile(text, lock_dir, npm)
+            version, entries = classify_npm_lockfile(text, lock_dir, npm, archives=archives)
         elif kind == "yarn-v1":
             yarn = yarn1_registry_declaration(inventory, item.path)
             version, entries = classify_yarn1_lockfile(text, lock_dir, yarn)
@@ -536,7 +537,10 @@ def assess_lockfiles(inventory: GitInventory) -> tuple[LockfileResult, ...]:
     )
     archives = (
         LocalArchiveDigests(inventory)
-        if any(is_python_archive_lockfile_path(item.path) for item in items)
+        if any(
+            is_python_archive_lockfile_path(item.path) or is_npm_lockfile_path(item.path)
+            for item in items
+        )
         else None
     )
     return tuple(_assess(inventory, item, archives) for item in items)

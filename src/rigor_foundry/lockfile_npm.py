@@ -24,10 +24,11 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final, cast
 
-from .lockfile_digests import DigestReading, missing_digest, read_sri
+from .lockfile_archive import LocalArchiveDigests, NpmArchiveAlgorithm, unverified_archive_notes
+from .lockfile_digests import DigestReading, missing_digest, read_sri, read_sri_tokens
 from .lockfile_forms import (
     artifact_entry,
     is_vcs,
@@ -36,6 +37,7 @@ from .lockfile_forms import (
     vcs_entry,
 )
 from .lockfile_json import KeyPath, json_key_lines, load_lockfile_json
+from .lockfile_kinds import is_npm_tarball_path
 from .lockfile_model import EntryFinding, LockedEntry, LockfileRefusal
 from .lockfile_npmrc import NpmRegistryDeclaration, url_host
 
@@ -44,6 +46,7 @@ _NODE_MODULES: Final = "node_modules/"
 _NESTED: Final = "/node_modules/"
 _EXACT_VERSION: Final = re.compile(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?")
 _MALFORMED_DIGEST: Final = DigestReading(algorithms=(), malformed_tokens=1)
+_NPM_SRI_ORDER: Final[tuple[NpmArchiveAlgorithm, ...]] = ("sha512", "sha384", "sha256")
 
 
 @dataclass(frozen=True)
@@ -95,7 +98,38 @@ def _registry_artifact(node: _Node, registry: NpmRegistryDeclaration) -> LockedE
     return _artifact(node, registry.scoped_hosts.get(scope, registry.registry_host), None)
 
 
-def _classify(node: _Node, lock_dir: str, registry: NpmRegistryDeclaration) -> LockedEntry:
+def _local_file(
+    node: _Node, lock_dir: str, path: str, archives: LocalArchiveDigests | None
+) -> LockedEntry:
+    """Compare one npm tarball with its strongest canonical lockfile SRI algorithm."""
+    local = local_entry(node.key, node.line, lock_dir, path)
+    if archives is None or local.findings or not is_npm_tarball_path(path):
+        return local
+    if "integrity" not in node.fields:
+        return replace(local, notes=unverified_archive_notes(("missing-digest",)))
+    integrity = node.fields["integrity"]
+    reading, digests = (
+        read_sri_tokens(integrity) if isinstance(integrity, str) else (_MALFORMED_DIGEST, ())
+    )
+    if reading.malformed_tokens:
+        return LockedEntry(node.key, node.line, "unpinned", reading.findings, form="path")
+    for algorithm in _NPM_SRI_ORDER:
+        expected = tuple(digest for name, digest in digests if name == algorithm)
+        if not expected:
+            continue
+        check = archives.check_npm(lock_dir, path, algorithm, expected)
+        if check.mismatch:
+            return LockedEntry(node.key, node.line, "unpinned", ("digest-mismatch",), form="path")
+        return replace(local, notes=unverified_archive_notes(check.unverified))
+    return replace(local, notes=unverified_archive_notes(("weak-digest",)))
+
+
+def _classify(
+    node: _Node,
+    lock_dir: str,
+    registry: NpmRegistryDeclaration,
+    archives: LocalArchiveDigests | None,
+) -> LockedEntry:
     """Classify one non-bundled entry."""
     fields = node.fields
     if not _is_package_key(node.key):
@@ -109,7 +143,7 @@ def _classify(node: _Node, lock_dir: str, registry: NpmRegistryDeclaration) -> L
     if not isinstance(spec, str):
         return unknown_entry(node.key, node.line)
     if spec.startswith("file:"):
-        return local_entry(node.key, node.line, lock_dir, spec.removeprefix("file:"))
+        return _local_file(node, lock_dir, spec.removeprefix("file:"), archives)
     if is_vcs(spec):
         return vcs_entry(node.key, node.line, spec, _digest(fields))
     host = url_host(spec)
@@ -205,7 +239,11 @@ def _legacy_conflicts(packages: dict[str, object], dependencies: dict[str, objec
 
 
 def classify_npm_lockfile(
-    text: str, lock_dir: str, registry: NpmRegistryDeclaration
+    text: str,
+    lock_dir: str,
+    registry: NpmRegistryDeclaration,
+    *,
+    archives: LocalArchiveDigests | None = None,
 ) -> tuple[str, tuple[LockedEntry, ...]]:
     """Classify every entry of one npm lockfile.
 
@@ -217,6 +255,8 @@ def classify_npm_lockfile(
         The repository-relative POSIX directory holding the lockfile; ``""`` for the root.
     registry : NpmRegistryDeclaration
         The registries the repository declares.
+    archives : LocalArchiveDigests or None
+        Tracked worktree identities for local tarball comparisons.
 
     Returns
     -------
@@ -248,7 +288,9 @@ def classify_npm_lockfile(
             raise LockfileRefusal("conflicting-entries")
     by_key = {node.key: node for node in nodes}
     classified = {
-        node.key: _classify(node, lock_dir, registry) for node in nodes if not node.bundled
+        node.key: _classify(node, lock_dir, registry, archives)
+        for node in nodes
+        if not node.bundled
     }
     for node in nodes:
         if not node.bundled:

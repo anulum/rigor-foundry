@@ -154,7 +154,7 @@ RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
         ),
         "SC013-lockfile-digest-mismatch": RuleGuidance(
             rationale=(
-                "None of the declared SHA-256 digests matches the tracked local "
+                "None of the applicable declared digests matches the tracked local "
                 "archive bytes read by this scan."
             ),
             verification=(

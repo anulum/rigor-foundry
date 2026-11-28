@@ -4161,9 +4161,9 @@
   ],
   "head": "0dec314030ebf96b36a59cfd94998810d9a728a4",
   "head_tree": "e0d385c197d12786fe634433eeecf0c8fb7ab1a8",
-  "report_digest": "81759d3b0ef9a934fab5ef766785e4795778db739a53d24e1fa0b639613da722",
-  "rule_pack_digest": "8730d7193e403db9af8a56a94aeaab8dd5c2844f265e74924d66e37cd6d73453",
-  "rule_pack_version": "rigor-foundry/1.32.0",
+  "report_digest": "85ea832f6074562cbb1d1b184eaf57c18328ba105ae03003283bc7cdcb91966c",
+  "rule_pack_digest": "0dec88792141c07ceebd4261737c48d0d2a2ba9a8973136d18084a2bfda26eef",
+  "rule_pack_version": "rigor-foundry/1.33.0",
   "schema": "rigor.lockfile-integrity-report.v1",
   "scope_note": "Installer configuration that weakens verification, such as Yarn's checksumBehavior, approvedGitRepositories, unsafeHttpWhitelist or enableStrictSsl, is evaluated by a separate configuration rule. A pinned entry is not proof that the installer verifies it.",
   "summary": {

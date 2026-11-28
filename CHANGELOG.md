@@ -110,6 +110,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Lockfile integrity checks compare tracked local npm tarballs against the
+  strongest declared SRI algorithm. The comparison covers npm lockfile
+  versions 1, 2 and 3, including shrinkwrap, and reports mismatches as SC013.
+
 - Audit report schema `1.4` adds `related_anchors`: a second exact blob span for
   a candidate, with its role, bound by the report digest. A Go version that
   `go.mod` requires and `go.sum` does not list now carries the requiring line as

@@ -630,11 +630,11 @@ Introduced in rigor-foundry/1.20.0.
 
 ### SC013-lockfile-digest-mismatch
 
-Locked local archive does not match any declared SHA-256 digest.
+Locked local archive does not match its applicable declared digests.
 
 Introduced in rigor-foundry/1.32.0.
 
-**Why it matters.** None of the declared SHA-256 digests matches the tracked local archive bytes read by this scan.
+**Why it matters.** None of the applicable declared digests matches the tracked local archive bytes read by this scan.
 
 **How to verify.** Confirm the archive selected by the installer. Restore the intended archive or regenerate the lockfile from independently verified bytes.
 

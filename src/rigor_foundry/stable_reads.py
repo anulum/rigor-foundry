@@ -24,6 +24,7 @@ StableReadFailure = Literal[
     "not-regular-file",
     "platform-unavailable",
 ]
+SupplementalDigestAlgorithm = Literal["sha384", "sha512"]
 MAX_TEXT_BYTES = 8 * 1024 * 1024
 
 
@@ -35,6 +36,7 @@ class StableRegularRead:
     payload: bytes | None
     content_digest: str
     git_blob_id: str | None
+    supplemental_digest: str | None = None
 
 
 @dataclass(frozen=True)
@@ -84,6 +86,7 @@ def read_stable_regular_file_at(  # noqa: D418
     object_format: str,
     buffer_limit: int = MAX_TEXT_BYTES,
     maximum_bytes: int | None = None,
+    supplemental_algorithm: SupplementalDigestAlgorithm | None = None,
     require_single_link: bool = False,
 ) -> StableGitRead:
     """Declare a stable read with a Git blob identity derived from the same pass."""
@@ -98,6 +101,7 @@ def read_stable_regular_file_at(  # noqa: D418
     object_format: str | None = None,
     buffer_limit: int = MAX_TEXT_BYTES,
     maximum_bytes: int | None = None,
+    supplemental_algorithm: SupplementalDigestAlgorithm | None = None,
     require_single_link: bool = False,
 ) -> StableRegularRead:
     """Declare a stable read whose Git blob identity depends on the requested format."""
@@ -111,9 +115,15 @@ def read_stable_regular_file_at(
     object_format: str | None = None,
     buffer_limit: int = MAX_TEXT_BYTES,
     maximum_bytes: int | None = None,
+    supplemental_algorithm: SupplementalDigestAlgorithm | None = None,
     require_single_link: bool = False,
 ) -> StableRegularRead:
     """Read one no-follow regular file once through a trusted parent descriptor.
+
+    Parameters
+    ----------
+    supplemental_algorithm : SupplementalDigestAlgorithm or None
+        An optional SHA-384 or SHA-512 digest computed from the same pass.
 
     Returns
     -------
@@ -166,6 +176,7 @@ def read_stable_regular_file_at(
         if maximum_bytes is not None and before.st_size > maximum_bytes:
             raise StableReadError("limit-exceeded", relative)
         content_digest = hashlib.sha256()
+        supplemental = hashlib.new(supplemental_algorithm) if supplemental_algorithm else None
         blob_digest = hashlib.new(object_format) if object_format is not None else None
         if blob_digest is not None:
             blob_digest.update(f"blob {before.st_size}\0".encode())
@@ -183,6 +194,8 @@ def read_stable_regular_file_at(
                 if maximum_bytes is not None and byte_count > maximum_bytes:
                     raise StableReadError("limit-exceeded", relative)
                 content_digest.update(chunk)
+                if supplemental is not None:
+                    supplemental.update(chunk)
                 if blob_digest is not None:
                     blob_digest.update(chunk)
                 if buffered is not None:
@@ -202,9 +215,10 @@ def read_stable_regular_file_at(
         raise StableReadError("changed-while-read", relative)
     payload = None if buffered is None else bytes(buffered)
     digest = content_digest.hexdigest()
+    secondary = None if supplemental is None else supplemental.hexdigest()
     if blob_digest is None:
-        return StableRegularRead(byte_count, payload, digest, None)
-    return StableGitRead(byte_count, payload, digest, blob_digest.hexdigest())
+        return StableRegularRead(byte_count, payload, digest, None, secondary)
+    return StableGitRead(byte_count, payload, digest, blob_digest.hexdigest(), secondary)
 
 
 def require_no_follow_descriptor_traversal(message: str) -> None:

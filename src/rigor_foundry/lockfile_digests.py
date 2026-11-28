@@ -137,13 +137,15 @@ def _require_algorithm(algorithm: str) -> DigestAlgorithm:
     raise ValueError(f"unsupported digest algorithm: {algorithm!r}")
 
 
-def _canonical_base64(algorithm: DigestAlgorithm, text: str) -> bool:
-    """Return whether text is the exact standard base64 encoding of one digest."""
+def _canonical_base64(algorithm: DigestAlgorithm, text: str) -> bytes | None:
+    """Decode exactly one canonical standard base64 digest, or refuse the value."""
     try:
         raw = base64.b64decode(text, validate=True)
     except binascii.Error:
-        return False
-    return len(raw) == DIGEST_BYTES[algorithm] and base64.b64encode(raw).decode("ascii") == text
+        return None
+    if len(raw) != DIGEST_BYTES[algorithm] or base64.b64encode(raw).decode("ascii") != text:
+        return None
+    return raw
 
 
 def _canonical_hex(algorithm: DigestAlgorithm, text: str) -> bool:
@@ -151,15 +153,14 @@ def _canonical_hex(algorithm: DigestAlgorithm, text: str) -> bool:
     return _LOWER_HEX.fullmatch(text) is not None and len(text) == 2 * DIGEST_BYTES[algorithm]
 
 
-def _sri_token(token: str) -> DigestReading:
+def _sri_token(token: str) -> tuple[DigestAlgorithm, bytes] | None:
     """Decode one SRI ``<algorithm>-<base64>`` token, with no option suffix."""
     match = _SRI_TOKEN.fullmatch(token)
     if match is None:
-        return _MALFORMED
+        return None
     algorithm = _require_algorithm(match.group(1))
-    if not _canonical_base64(algorithm, match.group(2)):
-        return _MALFORMED
-    return DigestReading(algorithms=(algorithm,), malformed_tokens=0)
+    digest = _canonical_base64(algorithm, match.group(2))
+    return None if digest is None else (algorithm, digest)
 
 
 def combine_readings(readings: Iterable[DigestReading]) -> DigestReading:
@@ -198,10 +199,22 @@ def read_sri(value: str) -> DigestReading:
         Every ASCII-whitespace-separated token decoded. A present value with no token is
         malformed, not missing.
     """
+    return read_sri_tokens(value)[0]
+
+
+def read_sri_tokens(value: str) -> tuple[DigestReading, tuple[tuple[DigestAlgorithm, bytes], ...]]:
+    """Expose the canonical SRI reading and decoded bytes in lockfile order.
+
+    A present empty value remains malformed. Invalid members contribute to the
+    reading's refusal count and do not expose digest bytes.
+    """
     tokens = [token for token in _ASCII_WHITESPACE.split(value) if token]
     if not tokens:
-        return _MALFORMED
-    return combine_readings(_sri_token(token) for token in tokens)
+        return _MALFORMED, ()
+    decoded = tuple(item for token in tokens if (item := _sri_token(token)) is not None)
+    return DigestReading(
+        tuple(algorithm for algorithm, _ in decoded), len(tokens) - len(decoded)
+    ), decoded
 
 
 def read_hex_digest(algorithm: str, value: str) -> DigestReading:
@@ -270,6 +283,9 @@ def read_base64_digest(algorithm: str, value: str) -> DigestReading:
         If the format names an algorithm outside the supported table.
     """
     known = _require_algorithm(algorithm)
-    if value.strip(_ASCII_WHITESPACE_CHARACTERS) != value or not _canonical_base64(known, value):
+    if (
+        value.strip(_ASCII_WHITESPACE_CHARACTERS) != value
+        or _canonical_base64(known, value) is None
+    ):
         return _MALFORMED
     return DigestReading(algorithms=(known,), malformed_tokens=0)

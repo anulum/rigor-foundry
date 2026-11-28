@@ -30,7 +30,8 @@ and `9.0`), `rigor-foundry/1.24.0` adds Cargo (`Cargo.lock` v1 to v4),
 Cargo's sourceless entries to the tracked manifests' path crates, and
 `rigor-foundry/1.31.0` adds PEP 751 `pylock.toml` as the ninth kind.
 `rigor-foundry/1.32.0` adds `SC013` for declared SHA-256 digests of local Python
-archives. Every recognised lockfile kind is classified. All the rules are in
+archives. `rigor-foundry/1.33.0` extends SC013 to local npm tarballs with
+SRI. Every recognised lockfile kind is classified. All the rules are in
 maturity probation.
 
 ## One class per entry
@@ -104,12 +105,36 @@ and every token is validated:
   are paths are `local` when they resolve inside the repository. An absolute
   path, a Windows drive, a backslash or a `..` that leaves the repository root
   gives `path-escape`. The rules read paths as written and do not follow
-  symbolic links.
+  symbolic links. A local archive's digest is checked as described below.
 - **Bundled entries.** An `inBundle` (version 1: `bundled`) entry arrives inside
   the artifact of its nearest non-bundled ancestor. It takes that ancestor's
   class and findings, with `digest_scope` `parent-artifact` and the ancestor's
   key in `inherited_from`. It is listed in the report, but its findings are not
   raised again as candidates.
+
+### Local npm tarballs
+
+A `file:` entry with a `.tgz`, `.tar.gz` or `.tar` suffix names a local
+tarball. The suffix is case-insensitive. The scanner uses the literal path
+relative to the lockfile directory in versions 1, 2 and 3 of
+`package-lock.json` and `npm-shrinkwrap.json`, including names with spaces.
+It retains the containment and dual-table consistency checks above.
+
+The strongest valid declared SRI algorithm wins, in order SHA-512, SHA-384,
+SHA-256. Any digest for the selected algorithm may match. If none matches
+comparable bytes, the entry is `unpinned` with `digest-mismatch` (SC013).
+Any malformed SRI member gives `malformed-digest`, including beside a valid
+member. Missing integrity or weak-only tokens leave a local entry with
+`digest_unverified` set to `missing-digest` or `weak-digest`.
+
+SHA-256 comes from the scan's inventory. SHA-384 and SHA-512 use a retained
+regular-file read bounded by that inventory entry's size. The read confirms
+byte count, SHA-256 and Git blob identity against the inventory before the
+scanner accepts the calculated digest. The scanner reuses that outcome
+across entries referencing the same tracked path and algorithm. It records
+`digest_unverified` for read refusal or the same unavailable archive states
+used for [local Python archives](#local-python-archives).
+The scanner neither extracts nor installs tarballs.
 
 ## Yarn 1 lockfiles
 
@@ -647,7 +672,7 @@ in sorted order. These cases preserve the entry's existing classification.
 The comparison uses the installer's source in this checkout. Git text
 conversion or another checkout filter can make those bytes differ from the
 Git blob or another checkout. The scanner reuses inventory bytes and does not
-extract an archive. npm local tarballs are outside this check.
+extract an archive. [Local npm tarballs](#local-npm-tarballs) use the strongest SRI algorithm.
 
 Pipenv 2026.12.1's `pylock --generate` can write the hash of the other
 distribution of a release for a local file. The real writer fixture retains
@@ -817,7 +842,7 @@ digest value.
 | `SC010-lockfile-path-escape` | `path-escape` | high |
 | `SC011-lockfile-manifest-drift` | one candidate per Poetry or Pipenv lockfile whose manifest hash has drifted, from `rigor-foundry/1.28.0` | high |
 | `SC012-lockfile-unknown-form` | `unknown-form` | medium |
-| `SC013-lockfile-digest-mismatch` | `digest-mismatch` for a tracked local Python archive | high |
+| `SC013-lockfile-digest-mismatch` | `digest-mismatch` for a tracked local Python archive or npm tarball | high |
 
 A finding candidate is anchored at its
 entry's line and carries the file's SHA-256, the entry key's SHA-256, the class,

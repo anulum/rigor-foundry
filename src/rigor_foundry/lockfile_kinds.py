@@ -40,6 +40,16 @@ _YARN_V1_HEADER: Final = "# yarn lockfile v1"
 _YARN_BERRY_METADATA: Final = "__metadata:"
 
 
+def is_npm_lockfile_path(path: str) -> bool:
+    """Return whether the tracked path names an npm lockfile."""
+    return _KINDS_BY_NAME.get(PurePosixPath(path).name) == "npm"
+
+
+def is_npm_tarball_path(path: str) -> bool:
+    """Return whether an npm local filename has a supported tarball suffix."""
+    return path.lower().endswith((".tgz", ".tar.gz", ".tar"))
+
+
 def is_python_archive_lockfile_path(path: str) -> bool:
     """Return whether the lockfile can declare a digested local Python archive."""
     name = PurePosixPath(path).name

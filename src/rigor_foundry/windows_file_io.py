@@ -15,7 +15,12 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import overload
 
-from .stable_reads import StableGitRead, StableReadError, StableRegularRead
+from .stable_reads import (
+    StableGitRead,
+    StableReadError,
+    StableRegularRead,
+    SupplementalDigestAlgorithm,
+)
 from .windows_handles import WindowsDirectory, WindowsFileIdentity
 
 
@@ -34,6 +39,7 @@ def read_regular_file(  # noqa: D418
     object_format: str,
     buffer_limit: int = 8 * 1024 * 1024,
     maximum_bytes: int | None = None,
+    supplemental_algorithm: SupplementalDigestAlgorithm | None = None,
     require_single_link: bool = True,
     retained_parent: WindowsDirectory | None = None,
     expected_identity: WindowsFileIdentity | None = None,
@@ -48,6 +54,7 @@ def read_regular_file(  # noqa: D418
     object_format: str | None = None,
     buffer_limit: int = 8 * 1024 * 1024,
     maximum_bytes: int | None = None,
+    supplemental_algorithm: SupplementalDigestAlgorithm | None = None,
     require_single_link: bool = True,
     retained_parent: WindowsDirectory | None = None,
     expected_identity: WindowsFileIdentity | None = None,
@@ -61,6 +68,7 @@ def read_regular_file(
     object_format: str | None = None,
     buffer_limit: int = 8 * 1024 * 1024,
     maximum_bytes: int | None = None,
+    supplemental_algorithm: SupplementalDigestAlgorithm | None = None,
     require_single_link: bool = True,
     retained_parent: WindowsDirectory | None = None,
     expected_identity: WindowsFileIdentity | None = None,
@@ -77,6 +85,8 @@ def read_regular_file(
         Maximum size for retaining the content payload in memory.
     maximum_bytes : int or None
         Optional hard read ceiling, checked before and during reads.
+    supplemental_algorithm : SupplementalDigestAlgorithm or None
+        An optional SHA-384 or SHA-512 digest computed from the same pass.
     require_single_link : bool
         Refuse hard links for records and executables; tracked source may permit them.
     retained_parent : WindowsDirectory or None
@@ -102,6 +112,7 @@ def read_regular_file(
         raise ValueError("maximum_bytes must be an integer >= 0 or None")
     blob = hashlib.new(object_format) if object_format is not None else None
     content = hashlib.sha256()
+    supplemental = hashlib.new(supplemental_algorithm) if supplemental_algorithm else None
     if retained_parent is not None and retained_parent.path != path.parent:
         raise StableReadError("changed-while-read", str(path))
     try:
@@ -136,6 +147,8 @@ def read_regular_file(
                 if count > before.size:
                     raise StableReadError("changed-while-read", str(path))
                 content.update(chunk)
+                if supplemental is not None:
+                    supplemental.update(chunk)
                 if blob is not None:
                     blob.update(chunk)
                 if payload is not None:
@@ -149,9 +162,10 @@ def read_regular_file(
         raise StableReadError("not-regular-file", str(path)) from exc
     retained = None if payload is None else bytes(payload)
     digest = content.hexdigest()
+    secondary = None if supplemental is None else supplemental.hexdigest()
     if blob is None:
-        return StableRegularRead(count, retained, digest, None)
-    return StableGitRead(count, retained, digest, blob.hexdigest())
+        return StableRegularRead(count, retained, digest, None, secondary)
+    return StableGitRead(count, retained, digest, blob.hexdigest(), secondary)
 
 
 def write_new_file(path: Path, text: str) -> None:

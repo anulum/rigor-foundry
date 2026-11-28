@@ -3,11 +3,11 @@
   "runs": [
     {
       "automationDetails": {
-        "id": "rigor-foundry/e2f413c4b10b9b23551e67d42af3d5079a7cf8ec381426ffdd30b09d331a1c0f"
+        "id": "rigor-foundry/ae1414f32d733628a17b8a93c6400f053664d81e17ded6600dd31d58e8ce28b3"
       },
       "properties": {
         "rigorFoundry/branch": "main",
-        "rigorFoundry/canonicalDocumentDigest": "068ee4b1f38f6f4483e015553b9af9df1bdb3a44df20cff4d5d76e9e1a538547",
+        "rigorFoundry/canonicalDocumentDigest": "618e12083304a3f09bfe611a39127aa17c464fc2fb6c693e451b3fe40ce96ca4",
         "rigorFoundry/consumerProfile": "github-code-scanning",
         "rigorFoundry/gitObjectFormat": "sha1",
         "rigorFoundry/head": "bb4b2d5a33879f8059efdd3e83b5aaf906d0b44e",
@@ -20,9 +20,9 @@
           "unreviewed": 0
         },
         "rigorFoundry/policyDigest": "da95ae16342324aa2ce0ba1654087b9dd42d7a6484cd06cc6c8cb4cd118f4117",
-        "rigorFoundry/reportDigest": "e2f413c4b10b9b23551e67d42af3d5079a7cf8ec381426ffdd30b09d331a1c0f",
-        "rigorFoundry/rulePackDigest": "8730d7193e403db9af8a56a94aeaab8dd5c2844f265e74924d66e37cd6d73453",
-        "rigorFoundry/rulePackVersion": "rigor-foundry/1.32.0",
+        "rigorFoundry/reportDigest": "ae1414f32d733628a17b8a93c6400f053664d81e17ded6600dd31d58e8ce28b3",
+        "rigorFoundry/rulePackDigest": "0dec88792141c07ceebd4261737c48d0d2a2ba9a8973136d18084a2bfda26eef",
+        "rigorFoundry/rulePackVersion": "rigor-foundry/1.33.0",
         "rigorFoundry/trackedContentDigest": "c70921556482698f42f06f93a0a66ab7d8bdab747d8961c8939c0a05c77b7e28"
       },
       "results": [],
@@ -3424,11 +3424,11 @@
             },
             {
               "fullDescription": {
-                "text": "None of the declared SHA-256 digests matches the tracked local archive bytes read by this scan."
+                "text": "None of the applicable declared digests matches the tracked local archive bytes read by this scan."
               },
               "help": {
-                "markdown": "Locked local archive does not match any declared SHA-256 digest.\n\n**Why it matters.** None of the declared SHA-256 digests matches the tracked local archive bytes read by this scan.\n\n**How to verify.** Confirm the archive selected by the installer. Restore the intended archive or regenerate the lockfile from independently verified bytes.\n\nA RigorFoundry result is an audit candidate for evidence review, never a defect verdict; only a validated review record decides it.",
-                "text": "Locked local archive does not match any declared SHA-256 digest.\n\nWhy it matters: None of the declared SHA-256 digests matches the tracked local archive bytes read by this scan.\nHow to verify: Confirm the archive selected by the installer. Restore the intended archive or regenerate the lockfile from independently verified bytes."
+                "markdown": "Locked local archive does not match its applicable declared digests.\n\n**Why it matters.** None of the applicable declared digests matches the tracked local archive bytes read by this scan.\n\n**How to verify.** Confirm the archive selected by the installer. Restore the intended archive or regenerate the lockfile from independently verified bytes.\n\nA RigorFoundry result is an audit candidate for evidence review, never a defect verdict; only a validated review record decides it.",
+                "text": "Locked local archive does not match its applicable declared digests.\n\nWhy it matters: None of the applicable declared digests matches the tracked local archive bytes read by this scan.\nHow to verify: Confirm the archive selected by the installer. Restore the intended archive or regenerate the lockfile from independently verified bytes."
               },
               "helpUri": "https://github.com/anulum/RIGOR-FOUNDRY/blob/main/docs/rule-catalogue.md#sc013-lockfile-digest-mismatch",
               "id": "SC013-lockfile-digest-mismatch",
@@ -3457,7 +3457,7 @@
                 }
               ],
               "shortDescription": {
-                "text": "Locked local archive does not match any declared SHA-256 digest."
+                "text": "Locked local archive does not match its applicable declared digests."
               }
             }
           ],

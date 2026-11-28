@@ -18,8 +18,19 @@ from pathlib import Path, PurePosixPath
 from typing import Literal
 
 from .git_provenance import GitExecutableProvenance, GitRunner, GitTrustPolicy
-from .lockfile_kinds import is_python_archive_lockfile_path
-from .stable_reads import open_directory_no_follow, read_stable_regular_file_at
+from .lockfile_kinds import (
+    is_npm_lockfile_path,
+    is_npm_tarball_path,
+    is_python_archive_lockfile_path,
+)
+from .stable_reads import (
+    MAX_TEXT_BYTES,
+    StableGitRead,
+    StableReadError,
+    SupplementalDigestAlgorithm,
+    open_directory_no_follow,
+    read_stable_regular_file_at,
+)
 
 ContentKind = Literal["text", "binary", "non-utf8", "symlink", "missing", "gitlink", "oversize"]
 
@@ -208,14 +219,17 @@ def _lfs_filter_batch(root: Path, runner: GitRunner, paths: list[str]) -> set[st
 def _archive_lfs_paths(
     root: Path, runner: GitRunner, entries: tuple[TrackedIndexEntry, ...]
 ) -> frozenset[str]:
-    """Record LFS-filtered regular paths when Python archive locks are present."""
-    if not any(is_python_archive_lockfile_path(entry.path) for entry in entries):
+    """Record effective LFS filtering for archive paths the installed readers recognise."""
+    python_archives = any(is_python_archive_lockfile_path(entry.path) for entry in entries)
+    if not python_archives and not any(is_npm_lockfile_path(entry.path) for entry in entries):
         return frozenset()
     filtered: set[str] = set()
     batch: list[str] = []
     size = 0
     for entry in entries:
         if entry.git_mode not in {"100644", "100755"}:
+            continue
+        if not python_archives and not is_npm_tarball_path(entry.path):
             continue
         length = len(entry.path.encode("utf-8")) + 3
         if batch and size + length > 8192:
@@ -263,36 +277,87 @@ def _open_tracked_parent(root: Path, relative: str) -> tuple[int, str]:
     return descriptor, parts[-1]
 
 
-def _read_regular_bytes(
+def _read_tracked_regular(
     root: Path,
     relative: str,
     object_format: str,
-) -> tuple[int, bytes | None, str, str]:
-    """Read one tracked regular file through the shared stable-read primitive."""
+    *,
+    maximum_bytes: int | None = None,
+    supplemental_algorithm: SupplementalDigestAlgorithm | None = None,
+) -> StableGitRead:
+    """Read tracked bytes through the appropriate retained no-follow boundary."""
+    buffer_limit = MAX_TEXT_BYTES if supplemental_algorithm is None else 0
     if os.name == "nt":
         from .windows_file_io import read_regular_file
 
-        result = read_regular_file(
-            root / relative, object_format=object_format, require_single_link=False
+        return read_regular_file(
+            root / relative,
+            object_format=object_format,
+            buffer_limit=buffer_limit,
+            maximum_bytes=maximum_bytes,
+            supplemental_algorithm=supplemental_algorithm,
+            require_single_link=False,
         )
-        return result.byte_size, result.payload, result.content_digest, result.git_blob_id
     parent_descriptor, name = _open_tracked_parent(root, relative)
     try:
-        result = read_stable_regular_file_at(
+        return read_stable_regular_file_at(
             parent_descriptor,
             name,
             relative,
             object_format=object_format,
+            buffer_limit=buffer_limit,
+            maximum_bytes=maximum_bytes,
+            supplemental_algorithm=supplemental_algorithm,
             require_single_link=False,
         )
     finally:
         os.close(parent_descriptor)
-    return (
-        result.byte_size,
-        result.payload,
-        result.content_digest,
-        result.git_blob_id,
-    )
+
+
+def read_tracked_supplemental_digest(
+    inventory: GitInventory, item: TrackedFile, algorithm: SupplementalDigestAlgorithm
+) -> str:
+    """Compute one additional digest only when the bytes still match the scan.
+
+    Parameters
+    ----------
+    inventory : GitInventory
+        The live inventory, including its worktree root and Git object format.
+    item : TrackedFile
+        A comparable regular-file entry from that exact inventory.
+    algorithm : SupplementalDigestAlgorithm
+        SHA-384 or SHA-512, both computed without buffering the file payload.
+
+    Returns
+    -------
+    str
+        The supplemental digest as lowercase hexadecimal.
+
+    Raises
+    ------
+    StableReadError
+        If the retained read fails or its size, SHA-256 or blob identity differs.
+    """
+    try:
+        result = _read_tracked_regular(
+            inventory.root,
+            item.path,
+            inventory.object_format,
+            maximum_bytes=item.byte_size,
+            supplemental_algorithm=algorithm,
+        )
+    except StableReadError:
+        raise
+    except RuntimeError as exc:
+        raise StableReadError("inaccessible", item.path) from exc
+    if (
+        result.byte_size != item.byte_size
+        or result.content_digest != item.content_digest
+        or result.git_blob_id != item.scanned_blob_id
+        or result.supplemental_digest is None
+    ):
+        raise StableReadError("changed-while-read", item.path)
+    return result.supplemental_digest
 
 
 def _read_tracked_file(
@@ -366,11 +431,9 @@ def _read_tracked_file(
             object_id=entry.object_id,
             scanned_blob_id=None,
         )
-    byte_size, payload, content_digest, scanned_blob_id = _read_regular_bytes(
-        root,
-        relative,
-        object_format,
-    )
+    result = _read_tracked_regular(root, relative, object_format)
+    byte_size, payload = result.byte_size, result.payload
+    content_digest, scanned_blob_id = result.content_digest, result.git_blob_id
     if payload is None:
         return TrackedFile(
             path=relative,
