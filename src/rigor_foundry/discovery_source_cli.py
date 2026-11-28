@@ -10,13 +10,13 @@
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 from typing import NoReturn
 
 from .discovery_source_schema import DiscoveryLimits, DiscoveryReadError
 from .discovery_source_validation import validate_discovery_sources
+from .render_output import json_document
 
 
 class _Parser(argparse.ArgumentParser):
@@ -61,11 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, argparse.ArgumentError):
         print("discovery-error:invalid-input", file=sys.stderr)
         return 2
-    print(
-        json.dumps(
-            receipt, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":")
-        )
-    )
+    print(json_document(receipt, allow_nan=False, sort_keys=True, separators=(",", ":")))
     return 0
 
 

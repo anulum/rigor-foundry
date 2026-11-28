@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 from uuid import NAMESPACE_URL, uuid5
 
 from .compliance_maps import NON_CERTIFICATION_NOTICE, ComplianceMapTemplate, DomainMapping
@@ -17,6 +16,7 @@ from .control_assessment import ControlAssessment
 from .effective_profile import EffectiveControl, EffectiveProfileLock
 from .model_primitives import require_utc_timestamp
 from .models import canonical_digest
+from .render_output import json_document
 from .version import __version__
 
 OSCAL_VERSION = "1.1.3"
@@ -224,10 +224,9 @@ def report_oscal(
         Human-readable, stable-key-order OSCAL JSON.
     """
     return (
-        json.dumps(
+        json_document(
             _oscal_document(lock, assessments, template, generated_at),
             allow_nan=False,
-            ensure_ascii=False,
             indent=2,
             sort_keys=True,
         )

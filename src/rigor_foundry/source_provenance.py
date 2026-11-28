@@ -28,6 +28,7 @@ from .model_primitives import (
     require_json_scalar,
     require_utc_timestamp,
 )
+from .render_output import json_document
 from .source_capture import (
     SOURCE_PROVENANCE_SCHEMA_VERSION,
     SourceCapture,
@@ -434,6 +435,4 @@ def source_provenance_to_json(value: object) -> str:
     if not hasattr(value, "to_dict"):
         raise ValueError("source provenance value must expose to_dict")
     document = value.to_dict()
-    return (
-        json.dumps(document, allow_nan=False, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-    )
+    return json_document(document, allow_nan=False, indent=2, sort_keys=True) + "\n"

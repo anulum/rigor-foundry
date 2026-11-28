@@ -201,6 +201,12 @@ tracked-content digest binds the complete inventory participating in the
 finding. Negative searches use repository-tree anchors because their evidence
 depends on the absence of a matching tracked owner, not only on source bytes.
 
+Renderers encode non-printable characters at the output boundary. Terminal
+paths use UTF-8 percent escapes and Markdown paths use code-span fences sized
+to the path. JSON documents escape non-printable characters without changing
+decoded values. Canonical digest and signature inputs use their original
+serialisation.
+
 The portable inventory is deliberately Git-tracked-only. A rule may reason
 about the tracked tree, but it must not infer that an ignored or untracked
 artefact does not exist. Any control whose meaning depends on that wider local

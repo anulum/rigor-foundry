@@ -21,6 +21,7 @@ from .internal_storage import (
     regular_file_identity,
 )
 from .models import AuditReport, Candidate, ReviewRecord
+from .render_output import display_text, markdown_code_span
 
 
 def review_templates(report: AuditReport) -> tuple[ReviewRecord, ...]:
@@ -159,7 +160,7 @@ def _candidate(report: AuditReport, candidate_id: str) -> Candidate:
 
 def _markdown_text(value: str) -> str:
     """Normalise untrusted review text for one Markdown paragraph."""
-    return " ".join(value.replace("\r", " ").replace("\n", " ").split())
+    return display_text(" ".join(value.split()))
 
 
 def render_todo_entry(report: AuditReport, review: ReviewRecord) -> str:
@@ -200,7 +201,9 @@ def render_todo_entry(report: AuditReport, review: ReviewRecord) -> str:
         if isinstance(anchor, RepositoryTreeAnchor)
         else f"blob `{anchor.blob_oid}`; content SHA-256 `{anchor.content_sha256}`"
     )
-    dependencies = ", ".join(f"`{_markdown_text(item)}`" for item in review.dependencies)
+    dependencies = ", ".join(
+        markdown_code_span(" ".join(item.split())) for item in review.dependencies
+    )
     if not dependencies:
         dependencies = "none recorded"
     evidence = "; ".join(_markdown_text(item) for item in review.evidence)
@@ -212,8 +215,8 @@ def render_todo_entry(report: AuditReport, review: ReviewRecord) -> str:
         f"- [ ] Verified audit finding `{review.candidate_id}` from report "
         f"`{report.report_digest}` at HEAD `{report.head}`.\n"
         f"  - Rule/category: `{candidate.rule_id}` / `{candidate.category}`.\n"
-        f"  - Location: `{location}` ({anchor.kind})"
-        f"{f' (`{_markdown_text(candidate.symbol)}`)' if candidate.symbol else ''}.\n"
+        f"  - Location: {markdown_code_span(location)} ({anchor.kind})"
+        f"{f' ({markdown_code_span(candidate.symbol)})' if candidate.symbol else ''}.\n"
         f"  - Machine anchor: {anchor_identity}.\n"
         f"  - Scanner evidence: {_markdown_text(candidate.evidence)}\n"
         f"  - Reviewer: `{_markdown_text(review.reviewer)}` at "

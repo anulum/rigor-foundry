@@ -9,7 +9,7 @@
     },
     {
       "dependency_boundary": "Every command added after the 1.0 contract registers itself from its own *_cli module (doctor, policy-check, import-sarif, lockfile-integrity, CRA, OSCAL, provenance scan, report diff, offline verification and source provenance); this file only calls their add functions. Scanning, review, SARIF, gate, maturity and campaign logic live in their own modules.",
-      "lines": 708,
+      "lines": 718,
       "path": "src/rigor_foundry/cli.py",
       "reassess_when": "The file exceeds 800 lines, a new command's handler is written here instead of in its own *_cli module, or the Markdown report rendering gains a second output format.",
       "responsibility": "The rigor entry point: the top-level parser and its exit-status contract, the shared Git trust options, the handlers of the frozen 1.0 command set (scan, scan-revision, review templates and validation, SARIF, promote, gate, maturity, campaigns, residuals, bootstrap and contract), and the Markdown report those handlers print."

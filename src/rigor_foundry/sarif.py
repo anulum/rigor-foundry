@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import PurePosixPath
 from typing import cast
 
@@ -23,6 +22,7 @@ from .cwe_mapping import (
     cwe_catalogue,
 )
 from .models import AuditReport, ReviewRecord
+from .render_output import display_text, json_document
 from .review import validate_reviews
 from .rule_catalogue import (
     CANDIDATE_NOT_VERDICT,
@@ -228,7 +228,7 @@ def _result(
         "ruleIndex": rule_index,
         "kind": kind,
         "level": level,
-        "message": {"text": message},
+        "message": {"text": display_text(message)},
         "locations": [{"physicalLocation": _physical_location(anchor)}],
         "fingerprints": {"rigorFoundry/v1": candidate.candidate_id},
         "properties": properties,
@@ -238,7 +238,9 @@ def _result(
             {
                 "id": index,
                 "physicalLocation": _physical_location(item.anchor),
-                "message": {"text": f"{item.role} at {item.anchor.path}:{item.anchor.line_start}"},
+                "message": {
+                    "text": f"{item.role} at {display_text(item.anchor.path)}:{item.anchor.line_start}"
+                },
             }
             for index, item in enumerate(related, start=1)
         ]
@@ -349,9 +351,7 @@ def _sarif_document(
 
 def _render(document: dict[str, object]) -> str:
     """Render one SARIF document as deterministic, stable-key-order JSON with a newline."""
-    return (
-        json.dumps(document, allow_nan=False, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-    )
+    return json_document(document, allow_nan=False, indent=2, sort_keys=True) + "\n"
 
 
 def report_sarif(

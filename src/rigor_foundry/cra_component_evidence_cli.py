@@ -28,6 +28,7 @@ from .cra_protocol import json_text
 from .cra_sbom import MAX_SBOM_BYTES, parse_sbom_source, read_import_file
 from .git_inventory import load_git_inventory
 from .model_primitives import require_digest
+from .render_output import display_text, escape_json_document
 
 
 def _source_tool(value: str, evidence_ref: str) -> SourceToolEvidence:
@@ -71,7 +72,9 @@ def _sbom_import(args: argparse.Namespace) -> int:
         oci_image=oci_image,
     )
     path = store.append_inventory(inventory, payload.decode("utf-8"))
-    print(f"stored imported component inventory {inventory.inventory_digest} at {path}")
+    print(
+        f"stored imported component inventory {inventory.inventory_digest} at {display_text(str(path))}"
+    )
     return 0
 
 
@@ -85,7 +88,12 @@ def _sbom_status(args: argparse.Namespace) -> int:
         observed_at=args.observed_at,
     )
     store.append_drift(drift)
-    print(json_text({"inventory": inventory.to_dict(), "drift": drift.to_dict()}), end="")
+    print(
+        escape_json_document(
+            json_text({"inventory": inventory.to_dict(), "drift": drift.to_dict()})
+        ),
+        end="",
+    )
     return 1 if drift.drifted else 0
 
 

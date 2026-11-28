@@ -18,7 +18,6 @@ launch that wrote both outputs. The evidence never appears outside this record.
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 from collections import Counter
 from dataclasses import dataclass
@@ -27,6 +26,7 @@ from typing import Final, cast
 from .adapter_profiles import AdapterProfileEvidence, _strict_json
 from .adapter_runtime import process_output_digest
 from .audit_primitives import canonical_digest, require_exact_fields, require_mapping
+from .render_output import json_document
 from .sarif_import_document import SarifImportRefused
 from .sarif_import_execution import FILE_SIZE_CAP, LAUNCH_VECTOR_VERSION, ImportRun
 from .sarif_import_producers import _VERSION
@@ -194,7 +194,7 @@ class ExecutedSarifBinding:
 
     def to_json(self) -> str:
         """Render deterministic JSON with a trailing newline."""
-        return json.dumps(self.to_dict(), ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        return json_document(self.to_dict(), indent=2, sort_keys=True) + "\n"
 
 
 def import_content_digest(report: dict[str, object]) -> str:

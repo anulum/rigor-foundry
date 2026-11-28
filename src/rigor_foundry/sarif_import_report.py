@@ -26,6 +26,7 @@ from .audit_primitives import (
     require_mapping,
     require_string,
 )
+from .render_output import json_document
 from .sarif_import_records import (
     IMPORT_STATE,
     ImportedCandidate,
@@ -133,7 +134,7 @@ class ImportReport:
 
     def to_json(self) -> str:
         """Render deterministic human-readable JSON with a trailing newline."""
-        return json.dumps(self.to_dict(), ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        return json_document(self.to_dict(), indent=2, sort_keys=True) + "\n"
 
 
 def verify_import_report(value: object) -> dict[str, object]:

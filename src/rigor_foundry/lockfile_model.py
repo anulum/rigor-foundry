@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal
 
 from .lockfile_digests import DIGEST_BYTES, DigestAlgorithm
+from .render_output import display_text
 
 if TYPE_CHECKING:
     from .lockfile_manifest import ManifestCheck
@@ -100,7 +101,6 @@ _HEX: Final = frozenset("0123456789abcdef")
 _REFUSAL_DETAIL: Final = re.compile(r"[a-z_]+=[^;\s=][^;\s]{0,510}")
 # What a path inside a detail percent-encodes beside whitespace and non-printable characters: the
 # escape itself and the separators.
-_DETAIL_SEPARATORS: Final = frozenset("%;,=")
 
 
 class LockfileRefusal(Exception):
@@ -119,13 +119,6 @@ class LockfileRefusal(Exception):
         super().__init__(reason)
         self.reason: RefusalReason = reason
         self.detail = detail
-
-
-def _detail_character(character: str) -> str:
-    """Return one path character as a detail holds it, percent-encoded as UTF-8 if it must be."""
-    if character in _DETAIL_SEPARATORS or character.isspace() or not character.isprintable():
-        return "".join(f"%{byte:02X}" for byte in character.encode("utf-8", "surrogatepass"))
-    return character
 
 
 def _valid_detail(detail: str) -> bool:
@@ -152,7 +145,7 @@ def refusal_detail(key: str, paths: tuple[str, ...]) -> str | None:
         ``None`` when the result is past the bound, so a long path drops the detail rather than
         the refusal.
     """
-    value = ",".join("".join(_detail_character(character) for character in path) for path in paths)
+    value = ",".join(display_text(path, delimiters=";,= ") for path in paths)
     detail = f"{key}={value}"
     return detail if _valid_detail(detail) else None
 

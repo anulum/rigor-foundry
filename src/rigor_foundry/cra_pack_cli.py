@@ -21,6 +21,7 @@ from .cra_pack import build_cra_pack, cra_pack_payload_digest
 from .cra_protocol import json_text
 from .cra_sbom import read_import_file
 from .internal_storage import write_new_text
+from .render_output import display_text
 from .standard_pack import PackSignature
 from .trust import STANDARD_PACK_SIGNATURE_DOMAIN, ed25519_signature_message
 
@@ -83,7 +84,7 @@ def _cra_pack_command(args: argparse.Namespace) -> int:
     pack = build_cra_pack(signature)
     write_new_text(args.out, json_text(pack.to_dict()))
     print(
-        f"created signed CRA StandardPack {pack.pack_digest} at {args.out}; "
+        f"created signed CRA StandardPack {pack.pack_digest} at {display_text(str(args.out))}; "
         "mapping evidence is not a compliance certification"
     )
     return 0

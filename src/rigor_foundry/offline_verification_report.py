@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from typing import cast
 
@@ -21,6 +20,7 @@ from .offline_verification_models import (
     EvidenceEntry,
     VerificationStatus,
 )
+from .render_output import json_document
 
 _ARTIFACT_KINDS = frozenset({"audit-report", "review", "standard-pack", "model-aliases"})
 _RESULT_STATUSES = frozenset({"verified", "invalid", "stale", "unavailable"})
@@ -176,7 +176,7 @@ class OfflineVerificationReport:
 
     def to_json(self) -> str:
         """Render deterministic human-readable JSON."""
-        return json.dumps(self.to_dict(), ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        return json_document(self.to_dict(), indent=2, sort_keys=True) + "\n"
 
     @classmethod
     def from_dict(cls, value: object) -> OfflineVerificationReport:

@@ -15,6 +15,7 @@ import sys
 from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
+from typing import NoReturn
 
 from .adapters import run_native_audits
 from .adopter_doctor_cli import add_doctor_command
@@ -51,6 +52,7 @@ from .offline_verification_cli import add_offline_verify_command
 from .oscal_cli import add_oscal_commands
 from .policy_check_cli import add_policy_check_command
 from .provenance_scan_cli import add_provenance_scan_command
+from .render_output import display_text, json_document, markdown_code_span
 from .report_diff_cli import add_report_diff_command
 from .review import (
     append_todo_entry,
@@ -68,6 +70,14 @@ from .scanner import scan_repository
 from .source_provenance_cli import add_source_provenance_commands
 from .stable_contract import stable_contract_manifest
 from .version import __version__
+
+
+class _DisplayArgumentParser(argparse.ArgumentParser):
+    """Keep invalid command arguments printable in argument parser diagnostics."""
+
+    def error(self, message: str) -> NoReturn:
+        """Print an encoded usage error and exit with the standard status."""
+        super().error(display_text(message))
 
 
 def report_markdown(report: AuditReport) -> str:
@@ -92,11 +102,11 @@ def report_markdown(report: AuditReport) -> str:
         "> Static candidates are not defect verdicts. Verify each candidate against the real",
         "> production surface before promoting it into a TODO or changing code.",
         "",
-        f"- Repository: `{report.repository_root}`",
+        f"- Repository: {markdown_code_span(report.repository_root)}",
         f"- HEAD: `{report.head}`",
         f"- HEAD tree: `{report.head_tree}`",
         f"- Git object format: `{report.git_object_format}`",
-        f"- Branch: `{report.branch}`",
+        f"- Branch: {markdown_code_span(report.branch)}",
         f"- Tracked-content digest: `{report.tracked_content_digest}`",
         f"- Git version: `{report.git_provenance.version}`",
         f"- Git executable digest: `{report.git_provenance.executable_digest}`",
@@ -120,7 +130,7 @@ def report_markdown(report: AuditReport) -> str:
         lines.append("- No ignored paths were declared.")
     for item in report.ignored_inventory_evidence:
         lines.append(
-            f"- `{item.evidence_id}`: `{item.path}`; capture `{item.capture}`; "
+            f"- `{item.evidence_id}`: {markdown_code_span(item.path)}; capture `{item.capture}`; "
             f"status `{item.status}`; kind `{item.observed_kind or '-'}`; "
             f"bytes `{item.byte_size if item.byte_size is not None else '-'}`; "
             f"SHA-256 `{item.content_sha256 or '-'}`; reason `{item.reason}`"
@@ -139,7 +149,7 @@ def report_markdown(report: AuditReport) -> str:
             else f"blob `{anchor.blob_oid}`; content SHA-256 `{anchor.content_sha256}`"
         )
         related = tuple(
-            f"- Related: {item.role} `{item.anchor.path}:{item.anchor.line_start}`; "
+            f"- Related: {item.role} {markdown_code_span(f'{item.anchor.path}:{item.anchor.line_start}')}; "
             f"blob `{item.anchor.blob_oid}`"
             for item in report.related_to(candidate.candidate_id)
         )
@@ -149,12 +159,12 @@ def report_markdown(report: AuditReport) -> str:
                 "",
                 f"- Rule: `{candidate.rule_id}` (`{candidate.category}`, "
                 f"confidence hint `{candidate.confidence}`)",
-                f"- Location: `{location}` ({anchor.kind})",
+                f"- Location: {markdown_code_span(location)} ({anchor.kind})",
                 f"- Anchor: {anchor_identity}",
                 *related,
-                f"- Evidence: {candidate.evidence}",
-                f"- Why review: {candidate.rationale}",
-                f"- Verification: {candidate.verification}",
+                f"- Evidence: {display_text(candidate.evidence)}",
+                f"- Why review: {display_text(candidate.rationale)}",
+                f"- Verification: {display_text(candidate.verification)}",
                 "",
             )
         )
@@ -245,7 +255,7 @@ def _changed_scan_summary(
         f"(report digest {report.report_digest})"
     )
     lines = [
-        f"- {candidate.rule_id} {candidate.path}:{candidate.line}"
+        f"- {candidate.rule_id} {display_text(candidate.path)}:{candidate.line}"
         for candidate in gating_candidates
     ]
     return "\n".join([header, *lines])
@@ -266,7 +276,7 @@ def _validate_review_command(args: argparse.Namespace) -> int:
     if errors:
         print("repository audit review: FAIL")
         for error in errors:
-            print(f"- {error}")
+            print(f"- {display_text(error)}")
         return 1
     print("repository audit review: PASS")
     return 0
@@ -343,7 +353,7 @@ def _promote_command(args: argparse.Namespace) -> int:
         git_trust_policy=git_trust_policy,
         expected_git_provenance=current.git_provenance,
     )
-    print(f"promoted verified finding {review.candidate_id} to {args.todo}")
+    print(f"promoted verified finding {review.candidate_id} to {display_text(str(args.todo))}")
     return 0
 
 
@@ -382,7 +392,7 @@ def _gate_command(args: argparse.Namespace) -> int:
         maturity=maturity,
         adapter_results=adapter_results,
     )
-    output = json.dumps(result.to_dict(), ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    output = json_document(result.to_dict(), indent=2, sort_keys=True) + "\n"
     if args.output is None:
         print(output, end="")
     else:
@@ -415,7 +425,7 @@ def _campaign_create_command(args: argparse.Namespace) -> int:
         required_model_witnesses=args.required_model_witnesses,
         git_trust_policy=_git_trust_policy(args),
     )
-    print(f"created audit campaign {campaign.contract_digest} at {path}")
+    print(f"created audit campaign {campaign.contract_digest} at {display_text(str(path))}")
     return 0
 
 
@@ -435,7 +445,7 @@ def _campaign_run_command(args: argparse.Namespace) -> int:
         trusted_native_audits=args.allow_native_audits,
         git_trust_policy=_git_trust_policy(args),
     )
-    print(f"stored audit run {attestation.attestation_digest} at {path}")
+    print(f"stored audit run {attestation.attestation_digest} at {display_text(str(path))}")
     return 1 if attestation.limitations or attestation.omitted_domains else 0
 
 
@@ -447,7 +457,7 @@ def _campaign_compare_command(args: argparse.Namespace) -> int:
         actor=args.actor,
         git_trust_policy=_git_trust_policy(args),
     )
-    print(f"stored audit comparison {comparison.comparison_digest} at {path}")
+    print(f"stored audit comparison {comparison.comparison_digest} at {display_text(str(path))}")
     return 1 if comparison.unresolved else 0
 
 
@@ -476,7 +486,7 @@ def _bootstrap_command(args: argparse.Namespace) -> int:
     )
     print(
         "created adopter bootstrap: "
-        f"policy={result.policy_path}; TODO={result.todo_path}; "
+        f"policy={display_text(str(result.policy_path))}; TODO={display_text(str(result.todo_path))}; "
         f"policy_digest={result.policy_digest}"
     )
     return 0
@@ -491,7 +501,7 @@ def _contract_command(args: argparse.Namespace) -> int:
 
 def _parser() -> argparse.ArgumentParser:
     """Build the command-line parser."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser: argparse.ArgumentParser = _DisplayArgumentParser(description=__doc__)
     parser.add_argument("--version", action="version", version=f"rigor {__version__}")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -704,5 +714,5 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         return int(args.handler(args))
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as exc:
-        print(f"repository audit error: {exc}", file=sys.stderr)
+        print(f"repository audit error: {display_text(str(exc))}", file=sys.stderr)
         return 2

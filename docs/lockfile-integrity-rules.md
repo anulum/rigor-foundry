@@ -808,6 +808,11 @@ none, and `none` for Pipenv.
 
 `rigor lockfile-integrity --root PATH [--json]` prints the classification of
 every tracked lockfile; see the [command reference](cli.md#lockfile-integrity-provisional).
+The text view percent-encodes non-printable characters in paths and entry keys
+using their UTF-8 bytes. A literal `%` displays as `%25`. The JSON view retains
+the exact decoded paths and keys, so records still verify against the scanned
+inventory.
+
 The `--json` form is the provisional `rigor.lockfile-integrity-report.v1`
 record:
 

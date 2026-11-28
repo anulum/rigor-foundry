@@ -131,6 +131,11 @@ the result's own location, and a message naming its role, such as
 role with the strict anchor. A result without related anchors carries neither
 field.
 
+Human-readable messages percent-encode non-printable characters and literal
+percent signs. The JSON document uses Unicode escapes for non-printable values.
+When decoded, the machine anchor properties still contain the original paths
+and verify against the scanned inventory.
+
 The schema URI is exported as `SARIF_SCHEMA_URI`; its current value identifies
 the OASIS SARIF 2.1.0 Errata 01 JSON schema. `report_sarif` and the schema/version
 constants are provisional package-level APIs. Their lifecycle is independent

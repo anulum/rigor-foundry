@@ -35,6 +35,7 @@ from .models import (
     parse_related_anchors,
     related_anchor_errors_in_report,
 )
+from .render_output import json_document
 
 REPORT_DIFF_SCHEMA_VERSION = "1.0"
 
@@ -541,7 +542,7 @@ class ReportDiff:
 
     def to_json(self) -> str:
         """Render deterministic human-readable JSON."""
-        return json.dumps(self.to_dict(), ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        return json_document(self.to_dict(), indent=2, sort_keys=True) + "\n"
 
     @classmethod
     def from_dict(

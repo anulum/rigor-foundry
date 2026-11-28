@@ -28,6 +28,7 @@ from .models import (
     ReviewRecord,
     require_mapping,
 )
+from .render_output import json_document
 
 if TYPE_CHECKING:
     from .campaign_compare import AuditComparison
@@ -46,7 +47,7 @@ class StoredAuditRun:
 
 def _json_text(value: dict[str, object]) -> str:
     """Render deterministic protocol JSON."""
-    return json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    return json_document(value, indent=2, sort_keys=True) + "\n"
 
 
 def _internal_path(

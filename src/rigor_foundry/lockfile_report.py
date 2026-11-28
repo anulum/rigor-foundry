@@ -24,6 +24,7 @@ from .git_inventory import GitInventory
 from .lockfile_integrity import assess_lockfiles
 from .lockfile_manifest import MANIFEST_STATES
 from .lockfile_model import ENTRY_CLASSES, ENTRY_FINDINGS, REFUSAL_REASONS, LockfileResult
+from .render_output import display_text
 from .rules import RULE_PACK_VERSION, rule_pack_digest
 
 LOCKFILE_REPORT_SCHEMA: Final = "rigor.lockfile-integrity-report.v1"
@@ -140,14 +141,16 @@ class LockfileIntegrityReport:
             f"{summary['entries']} entries",
         ]
         for result in self.files:
+            path = display_text(result.path)
             if result.refusal_reason is not None:
-                lines.append(f"{result.path}: refused ({result.refusal_reason})")
+                lines.append(f"{path}: refused ({result.refusal_reason})")
                 continue
             for entry in result.entries:
                 if entry.findings and entry.inherited_from is None:
                     findings = ", ".join(entry.findings)
                     lines.append(
-                        f"{result.path}:{entry.line}: {entry.key} {entry.entry_class} ({findings})"
+                        f"{path}:{entry.line}: {display_text(entry.key)} "
+                        f"{entry.entry_class} ({findings})"
                     )
         lines.append(f"report_digest {self.report_digest}")
         return "\n".join(lines) + "\n"

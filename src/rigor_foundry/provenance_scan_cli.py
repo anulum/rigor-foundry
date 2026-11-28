@@ -10,11 +10,11 @@
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 
 from .git_inventory import load_git_inventory
 from .provenance_scan import build_provenance_scan
+from .render_output import json_document
 from .safe_output import write_new_output
 from .scanner import scan_repository
 
@@ -39,7 +39,5 @@ def _scan_provenance(args: argparse.Namespace) -> int:
     report = scan_repository(args.root, args.policy)
     inventory = load_git_inventory(args.root)
     result = build_provenance_scan(report, inventory, args.profile, args.profile_sha256)
-    write_new_output(
-        args.output, json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-    )
+    write_new_output(args.output, json_document(result, indent=2, sort_keys=True) + "\n")
     return 0

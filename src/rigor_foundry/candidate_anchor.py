@@ -414,7 +414,7 @@ class RelatedAnchor:
 
 
 def canonical_related(items: tuple[RelatedAnchor, ...]) -> tuple[RelatedAnchor, ...]:
-    """Return related anchors in canonical order, refusing a repeated candidate, role and span.
+    """Return related anchors in canonical order with unique candidate, role, path and start.
 
     Parameters
     ----------
@@ -430,11 +430,11 @@ def canonical_related(items: tuple[RelatedAnchor, ...]) -> tuple[RelatedAnchor, 
     Raises
     ------
     ValueError
-        When one candidate, role and span occur twice.
+        When one candidate, role, path and start line occur twice.
     """
     ordered = tuple(sorted(items, key=RelatedAnchor.sort_key))
-    if len(set(ordered)) != len(ordered):
-        raise ValueError("related anchors repeat one candidate, role and span")
+    if len({item.sort_key()[:-1] for item in ordered}) != len(ordered):
+        raise ValueError("related anchors repeat one candidate, role, path and start line")
     return ordered
 
 

@@ -40,6 +40,7 @@ from .cra_registration import ProductRegistration
 from .cra_store import CraRepository
 from .cra_submissions import StageSkip, SubmissionReceipt, UserNoticeDraft
 from .cra_timeline import ReportingTimeline, compute_reporting_timeline
+from .render_output import display_text, escape_json_document
 from .stable_reads import StableReadError, open_directory_no_follow, read_stable_regular_file_at
 
 _EVIDENCE_LIMIT = 64 * 1024 * 1024
@@ -117,7 +118,7 @@ def _bootstrap(args: argparse.Namespace) -> int:
     registration = _registration(args)
     repository = CraRepository.bootstrap(args.root, registration)
     print(
-        f"created offline CRA state at {repository.storage_root}; "
+        f"created offline CRA state at {display_text(str(repository.storage_root))}; "
         f"registration={registration.registration_digest}"
     )
     return 0
@@ -168,7 +169,7 @@ def _register(args: argparse.Namespace) -> int:
     repository = CraRepository.open(args.root)
     event = _event(args)
     path = repository.append_event(event)
-    print(f"stored {event.track} revision {event.revision_digest} at {path}")
+    print(f"stored {event.track} revision {event.revision_digest} at {display_text(str(path))}")
     return 0
 
 
@@ -188,7 +189,7 @@ def _timeline(repository: CraRepository, event_key: str, now: str) -> ReportingT
 def _timeline_command(args: argparse.Namespace) -> int:
     """Print one deterministic current event timeline."""
     timeline = _timeline(CraRepository.open(args.root), args.event_key, _timestamp(args.now))
-    print(timeline.to_json(), end="")
+    print(escape_json_document(timeline.to_json()), end="")
     return 1 if timeline.alerted else 0
 
 
@@ -236,7 +237,7 @@ def _receipt(args: argparse.Namespace) -> int:
     path = repository.append_receipt(receipt)
     print(
         "bound operator-declared receipt evidence; no authority acceptance is claimed: "
-        f"{receipt.receipt_digest} at {path}"
+        f"{receipt.receipt_digest} at {display_text(str(path))}"
     )
     return 0
 
@@ -268,7 +269,7 @@ def _skip(args: argparse.Namespace) -> int:
         skipped_at=_timestamp(args.skipped_at),
     )
     path = repository.append_skip(skip)
-    print(f"stored explicit already-provided skip {skip.skip_digest} at {path}")
+    print(f"stored explicit already-provided skip {skip.skip_digest} at {display_text(str(path))}")
     return 0
 
 
@@ -298,7 +299,7 @@ def _notice(args: argparse.Namespace) -> int:
         generated_at=generated_at,
     )
     path = repository.append_user_notice(event, notice, payload)
-    print(f"stored prepare-only user notice {notice.notice_digest} at {path}")
+    print(f"stored prepare-only user notice {notice.notice_digest} at {display_text(str(path))}")
     return 0
 
 
@@ -323,7 +324,9 @@ def _advisory_draft(args: argparse.Namespace) -> int:
         drafted_at=_timestamp(args.drafted_at),
     )
     path = repository.append_advisory(advisory)
-    print(f"stored prepare-only advisory draft {advisory.advisory_digest} at {path}")
+    print(
+        f"stored prepare-only advisory draft {advisory.advisory_digest} at {display_text(str(path))}"
+    )
     return 0
 
 
@@ -369,7 +372,7 @@ def _advisory_successor(
         if state == "published"
         else "operator-declared justified-delay evidence; no legal sufficiency is claimed"
     )
-    print(f"stored {boundary}: {advisory.advisory_digest} at {path}")
+    print(f"stored {boundary}: {advisory.advisory_digest} at {display_text(str(path))}")
     return 0
 
 
@@ -391,12 +394,14 @@ def _status(args: argparse.Namespace) -> int:
     timelines = tuple(_timeline(repository, key, now) for key in keys)
     if args.json:
         print(
-            json_text({"events": [timeline.to_dict() for timeline in timelines], "now": now}),
+            escape_json_document(
+                json_text({"events": [timeline.to_dict() for timeline in timelines], "now": now})
+            ),
             end="",
         )
     else:
         for timeline in timelines:
-            print(timeline.to_json(), end="")
+            print(escape_json_document(timeline.to_json()), end="")
     return 1 if any(timeline.alerted for timeline in timelines) else 0
 
 

@@ -56,6 +56,7 @@ from .ignored_inventory import (
 from .policy_models import AdapterSpec as AdapterSpec
 from .policy_models import AuditDomainSpec as AuditDomainSpec
 from .policy_models import AuditPolicy as AuditPolicy
+from .render_output import json_document
 from .rules import RULE_PACK_VERSION, rule_pack_digest
 
 __all__ = (
@@ -334,7 +335,7 @@ class AuditReport:
 
     def to_json(self) -> str:
         """Render deterministic human-readable JSON."""
-        return json.dumps(self.to_dict(), ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        return json_document(self.to_dict(), indent=2, sort_keys=True) + "\n"
 
     @classmethod
     def from_dict(cls, value: object) -> AuditReport:
@@ -535,7 +536,7 @@ def reviews_to_json(reviews: tuple[ReviewRecord, ...]) -> str:
         "schema_version": REVIEW_SCHEMA_VERSION,
         "reviews": [review.to_dict() for review in reviews],
     }
-    return json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    return json_document(value, indent=2, sort_keys=True) + "\n"
 
 
 def reviews_from_path(path: Path) -> tuple[ReviewRecord, ...]:

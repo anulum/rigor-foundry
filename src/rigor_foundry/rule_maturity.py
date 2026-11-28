@@ -29,6 +29,7 @@ from .model_primitives import (
     require_utc_timestamp,
 )
 from .models import AuditReport, ReviewRecord
+from .render_output import json_document
 from .review import review_errors
 from .rules import RULE_PACK_VERSION, RULES, RULES_BY_ID, rule_pack_digest
 
@@ -557,7 +558,7 @@ class RuleMaturityReport:
 
     def to_json(self) -> str:
         """Render deterministic human-readable JSON."""
-        return json.dumps(self.to_dict(), ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        return json_document(self.to_dict(), indent=2, sort_keys=True) + "\n"
 
     @classmethod
     def from_dict(cls, value: object) -> RuleMaturityReport:
