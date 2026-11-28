@@ -37,6 +37,7 @@ EntryFinding = Literal[
     "missing-digest",
     "weak-digest",
     "malformed-digest",
+    "digest-mismatch",
     "floating-ref",
     "origin-mismatch",
     "origin-unknown",
@@ -71,6 +72,7 @@ ENTRY_FINDINGS: Final[tuple[EntryFinding, ...]] = (
     "missing-digest",
     "weak-digest",
     "malformed-digest",
+    "digest-mismatch",
     "floating-ref",
     "origin-mismatch",
     "origin-unknown",
@@ -90,7 +92,14 @@ REFUSAL_REASONS: Final[tuple[RefusalReason, ...]] = (
 )
 # The findings that mean an entry's pin failed; an unpinned entry carries at least one.
 PIN_FAILURES: Final[frozenset[EntryFinding]] = frozenset(
-    {"missing-digest", "weak-digest", "malformed-digest", "floating-ref", "path-escape"}
+    {
+        "missing-digest",
+        "weak-digest",
+        "malformed-digest",
+        "digest-mismatch",
+        "floating-ref",
+        "path-escape",
+    }
 )
 _PINNED_CLASSES: Final[frozenset[EntryClass]] = frozenset(
     {"artifact-pinned", "commit-pinned", "local"}

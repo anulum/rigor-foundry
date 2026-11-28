@@ -28,7 +28,10 @@ and `9.0`), `rigor-foundry/1.24.0` adds Cargo (`Cargo.lock` v1 to v4),
 (`SC011`), `rigor-foundry/1.29.0` reads Go workspaces (`go.work.sum`, with
 `go.work` and its members' `go.sum` files), and `rigor-foundry/1.30.0` matches
 Cargo's sourceless entries to the tracked manifests' path crates, and
-`rigor-foundry/1.31.0` adds PEP 751 `pylock.toml` as the ninth kind. Every lockfile kind the rules recognise is now classified. All the rules are in maturity probation.
+`rigor-foundry/1.31.0` adds PEP 751 `pylock.toml` as the ninth kind.
+`rigor-foundry/1.32.0` adds `SC013` for declared SHA-256 digests of local Python
+archives. Every recognised lockfile kind is classified. All the rules are in
+maturity probation.
 
 ## One class per entry
 
@@ -44,7 +47,8 @@ Every locked entry gets exactly one class, plus zero or more findings.
 | `graph-only` | in the graph but not fetched itself: a Cargo package that names a `replace`, or a Go module version that `go.sum` lists with only its `/go.mod` line and `go.mod` does not require |
 
 An `unpinned` entry always names its failure: `missing-digest`,
-`weak-digest`, `malformed-digest`, `floating-ref` or `path-escape`. The other
+`weak-digest`, `malformed-digest`, `floating-ref`, `path-escape` or
+`digest-mismatch`. The other
 entry findings are `origin-mismatch`, `origin-unknown` and `unknown-form`.
 `manifest-drift` belongs to a whole Poetry or Pipenv lockfile; see
 [Manifest drift](#manifest-drift).
@@ -547,7 +551,9 @@ member `go.sum` files for the fixtures, so `format_version` is `go.work.sum`.
     such an entry, which is `missing-digest`;
   - a `file` with a local path, and a `path`: `local`, read from the lockfile's
     directory, and `path-escape` outside the repository; a local file's hashes
-    are recorded as the note `file_hash`, and `editable: true` as `editable`;
+    are recorded as the note `file_hash`, and `editable: true` as `editable`.
+    A local `file` can also yield `digest-mismatch` under the
+    [local archive rules](#local-python-archives);
   - `git`: `commit-pinned` by a 40- or 64-hex `ref`, with
     `commit_hash_algorithm` and any `subdirectory`; any other `ref` is
     `floating-ref`, with the URL's host as origin;
@@ -619,12 +625,33 @@ uv 0.13.10, PDM 2.29.7 and Pipenv 2026.12.1 wrote the fixtures.
 - **Not read:** `[tool.*]` (PDM's own project hash and Pipenv's
   `generation_date` included), `size`, `upload-time` and
   `attestation-identities`.
-- **A limit: file contents are not read.** A well-formed hash that does not
-  match its file reads as pinned. Pipenv 2026.12.1's `pylock --generate` writes,
-  for a local file, the hash of PyPI's other distribution of that release (its
-  `Pipfile.lock` lists both), so an installer refuses the file while the rule
-  reads it as pinned; the fixture keeps it as written. Comparing a tracked
-  `archive.path` with its hash is a registered follow-up.
+- **Local distributions.** An `archive.path`, `wheels[].path` or `sdist.path`
+  can yield `digest-mismatch` under the rules below. Absolute `file:` URLs
+  retain their `path-escape` finding.
+
+## Local Python archives
+
+For a PEP 751 local distribution or a Pipenv local `file` with a well-formed
+declared digest, the scanner resolves the path relative to the lockfile.
+It compares each archive's declared SHA-256 values with the SHA-256 of that
+tracked file's scanned working-tree bytes. Any matching value is sufficient
+for that file. If every available SHA-256 value differs, the entry is
+`unpinned` with `digest-mismatch` (SC013).
+
+The report records `digest_unverified` for an untracked file, symlink, LFS
+pointer or effective `filter=lfs` attribute, unavailable inventory bytes
+(`missing`, `gitlink` or `oversize`), or a dirty tracked file. When all its
+well-formed digests use other algorithms, the note lists those algorithms
+in sorted order. These cases preserve the entry's existing classification.
+
+The comparison uses the installer's source in this checkout. Git text
+conversion or another checkout filter can make those bytes differ from the
+Git blob or another checkout. The scanner reuses inventory bytes and does not
+extract an archive. npm local tarballs are outside this check.
+
+Pipenv 2026.12.1's `pylock --generate` can write the hash of the other
+distribution of a release for a local file. The real writer fixture retains
+that hash and exercises SC013 against the tracked distribution.
 
 ## Manifest drift
 
@@ -790,6 +817,7 @@ digest value.
 | `SC010-lockfile-path-escape` | `path-escape` | high |
 | `SC011-lockfile-manifest-drift` | one candidate per Poetry or Pipenv lockfile whose manifest hash has drifted, from `rigor-foundry/1.28.0` | high |
 | `SC012-lockfile-unknown-form` | `unknown-form` | medium |
+| `SC013-lockfile-digest-mismatch` | `digest-mismatch` for a tracked local Python archive | high |
 
 A finding candidate is anchored at its
 entry's line and carries the file's SHA-256, the entry key's SHA-256, the class,

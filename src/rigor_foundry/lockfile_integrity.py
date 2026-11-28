@@ -25,12 +25,18 @@ from typing import Final, Literal
 
 from .candidate_anchor import RelatedAnchor
 from .git_inventory import GitInventory, TrackedFile
+from .lockfile_archive import LocalArchiveDigests
 from .lockfile_cargo import classify_cargo_lockfile
 from .lockfile_cargo_manifest import cargo_paths, escapes
 from .lockfile_go import MemberSums, classify_go_lockfile, classify_go_work_sum
 from .lockfile_gomod import parse_go_mod
 from .lockfile_gowork import parse_go_work
-from .lockfile_kinds import PNPM_LOCK, is_lockfile_path, lockfile_kind
+from .lockfile_kinds import (
+    PNPM_LOCK,
+    is_lockfile_path,
+    is_python_archive_lockfile_path,
+    lockfile_kind,
+)
 from .lockfile_manifest import (
     TrackedManifest,
     pipenv_manifest_check,
@@ -417,7 +423,9 @@ def _refused(
     )
 
 
-def _assess(inventory: GitInventory, item: TrackedFile) -> LockfileResult:
+def _assess(
+    inventory: GitInventory, item: TrackedFile, archives: LocalArchiveDigests | None
+) -> LockfileResult:
     """Classify one tracked lockfile, or refuse it by name."""
     text = item.text
     if text is None:
@@ -486,7 +494,7 @@ def _assess(inventory: GitInventory, item: TrackedFile) -> LockfileResult:
                     item.path, item.content_digest, kind, version, None, entries, behavior
                 )
         elif kind == "pipenv":
-            pipenv = classify_pipenv_lockfile(text, lock_dir)
+            pipenv = classify_pipenv_lockfile(text, lock_dir, archives=archives)
             pipfile = _tracked_manifest(inventory, item.path, _PIPFILE)
             return LockfileResult(
                 item.path,
@@ -500,7 +508,7 @@ def _assess(inventory: GitInventory, item: TrackedFile) -> LockfileResult:
             )
         else:
             last: _LastKind = kind
-            pylock = classify_pylock_lockfile(text, lock_dir)
+            pylock = classify_pylock_lockfile(text, lock_dir, archives=archives)
             return LockfileResult(
                 item.path, item.content_digest, last, PYLOCK_VERSION, None, pylock.entries
             )
@@ -526,7 +534,12 @@ def assess_lockfiles(inventory: GitInventory) -> tuple[LockfileResult, ...]:
         (item for item in inventory.files if is_lockfile_path(item.path)),
         key=lambda item: item.path,
     )
-    return tuple(_assess(inventory, item) for item in items)
+    archives = (
+        LocalArchiveDigests(inventory)
+        if any(is_python_archive_lockfile_path(item.path) for item in items)
+        else None
+    )
+    return tuple(_assess(inventory, item, archives) for item in items)
 
 
 def scan_lockfile_integrity(inventory: GitInventory) -> tuple[Candidate, ...]:

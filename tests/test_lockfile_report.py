@@ -31,12 +31,13 @@ def test_the_report_of_the_fixture_repository_equals_the_golden_file(tmp_path: P
 
 
 def test_the_golden_report_names_every_class_finding_and_refusal_and_its_digest() -> None:
-    """The schema lists all six classes, nine findings and eight reasons, and binds its digest."""
+    """The schema lists all six classes, ten findings and eight reasons, and binds its digest."""
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
     assert golden["schema"] == LOCKFILE_REPORT_SCHEMA == "rigor.lockfile-integrity-report.v1"
     summary = golden["summary"]
     assert len(summary["classes"]) == 6
-    assert len(summary["findings"]) == 9
+    assert len(summary["findings"]) == 10
+    assert summary["findings"]["digest-mismatch"] == 0
     assert len(summary["refusals"]) == 8
     body = {key: value for key, value in golden.items() if key != "report_digest"}
     assert golden["report_digest"] == canonical_digest(body)

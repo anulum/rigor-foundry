@@ -40,6 +40,12 @@ _YARN_V1_HEADER: Final = "# yarn lockfile v1"
 _YARN_BERRY_METADATA: Final = "__metadata:"
 
 
+def is_python_archive_lockfile_path(path: str) -> bool:
+    """Return whether the lockfile can declare a digested local Python archive."""
+    name = PurePosixPath(path).name
+    return name == "Pipfile.lock" or _PYLOCK.fullmatch(name) is not None
+
+
 def is_lockfile_path(path: str) -> bool:
     """Return whether a repository-relative path names a lockfile the rules read.
 

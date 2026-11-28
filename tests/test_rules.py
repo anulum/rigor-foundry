@@ -29,7 +29,7 @@ def test_rule_registry_is_unique_complete_and_content_addressed() -> None:
     """Every scanner identifier has one stable registry definition and pack digest."""
     assert validate_rule_registry() == ()
     assert len(RULES) == len(RULES_BY_ID)
-    assert rule_pack_digest() == "1a6ea571fa24d88be5ac2d5b3e62a9ae9d5b6b9411c0b5441f4648db54f77d11"
+    assert rule_pack_digest() == "8730d7193e403db9af8a56a94aeaab8dd5c2844f265e74924d66e37cd6d73453"
     assert {rule.category for rule in RULES} == {
         "test-authenticity",
         "architecture",
@@ -49,7 +49,7 @@ def test_rule_registry_is_unique_complete_and_content_addressed() -> None:
         "github-actions",
     }
     assert RULE_PACK_SCHEMA_VERSION == "1.0"
-    assert RULE_PACK_VERSION == "rigor-foundry/1.31.0"
+    assert RULE_PACK_VERSION == "rigor-foundry/1.32.0"
     assert {rule.introduced for rule in RULES} == {
         INITIAL_RULE_PACK_VERSION,
         "rigor-foundry/1.2.0",
@@ -72,6 +72,7 @@ def test_rule_registry_is_unique_complete_and_content_addressed() -> None:
         "rigor-foundry/1.19.0",
         "rigor-foundry/1.20.0",
         "rigor-foundry/1.28.0",
+        "rigor-foundry/1.32.0",
     }
 
 

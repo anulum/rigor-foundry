@@ -18,6 +18,7 @@ from pathlib import Path, PurePosixPath
 from typing import Literal
 
 from .git_provenance import GitExecutableProvenance, GitRunner, GitTrustPolicy
+from .lockfile_kinds import is_python_archive_lockfile_path
 from .stable_reads import open_directory_no_follow, read_stable_regular_file_at
 
 ContentKind = Literal["text", "binary", "non-utf8", "symlink", "missing", "gitlink", "oversize"]
@@ -77,6 +78,7 @@ class GitInventory:
     dirty_paths: tuple[str, ...]
     files: tuple[TrackedFile, ...]
     git_provenance: GitExecutableProvenance
+    lfs_filtered_paths: frozenset[str] = frozenset()
 
     def text_files(self) -> tuple[TrackedFile, ...]:
         """Return tracked UTF-8 text files in repository order."""
@@ -185,6 +187,46 @@ def _dirty_paths(root: Path, runner: GitRunner) -> tuple[str, ...]:
                 raise RuntimeError("Git status contains a non-UTF-8 rename path") from exc
         index += 1
     return tuple(sorted(paths))
+
+
+def _lfs_filter_batch(root: Path, runner: GitRunner, paths: list[str]) -> set[str]:
+    """Read one bounded batch of effective Git filter attributes."""
+    arguments = [f"./{path}" for path in paths]
+    records = _run_git(runner, root, "check-attr", "-z", "filter", "--", *arguments).split(b"\0")
+    if len(records) != len(paths) * 3 + 1 or records[-1]:
+        raise RuntimeError("Git returned incomplete filter attributes")
+    filtered = set()
+    for index, (path, argument) in enumerate(zip(paths, arguments, strict=True)):
+        name, attribute, value = records[index * 3 : index * 3 + 3]
+        if name != argument.encode("utf-8") or attribute != b"filter":
+            raise RuntimeError("Git returned an unexpected filter attribute")
+        if value == b"lfs":
+            filtered.add(path)
+    return filtered
+
+
+def _archive_lfs_paths(
+    root: Path, runner: GitRunner, entries: tuple[TrackedIndexEntry, ...]
+) -> frozenset[str]:
+    """Record LFS-filtered regular paths when Python archive locks are present."""
+    if not any(is_python_archive_lockfile_path(entry.path) for entry in entries):
+        return frozenset()
+    filtered: set[str] = set()
+    batch: list[str] = []
+    size = 0
+    for entry in entries:
+        if entry.git_mode not in {"100644", "100755"}:
+            continue
+        length = len(entry.path.encode("utf-8")) + 3
+        if batch and size + length > 8192:
+            filtered.update(_lfs_filter_batch(root, runner, batch))
+            batch = []
+            size = 0
+        batch.append(entry.path)
+        size += length
+    if batch:
+        filtered.update(_lfs_filter_batch(root, runner, batch))
+    return frozenset(filtered)
 
 
 def _blob_id(payload: bytes, object_format: str) -> str:
@@ -489,4 +531,5 @@ def load_git_inventory(
         dirty_paths=_dirty_paths(root, runner),
         files=files,
         git_provenance=runner.provenance,
+        lfs_filtered_paths=_archive_lfs_paths(root, runner, entries),
     )

@@ -45,12 +45,16 @@ from rigor_foundry.scanner import scan_repository
 
 
 def test_every_rule_id_is_registered_with_guidance_in_the_lockfile_pack() -> None:
-    """Each entry finding maps to a 1.20.0 rule, and file-level drift to SC011 from 1.28.0."""
+    """Each finding maps to registered supply-chain guidance and its original pack."""
     rule_ids = {*FINDING_RULE_IDS.values(), "SC003-lockfile-refused"}
     assert set(RULE_GUIDANCE) == {*rule_ids, "SC011-lockfile-manifest-drift"}
-    for rule_id in rule_ids:
+    mismatch = FINDING_RULE_IDS["digest-mismatch"]
+    for rule_id in rule_ids - {mismatch}:
         rule = RULES_BY_ID[rule_id]
         assert (rule.category, rule.introduced) == ("supply-chain", "rigor-foundry/1.20.0")
+    assert mismatch == "SC013-lockfile-digest-mismatch"
+    assert RULES_BY_ID[mismatch].category == "supply-chain"
+    assert RULES_BY_ID[mismatch].introduced == "rigor-foundry/1.32.0"
     drift = RULES_BY_ID["SC011-lockfile-manifest-drift"]
     assert (drift.category, drift.introduced) == ("supply-chain", "rigor-foundry/1.28.0")
     assert "manifest-drift" not in FINDING_RULE_IDS

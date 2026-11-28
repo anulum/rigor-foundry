@@ -58,7 +58,8 @@ to `1.27.0` extend them to Yarn 1, Yarn 2+, pnpm, Cargo, Go, Poetry and Pipenv l
 `rigor-foundry/1.29.0` reads Go workspaces (`go.work.sum`), and
 `rigor-foundry/1.30.0` matches Cargo's sourceless entries to the tracked
 manifests' path crates, and `rigor-foundry/1.31.0` reads PEP 751
-`pylock.toml`. See
+`pylock.toml`. Rule pack `rigor-foundry/1.32.0` adds `SC013` to compare SHA-256
+from Python lockfiles with tracked local archives. See
 [Lockfile integrity rules](lockfile-integrity-rules.md).
 
 ## Calibration

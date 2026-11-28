@@ -2008,6 +2008,7 @@
           "key": "default/toml",
           "line": 51,
           "notes": {
+            "digest_unverified": "untracked",
             "file_hash": "sha256:806143ae5bfb6a3c6e736a764057db0e6a0e05e338b5630894a5f779cabb4f9b sha256:b3bda1d108d5dd99f4a20d24d9c348e91c4db7ab1b749200bded2f839ccbe68f"
           },
           "origin": null
@@ -4160,9 +4161,9 @@
   ],
   "head": "0dec314030ebf96b36a59cfd94998810d9a728a4",
   "head_tree": "e0d385c197d12786fe634433eeecf0c8fb7ab1a8",
-  "report_digest": "bad40e0b5a4abd63a02bdfa352c675d29f6fd0f66fe2b5de86626a673dfa91c5",
-  "rule_pack_digest": "1a6ea571fa24d88be5ac2d5b3e62a9ae9d5b6b9411c0b5441f4648db54f77d11",
-  "rule_pack_version": "rigor-foundry/1.31.0",
+  "report_digest": "81759d3b0ef9a934fab5ef766785e4795778db739a53d24e1fa0b639613da722",
+  "rule_pack_digest": "8730d7193e403db9af8a56a94aeaab8dd5c2844f265e74924d66e37cd6d73453",
+  "rule_pack_version": "rigor-foundry/1.32.0",
   "schema": "rigor.lockfile-integrity-report.v1",
   "scope_note": "Installer configuration that weakens verification, such as Yarn's checksumBehavior, approvedGitRepositories, unsafeHttpWhitelist or enableStrictSsl, is evaluated by a separate configuration rule. A pinned entry is not proof that the installer verifies it.",
   "summary": {
@@ -4178,6 +4179,7 @@
     "entries": 227,
     "files": 26,
     "findings": {
+      "digest-mismatch": 0,
       "floating-ref": 1,
       "malformed-digest": 2,
       "manifest-drift": 0,

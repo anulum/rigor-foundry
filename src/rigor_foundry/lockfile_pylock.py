@@ -29,8 +29,8 @@ as lowercase hex of its fixed length. ``md5`` and ``sha1`` are weak, anywhere in
 other name, ``sha224``, ``sha3_224`` and the ``shake`` names included, is malformed and noted.
 
 The origin is the ``index`` host when given, otherwise the file URL's host; a file host other
-than the index host is noted, with no finding. File contents are not read, so a well-formed hash
-that does not match its file reads as pinned. ``[tool.*]``, ``size``, ``upload-time`` and
+than the index host is noted, with no finding. A repository scan compares declared local archive
+hashes against its inventory. ``[tool.*]``, ``size``, ``upload-time`` and
 ``attestation-identities`` are not read.
 """
 
@@ -42,6 +42,7 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Final
 
+from .lockfile_archive import ArchiveCheck, LocalArchiveDigests, unverified_archive_notes
 from .lockfile_digests import (
     DIGEST_BYTES,
     DigestReading,
@@ -152,7 +153,30 @@ def _notes(
     return tuple(sorted((*extra, *named)))
 
 
-def _file_entry(key: str, line: int, package: dict[str, object], lock_dir: str) -> LockedEntry:
+def _local_archive_check(
+    archives: LocalArchiveDigests | None, lock_dir: str, path: str, hashes: object
+) -> ArchiveCheck:
+    """Compare the declared hashes of one path when an inventory is available."""
+    if archives is None or not isinstance(hashes, dict):
+        return ArchiveCheck()
+    return archives.check(
+        lock_dir,
+        path,
+        (
+            (algorithm, digest)
+            for algorithm, digest in hashes.items()
+            if isinstance(algorithm, str) and isinstance(digest, str)
+        ),
+    )
+
+
+def _file_entry(
+    key: str,
+    line: int,
+    package: dict[str, object],
+    lock_dir: str,
+    archives: LocalArchiveDigests | None,
+) -> LockedEntry:
     """Classify an ``sdist`` and its wheels: pinned only when every file has an accepted hash.
 
     Each file's own findings count, so one file without an accepted hash leaves the entry
@@ -165,6 +189,7 @@ def _file_entry(key: str, line: int, package: dict[str, object], lock_dir: str) 
     index = text_field(package, "index")
     findings: set[EntryFinding] = set()
     hashes = []
+    unavailable: set[str] = set()
     hosts: set[str] = set()
     local = False
     for item in files:
@@ -178,6 +203,11 @@ def _file_entry(key: str, line: int, package: dict[str, object], lock_dir: str) 
             local = True
             if path is None or path_escapes(lock_dir, path):
                 findings.add("path-escape")
+            else:
+                check = _local_archive_check(archives, lock_dir, path, item.get("hashes"))
+                unavailable.update(check.unverified)
+                if check.mismatch:
+                    findings.add("digest-mismatch")
         else:
             host = _host(url)
             if host is not None:
@@ -191,10 +221,17 @@ def _file_entry(key: str, line: int, package: dict[str, object], lock_dir: str) 
     other = sorted(host for host in hosts if host != origin) if index is not None else []
     extra = (("file_host", " ".join(other)),) if other else ()
     reading = combine_readings(read.reading for read in hashes)
-    return artifact_entry(key, line, reading, origin, findings, notes=_notes(hashes, extra))
+    notes = _notes(hashes, (*extra, *unverified_archive_notes(unavailable)))
+    return artifact_entry(key, line, reading, origin, findings, notes=notes)
 
 
-def _archive_entry(key: str, line: int, archive: dict[str, object], lock_dir: str) -> LockedEntry:
+def _archive_entry(
+    key: str,
+    line: int,
+    archive: dict[str, object],
+    lock_dir: str,
+    archives: LocalArchiveDigests | None,
+) -> LockedEntry:
     """Classify an ``archive``: its ``path`` decides, and a ``file:`` URL alone escapes."""
     read = _hashes(archive.get("hashes"))
     findings: set[EntryFinding] = set(read.findings)
@@ -204,8 +241,13 @@ def _archive_entry(key: str, line: int, archive: dict[str, object], lock_dir: st
         origin: str | None = "local"
         if path_escapes(lock_dir, path):
             findings.add("path-escape")
+        else:
+            check = _local_archive_check(archives, lock_dir, path, archive.get("hashes"))
+            extra = unverified_archive_notes(check.unverified)
+            if check.mismatch:
+                findings.add("digest-mismatch")
         if url is not None and _is_file_url(url):
-            extra = (("file_url", url),)
+            extra = (*extra, ("file_url", url))
     elif url is None:
         raise LockfileRefusal("unparseable")
     elif _is_file_url(url):
@@ -243,14 +285,20 @@ def _directory_entry(
     return local_entry(key, line, lock_dir, path, notes=notes)
 
 
-def _classify(key: str, line: int, package: dict[str, object], lock_dir: str) -> LockedEntry:
+def _classify(
+    key: str,
+    line: int,
+    package: dict[str, object],
+    lock_dir: str,
+    archives: LocalArchiveDigests | None,
+) -> LockedEntry:
     """Classify one package by its one source."""
     named = [source for source in _SOURCES if source in package]
     files = "sdist" in package or "wheels" in package
     if len(named) + files > 1:
         raise LockfileRefusal("conflicting-entries")
     if files:
-        return _file_entry(key, line, package, lock_dir)
+        return _file_entry(key, line, package, lock_dir, archives)
     if not named:
         return unknown_entry(key, line)
     source = package[named[0]]
@@ -260,7 +308,7 @@ def _classify(key: str, line: int, package: dict[str, object], lock_dir: str) ->
         return _vcs_entry(key, line, source, lock_dir)
     if named[0] == "directory":
         return _directory_entry(key, line, source, lock_dir)
-    return _archive_entry(key, line, source, lock_dir)
+    return _archive_entry(key, line, source, lock_dir, archives)
 
 
 def _names_packages(snippet: str, parsed: object) -> bool:
@@ -314,7 +362,9 @@ def _keys(packages: list[dict[str, object]]) -> list[str]:
     return keys
 
 
-def classify_pylock_lockfile(text: str, lock_dir: str) -> PylockLockfile:
+def classify_pylock_lockfile(
+    text: str, lock_dir: str, *, archives: LocalArchiveDigests | None = None
+) -> PylockLockfile:
     """Classify every package of one ``pylock.toml``.
 
     Parameters
@@ -323,6 +373,8 @@ def classify_pylock_lockfile(text: str, lock_dir: str) -> PylockLockfile:
         The lock file's text.
     lock_dir : str
         The repository-relative POSIX directory holding it; ``""`` for the root.
+    archives : LocalArchiveDigests | None
+        The optional comparison against the scan's tracked archive bytes.
 
     Returns
     -------
@@ -346,7 +398,7 @@ def classify_pylock_lockfile(text: str, lock_dir: str) -> PylockLockfile:
     packages = tables(document.get("packages", []))
     lines = _lines(text, len(packages))
     entries = [
-        _classify(key, line, package, lock_dir)
+        _classify(key, line, package, lock_dir, archives)
         for key, line, package in zip(_keys(packages), lines, packages, strict=True)
     ]
     return PylockLockfile(tuple(sorted(entries, key=lambda entry: (entry.line, entry.key))))

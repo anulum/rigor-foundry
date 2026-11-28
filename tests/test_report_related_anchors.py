@@ -129,7 +129,7 @@ def test_related_anchors_are_canonical_and_bound_by_the_report_digest() -> None:
             (SIX, SIX),
             (FIRST, SECOND),
             "sha1",
-            "related anchors repeat one candidate, role and span",
+            "related anchors repeat one candidate, role, path and start line",
         ),
         ((SIX,), (SECOND,), "sha1", "related_anchors[0]: names no candidate of the report"),
         (
@@ -243,7 +243,7 @@ def _extra_field(document: dict[str, Any]) -> None:
     ("edit", "message"),
     [
         (_unsorted, "related anchors are not in canonical order"),
-        (_repeated, "related anchors repeat one candidate, role and span"),
+        (_repeated, "related anchors repeat one candidate, role, path and start line"),
         (_unknown_role, "related anchor role is unsupported"),
         (_unknown_candidate, "related_anchors[1]: names no candidate of the report"),
         (_tree_anchor, "a related anchor must be a tracked-blob anchor"),
@@ -330,7 +330,10 @@ def test_a_1_3_shaped_report_carrying_related_anchors_is_refused(tmp_path: Path)
     ("edit", "message"),
     [
         (_unsorted, "historical report: related anchors are not in canonical order"),
-        (_repeated, "historical report: related anchors repeat one candidate, role and span"),
+        (
+            _repeated,
+            "historical report: related anchors repeat one candidate, role, path and start line",
+        ),
     ],
 )
 def test_report_diff_reads_a_1_4_report_and_verifies_its_related_anchors(
@@ -363,12 +366,19 @@ def test_report_diff_reads_a_1_4_report_and_verifies_its_related_anchors(
 
 
 def test_the_regenerated_report_fixture_differs_from_1_3_only_where_1_4_says() -> None:
-    """The SARIF fixture report, written again under 1.4, keeps every 1.3 field but four."""
+    """Keep recorded scan results across the 1.4 schema and rule pack changes."""
     old = json.loads((LEGACY / "report-states.json").read_text(encoding="utf-8"))
     new = json.loads((FIXTURES / "sarif" / "report-states.json").read_text(encoding="utf-8"))
     changed = {key for key in old.keys() | new.keys() if old.get(key) != new.get(key)}
     # repository_root is the capture's temporary checkout, new on every capture.
-    assert changed == {"schema_version", "related_anchors", "report_digest", "repository_root"}
+    assert changed == {
+        "schema_version",
+        "related_anchors",
+        "report_digest",
+        "repository_root",
+        "rule_pack_version",
+        "rule_pack_digest",
+    }
     assert new["related_anchors"] == []
 
 

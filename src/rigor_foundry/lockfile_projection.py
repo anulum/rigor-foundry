@@ -32,6 +32,7 @@ FINDING_RULE_IDS: Final[Mapping[EntryFinding, str]] = MappingProxyType(
         "missing-digest": "SC004-lockfile-missing-digest",
         "weak-digest": "SC005-lockfile-weak-digest",
         "malformed-digest": "SC006-lockfile-malformed-digest",
+        "digest-mismatch": "SC013-lockfile-digest-mismatch",
         "floating-ref": "SC007-lockfile-floating-ref",
         "origin-mismatch": "SC008-lockfile-origin-mismatch",
         "origin-unknown": "SC009-lockfile-origin-unknown",
@@ -149,6 +150,16 @@ RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
             verification=(
                 "Identify how the entry is resolved and fetched, and confirm its integrity by "
                 "other means, or regenerate the lockfile with a supported tool."
+            ),
+        ),
+        "SC013-lockfile-digest-mismatch": RuleGuidance(
+            rationale=(
+                "None of the declared SHA-256 digests matches the tracked local "
+                "archive bytes read by this scan."
+            ),
+            verification=(
+                "Confirm the archive selected by the installer. Restore the intended "
+                "archive or regenerate the lockfile from independently verified bytes."
             ),
         ),
     }

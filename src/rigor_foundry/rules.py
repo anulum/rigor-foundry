@@ -16,7 +16,7 @@ from .audit_primitives import canonical_digest
 from .model_primitives import require_semantic_version
 
 RULE_PACK_SCHEMA_VERSION = "1.0"
-RULE_PACK_VERSION = "rigor-foundry/1.31.0"
+RULE_PACK_VERSION = "rigor-foundry/1.32.0"
 INITIAL_RULE_PACK_VERSION = "rigor-foundry/1.0.0"
 APPLICATION_SECURITY_RULE_PACK_VERSION = "rigor-foundry/1.2.0"
 JAVASCRIPT_RULE_PACK_VERSION = "rigor-foundry/1.3.0"
@@ -38,6 +38,7 @@ JUPYTER_RULE_PACK_VERSION = "rigor-foundry/1.18.0"
 GITHUB_ACTIONS_RULE_PACK_VERSION = "rigor-foundry/1.19.0"
 LOCKFILE_RULE_PACK_VERSION = "rigor-foundry/1.20.0"
 MANIFEST_DRIFT_RULE_PACK_VERSION = "rigor-foundry/1.28.0"
+LOCAL_ARCHIVE_RULE_PACK_VERSION = "rigor-foundry/1.32.0"
 
 _RULE_ID = re.compile(
     r"(?:TA|AR|GF|GV|AS|RL|SC|DK|DP|DC|SN|OP|PR|AA|CR|GA)[0-9]{3}-[a-z0-9]+(?:-[a-z0-9]+)*\Z"
@@ -521,6 +522,12 @@ RULES: tuple[RuleDefinition, ...] = (
         "supply-chain",
         "Locked entry uses a form the lockfile rules do not know.",
         LOCKFILE_RULE_PACK_VERSION,
+    ),
+    RuleDefinition(
+        "SC013-lockfile-digest-mismatch",
+        "supply-chain",
+        "Locked local archive does not match any declared SHA-256 digest.",
+        LOCAL_ARCHIVE_RULE_PACK_VERSION,
     ),
 )
 

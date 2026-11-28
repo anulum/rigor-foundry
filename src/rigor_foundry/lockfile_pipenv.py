@@ -15,7 +15,8 @@ categories the Pipfile names. Each entry is keyed ``<category>/<name>`` at its o
 An exact ``version`` (``==``) pins through its ``hashes``, from the source its ``index`` names in
 ``_meta.sources``; pip accepts a file when any listed hash of any algorithm matches, so a weak
 hash anywhere in the list weakens the entry. A remote ``file`` pins through its hashes too; a
-local ``file`` or a ``path`` is local; a ``git`` entry is pinned by a full-commit ``ref``. Any
+local ``file`` or a ``path`` is local. A tracked local ``file`` whose declared SHA-256
+values all differ is unpinned; a ``git`` entry is pinned by a full-commit ``ref``. Any
 other form, ``===``, prefix matches such as ``==1.*`` and ranges included, is unknown.
 ``_meta.hash`` is a manifest hash, recorded and not compared.
 """
@@ -26,6 +27,7 @@ import re
 from dataclasses import dataclass
 from typing import Final, cast
 
+from .lockfile_archive import LocalArchiveDigests, unverified_archive_notes
 from .lockfile_digests import missing_digest
 from .lockfile_forms import (
     artifact_entry,
@@ -146,7 +148,12 @@ def _origin(
 
 
 def _classify(
-    key: str, line: int, entry: dict[str, object], sources: dict[str, _Source], lock_dir: str
+    key: str,
+    line: int,
+    entry: dict[str, object],
+    sources: dict[str, _Source],
+    lock_dir: str,
+    archives: LocalArchiveDigests | None,
 ) -> LockedEntry:
     """Classify one entry by its form."""
     hashes = _hashes(entry)
@@ -165,6 +172,18 @@ def _classify(
         scheme = _SCHEME.match(file)
         if scheme is None:
             notes = (*editable, ("file_hash", " ".join(hashes))) if hashes else editable
+            if archives is not None and hashes:
+                parts = (value.partition(":") for value in hashes)
+                check = archives.check(
+                    lock_dir,
+                    file,
+                    ((name, digest) for name, separator, digest in parts if separator),
+                )
+                notes = (*unverified_archive_notes(check.unverified), *notes)
+                if check.mismatch:
+                    return LockedEntry(
+                        key, line, "unpinned", ("digest-mismatch",), form="path", notes=notes
+                    )
             return local_entry(key, line, lock_dir, file, notes=notes)
         if url_parts(file).scheme not in _REMOTE_SCHEMES:
             return unknown_entry(key, line)
@@ -191,7 +210,9 @@ def _classify(
     )
 
 
-def classify_pipenv_lockfile(text: str, lock_dir: str) -> PipenvLockfile:
+def classify_pipenv_lockfile(
+    text: str, lock_dir: str, *, archives: LocalArchiveDigests | None = None
+) -> PipenvLockfile:
     """Classify every entry of one ``Pipfile.lock``.
 
     Parameters
@@ -200,6 +221,8 @@ def classify_pipenv_lockfile(text: str, lock_dir: str) -> PipenvLockfile:
         The lockfile text.
     lock_dir : str
         The repository-relative POSIX directory holding it; ``""`` for the root.
+    archives : LocalArchiveDigests | None
+        The optional comparison against the scan's tracked archive bytes.
 
     Returns
     -------
@@ -223,7 +246,9 @@ def classify_pipenv_lockfile(text: str, lock_dir: str) -> PipenvLockfile:
         for name, entry in _object(raw).items():
             key = f"{category}/{name}"
             entries.append(
-                _classify(key, lines[(category, name)], _object(entry), sources, lock_dir)
+                _classify(
+                    key, lines[(category, name)], _object(entry), sources, lock_dir, archives
+                )
             )
     # JSON keys appear in the text in document order, so the entries are already in line order.
     return PipenvLockfile(tuple(entries), _meta_hash(meta))

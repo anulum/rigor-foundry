@@ -3,7 +3,7 @@
   "runs": [
     {
       "automationDetails": {
-        "id": "rigor-foundry/38e5c0a38c532e30c8d27ba03750c40cb37abf06ee168e391f58cbe8bc5943d6"
+        "id": "rigor-foundry/e2f413c4b10b9b23551e67d42af3d5079a7cf8ec381426ffdd30b09d331a1c0f"
       },
       "properties": {
         "rigorFoundry/branch": "main",
@@ -12,9 +12,9 @@
         "rigorFoundry/headTree": "5c95b612dd40be4f2d7703c9c28fd369917849f7",
         "rigorFoundry/ignoredInventoryDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "rigorFoundry/policyDigest": "da95ae16342324aa2ce0ba1654087b9dd42d7a6484cd06cc6c8cb4cd118f4117",
-        "rigorFoundry/reportDigest": "38e5c0a38c532e30c8d27ba03750c40cb37abf06ee168e391f58cbe8bc5943d6",
-        "rigorFoundry/rulePackDigest": "1a6ea571fa24d88be5ac2d5b3e62a9ae9d5b6b9411c0b5441f4648db54f77d11",
-        "rigorFoundry/rulePackVersion": "rigor-foundry/1.31.0",
+        "rigorFoundry/reportDigest": "e2f413c4b10b9b23551e67d42af3d5079a7cf8ec381426ffdd30b09d331a1c0f",
+        "rigorFoundry/rulePackDigest": "8730d7193e403db9af8a56a94aeaab8dd5c2844f265e74924d66e37cd6d73453",
+        "rigorFoundry/rulePackVersion": "rigor-foundry/1.32.0",
         "rigorFoundry/trackedContentDigest": "c70921556482698f42f06f93a0a66ab7d8bdab747d8961c8939c0a05c77b7e28"
       },
       "results": [],
@@ -3412,6 +3412,44 @@
               ],
               "shortDescription": {
                 "text": "Locked entry uses a form the lockfile rules do not know."
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "None of the declared SHA-256 digests matches the tracked local archive bytes read by this scan."
+              },
+              "help": {
+                "markdown": "Locked local archive does not match any declared SHA-256 digest.\n\n**Why it matters.** None of the declared SHA-256 digests matches the tracked local archive bytes read by this scan.\n\n**How to verify.** Confirm the archive selected by the installer. Restore the intended archive or regenerate the lockfile from independently verified bytes.\n\nA RigorFoundry result is an audit candidate for evidence review, never a defect verdict; only a validated review record decides it.",
+                "text": "Locked local archive does not match any declared SHA-256 digest.\n\nWhy it matters: None of the declared SHA-256 digests matches the tracked local archive bytes read by this scan.\nHow to verify: Confirm the archive selected by the installer. Restore the intended archive or regenerate the lockfile from independently verified bytes."
+              },
+              "helpUri": "https://github.com/anulum/RIGOR-FOUNDRY/blob/main/docs/rule-catalogue.md#sc013-lockfile-digest-mismatch",
+              "id": "SC013-lockfile-digest-mismatch",
+              "name": "SC013-lockfile-digest-mismatch",
+              "properties": {
+                "category": "supply-chain",
+                "introduced": "rigor-foundry/1.32.0",
+                "tags": [
+                  "rigor-foundry",
+                  "supply-chain"
+                ]
+              },
+              "relationships": [
+                {
+                  "kinds": [
+                    "subset"
+                  ],
+                  "target": {
+                    "id": "supply-chain",
+                    "index": 6,
+                    "toolComponent": {
+                      "index": 0,
+                      "name": "RigorFoundry rule categories"
+                    }
+                  }
+                }
+              ],
+              "shortDescription": {
+                "text": "Locked local archive does not match any declared SHA-256 digest."
               }
             }
           ],

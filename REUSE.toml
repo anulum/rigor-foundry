@@ -47,6 +47,26 @@ SPDX-FileCopyrightText = "1996-2026 Miroslav Šotek"
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
+path = ["tests/fixtures/lockfiles/local-archive-digests/idna-3.4.tar.gz"]
+precedence = "override"
+SPDX-FileCopyrightText = "2013-2021 Kim Davies"
+SPDX-License-Identifier = "BSD-3-Clause"
+
+[[annotations]]
+path = ["tests/fixtures/lockfiles/local-archive-digests/toml-0.10.2-py2.py3-none-any.whl"]
+precedence = "override"
+SPDX-FileCopyrightText = [
+    "2013-2019 William Pearson",
+    "2015-2016 Julien Enselme",
+    "2016 Google Inc.",
+    "2017 Samuel Vasko",
+    "2017 Nate Prewitt",
+    "2017 Jack Evans",
+    "2019 Filippo Broggini",
+]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
 path = ["tests/fixtures/sarif_import/*.sarif", "tests/fixtures/sarif_import/producer-repository.json", "tests/fixtures/sarif_import/semgrep-1.186.0-sandboxed-json-stdout.json"]
 SPDX-FileCopyrightText = "1996-2026 Miroslav Šotek"
 SPDX-License-Identifier = "Apache-2.0"
