@@ -9,9 +9,9 @@
 
 The public POSIX descriptor opener refuses a platform without no-follow directory
 descriptors before opening anything. On Windows that refusal is the real
-behaviour, and every POSIX opener shares its guard. The Windows Git branch of the
-trusted runner is exercised with the actually installed Git: a real failing
-command and a real command that outlives its limit.
+behaviour. The gate CLI also refuses a consented native audit before execution.
+The trusted runner also exercises the installed Windows Git with commands
+that fail or outlive their limits.
 """
 
 from __future__ import annotations
@@ -27,8 +27,11 @@ import time
 import unittest
 from pathlib import Path
 
+from repository_audit_git_repository import GitRepository
+
 from rigor_foundry.git_provenance import GitRunner
 from rigor_foundry.stable_reads import open_directory_no_follow
+from rigor_foundry.trusted_executable import open_trusted_executable
 
 
 def _remove_tree(path: Path, *, patience_seconds: float = 10.0) -> None:
@@ -64,6 +67,76 @@ class WindowsPlatformLimitTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "platform lacks no-follow descriptor traversal"):
             open_directory_no_follow(self.root)
         self.assertEqual(sorted(self.root.iterdir()), before)
+
+    def test_native_gate_without_bubblewrap_leaves_the_repository_untouched(self) -> None:
+        """Refuse a consented audit before the declared command can run."""
+        worktree = Path(self.enterContext(tempfile.TemporaryDirectory(dir=self.root)))
+        repository = GitRepository.create(worktree / "repository")
+        repository.write_text(
+            "controls/native.py",
+            "from pathlib import Path\nPath('native-marker.txt').touch()\n",
+        )
+        repository.write_policy(
+            native_audits=[
+                {
+                    "name": "native-boundary",
+                    "command": ["{python}", "controls/native.py"],
+                    "timeout_seconds": 10,
+                    "scope": "full",
+                    "working_directory": ".",
+                    "required": True,
+                    "domains": ["application-security"],
+                }
+            ]
+        )
+        head = repository.commit()
+        tree = repository.git_command("write-tree").stdout
+
+        self.assertEqual(
+            repository.git_command("status", "--porcelain", "--untracked-files=all").stdout,
+            "",
+        )
+        refused = repository.run_audit(
+            "gate",
+            "--root",
+            ".",
+            "--policy",
+            "rigor-foundry-policy.json",
+            "--mode",
+            "observe",
+            "--allow-native-audits",
+            "--output",
+            "gate.json",
+        )
+
+        self.assertEqual(refused.returncode, 2)
+        self.assertEqual(refused.stdout, "")
+        self.assertEqual(
+            refused.stderr,
+            "repository audit error: native audits require /usr/bin/bwrap for read-only isolation\n",
+        )
+        self.assertEqual(repository.git_command("rev-parse", "HEAD").stdout.strip(), head)
+        self.assertEqual(repository.git_command("write-tree").stdout, tree)
+        self.assertEqual(
+            repository.git_command("status", "--porcelain", "--untracked-files=all").stdout,
+            "",
+        )
+        self.assertFalse((repository.root / "native-marker.txt").exists())
+        self.assertFalse((repository.root / "gate.json").exists())
+
+    def test_trusted_executable_requires_native_no_follow_primitives(self) -> None:
+        """Refuse the running Python executable when component-safe open is unavailable."""
+        executable = Path(sys.executable).resolve(strict=True)
+
+        with self.assertRaisesRegex(
+            RuntimeError, r"^component-safe executable inspection is unavailable$"
+        ):
+            open_trusted_executable(
+                executable,
+                required_owner_uid=0,
+                forbidden_mode_bits=0,
+                require_single_link=False,
+            ).close()
 
     def test_windows_git_branch_reports_a_real_failing_command(self) -> None:
         """A real non-zero Git exit is refused when the caller requires success."""

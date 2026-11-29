@@ -102,25 +102,6 @@
       "review_by": "2026-12-22"
     },
     {
-      "residual_id": "CR-TRUSTED-NOFOLLOW-PLATFORM",
-      "classification": "platform-primitive",
-      "source_path": "src/rigor_foundry/trusted_executable.py",
-      "symbol": "_open_parent",
-      "guard": "component-safe executable inspection is unavailable",
-      "source_digest": "52c5bd10a5a831bda46bc9624f7e63f582a83b442352c960ee7e8bdfc0a3cf94",
-      "owner": "runtime-security",
-      "rationale": "Linux and macOS hosts provide descriptor-relative open, O_NOFOLLOW, and O_DIRECTORY; on Windows this refusal is reachable through native adapter preparation and is product behaviour that a Windows-native public-surface test must cover before this record's review_by date; deleting those primitives in-process is a forbidden platform simulation rather than native compatibility evidence",
-      "public_verification": [
-        "tests/test_trusted_executable.py::test_trusted_executable_rejects_relative_paths"
-      ],
-      "revisit_triggers": [
-        "non-Linux native adapters become supported",
-        "the operating-system primitive contract changes"
-      ],
-      "reviewed_on": "2026-11-18",
-      "review_by": "2026-12-18"
-    },
-    {
       "residual_id": "CR-TRUSTED-PIPE-INVARIANT",
       "classification": "runtime-invariant",
       "source_path": "src/rigor_foundry/trusted_executable.py",
