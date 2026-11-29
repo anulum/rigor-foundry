@@ -303,8 +303,9 @@ candidates in `rigor scan`; see [Lockfile integrity rules](lockfile-integrity-ru
 `rigor report-diff --before BEFORE.json --after AFTER.json [--output DIFF.json]`
 loads and verifies both historical reports, partitions exact candidate
 identities into retained, appeared, resolved, and anchor-changed classes, and
-binds the result to both report digests. Missing history fails with status 2;
-it is never treated as an empty report.
+binds the result to both report digests. Schema 1.1 also records related-anchor
+changes for retained candidates when both inputs use audit report 1.4. Missing
+history fails with status 2.
 
 Repository, branch, policy, rule-pack, or scanner changes require the matching
 `--declare-*-change` flag and one `--justification`. Superfluous declarations

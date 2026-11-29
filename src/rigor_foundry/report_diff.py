@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal, cast
 
@@ -36,8 +36,10 @@ from .models import (
     related_anchor_errors_in_report,
 )
 from .render_output import json_document
+from .report_diff_related import CandidateRelatedChange, compare_related_anchors
 
-REPORT_DIFF_SCHEMA_VERSION = "1.0"
+REPORT_DIFF_SCHEMA_VERSION = "1.1"
+LEGACY_REPORT_DIFF_SCHEMA_VERSION = "1.0"
 
 MatchBasis = Literal["automatic", "declared"]
 
@@ -62,7 +64,7 @@ _ANCHOR_CHANGE_FIELDS = frozenset(
         "rationale",
     }
 )
-_REPORT_DIFF_FIELDS = frozenset(
+_LEGACY_REPORT_DIFF_FIELDS = frozenset(
     {
         "schema_version",
         "before_report_digest",
@@ -75,6 +77,7 @@ _REPORT_DIFF_FIELDS = frozenset(
         "diff_digest",
     }
 )
+_REPORT_DIFF_FIELDS = _LEGACY_REPORT_DIFF_FIELDS | {"related_compared", "related_changes"}
 
 
 def _strict_bool(value: object, field: str) -> bool:
@@ -420,6 +423,9 @@ class ReportDiff:
     resolved_candidate_ids: tuple[str, ...]
     anchor_changes: tuple[CandidateAnchorChange, ...]
     diff_digest: str
+    schema_version: str = LEGACY_REPORT_DIFF_SCHEMA_VERSION
+    related_compared: bool = False
+    related_changes: tuple[CandidateRelatedChange, ...] = ()
 
     @classmethod
     def build(
@@ -505,16 +511,12 @@ class ReportDiff:
         ordered_changes = tuple(
             sorted(changes, key=lambda item: (item.before_candidate_id, item.after_candidate_id))
         )
-        body = {
-            "schema_version": REPORT_DIFF_SCHEMA_VERSION,
-            "before_report_digest": before.report_digest,
-            "after_report_digest": after.report_digest,
-            "compatibility": declaration.to_dict(),
-            "retained_candidate_ids": sorted(retained),
-            "appeared_candidate_ids": list(appeared),
-            "resolved_candidate_ids": list(resolved),
-            "anchor_changes": [item.to_dict() for item in ordered_changes],
-        }
+        related_compared = before.schema_version == after.schema_version == SCHEMA_VERSION
+        related_changes = (
+            compare_related_anchors(before.related_anchors, after.related_anchors, retained)
+            if related_compared
+            else ()
+        )
         return cls(
             before_report_digest=before.report_digest,
             after_report_digest=after.report_digest,
@@ -523,13 +525,16 @@ class ReportDiff:
             appeared_candidate_ids=appeared,
             resolved_candidate_ids=resolved,
             anchor_changes=ordered_changes,
-            diff_digest=canonical_digest(body),
-        )
+            diff_digest="",
+            schema_version=REPORT_DIFF_SCHEMA_VERSION,
+            related_compared=related_compared,
+            related_changes=related_changes,
+        )._with_digest()
 
-    def to_dict(self) -> dict[str, object]:
-        """Serialise the complete content-addressed comparison."""
-        return {
-            "schema_version": REPORT_DIFF_SCHEMA_VERSION,
+    def _digest_body(self) -> dict[str, object]:
+        """Return the fields bound to this version's diff digest."""
+        body: dict[str, object] = {
+            "schema_version": self.schema_version,
             "before_report_digest": self.before_report_digest,
             "after_report_digest": self.after_report_digest,
             "compatibility": self.compatibility.to_dict(),
@@ -537,8 +542,19 @@ class ReportDiff:
             "appeared_candidate_ids": list(self.appeared_candidate_ids),
             "resolved_candidate_ids": list(self.resolved_candidate_ids),
             "anchor_changes": [item.to_dict() for item in self.anchor_changes],
-            "diff_digest": self.diff_digest,
         }
+        if self.schema_version == REPORT_DIFF_SCHEMA_VERSION:
+            body["related_compared"] = self.related_compared
+            body["related_changes"] = [item.to_dict() for item in self.related_changes]
+        return body
+
+    def _with_digest(self) -> ReportDiff:
+        """Bind this record to its version-specific body."""
+        return replace(self, diff_digest=canonical_digest(self._digest_body()))
+
+    def to_dict(self) -> dict[str, object]:
+        """Serialise the complete content-addressed comparison."""
+        return {**self._digest_body(), "diff_digest": self.diff_digest}
 
     def to_json(self) -> str:
         """Render deterministic human-readable JSON."""
@@ -554,10 +570,12 @@ class ReportDiff:
     ) -> ReportDiff:
         """Replay a serialised comparison from its exact parent reports."""
         data = require_mapping(value, "report diff")
-        if frozenset(data) != _REPORT_DIFF_FIELDS:
-            raise ValueError("report-diff fields do not match the schema")
-        if data.get("schema_version") != REPORT_DIFF_SCHEMA_VERSION:
+        version = data.get("schema_version")
+        if version not in (LEGACY_REPORT_DIFF_SCHEMA_VERSION, REPORT_DIFF_SCHEMA_VERSION):
             raise ValueError("unsupported report-diff schema version")
+        legacy = version == LEGACY_REPORT_DIFF_SCHEMA_VERSION
+        if frozenset(data) != (_LEGACY_REPORT_DIFF_FIELDS if legacy else _REPORT_DIFF_FIELDS):
+            raise ValueError("report-diff fields do not match the schema")
         compatibility = ReportDiffCompatibility.from_dict(data.get("compatibility"))
         raw_changes = data.get("anchor_changes")
         if not isinstance(raw_changes, list):
@@ -578,13 +596,24 @@ class ReportDiff:
             compatibility=compatibility,
             anchor_matches=declared_matches,
         )
+        if legacy:
+            rebuilt = replace(
+                rebuilt,
+                schema_version=LEGACY_REPORT_DIFF_SCHEMA_VERSION,
+                related_compared=False,
+                related_changes=(),
+            )._with_digest()
         _sha256(data.get("before_report_digest"), "report-diff.before_report_digest")
         _sha256(data.get("after_report_digest"), "report-diff.after_report_digest")
         _sha256(data.get("diff_digest"), "report-diff.diff_digest")
         _string_array(data.get("retained_candidate_ids"), "report-diff.retained_candidate_ids")
         _string_array(data.get("appeared_candidate_ids"), "report-diff.appeared_candidate_ids")
         _string_array(data.get("resolved_candidate_ids"), "report-diff.resolved_candidate_ids")
-        if rebuilt.to_dict() != data:
+        if (
+            rebuilt.to_dict() != data
+            or canonical_digest({key: item for key, item in data.items() if key != "diff_digest"})
+            != rebuilt.diff_digest
+        ):
             raise ValueError("report-diff content does not replay from the exact reports")
         return rebuilt
 

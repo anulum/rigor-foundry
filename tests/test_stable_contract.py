@@ -82,6 +82,7 @@ _SCHEMA_SYMBOLS = {
     "remediation-executor": "remediation_executor.EXECUTOR_SCHEMA_VERSION",
     "remediation-plan": "remediation_plan.PLAN_SCHEMA_VERSION",
     "report-diff": "report_diff.REPORT_DIFF_SCHEMA_VERSION",
+    "report-diff-legacy": "report_diff.LEGACY_REPORT_DIFF_SCHEMA_VERSION",
     "review-attestation": "review_attestation.REVIEW_ATTESTATION_SCHEMA_VERSION",
     "review-evidence": "offline_verification_models.REVIEW_EVIDENCE_SCHEMA_VERSION",
     "review-record": "audit_primitives.REVIEW_SCHEMA_VERSION",

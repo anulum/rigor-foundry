@@ -130,6 +130,12 @@ and so is every record that embeds a candidate, `work-record` `1.0` included.
 The `1.3` reader is retained as `audit-report-legacy` for historical reports in
 `report-diff`.
 
+Report diff `1.1`, from 2026-11-29, adds the digest-bound fields
+`related_compared` and `related_changes` for related-anchor changes of retained
+candidates. Both inputs must use audit report `1.4` for this comparison. The
+`report-diff-legacy` reader keeps schema `1.0` replayable with its original
+fields and digest. Operator anchor-match documents continue to use schema `1.0`.
+
 ## Compatibility rules
 
 - A published schema identifier is never reinterpreted. An incompatible wire

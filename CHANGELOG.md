@@ -7,6 +7,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `rigor report-diff` emits schema 1.1 and reports related-anchor changes
+  for retained candidates when both inputs use audit report 1.4. Historical
+  report-diff 1.0 records still replay with their original digest.
+
 - `rigor sarif --profile github-code-scanning` emits a GitHub code-scanning
   profile of the SARIF export with only reviewed `valid` results, declared counts
   of the omitted states and the canonical document's digest. It refuses GitHub's

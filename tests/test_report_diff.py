@@ -22,7 +22,7 @@ from rigor_foundry.candidate_anchor import Candidate, RepositoryTreeAnchor
 from rigor_foundry.cli import main
 from rigor_foundry.models import AuditPolicy, AuditReport
 from rigor_foundry.report_diff import (
-    REPORT_DIFF_SCHEMA_VERSION,
+    LEGACY_REPORT_DIFF_SCHEMA_VERSION,
     CandidateAnchorChange,
     CandidateAnchorMatch,
     ReportDiff,
@@ -499,7 +499,7 @@ def test_cli_emits_stdout_exclusive_output_and_declared_matches(
     matches_path.write_text(
         json.dumps(
             {
-                "schema_version": REPORT_DIFF_SCHEMA_VERSION,
+                "schema_version": LEGACY_REPORT_DIFF_SCHEMA_VERSION,
                 "matches": [
                     CandidateAnchorMatch(old[0].candidate_id, new[0].candidate_id, "A").to_dict(),
                     CandidateAnchorMatch(old[1].candidate_id, new[1].candidate_id, "B").to_dict(),
@@ -569,9 +569,9 @@ def test_cli_rejects_unavailable_history_and_bad_match_documents(
 @pytest.mark.parametrize(
     ("document", "message"),
     [
-        ({"schema_version": REPORT_DIFF_SCHEMA_VERSION}, "fields"),
+        ({"schema_version": LEGACY_REPORT_DIFF_SCHEMA_VERSION}, "fields"),
         ({"schema_version": "9", "matches": []}, "schema version"),
-        ({"schema_version": REPORT_DIFF_SCHEMA_VERSION, "matches": {}}, "must be an array"),
+        ({"schema_version": LEGACY_REPORT_DIFF_SCHEMA_VERSION, "matches": {}}, "must be an array"),
     ],
 )
 def test_cli_rejects_anchor_match_document_schema_drift(

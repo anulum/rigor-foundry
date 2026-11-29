@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .audit_primitives import require_mapping
 from .report_diff import (
-    REPORT_DIFF_SCHEMA_VERSION,
+    LEGACY_REPORT_DIFF_SCHEMA_VERSION,
     CandidateAnchorMatch,
     ReportDiffCompatibility,
     compare_reports,
@@ -35,7 +35,7 @@ def _anchor_matches(path: Path | None) -> tuple[CandidateAnchorMatch, ...]:
     data = require_mapping(value, "anchor matches document")
     if frozenset(data) != {"schema_version", "matches"}:
         raise ValueError("anchor matches document fields do not match the schema")
-    if data.get("schema_version") != REPORT_DIFF_SCHEMA_VERSION:
+    if data.get("schema_version") != LEGACY_REPORT_DIFF_SCHEMA_VERSION:
         raise ValueError("unsupported anchor matches schema version")
     raw_matches = data.get("matches")
     if not isinstance(raw_matches, list):
