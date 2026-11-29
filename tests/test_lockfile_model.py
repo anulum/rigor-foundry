@@ -43,8 +43,8 @@ def _entry(**changes: Any) -> LockedEntry:
     return LockedEntry(**{**PINNED, **changes})
 
 
-def test_the_class_and_reason_vocabularies_are_the_amended_v1_lists() -> None:
-    """Six classes, nine findings and eight refusal reasons, as B7 v1 and its addenda name them."""
+def test_the_class_and_reason_vocabularies_are_the_current_v1_lists() -> None:
+    """Pin the v1 vocabularies, including the tracked archive digest finding."""
     assert ENTRY_CLASSES == (
         "artifact-pinned",
         "commit-pinned",
@@ -53,15 +53,36 @@ def test_the_class_and_reason_vocabularies_are_the_amended_v1_lists() -> None:
         "unclassified",
         "graph-only",
     )
-    assert len(ENTRY_FINDINGS) == 9
+    assert ENTRY_FINDINGS == (
+        "missing-digest",
+        "weak-digest",
+        "malformed-digest",
+        "digest-mismatch",
+        "floating-ref",
+        "origin-mismatch",
+        "origin-unknown",
+        "path-escape",
+        "manifest-drift",
+        "unknown-form",
+    )
     assert {
         "missing-digest",
         "weak-digest",
         "malformed-digest",
+        "digest-mismatch",
         "floating-ref",
         "path-escape",
     } == PIN_FAILURES
-    assert len(REFUSAL_REASONS) == 8
+    assert REFUSAL_REASONS == (
+        "unparseable",
+        "missing-version",
+        "unsupported-version",
+        "conflicting-entries",
+        "unreadable",
+        "ambiguous-yarn-lock",
+        "unsupported-file-kind",
+        "unsupported-lock-version",
+    )
 
 
 @pytest.mark.parametrize(
