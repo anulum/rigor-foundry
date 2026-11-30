@@ -15,6 +15,9 @@ The work below is acceptance-gated. Dates and versions are not delivery promises
   typed evidence and explicit incomplete or unavailable states.
 - JSON, Markdown and SARIF reports, review and promotion workflows, offline
   verification, and declared native-tool adapters.
+- SARIF 2.1.0 export with reviewed CWE mappings and a
+  [GitHub Code Scanning profile](docs/sarif.md#github-code-scanning-profile).
+  On `main`, the repository uploads its self-audit through that profile.
 - Exact historical Git commit scanning with detached, byte-verified inputs.
 - Typed profiles, source locking, declarative remediation and campaign
   contracts. A plan or report does not grant execution authority.
@@ -44,8 +47,8 @@ The work below is acceptance-gated. Dates and versions are not delivery promises
 - Record an independence level with each review and approval (distinct
   principal, distinct model family, distinct host), so that a policy can
   require a minimum and report a degraded state when it is not met.
-- Improve SARIF interoperability and import supported third-party results as
-  anchored candidates, preserving unknown fields and partial results.
+- Import supported third-party SARIF results as anchored candidates, preserving
+  unknown fields and partial results.
 - Package the existing cross-model protocol as bounded AI-code assurance
   examples with measured independence, correlation and reviewer effort.
 - Extend incremental scanning with complete invalidation and cached-versus-fresh
@@ -53,7 +56,7 @@ The work below is acceptance-gated. Dates and versions are not delivery promises
 - Expand portable rules only with safe and unsafe fixtures, held-out
   calibration, reviewer-cost evidence and explicit probation safeguards.
 - Complete read-only operator views and separately authorised editor,
-  Marketplace, GitLab and code-scanning distribution surfaces.
+  Marketplace, GitLab and other code-scanning distribution surfaces.
 
 ## Later extensions
 
