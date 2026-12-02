@@ -2330,8 +2330,9 @@ first baseline; see <a href="../getting-started/">First repository</a>.</p>
   identity, and complete tracked-content SHA-256.</li>
 </ul>
 <p>Report schema 1.3 requires one anchor on every candidate and records
-<code>git_object_format</code>. Scanner version 0.3.0 verifies all anchors against the
-inventory that produced the report. Campaign schema 1.5 carries the object
+<code>git_object_format</code>; schema 1.4 adds <code>related_anchors</code>. Scanner version 0.3.0
+verifies all anchors, related ones included, against the inventory that produced
+the report. Campaign schema 1.5 carries the object
 format into independent-run input comparison. Campaign schema 1.9 additionally
 binds ignored inventory, campaign purpose, witness requirements, explicit
 inference identity, and structured built-in adapter evidence. Earlier report or campaign

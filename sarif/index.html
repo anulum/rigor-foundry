@@ -2424,7 +2424,8 @@ for each state in <code>rigorFoundry/omittedResults</code> (<code>unreviewed</co
 SHA-256 of the canonical document for the same report and reviews.</p>
 <p>Before anything is written, the profile refuses GitHub's documented upload limits:
 20 runs per file, 25,000 rules per run, 20 tags per rule, 1,000 locations per
-result and 10 MB of gzip-compressed SARIF per file. It also refuses more than
+result, with a result's related locations counted beside its own, and 10 MB of
+gzip-compressed SARIF per file. It also refuses more than
 5,000 results, because GitHub shows only the top 5,000 and would otherwise drop
 results silently. The error names the exceeded count and the command exits 2.</p>
 <h2 id="identity-and-anchors">Identity and anchors<a class="headerlink" href="#identity-and-anchors" title="Permanent link">&para;</a></h2>
@@ -2438,6 +2439,17 @@ tracked-blob result includes the exact scanned Git blob OID and content
 SHA-256. A repository-tree result includes the exact HEAD tree OID and complete
 tracked-content SHA-256. Run properties also bind the report, policy, ignored
 inventory, tracked content, rule-pack, HEAD, tree, and Git object format.</p>
+<p>A candidate with related anchors in the report, such as the <code>go.mod</code> line that
+requires a module version a <code>go.sum</code> candidate stands for, exports them as
+<code>relatedLocations</code>. Each has an <code>id</code> from 1, the same physical-location form as
+the result's own location, and a message naming its role, such as
+<code>requirement at go.mod:7</code>. The <code>rigorFoundry/relatedAnchors</code> property keeps each
+role with the strict anchor. A result without related anchors carries neither
+field.</p>
+<p>Human-readable messages percent-encode non-printable characters and literal
+percent signs. The JSON document uses Unicode escapes for non-printable values.
+When decoded, the machine anchor properties still contain the original paths
+and verify against the scanned inventory.</p>
 <p>The schema URI is exported as <code>SARIF_SCHEMA_URI</code>; its current value identifies
 the OASIS SARIF 2.1.0 Errata 01 JSON schema. <code>report_sarif</code> and the schema/version
 constants are provisional package-level APIs. Their lifecycle is independent
@@ -2475,7 +2487,11 @@ and the SARIF export stay byte-identical.</p>
   after decoding exactly once, to one clean tracked blob, compared exactly and
   never through a symbolic link. The <code>startLine</code> to <code>endLine</code> span becomes the
   anchor. A result without a physical artifact location is an unanchored
-  observation, and a non-finding <code>kind</code> is an observation wherever it points.</li>
+  observation, and a non-finding <code>kind</code> is an observation wherever it points.
+  A <code>uriBaseId</code> may chain through at most 64 <code>originalUriBaseIds</code> entries, its
+  own included, before it reaches a declared root or an absolute <code>file:</code> base.
+  A longer chain skips its result as <code>uri-base-chain-too-long</code>, and a cycle
+  within the bound as <code>uri-base-cycle</code>. Each base is resolved once per run.</li>
 <li><strong>Preservation.</strong> Level, kind, baseline state, suppressions, fingerprints and
   properties are kept verbatim within fixed bounds, and by digest beyond them.
   Nothing is mapped onto RigorFoundry severity, confidence or category. A field

@@ -2726,6 +2726,8 @@ StandardPacks, model-alias collapse, key lifecycle, expiry, and explicit
 unavailable evidence using only local supplied bytes. The separate trust
 policy is caller-selected and cannot be replaced from inside the evidence
 bundle. <code>--at</code> is mandatory UTC so the result is deterministic.</p>
+<p>Signed audit reports in schemas 1.3 and 1.4 can be verified in one bundle.
+Replay uses each report's original digest and signature.</p>
 <p>Exit status is zero only when every entry verifies, one for a parseable
 invalid/stale/unavailable result, and two for malformed or unsafe input. See
 <a href="../offline-verification/">Offline evidence verification</a> for schemas,
@@ -2797,9 +2799,10 @@ contract: <code>--git-executable</code>, repeatable <code>--git-trust-root</code
 requires an explicit containing root. Reports expose the selected Git version,
 executable digest, and trust-policy digest; JSON reports additionally retain
 the resolved path, selected root, and provenance identity digest.</p>
-<p>JSON report schema 1.3 records <code>git_object_format</code>, the declared ignored-path
-evidence tuple and digest, and a strict discriminated
-anchor for every candidate. <code>tracked-blob</code> anchors include path, inclusive
+<p>JSON report schema 1.4 records <code>git_object_format</code>, the declared ignored-path
+evidence tuple and digest, a strict discriminated
+anchor for every candidate, and <code>related_anchors</code>: each candidate's second exact
+blob spans, with their roles. <code>tracked-blob</code> anchors include path, inclusive
 <code>line_start</code>/<code>line_end</code>, exact scanned <code>blob_oid</code>, and <code>content_sha256</code>.
 <code>repository-tree</code> anchors include the path locus, fixed <code>1:1</code> state span,
 <code>tree_oid</code>, and <code>tracked_content_sha256</code>. Markdown output renders the same
@@ -2876,8 +2879,10 @@ without its binding. <code>rigor verify-import --report REPORT.json
 tracked lockfile by how its content is pinned, and prints a summary with one
 line per finding of a recorded entry. <code>--json</code> prints the full
 <code>rigor.lockfile-integrity-report.v1</code> record instead. npm, Yarn 1, Yarn 2+,
-pnpm, Cargo, Go, Poetry and Pipenv lockfiles are classified, and a Poetry or
-Pipenv lockfile's manifest hash is compared with its tracked manifest.
+pnpm, Cargo, Go (<code>go.sum</code> and a workspace's <code>go.work.sum</code>), Poetry, Pipenv and
+PEP 751 <code>pylock.toml</code> lockfiles are classified, a Poetry or
+Pipenv lockfile's manifest hash is compared with its tracked manifest, and a
+Cargo lockfile's sourceless entries are matched to its tracked manifests.
 The command shares the scan's Git provenance options. Findings and refusals
 are observations, so it exits 0 whenever it produced a report, and 2 when the
 root is not a readable Git repository. The same findings appear as <code>SC</code>
@@ -2886,8 +2891,9 @@ candidates in <code>rigor scan</code>; see <a href="../lockfile-integrity-rules/
 <p><code>rigor report-diff --before BEFORE.json --after AFTER.json [--output DIFF.json]</code>
 loads and verifies both historical reports, partitions exact candidate
 identities into retained, appeared, resolved, and anchor-changed classes, and
-binds the result to both report digests. Missing history fails with status 2;
-it is never treated as an empty report.</p>
+binds the result to both report digests. Schema 1.1 also records related-anchor
+changes for retained candidates when both inputs use audit report 1.4. Missing
+history fails with status 2.</p>
 <p>Repository, branch, policy, rule-pack, or scanner changes require the matching
 <code>--declare-*-change</code> flag and one <code>--justification</code>. Superfluous declarations
 also fail. Ambiguous relocation can be represented only through a strict

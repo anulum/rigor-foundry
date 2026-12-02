@@ -1178,6 +1178,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="npm lockfiles">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#local-npm-tarballs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Local npm tarballs
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1222,6 +1239,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Cargo lockfiles">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cargo-manifest-paths" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cargo manifest paths
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1232,6 +1266,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Go lockfiles">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#go-workspaces" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Go workspaces
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1251,6 +1302,28 @@
     <span class="md-ellipsis">
       
         Pipenv lockfiles
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pylocktoml-lockfiles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pylock.toml lockfiles
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#local-python-archives" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Local Python archives
       
     </span>
   </a>
@@ -2333,6 +2406,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="npm lockfiles">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#local-npm-tarballs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Local npm tarballs
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2377,6 +2467,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Cargo lockfiles">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cargo-manifest-paths" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cargo manifest paths
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2387,6 +2494,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Go lockfiles">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#go-workspaces" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Go workspaces
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2406,6 +2530,28 @@
     <span class="md-ellipsis">
       
         Pipenv lockfiles
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pylocktoml-lockfiles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        pylock.toml lockfiles
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#local-python-archives" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Local Python archives
       
     </span>
   </a>
@@ -2522,8 +2668,15 @@ and <code>9.0</code>), <code>rigor-foundry/1.24.0</code> adds Cargo (<code>Cargo
 <code>rigor-foundry/1.25.0</code> adds Go (<code>go.sum</code>, read with the <code>go.mod</code> beside it),
 <code>rigor-foundry/1.26.0</code> adds Poetry (<code>poetry.lock</code>, <code>lock-version</code> <code>2.0</code> and
 <code>2.1</code>), <code>rigor-foundry/1.27.0</code> adds Pipenv (<code>Pipfile.lock</code>, <code>pipfile-spec</code>
-6), and <code>rigor-foundry/1.28.0</code> compares Poetry's and Pipenv's manifest hashes
-(<code>SC011</code>). Every lockfile kind the rules recognise is now classified. All the rules are in maturity probation.</p>
+6), <code>rigor-foundry/1.28.0</code> compares Poetry's and Pipenv's manifest hashes
+(<code>SC011</code>), <code>rigor-foundry/1.29.0</code> reads Go workspaces (<code>go.work.sum</code>, with
+<code>go.work</code> and its members' <code>go.sum</code> files), and <code>rigor-foundry/1.30.0</code> matches
+Cargo's sourceless entries to the tracked manifests' path crates, and
+<code>rigor-foundry/1.31.0</code> adds PEP 751 <code>pylock.toml</code> as the ninth kind.
+<code>rigor-foundry/1.32.0</code> adds <code>SC013</code> for declared SHA-256 digests of local Python
+archives. <code>rigor-foundry/1.33.0</code> extends SC013 to local npm tarballs with
+SRI. Every recognised lockfile kind is classified. All the rules are in
+maturity probation.</p>
 <h2 id="one-class-per-entry">One class per entry<a class="headerlink" href="#one-class-per-entry" title="Permanent link">&para;</a></h2>
 <p>Every locked entry gets exactly one class, plus zero or more findings.</p>
 <table>
@@ -2561,7 +2714,8 @@ and <code>9.0</code>), <code>rigor-foundry/1.24.0</code> adds Cargo (<code>Cargo
 </tbody>
 </table>
 <p>An <code>unpinned</code> entry always names its failure: <code>missing-digest</code>,
-<code>weak-digest</code>, <code>malformed-digest</code>, <code>floating-ref</code> or <code>path-escape</code>. The other
+<code>weak-digest</code>, <code>malformed-digest</code>, <code>floating-ref</code>, <code>path-escape</code> or
+<code>digest-mismatch</code>. The other
 entry findings are <code>origin-mismatch</code>, <code>origin-unknown</code> and <code>unknown-form</code>.
 <code>manifest-drift</code> belongs to a whole Poetry or Pipenv lockfile; see
 <a href="#manifest-drift">Manifest drift</a>.</p>
@@ -2585,7 +2739,14 @@ and every token is validated:</p>
   algorithm matches (<code>check_against_chunks</code>). Either way a weak hash is a way
   in. See the two sections below;</li>
 <li>an <code>integrity</code> field that is present but empty is malformed; only an absent
-  field is <code>missing-digest</code>.</li>
+  field is <code>missing-digest</code>;</li>
+<li><strong><code>pylock.toml</code> accepts the standard's own set.</strong> Its hashes are keyed by
+  <code>hashlib</code> name, and the standard asks for a secure algorithm from
+  <code>hashlib.algorithms_guaranteed</code>, so for this kind only <code>sha3_256</code>,
+  <code>sha3_384</code>, <code>sha3_512</code>, <code>blake2b</code> (64 bytes) and <code>blake2s</code> (32 bytes) are
+  accepted beside the SHA-2 three, each as lowercase hex of its fixed length.
+  Every other kind keeps the table its consumer verifies with. See
+  <a href="#pylocktoml-lockfiles">pylock.toml lockfiles</a>.</li>
 </ul>
 <h2 id="npm-lockfiles">npm lockfiles<a class="headerlink" href="#npm-lockfiles" title="Permanent link">&para;</a></h2>
 <ul>
@@ -2608,13 +2769,33 @@ and every token is validated:</p>
   are paths are <code>local</code> when they resolve inside the repository. An absolute
   path, a Windows drive, a backslash or a <code>..</code> that leaves the repository root
   gives <code>path-escape</code>. The rules read paths as written and do not follow
-  symbolic links.</li>
+  symbolic links. A local archive's digest is checked as described below.</li>
 <li><strong>Bundled entries.</strong> An <code>inBundle</code> (version 1: <code>bundled</code>) entry arrives inside
   the artifact of its nearest non-bundled ancestor. It takes that ancestor's
   class and findings, with <code>digest_scope</code> <code>parent-artifact</code> and the ancestor's
   key in <code>inherited_from</code>. It is listed in the report, but its findings are not
   raised again as candidates.</li>
 </ul>
+<h3 id="local-npm-tarballs">Local npm tarballs<a class="headerlink" href="#local-npm-tarballs" title="Permanent link">&para;</a></h3>
+<p>A <code>file:</code> entry with a <code>.tgz</code>, <code>.tar.gz</code> or <code>.tar</code> suffix names a local
+tarball. The suffix is case-insensitive. The scanner uses the literal path
+relative to the lockfile directory in versions 1, 2 and 3 of
+<code>package-lock.json</code> and <code>npm-shrinkwrap.json</code>, including names with spaces.
+It retains the containment and dual-table consistency checks above.</p>
+<p>The strongest valid declared SRI algorithm wins, in order SHA-512, SHA-384,
+SHA-256. Any digest for the selected algorithm may match. If none matches
+comparable bytes, the entry is <code>unpinned</code> with <code>digest-mismatch</code> (SC013).
+Any malformed SRI member gives <code>malformed-digest</code>, including beside a valid
+member. Missing integrity or weak-only tokens leave a local entry with
+<code>digest_unverified</code> set to <code>missing-digest</code> or <code>weak-digest</code>.</p>
+<p>SHA-256 comes from the scan's inventory. SHA-384 and SHA-512 use a retained
+regular-file read bounded by that inventory entry's size. The read confirms
+byte count, SHA-256 and Git blob identity against the inventory before the
+scanner accepts the calculated digest. The scanner reuses that outcome
+across entries referencing the same tracked path and algorithm. It records
+<code>digest_unverified</code> for read refusal or the same unavailable archive states
+used for <a href="#local-python-archives">local Python archives</a>.
+The scanner neither extracts nor installs tarballs.</p>
 <h2 id="yarn-1-lockfiles">Yarn 1 lockfiles<a class="headerlink" href="#yarn-1-lockfiles" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Syntax.</strong> The reader accepts exactly what Yarn 1 writes: header comments that
@@ -2766,17 +2947,72 @@ and every token is validated:</p>
   query asks for. The query is recorded as <code>git_reference</code> (<code>default-branch</code>
   when there is none), and a 64-hex commit is a sha256 one. A missing, short or
   non-hex fragment is <code>floating-ref</code>.</li>
-<li><strong>Path packages and workspace members</strong> have no source and are <code>local</code>, noted
-  <code>path_unverified: manifest</code>. The lockfile cannot show whether such an entry is
-  a real path dependency or a registry entry with its <code>source</code> and <code>checksum</code>
-  stripped; <code>cargo --locked</code> refuses that mismatch against <code>Cargo.toml</code>, and a
-  manifest rule is the place to check it.</li>
+<li><strong>Path packages and workspace members</strong> have no source and no checksum
+  (<code>encodable_source_id</code> at Cargo 0.101.0), so the lockfile alone cannot tell a
+  member, a path dependency, a <code>[patch]</code> or <code>[replace]</code> path, or a registry
+  entry with its <code>source</code> and <code>checksum</code> stripped. From <code>rigor-foundry/1.30.0</code>
+  each is matched to the crates the tracked manifests reach by path; see
+  <a href="#cargo-manifest-paths">Cargo manifest paths</a>.</li>
 <li><strong><code>[replace]</code>.</strong> A package that names a <code>replace</code> is <code>graph-only</code>, noted
   <code>replaced_by</code>, and its replacement is classified as its own entry in the same
   file, so a Cargo <code>graph-only</code> entry always carries <code>replaced_by</code>. A <code>replace</code>
   that names no package in the file, or names one that itself carries a
   <code>replace</code> (a package replacing itself, a cycle or a chain, which Cargo never
   writes and which would hide an unpinned package), is <code>unparseable</code>.</li>
+</ul>
+<h3 id="cargo-manifest-paths">Cargo manifest paths<a class="headerlink" href="#cargo-manifest-paths" title="Permanent link">&para;</a></h3>
+<p>From <code>rigor-foundry/1.30.0</code>, the tracked <code>Cargo.toml</code> beside a <code>Cargo.lock</code> is
+read as its workspace root, together with everything it reaches by path, as
+Cargo 0.101.0 reads them (<code>find_path_deps</code>, <code>is_excluded</code>, <code>find_root</code>):</p>
+<ul>
+<li><strong>Members</strong> are <code>workspace.members</code>, as globs over the tracked directories,
+  and the root package when the root has <code>[package]</code>; a root with only
+  <code>[package]</code> is a one-member workspace. A path dependency under the root
+  joins the workspace too, unless <code>workspace.exclude</code> names it by whole path
+  components and <code>members</code> does not. One outside the root does not join.</li>
+<li><strong>Path crates</strong> are reached from every member's and path crate's dependency
+  tables (<code>dependencies</code>, <code>dev-dependencies</code> and <code>build-dependencies</code>, their
+  <code>[target.*]</code> forms, and inherited <code>{ workspace = true }</code> entries from
+  <code>workspace.dependencies</code>), followed transitively, and from the root's
+  <code>[patch.*]</code> and <code>[replace]</code> paths. A tracked <code>.cargo/config.toml</code> (or
+  <code>.cargo/config</code>) in the root's directory or above it in the repository adds
+  its <code>[patch.*]</code> paths, relative to the directory holding <code>.cargo</code>. A crate is
+  named by its <code>[package] name</code> and <code>version</code>; <code>version.workspace = true</code> takes
+  <code>[workspace.package] version</code>, and a missing version is <code>0.0.0</code>. A rename is
+  matched by its <code>package</code>.</li>
+<li><strong>Matching a sourceless entry</strong> by name and version:</li>
+<li>one crate in the repository: <code>local</code>, noted <code>path</code> with its
+    repository-relative directory, and <code>member: true</code> for a workspace member,
+    implicit ones included;</li>
+<li>a candidate outside the repository: <code>path-escape</code>, noted <code>path</code>. Its
+    manifest cannot be read, so it is known by the dependency's package name and
+    matches any version of it; its own path dependencies are not followed;</li>
+<li>two crates in the repository with one name and version (a member and a
+    vendored copy): the lockfile cannot say which it locked, so the entry stays
+    <code>local</code>, noted <code>path_unverified: manifest</code> and
+    <code>path_ambiguous: &lt;dir&gt;,&lt;dir&gt;</code>, with no finding;</li>
+<li>none, with every manifest read: Cargo <code>--locked</code> refuses such an entry
+    (exit 101) and Cargo otherwise resolves it again, so it is <code>unpinned</code>,
+    <code>missing-digest</code>, noted <code>path_unmatched: manifest</code>.</li>
+<li><strong>What cannot be read decides nothing.</strong> When the root <code>Cargo.toml</code> is
+  missing, untracked, not text or unparseable, when a manifest on a path is, or
+  a glob member has none, when a member is named only by a path outside the
+  repository, or when a tracked Cargo configuration cannot be read, every entry
+  without a match keeps <code>path_unverified: manifest</code>, with no finding. Matched
+  entries keep their match.</li>
+<li><strong>Member lockfiles.</strong> Cargo reads only the lockfile at the workspace root
+  (<code>lock_root</code>). A tracked <code>Cargo.lock</code> beside a member's <code>Cargo.toml</code> is still
+  classified, against its own manifest as root, and records
+  <code>ignored_lockfile_of: &lt;root&gt;/Cargo.lock</code>, the tracked root lockfile Cargo
+  uses instead. The root is found as <code>find_root</code> finds it: the package's own
+  <code>[workspace]</code>, else <code>package.workspace</code>, else the first directory above with a
+  <code>Cargo.toml</code> holding <code>[workspace]</code>, which must include the package. An
+  unreadable manifest on the way decides nothing.</li>
+<li><strong>Limits.</strong> A user-level Cargo configuration outside the repository, a lockfile
+  moved by <code>resolver.lockfile-path</code>, and every environment setting are not
+  tracked content and are not read; a clean checkout cannot reproduce them
+  either. A Git dependency's own path dependencies come inside its checkout,
+  which its commit pins.</li>
 </ul>
 <h2 id="go-lockfiles">Go lockfiles<a class="headerlink" href="#go-lockfiles" title="Permanent link">&para;</a></h2>
 <ul>
@@ -2846,8 +3082,59 @@ and every token is validated:</p>
 - <strong>Known limits.</strong> Build-list completeness, which pruned module graphs leave to
   <code>go.mod</code>, is the companion rule's. With <code>vendor/</code> and <code>-mod=vendor</code>, Go builds
   from the vendored tree without checking <code>go.sum</code>, so a pinned <code>go.sum</code> proves
-  nothing about vendored code. <code>go.work.sum</code>, written for Go workspaces, is not
-  read yet.</p>
+  nothing about vendored code.</p>
+<h3 id="go-workspaces">Go workspaces<a class="headerlink" href="#go-workspaces" title="Permanent link">&para;</a></h3>
+<p>From <code>rigor-foundry/1.29.0</code>, a tracked <code>go.work.sum</code> is read as a workspace's
+sums, with the tracked <code>go.work</code> beside it and the <code>go.sum</code> of every member
+that <code>go.work</code> uses. Go 1.22.2 and 1.27.4 wrote the same <code>go.work.sum</code> and
+member <code>go.sum</code> files for the fixtures, so <code>format_version</code> is <code>go.work.sum</code>.</p>
+<ul>
+<li><strong>The pair.</strong> Go writes <code>go.work.sum</code> only beside a <code>go.work</code>, so one without
+  it is <code>unparseable</code>; a <code>go.work</code> that is present but untracked, or not text,
+  is <code>unreadable</code>. Lines are read as in <code>go.sum</code>.</li>
+<li><strong>Reading <code>go.work</code></strong> follows Go's <code>modfile.ParseWork</code> and <code>LoadWorkFile</code>
+  (go1.27.4). <code>use</code> and <code>replace</code> are read, as lines or blocks; <code>go</code>,
+  <code>toolchain</code> and <code>godebug</code> are accepted and not read, and <code>godebug</code> may be a
+  block. A <code>go.work</code> is <code>unparseable</code> when it holds another directive (go.mod's
+  <code>module</code>, <code>require</code> and <code>exclude</code> included), another block, a <code>use</code> without
+  exactly one directory, a <code>replace</code> Go refuses, or one member twice, compared
+  as Go compares them after joining each with the directory of <code>go.work</code>. Two
+  different replacements of one module version are <code>conflicting-entries</code>, as Go
+  refuses them; an identical repeat is accepted.</li>
+<li><strong>The union of the workspace's sums.</strong> Go checks a hash against <code>go.work.sum</code>
+  and every member's <code>go.sum</code> (<code>haveModSumLocked</code>), so one module version's
+  lines can be split between them: Go wrote one version's <code>h1:</code> line to
+  <code>go.work.sum</code> and its <code>/go.mod</code> line to a member's <code>go.sum</code>. Each module
+  version in <code>go.work.sum</code> is one entry, classified as in <code>go.sum</code> from the
+  union of its lines across all these files, and a line taken from a member is
+  noted <code>also_in: &lt;path&gt;:&lt;line&gt;</code>.</li>
+<li>A member with no <code>go.sum</code> reads as empty, as in Go.</li>
+<li>A member <code>go.sum</code> that is present but untracked, or not text, and a member
+    outside the repository, are <code>unreadable</code>: the union is the workspace's
+    tracked files, so the whole <code>go.work.sum</code> is refused.</li>
+<li>Any two of these files with different hashes for one line of one module
+    version are <code>conflicting-entries</code>, a member against a member included,
+    because Go reads every one of them. The refusal names both files in
+    <code>refusal_detail</code> as <code>conflict_between=&lt;path&gt;,&lt;path&gt;</code>.</li>
+<li>A malformed line in any of them is <code>unparseable</code>.</li>
+<li><strong>What the workspace requires.</strong> The targets of <code>go.work</code>'s module
+  replacements are required, whether the replacement names a version on its
+  left (<code>replace m v1.0.0 =&gt; t v1.2.3</code>) or applies to every version
+  (<code>replace m =&gt; t v1.2.3</code>). A target without both lines in the union is
+  <code>missing-digest</code>, noted <code>required_at: go.work:&lt;line&gt;</code>, the first replacement
+  that names it; one that <code>go.work.sum</code> does not list stands at line 1. A
+  target whose two lines are both in a member's <code>go.sum</code> is pinned there, and
+  has no entry here. A local replacement is <code>local</code>, keyed by the module, or by
+  the module and version it replaces, and one outside the repository is
+  <code>path-escape</code>; the directory is read from the directory of <code>go.work</code>.</li>
+<li><strong>Limits.</strong> The rule runs no minimal version selection, so a version that
+  only the workspace selects is not computed and is not required here; Go
+  refuses a build that misses its sum. The workspace is the tracked <code>go.work</code>
+  beside <code>go.work.sum</code>: <code>GOWORK</code>, <code>GOFLAGS</code> and <code>GONOSUMDB</code> are environment,
+  not tracked content, and are not read. <code>go get</code> in workspace mode writes to
+  the member's <code>go.sum</code>, not to <code>go.work.sum</code>, as the fixtures record. Each
+  member's <code>go.sum</code> is also classified as its own lockfile, with its <code>go.mod</code>.</li>
+</ul>
 <h2 id="poetry-lockfiles">Poetry lockfiles<a class="headerlink" href="#poetry-lockfiles" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Versions.</strong> Poetry 1.3 to 1.8 write <code>lock-version = "2.0"</code> and Poetry 2
@@ -2948,7 +3235,9 @@ and every token is validated:</p>
     such an entry, which is <code>missing-digest</code>;</li>
 <li>a <code>file</code> with a local path, and a <code>path</code>: <code>local</code>, read from the lockfile's
     directory, and <code>path-escape</code> outside the repository; a local file's hashes
-    are recorded as the note <code>file_hash</code>, and <code>editable: true</code> as <code>editable</code>;</li>
+    are recorded as the note <code>file_hash</code>, and <code>editable: true</code> as <code>editable</code>.
+    A local <code>file</code> can also yield <code>digest-mismatch</code> under the
+    <a href="#local-python-archives">local archive rules</a>;</li>
 <li><code>git</code>: <code>commit-pinned</code> by a 40- or 64-hex <code>ref</code>, with
     <code>commit_hash_algorithm</code> and any <code>subdirectory</code>; any other <code>ref</code> is
     <code>floating-ref</code>, with the URL's host as origin;</li>
@@ -2968,6 +3257,80 @@ and every token is validated:</p>
   It is recorded as the file's <code>manifest_hash</code>, a drift signal, and is compared
   with the <code>Pipfile</code>; see <a href="#manifest-drift">Manifest drift</a>.</li>
 </ul>
+<h2 id="pylocktoml-lockfiles">pylock.toml lockfiles<a class="headerlink" href="#pylocktoml-lockfiles" title="Permanent link">&para;</a></h2>
+<p>From <code>rigor-foundry/1.31.0</code>, a PEP 751 lock file (<code>pylock-toml.rst</code>,
+packaging.python.org) is read as the kind <code>pylock</code>. pip 25.1 and 26.3,
+uv 0.13.10, PDM 2.29.7 and Pipenv 2026.12.1 wrote the fixtures.</p>
+<ul>
+<li><strong>Names and version.</strong> <code>pylock.toml</code> and <code>pylock.&lt;name&gt;.toml</code>, with one name
+  and no dot in it, compared case-sensitively. <code>lock-version</code> must be the
+  string <code>"1.0"</code>; another minor, another major or a non-string is
+  <code>unsupported-version</code>, and a missing one is <code>missing-version</code>. A missing
+  <code>created-by</code> is <code>unparseable</code>; <code>format_version</code> is <code>1.0</code>.</li>
+<li><strong>Entries.</strong> Each <code>[[packages]]</code> table is an entry at its header line (an
+  inline <code>packages</code> array stands at its own line), keyed <code>name</code> or
+  <code>name@version</code>, with <code>#2</code>, <code>#3</code> … for a package listed again. Markers,
+  groups and <code>requires-python</code> are not read, so repeats are not a conflict.
+  A header counts in any TOML spelling of <code>packages</code>, quoted, literal or
+  escaped, and header lines must match the packages one for one, so a header
+  inside a multi-line string refuses the file <code>unparseable</code>. Without headers,
+  exactly one <code>packages =</code> line must stand before the first table.</li>
+<li><strong>One source per package.</strong> <code>vcs</code>, <code>directory</code>, <code>archive</code>, and <code>sdist</code> with
+  <code>wheels</code> exclude each other: two are <code>conflicting-entries</code>, as an installer
+  must refuse them, and none is <code>unknown-form</code>.</li>
+<li><strong><code>sdist</code> and <code>wheels</code></strong> pin only when every listed file has an accepted
+  hash: the installer picks one wheel for the platform, so one file without one
+  weakens some install. A weak hash anywhere in a table is <code>weak-digest</code>, and
+  an algorithm outside the set (<code>sha224</code>, <code>sha3_224</code>, the <code>shake</code> names) is
+  <code>malformed-digest</code>, noted <code>unrecognised_algorithm</code>. A hash name that is not
+  printable ASCII without whitespace, the empty name included, cannot be
+  noted and refuses the file <code>unparseable</code>.</li>
+<li><strong><code>archive</code></strong> pins by its hashes. Its <code>path</code>, read from the lock file's
+  directory, decides when given, as the standard says, and a <code>file:</code> URL beside
+  it is noted <code>file_url</code>. <strong>A <code>file:</code> URL alone</strong>, which pip writes for a local
+  file, names one machine's absolute path, with or without a host, so it is
+  <code>path-escape</code>; its hashes are still read. Wheels and sdists by <code>path</code> or by a
+  <code>file:</code> URL are read the same way.</li>
+<li><strong><code>directory</code></strong> is <code>local</code>, or <code>path-escape</code> outside the repository;
+  <code>editable</code> is noted when given.</li>
+<li><strong><code>vcs</code></strong> is <code>commit-pinned</code> by a 40- or 64-hex <code>commit-id</code>, and a missing or
+  short one is <code>floating-ref</code>; <code>requested-revision</code> is noted. A fragment of the
+  URL's own, such as <code>#egg=</code>, is set aside, so it never hides the commit. A
+  <code>vcs.path</code> checkout is <code>local</code> under the path rules.</li>
+<li><strong>URLs <code>urllib</code> cannot split,</strong> such as an unclosed IPv6 host, refuse the file
+  <code>unparseable</code> wherever they stand: <code>index</code>, <code>archive.url</code>, a file's <code>url</code> or
+  <code>vcs.url</code>. The scan goes on with every other file.</li>
+<li><strong>Origins.</strong> A <code>pylock.toml</code> declares no sources. The origin is the <code>index</code>
+  host when given, otherwise the file URL's host (<code>files.pythonhosted.org</code> for
+  PyPI's files), and a local file's is <code>local</code>. A file host other than the
+  index host is noted <code>file_host</code>, with no finding: PyPI's Simple API serves its
+  files from another host. There is no <code>origin-mismatch</code> or <code>origin-unknown</code>.</li>
+<li><strong>Not read:</strong> <code>[tool.*]</code> (PDM's own project hash and Pipenv's
+  <code>generation_date</code> included), <code>size</code>, <code>upload-time</code> and
+  <code>attestation-identities</code>.</li>
+<li><strong>Local distributions.</strong> An <code>archive.path</code>, <code>wheels[].path</code> or <code>sdist.path</code>
+  can yield <code>digest-mismatch</code> under the rules below. Absolute <code>file:</code> URLs
+  retain their <code>path-escape</code> finding.</li>
+</ul>
+<h2 id="local-python-archives">Local Python archives<a class="headerlink" href="#local-python-archives" title="Permanent link">&para;</a></h2>
+<p>For a PEP 751 local distribution or a Pipenv local <code>file</code> with a well-formed
+declared digest, the scanner resolves the path relative to the lockfile.
+It compares each archive's declared SHA-256 values with the SHA-256 of that
+tracked file's scanned working-tree bytes. Any matching value is sufficient
+for that file. If every available SHA-256 value differs, the entry is
+<code>unpinned</code> with <code>digest-mismatch</code> (SC013).</p>
+<p>The report records <code>digest_unverified</code> for an untracked file, symlink, LFS
+pointer or effective <code>filter=lfs</code> attribute, unavailable inventory bytes
+(<code>missing</code>, <code>gitlink</code> or <code>oversize</code>), or a dirty tracked file. When all its
+well-formed digests use other algorithms, the note lists those algorithms
+in sorted order. These cases preserve the entry's existing classification.</p>
+<p>The comparison uses the installer's source in this checkout. Git text
+conversion or another checkout filter can make those bytes differ from the
+Git blob or another checkout. The scanner reuses inventory bytes and does not
+extract an archive. <a href="#local-npm-tarballs">Local npm tarballs</a> use the strongest SRI algorithm.</p>
+<p>Pipenv 2026.12.1's <code>pylock --generate</code> can write the hash of the other
+distribution of a release for a local file. The real writer fixture retains
+that hash and exercises SC013 against the tracked distribution.</p>
 <h2 id="manifest-drift">Manifest drift<a class="headerlink" href="#manifest-drift" title="Permanent link">&para;</a></h2>
 <p><code>rigor-foundry/1.28.0</code> compares the manifest hash that a Poetry or Pipenv
 lockfile records with the tracked manifest beside it. It raises
@@ -3100,23 +3463,23 @@ and global npm configuration are not repository content.</p>
 <tbody>
 <tr>
 <td><code>unparseable</code></td>
-<td>not one strict JSON object, a non-finite number, an entry or level that is not an object, or nesting past the parser's recursion limit; a <code>go.sum</code> with no <code>go.mod</code> beside it, a <code>go.sum</code> line without three fields, or a <code>go.mod</code> outside the grammar subset</td>
+<td>not one strict JSON object, a non-finite number, an entry or level that is not an object, or nesting past the parser's recursion limit; a <code>go.sum</code> with no <code>go.mod</code> beside it, a <code>go.sum</code> line without three fields, or a <code>go.mod</code> outside the grammar subset; a <code>go.work.sum</code> with no <code>go.work</code> beside it, or a <code>go.work</code> that Go refuses; a <code>pylock.toml</code> without <code>created-by</code>, with a package or source that is not the standard's shape, a hash name that is not printable ASCII without whitespace, a header that cannot be placed, or a URL that <code>urllib</code> cannot split; and in the other kinds, a URL <code>urllib</code> cannot split where the reader splits it: a VCS source, a Cargo Git source, a Pipenv <code>file</code>, a pnpm tarball or a Yarn Berry <code>#commit=</code> location</td>
 </tr>
 <tr>
 <td><code>missing-version</code></td>
-<td>no <code>lockfileVersion</code>, or no Poetry <code>lock-version</code></td>
+<td>no <code>lockfileVersion</code>, or no Poetry or <code>pylock.toml</code> <code>lock-version</code></td>
 </tr>
 <tr>
 <td><code>unsupported-version</code></td>
-<td>a version the kind's rules do not read, such as an npm <code>lockfileVersion</code> other than 1, 2 or 3, or a pnpm branch lockfile</td>
+<td>a version the kind's rules do not read, such as an npm <code>lockfileVersion</code> other than 1, 2 or 3, a pnpm branch lockfile, or a <code>pylock.toml</code> <code>lock-version</code> other than the string <code>"1.0"</code></td>
 </tr>
 <tr>
 <td><code>conflicting-entries</code></td>
-<td>a key repeated in one object, a version 2 legacy tree that disagrees with <code>packages</code>, a Yarn 1 field or specifier repeated, two different <code>go.sum</code> hashes of one line kind for one module version, two different <code>replace</code> targets for one module version, <code>[metadata.files]</code> in a Poetry 2.x lockfile, or a repeated source name in a <code>Pipfile.lock</code></td>
+<td>a key repeated in one object, a version 2 legacy tree that disagrees with <code>packages</code>, a Yarn 1 field or specifier repeated, two different <code>go.sum</code> hashes of one line kind for one module version, in one file or across a Go workspace's <code>go.work.sum</code> and member <code>go.sum</code> files, two different <code>replace</code> targets for one module version, <code>[metadata.files]</code> in a Poetry 2.x lockfile, a repeated source name in a <code>Pipfile.lock</code>, or two sources in one <code>pylock.toml</code> package</td>
 </tr>
 <tr>
 <td><code>unreadable</code></td>
-<td>over the 8 MiB inventory limit, binary, or not UTF-8; for <code>go.sum</code>, a <code>go.mod</code> beside it that is untracked or not text</td>
+<td>over the 8 MiB inventory limit, binary, or not UTF-8; for <code>go.sum</code>, a <code>go.mod</code> beside it that is untracked or not text; for <code>go.work.sum</code>, a <code>go.work</code> or member <code>go.sum</code> that is untracked or not text, or a member outside the repository</td>
 </tr>
 <tr>
 <td><code>ambiguous-yarn-lock</code></td>
@@ -3132,6 +3495,15 @@ and global npm configuration are not repository content.</p>
 </tr>
 </tbody>
 </table>
+<p>A refusal may carry <code>refusal_detail</code>, one bounded <code>key=value</code> naming what the
+reason concerns; it is <code>null</code> otherwise. Since <code>rigor-foundry/1.29.0</code> the only
+detail is <code>conflict_between=&lt;path&gt;,&lt;path&gt;</code>, the two files of a Go workspace
+that disagree. The paths are repository-relative, with <code>%</code>, <code>;</code>, <code>,</code>, <code>=</code>,
+whitespace and every non-printable character (control characters such as an
+ANSI escape, and format characters such as a bidirectional override)
+percent-encoded as UTF-8, so a path reads as the file it names. A detail longer
+than its bound is dropped while the refusal stands. A detail never holds file contents or a
+digest value.</p>
 <h2 id="rules">Rules<a class="headerlink" href="#rules" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3144,7 +3516,7 @@ and global npm configuration are not repository content.</p>
 <tbody>
 <tr>
 <td><code>SC003-lockfile-refused</code></td>
-<td>one candidate per refused file, with its kind and reason in the evidence</td>
+<td>one candidate per refused file, with its kind and reason in the evidence, and its detail when it has one (<code>; detail=…</code>)</td>
 <td style="text-align: center;">high</td>
 </tr>
 <tr>
@@ -3192,6 +3564,11 @@ and global npm configuration are not repository content.</p>
 <td><code>unknown-form</code></td>
 <td style="text-align: center;">medium</td>
 </tr>
+<tr>
+<td><code>SC013-lockfile-digest-mismatch</code></td>
+<td><code>digest-mismatch</code> for a tracked local Python archive or npm tarball</td>
+<td style="text-align: center;">high</td>
+</tr>
 </tbody>
 </table>
 <p>A finding candidate is anchored at its
@@ -3208,7 +3585,11 @@ none, and <code>none</code> for Pipenv.</p>
 <h2 id="the-report">The report<a class="headerlink" href="#the-report" title="Permanent link">&para;</a></h2>
 <p><code>rigor lockfile-integrity --root PATH [--json]</code> prints the classification of
 every tracked lockfile; see the <a href="../cli/#lockfile-integrity-provisional">command reference</a>.
-The <code>--json</code> form is the provisional <code>rigor.lockfile-integrity-report.v1</code>
+The text view percent-encodes non-printable characters in paths and entry keys
+using their UTF-8 bytes. A literal <code>%</code> displays as <code>%25</code>. The JSON view retains
+the exact decoded paths and keys, so records still verify against the scanned
+inventory.</p>
+<p>The <code>--json</code> form is the provisional <code>rigor.lockfile-integrity-report.v1</code>
 record:</p>
 <ul>
 <li><code>head</code>, <code>head_tree</code> and <code>tracked_content_digest</code> bind the repository state
@@ -3221,18 +3602,21 @@ record:</p>
   evaluated by a separate configuration rule;</li>
 <li><code>files</code> lists one record per tracked lockfile in path order, with <code>path</code>,
   <code>file_sha256</code>, <code>kind</code>, <code>format_version</code>, <code>status</code>, <code>refusal_reason</code>,
-  <code>checksum_behavior</code>, <code>unused_patches</code>, <code>dropped_lines</code>, <code>manifest_hash</code> and
-  <code>manifest_check</code>. <code>manifest_check</code> is <code>null</code> except for Poetry and Pipenv
+  <code>checksum_behavior</code>, <code>unused_patches</code>, <code>dropped_lines</code>, <code>manifest_hash</code>,
+  <code>manifest_check</code>, the provisional <code>refusal_detail</code> and the provisional
+  <code>ignored_lockfile_of</code>. <code>manifest_check</code> is <code>null</code> except for Poetry and Pipenv
   lockfiles that were classified, where it holds <code>manifest_path</code>,
   <code>manifest_sha256</code>, <code>state</code>, <code>reason</code>, <code>recorded</code>, <code>hash_line</code>, <code>writer</code> and
   <code>accepted</code>;</li>
 <li>each file lists its entries in line, then key, order, with <code>key</code>, <code>line</code>,
   <code>class</code>, <code>form</code>, <code>findings</code>, <code>digest_algorithms</code>, <code>digest_scope</code>,
   <code>commit_hash_algorithm</code>, <code>origin</code>, <code>inherited_from</code>, <code>archive_commit</code> and
-  <code>notes</code> (named evidence: <code>alias</code>, <code>alternate_registry</code>, <code>develop</code>,
-  <code>digest_problem</code> with the cache keys, <code>excluded_at</code>, <code>file_hash</code>, <code>git_path</code>,
-  <code>git_reference</code>, <code>go_mod_digest</code>, <code>patch_hash</code>, <code>patch_source</code>,
-  <code>path_unverified</code>, <code>replaced_by</code>, <code>required_at</code>, <code>subdirectory</code>,
+  <code>notes</code> (named evidence: <code>alias</code>, <code>also_in</code>, <code>alternate_registry</code>, <code>develop</code>,
+  <code>digest_problem</code> with the cache keys, <code>editable</code>, <code>excluded_at</code>, <code>file_hash</code>, <code>file_host</code>,
+  <code>file_url</code>, <code>git_path</code>,
+  <code>git_reference</code>, <code>go_mod_digest</code>, <code>member</code>, <code>patch_hash</code>, <code>patch_source</code>, <code>path</code>,
+  <code>path_ambiguous</code>, <code>path_unmatched</code>, <code>path_unverified</code>, <code>replaced_by</code>, <code>requested_revision</code>,
+  <code>required_at</code>, <code>subdirectory</code>,
   <code>tarball_url_dependency</code> or <code>unrecognised_algorithm</code>); <code>digest_scope</code> is <code>artifact</code>, <code>cache-archive</code>,
   <code>uncompressed-tar</code>, <code>parent-artifact</code> or <code>module-tree</code>;</li>
 <li><code>report_digest</code> is the SHA-256 of the canonical JSON of the report without
@@ -3253,12 +3637,21 @@ Node.js 26.13.0. Each pnpm release ran with a fresh store, so a repeated run
 writes the same bytes. The Cargo fixtures were generated by Cargo 1.40.0,
 1.47.0, 1.75.0, 1.83.0 and 1.100.0, against crates.io sources vendored once and
 read through source replacement, a loopback Git daemon and a loopback sparse
-registry serving crates.io's own crate and index line. The Go fixtures were
+registry serving crates.io's own crate and index line. The Cargo path workspace
+was locked by Cargo 1.83.0 and 1.100.0, which wrote the same lockfiles, with
+Cargo's own member list, its <code>--locked</code> verdicts (exit 101 for the copy with
+a registry entry's <code>source</code> and <code>checksum</code> removed) and <code>locate-project</code>
+recorded beside it; two complete runs wrote the same bytes. The Go fixtures were
 generated by Go 1.16.15, 1.17.13, 1.22.2 and 1.27.4, each with fresh module and
 build caches, against <code>proxy.golang.org</code> and <code>sum.golang.org</code>; every release
 wrote the same <code>go.sum</code>, and two complete runs wrote the same bytes. Go 1.27.4
 also wrote <code>tool</code>, <code>godebug</code> and <code>ignore</code> blocks into one <code>go.mod</code> through
-<code>go mod edit</code>. The Poetry fixtures were generated by Poetry 1.2.2, 1.3.2, 1.8.5,
+<code>go mod edit</code>. The Go workspace fixtures were generated by Go 1.22.2 and 1.27.4
+in the same way, for two members that require different versions of one module
+and a <code>go.work</code> that replaces a module with a version no member lists; both
+releases wrote the same <code>go.work.sum</code> and member <code>go.sum</code> files, a third case
+adds a requirement by <code>go get</code> in workspace mode, and two complete runs wrote
+the same bytes. The Poetry fixtures were generated by Poetry 1.2.2, 1.3.2, 1.8.5,
 2.0.1 and 2.5.2, each wheel checked against the sha256 PyPI publishes and its
 dependencies resolved as of its release, with fresh caches, for one project
 holding a PyPI package, a declared loopback index serving PyPI's own wheel, a
@@ -3268,8 +3661,15 @@ Pipenv 2020.11.15, 2022.12.19, 2023.12.1, 2024.4.1, 2025.0.4 and 2026.12.1, for
 one Pipfile adding an editable path, a development package and, from 2022, a
 custom category; 2023.12.1 and 2024.4.1 wrote the same lockfile. Pipenv records
 PyPI's sdist hash beside a local wheel's own, and 2020.11.15 records it for the
-loopback-index package too; both are accepted hashes. Every failing case is a
-recorded edit of one of them.</p>
+loopback-index package too; both are accepted hashes. The <code>pylock.toml</code>
+fixtures were written by pip 25.1 and 26.3, uv 0.13.10, PDM 2.29.7 and Pipenv
+2026.12.1 for one set of requirements, and again for a Git source served by a
+loopback daemon and two local files, each checked against PyPI's sha256; uv
+refuses the <code>git://</code> source, as its recorded verdicts show. In pip's and PDM's
+local-file locks the generator's run directory is replaced by <code>/fixture</code> as a
+recorded edit, with the original and edited digests and a test that replays it.
+Two complete runs wrote the same bytes, apart from that directory and Pipenv's
+<code>generation_date</code>. Every failing case is a recorded edit of one of them.</p>
 
 
 

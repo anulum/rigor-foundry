@@ -2297,7 +2297,14 @@ as well as any wired native adapter (for example a Trivy or Grype profile).</p>
 tracked lockfiles. They classify every locked entry by how its content is
 pinned and refuse unreadable lockfiles by name; rule packs <code>rigor-foundry/1.21.0</code>
 to <code>1.27.0</code> extend them to Yarn 1, Yarn 2+, pnpm, Cargo, Go, Poetry and Pipenv lockfiles, and
-<code>rigor-foundry/1.28.0</code> adds <code>SC011</code>, manifest drift for Poetry and Pipenv. See
+<code>rigor-foundry/1.28.0</code> adds <code>SC011</code>, manifest drift for Poetry and Pipenv, and
+<code>rigor-foundry/1.29.0</code> reads Go workspaces (<code>go.work.sum</code>), and
+<code>rigor-foundry/1.30.0</code> matches Cargo's sourceless entries to the tracked
+manifests' path crates, and <code>rigor-foundry/1.31.0</code> reads PEP 751
+<code>pylock.toml</code>. Rule pack <code>rigor-foundry/1.32.0</code> adds <code>SC013</code> to compare SHA-256
+from Python lockfiles with tracked local archives. Rule pack <code>rigor-foundry/1.33.0</code>
+extends the same rule to the strongest SRI algorithm for tracked local npm
+tarballs. See
 <a href="../lockfile-integrity-rules/">Lockfile integrity rules</a>.</p>
 <h2 id="calibration">Calibration<a class="headerlink" href="#calibration" title="Permanent link">&para;</a></h2>
 <p>False-positive calibration against real repositories is deliberately separate

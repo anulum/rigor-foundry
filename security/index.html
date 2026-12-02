@@ -2355,6 +2355,15 @@ The isolated Semgrep lock is the one committed lock outside this audit; see
 require hashes, avoid installation and fail when dependency collection fails.
 The npm audit includes development dependencies and uses the default failure
 threshold. Advisory findings and registry errors block the jobs.</p>
+<p>The extension's lock overrides glob to 14.0.2 and minimatch to 11.0.1 for every
+development tool that requires them, fixing GHSA-3g3m-2fjr-6pw4 and
+GHSA-g3hv-75wg-m249 on those paths. typedoc 0.28.20 is the one exception: it
+calls minimatch's <code>matchOne</code>, which minimatch 11 made private
+(<a href="https://github.com/TypeStrong/typedoc/issues/3150">TypeStrong/typedoc#3150</a>),
+so it keeps minimatch 10.2.6. The npm audit reports that path until a compatible
+release exists; no waiver hides it. <code>tests/test_editor_dependency_overrides.py</code>
+pins the override set and fails if any other package resolves an unpatched
+copy. None of these development tools is packaged into the extension.</p>
 <p>The repository's dependency-waiver guard also checks the actual Git-visible
 lock inventory, exact scanner commands, event enrolment and the aggregate
 <code>security-gate</code>. Both scanner jobs must succeed, including when one is skipped
