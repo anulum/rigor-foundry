@@ -55,7 +55,7 @@ def test_every_golden_is_byte_equal_to_its_committed_inputs_rendering() -> None:
     rendered = render_sarif_goldens(ROOT)
     for golden in GOLDENS:
         assert golden.purpose
-        assert (FIXTURES / golden.name).read_text(encoding="utf-8") == rendered[golden.name]
+        assert (FIXTURES / golden.name).read_bytes() == rendered[golden.name].encode("utf-8")
     assert sorted(path.name for path in FIXTURES.iterdir()) == sorted(
         [*FIXTURE_INPUTS, *(golden.name for golden in GOLDENS)]
     )
@@ -85,14 +85,24 @@ def test_the_command_accepts_current_fixtures_and_refuses_a_stale_copy(tmp_path:
     assert written.returncode == 0, written.stderr
     assert _fixture_command("--check", "--root", str(tmp_path)).returncode == 0
     stale = copy / "github-states.sarif"
-    stale.write_text(
-        stale.read_text(encoding="utf-8").replace("valid", "VALID", 1), encoding="utf-8"
-    )
-    refused = _fixture_command("--check", "--root", str(tmp_path))
-    assert refused.returncode == 1
-    assert refused.stderr == (
-        "stale SARIF fixtures: github-states.sarif; run python -m tools.render_sarif_fixtures\n"
-    )
+    expected = (FIXTURES / stale.name).read_bytes()
+    assert stale.read_bytes() == expected
+    for changed in (
+        expected.replace(b"valid", b"VALID", 1),
+        expected.replace(b"\n", b"\r\n"),
+        expected + b"\xff",
+    ):
+        stale.write_bytes(changed)
+        refused = _fixture_command("--check", "--root", str(tmp_path))
+        assert refused.returncode == 1
+        assert refused.stderr == (
+            "stale SARIF fixtures: github-states.sarif; run python -m tools.render_sarif_fixtures\n"
+        )
+        assert stale.read_bytes() == changed
+
+    restored = _fixture_command("--root", str(tmp_path))
+    assert restored.returncode == 0, restored.stderr
+    assert stale.read_bytes() == expected
 
 
 def test_the_states_golden_fixes_every_state_level_anchor_and_encoded_path() -> None:

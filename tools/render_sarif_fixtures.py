@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — SARIF golden fixture writer and staleness check
-"""Render the SARIF golden fixtures from their committed real reports, or refuse stale copies."""
+"""Render SARIF goldens or require exact UTF-8 bytes with ``--check``."""
 
 from __future__ import annotations
 
@@ -119,13 +119,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=ROOT, help="repository root holding them")
     arguments = parser.parse_args(argv)
     directory = arguments.root / FIXTURE_DIRECTORY
-    rendered = render_sarif_goldens(arguments.root)
+    rendered = {
+        name: text.encode("utf-8") for name, text in render_sarif_goldens(arguments.root).items()
+    }
     if arguments.check:
         stale = sorted(
             name
-            for name, text in rendered.items()
-            if not (directory / name).is_file()
-            or (directory / name).read_text(encoding="utf-8") != text
+            for name, content in rendered.items()
+            if not (directory / name).is_file() or (directory / name).read_bytes() != content
         )
         if stale:
             print(
@@ -137,8 +138,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 1
         print("SARIF fixtures are current")
         return 0
-    for name, text in rendered.items():
-        (directory / name).write_text(text, encoding="utf-8", newline="")
+    for name, content in rendered.items():
+        (directory / name).write_bytes(content)
     print(f"Wrote {len(rendered)} SARIF fixtures")
     return 0
 

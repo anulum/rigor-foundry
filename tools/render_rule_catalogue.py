@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — generated rule catalogue writer and staleness check
-"""Write the generated rule catalogue page, or refuse a stale tracked copy with ``--check``."""
+"""Write the rule catalogue or require exact UTF-8 bytes with ``--check``."""
 
 from __future__ import annotations
 
@@ -36,9 +36,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=ROOT, help="repository root holding the page")
     arguments = parser.parse_args(argv)
     path = arguments.root / RULE_CATALOGUE_PATH
-    expected = render_rule_catalogue()
+    expected = render_rule_catalogue().encode("utf-8")
     if arguments.check:
-        current = path.read_text(encoding="utf-8") if path.is_file() else None
+        current = path.read_bytes() if path.is_file() else None
         if current != expected:
             print(
                 f"{RULE_CATALOGUE_PATH} is stale; run python -m tools.render_rule_catalogue",
@@ -47,7 +47,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 1
         print("Rule catalogue is current")
         return 0
-    path.write_text(expected, encoding="utf-8", newline="")
+    path.write_bytes(expected)
     print(f"Wrote {RULE_CATALOGUE_PATH}")
     return 0
 

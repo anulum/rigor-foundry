@@ -26,6 +26,7 @@ from rigor_foundry.rule_catalogue import (
     rule_guidance,
 )
 from rigor_foundry.rules import RULES
+from tools.render_rule_catalogue import main as catalogue_main
 
 ROOT = Path(__file__).resolve().parents[1]
 _PUBLISHER = re.compile(r"^RULE_GUIDANCE: ", re.MULTILINE)
@@ -188,7 +189,8 @@ def test_tracked_catalogue_is_current_and_the_command_refuses_stale_copies(
     current = _catalogue_command("--check")
     assert current.returncode == 0, current.stderr
     assert current.stdout == "Rule catalogue is current\n"
-    assert (ROOT / RULE_CATALOGUE_PATH).read_text(encoding="utf-8") == render_rule_catalogue()
+    expected = render_rule_catalogue().encode("utf-8")
+    assert (ROOT / RULE_CATALOGUE_PATH).read_bytes() == expected
 
     (tmp_path / "docs").mkdir()
     missing = _catalogue_command("--check", "--root", str(tmp_path))
@@ -198,14 +200,21 @@ def test_tracked_catalogue_is_current_and_the_command_refuses_stale_copies(
     written = _catalogue_command("--root", str(tmp_path))
     assert written.returncode == 0, written.stderr
     page = tmp_path / RULE_CATALOGUE_PATH
-    assert page.read_text(encoding="utf-8") == render_rule_catalogue()
+    assert page.read_bytes() == expected
     assert _catalogue_command("--check", "--root", str(tmp_path)).returncode == 0
 
-    page.write_text(
-        render_rule_catalogue().replace("Introduced in", "Added in", 1), encoding="utf-8"
-    )
-    stale = _catalogue_command("--check", "--root", str(tmp_path))
-    assert stale.returncode == 1
-    assert stale.stderr == (
-        f"{RULE_CATALOGUE_PATH} is stale; run python -m tools.render_rule_catalogue\n"
-    )
+    for changed in (
+        expected.replace(b"Introduced in", b"Added in", 1),
+        expected.replace(b"\n", b"\r\n"),
+        expected + b"\xff",
+    ):
+        page.write_bytes(changed)
+        stale = _catalogue_command("--check", "--root", str(tmp_path))
+        assert stale.returncode == 1
+        assert stale.stderr == (
+            f"{RULE_CATALOGUE_PATH} is stale; run python -m tools.render_rule_catalogue\n"
+        )
+        assert page.read_bytes() == changed
+
+    assert catalogue_main(["--root", str(tmp_path)]) == 0
+    assert page.read_bytes() == expected
