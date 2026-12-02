@@ -54,6 +54,13 @@ trust policy at the rollback evaluation time and apply the operator's rollback
 policy. The repository's distribution workflow exercises these file and exit
 boundaries through the installed wheel outside the checkout.
 
+Bundles can combine audit reports using schemas 1.3 and 1.4. Verification
+replays a 1.3 report with its original scanner and rule-pack identities and
+requires a valid signature over its original report digest. Keep the signed
+bundle unchanged for replay. Converting its report to a newer schema changes
+the digest the signature covers. The checks for a current 1.4 report remain
+bound to this verifier's scanner and rule pack.
+
 ## Caller-selected trust
 
 The trust policy is a separate input, not part of the untrusted evidence

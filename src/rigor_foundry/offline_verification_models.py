@@ -14,7 +14,9 @@ from hashlib import sha256
 from types import MappingProxyType
 from typing import Literal, cast
 
+from .audit_primitives import LEGACY_REPORT_SCHEMA_VERSION
 from .campaign_identity import InferenceIdentity, ModelWitness, collapse_model_witnesses
+from .historical_report import parse_historical_report
 from .model_primitives import (
     parse_utc_timestamp,
     require_digest,
@@ -571,7 +573,10 @@ class EvidenceEntry:
 def _parse_document(kind: ArtifactKind, value: object) -> EvidenceDocument:
     """Parse one document through its production protocol model."""
     if kind == "audit-report":
-        return AuditReport.from_dict(value)
+        data = require_mapping(value, "audit report")
+        if data.get("schema_version") == LEGACY_REPORT_SCHEMA_VERSION:
+            return parse_historical_report(data)
+        return AuditReport.from_dict(data)
     if kind == "review":
         return ReviewEvidence.from_dict(value)
     if kind == "standard-pack":

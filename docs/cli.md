@@ -107,6 +107,9 @@ unavailable evidence using only local supplied bytes. The separate trust
 policy is caller-selected and cannot be replaced from inside the evidence
 bundle. `--at` is mandatory UTC so the result is deterministic.
 
+Signed audit reports in schemas 1.3 and 1.4 can be verified in one bundle.
+Replay uses each report's original digest and signature.
+
 Exit status is zero only when every entry verifies, one for a parseable
 invalid/stale/unavailable result, and two for malformed or unsafe input. See
 [Offline evidence verification](offline-verification.md) for schemas,

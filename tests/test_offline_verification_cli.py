@@ -14,16 +14,25 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from offline_verification_fixtures import EVALUATED_AT, trust_policy, verification_bundle
+from offline_verification_fixtures import (
+    EVALUATED_AT,
+    audit_report,
+    detached_signature,
+    trust_policy,
+    verification_bundle,
+)
 
+from rigor_foundry.audit_primitives import LEGACY_REPORT_SCHEMA_VERSION, canonical_digest
 from rigor_foundry.cli import main
 from rigor_foundry.offline_verification_models import EvidenceEntry, VerificationBundle
 from rigor_foundry.offline_verification_report import OfflineVerificationReport
 
 VERIFICATION_OWNERS = (
+    "historical_report.py",
     "offline_verification.py",
     "offline_verification_cli.py",
     "offline_verification_models.py",
@@ -76,6 +85,43 @@ def test_real_cli_verifies_to_stdout_without_network_configuration(tmp_path: Pat
     assert report.status == "verified"
     assert len(report.results) == 4
     assert result.stderr == ""
+
+
+def test_real_cli_verifies_legacy_and_current_signed_reports_together(tmp_path: Path) -> None:
+    """Replay original 1.3 evidence alongside 1.4 using their separate report identities."""
+    current = audit_report()
+    legacy = replace(current, schema_version=LEGACY_REPORT_SCHEMA_VERSION)
+    legacy = replace(legacy, report_digest=canonical_digest(legacy.body()))
+    bundle = VerificationBundle.build(
+        (
+            EvidenceEntry.available(
+                "legacy-report",
+                legacy,
+                signature=detached_signature("audit-report", legacy.report_digest, "report-key"),
+            ),
+            EvidenceEntry.available(
+                "current-report",
+                current,
+                signature=detached_signature("audit-report", current.report_digest, "report-key"),
+            ),
+        )
+    )
+    bundle_path, policy_path = write_inputs(tmp_path, bundle)
+
+    result = command(bundle_path, policy_path)
+
+    assert result.returncode == 0
+    assert not result.stderr
+    verified = OfflineVerificationReport.from_dict(json.loads(result.stdout))
+    assert verified.status == "verified"
+    assert verified.bundle_digest == bundle.bundle_digest
+    assert {row.evidence_id: row.artifact_digest for row in verified.results} == {
+        "legacy-report": legacy.report_digest,
+        "current-report": current.report_digest,
+    }
+    assert all(row.status == "verified" for row in verified.results)
+    replayed = VerificationBundle.from_dict(json.loads(bundle_path.read_bytes()))
+    assert replayed.to_dict() == bundle.to_dict()
 
 
 def test_verification_owners_have_no_network_import_surface() -> None:
