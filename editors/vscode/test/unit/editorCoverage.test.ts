@@ -58,6 +58,7 @@ void test("transfers actual copied-source V8 and refuses missing or changed prod
   const args = [
     "--test",
     "--test-concurrency=1",
+    "--test-reporter=tap",
     path.join(foreign, "out/test/unit/workbenchProtocol.test.js"),
   ];
   const environment: NodeJS.ProcessEnv = { ...process.env, NODE_V8_COVERAGE: raw };

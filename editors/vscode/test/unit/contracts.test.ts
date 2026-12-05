@@ -52,6 +52,14 @@ async function run(): Promise<void> {
       assert.equal(parsedReviews.reviews.length, report.candidates.length);
     });
 
+    await test("parses the current CLI report schema and the retained 1.3 schema", () => {
+      assert.equal(report.schema_version, "1.4");
+      assert.equal(parseAuditReport({ ...report, related_anchors: [] }).schema_version, "1.4");
+      const legacy = parseAuditReport({ ...report, schema_version: "1.3" });
+      assert.equal(legacy.schema_version, "1.3");
+      assert.equal(legacy.candidates.length, report.candidates.length);
+    });
+
     await test("rejects traversal anchors", () => {
       const value = {
         ...report,
@@ -111,6 +119,16 @@ async function run(): Promise<void> {
       ["empty scanner version", { ...report, scanner_version: "" }, /non-empty string/u],
       ["non-string scanner version", { ...report, scanner_version: 1 }, /non-empty string/u],
       ["invalid report digest", { ...report, report_digest: "not-a-digest" }, /SHA-256 digest/u],
+      [
+        "non-array related anchors",
+        { ...report, schema_version: "1.4", related_anchors: {} },
+        /related_anchors must be an array/u,
+      ],
+      [
+        "related anchors under schema 1.3",
+        { ...report, schema_version: "1.3", related_anchors: [] },
+        /related_anchors requires schema 1\.4/u,
+      ],
     ] as const) {
       await test("refuses report " + name, () => {
         assert.throws(() => parseAuditReport(value), expected);

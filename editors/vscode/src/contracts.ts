@@ -87,10 +87,10 @@ export interface AuditCandidate {
   readonly verification: string;
 }
 
-/** Structurally checked subset of audit-report schema 1.3. */
+/** Structurally checked subset of audit-report schemas 1.3 and 1.4. */
 export interface AuditReport {
-  /** Report envelope version supported for structural display. */
-  readonly schema_version: "1.3";
+  /** Report envelope version supported for structural display; 1.4 adds related anchors. */
+  readonly schema_version: "1.3" | "1.4";
   /** Scanner version recorded by the report producer. */
   readonly scanner_version: string;
   /** Version of the rule pack recorded by the scanner. */
@@ -348,13 +348,24 @@ function parseCandidate(value: unknown, index: number): AuditCandidate {
 /**
  * Parse the report fields required for bounded display without claiming canonical validity.
  * @param value - Untrusted parsed report document.
- * @returns A display report with supported schema and unique candidate identities.
+ * @returns A display report with a supported schema (1.3, or 1.4 with an array of related
+ *   anchors whose canonical checks belong to the CLI) and unique candidate identities.
  * @throws {EvidenceRefusal} When a required field, anchor, or identity is malformed.
  */
 export function parseAuditReport(value: unknown): AuditReport {
   const data = record(value, "report");
-  if (data["schema_version"] !== "1.3") {
+  const version = data["schema_version"];
+  if (version !== "1.3" && version !== "1.4") {
     throw new EvidenceRefusal("report.schema_version is unsupported; use a compatible extension");
+  }
+  const related = data["related_anchors"];
+  if (related !== undefined) {
+    if (version !== "1.4") {
+      throw new EvidenceRefusal("report.related_anchors requires schema 1.4");
+    }
+    if (!Array.isArray(related)) {
+      throw new EvidenceRefusal("report.related_anchors must be an array");
+    }
   }
   if (!Array.isArray(data["candidates"])) {
     throw new EvidenceRefusal("report.candidates must be an array");
@@ -365,7 +376,7 @@ export function parseAuditReport(value: unknown): AuditReport {
     throw new EvidenceRefusal("report candidate identities must be unique");
   }
   return {
-    schema_version: "1.3",
+    schema_version: version,
     scanner_version: text(data["scanner_version"], "report.scanner_version"),
     rule_pack_version: text(data["rule_pack_version"], "report.rule_pack_version"),
     rule_pack_digest: digest(data["rule_pack_digest"], "report.rule_pack_digest"),

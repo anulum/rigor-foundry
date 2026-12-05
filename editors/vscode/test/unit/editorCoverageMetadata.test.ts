@@ -59,6 +59,7 @@ void test("admits original unmapped CLI data and refuses contradictory resolved 
       [
         "--test",
         "--test-concurrency=1",
+        "--test-reporter=tap",
         path.join(editor, "out/test/unit/workbenchProtocol.test.js"),
       ],
     ],
@@ -71,6 +72,7 @@ void test("admits original unmapped CLI data and refuses contradictory resolved 
       [
         "--test",
         "--test-concurrency=1",
+        "--test-reporter=tap",
         path.join(editor, "out/test/unit/nativeArtifact.test.js"),
       ],
     ],
