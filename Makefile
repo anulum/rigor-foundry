@@ -25,11 +25,17 @@ bootstrap:
 editor-install:
 	$(NPM) ci --ignore-scripts --engine-strict --prefix "$(EDITOR_DIR)"
 
+# A commit hook inherits the outer repository's Git variables: a pathspec, -a or --git-dir
+# commit exports GIT_INDEX_FILE (and GIT_DIR and GIT_WORK_TREE) as absolute paths. The editor
+# tests build their own repositories, so their Git must not reach the outer index. They run
+# without the variables Git itself clears when it enters another repository.
+GIT_LOCAL_ENV_UNSET = $$(git rev-parse --local-env-vars | sed 's/^/-u /')
+
 editor-check:
-	$(NPM) run check --prefix "$(EDITOR_DIR)"
+	env $(GIT_LOCAL_ENV_UNSET) $(NPM) run check --prefix "$(EDITOR_DIR)"
 
 editor-coverage:
-	$(NPM) run test:coverage --prefix "$(EDITOR_DIR)"
+	env $(GIT_LOCAL_ENV_UNSET) $(NPM) run test:coverage --prefix "$(EDITOR_DIR)"
 
 editor-package:
 	$(NPM) run package --prefix "$(EDITOR_DIR)"

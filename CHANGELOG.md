@@ -21,6 +21,14 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Committing through the pre-commit hook could leave the commit empty. A pathspec,
+  `-a` or `--git-dir` commit exports `GIT_INDEX_FILE`, and with `--git-dir` also
+  `GIT_DIR` and `GIT_WORK_TREE`, as absolute paths to the repository. The editor unit
+  tests that `make editor-check` runs create their own repositories with Git, and that
+  Git inherited the variables and rewrote the outer index. `make editor-check` and
+  `make editor-coverage` now start the editor commands without every variable
+  `git rev-parse --local-env-vars` lists, and a test runs both targets to check this.
+
 - The black ANULUM company logo, `docs/assets/anulum_logo_company.jpg`,
   resolved to `Apache-2.0`. It is an owner mark, named by
   `LicenseRef-Owner-Supplied-Emblem` as one of "the ANULUM logos", and now
