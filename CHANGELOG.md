@@ -21,6 +21,14 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The Linux editor host aborted on `ubuntu-24.04` runners with "The SUID sandbox helper
+  binary was found, but is not configured correctly". Ubuntu 24.04 mediates unprivileged
+  user namespaces, so Electron could not start its namespace sandbox. The verified host is
+  now installed root-owned under `/opt/rigor-editor-host`, and an AppArmor profile grants
+  `userns` to that one binary, the form Ubuntu ships for its own VS Code package. The
+  Chromium sandbox stays enabled, nothing runs with `--no-sandbox`, and the step asserts
+  that the system-wide restriction is still on.
+
 - The Windows editor host refused the bound Git with "native file differs from its
   retained parent and name". `shutil.which` returns `git.EXE`, in `PATHEXT`'s case, for
   the entry `git.exe`, and the editor compares final paths exactly. The launch inputs are

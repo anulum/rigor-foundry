@@ -29,9 +29,26 @@ runs:
         curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 300 \
           --output "$RUNNER_TEMP/editor-host.tar.gz" "$RF_ARCHIVE_URL"
         printf '%s  %s\n' "$RF_ARCHIVE_SHA256" "$RUNNER_TEMP/editor-host.tar.gz" | sha256sum --check --strict
-        mkdir "$RUNNER_TEMP/editor-host"
-        tar -xzf "$RUNNER_TEMP/editor-host.tar.gz" -C "$RUNNER_TEMP/editor-host" --strip-components=1
-        printf 'VSCODE_EXECUTABLE=%s\n' "$RUNNER_TEMP/editor-host/code" >> "$GITHUB_ENV"
+        sudo install -d -m 0755 -o root -g root /opt/rigor-editor-host
+        sudo tar -xzf "$RUNNER_TEMP/editor-host.tar.gz" -C /opt/rigor-editor-host \
+          --strip-components=1 --no-same-owner
+        sudo chmod -R go-w /opt/rigor-editor-host
+        sudo install -m 0644 /dev/stdin /etc/apparmor.d/rigor-editor-host <<'APPARMOR'
+        abi <abi/4.0>,
+        include <tunables/global>
+
+        # Ubuntu 24.04 globally mediates unprivileged user namespaces, so Electron cannot
+        # start its namespace sandbox and aborts on the unconfigured setuid helper. This
+        # attachment grants userns only to the root-owned, digest-verified editor binary;
+        # the Chromium sandbox stays enabled and nothing runs with --no-sandbox.
+        profile rigor-editor-host /opt/rigor-editor-host/code flags=(unconfined) {
+          userns,
+        }
+        APPARMOR
+        sudo apparmor_parser --replace /etc/apparmor.d/rigor-editor-host
+        test "$(/usr/bin/cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
+        test "$(/usr/bin/stat --format=%U:%a /opt/rigor-editor-host/code)" = root:755
+        printf 'VSCODE_EXECUTABLE=%s\n' /opt/rigor-editor-host/code >> "$GITHUB_ENV"
     - name: Install exact Windows archive
       if: runner.os == 'Windows'
       shell: pwsh
