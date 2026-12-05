@@ -21,6 +21,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The Windows editor validation test required the private report's DACL to name the
+  owner by numeric SID, but Windows writes some SIDs as aliases such as `LA`. The test
+  compares with the current user's DACL rendered by the same system converter.
+
 - On Windows the editor unit test that preserves the original fixture refusal
   looked for its trace path with doubled backslashes, but Node's test runner relays a
   test file's stderr unchanged. The test compares the paths as written, and a failure

@@ -180,13 +180,37 @@ export async function testValidationRaces(api: RigorFoundryApi, fixture: string)
           assert.ok("reportSecurity" in trace && typeof trace.reportSecurity === "string");
           assert.ok("reviewSecurity" in trace && typeof trace.reviewSecurity === "string");
           assert.ok("directorySecurity" in trace && typeof trace.directorySecurity === "string");
-          const reportAcl = /^O:(S-1-(?:\d+-)*\d+)D:P\(A;;FR;;;\1\)$/u.exec(trace.reportSecurity);
+          assert.ok("userSid" in trace && typeof trace.userSid === "string");
+          assert.match(trace.userSid, /^S-1-(?:\d+-)*\d+$/u);
           assert.ok(
-            reportAcl,
-            "private report must have an actual protected current-owner read-only DACL",
+            "expectedReportSecurity" in trace && typeof trace.expectedReportSecurity === "string",
           );
-          assert.equal(trace.reviewSecurity, trace.reportSecurity);
-          assert.equal(trace.directorySecurity, trace.reportSecurity.replace(";;FR;", ";;FA;"));
+          assert.ok(
+            "expectedDirectorySecurity" in trace &&
+              typeof trace.expectedDirectorySecurity === "string",
+          );
+          // Windows writes some account SIDs as SDDL aliases, such as LA for the built-in
+          // Administrator that hosted runners use. The actual descriptor is compared with the
+          // current user's protected DACL as the same system converter writes it.
+          assert.match(
+            trace.expectedReportSecurity,
+            /^O:([A-Z]{2}|S-1-(?:\d+-)*\d+)D:P\(A;;FR;;;\1\)$/u,
+          );
+          assert.equal(
+            trace.reportSecurity,
+            trace.expectedReportSecurity,
+            `private report must have an actual protected current-owner read-only DACL: ${trace.reportSecurity} is not ${trace.expectedReportSecurity}`,
+          );
+          assert.equal(
+            trace.reviewSecurity,
+            trace.reportSecurity,
+            `private review DACL ${trace.reviewSecurity} is not the report's ${trace.reportSecurity}`,
+          );
+          assert.equal(
+            trace.directorySecurity,
+            trace.expectedDirectorySecurity,
+            `private directory DACL ${trace.directorySecurity} is not ${trace.expectedDirectorySecurity}`,
+          );
         } else {
           assert.ok("nodeVersion" in trace && trace.nodeVersion === "v26.14.0");
           assert.ok("reportMode" in trace && trace.reportMode === 0o400);

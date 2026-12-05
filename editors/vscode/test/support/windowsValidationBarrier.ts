@@ -75,6 +75,62 @@ def security(path):
         if kernel.LocalFree(result):
             raise ctypes.WinError(ctypes.get_last_error())
 
+advapi.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+advapi.OpenProcessToken.restype = wintypes.BOOL
+advapi.GetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
+advapi.GetTokenInformation.restype = wintypes.BOOL
+advapi.ConvertSidToStringSidW.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.LPWSTR)]
+advapi.ConvertSidToStringSidW.restype = wintypes.BOOL
+advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p]
+advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = wintypes.BOOL
+kernel.GetCurrentProcess.restype = wintypes.HANDLE
+kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+kernel.CloseHandle.restype = wintypes.BOOL
+
+def user_sid():
+    """The current user's SID, read from this process's token and not from the product."""
+    token = wintypes.HANDLE()
+    if not advapi.OpenProcessToken(kernel.GetCurrentProcess(), 0x0008, ctypes.byref(token)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        required = wintypes.DWORD()
+        if advapi.GetTokenInformation(token, 1, None, 0, ctypes.byref(required)) or ctypes.get_last_error() != 122:
+            raise RuntimeError("token user did not return its actual required size")
+        if not 0 < required.value <= 4096:
+            raise RuntimeError("token user size exceeds test bound")
+        buffer = ctypes.create_string_buffer(required.value)
+        if not advapi.GetTokenInformation(token, 1, buffer, len(buffer), ctypes.byref(required)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        text = wintypes.LPWSTR()
+        if not advapi.ConvertSidToStringSidW(ctypes.c_void_p.from_buffer(buffer).value, ctypes.byref(text)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            return text.value
+        finally:
+            if kernel.LocalFree(text):
+                raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        if not kernel.CloseHandle(token):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+def rendered(sddl):
+    """SDDL as the system converter writes it, which uses aliases such as LA for some SIDs."""
+    descriptor = ctypes.c_void_p()
+    if not advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, 1, ctypes.byref(descriptor), None):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        result = wintypes.LPWSTR()
+        if not advapi.ConvertSecurityDescriptorToStringSecurityDescriptorW(descriptor, 1, 5, ctypes.byref(result), None):
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            return result.value
+        finally:
+            if kernel.LocalFree(result):
+                raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        if kernel.LocalFree(descriptor):
+            raise ctypes.WinError(ctypes.get_last_error())
+
 cli = ${JSON.stringify(cli)}
 args = sys.argv[1:]
 result = subprocess.run([cli, *args], capture_output=True, timeout=60)
@@ -85,6 +141,10 @@ sys.stderr.buffer.flush()
 report = Path(args[args.index("--report") + 1])
 review = Path(args[args.index("--review") + 1])
 trace = {"executable": cli, "args": args, "cwd": str(Path.cwd()), "pythonExecutable": sys.executable, "pythonVersion": sys.version, "nativeConsolePE": str(Path(sys.argv[0])), "status": result.returncode, "signal": None, "stdout": result.stdout.decode("utf-8"), "stderr": result.stderr.decode("utf-8"), "reportPath": str(report), "reviewPath": str(review), "reportSha256": hashlib.sha256(report.read_bytes()).hexdigest(), "reviewSha256": hashlib.sha256(review.read_bytes()).hexdigest(), "reportSecurity": security(report), "reviewSecurity": security(review), "directorySecurity": security(report.parent)}
+sid = user_sid()
+trace["userSid"] = sid
+trace["expectedReportSecurity"] = rendered(f"O:{sid}D:P(A;;FR;;;{sid})")
+trace["expectedDirectorySecurity"] = rendered(f"O:{sid}D:P(A;;FA;;;{sid})")
 with Path(${JSON.stringify(tracePath)}).open("x", encoding="utf-8", newline="") as output:
     output.write(json.dumps(trace) + "\\n")
 if result.returncode != 0:
