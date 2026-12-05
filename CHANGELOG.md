@@ -37,6 +37,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   OpenSSL 3.5.10-1~deb13u1. It fixes CVE-2026-107494 and CVE-2026-124709 in
   libssl3t64, openssl and openssl-provider-legacy, which the image scan
   reported as HIGH on 2026-12-05.
+- The hash-locked CI and security-scanner requirements move filelock from
+  4.2.4 to 4.3.3. The 2026-12-05 advisories (one medium, GHSA-fmp2-7mgr-gp5h,
+  and low-severity reports) are fixed from 4.3.0. Only filelock and its two
+  hashes change in `requirements/ci.txt` and `requirements/security.txt`.
 
 ### Fixed
 
