@@ -21,6 +21,13 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The Windows editor host refused the bound Git with "native file differs from its
+  retained parent and name". `shutil.which` returns `git.EXE`, in `PATHEXT`'s case, for
+  the entry `git.exe`, and the editor compares final paths exactly. The launch inputs are
+  now bound with the spelling of their real path: Git, the test Python and the temporary
+  root. A path that reaches its target through an alias is still refused, and a Windows
+  test checks the spelling on real NTFS.
+
 - Committing through the pre-commit hook could leave the commit empty. A pathspec,
   `-a` or `--git-dir` commit exports `GIT_INDEX_FILE`, and with `--git-dir` also
   `GIT_DIR` and `GIT_WORK_TREE`, as absolute paths to the repository. The editor unit

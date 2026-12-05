@@ -18,6 +18,11 @@ and create files under the temporary root, so each input is checked before it is
 - **The temporary root** is a new directory whose real path is the path given, so no
   component is a short name, junction or symbolic link.
 
+Every input is bound with the exact spelling of its real path. The editor compares the
+final path the file system reports with the path it was given, character for character,
+and Windows does not preserve a name's case through lookup: ``shutil.which`` returns
+``git.EXE``, with ``PATHEXT``'s case, for the entry ``git.exe``.
+
 Each bound value is written to the GitHub environment file, with its link count printed.
 Nothing is bound unless every input is admitted.
 """
@@ -65,6 +70,35 @@ def single_link_executable(path: Path, role: str) -> Path:
     return path
 
 
+def exact_path(path: Path, role: str) -> Path:
+    """Return the exact spelling of ``path``'s real path, or refuse a path that is an alias.
+
+    Parameters
+    ----------
+    path : Path
+        An existing absolute path.
+    role : str
+        What the path is for, named in a refusal.
+
+    Returns
+    -------
+    Path
+        The real path, spelled as the file system reports it. It differs from ``path`` at
+        most in letter case.
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``path`` does not exist.
+    ValueError
+        If ``path`` reaches its target through a short name, junction or symbolic link.
+    """
+    real = os.path.realpath(path, strict=True)
+    if os.path.normcase(real) != os.path.normcase(str(path)):
+        raise ValueError(f"{role} {path} is reached through an alias of {real}")
+    return Path(real)
+
+
 def bind_git(search_path: str) -> Path:
     """Return the single-link ``git`` that ``search_path`` resolves to.
 
@@ -76,7 +110,7 @@ def bind_git(search_path: str) -> Path:
     Returns
     -------
     Path
-        The admitted Git executable.
+        The admitted Git executable, spelled as the file system reports it.
 
     Raises
     ------
@@ -86,7 +120,7 @@ def bind_git(search_path: str) -> Path:
     found = shutil.which("git", path=search_path)
     if found is None:
         raise ValueError("no git executable is on PATH")
-    return single_link_executable(Path(found), "Git")
+    return exact_path(single_link_executable(Path(found), "Git"), "Git")
 
 
 def create_test_python(root: Path) -> Path:
@@ -112,7 +146,7 @@ def create_test_python(root: Path) -> Path:
     root.mkdir()
     venv.EnvBuilder(with_pip=True, symlinks=False).create(root)
     interpreter = root / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    return single_link_executable(interpreter, "test Python")
+    return exact_path(single_link_executable(interpreter, "test Python"), "test Python")
 
 
 def create_temporary_root(path: Path) -> Path:
@@ -126,7 +160,7 @@ def create_temporary_root(path: Path) -> Path:
     Returns
     -------
     Path
-        ``path`` unchanged.
+        The real path, spelled as the file system reports it.
 
     Raises
     ------
@@ -138,10 +172,7 @@ def create_temporary_root(path: Path) -> Path:
     if not path.is_absolute():
         raise ValueError(f"temporary root {path} is not absolute")
     path.mkdir()
-    real = os.path.realpath(path)
-    if os.path.normcase(real) != os.path.normcase(str(path)):
-        raise ValueError(f"temporary root {path} is reached through an alias of {real}")
-    return path
+    return exact_path(path, "temporary root")
 
 
 def environment_lines(git: Path, python: Path, temporary: Path) -> list[str]:

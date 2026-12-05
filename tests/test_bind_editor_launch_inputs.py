@@ -21,6 +21,7 @@ from tools.bind_editor_launch_inputs import (
     create_temporary_root,
     create_test_python,
     environment_lines,
+    exact_path,
     single_link_executable,
 )
 
@@ -79,6 +80,25 @@ def test_git_is_taken_from_the_search_path_only_when_single_link(tmp_path: Path)
     os.link(first, tmp_path / "first" / "git-builtin")
     with pytest.raises(ValueError, match=r"Git .* has 2 links"):
         bind_git(search_path)
+
+
+def test_exact_path_returns_the_real_spelling_and_refuses_an_alias(tmp_path: Path) -> None:
+    """A real path comes back as it is; a path through a linked directory is refused."""
+    real = _executable(tmp_path / "real" / "tool")
+    assert exact_path(real, "tool") == real
+    (tmp_path / "alias").symlink_to(tmp_path / "real", target_is_directory=True)
+    with pytest.raises(ValueError, match=r"tool .* through an alias of"):
+        exact_path(tmp_path / "alias" / "tool", "tool")
+    with pytest.raises(FileNotFoundError):
+        exact_path(tmp_path / "real" / "missing", "tool")
+
+
+def test_git_reached_through_a_linked_directory_is_refused(tmp_path: Path) -> None:
+    """The editor refuses a directory alias, so Git found through one is not bound."""
+    _executable(tmp_path / "real" / "git")
+    (tmp_path / "alias").symlink_to(tmp_path / "real", target_is_directory=True)
+    with pytest.raises(ValueError, match=r"Git .* through an alias of"):
+        bind_git(str(tmp_path / "alias"))
 
 
 def test_a_missing_git_is_refused(tmp_path: Path) -> None:
