@@ -19,7 +19,7 @@
   <a href="https://github.com/sponsors/anulum"><img src="https://img.shields.io/badge/sponsor-GitHub-ea4aaa?logo=githubsponsors" alt="Sponsor on GitHub"></a>
 </p>
 
-![RigorFoundry audit forge](docs/assets/rigor_foundry_repo_header.png)
+![RigorFoundry audit forge](https://raw.githubusercontent.com/anulum/rigor-foundry/main/docs/assets/rigor_foundry_repo_header.png)
 
 Evidence-bound codebase transformation.
 
@@ -234,6 +234,14 @@ profile evidence digest. Partial or unavailable evidence never supplies domain
 coverage. See [Built-in adapter profiles](docs/adapter-profiles.md) for the
 strict policy form, installation boundary, coverage limits, and benchmark.
 
+[GitHub Actions security candidates](docs/github-actions-security.md) cover
+workflow and composite-action references, run interpolation and target-event
+checkout, with explicit incomplete analysis and new rules in probation.
+
+[Lockfile integrity rules](docs/lockfile-integrity-rules.md) classify every
+tracked lockfile entry by its pin, refuse unreadable lockfiles by name, and keep
+new rules in probation.
+
 ## Module ownership
 
 | Surface | Modules | Responsibility |
@@ -332,25 +340,17 @@ to use the RigorFoundry name or marks except as the licence permits.
 
 ---
 
-[GitHub Actions security candidates](docs/github-actions-security.md) cover
-workflow and composite-action references, run interpolation and target-event
-checkout, with explicit incomplete analysis and new rules in probation.
-
-[Lockfile integrity rules](docs/lockfile-integrity-rules.md) classify every
-tracked lockfile entry by its pin, refuse unreadable lockfiles by name, and keep
-new rules in probation.
-
 <p align="center">
   <a href="https://www.anulum.li">
-    <img src="docs/assets/protoscience_logo.png" height="44" alt="PROTOSCIENCE">
+    <img src="https://raw.githubusercontent.com/anulum/rigor-foundry/main/docs/assets/protoscience_logo.png" height="44" alt="PROTOSCIENCE">
   </a>
   <br><br>
   <a href="https://www.anulum.li">
-    <img src="docs/assets/anulum_logo.png" height="70" alt="ANULUM">
+    <img src="https://raw.githubusercontent.com/anulum/rigor-foundry/main/docs/assets/anulum_logo.png" height="70" alt="ANULUM">
   </a>
   &nbsp;&nbsp;&nbsp;&nbsp;
   <a href="https://www.anulum.li">
-    <img src="docs/assets/fortis_studio_logo.jpg" height="70" alt="Fortis Studio">
+    <img src="https://raw.githubusercontent.com/anulum/rigor-foundry/main/docs/assets/fortis_studio_logo.jpg" height="70" alt="Fortis Studio">
   </a>
   <br>
   <em>Developed by <a href="https://www.anulum.li">ANULUM</a> / Fortis Studio under PROTOSCIENCE</em>

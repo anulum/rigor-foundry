@@ -7,6 +7,13 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The README's header image and closing logos load from absolute
+  `raw.githubusercontent.com` URLs, so they also render on PyPI, where the
+  README is shown without the repository's `docs/assets/`. The GitHub Actions
+  security and lockfile integrity paragraphs, which later changes had appended
+  after the logo block, now close the Command surface section with the other
+  scanner guides.
+
 - The README ends with the PROTOSCIENCE logo above the ANULUM "aaa" mark and
   the Fortis Studio logo, at fixed heights, before the text and data mining
   reservation; the earlier block showed only the ANULUM company logo and Fortis
