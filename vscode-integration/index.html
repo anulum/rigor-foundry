@@ -2394,7 +2394,7 @@ producer and admission described below. On Windows, maintainers can instead
 run <code>npm run build:windows-native</code> after installing the locked dependencies;
 the command requires MSVC and refuses to replace an existing build.</p>
 <pre><code class="language-bash">npm ci --ignore-scripts --engine-strict
-npm audit
+npm audit  # CI judges this report with scripts/npm-audit-gate.mjs and the waiver register
 npm run check
 xvfb-run -a env RIGOR_FOUNDRY_CLI=/absolute/path/to/rigor VSCODE_EXECUTABLE=/usr/share/code/code npm run test:coverage
 SOURCE_DATE_EPOCH=&quot;$(git log -1 --format=%ct)&quot; TZ=UTC LC_ALL=C.UTF-8 npm run package
@@ -2405,7 +2405,7 @@ same environment for either local package command. The Linux command
 excludes the staged Windows binding and vendor files from that archive.
 Byte comparisons require matching Node and VSCE versions and file permissions.
 Windows comparisons additionally require identical admitted native input bytes.</p>
-<p>Development uses Node.js 22.23.3. <code>npm run check</code> runs typed ESLint, formatting,
+<p>Development uses Node.js 26.14.0. <code>npm run check</code> runs typed ESLint, formatting,
 both strict compiler projects, compilation, documentation validation and unit
 tests. <code>npm run test:coverage</code> runs that complete check plus the real host and
 requires 100% statements, branches, functions and lines for every maintained
@@ -2486,7 +2486,7 @@ distribution. The inventory declares its category and owner; Node/Python pins,
 the exact host and the artifact name remain explicit.</p>
 <p>The required Windows native producer builds the locked Koffi sources with MSVC,
 stages their binding metadata, and uploads one native payload before any
-supported host job can run. The build and analysis tools use Node.js 22.23.3.
+supported host job can run. The build and analysis tools use Node.js 26.14.0.
 The receipt binds every editor source input, its producer workflow and
 host-installation action, the repository licence, all native payload members,
 the Git revision, repository, run ID and attempt. Source fingerprints and

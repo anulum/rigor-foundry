@@ -2074,6 +2074,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Dependency advisory audits">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#expiring-npm-development-waivers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Expiring npm development waivers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2184,6 +2201,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Dependency advisory audits">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#expiring-npm-development-waivers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Expiring npm development waivers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2354,23 +2388,40 @@ The isolated Semgrep lock is the one committed lock outside this audit; see
 <a href="#semgrep-outside-the-dependency-audit">Semgrep outside the dependency audit</a>. Python audits
 require hashes, avoid installation and fail when dependency collection fails.
 The npm audit includes development dependencies and uses the default failure
-threshold. Advisory findings and registry errors block the jobs.</p>
-<p>The extension's lock overrides glob to 14.0.2 and minimatch to 11.0.1 for every
-development tool that requires them, fixing GHSA-3g3m-2fjr-6pw4 and
-GHSA-g3hv-75wg-m249 on those paths. typedoc 0.28.20 is the one exception: it
+threshold. Advisory findings and registry errors block the jobs, except a finding
+that an unexpired waiver in <code>.github/dependency-waivers.json</code> covers (see below).</p>
+<p>The extension's lock overrides glob to 14.0.7 and minimatch to 11.0.10 for every
+development tool that requires them, fixing GHSA-3g3m-2fjr-6pw4,
+GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw and
+GHSA-c859-jr93-m5j4 on those paths. cross-spawn is locked at 7.1.2 inside
+ESLint's declared range (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh) and needs no
+override. typedoc 0.28.20 is the one exception: it
 calls minimatch's <code>matchOne</code>, which minimatch 11 made private
 (<a href="https://github.com/TypeStrong/typedoc/issues/3150">TypeStrong/typedoc#3150</a>),
 so it keeps minimatch 10.2.6. The npm audit reports that path until a compatible
-release exists; no waiver hides it. <code>tests/test_editor_dependency_overrides.py</code>
-pins the override set and fails if any other package resolves an unpatched
-copy. None of these development tools is packaged into the extension.</p>
+release exists. <code>tests/test_editor_dependency_overrides.py</code> pins the override set
+and fails if any other package resolves an unpatched copy. None of these
+development tools is packaged into the extension.</p>
+<h3 id="expiring-npm-development-waivers">Expiring npm development waivers<a class="headerlink" href="#expiring-npm-development-waivers" title="Permanent link">&para;</a></h3>
+<p>On 2026-12-04 the owner granted a time-boxed waiver for the two advisories on
+typedoc's minimatch 10.2.6 copy, GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4.
+It expires on 2026-12-11. Both CI audit steps run
+<code>editors/vscode/scripts/npm-audit-gate.mjs</code>, which runs the plain <code>npm audit --json</code>
+in the extension directory and fails on every finding unless an active waiver
+names its advisory, its exact lock path and its locked version. The lock must
+show that copy as development-only and resolved by exactly one direct development
+tool, the waiver's <code>required_by</code>. A waiver that matches no finding also fails the
+gate, so a fixed path cannot keep a stale waiver.</p>
+<p>A waiver covers only the extension's npm lock and lasts one to seven days from its
+grant. From its <code>expires</code> day the dependency-waiver guard and the gate both fail,
+so renewing it needs a new grant in the register. Python locks accept no waivers.</p>
 <p>The repository's dependency-waiver guard also checks the actual Git-visible
 lock inventory, exact scanner commands, event enrolment and the aggregate
 <code>security-gate</code>. Both scanner jobs must succeed, including when one is skipped
 or cancelled. Adding another lock requires explicit audit enrolment; an
 unsupported lock fails the guard. The guard names the isolated Semgrep lock as
-the only exception. The current waiver set must remain empty; the
-guard rejects a nonempty set and any <code>--ignore-vuln</code> workflow option.
+the only exception. The guard accepts only the expiring npm development
+waivers described above and rejects any <code>--ignore-vuln</code> workflow option.
 These source checks do not prove that hosted branch protection requires the
 gate or that the current head has passed a hosted audit.</p>
 <h2 id="github-hosted-apparmor-boundary">GitHub-hosted AppArmor boundary<a class="headerlink" href="#github-hosted-apparmor-boundary" title="Permanent link">&para;</a></h2>
