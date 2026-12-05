@@ -101,13 +101,14 @@ if (process.env["RIGOR_FOUNDRY_FIXTURE_ERROR_OBSERVER"] === "1") {
       assert.ok(outcome);
       assert.equal(outcome.status, "fulfilled");
       const output = outcome.value.stdout + outcome.value.stderr;
-      const printedStem = stem.replaceAll("\\", "\\\\");
-      assert.ok(output.includes("RigorFoundry fixture trace write failed at " + printedStem));
-      assert.ok(output.includes(printedStem + ".failure.json"));
+      // The test runner relays the child test file's stderr unchanged, so the paths appear as
+      // written: a Windows path keeps single backslashes. A failure shows the child's output,
+      // which is otherwise retained only after every assertion passes.
+      const shown = `child output:\n${output.slice(-8_000)}`;
+      assert.ok(output.includes("RigorFoundry fixture trace write failed at " + stem), shown);
+      assert.ok(output.includes(stem + ".failure.json"), shown);
       const root = path.dirname(path.dirname(stem));
-      assert.ok(
-        output.includes("RigorFoundry native fixture failure at " + root.replaceAll("\\", "\\\\")),
-      );
+      assert.ok(output.includes("RigorFoundry native fixture failure at " + root), shown);
       const observed: unknown = JSON.parse(await readFile(record, "utf8"));
       assert.ok(typeof observed === "object" && observed !== null);
       assert.ok("path" in observed && observed.path === stem + ".stdout");

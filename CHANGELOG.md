@@ -21,6 +21,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- On Windows the editor unit test that preserves the original fixture refusal
+  looked for its trace path with doubled backslashes, but Node's test runner relays a
+  test file's stderr unchanged. The test compares the paths as written, and a failure
+  shows the child's output. The coverage-metadata test gives each child run 60 s
+  rather than 15 s.
+
 - The Linux editor host aborted on `ubuntu-24.04` runners with "The SUID sandbox helper
   binary was found, but is not configured correctly". Ubuntu 24.04 mediates unprivileged
   user namespaces, so Electron could not start its namespace sandbox. The verified host is

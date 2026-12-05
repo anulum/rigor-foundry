@@ -81,7 +81,8 @@ void test("admits original unmapped CLI data and refuses contradictory resolved 
     const result = await runCli(process.execPath, [...args], {
       cwd: editor,
       environment,
-      timeoutMilliseconds: 15_000,
+      // Each child is a complete test run; a loaded runner can take well over 15 s.
+      timeoutMilliseconds: 60_000,
     });
     if (name === "protocol" || name === "artifact-copies") {
       assert.match(result.stdout, /# fail 0/u);
