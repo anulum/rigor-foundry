@@ -93,6 +93,50 @@ def test_scan_refuses_trusted_executable_protocol_fault_and_recovers(
     assert head in output.read_text(encoding="utf-8")
 
 
+_FILTER = "check-attr -z filter -- ./vendor/left-pad-1.0.0.tgz"
+_TARBALL = b"./vendor/left-pad-1.0.0.tgz\0"
+
+
+@pytest.mark.parametrize(
+    ("reply", "diagnostic"),
+    [
+        (_TARBALL + b"filter\0", "incomplete filter attributes"),
+        (_TARBALL + b"diff\0lfs\0", "unexpected filter attribute"),
+        (b"./vendor/other-1.0.0.tgz\0filter\0lfs\0", "unexpected filter attribute"),
+    ],
+)
+def test_scan_refuses_faulty_archive_filter_attributes_and_recovers(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    reply: bytes,
+    diagnostic: str,
+) -> None:
+    """An npm tarball's LFS filter lookup refuses a short or mismatched Git reply."""
+    repo = GitRepository.create(tmp_path / "repository")
+    repo.write_text(
+        "package-lock.json",
+        '{"name": "fixture", "lockfileVersion": 3, "packages": {"": {"name": "fixture"}}}\n',
+    )
+    tarball = repo.root / "vendor" / "left-pad-1.0.0.tgz"
+    tarball.parent.mkdir()
+    tarball.write_bytes(b"not a real archive\n")
+    head = repo.commit()
+    octets = "".join(f"\\{byte:03o}" for byte in reply)
+    launcher = _trusted_program(
+        tmp_path / "tools",
+        repo,
+        f'case "$*" in *" {_FILTER}") printf "%b" "{octets}"; exit 0;; esac',
+    )
+    output = tmp_path / "audit.json"
+    args = ["scan", "--root", str(repo.root), "--json-out", str(output)]
+    assert main([*args, *_trust_arguments(launcher)]) == 2
+    assert diagnostic in capsys.readouterr().err
+    assert not output.exists()
+    assert tarball.read_bytes() == b"not a real archive\n"
+    assert main(args) == 0
+    assert head in output.read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize(
     ("command", "replacement", "diagnostic"),
     [

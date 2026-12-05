@@ -16,7 +16,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from rigor_foundry.stable_reads import StableReadError
+from rigor_foundry.stable_reads import StableReadError, SupplementalDigestAlgorithm
 from rigor_foundry.windows_file_io import read_regular_file, write_new_file, write_new_file_at
 from rigor_foundry.windows_handles import WindowsDirectory
 
@@ -99,6 +99,25 @@ class WindowsFileIOTests(unittest.TestCase):
         self.assertEqual(result.payload, b"")
         self.assertEqual(result.byte_size, 0)
         self.assertEqual(result.content_digest, hashlib.sha256(b"").hexdigest())
+
+    def test_supplemental_digest_comes_from_the_same_pass(self) -> None:
+        """Return SHA-384 and SHA-512 digests of the exact multichunk bytes with the content digest."""
+        path = self.root / "archive.tgz"
+        payload = bytes(range(256)) * 8193
+        path.write_bytes(payload)
+        algorithms: tuple[SupplementalDigestAlgorithm, ...] = ("sha384", "sha512")
+        for algorithm in algorithms:
+            for buffer_limit in (0, len(payload)):
+                with self.subTest(algorithm=algorithm, buffer_limit=buffer_limit):
+                    result = read_regular_file(
+                        path, buffer_limit=buffer_limit, supplemental_algorithm=algorithm
+                    )
+                    self.assertEqual(result.byte_size, len(payload))
+                    self.assertEqual(result.content_digest, hashlib.sha256(payload).hexdigest())
+                    self.assertEqual(
+                        result.supplemental_digest, hashlib.new(algorithm, payload).hexdigest()
+                    )
+        self.assertIsNone(read_regular_file(path).supplemental_digest)
 
     def test_borrowed_parent_must_match_requested_file(self) -> None:
         """Read through a retained directory and refuse a handle for a different path."""
