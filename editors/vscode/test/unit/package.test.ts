@@ -84,16 +84,31 @@ void test(
     );
     const blockedOutput = path.join(allocation, "blocked-output");
     await writeFile(blockedOutput, "existing file where a directory is required\n", "utf8");
+    // vsce writes a failure to stderr, except under GitHub Actions, where it writes the same
+    // message to stdout as an `::error::` workflow command. The refusal is proven in both
+    // modes, so the result does not depend on where the test runs.
+    const plainEnvironment: NodeJS.ProcessEnv = { ...packageOptions.environment };
+    delete plainEnvironment["GITHUB_ACTIONS"];
     await assert.rejects(
-      runCli(
-        process.execPath,
-        [packageLinux, "--out", path.join(blockedOutput, "failed.vsix")],
-        packageOptions,
-      ),
+      runCli(process.execPath, [packageLinux, "--out", path.join(blockedOutput, "failed.vsix")], {
+        ...packageOptions,
+        environment: plainEnvironment,
+      }),
       (error: unknown) => {
         assert.ok(error instanceof CommandExecutionFailure);
         assert.match(error.output.stderr, /E(?:NOENT|NOTDIR)/u);
         assert.match(error.output.stderr, /blocked-output/u);
+        return true;
+      },
+    );
+    await assert.rejects(
+      runCli(process.execPath, [packageLinux, "--out", path.join(blockedOutput, "failed.vsix")], {
+        ...packageOptions,
+        environment: { ...plainEnvironment, GITHUB_ACTIONS: "true" },
+      }),
+      (error: unknown) => {
+        assert.ok(error instanceof CommandExecutionFailure);
+        assert.match(error.output.stdout, /^::error::.*E(?:NOENT|NOTDIR).*blocked-output/mu);
         return true;
       },
     );
