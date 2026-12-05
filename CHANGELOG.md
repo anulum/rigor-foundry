@@ -7,6 +7,14 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The README ends with the PROTOSCIENCE logo above the ANULUM "aaa" mark and
+  the Fortis Studio logo, at fixed heights, before the text and data mining
+  reservation; the earlier block showed only the ANULUM company logo and Fortis
+  Studio. `docs/assets/brand/` carries the owner's brand kit (PROTOSCIENCE, the
+  ANULUM "aaa" mark and the AGENTIC emblem and logo, in colour and white) as
+  byte-identical copies with `SHA256SUMS`. REUSE.toml licenses the kit and the
+  README logos as owner-supplied marks.
+
 - The editor toolchain moves from Node.js 22.23.3 to Node.js 26.14.0, the
   current long-term support release. The editor, security and SBOM workflows,
   the workflow policy and the development documentation name the same version.

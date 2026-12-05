@@ -332,14 +332,6 @@ to use the RigorFoundry name or marks except as the licence permits.
 
 ---
 
-<p align="center">
-  <a href="https://www.anulum.li"><img src="docs/assets/anulum_logo_company.jpg" height="70" alt="ANULUM"></a>
-  &nbsp;&nbsp;&nbsp;
-  <img src="docs/assets/fortis_studio_logo.jpg" height="70" alt="Fortis Studio">
-  <br>
-  <em>Developed by <a href="https://www.anulum.li">ANULUM</a> / Fortis Studio</em>
-</p>
-
 [GitHub Actions security candidates](docs/github-actions-security.md) cover
 workflow and composite-action references, run interpolation and target-event
 checkout, with explicit incomplete analysis and new rules in probation.
@@ -347,6 +339,22 @@ checkout, with explicit incomplete analysis and new rules in probation.
 [Lockfile integrity rules](docs/lockfile-integrity-rules.md) classify every
 tracked lockfile entry by its pin, refuse unreadable lockfiles by name, and keep
 new rules in probation.
+
+<p align="center">
+  <a href="https://www.anulum.li">
+    <img src="docs/assets/protoscience_logo.png" height="44" alt="PROTOSCIENCE">
+  </a>
+  <br><br>
+  <a href="https://www.anulum.li">
+    <img src="docs/assets/anulum_logo.png" height="70" alt="ANULUM">
+  </a>
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="https://www.anulum.li">
+    <img src="docs/assets/fortis_studio_logo.jpg" height="70" alt="Fortis Studio">
+  </a>
+  <br>
+  <em>Developed by <a href="https://www.anulum.li">ANULUM</a> / Fortis Studio under PROTOSCIENCE</em>
+</p>
 
 ## Text and data mining reservation
 
