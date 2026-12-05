@@ -68,6 +68,7 @@ export async function createEvidenceRepository(): Promise<EvidenceRepository> {
   const sourceRoot =
     process.env["RIGOR_FOUNDRY_SOURCE_ROOT"] ?? path.resolve(__dirname, "../../../../..");
   const cli = process.env["RIGOR_FOUNDRY_CLI"] ?? "rigor";
+  const git = process.env["RIGOR_FOUNDRY_GIT"] ?? "git";
   const root = await mkdtemp(path.join(tmpdir(), "rigor-native-evidence-"));
   const evidence = path.join(root, ".rigor");
   await mkdir(path.join(root, "src", "rigor_foundry"), { recursive: true });
@@ -143,10 +144,10 @@ export async function createEvidenceRepository(): Promise<EvidenceRepository> {
     }
   };
 
-  await execute("git", ["init", "--initial-branch=main"]);
-  await execute("git", ["config", "user.name", "RigorFoundry Native Tests"]);
-  await execute("git", ["config", "user.email", "native-tests@example.invalid"]);
-  await execute("git", ["config", "commit.gpgsign", "false"]);
+  await execute(git, ["init", "--initial-branch=main"]);
+  await execute(git, ["config", "user.name", "RigorFoundry Native Tests"]);
+  await execute(git, ["config", "user.email", "native-tests@example.invalid"]);
+  await execute(git, ["config", "commit.gpgsign", "false"]);
   await execute(cli, [
     "bootstrap",
     "--root",
@@ -164,8 +165,8 @@ export async function createEvidenceRepository(): Promise<EvidenceRepository> {
     "--source-line-threshold",
     "500",
   ]);
-  await execute("git", ["add", ".gitignore", "native-evidence-policy.json", "src", "tests"]);
-  await execute("git", [
+  await execute(git, ["add", ".gitignore", "native-evidence-policy.json", "src", "tests"]);
+  await execute(git, [
     "commit",
     "-m",
     "test: capture complete production owner for native evidence",

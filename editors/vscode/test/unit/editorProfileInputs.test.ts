@@ -28,6 +28,9 @@ import {
   sealProfileFiles,
 } from "../../scripts/editor-profile-inputs.mjs";
 
+/** Git the tests launch: the single-link executable CI binds, otherwise `git` on PATH. */
+const git = process.env["RIGOR_FOUNDRY_GIT"] ?? "git";
+
 void test("locates ordinary CLI files in legacy and versioned host layouts", async (context) => {
   const allocation = await mkdtemp(path.join(tmpdir(), "rigor-host-cli-layout-"));
   context.after(async () => {
@@ -160,7 +163,7 @@ void test("inventories the real source checkout before compilation and rejects i
     await mkdir(path.dirname(destination), { recursive: true });
     await writeFile(destination, bytes, { flag: "wx" });
   }
-  await runCli("git", ["init", "--quiet", checkout], {
+  await runCli(git, ["init", "--quiet", checkout], {
     cwd: allocation,
     timeoutMilliseconds: 10_000,
   });

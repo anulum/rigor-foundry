@@ -19,6 +19,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
 
+/** Git the tests launch: the single-link executable CI binds, otherwise `git` on PATH. */
+const git = process.env["RIGOR_FOUNDRY_GIT"] ?? "git";
+
 /**
  * Check complete script boundaries and their retained real adopter repositories.
  * @returns Completion after both launchers reject each invalid executable configuration.
@@ -137,11 +140,11 @@ async function run(): Promise<void> {
             await readFile(path.join(sourceRoot, source)),
           );
         }
-        const git = await runCli("git", ["rev-parse", "--verify", "HEAD"], {
+        const head = await runCli(git, ["rev-parse", "--verify", "HEAD"], {
           cwd: repository,
           timeoutMilliseconds: 5000,
         });
-        assert.match(git.stdout, /^[a-f0-9]{40}\n$/u);
+        assert.match(head.stdout, /^[a-f0-9]{40}\n$/u);
         for (const completion of ["vscode-test-complete", "workspace-test-complete"]) {
           await assert.rejects(stat(path.join(repository, ".rigor", completion)), {
             code: "ENOENT",

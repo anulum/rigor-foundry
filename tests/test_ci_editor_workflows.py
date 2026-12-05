@@ -56,6 +56,9 @@ def test_actual_editor_native_workflow_is_required_before_tests(tmp_path: Path) 
         "admission-late",
         "coverage-missing",
         "coverage-repeated",
+        "launch-binding-missing",
+        "launch-binding-unchecked",
+        "launch-binding-late",
         "host-definitions-list",
         "host-definitions-version",
         "host-definitions-bool",
@@ -137,6 +140,19 @@ def test_real_editor_workflow_changes_refuse_api_and_cli(tmp_path: Path, change:
         steps.remove(coverage)
     elif change == "coverage-repeated":
         steps.append(dict(coverage))
+    elif change.startswith("launch-binding"):
+        binding = next(
+            step
+            for step in steps
+            if step.get("name") == "Bind single-link Git, test Python and temporary root"
+        )
+        if change == "launch-binding-missing":
+            steps.remove(binding)
+        elif change == "launch-binding-unchecked":
+            binding["run"] = 'Add-Content "$env:GITHUB_ENV" "RIGOR_FOUNDRY_GIT=git"\n'
+        else:
+            steps.remove(binding)
+            steps.append(binding)
     elif change.startswith(("host-definition", "host-profile")) or change in {
         "host-platform-missing",
         "host-version-missing",

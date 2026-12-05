@@ -136,6 +136,15 @@ EDITOR_NODE_SETUP = {
     },
 }
 
+EDITOR_LAUNCH_BINDING = {
+    "name": "Bind single-link Git, test Python and temporary root",
+    "if": "runner.os == 'Windows'",
+    "shell": "pwsh",
+    "run": "python -m tools.bind_editor_launch_inputs "
+    '"$env:RUNNER_TEMP\\rigor-editor-temp" "$env:RUNNER_TEMP\\rigor-editor-python" '
+    '"$env:GITHUB_ENV"\n',
+}
+
 EDITOR_HOST_INSTALL = {
     "uses": "./.github/actions/install-editor-host",
     "with": {
@@ -255,6 +264,7 @@ def check_editor_jobs(jobs: dict[str, Any], root: Path = ROOT) -> None:
             execution,
             [
                 EDITOR_NODE_SETUP,
+                EDITOR_LAUNCH_BINDING,
                 EDITOR_NATIVE_DOWNLOAD,
                 EDITOR_NATIVE_ADMISSION,
                 EDITOR_HOST_INSTALL,

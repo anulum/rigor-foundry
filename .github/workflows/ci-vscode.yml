@@ -158,6 +158,11 @@ jobs:
     - name: Bind actual installed CLI
       shell: python
       run: "import os\nfrom pathlib import Path\nimport sysconfig\ncli = Path(sysconfig.get_path(\"scripts\")) / (\"rigor.exe\" if os.name == \"nt\" else \"rigor\")\nwith Path(os.environ[\"GITHUB_ENV\"]).open(\"a\", encoding=\"utf-8\") as stream:\n    stream.write(\"RIGOR_FOUNDRY_CLI=\" + str(cli) + \"\\n\")\n"
+    - name: Bind single-link Git, test Python and temporary root
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        python -m tools.bind_editor_launch_inputs "$env:RUNNER_TEMP\rigor-editor-temp" "$env:RUNNER_TEMP\rigor-editor-python" "$env:GITHUB_ENV"
     - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
         name: vscode-native-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}

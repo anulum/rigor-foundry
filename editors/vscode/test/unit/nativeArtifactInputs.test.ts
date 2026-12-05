@@ -29,6 +29,9 @@ import {
   sourcePaths,
 } from "../../scripts/native-artifact-inputs.mjs";
 
+/** Git the tests launch: the single-link executable CI binds, otherwise `git` on PATH. */
+const gitExecutable = process.env["RIGOR_FOUNDRY_GIT"] ?? "git";
+
 void test("checks the complete real payload and refuses inconsistent compiler or filesystem inputs", async (context) => {
   const editor = path.resolve(__dirname, "../../..");
   const allocation = await mkdtemp(path.join(tmpdir(), "rigor-native-inputs-"));
@@ -107,7 +110,7 @@ void test("binds the complete checkout path scope and refuses absent actual Git 
       "--message=test: actual source path fixture",
     ],
   ]) {
-    await runCli("git", args, { cwd: checkout, timeoutMilliseconds: 10_000 });
+    await runCli(gitExecutable, args, { cwd: checkout, timeoutMilliseconds: 10_000 });
   }
   assert.ok(Object.isFrozen(sourcePaths));
   const status = ["status", "--porcelain", "--untracked-files=all", "--", ...sourcePaths];
@@ -129,7 +132,7 @@ void test("binds the complete checkout path scope and refuses absent actual Git 
   const provisioning = ".github/actions/setup-native-python/action.yml";
   await rm(path.join(checkout, provisioning));
   await assert.rejects(sourceInputs(checkout), { code: "ENOENT" });
-  await runCli("git", ["add", "-u", "--", provisioning], {
+  await runCli(gitExecutable, ["add", "-u", "--", provisioning], {
     cwd: checkout,
     timeoutMilliseconds: 10_000,
   });

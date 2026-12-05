@@ -29,6 +29,7 @@ const userData = path.join(sandbox, "user-data");
 const extensions = path.join(sandbox, "extensions");
 const artifactRoot = path.join(extensionRoot, "out", "fixtures", path.basename(sandbox));
 const cli = process.env["RIGOR_FOUNDRY_CLI"] ?? "rigor";
+const git = process.env["RIGOR_FOUNDRY_GIT"] ?? "git";
 const code = process.env["VSCODE_EXECUTABLE"] ?? "code";
 let sequence = 0;
 let succeeded = false;
@@ -142,10 +143,10 @@ try {
     "utf8",
   );
 
-  await run("git", ["init", "--initial-branch=main"]);
-  await run("git", ["config", "user.name", "RigorFoundry Integration"]);
-  await run("git", ["config", "user.email", "integration@example.invalid"]);
-  await run("git", ["config", "commit.gpgsign", "false"]);
+  await run(git, ["init", "--initial-branch=main"]);
+  await run(git, ["config", "user.name", "RigorFoundry Integration"]);
+  await run(git, ["config", "user.email", "integration@example.invalid"]);
+  await run(git, ["config", "commit.gpgsign", "false"]);
   await run(cli, [
     "bootstrap",
     "--root",
@@ -183,7 +184,7 @@ try {
     "--source-line-threshold",
     String(sourceLineCeiling),
   ]);
-  await run("git", [
+  await run(git, [
     "add",
     ".gitignore",
     "rigor-foundry-policy.json",
@@ -191,8 +192,8 @@ try {
     "src",
     "tests",
   ]);
-  await run("git", ["add", "--force", ".vscode/settings.json"]);
-  await run("git", [
+  await run(git, ["add", "--force", ".vscode/settings.json"]);
+  await run(git, [
     "commit",
     "-m",
     "test: capture complete production owner for extension integration",

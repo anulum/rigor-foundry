@@ -31,6 +31,9 @@ import test from "node:test";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
 import { artifactMembers, sourceInputs } from "../../scripts/native-artifact-inputs.mjs";
 
+/** Git the tests launch: the single-link executable CI binds, otherwise `git` on PATH. */
+const git = process.env["RIGOR_FOUNDRY_GIT"] ?? "git";
+
 void test("transfers the original native image and refuses stale or altered artifacts before writes", async (context) => {
   const source = path.resolve(__dirname, "../../../../..");
   const allocation = await mkdtemp(path.join(tmpdir(), "rigor-native-artifact-"));
@@ -46,13 +49,13 @@ void test("transfers the original native image and refuses stale or altered arti
     await mkdir(path.dirname(destination), { recursive: true });
     await writeFile(destination, await readFile(path.join(source, name)), { flag: "wx" });
   }
-  await runCli("git", ["init", "--quiet", "--initial-branch=main", checkout], {
+  await runCli(git, ["init", "--quiet", "--initial-branch=main", checkout], {
     cwd: allocation,
     timeoutMilliseconds: 10_000,
   });
-  await runCli("git", ["add", "."], { cwd: checkout, timeoutMilliseconds: 10_000 });
+  await runCli(git, ["add", "."], { cwd: checkout, timeoutMilliseconds: 10_000 });
   await runCli(
-    "git",
+    git,
     [
       "-c",
       "user.name=Native artifact test",
