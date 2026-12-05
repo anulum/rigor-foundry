@@ -12,7 +12,8 @@ GHSA-3g3m-2fjr-6pw4 and GHSA-qxr8-q827-836c, and minimatch 11.0.10 fixes GHSA-g3
 GHSA-cf2h-pxjq-68xw and GHSA-c859-jr93-m5j4, so ``overrides`` installs both everywhere, except under
 typedoc: typedoc 0.28.20 calls minimatch's ``matchOne``, which
 minimatch 11 made private (TypeStrong/typedoc#3150). That one path keeps minimatch 10.2.6 and stays
-in the npm audit, under the owner's 2026-11-23 decision to wait for a compatible upstream release.
+in the npm audit. Only an expiring waiver in ``.github/dependency-waivers.json`` lets the CI gate
+accept it, until a compatible upstream release exists.
 
 These tests read the committed ``package.json`` and ``package-lock.json`` and resolve every
 dependency as npm resolves it, by walking up the ``node_modules`` directories.

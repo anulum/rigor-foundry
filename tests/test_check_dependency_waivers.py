@@ -5,10 +5,11 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Dependency-waiver guard tests
-"""Verify that scanner remediation removes every audit exception."""
+"""Verify that only expiring npm development waivers are accepted and every other exception fails."""
 
 import json
 import subprocess
+from datetime import date
 from pathlib import Path
 from shutil import copy2
 
@@ -16,7 +17,7 @@ import pytest
 
 from tools._repository import ROOT
 from tools.check_dependency_audits import NODE_LOCK, PYTHON_LOCKS, SEMGREP_LOCK
-from tools.check_dependency_waivers import dependency_waiver_errors, main
+from tools.check_dependency_waivers import MAX_WAIVER_DAYS, dependency_waiver_errors, main
 from tools.ci_workflows import CI_WORKFLOWS
 
 
@@ -37,21 +38,93 @@ def _waiver_root(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_repository_has_no_dependency_waivers() -> None:
-    """The canonical security workflow keeps the waiver set empty for every audited lock."""
+def _npm_waiver(**changes: object) -> dict[str, object]:
+    waiver: dict[str, object] = {
+        "advisory": "GHSA-g3hv-75wg-m249",
+        "ecosystem": "npm",
+        "expires": "2026-12-11",
+        "granted": "2026-12-04",
+        "lock": NODE_LOCK,
+        "node": "node_modules/minimatch",
+        "package": "minimatch",
+        "reason": "The newest documentation tool release needs this copy.",
+        "required_by": "node_modules/typedoc",
+        "version": "10.2.6",
+    }
+    waiver.update(changes)
+    return waiver
+
+
+def _errors_for(tmp_path: Path, waivers: list[object], today: date) -> list[str]:
+    root = _waiver_root(tmp_path)
+    document = {"schema_version": "1.1", "waivers": waivers}
+    (root / ".github/dependency-waivers.json").write_text(json.dumps(document), encoding="utf-8")
+    return dependency_waiver_errors(root, today)
+
+
+def test_repository_waivers_are_valid_until_they_expire() -> None:
+    """The canonical register passes today and fails the day its waivers expire."""
     assert dependency_waiver_errors() == []
     assert main() == 0
+    register = json.loads((ROOT / ".github/dependency-waivers.json").read_text(encoding="utf-8"))
+    for waiver in register["waivers"]:
+        expired = date.fromisoformat(waiver["expires"])
+        assert any(
+            f"for {waiver['advisory']} expired on {expired.isoformat()}" in error
+            for error in dependency_waiver_errors(ROOT, expired)
+        )
 
 
-@pytest.mark.parametrize("waiver", [{"advisory_id": "PYSEC-2026-2132"}, None])
-def test_any_waiver_fails_closed(tmp_path: Path, waiver: object) -> None:
-    """A newly inserted exception cannot silently revive the old waiver lane."""
-    root = _waiver_root(tmp_path)
-    path = root / ".github/dependency-waivers.json"
-    path.write_text(json.dumps({"schema_version": "1.0", "waivers": [waiver]}))
-    assert "dependency-waiver set must be empty after scanner remediation" in (
-        dependency_waiver_errors(root)
-    )
+def test_an_npm_development_waiver_applies_until_its_expiry_day(tmp_path: Path) -> None:
+    """A complete waiver of one to seven days is accepted before its expiry day only."""
+    seven = _npm_waiver(expires="2026-12-11")
+    one = _npm_waiver(advisory="GHSA-c859-jr93-m5j4", expires="2026-12-05")
+    assert _errors_for(tmp_path, [seven, one], date(2026, 12, 4)) == []
+    assert _errors_for(tmp_path / "later", [seven], date(2026, 12, 10)) == []
+    assert _errors_for(tmp_path / "expired", [seven], date(2026, 12, 11)) == [
+        "dependency waiver 0 for GHSA-g3hv-75wg-m249 expired on 2026-12-11"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("waiver", "expected"),
+    (
+        (None, "must contain exactly"),
+        ({"advisory_id": "PYSEC-2026-2132"}, "must contain exactly"),
+        (_npm_waiver(ecosystem="pypi"), f"may only cover development packages of {NODE_LOCK}"),
+        (_npm_waiver(lock="requirements/ci.txt"), "may only cover development packages of"),
+        (_npm_waiver(advisory="PYSEC-2026-2132"), "must name a GitHub advisory identifier"),
+        (_npm_waiver(advisory=7), "must name a GitHub advisory identifier"),
+        (_npm_waiver(reason="  "), "must name its package, version and reason"),
+        (_npm_waiver(version=""), "must name its package, version and reason"),
+        (_npm_waiver(node="node_modules/glob"), "must name a lock path of its package"),
+        (
+            _npm_waiver(node="node_modules/typedoc/node_modules/minimatch"),
+            None,
+        ),
+        (_npm_waiver(required_by="typedoc"), "must name the lock path of the requiring tool"),
+        (_npm_waiver(granted="2026-12-04", expires="2026-12-04"), "must last 1 to 7 days"),
+        (_npm_waiver(granted="2026-12-03", expires="2026-12-11"), "must last 1 to 7 days"),
+        (_npm_waiver(granted="20261204"), "must last 1 to 7 days"),
+        (_npm_waiver(expires="2026-13-01"), "must last 1 to 7 days"),
+    ),
+)
+def test_waiver_outside_the_npm_development_scope_fails_closed(
+    tmp_path: Path, waiver: object, expected: str | None
+) -> None:
+    """Python waivers, other locks, malformed identities and long or empty spans are refused."""
+    errors = _errors_for(tmp_path, [waiver], date(2026, 12, 5))
+    if expected is None:
+        assert errors == []
+    else:
+        assert any(expected in error for error in errors), errors
+    assert MAX_WAIVER_DAYS == 7
+
+
+def test_a_repeated_waiver_fails_closed(tmp_path: Path) -> None:
+    """One advisory on one package copy is waived at most once."""
+    errors = _errors_for(tmp_path, [_npm_waiver(), _npm_waiver()], date(2026, 12, 5))
+    assert errors == ["dependency waiver 1 repeats another waiver"]
 
 
 @pytest.mark.parametrize("flag", ["--ignore-vuln PYSEC-2026-2132", "--ignore-vuln=ID"])
@@ -70,9 +143,9 @@ def test_workflow_cannot_ignore_findings(tmp_path: Path, flag: str) -> None:
     (
         ("{", "cannot read dependency waivers:"),
         ("[]", "dependency-waiver document must be a JSON object"),
-        ('{"schema_version":"0","waivers":[]}', "schema_version must be '1.0'"),
-        ('{"schema_version":"1.0","waivers":{}}', "set must be a list"),
-        ('{"schema_version":"1.0","waivers":[],"extra":1}', "must contain only"),
+        ('{"schema_version":"1.0","waivers":[]}', "schema_version must be '1.1'"),
+        ('{"schema_version":"1.1","waivers":{}}', "set must be a list"),
+        ('{"schema_version":"1.1","waivers":[],"extra":1}', "must contain only"),
     ),
 )
 def test_malformed_document_fails_closed(tmp_path: Path, content: str, expected: str) -> None:

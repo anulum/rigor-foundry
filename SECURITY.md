@@ -76,9 +76,11 @@ reviews prioritise:
   exposes no promotion or remediation operation. The distributed system
   pre-commit hook requires a separately hash-locked installation and defaults
   to a staged observe gate without native-audit consent.
-- `.github/dependency-waivers.json` must contain an empty waiver set. The
-  repository guard rejects advisory exceptions, ignored vulnerability findings,
-  disabled scanner commands and missing blocking lock-audit enrolment.
+- `.github/dependency-waivers.json` holds only owner-granted npm waivers for
+  development-only packages of the extension lock, each for one advisory and
+  at most seven days. The repository guard rejects every other advisory
+  exception, expired waivers, ignored vulnerability findings, disabled scanner
+  commands and missing blocking lock-audit enrolment.
 - Container package installation uses the exact Debian snapshot associated with
   the pinned base-image digest; vulnerability findings block rather than
   silently selecting newer mutable packages.

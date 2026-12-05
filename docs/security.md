@@ -108,7 +108,8 @@ The isolated Semgrep lock is the one committed lock outside this audit; see
 [Semgrep outside the dependency audit](#semgrep-outside-the-dependency-audit). Python audits
 require hashes, avoid installation and fail when dependency collection fails.
 The npm audit includes development dependencies and uses the default failure
-threshold. Advisory findings and registry errors block the jobs.
+threshold. Advisory findings and registry errors block the jobs, except a finding
+that an unexpired waiver in `.github/dependency-waivers.json` covers (see below).
 
 The extension's lock overrides glob to 14.0.7 and minimatch to 11.0.10 for every
 development tool that requires them, fixing GHSA-3g3m-2fjr-6pw4,
@@ -119,17 +120,33 @@ override. typedoc 0.28.20 is the one exception: it
 calls minimatch's `matchOne`, which minimatch 11 made private
 ([TypeStrong/typedoc#3150](https://github.com/TypeStrong/typedoc/issues/3150)),
 so it keeps minimatch 10.2.6. The npm audit reports that path until a compatible
-release exists; no waiver hides it. `tests/test_editor_dependency_overrides.py`
-pins the override set and fails if any other package resolves an unpatched
-copy. None of these development tools is packaged into the extension.
+release exists. `tests/test_editor_dependency_overrides.py` pins the override set
+and fails if any other package resolves an unpatched copy. None of these
+development tools is packaged into the extension.
+
+### Expiring npm development waivers
+
+On 2026-12-04 the owner granted a time-boxed waiver for the two advisories on
+typedoc's minimatch 10.2.6 copy, GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4.
+It expires on 2026-12-11. Both CI audit steps run
+`editors/vscode/scripts/npm-audit-gate.mjs`, which runs the plain `npm audit --json`
+in the extension directory and fails on every finding unless an active waiver
+names its advisory, its exact lock path and its locked version. The lock must
+show that copy as development-only and resolved by exactly one direct development
+tool, the waiver's `required_by`. A waiver that matches no finding also fails the
+gate, so a fixed path cannot keep a stale waiver.
+
+A waiver covers only the extension's npm lock and lasts one to seven days from its
+grant. From its `expires` day the dependency-waiver guard and the gate both fail,
+so renewing it needs a new grant in the register. Python locks accept no waivers.
 
 The repository's dependency-waiver guard also checks the actual Git-visible
 lock inventory, exact scanner commands, event enrolment and the aggregate
 `security-gate`. Both scanner jobs must succeed, including when one is skipped
 or cancelled. Adding another lock requires explicit audit enrolment; an
 unsupported lock fails the guard. The guard names the isolated Semgrep lock as
-the only exception. The current waiver set must remain empty; the
-guard rejects a nonempty set and any `--ignore-vuln` workflow option.
+the only exception. The guard accepts only the expiring npm development
+waivers described above and rejects any `--ignore-vuln` workflow option.
 These source checks do not prove that hosted branch protection requires the
 gate or that the current head has passed a hosted audit.
 

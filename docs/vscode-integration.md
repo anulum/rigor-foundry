@@ -112,7 +112,7 @@ the command requires MSVC and refuses to replace an existing build.
 
 ```bash
 npm ci --ignore-scripts --engine-strict
-npm audit
+npm audit  # CI judges this report with scripts/npm-audit-gate.mjs and the waiver register
 npm run check
 xvfb-run -a env RIGOR_FOUNDRY_CLI=/absolute/path/to/rigor VSCODE_EXECUTABLE=/usr/share/code/code npm run test:coverage
 SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" TZ=UTC LC_ALL=C.UTF-8 npm run package

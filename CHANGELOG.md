@@ -23,6 +23,16 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   documented upload limits, and more than 5,000 results, before writing anything.
   The default export is unchanged.
 
+### Security
+
+- The npm audit of the VS Code extension runs through a gate that accepts a
+  finding only under an unexpired waiver in `.github/dependency-waivers.json`.
+  A waiver names one advisory on one development-only lock path and version,
+  resolved by exactly one direct development tool, and lasts at most seven
+  days. The dependency-waiver guard refuses every other waiver, all Python
+  waivers and expired ones. The first two waivers cover typedoc's minimatch
+  10.2.6 copy (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) until 2026-12-11.
+
 ### Fixed
 
 - Raise the VS Code extension's development-tool overrides to glob 14.0.7

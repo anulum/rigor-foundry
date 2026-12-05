@@ -117,7 +117,7 @@ jobs:
           cache-dependency-path: editors/vscode/package-lock.json
       - name: Audit committed extension dependency lock
         shell: bash
-        run: npm audit --prefix editors/vscode
+        run: node --input-type=module -e "import {auditGate, npmCli} from './editors/vscode/scripts/npm-audit-gate.mjs'; process.exitCode = auditGate(process.cwd(), npmCli(process.execPath, process.platform), new Date());"
 
   security-gate:
     runs-on: ubuntu-24.04

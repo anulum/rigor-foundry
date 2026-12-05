@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import subprocess
 import sys
 from itertools import product
@@ -21,6 +22,7 @@ import yaml
 
 from tools._repository import ROOT
 from tools.check_dependency_audits import (
+    NODE_COMMAND,
     NODE_LOCK,
     PYTHON_COMMANDS,
     PYTHON_LOCKS,
@@ -185,29 +187,33 @@ def test_each_python_audit_propagates_findings(
 @pytest.mark.parametrize(
     "replacement",
     [
-        "npm audit --audit-level=high --prefix editors/vscode",
+        "npm audit --prefix editors/vscode",
         "npm audit --omit=dev --prefix editors/vscode",
-        "npm audit --prefix editors/vscode || true",
-        "echo 'npm audit --prefix editors/vscode'",
-        "# npm audit --prefix editors/vscode",
+        NODE_COMMAND + " || true",
+        "echo " + shlex.quote(NODE_COMMAND),
+        "# " + NODE_COMMAND,
+        NODE_COMMAND.replace("new Date()", "new Date('2026-12-01')"),
+        NODE_COMMAND.replace("npm-audit-gate.mjs", "clean.mjs"),
     ],
 )
 def test_npm_audit_rejects_weakened_commands(audit_root: Path, replacement: str) -> None:
-    """Thresholds, production-only filtering and nonexecuting text refuse.
+    """Only the waiver gate over the unfiltered audit, on the current clock, is accepted.
 
     Parameters
     ----------
     audit_root : Path
         Independent Git worktree containing the actual locks and workflows.
     replacement : str
-        Filtered, suppressed or nonexecuting npm audit command.
+        Ungated, filtered, suppressed, clock-pinned or nonexecuting audit command.
     """
     path = audit_root / ".github/workflows/security.yml"
-    path.write_text(
-        path.read_text().replace("run: npm audit --prefix editors/vscode", f"run: {replacement}")
-    )
-    assert any(
-        "npm audit --prefix editors/vscode" in e for e in dependency_audit_errors(audit_root)
+    document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    step = document["jobs"]["npm-audit"]["steps"][-1]
+    assert step["run"] == NODE_COMMAND
+    step["run"] = replacement
+    path.write_text(yaml.safe_dump(document), encoding="utf-8")
+    assert f"dependency audit is missing a blocking command: {NODE_COMMAND}" in (
+        dependency_audit_errors(audit_root)
     )
 
 

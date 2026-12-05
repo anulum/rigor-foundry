@@ -46,7 +46,13 @@ SEMGREP_IMAGE = re.compile(
 SEMGREP_PIN = re.compile(r"^semgrep==(?P<version>[0-9]+\.[0-9]+\.[0-9]+) \\$", re.MULTILINE)
 AUDIT_FLAGS = "--require-hashes --disable-pip --strict"
 PYTHON_COMMANDS = tuple(f"python -m pip_audit -r {path} {AUDIT_FLAGS}" for path in PYTHON_LOCKS)
-NODE_COMMAND = "npm audit --prefix editors/vscode"
+# The npm audit runs unfiltered; the gate fails on every finding that no expiring development
+# waiver in .github/dependency-waivers.json covers (see tools/check_dependency_waivers.py).
+NODE_COMMAND = (
+    'node --input-type=module -e "import {auditGate, npmCli} from '
+    "'./editors/vscode/scripts/npm-audit-gate.mjs'; process.exitCode = auditGate(process.cwd(), "
+    'npmCli(process.execPath, process.platform), new Date());"'
+)
 GUARD_COVERAGE_COMMAND = (
     "python -m pytest tests/test_check_dependency_audits.py tests/test_check_dependency_waivers.py "
     "tests/test_check_semgrep_isolation.py "

@@ -42,7 +42,8 @@ EDITOR_NATIVE_BUILD_JOB = {
         },
         {
             "name": "Audit locked extension dependencies",
-            "run": "npm audit --prefix editors/vscode",
+            "run": "node --input-type=module -e \"import {auditGate, npmCli} from './editors/vscode/scripts/npm-audit-gate.mjs'; "
+            'process.exitCode = auditGate(process.cwd(), npmCli(process.execPath, process.platform), new Date());"',
         },
         {
             "name": "Build and bind fresh Windows native artifact",
