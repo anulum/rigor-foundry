@@ -32,6 +32,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   days. The dependency-waiver guard refuses every other waiver, all Python
   waivers and expired ones. The first two waivers cover typedoc's minimatch
   10.2.6 copy (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) until 2026-12-11.
+- The container's Debian security feed moves from the 2026-11-24 snapshot to
+  the 2026-12-04 snapshot (20261204T051318Z), the first one that carries
+  OpenSSL 3.5.10-1~deb13u1. It fixes CVE-2026-107494 and CVE-2026-124709 in
+  libssl3t64, openssl and openssl-provider-legacy, which the image scan
+  reported as HIGH on 2026-12-05.
 
 ### Fixed
 
