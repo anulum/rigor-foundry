@@ -5,6 +5,27 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `tests/test_owner_mark_licences.py` pins the licence of every owner brand
+  mark as REUSE itself resolves it. Each kit file and logo must resolve to
+  exactly `LicenseRef-Owner-Supplied-Emblem`, and the kit must match its
+  `SHA256SUMS`, with no unlisted file. Before, a path dropped from the
+  owner-mark override in `REUSE.toml` still passed `reuse lint`, because the
+  file fell back to the `docs/assets/*` licence. The module needs the REUSE
+  library, which only `requirements/ci.txt` installs, so the exhaustive
+  shards do not collect it (`tests/conftest.py`). The quality job runs it
+  after `reuse lint` and type-checks it with the rest of `tests`.
+  `tests/test_owner_mark_licence_lane.py`, which the shards do collect, fails
+  if that quality step disappears or `conftest.py` ignores any other file.
+
+### Fixed
+
+- The black ANULUM company logo, `docs/assets/anulum_logo_company.jpg`,
+  resolved to `Apache-2.0`. It is an owner mark, named by
+  `LicenseRef-Owner-Supplied-Emblem` as one of "the ANULUM logos", and now
+  joins the owner-mark override in `REUSE.toml`.
+
 ### Changed
 
 - The README's header image and closing logos load from absolute

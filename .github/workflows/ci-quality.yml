@@ -143,6 +143,8 @@ jobs:
         run: python -m bandit -q -c pyproject.toml -r src/rigor_foundry tools
       - name: Licence conformance
         run: python -m reuse lint
+      - name: Owner brand mark licences
+        run: python -m pytest -p no:cacheprovider tests/test_owner_mark_licences.py
       - name: Run repository self-audit and native controls
         run: |
           python -m rigor_foundry scan --root . --policy rigor-foundry-policy.json --json-out self-audit-report.json --markdown-out self-audit-report.md
