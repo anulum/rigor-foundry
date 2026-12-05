@@ -31,7 +31,7 @@ EDITOR_NATIVE_BUILD_JOB = {
         {
             "uses": "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
             "with": {
-                "node-version": "22.23.3",
+                "node-version": "26.14.0",
                 "cache": "npm",
                 "cache-dependency-path": "editors/vscode/package-lock.json",
             },
@@ -129,7 +129,7 @@ EDITOR_NATIVE_ADMISSION = {
 EDITOR_NODE_SETUP = {
     "uses": "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
     "with": {
-        "node-version": "22.23.3",
+        "node-version": "26.14.0",
         "cache": "npm",
         "cache-dependency-path": "editors/vscode/package-lock.json",
     },

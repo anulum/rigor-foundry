@@ -11,7 +11,7 @@
 
 ## Environment
 
-Use Node.js 22.23.3 for the editor toolchain alongside the Python environment.
+Use Node.js 26.14.0 for the editor toolchain alongside the Python environment.
 The extension runs inside VS Code's own runtime; the Node pin applies to its
 development tools.
 

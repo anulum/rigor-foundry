@@ -27,7 +27,7 @@ or a newer selection refuse completion without replacing the selected evidence.
 See the project documentation for installation, configuration, and the exact
 trust boundary.
 
-Development uses Node.js 22.23.3 and the committed dependency lock. Install with
+Development uses Node.js 26.14.0 and the committed dependency lock. Install with
 `npm ci --ignore-scripts --engine-strict`, then run `npm run check` for typed
 lint, formatting, strict typing, documentation and unit tests. Run
 `npm run test:coverage` with a real VS Code host and RigorFoundry CLI for the

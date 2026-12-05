@@ -125,7 +125,7 @@ excludes the staged Windows binding and vendor files from that archive.
 Byte comparisons require matching Node and VSCE versions and file permissions.
 Windows comparisons additionally require identical admitted native input bytes.
 
-Development uses Node.js 22.23.3. `npm run check` runs typed ESLint, formatting,
+Development uses Node.js 26.14.0. `npm run check` runs typed ESLint, formatting,
 both strict compiler projects, compilation, documentation validation and unit
 tests. `npm run test:coverage` runs that complete check plus the real host and
 requires 100% statements, branches, functions and lines for every maintained
@@ -214,7 +214,7 @@ the exact host and the artifact name remain explicit.
 
 The required Windows native producer builds the locked Koffi sources with MSVC,
 stages their binding metadata, and uploads one native payload before any
-supported host job can run. The build and analysis tools use Node.js 22.23.3.
+supported host job can run. The build and analysis tools use Node.js 26.14.0.
 The receipt binds every editor source input, its producer workflow and
 host-installation action, the repository licence, all native payload members,
 the Git revision, repository, run ID and attempt. Source fingerprints and

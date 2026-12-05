@@ -7,6 +7,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The editor toolchain moves from Node.js 22.23.3 to Node.js 26.14.0, the
+  current long-term support release. The editor, security and SBOM workflows,
+  the workflow policy and the development documentation name the same version.
+  Windows native payloads record the Node.js version that built them, so the
+  first build after this change records 26.14.0.
+
 - `rigor report-diff` emits schema 1.1 and reports related-anchor changes
   for retained candidates when both inputs use audit report 1.4. Historical
   report-diff 1.0 records still replay with their original digest.

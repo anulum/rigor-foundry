@@ -188,7 +188,7 @@ export async function testValidationRaces(api: RigorFoundryApi, fixture: string)
           assert.equal(trace.reviewSecurity, trace.reportSecurity);
           assert.equal(trace.directorySecurity, trace.reportSecurity.replace(";;FR;", ";;FA;"));
         } else {
-          assert.ok("nodeVersion" in trace && trace.nodeVersion === "v22.23.3");
+          assert.ok("nodeVersion" in trace && trace.nodeVersion === "v26.14.0");
           assert.ok("reportMode" in trace && trace.reportMode === 0o400);
           assert.ok("reviewMode" in trace && trace.reviewMode === 0o400);
           assert.ok("directoryMode" in trace && trace.directoryMode === 0o700);
