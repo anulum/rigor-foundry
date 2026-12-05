@@ -25,6 +25,13 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Raise the VS Code extension's development-tool overrides to glob 14.0.7
+  (GHSA-qxr8-q827-836c) and minimatch 11.0.10 (GHSA-cf2h-pxjq-68xw,
+  GHSA-c859-jr93-m5j4), and lock cross-spawn 7.1.2 (GHSA-ghv9-86vm-4v8m,
+  GHSA-m6qr-m48x-3xhh) inside ESLint's range. typedoc 0.28.20 still keeps
+  minimatch 10.2.6, which has no patched release, so the npm audit reports
+  that one path until typedoc accepts minimatch 11.
+
 - A lockfile holding a URL that `urllib` cannot split, such as an unclosed IPv6
   host, is refused `unparseable` instead of ending the whole repository audit.
   Cargo Git sources, Pipenv `file` URLs, pnpm tarballs and Yarn Berry

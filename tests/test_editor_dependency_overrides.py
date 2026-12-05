@@ -7,9 +7,10 @@
 # RigorFoundry — the editor tooling's npm overrides, pinned to their reviewed scope
 """Pin the VS Code extension's npm ``overrides`` so the one exception cannot widen.
 
-The extension's development tools still declare minimatch 10 and glob 13. glob 14.0.2 fixes
-GHSA-3g3m-2fjr-6pw4 and minimatch 11.0.1 fixes GHSA-g3hv-75wg-m249, so ``overrides`` installs
-both everywhere, except under typedoc: typedoc 0.28.20 calls minimatch's ``matchOne``, which
+The extension's development tools still declare minimatch 10 and glob 13. glob 14.0.7 fixes
+GHSA-3g3m-2fjr-6pw4 and GHSA-qxr8-q827-836c, and minimatch 11.0.10 fixes GHSA-g3hv-75wg-m249,
+GHSA-cf2h-pxjq-68xw and GHSA-c859-jr93-m5j4, so ``overrides`` installs both everywhere, except under
+typedoc: typedoc 0.28.20 calls minimatch's ``matchOne``, which
 minimatch 11 made private (TypeStrong/typedoc#3150). That one path keeps minimatch 10.2.6 and stays
 in the npm audit, under the owner's 2026-11-23 decision to wait for a compatible upstream release.
 
@@ -27,7 +28,7 @@ import pytest
 from tools._repository import ROOT
 
 EDITOR = ROOT / "editors" / "vscode"
-OVERRIDES = {"glob": "14.0.2", "minimatch": "11.0.1", "typedoc": {"minimatch": "10.2.6"}}
+OVERRIDES = {"glob": "14.0.7", "minimatch": "11.0.10", "typedoc": {"minimatch": "10.2.6"}}
 EXCEPTED = "node_modules/typedoc"
 
 
@@ -83,7 +84,7 @@ def test_the_overrides_are_exactly_the_reviewed_three() -> None:
     assert package["devDependencies"]["typedoc"] == "0.28.20"
 
 
-@pytest.mark.parametrize(("name", "version"), [("minimatch", "11.0.1"), ("glob", "14.0.2")])
+@pytest.mark.parametrize(("name", "version"), [("minimatch", "11.0.10"), ("glob", "14.0.7")])
 def test_every_requirer_resolves_the_patched_release_except_typedoc(
     name: str, version: str
 ) -> None:
@@ -118,7 +119,7 @@ def test_the_excepted_path_is_typedoc_0_28_20_which_still_requires_minimatch_10(
     unpatched = sorted(
         path
         for path, entry in packages.items()
-        if path.rsplit("node_modules/", 1)[-1] == "minimatch" and entry["version"] != "11.0.1"
+        if path.rsplit("node_modules/", 1)[-1] == "minimatch" and entry["version"] != "11.0.10"
     )
     assert unpatched == [_resolve(packages, EXCEPTED, "minimatch")]
 
