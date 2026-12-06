@@ -20,6 +20,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
+import type { KoffiFunc } from "koffi";
 import type { NativeFileIdentity } from "../../src/windowsResources.js";
 
 void test(
@@ -134,6 +135,8 @@ void test(
   async (context) => {
     const { WindowsDirectory, WindowsFile, WindowsResourceError, requireHandle } =
       await import("../../src/windowsResources.js");
+    const { checkedHandle, checkedStringLength } =
+      await import("../../src/windowsNativeChecks.js");
     const abi = await import("../../src/windowsAbi.js");
     const root = await mkdtemp(path.join(tmpdir(), "rigor-native-open-failure-"));
     const unused = Array.from(
@@ -221,6 +224,13 @@ void test(
     const parent = WindowsDirectory.open(root);
     try {
       const before = parent.identity();
+      const oneCharacter = Buffer.alloc(2);
+      const required = abi.getFinalPath(parent.handle, oneCharacter, 1, 1);
+      assert.ok(required > 1);
+      assert.throws(
+        () => checkedStringLength("GetFinalPathNameByHandleW", required, 1, "final path"),
+        { api: "GetFinalPathNameByHandleW" },
+      );
       assert.throws(
         () => parent.child("own-junction"),
         /native Windows resource is not the required non-reparse disk object/u,
@@ -256,7 +266,23 @@ void test(
       assert.throws(() => parent.child("regular.txt"), WindowsResourceError);
       assert.throws(() => WindowsDirectory.open(file), WindowsResourceError);
       assert.throws(() => parent.file("directory"), WindowsResourceError);
-      assert.throws(() => parent.file("not-created.txt"), WindowsResourceError);
+      assert.throws(() => parent.file("not-created.txt"), {
+        api: "NtCreateFile",
+        code: 2,
+        message: "native Windows relative open failed (2)",
+      });
+      assert.throws(
+        () =>
+          checkedHandle(
+            "CreateFileW",
+            abi.createFile(path.join(root, "not-created.txt"), 0x80, 1, null, 3, 0x2200000, null),
+          ),
+        {
+          api: "CreateFileW",
+          code: 2,
+          message: "native Windows CreateFileW failed (2)",
+        },
+      );
       for (const name of [
         "",
         ".",
@@ -343,6 +369,7 @@ void test(
         assert.equal(error.errors.length, 1);
         const original: unknown = error.errors[0];
         assert.ok(original instanceof WindowsResourceError);
+        assert.equal(original.api, "CloseHandle");
         assert.equal(original.code, 6);
         assert.equal(original.message, "native Windows directory close failed (6)");
         return true;
@@ -352,9 +379,37 @@ void test(
 );
 
 void test(
+  "native SID conversion retains the owned DACL's decimal identity contract",
+  { skip: process.platform !== "win32" },
+  async () => {
+    const abi = await import("../../src/windowsAbi.js");
+    const { checkedHandle, checkedUserSid, checkWin32 } =
+      await import("../../src/windowsNativeChecks.js");
+    const advapi = abi.koffi.load("advapi32.dll");
+    const convert: KoffiFunc<(sid: string, result: unknown[]) => number> = advapi.func(
+      "int32_t __stdcall ConvertStringSidToSidW(const char16_t *sid, _Out_ void **result)",
+    );
+    for (const text of ["S-1-5-1", "S-1-0x000100000000-1"]) {
+      const result: unknown[] = [null];
+      checkWin32("ConvertStringSidToSidW", convert(text, result));
+      const sid = checkedHandle("ConvertStringSidToSidW", result[0]);
+      try {
+        if (text === "S-1-5-1") assert.equal(checkedUserSid(sid), text);
+        else assert.throws(() => checkedUserSid(sid), /native user SID is unsupported/u);
+      } finally {
+        assert.equal(abi.localFree(sid), null);
+      }
+    }
+  },
+);
+
+void test(
   "native failure codes and exported ABI value bounds retain their declared representations",
   { skip: process.platform !== "win32" },
   async () => {
+    const abi = await import("../../src/windowsAbi.js");
+    const { checkBufferProbe, checkedHandle, checkedPointer, checkWin32 } =
+      await import("../../src/windowsNativeChecks.js");
     const {
       WindowsFile,
       WindowsResourceError,
@@ -363,8 +418,44 @@ void test(
       requireInteger,
       requireRecord,
     } = await import("../../src/windowsResources.js");
+    assert.throws(
+      () => {
+        checkBufferProbe(
+          "GetTokenInformation",
+          abi.getTokenInformation(0n, 1, null, 0, [0]),
+          "token user size probe",
+        );
+      },
+      { api: "GetTokenInformation", code: 6 },
+    );
+    const current = checkedPointer("GetCurrentProcess", abi.getCurrentProcess());
+    const tokenResult: unknown[] = [null];
+    checkWin32("OpenProcessToken", abi.openProcessToken(current, 8, tokenResult));
+    const token = checkedHandle("OpenProcessToken", tokenResult[0]);
+    try {
+      const size = [0];
+      checkBufferProbe("GetTokenInformation", abi.getTokenInformation(token, 1, null, 0, size));
+      const length = requireInteger(size[0], 65536);
+      const buffer = Buffer.alloc(length);
+      assert.throws(
+        () => {
+          checkBufferProbe(
+            "GetTokenInformation",
+            abi.getTokenInformation(token, 1, buffer, buffer.length, size),
+            "token user size probe",
+          );
+        },
+        { api: "GetTokenInformation" },
+      );
+    } finally {
+      checkWin32("CloseHandle", abi.closeHandle(token));
+    }
     const invalid = new WindowsFile(0n);
-    assert.throws(() => invalid.identity(), WindowsResourceError);
+    assert.throws(() => invalid.identity(), {
+      api: "GetFileInformationByHandle",
+      code: 6,
+      message: "native Windows file identity failed (6)",
+    });
     assert.throws(() => {
       invalid.close();
     }, WindowsResourceError);
@@ -373,6 +464,7 @@ void test(
       (error: unknown): boolean => {
         assert.ok(error instanceof WindowsResourceError);
         assert.equal(error.code, 6);
+        assert.equal(error.api, "GetFinalPathNameByHandleW");
         assert.equal(error.message, "native Windows final path failed (6)");
         return true;
       },

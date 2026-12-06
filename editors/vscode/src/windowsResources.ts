@@ -15,6 +15,17 @@
 import path from "node:path";
 import { createHash } from "node:crypto";
 import * as abi from "./windowsAbi.js";
+import {
+  checkBufferProbe,
+  checkedHandle,
+  checkedPointer,
+  checkedStringLength,
+  checkedUserSid,
+  checkNtStatus,
+  checkWin32,
+} from "./windowsNativeChecks.js";
+
+export { WindowsResourceError } from "./windowsNativeChecks.js";
 
 /** Immutable native file metadata, without synthesized POSIX mode or timestamps. */
 export interface NativeFileIdentity {
@@ -34,21 +45,6 @@ export interface NativeFileIdentity {
   readonly created: bigint;
 }
 
-/** Refusal retaining the native numeric code without displaying untrusted path text. */
-export class WindowsResourceError extends Error {
-  /** Win32 error code, captured before any further native API call. */
-  public readonly code: number;
-  /**
-   * Capture a native failure from an immediate API result.
-   * @param operation - Authored operation name.
-   * @param code - Actual saved Windows error or translated NTSTATUS.
-   */
-  public constructor(operation: string, code = abi.getLastError()) {
-    super(`native Windows ${operation} failed (${String(code)})`);
-    this.code = code;
-  }
-}
-
 /**
  * Validate an actual non-NULL, non-invalid native handle.
  * @param value - Unknown native output.
@@ -56,11 +52,7 @@ export class WindowsResourceError extends Error {
  * @throws {WindowsResourceError} If the native API returned no valid resource.
  */
 export function requireHandle(value: unknown): bigint {
-  const pointer = abi.nativePointer(value);
-  if (pointer === null || pointer === 0n || pointer === -1n || pointer === 0xffffffffffffffffn) {
-    throw new WindowsResourceError("handle acquisition");
-  }
-  return pointer;
+  return checkedHandle("handle acquisition", value);
 }
 
 /**
@@ -91,6 +83,25 @@ export function requireInteger(value: unknown, maximum = 0xffffffff): number {
 }
 
 /**
+ * Validate a bounded native byte count before performing I/O or decoding its output.
+ * @param value - Native count.
+ * @param minimum - Smallest count that makes progress or permits the intended decode.
+ * @param maximum - Capacity admitted by the caller.
+ * @param message - Diagnostic for a count below the minimum.
+ * @returns Exact admitted count.
+ */
+function requireByteCount(
+  value: unknown,
+  minimum: number,
+  maximum: number,
+  message: string,
+): number {
+  const count = requireInteger(value, maximum);
+  if (count < minimum) throw new Error(message);
+  return count;
+}
+
+/**
  * Decode FILETIME without losing its high bits.
  * @param value - Native FILETIME record.
  * @returns Exact unsigned tick count.
@@ -109,8 +120,11 @@ function fileTime(value: unknown): bigint {
  */
 function identity(handle: bigint, directory: boolean): NativeFileIdentity {
   const buffer = Buffer.alloc(abi.koffi.sizeof(abi.nativeTypes.fileInformation));
-  if (abi.getFileInformation(handle, buffer) === 0)
-    throw new WindowsResourceError("file identity");
+  checkWin32(
+    "GetFileInformationByHandle",
+    abi.getFileInformation(handle, buffer),
+    "file identity",
+  );
   const data = requireRecord(abi.koffi.decode(buffer, abi.nativeTypes.fileInformation));
   const attributes = requireInteger(data["attributes"]);
   if (
@@ -142,8 +156,13 @@ function identity(handle: bigint, directory: boolean): NativeFileIdentity {
  */
 export function nativePath(handle: bigint, flags = 1): string {
   const buffer = Buffer.alloc(65536);
-  const length = abi.getFinalPath(handle, buffer, buffer.length / 2, flags);
-  if (length === 0 || length >= buffer.length / 2) throw new WindowsResourceError("final path");
+  const capacity = buffer.length / 2;
+  const length = checkedStringLength(
+    "GetFinalPathNameByHandleW",
+    abi.getFinalPath(handle, buffer, capacity, flags),
+    capacity,
+    "final path",
+  );
   return buffer.subarray(0, length * 2).toString("utf16le");
 }
 
@@ -174,32 +193,26 @@ function component(name: string): void {
  * @returns Current process user SID.
  */
 function currentUserSid(): string {
-  const current = abi.nativePointer(abi.getCurrentProcess());
-  if (current === null) throw new Error("current native process is unavailable");
+  const current = checkedPointer("GetCurrentProcess", abi.getCurrentProcess(), "current process");
   const output: unknown[] = [null];
-  if (abi.openProcessToken(current, 8, output) === 0)
-    throw new WindowsResourceError("process token");
-  const token = requireHandle(output[0]);
-  let string: bigint | undefined;
+  checkWin32("OpenProcessToken", abi.openProcessToken(current, 8, output), "process token");
+  const token = checkedHandle("OpenProcessToken", output[0], "handle acquisition");
   try {
     const size = [0];
-    if (abi.getTokenInformation(token, 1, null, 0, size) !== 0 || abi.getLastError() !== 122) {
-      throw new Error("native token did not supply a required buffer size");
-    }
-    const bytes = requireInteger(size[0], 65536);
-    if (bytes < 8) throw new Error("native token user buffer is too small");
+    checkBufferProbe(
+      "GetTokenInformation",
+      abi.getTokenInformation(token, 1, null, 0, size),
+      "token user size probe",
+    );
+    const bytes = requireByteCount(size[0], 8, 65536, "native token user buffer is too small");
     const buffer = Buffer.alloc(bytes);
-    if (abi.getTokenInformation(token, 1, buffer, buffer.length, size) === 0)
-      throw new WindowsResourceError("token user");
-    const result: unknown[] = [null];
-    if (abi.sidToString(buffer.readBigUInt64LE(0), result) === 0)
-      throw new WindowsResourceError("user SID");
-    string = requireHandle(result[0]);
-    const sid = abi.koffi.decode.string16(string);
-    if (!/^S-1-(?:\d+-)*\d+$/.test(sid)) throw new Error("native user SID is unsupported");
-    return sid;
+    checkWin32(
+      "GetTokenInformation",
+      abi.getTokenInformation(token, 1, buffer, buffer.length, size),
+      "token user",
+    );
+    return checkedUserSid(buffer.readBigUInt64LE(0));
   } finally {
-    if (string !== undefined) abi.localFree(string);
     abi.closeHandle(token);
   }
 }
@@ -212,12 +225,16 @@ function currentUserSid(): string {
 function securityDescriptor(access: "FA" | "FR"): bigint {
   const sid = currentUserSid();
   const result: unknown[] = [null];
-  if (
-    abi.stringToSecurityDescriptor(`O:${sid}D:P(A;;${access};;;${sid})`, 1, result, null) === 0
-  ) {
-    throw new WindowsResourceError("private security descriptor");
-  }
-  return requireHandle(result[0]);
+  checkWin32(
+    "ConvertStringSecurityDescriptorToSecurityDescriptorW",
+    abi.stringToSecurityDescriptor(`O:${sid}D:P(A;;${access};;;${sid})`, 1, result, null),
+    "private security descriptor",
+  );
+  return checkedHandle(
+    "ConvertStringSecurityDescriptorToSecurityDescriptorW",
+    result[0],
+    "handle acquisition",
+  );
 }
 
 /**
@@ -262,9 +279,8 @@ function openRelative(
       null,
       0,
     );
-    if (status < 0)
-      throw new WindowsResourceError("relative open", abi.ntStatusToDosError(status));
-    const handle = requireHandle(result[0]);
+    checkNtStatus("NtCreateFile", status, "relative open");
+    const handle = checkedHandle("NtCreateFile", result[0], "handle acquisition");
     try {
       identity(handle, directory);
     } catch (error: unknown) {
@@ -317,17 +333,26 @@ export class WindowsFile {
     while (offset < bytes.length) {
       const block = bytes.subarray(offset, Math.min(bytes.length, offset + 1048576));
       const count = [0];
-      if (abi.readFile(this.handle, block, block.length, count, null) === 0)
-        throw new WindowsResourceError("file read");
-      const read = requireInteger(count[0], block.length);
-      if (read === 0) throw new Error("native evidence file shortened during its read");
-      offset += read;
+      checkWin32(
+        "ReadFile",
+        abi.readFile(this.handle, block, block.length, count, null),
+        "file read",
+      );
+      offset += requireByteCount(
+        count[0],
+        1,
+        block.length,
+        "native evidence file shortened during its read",
+      );
     }
     const extra = [0];
-    if (abi.readFile(this.handle, Buffer.alloc(1), 1, extra, null) === 0)
-      throw new WindowsResourceError("file end check");
-    if (extra[0] !== 0 || !sameIdentity(before, this.identity()))
-      throw new Error("native evidence file changed during its read");
+    checkWin32(
+      "ReadFile",
+      abi.readFile(this.handle, Buffer.alloc(1), 1, extra, null),
+      "file end check",
+    );
+    requireReadEnd(extra[0]);
+    requireStableRead(before, this.identity());
     return bytes;
   }
   /**
@@ -339,13 +364,19 @@ export class WindowsFile {
     while (offset < bytes.length) {
       const block = bytes.subarray(offset, Math.min(bytes.length, offset + 1048576));
       const count = [0];
-      if (abi.writeFile(this.handle, block, block.length, count, null) === 0)
-        throw new WindowsResourceError("private input write");
-      const written = requireInteger(count[0], block.length);
-      if (written === 0) throw new Error("private input write made no progress");
-      offset += written;
+      checkWin32(
+        "WriteFile",
+        abi.writeFile(this.handle, block, block.length, count, null),
+        "private input write",
+      );
+      offset += requireByteCount(
+        count[0],
+        1,
+        block.length,
+        "private input write made no progress",
+      );
     }
-    if (abi.flushFile(this.handle) === 0) throw new WindowsResourceError("private input flush");
+    checkWin32("FlushFileBuffers", abi.flushFile(this.handle), "private input flush");
   }
   /**
    * Set an explicit protected current-user DACL on this owned private input.
@@ -354,8 +385,11 @@ export class WindowsFile {
   public permissions(access: "FR" | "FA"): void {
     const descriptor = securityDescriptor(access);
     try {
-      if (abi.setObjectSecurity(this.handle, 0x80000004, descriptor) === 0)
-        throw new WindowsResourceError("private input DACL");
+      checkWin32(
+        "SetKernelObjectSecurity",
+        abi.setObjectSecurity(this.handle, 0x80000004, descriptor),
+        "private input DACL",
+      );
     } finally {
       abi.localFree(descriptor);
     }
@@ -364,14 +398,17 @@ export class WindowsFile {
   public discard(): void {
     const information = Buffer.alloc(4);
     information.writeInt32LE(1);
-    if (abi.setFileInformation(this.handle, 4, information, information.length) === 0)
-      throw new WindowsResourceError("owned file discard");
+    checkWin32(
+      "SetFileInformationByHandle",
+      abi.setFileInformation(this.handle, 4, information, information.length),
+      "owned file discard",
+    );
   }
   /** Release the owned handle exactly once. */
   public close(): void {
     if (this.resource !== undefined) {
       const resource = this.resource;
-      if (abi.closeHandle(resource) === 0) throw new WindowsResourceError("file close");
+      checkWin32("CloseHandle", abi.closeHandle(resource), "file close");
       this.resource = undefined;
     }
   }
@@ -393,6 +430,98 @@ export function sameIdentity(left: NativeFileIdentity, right: NativeFileIdentity
     left.written === right.written &&
     left.created === right.created
   );
+}
+
+/**
+ * Refuse changes between two observations of an owned file.
+ * @param before - Native metadata observed before reading.
+ * @param after - Native metadata obtained from the same retained handle after reading.
+ */
+export function requireStableRead(before: NativeFileIdentity, after: NativeFileIdentity): void {
+  if (!sameIdentity(before, after))
+    throw new Error("native evidence file changed during its read");
+}
+
+/**
+ * Require the one-byte read past the observed file length to reach EOF.
+ * @param bytes - Native count returned by the end check.
+ */
+export function requireReadEnd(bytes: number | undefined): void {
+  if (bytes !== 0) throw new Error("native evidence file changed during its read");
+}
+
+/**
+ * Release a rejected file and discard it only if this invocation created it.
+ * @param file - Owned file that failed a post-acquisition check.
+ * @param created - Whether the failed operation exclusively created this file.
+ * @param cause - Original operation failure.
+ */
+export function rejectAcquiredFile(file: WindowsFile, created: boolean, cause: unknown): never {
+  try {
+    if (created) file.discard();
+  } finally {
+    file.close();
+  }
+  throw cause;
+}
+
+/**
+ * Refuse a retained directory that does not match the expected volume and file index.
+ * @param current - Current handle-bound directory identity.
+ * @param expected - Expected identity obtained from the retained resource.
+ * @param message - Stable diagnostic for the supported lifecycle operation.
+ */
+function requireDirectoryIdentity(
+  current: NativeFileIdentity,
+  expected: NativeFileIdentity,
+  message: string,
+): void {
+  if (current.volume !== expected.volume || current.fileId !== expected.fileId) {
+    throw new Error(message);
+  }
+}
+
+/**
+ * Attempt an owned handle close and keep any failure for the caller's cleanup report.
+ * @param handle - Owned handle to release.
+ * @param failures - Failures collected in the order they occurred.
+ * @param operation - Diagnostic for this release.
+ * @returns Whether the handle was released.
+ */
+function closeAndCollectFailure(handle: bigint, failures: unknown[], operation: string): boolean {
+  try {
+    checkWin32("CloseHandle", abi.closeHandle(handle), operation);
+    return true;
+  } catch (error: unknown) {
+    failures.push(error);
+    return false;
+  }
+}
+
+/**
+ * Discard an exact owned directory and release its handle even if discarding fails.
+ * @param handle - Owned directory handle, transferred to this operation.
+ * @param expected - Previously captured identity of the owned directory.
+ */
+export function discardAndCloseDirectory(handle: bigint, expected: NativeFileIdentity): void {
+  const failures: unknown[] = [];
+  try {
+    const current = identity(handle, true);
+    requireDirectoryIdentity(current, expected, "owned private directory changed before cleanup");
+    const information = Buffer.alloc(4);
+    information.writeInt32LE(1);
+    checkWin32(
+      "SetFileInformationByHandle",
+      abi.setFileInformation(handle, 4, information, information.length),
+      "owned directory discard",
+    );
+  } catch (error: unknown) {
+    failures.push(error);
+  }
+  closeAndCollectFailure(handle, failures, "owned directory discard handle close");
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1)
+    throw new AggregateError(failures, "native Windows directory discard and close failed");
 }
 
 /** Retained complete local NTFS directory chain with write/delete sharing denied. */
@@ -428,8 +557,7 @@ export class WindowsDirectory {
    */
   public identity(): NativeFileIdentity {
     const current = identity(this.handle, true);
-    if (current.volume !== this.original.volume || current.fileId !== this.original.fileId)
-      throw new Error("native Windows directory identity changed");
+    requireDirectoryIdentity(current, this.original, "native Windows directory identity changed");
     return current;
   }
   /**
@@ -448,31 +576,32 @@ export class WindowsDirectory {
     for (const name of components) component(name);
     if (abi.getDriveType(parsed.root) !== 3)
       throw new Error("native evidence requires a fixed local NTFS volume");
-    const handles: bigint[] = [];
+    const first = checkedHandle(
+      "CreateFileW",
+      abi.createFile(parsed.root, 0x1000a1, 1, null, 3, 0x2200000, null),
+      "handle acquisition",
+    );
+    const handles = [first];
+    let leaf = first;
     try {
-      handles.push(
-        requireHandle(abi.createFile(parsed.root, 0x1000a1, 1, null, 3, 0x2200000, null)),
-      );
-      const first = handles[0];
-      if (first === undefined) throw new Error("native root is unavailable");
       identity(first, true);
       let expected = nativePath(first);
       if (!/^\\\\\?\\Volume\{[0-9a-fA-F-]{36}\}\\$/.test(expected))
         throw new Error("native root has no supported GUID namespace");
       for (const name of components) {
-        const parent = handles.at(-1);
-        if (parent === undefined) throw new Error("native parent is unavailable");
-        const handle = openRelative(parent, name, true, false, 0x1000a1);
+        const handle = openRelative(leaf, name, true, false, 0x1000a1);
         handles.push(handle);
+        leaf = handle;
         expected = expected.replace(/\\$/, "") + "\\" + name;
         if (nativePath(handle).replace(/\\$/, "") !== expected.replace(/\\$/, ""))
           throw new Error("native directory name differs from its retained parent");
       }
-      const leaf = handles.at(-1);
-      if (leaf === undefined) throw new Error("native directory is unavailable");
       const filesystem = Buffer.alloc(128);
-      if (abi.getVolumeInformation(leaf, null, 0, null, null, null, filesystem, 64) === 0)
-        throw new WindowsResourceError("filesystem identity");
+      checkWin32(
+        "GetVolumeInformationByHandleW",
+        abi.getVolumeInformation(leaf, null, 0, null, null, null, filesystem, 64),
+        "filesystem identity",
+      );
       if (filesystem.toString("utf16le").split("\0", 1)[0] !== "NTFS")
         throw new Error("native evidence requires NTFS");
       return new WindowsDirectory(handles, expected);
@@ -490,15 +619,21 @@ export class WindowsDirectory {
   public child(name: string, create = false): WindowsDirectory {
     this.identity();
     component(name);
-    const current = abi.nativePointer(abi.getCurrentProcess());
-    if (current === null) throw new Error("current native process is unavailable");
+    const current = checkedPointer(
+      "GetCurrentProcess",
+      abi.getCurrentProcess(),
+      "current process",
+    );
     const handles: bigint[] = [];
     try {
       for (const handle of this.handles) {
         const duplicate: unknown[] = [null];
-        if (abi.duplicateHandle(current, handle, current, duplicate, 0, 0, 2) === 0)
-          throw new WindowsResourceError("parent duplication");
-        handles.push(requireHandle(duplicate[0]));
+        checkWin32(
+          "DuplicateHandle",
+          abi.duplicateHandle(current, handle, current, duplicate, 0, 0, 2),
+          "parent duplication",
+        );
+        handles.push(checkedHandle("DuplicateHandle", duplicate[0], "handle acquisition"));
       }
       const handle = openRelative(this.handle, name, true, create, 0x1000a1);
       handles.push(handle);
@@ -539,12 +674,7 @@ export class WindowsDirectory {
       this.identity();
       return file;
     } catch (error: unknown) {
-      try {
-        if (create) file.discard();
-      } finally {
-        file.close();
-      }
-      throw error;
+      rejectAcquiredFile(file, create, error);
     }
   }
   /**
@@ -555,35 +685,15 @@ export class WindowsDirectory {
   public discardChild(name: string, expected: NativeFileIdentity): void {
     this.identity();
     const handle = openRelative(this.handle, name, true, false, 0x1100a1);
-    const failures: unknown[] = [];
-    try {
-      const current = identity(handle, true);
-      if (current.volume !== expected.volume || current.fileId !== expected.fileId)
-        throw new Error("owned private directory changed before cleanup");
-      const information = Buffer.alloc(4);
-      information.writeInt32LE(1);
-      if (abi.setFileInformation(handle, 4, information, information.length) === 0)
-        throw new WindowsResourceError("owned directory discard");
-    } catch (error: unknown) {
-      failures.push(error);
-    }
-    try {
-      if (abi.closeHandle(handle) === 0)
-        throw new WindowsResourceError("owned directory discard handle close");
-    } catch (error: unknown) {
-      failures.push(error);
-    }
-    if (failures.length === 1) throw failures[0];
-    if (failures.length > 1)
-      throw new AggregateError(failures, "native Windows directory discard and close failed");
+    discardAndCloseDirectory(handle, expected);
   }
   /** Release every retained directory handle in reverse acquisition order. */
   public close(): void {
     const failures: unknown[] = [];
     for (const handle of [...this.handles].reverse()) {
-      if (abi.closeHandle(handle) === 0)
-        failures.push(new WindowsResourceError("directory close"));
-      else this.handles.splice(this.handles.indexOf(handle), 1);
+      if (closeAndCollectFailure(handle, failures, "directory close")) {
+        this.handles.splice(this.handles.indexOf(handle), 1);
+      }
     }
     if (failures.length > 0)
       throw new AggregateError(failures, "native directory handles did not all close");
