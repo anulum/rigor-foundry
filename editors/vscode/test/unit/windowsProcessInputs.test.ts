@@ -125,7 +125,7 @@ void test(
       Object.entries(process.env).filter(([key]) => key.toUpperCase() !== "PATH"),
     );
     const result = await runWindowsCommand(
-      path.win32.basename(process.execPath, ".exe"),
+      path.win32.basename(process.execPath).replace(/\.exe$/iu, ""),
       ["-p", "'found'"],
       options(root, {
         ...withoutPath,
@@ -268,12 +268,16 @@ void test(
       "fs.readSync(0,request,0,7,null);fs.closeSync(0);",
       "process.stdout.write('ready');setInterval(()=>{},1000);",
     ].join("");
+    let acknowledged = false;
     await assert.rejects(
       runWindowsCommand(process.execPath, ["-e", closesInput], {
         ...options(root),
         input: Buffer.from("request"),
         conversation: {
           onOutput: (_chunk, reply): void => {
+            // One reply only, even if the ready marker arrives in more than one read.
+            if (acknowledged) return;
+            acknowledged = true;
             reply(Buffer.from("ack"));
           },
         },

@@ -512,6 +512,7 @@ export async function runWindowsCommand(
       if (conversation === undefined || replyQueued || bytes.length < 1 || bytes.length > 16384)
         throw new Error("native worker reply is absent, repeated or exceeds its bound");
       replyQueued = true;
+      inputFinished = false; // Before queueing: cleanup must not close stdin under this write.
       inputWrite = (inputWrite ?? Promise.resolve()).then(() => writeInput(bytes, true));
       void inputWrite.catch((error: unknown): void => {
         inputFinished = true;
