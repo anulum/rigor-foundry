@@ -1,6 +1,13 @@
 {
   "files": [
     {
+      "dependency_boundary": "Native calls go through windowsAbi and the checked result helpers in windowsNativeChecks; this file owns only the resources those calls acquire. Process launch and job custody live in windowsProcess, the worker frame protocol in windowsProtocol, worker execution in windowsWorker and the controller's evidence settlement in windowsEvidence; they consume this file's identity, path and digest contracts but none of their logic is defined here.",
+      "lines": 710,
+      "path": "editors/vscode/src/windowsResources.ts",
+      "reassess_when": "The file exceeds 760 lines; a second resource family (pipes, sections or registry keys) is added here; or, once the editor coverage units U3 and U4 have landed, the shared value guards (requireRecord, requireInteger, requireHandle) and bytesDigest still live here while windowsProcess, windowsEvidence and windowsWorker import them, in which case they move to their own module.",
+      "responsibility": "Owned native NTFS resource custody for editor evidence: open files and directory chains relative to a retained root, bind and re-check their identity, read stability and final paths, apply the current-user protected DACLs, and discard and close acquired resources with the first failure preserved."
+    },
+    {
       "dependency_boundary": "Public adapter result and invocation records bind built-in profiles, trusted executable handles, sandbox provenance, isolated workspaces, and Git trust checks. Profile configuration and output interpretation live in adapter_profiles; process, environment, and sandbox primitives live in adapter_runtime; workspace custody lives in adapter_workspace. No campaign admission, policy authority, or remediation execution is owned here.",
       "lines": 761,
       "path": "src/rigor_foundry/adapters.py",
