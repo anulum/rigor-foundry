@@ -17,6 +17,13 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import * as abi from "./windowsAbi.js";
 import {
+  checkBufferProbe,
+  checkExact,
+  checkWait,
+  checkWin32,
+  checkedRange,
+} from "./windowsNativeChecks.js";
+import {
   WindowsDirectory,
   WindowsResourceError,
   nativePath,
@@ -158,12 +165,11 @@ function environmentBlock(environment: NodeJS.ProcessEnv): Buffer {
   ) {
     throw new Error("native Windows environment names and values must be unambiguous");
   }
-  entries.sort(([left], [right]) =>
-    left.toUpperCase() < right.toUpperCase()
-      ? -1
-      : left.toUpperCase() > right.toUpperCase()
-        ? 1
-        : 0,
+  // Names are unique ignoring case (checked above), so an ordinal upper-case order is total.
+  entries.sort(
+    ([left], [right]) =>
+      Number(left.toUpperCase() > right.toUpperCase()) -
+      Number(left.toUpperCase() < right.toUpperCase()),
   );
   const block = Buffer.from(
     entries.map(([key, value]) => `${key}=${value}`).join("\0") + "\0\0",
@@ -260,7 +266,7 @@ export async function runWindowsCommand(
   const release = (handle: bigint): void => {
     const index = handles.indexOf(handle);
     if (index < 0) throw new Error("native handle ownership was lost");
-    if (abi.closeHandle(handle) === 0) throw new WindowsResourceError("handle close");
+    checkWin32("CloseHandle", abi.closeHandle(handle), "handle close");
     handles.splice(index, 1);
   };
   /**
@@ -276,8 +282,7 @@ export async function runWindowsCommand(
       descriptor: null,
       inherit: 0,
     });
-    if (abi.createPipe(reader, writer, security, 65536) === 0)
-      throw new WindowsResourceError("pipe creation");
+    checkWin32("CreatePipe", abi.createPipe(reader, writer, security, 65536), "pipe creation");
     return [own(reader[0]), own(writer[0])];
   };
   /**
@@ -338,27 +343,45 @@ export async function runWindowsCommand(
       peakProcessMemory: 0,
       peakJobMemory: 0,
     });
-    if (abi.setJobInformation(job, 9, limits, limits.length) === 0)
-      throw new WindowsResourceError("job limits");
+    checkWin32(
+      "SetInformationJobObject",
+      abi.setJobInformation(job, 9, limits, limits.length),
+      "job limits",
+    );
     const size: unknown[] = [0];
-    if (abi.initializeAttributes(null, 1, 0, size) !== 0 || abi.getLastError() !== 122)
-      throw new Error("native process attribute size query failed");
-    const attributeSize = requireInteger(size[0], 65536);
-    if (attributeSize === 0) throw new Error("native process attribute size is empty");
+    checkBufferProbe(
+      "InitializeProcThreadAttributeList",
+      abi.initializeAttributes(null, 1, 0, size),
+      "process attribute size query",
+    );
+    const attributeSize = checkedRange(
+      "InitializeProcThreadAttributeList",
+      size[0],
+      1,
+      65536,
+      "process attribute size",
+    );
     attributes = Buffer.alloc(attributeSize);
-    if (abi.initializeAttributes(attributes, 1, 0, size) === 0)
-      throw new WindowsResourceError("process attributes");
+    checkWin32(
+      "InitializeProcThreadAttributeList",
+      abi.initializeAttributes(attributes, 1, 0, size),
+      "process attributes",
+    );
     attributesReady = true;
     const inherited = Buffer.alloc(24);
     for (const [index, handle] of [stdinRead, stdoutWrite, stderrWrite].entries()) {
       inherited.writeBigUInt64LE(handle, index * 8);
-      if (abi.setHandleInformation(handle, 1, 1) === 0)
-        throw new WindowsResourceError("child handle inheritance");
+      checkWin32(
+        "SetHandleInformation",
+        abi.setHandleInformation(handle, 1, 1),
+        "child handle inheritance",
+      );
     }
-    if (
-      abi.updateAttributes(attributes, 0, 0x20002, inherited, inherited.length, null, null) === 0
-    )
-      throw new WindowsResourceError("explicit handle list");
+    checkWin32(
+      "UpdateProcThreadAttribute",
+      abi.updateAttributes(attributes, 0, 0x20002, inherited, inherited.length, null, null),
+      "explicit handle list",
+    );
     const startup = Buffer.alloc(abi.koffi.sizeof(abi.startupInfoExType));
     abi.koffi.encode(startup, abi.startupInfoExType, {
       startup: {
@@ -390,7 +413,8 @@ export async function runWindowsCommand(
     if (command.length > 65534)
       throw new Error("native command line exceeds the Windows character bound");
     const info: abi.NativeProcessInfo = { process: null, thread: null, pid: 0, tid: 0 };
-    if (
+    checkWin32(
+      "CreateProcessW",
       abi.createProcess(
         imagePath,
         command,
@@ -402,27 +426,42 @@ export async function runWindowsCommand(
         options.cwd,
         startup,
         info,
-      ) === 0
-    )
-      throw new WindowsResourceError("suspended process creation");
+      ),
+      "suspended process creation",
+    );
     processHandle = own(info.process);
     thread = own(info.thread);
     settled = false;
     for (const handle of [stdinRead, stdoutWrite, stderrWrite])
-      if (abi.setHandleInformation(handle, 1, 0) === 0)
-        throw new WindowsResourceError("parent inheritance reset");
-    if (abi.assignJob(job, processHandle) === 0)
-      throw new WindowsResourceError("suspended process job assignment");
+      checkWin32(
+        "SetHandleInformation",
+        abi.setHandleInformation(handle, 1, 0),
+        "parent inheritance reset",
+      );
+    checkWin32(
+      "AssignProcessToJobObject",
+      abi.assignJob(job, processHandle),
+      "suspended process job assignment",
+    );
     assigned = true;
     const actualImage = Buffer.alloc(65536);
     const imageLength = [32768];
-    if (abi.queryProcessImage(processHandle, 1, actualImage, imageLength) === 0)
-      throw new WindowsResourceError("created native image query");
-    const length = requireInteger(imageLength[0], 32767);
-    if (length === 0 || actualImage.subarray(0, length * 2).toString("utf16le") !== expectedImage)
+    checkWin32(
+      "QueryFullProcessImageNameW",
+      abi.queryProcessImage(processHandle, 1, actualImage, imageLength),
+      "created native image query",
+    );
+    const length = checkedRange(
+      "QueryFullProcessImageNameW",
+      imageLength[0],
+      1,
+      32767,
+      "created native image query",
+    );
+    if (actualImage.subarray(0, length * 2).toString("utf16le") !== expectedImage)
       throw new Error("created native image differs from the retained executable");
-    if (abi.resumeThread(thread) !== 1)
-      throw new Error("native primary thread did not have exactly one suspension");
+    // The suspended primary thread must report exactly one previous suspension.
+    checkExact("ResumeThread", abi.resumeThread(thread), 1, "primary thread resume");
     release(thread);
     thread = undefined;
     for (const handle of [stdinRead, stdoutWrite, stderrWrite]) release(handle);
@@ -498,34 +537,46 @@ export async function runWindowsCommand(
           `RigorFoundry CLI timed out after ${String(options.timeoutMilliseconds)} ms`,
         );
       if (inputFailure !== undefined) throw inputFailure;
-      const state = abi.waitForObject(processHandle, 0);
+      const state = checkWait(
+        "WaitForSingleObject",
+        abi.waitForObject(processHandle, 0),
+        "process wait",
+      );
       if (state === 0 && !leaderDone) {
         leaderDone = true;
         const actualCode = [0];
-        if (abi.getExitCode(processHandle, actualCode) === 0)
-          throw new WindowsResourceError("process exit status");
+        checkWin32(
+          "GetExitCodeProcess",
+          abi.getExitCode(processHandle, actualCode),
+          "process exit status",
+        );
         code = requireInteger(actualCode[0]);
-        if (abi.terminateJob(job, 1) === 0)
-          throw new WindowsResourceError("remaining descendant termination");
-      } else if (state !== 0 && state !== 258) throw new WindowsResourceError("process wait");
+        checkWin32(
+          "TerminateJobObject",
+          abi.terminateJob(job, 1),
+          "remaining descendant termination",
+        );
+      }
       let progress = false;
       for (const [reader, index] of pipes) {
         const available = [0];
-        if (abi.peekPipe(reader, null, 0, null, available, null) === 0) {
-          if (abi.getLastError() === 109) {
-            pipes.delete(reader);
-            continue;
-          }
-          throw new WindowsResourceError("output availability");
+        const peeked = abi.peekPipe(reader, null, 0, null, available, null);
+        // ERROR_BROKEN_PIPE (109): the child closed this stream, which ends it normally.
+        if (peeked === 0 && abi.getLastError() === 109) {
+          pipes.delete(reader);
+          continue;
         }
+        checkWin32("PeekNamedPipe", peeked, "output availability");
         const ready = requireInteger(available[0]);
         if (ready === 0) continue;
         const block = Buffer.alloc(Math.min(65536, ready, options.maximumOutputBytes - total + 1));
         const count = [0];
-        if (abi.readFile(reader, block, block.length, count, null) === 0)
-          throw new WindowsResourceError("available output read");
-        const read = requireInteger(count[0], block.length);
-        if (read === 0) throw new Error("native pipe reported bytes without read progress");
+        checkWin32(
+          "ReadFile",
+          abi.readFile(reader, block, block.length, count, null),
+          "available output read",
+        );
+        const read = checkedRange("ReadFile", count[0], 1, block.length, "available output read");
         if (total + read > options.maximumOutputBytes)
           throw new Error(
             `RigorFoundry CLI output exceeded ${String(options.maximumOutputBytes)} bytes`,
@@ -549,18 +600,26 @@ export async function runWindowsCommand(
   } finally {
     try {
       let jobTerminationRequested = job === undefined;
-      if (job !== undefined)
+      if (job !== undefined) {
+        const terminated = job;
         cleanup(() => {
-          if (job !== undefined && abi.terminateJob(job, 1) === 0)
-            throw new WindowsResourceError("owned job termination");
+          checkWin32(
+            "TerminateJobObject",
+            abi.terminateJob(terminated, 1),
+            "owned job termination",
+          );
           jobTerminationRequested = true;
         });
+      }
       if (processHandle !== undefined) {
         const leader = processHandle;
         if ((!assigned || !jobTerminationRequested) && abi.waitForObject(leader, 0) !== 0)
           cleanup(() => {
-            if (abi.terminateProcess(leader, 1) === 0)
-              throw new WindowsResourceError("unassigned leader termination");
+            checkWin32(
+              "TerminateProcess",
+              abi.terminateProcess(leader, 1),
+              "unassigned leader termination",
+            );
           });
         const limit = performance.now() + 2000;
         while (abi.waitForObject(leader, 0) === 258 && performance.now() < limit) await delay(5);

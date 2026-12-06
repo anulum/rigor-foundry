@@ -114,6 +114,59 @@ export function checkedStringLength(
 }
 
 /**
+ * Require one exact documented native result, such as a previous suspension count.
+ * @param api - Native API whose result was just returned.
+ * @param result - Actual native result.
+ * @param expected - The only result that proves the requested state transition.
+ * @param operation - Stable diagnostic operation name.
+ */
+export function checkExact(api: string, result: number, expected: number, operation = api): void {
+  if (result !== expected) throw new WindowsResourceError(operation, abi.getLastError(), api);
+}
+
+/**
+ * Require a signalled or timed-out single-object wait and refuse every other wait result.
+ * @param api - Native wait API whose result was just returned.
+ * @param state - Actual wait result.
+ * @param operation - Stable diagnostic operation name.
+ * @returns WAIT_OBJECT_0 (0) or WAIT_TIMEOUT (258).
+ */
+export function checkWait(api: string, state: number, operation = api): 0 | 258 {
+  if (state !== 0 && state !== 258) {
+    throw new WindowsResourceError(operation, abi.getLastError(), api);
+  }
+  return state;
+}
+
+/**
+ * Require a native integer output inside its documented inclusive bounds.
+ * @param api - Native API that wrote the value.
+ * @param value - Actual decoded native output.
+ * @param minimum - Smallest admitted value.
+ * @param maximum - Largest admitted value.
+ * @param operation - Stable diagnostic operation name.
+ * @returns The admitted integer.
+ */
+export function checkedRange(
+  api: string,
+  value: unknown,
+  minimum: number,
+  maximum: number,
+  operation = api,
+): number {
+  // ERROR_INVALID_DATA (13): the call reported success but its output is unusable.
+  if (
+    typeof value !== "number" ||
+    !Number.isSafeInteger(value) ||
+    value < minimum ||
+    value > maximum
+  ) {
+    throw new WindowsResourceError(operation, 13, api);
+  }
+  return value;
+}
+
+/**
  * Convert a live SID to the decimal identity spelling used by the owned DACL.
  * @param sid - A retained SID pointer from a Windows token user record.
  * @returns Exact supported principal spelling.
