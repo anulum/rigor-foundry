@@ -21,6 +21,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Editor artifact verification preserves the checkout-mismatch diagnostic when a
+  local fixture inherits hosted run metadata. The shared identity guard still
+  requires the invoking revision to equal the actual checkout.
+
 - Editor verification exercises real failed commands, conflicting artifact files and
   incomplete host proofs. Shared launch configuration preserves local defaults and
   explicit overrides, and the installed native build keeps process failures fatal.

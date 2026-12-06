@@ -71,7 +71,11 @@ export function githubIdentity(editor) {
   );
   const root = path.resolve(editor, "../..");
   const revision = git(root, ["rev-parse", "HEAD"]).trim();
-  assert.equal(process.env["GITHUB_SHA"], revision);
+  assert.equal(
+    process.env["GITHUB_SHA"],
+    revision,
+    "checkout does not match the invoking revision",
+  );
   const repository = process.env["GITHUB_REPOSITORY"];
   const runId = process.env["GITHUB_RUN_ID"];
   const runAttempt = process.env["GITHUB_RUN_ATTEMPT"];

@@ -265,3 +265,34 @@ void test("compiled profile identity refuses a real child without hosted authori
     },
   );
 });
+
+void test("compiled profile identity preserves the invoking-revision refusal", async () => {
+  const editor = path.resolve(__dirname, "../../..");
+  const module = pathToFileURL(path.join(editor, "out/scripts/editor-profile-inputs.mjs")).href;
+  const environment = {
+    ...process.env,
+    GITHUB_ACTIONS: "true",
+    GITHUB_SHA: "0".repeat(40),
+    GITHUB_REPOSITORY: "anulum/rigor-foundry",
+    GITHUB_RUN_ID: "47621267486",
+    GITHUB_RUN_ATTEMPT: "1",
+  };
+  await assert.rejects(
+    runCli(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `import {githubIdentity} from ${JSON.stringify(module)}; githubIdentity(process.argv[1]);`,
+        editor,
+      ],
+      { cwd: editor, timeoutMilliseconds: 10_000, environment },
+    ),
+    (error: unknown): boolean => {
+      assert.ok(error instanceof CommandExecutionFailure);
+      assert.match(error.output.stderr, /checkout does not match the invoking revision/u);
+      assert.equal(error.output.stdout, "");
+      return true;
+    },
+  );
+});
