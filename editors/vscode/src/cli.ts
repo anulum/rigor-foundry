@@ -13,6 +13,7 @@
  */
 
 import { spawn } from "node:child_process";
+import { CommandFailureState } from "./cliFailureState.js";
 import { EvidenceRefusal } from "./contracts.js";
 
 /** Captured bounded output from one closed CLI invocation. */
@@ -104,30 +105,14 @@ export async function runCli(
     const stdout: Buffer[] = [];
     const stderr: Buffer[] = [];
     let outputBytes = 0;
-    let failure: EvidenceRefusal | undefined;
-
-    const terminate = (): void => {
-      if (child.pid === undefined) {
-        return;
-      }
-      try {
-        process.kill(-child.pid, "SIGKILL");
-      } catch {
-        child.kill("SIGKILL");
-      }
-    };
+    const failure = new CommandFailureState();
 
     const fail = (error: EvidenceRefusal): void => {
-      if (failure !== undefined) {
-        return;
-      }
-      failure = error;
-      clearTimeout(timer);
-      terminate();
+      failure.record(error, child, timer);
     };
 
     const collect = (chunks: Buffer[], chunk: Buffer): void => {
-      if (failure !== undefined) {
+      if (failure.value !== undefined) {
         return;
       }
       outputBytes += chunk.length;
@@ -157,8 +142,9 @@ export async function runCli(
         stdout: Buffer.concat(stdout).toString("utf8"),
         stderr: Buffer.concat(stderr).toString("utf8"),
       };
-      if (failure !== undefined) {
-        reject(new CommandExecutionFailure(failure.message, result, { cause: failure.cause }));
+      const refusal = failure.value;
+      if (refusal !== undefined) {
+        reject(new CommandExecutionFailure(refusal.message, result, { cause: refusal.cause }));
         return;
       }
       if (code !== 0) {
