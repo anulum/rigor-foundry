@@ -24,34 +24,54 @@ import { hostedWindows, mountFat32Volume } from "../support/windowsFat32.js";
 const execute = promisify(execFile);
 
 void test(
-  "a real fixed FAT32 volume is refused and a rejected exclusive file is removed",
+  "a real fixed FAT32 volume is refused",
   { skip: !hostedWindows, timeout: 180_000 },
+  async (context) => {
+    const abi = await import("../../src/windowsAbi.js");
+    const { WindowsDirectory } = await import("../../src/windowsResources.js");
+    const root = await mountFat32Volume(context);
+    assert.equal(abi.getDriveType(root), 3);
+    assert.throws(() => WindowsDirectory.open(root), /native evidence requires NTFS/u);
+  },
+);
+
+void test(
+  "a native DACL access denial removes the exclusively created file",
+  { skip: process.platform !== "win32" },
   async (context) => {
     const abi = await import("../../src/windowsAbi.js");
     const { checkedHandle } = await import("../../src/windowsNativeChecks.js");
     const { WindowsDirectory, WindowsFile, WindowsResourceError, rejectAcquiredFile } =
       await import("../../src/windowsResources.js");
-    const root = await mountFat32Volume(context);
-    assert.equal(abi.getDriveType(root), 3);
-    assert.throws(() => WindowsDirectory.open(root), /native evidence requires NTFS/u);
+    const root = await mkdtemp(path.join(tmpdir(), "rigor-rejected-exclusive-"));
+    context.after(async () => {
+      await rm(root, { recursive: true });
+    });
+    WindowsDirectory.open(root).close();
     const fixture = path.join(root, "exclusive.txt");
+    // Retain ordinary read, write and DELETE access and omit WRITE_DAC.
+    const readWriteAndDelete = 0xc0010000;
     const handle = checkedHandle(
       "CreateFileW",
-      abi.createFile(fixture, 0xc0050000, 1, null, 1, 0x2200000, null),
+      abi.createFile(fixture, readWriteAndDelete, 1, null, 1, 0x80, null),
     );
     const owned = new WindowsFile(handle);
     try {
       assert.ok((await stat(fixture)).isFile());
-      let refusal: NativeResourceError;
-      try {
-        owned.permissions("FR");
-        assert.fail("FAT32 unexpectedly admitted a protected DACL");
-      } catch (error: unknown) {
-        assert.ok(error instanceof WindowsResourceError);
-        refusal = error;
-      }
-      assert.equal(refusal.api, "SetKernelObjectSecurity");
-      assert.notEqual(refusal.code, 0);
+      let refusal: NativeResourceError | undefined;
+      assert.throws(
+        () => {
+          owned.permissions("FR");
+        },
+        (error: unknown): boolean => {
+          assert.ok(error instanceof WindowsResourceError);
+          assert.equal(error.api, "SetKernelObjectSecurity");
+          assert.equal(error.code, 5);
+          refusal = error;
+          return true;
+        },
+      );
+      assert.ok(refusal);
       assert.throws(
         () => rejectAcquiredFile(owned, true, refusal),
         (error: unknown): boolean => error === refusal,
