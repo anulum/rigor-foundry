@@ -17,6 +17,7 @@ import test from "node:test";
 import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { editorRuntimeEnvironment } from "../../scripts/editor-runtime-environment.mjs";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
 
 /** Git the tests launch: the single-link executable CI binds, otherwise `git` on PATH. */
@@ -28,9 +29,8 @@ const git = process.env["RIGOR_FOUNDRY_GIT"] ?? "git";
  */
 async function run(): Promise<void> {
   const extensionRoot = path.resolve(__dirname, "../../..");
-  const sourceRoot =
-    process.env["RIGOR_FOUNDRY_SOURCE_ROOT"] ?? path.resolve(extensionRoot, "../..");
-  const cli = process.env["RIGOR_FOUNDRY_CLI"] ?? "rigor";
+  const sourceRoot = editorRuntimeEnvironment(extensionRoot, process.env).sourceRoot;
+  const cli = editorRuntimeEnvironment(extensionRoot, process.env).cli;
   for (const [name, script, marker, configuration] of [
     [
       "single",

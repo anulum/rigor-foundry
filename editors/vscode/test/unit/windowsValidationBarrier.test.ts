@@ -15,6 +15,7 @@
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { editorRuntimeEnvironment } from "../../scripts/editor-runtime-environment.mjs";
 import test from "node:test";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
 import { createEvidenceRepository } from "../support/repository.js";
@@ -41,7 +42,7 @@ void test(
       environment,
       process.platform === "win32" ? "Scripts/python.exe" : "bin/python",
     );
-    const cli = process.env["RIGOR_FOUNDRY_CLI"] ?? "rigor";
+    const cli = editorRuntimeEnvironment(path.resolve(__dirname, "../../.."), process.env).cli;
     let refusal: CommandExecutionFailure | undefined;
     process.env["RIGOR_FOUNDRY_TEST_PYTHON"] = cleanPython;
     try {

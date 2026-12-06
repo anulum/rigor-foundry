@@ -12,9 +12,11 @@
  * @module
  */
 
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { requireHostCompletion } from "./editor-evidence.mjs";
+import { editorRuntimeEnvironment } from "./editor-runtime-environment.mjs";
 import { fileURLToPath } from "node:url";
 import { runCli, CommandExecutionFailure } from "#cli";
 import { createEvidenceRepository } from "#test-repository";
@@ -43,7 +45,7 @@ try {
     await writeFile(
       path.join(repository.root, ".vscode", "settings.json"),
       JSON.stringify({
-        "rigorFoundry.executable": process.env["RIGOR_FOUNDRY_CLI"] ?? "rigor",
+        "rigorFoundry.executable": editorRuntimeEnvironment(extensionRoot, process.env).cli,
         "rigorFoundry.reportPath": ".rigor/report.json",
         "rigorFoundry.reviewPath": ".rigor/reviews.json",
         "rigorFoundry.policyPath": "native-evidence-policy.json",
@@ -57,7 +59,7 @@ try {
     JSON.stringify({ folders: [{ path: second.root }, { path: first.root }] }) + "\n",
     "utf8",
   );
-  const executable = process.env["VSCODE_EXECUTABLE"] ?? "code";
+  const executable = editorRuntimeEnvironment(extensionRoot, process.env).code;
   const args = [
     "--wait",
     "--disable-workspace-trust",
@@ -101,11 +103,10 @@ try {
     }
     throw error;
   }
-  if (
-    (await readFile(path.join(first.root, ".rigor", "workspace-test-complete"), "utf8")) !== "ok\n"
-  ) {
-    throw new Error("multi-root host did not complete its original assertions");
-  }
+  await requireHostCompletion(
+    path.join(first.root, ".rigor", "workspace-test-complete"),
+    "multi-root host did not complete its original assertions",
+  );
   const artifacts = path.join(extensionRoot, "out", "fixtures", path.basename(sandbox));
   await mkdir(artifacts, { recursive: true });
   await cp(first.root, path.join(artifacts, "workspace-A"), { recursive: true });

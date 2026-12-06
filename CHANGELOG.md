@@ -21,6 +21,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Editor verification exercises real failed commands, conflicting artifact files and
+  incomplete host proofs. Shared launch configuration preserves local defaults and
+  explicit overrides, and the installed native build keeps process failures fatal.
+
 - The Windows editor validation test required the private report's DACL to name the
   owner by numeric SID, but Windows writes some SIDs as aliases such as `LA`. The test
   compares with the current user's DACL rendered by the same system converter.

@@ -15,6 +15,7 @@
 import assert from "node:assert/strict";
 import { copyFile, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { editorRuntimeEnvironment } from "../../scripts/editor-runtime-environment.mjs";
 import test from "node:test";
 import { EvidenceStore } from "../../src/store.js";
 import { createEvidenceRepository } from "../support/repository.js";
@@ -27,7 +28,7 @@ async function run(): Promise<void> {
   const repository = await createEvidenceRepository();
   const { root, reportPath, reviewPath } = repository;
   const maximumBytes = 4_194_304;
-  const cli = process.env["RIGOR_FOUNDRY_CLI"] ?? "rigor";
+  const cli = editorRuntimeEnvironment(path.resolve(__dirname, "../../.."), process.env).cli;
   try {
     await test("rejects a snapshot issued by a different evidence store", async () => {
       const store = new EvidenceStore();

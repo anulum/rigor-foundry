@@ -270,21 +270,3 @@ export async function testValidationRaces(api: RigorFoundryApi, fixture: string)
     await rm(other.root, { recursive: true, force: true });
   }
 }
-
-/**
- * Run only this explicit registered-command race qualification in a real Extension Host.
- * @returns Completion after actual assertions and the dedicated completion proof.
- */
-export async function run(): Promise<void> {
-  const fixture = process.env["RF_VSCODE_FIXTURE"];
-  assert.ok(fixture);
-  const extension = vscode.extensions.getExtension<RigorFoundryApi>("anulum.rigor-foundry-vscode");
-  assert.ok(extension);
-  const api = await extension.activate();
-  await api.loadReport(fixture, path.join(fixture, ".rigor", "report.json"));
-  await api.loadReviews(fixture, path.join(fixture, ".rigor", "reviews.json"));
-  await testValidationRaces(api, fixture);
-  await vscode.commands.executeCommand("rigorFoundry.validateReviews");
-  assert.equal(api.getSnapshot().canonicallyValidated, true);
-  await writeFile(path.join(fixture, ".rigor", "vscode-validation-complete"), "ok\n", "utf8");
-}

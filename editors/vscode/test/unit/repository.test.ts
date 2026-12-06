@@ -15,6 +15,7 @@
 import assert from "node:assert/strict";
 import { glob, mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { editorRuntimeEnvironment } from "../../scripts/editor-runtime-environment.mjs";
 import test from "node:test";
 import { setInterval as interval } from "node:timers/promises";
 import { inspect } from "node:util";
@@ -122,8 +123,7 @@ if (process.env["RIGOR_FOUNDRY_FIXTURE_ERROR_OBSERVER"] === "1") {
       assert.ok(Array.isArray(argv.args));
       assert.equal(argv.args[0], "bootstrap");
       assert.equal((await stat(path.join(root, "native-evidence-policy.json"))).isFile(), true);
-      const sourceRoot =
-        process.env["RIGOR_FOUNDRY_SOURCE_ROOT"] ?? path.resolve(extensionRoot, "../..");
+      const sourceRoot = editorRuntimeEnvironment(extensionRoot, process.env).sourceRoot;
       for (const name of ["src/rigor_foundry/git_inventory.py", "tests/test_git_inventory.py"]) {
         assert.deepEqual(
           await readFile(path.join(root, name)),

@@ -17,6 +17,7 @@ import { createHash } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { editorRuntimeEnvironment } from "../../scripts/editor-runtime-environment.mjs";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
 import { parseAuditReport, parseReviewDocument } from "../../src/contracts.js";
 import type { AuditReport, ReviewDocument } from "../../src/contracts.js";
@@ -65,9 +66,11 @@ export interface EvidenceRepository {
  * @throws {Error} If a real setup command, source-copy check, or evidence contract fails.
  */
 export async function createEvidenceRepository(): Promise<EvidenceRepository> {
-  const sourceRoot =
-    process.env["RIGOR_FOUNDRY_SOURCE_ROOT"] ?? path.resolve(__dirname, "../../../../..");
-  const cli = process.env["RIGOR_FOUNDRY_CLI"] ?? "rigor";
+  const sourceRoot = editorRuntimeEnvironment(
+    path.resolve(__dirname, "../../.."),
+    process.env,
+  ).sourceRoot;
+  const cli = editorRuntimeEnvironment(path.resolve(__dirname, "../../.."), process.env).cli;
   const git = process.env["RIGOR_FOUNDRY_GIT"] ?? "git";
   const root = await mkdtemp(path.join(tmpdir(), "rigor-native-evidence-"));
   const evidence = path.join(root, ".rigor");

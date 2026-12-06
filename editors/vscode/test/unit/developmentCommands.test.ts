@@ -17,6 +17,7 @@ import assert from "node:assert/strict";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { editorRuntimeEnvironment } from "../../scripts/editor-runtime-environment.mjs";
 import test from "node:test";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
 
@@ -88,8 +89,10 @@ async function run(): Promise<void> {
     assert.ok("fixtureRoot" in failure && failure.fixtureRoot === root);
     assert.ok("commandTrace" in failure && failure.commandTrace === stem);
     assert.ok("capturedOutput" in failure && failure.capturedOutput === true);
-    const sourceRoot =
-      process.env["RIGOR_FOUNDRY_SOURCE_ROOT"] ?? path.resolve(__dirname, "../../../../..");
+    const sourceRoot = editorRuntimeEnvironment(
+      path.resolve(__dirname, "../../.."),
+      process.env,
+    ).sourceRoot;
     for (const name of ["src/rigor_foundry/git_inventory.py", "tests/test_git_inventory.py"]) {
       assert.deepEqual(
         await readFile(path.join(root, name)),

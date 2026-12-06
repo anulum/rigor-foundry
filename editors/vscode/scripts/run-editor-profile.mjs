@@ -13,11 +13,11 @@
  */
 
 import assert from "node:assert/strict";
-import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { CommandExecutionFailure, runCli } from "#cli";
+import { collectHostEvidence, runRetainedCommand } from "./editor-evidence.mjs";
 import { nativeInputs } from "./native-artifact-inputs.mjs";
 import {
   editorInputs,
@@ -41,7 +41,9 @@ assert.ok(!directory.startsWith(editor + path.sep));
 await mkdir(directory, { recursive: true });
 const code = process.env["VSCODE_EXECUTABLE"];
 assert.ok(code, "actual installed VS Code executable is required");
-assert.equal(path.resolve(process.env["NODE_V8_COVERAGE"] ?? ""), path.join(directory, "v8"));
+const coverage = process.env["NODE_V8_COVERAGE"];
+assert.ok(coverage, "actual V8 coverage directory is required");
+assert.equal(path.resolve(coverage), path.join(directory, "v8"));
 const before = await editorInputs(editor);
 const native = await nativeInputs(editor, editor);
 const npm =
@@ -60,29 +62,14 @@ const commands = [];
  * @returns {Promise<string>} Original stdout from a successful closed process.
  */
 async function run(name, executable, args, environment = process.env) {
-  await writeFile(
-    path.join(directory, name + ".argv.json"),
-    JSON.stringify({ executable, args, cwd: editor }) + "\n",
-    { flag: "wx" },
-  );
-  try {
-    const result = await runCli(executable, args, {
-      cwd: editor,
-      timeoutMilliseconds: 600000,
-      maximumOutputBytes: 16777216,
-      environment,
-    });
-    await writeFile(path.join(directory, name + ".stdout"), result.stdout, { flag: "wx" });
-    await writeFile(path.join(directory, name + ".stderr"), result.stderr, { flag: "wx" });
-    commands.push({ name, executable, args, status: 0 });
-    return result.stdout;
-  } catch (error) {
-    if (error instanceof CommandExecutionFailure) {
-      await writeFile(path.join(directory, name + ".stdout"), error.output.stdout, { flag: "wx" });
-      await writeFile(path.join(directory, name + ".stderr"), error.output.stderr, { flag: "wx" });
-    }
-    throw error;
-  }
+  const result = await runRetainedCommand(directory, name, executable, args, {
+    cwd: editor,
+    timeoutMilliseconds: 600000,
+    maximumOutputBytes: 16777216,
+    environment,
+  });
+  commands.push({ name, executable, args, status: 0 });
+  return result.stdout;
 }
 
 const installed = (
@@ -112,74 +99,12 @@ const workbenchFiles = (await readdir(path.join(editor, "out/test/integration"))
   .map((name) => path.join(editor, "out/test/integration", name));
 assert.ok(workbenchFiles.length > 0, "all maintained workbench test files are required");
 await run("workbench", process.execPath, ["--test", "--test-concurrency=1", ...workbenchFiles]);
-const fixtures = path.join(editor, "out/fixtures");
-/** @type {Record<string, unknown>[]} Actual host observation records. */
-const hosts = [];
-for (const entry of await readdir(fixtures, { withFileTypes: true })) {
-  if (!entry.isDirectory()) continue;
-  let kind;
-  let relative;
-  if (entry.name.startsWith("rigor-vscode-integration-")) {
-    kind = "single";
-    relative = "workspace/.rigor/vscode-host.json";
-  } else if (entry.name.startsWith("rigor-workspace-host-")) {
-    kind = "workspace";
-    relative = "workspace-A/.rigor/workspace-host.json";
-  } else if (
-    entry.name.startsWith("rigor-native-binding-") ||
-    entry.name.startsWith("rigor-native-build-")
-  ) {
-    const target = path.join(directory, "fixtures", entry.name);
-    await mkdir(target, { recursive: true });
-    for (const name of await readdir(path.join(fixtures, entry.name))) {
-      if (name !== "source-origin.json" && !name.endsWith(".stdout") && !name.endsWith(".stderr"))
-        continue;
-      await cp(path.join(fixtures, entry.name, name), path.join(target, name), {
-        errorOnExist: true,
-        force: false,
-      });
-    }
-    continue;
-  } else if (
-    entry.name.startsWith("rigor-workbench-") ||
-    entry.name.startsWith("rigor-native-artifact-") ||
-    entry.name.startsWith("rigor-editor-coverage-") ||
-    entry.name.startsWith("rigor-editor-metadata-")
-  ) {
-    await cp(path.join(fixtures, entry.name), path.join(directory, "fixtures", entry.name), {
-      recursive: true,
-      errorOnExist: true,
-      force: false,
-    });
-    continue;
-  } else continue;
-  let bytes;
-  try {
-    bytes = await readFile(path.join(fixtures, entry.name, relative));
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") continue;
-    throw error;
-  }
-  const host = /** @type {unknown} */ (JSON.parse(bytes.toString("utf8")));
-  assert.ok(
-    typeof host === "object" &&
-      host !== null &&
-      "vscodeVersion" in host &&
-      "platform" in host &&
-      "architecture" in host &&
-      "nodeVersion" in host,
-  );
-  assert.equal(host.vscodeVersion, version);
-  assert.equal(host.platform, process.platform);
-  assert.equal(host.architecture, "x64");
-  assert.match(String(host.nodeVersion), /^v[0-9]+\.[0-9]+\.[0-9]+$/u);
-  hosts.push({ kind, observation: host });
-  await cp(path.join(fixtures, entry.name), path.join(directory, "fixtures", entry.name), {
-    recursive: true,
-    errorOnExist: true,
-    force: false,
-  });
-}
+const hosts = await collectHostEvidence(
+  path.join(editor, "out/fixtures"),
+  directory,
+  version,
+  process.platform,
+);
 assert.deepEqual(hosts.map((host) => host["kind"]).sort(), ["single", "workspace"]);
 const inputs = await editorInputs(editor);
 assert.deepEqual(inputs.sources, before.sources, "source changed during supported host execution");

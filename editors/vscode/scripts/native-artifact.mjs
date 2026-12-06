@@ -13,10 +13,14 @@
  */
 
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { constants } from "node:fs";
-import { copyFile, lstat, mkdir, writeFile } from "node:fs/promises";
+import { lstat, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import {
+  checkArtifactParents,
+  installArtifactMember,
+  runNativeCompiler,
+} from "./native-artifact-operations.mjs";
+import { githubIdentity } from "./editor-profile-inputs.mjs";
 import { fileURLToPath } from "node:url";
 import {
   artifactMembers,
@@ -27,7 +31,6 @@ import {
   readMember,
   record,
   sourceInputs,
-  sourcePaths,
 } from "./native-artifact-inputs.mjs";
 
 const editor = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -55,11 +58,7 @@ const inputs = await sourceInputs(root);
 const sourceSha256 = digest(JSON.stringify(inputs));
 const identity = hosted
   ? {
-      venue: "github",
-      revision,
-      repository: process.env["GITHUB_REPOSITORY"],
-      runId: process.env["GITHUB_RUN_ID"],
-      runAttempt: process.env["GITHUB_RUN_ATTEMPT"],
+      ...githubIdentity(editor),
       producer: "vscode-native",
       platform: "win32",
       architecture: "x64",
@@ -72,29 +71,7 @@ const identity = hosted
       architecture: process.arch,
       node: process.version,
     };
-if (hosted) {
-  assert.equal(
-    process.env["GITHUB_ACTIONS"],
-    "true",
-    "hosted admission requires actual GitHub execution",
-  );
-  assert.equal(
-    process.env["GITHUB_SHA"],
-    revision,
-    "checkout does not match the invoking revision",
-  );
-  assert.match(identity.repository ?? "", /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/u);
-  assert.match(identity.runId ?? "", /^[1-9][0-9]*$/u);
-  assert.match(identity.runAttempt ?? "", /^[1-9][0-9]*$/u);
-  const dirty = git(root, [
-    "status",
-    "--porcelain",
-    "--untracked-files=all",
-    "--",
-    ...sourcePaths,
-  ]);
-  assert.equal(dirty, "", "hosted artifact source must match the clean invoking checkout");
-}
+
 const payload = path.join(artifact, "payload");
 if (mode === "verify") {
   assert.deepEqual(
@@ -135,38 +112,11 @@ if (mode === "verify") {
       );
     } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
-      // Check all existing ancestors before any recursive mkdir or write.
-      let current = editor;
-      for (const part of name.split("/").slice(0, -1)) {
-        current = path.join(current, part);
-        try {
-          assert.ok(
-            (await lstat(current)).isDirectory(),
-            "native destination parent is not a real directory",
-          );
-        } catch (parentError) {
-          if (!(
-            parentError instanceof Error &&
-            "code" in parentError &&
-            parentError.code === "ENOENT"
-          ))
-            throw parentError;
-        }
-      }
+      await checkArtifactParents(editor, name);
     }
   }
   for (const name of artifactMembers) {
-    const destination = path.join(editor, name);
-    await mkdir(path.dirname(destination), { recursive: true });
-    try {
-      await copyFile(path.join(payload, name), destination, constants.COPYFILE_EXCL);
-    } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
-      assert.ok(
-        (await readMember(editor, name)).equals(await readMember(payload, name)),
-        "existing native artifact destination differs",
-      );
-    }
+    await installArtifactMember(payload, editor, name);
   }
   assert.deepEqual(await nativeInputs(editor, editor), assets);
   assert.deepEqual(await sourceInputs(root), inputs, "source changed during native admission");
@@ -182,17 +132,7 @@ if (mode === "verify") {
         "fresh hosted build must not reuse existing native assets",
       );
     }
-    const build = spawnSync(
-      process.execPath,
-      [path.join(editor, "scripts/build-windows-native.mjs")],
-      {
-        cwd: editor,
-        stdio: "inherit",
-        shell: false,
-      },
-    );
-    if (build.error) throw build.error;
-    assert.equal(build.status, 0, "native compiler or binding staging failed");
+    runNativeCompiler(editor);
   }
   const assets = await nativeInputs(editor, editor);
   await mkdir(artifact, { recursive: false });

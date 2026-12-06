@@ -17,20 +17,21 @@ import { createHash } from "node:crypto";
 import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { requireHostCompletion } from "./editor-evidence.mjs";
+import { editorRuntimeEnvironment } from "./editor-runtime-environment.mjs";
 import { fileURLToPath } from "node:url";
 import { CommandExecutionFailure, runCli } from "#cli";
 
 const extensionRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const sourceRoot =
-  process.env["RIGOR_FOUNDRY_SOURCE_ROOT"] ?? path.resolve(extensionRoot, "../..");
+const sourceRoot = editorRuntimeEnvironment(extensionRoot, process.env).sourceRoot;
 const sandbox = await mkdtemp(path.join(tmpdir(), "rigor-vscode-integration-"));
 const fixture = path.join(sandbox, "workspace");
 const userData = path.join(sandbox, "user-data");
 const extensions = path.join(sandbox, "extensions");
 const artifactRoot = path.join(extensionRoot, "out", "fixtures", path.basename(sandbox));
-const cli = process.env["RIGOR_FOUNDRY_CLI"] ?? "rigor";
+const cli = editorRuntimeEnvironment(extensionRoot, process.env).cli;
 const git = process.env["RIGOR_FOUNDRY_GIT"] ?? "git";
-const code = process.env["VSCODE_EXECUTABLE"] ?? "code";
+const code = editorRuntimeEnvironment(extensionRoot, process.env).code;
 let sequence = 0;
 let succeeded = false;
 
@@ -280,10 +281,10 @@ try {
     { ...process.env, RF_VSCODE_FIXTURE: fixture, RF_VSCODE_EMPTY_WINDOW: "0" },
   );
 
-  const completion = await readFile(path.join(fixture, ".rigor", "vscode-test-complete"), "utf8");
-  if (completion !== "ok\n") {
-    throw new Error("VS Code extension integration test did not write its completion proof");
-  }
+  await requireHostCompletion(
+    path.join(fixture, ".rigor", "vscode-test-complete"),
+    "VS Code extension integration test did not write its completion proof",
+  );
   await mkdir(artifactRoot, { recursive: true });
   await cp(fixture, path.join(artifactRoot, "workspace"), { recursive: true });
   await cp(refusals, path.join(artifactRoot, "empty-window-refusals.ndjson"));

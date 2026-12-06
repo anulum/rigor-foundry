@@ -240,3 +240,28 @@ void test("refuses inconsistent supported hosts and untrusted terminal manifests
   await rm(manifest);
   await assert.rejects(sealProfileFiles(evidence), /linked or special entries/u);
 });
+
+void test("compiled profile identity refuses a real child without hosted authority", async () => {
+  const editor = path.resolve(__dirname, "../../..");
+  const module = pathToFileURL(path.join(editor, "out/scripts/editor-profile-inputs.mjs")).href;
+  const environment = { ...process.env };
+  delete environment["GITHUB_ACTIONS"];
+  await assert.rejects(
+    runCli(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `import {githubIdentity} from ${JSON.stringify(module)}; githubIdentity(process.argv[1]);`,
+        editor,
+      ],
+      { cwd: editor, timeoutMilliseconds: 10_000, environment },
+    ),
+    (error: unknown): boolean => {
+      assert.ok(error instanceof CommandExecutionFailure);
+      assert.match(error.output.stderr, /require actual GitHub execution/u);
+      assert.equal(error.output.stdout, "");
+      return true;
+    },
+  );
+});
