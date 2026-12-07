@@ -21,6 +21,7 @@ path = [
     ".github/**/*.md",
     "docs/**/*.md",
     "docs/assets/*",
+    "docs/llms.txt",
     "LICENSES/Apache-2.0.txt",
     "NOTICE",
     "requirements/*.txt",

@@ -7,6 +7,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `docs/llms.txt` indexes every documentation page for language models, in the
+  llms.txt format, and is published at the site root. `tools/check_llms_txt.py`
+  renders it from the `mkdocs.yml` navigation (`--write`), and its pre-commit
+  check fails when the committed index no longer matches the navigation.
 - `codemeta.json` publishes the software metadata in CodeMeta 2.0, generated
   from `CITATION.cff` with `cffconvert`. The metadata guard
   (`tools/check_metadata.py`) now also checks its version, licence and

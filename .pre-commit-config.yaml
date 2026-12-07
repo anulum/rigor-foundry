@@ -31,6 +31,11 @@ repos:
         entry: .venv/bin/python -m tools.check_metadata
         language: system
         pass_filenames: false
+      - id: llms-txt
+        name: llms.txt documentation index
+        entry: .venv/bin/python -m tools.check_llms_txt
+        language: system
+        pass_filenames: false
       - id: secrets
         name: redaction-safe secret scan
         entry: .venv/bin/python -m tools.check_secrets
