@@ -7,6 +7,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A dependency review runs on every pull request to `main`
+  (`.github/workflows/dependency-review.yml`, `actions/dependency-review-action` v5.0.1
+  pinned by commit). It fails on any newly introduced dependency with a known
+  vulnerability of low severity or above, reads only repository contents, and is
+  enrolled in the workflow inventory and in the audit's required paths.
 - `docs/llms.txt` indexes every documentation page for language models, in the
   llms.txt format, and is published at the site root. `tools/check_llms_txt.py`
   renders it from the `mkdocs.yml` navigation (`--write`), and its pre-commit

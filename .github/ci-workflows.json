@@ -71,6 +71,13 @@
         "analyse"
       ]
     },
+    ".github/workflows/dependency-review.yml": {
+      "owner": "@anulum",
+      "category": "security",
+      "jobs": [
+        "dependency-review"
+      ]
+    },
     ".github/workflows/docker.yml": {
       "owner": "@anulum",
       "category": "container",
