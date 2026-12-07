@@ -33,6 +33,7 @@ SPDX-License-Identifier = "Apache-2.0"
 [[annotations]]
 path = [
     ".zenodo.json",
+    "codemeta.json",
     ".github/**/*.json",
     "coverage-residuals.json",
     "module-size-decisions.json",

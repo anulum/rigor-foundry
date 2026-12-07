@@ -73,7 +73,8 @@ def metadata_errors(root: Path = ROOT) -> list[str]:
     Parameters
     ----------
     root:
-        Repository containing the package, citation, archive and licence files.
+        Repository containing the package, citation, archive, software-metadata
+        and licence files.
         The version owner must contain only an optional module docstring and
         one assignment of a string literal to the sole target ``__version__``.
         Citation metadata must be one YAML mapping with unique string field
@@ -140,6 +141,13 @@ def metadata_errors(root: Path = ROOT) -> list[str]:
         errors.append(".zenodo.json version does not match pyproject.toml")
     if archive.get("license") != "apache-2.0":
         errors.append(".zenodo.json does not declare the Zenodo Apache-2.0 identifier")
+    software = json.loads((root / "codemeta.json").read_text(encoding="utf-8"))
+    if software.get("version") != version:
+        errors.append("codemeta.json version does not match pyproject.toml")
+    if software.get("license") != "https://spdx.org/licenses/Apache-2.0":
+        errors.append("codemeta.json does not declare the SPDX Apache-2.0 licence")
+    if software.get("codeRepository") != EXPECTED_REPOSITORY:
+        errors.append("codemeta.json repository does not match the canonical repository")
 
     licence = (root / "LICENSE").read_text(encoding="utf-8")
     if not licence.lstrip().startswith("Apache License") or "Version 2.0" not in licence[:200]:

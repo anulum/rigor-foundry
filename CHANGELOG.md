@@ -7,6 +7,13 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `codemeta.json` publishes the software metadata in CodeMeta 2.0, generated
+  from `CITATION.cff` with `cffconvert`. The metadata guard
+  (`tools/check_metadata.py`) now also checks its version, licence and
+  repository against `pyproject.toml`, so the five identity files cannot
+  drift apart. `REUSE.toml` licenses it with the other JSON metadata.
+- `MAINTAINERS.md` names the maintainer and points to the governance,
+  security, support and contribution documents.
 - `REUSE.toml` states the repository licence, Apache-2.0, as a decision of the
   rights holder (2026-12-07), and cites that decision by the SHA-256 digest of
   its sealed record. The repository is hybrid: a module under another licence

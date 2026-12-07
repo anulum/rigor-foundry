@@ -32,6 +32,7 @@ def test_release_metadata_rejects_drift_in_the_version_owner(tmp_path: Path) -> 
     for relative in (
         ".zenodo.json",
         "CITATION.cff",
+        "codemeta.json",
         "LICENSE",
         "pyproject.toml",
         "src/rigor_foundry/version.py",
@@ -56,6 +57,7 @@ def metadata_repository(tmp_path: Path) -> Path:
     for relative in (
         ".zenodo.json",
         "CITATION.cff",
+        "codemeta.json",
         "LICENSE",
         "pyproject.toml",
         "src/rigor_foundry/version.py",
@@ -190,6 +192,24 @@ def test_metadata_does_not_execute_version_source(metadata_repository: Path) -> 
             ".zenodo.json does not declare the Zenodo Apache-2.0 identifier",
         ),
         (
+            "codemeta.json",
+            '"version": "1.0.0"',
+            '"version": "1.0.1"',
+            "codemeta.json version does not match pyproject.toml",
+        ),
+        (
+            "codemeta.json",
+            '"license": "https://spdx.org/licenses/Apache-2.0"',
+            '"license": "https://spdx.org/licenses/MIT"',
+            "codemeta.json does not declare the SPDX Apache-2.0 licence",
+        ),
+        (
+            "codemeta.json",
+            '"codeRepository": "https://github.com/anulum/rigor-foundry"',
+            '"codeRepository": "https://example.org/other"',
+            "codemeta.json repository does not match the canonical repository",
+        ),
+        (
             "LICENSE",
             "Apache License",
             "Different License",
@@ -246,6 +266,7 @@ def test_metadata_rejects_nonrelease_project_versions(
         "package version '1.0.0' does not match None",
         "CITATION.cff version does not match pyproject.toml",
         ".zenodo.json version does not match pyproject.toml",
+        "codemeta.json version does not match pyproject.toml",
     ]
 
 
