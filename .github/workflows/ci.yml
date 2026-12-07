@@ -72,6 +72,10 @@ jobs:
     env:
       CATEGORY_RESULT: ${{ needs[matrix.category].result }}
     steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
       - name: Require complete category
         shell: bash
         run: |
@@ -97,6 +101,10 @@ jobs:
       VSCODE_RESULT: ${{ needs.vscode.result }}
       REQUIRED_RESULT: ${{ needs.required.result }}
     steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
       - name: Require every CI category
         shell: bash
         run: |

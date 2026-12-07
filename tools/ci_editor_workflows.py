@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from tools._repository import ROOT
+from tools.workflow_hardening import HARDEN_RUNNER_STEP
 
 EDITOR_NATIVE_BUILD_JOB = {
     "runs-on": "windows-2025",
@@ -24,6 +25,7 @@ EDITOR_NATIVE_BUILD_JOB = {
         "GIT_CONFIG_VALUE_0": "false",
     },
     "steps": [
+        HARDEN_RUNNER_STEP,
         {
             "uses": "actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0",
             "with": {"persist-credentials": False},

@@ -12,6 +12,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   pinned by commit). It fails on any newly introduced dependency with a known
   vulnerability of low severity or above, reads only repository contents, and is
   enrolled in the workflow inventory and in the audit's required paths.
+- Every workflow job now starts by hardening the runner
+  (`step-security/harden-runner` v2.24.0 pinned by commit, egress policy
+  `audit`). The pinned release monitors GitHub-hosted Ubuntu, Windows and macOS
+  runners alike, so the Windows and macOS jobs and the matrix jobs take the
+  same unguarded first step. The action-pin guard now reports any job that does
+  not harden its runner first.
 - `docs/llms.txt` indexes every documentation page for language models, in the
   llms.txt format, and is published at the site root. `tools/check_llms_txt.py`
   renders it from the `mkdocs.yml` navigation (`--write`), and its pre-commit

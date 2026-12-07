@@ -64,6 +64,7 @@ def test_sbom_workflow_can_run_without_release_authority() -> None:
     job = workflow["jobs"]["sbom"]
     assert {"permissions", "environment", "if", "needs"}.isdisjoint(job)
     assert [step["uses"].split("@", 1)[0] for step in job["steps"] if "uses" in step] == [
+        "step-security/harden-runner",
         "actions/checkout",
         "actions/setup-python",
         "actions/setup-node",
@@ -471,7 +472,7 @@ def test_actual_aggregate_shell_requires_every_category(
         Non-success upstream result.
     """
     gate = read_workflow(ROOT / ".github/workflows/ci.yml")["jobs"]["ci-gate"]
-    command = gate["steps"][0]["run"]
+    command = gate["steps"][-1]["run"]
     environment = {
         **os.environ,
         **{name.upper() + "_RESULT": "success" for name in (*CI_WORKFLOWS, "required")},
@@ -639,7 +640,7 @@ def test_stable_required_contexts_execute_the_actual_strict_shell(state: str) ->
     ]
     assert required["name"] == "${{ matrix.context }}"
     assert required["env"] == {"CATEGORY_RESULT": "${{ needs[matrix.category].result }}"}
-    command = required["steps"][0]["run"]
+    command = required["steps"][-1]["run"]
     environment = {**os.environ, "CATEGORY_RESULT": "success"}
     assert (
         subprocess.run(

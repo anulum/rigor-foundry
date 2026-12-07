@@ -17,6 +17,7 @@ import yaml
 
 from tools._repository import ROOT, RepositoryError, visible_files
 from tools.ci_workflows import ci_jobs
+from tools.workflow_hardening import HARDEN_RUNNER_STEP
 
 PYTHON_LOCKS = tuple(
     f"requirements/{name}.txt"
@@ -217,6 +218,7 @@ def dependency_audit_errors(root: Path = ROOT) -> list[str]:
         or any(key in gate for key in ("env", "defaults", "strategy"))
         or gate.get("steps")
         != [
+            HARDEN_RUNNER_STEP,
             {
                 "name": "Require both dependency audit jobs",
                 "shell": "bash",
@@ -225,7 +227,7 @@ def dependency_audit_errors(root: Path = ROOT) -> list[str]:
                     "NODE_RESULT": "${{ needs.npm-audit.result }}",
                 },
                 "run": GATE_COMMAND + "\n",
-            }
+            },
         ]
     ):
         errors.append("security-gate must require successful Python and npm audit jobs")

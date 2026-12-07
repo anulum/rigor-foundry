@@ -18,6 +18,7 @@ from rigor_foundry.workflow_yaml import parse_workflow_yaml
 from tools._repository import ROOT
 from tools.ci_native_workflows import NATIVE_METADATA_ENV
 from tools.ci_native_workflows import PYTHON_VERSIONS as PYTHON_VERSIONS
+from tools.workflow_hardening import HARDEN_RUNNER_STEP
 
 CI_WORKFLOWS = {
     "quality": ".github/workflows/ci-quality.yml",
@@ -49,11 +50,12 @@ REQUIRED_JOB = {
     "strategy": {"fail-fast": False, "matrix": {"include": REQUIRED_CONTEXTS}},
     "env": {"CATEGORY_RESULT": "${{ needs[matrix.category].result }}"},
     "steps": [
+        HARDEN_RUNNER_STEP,
         {
             "name": "Require complete category",
             "shell": "bash",
             "run": 'set -euo pipefail\ntest "$CATEGORY_RESULT" = success\n',
-        }
+        },
     ],
 }
 SARIF_SCHEMA_STEP = {

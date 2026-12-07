@@ -38,6 +38,10 @@ jobs:
           runner: macos-15-intel
           test-lock: requirements/test.txt
     steps:
+    - name: Harden the runner (egress audit)
+      uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      with:
+        egress-policy: audit
     - &id002
       uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
       with:
@@ -79,6 +83,10 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
+    - name: Harden the runner (egress audit)
+      uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      with:
+        egress-policy: audit
     - *id002
     - uses: ./.github/actions/setup-native-python
       with:
@@ -121,6 +129,10 @@ jobs:
       NATIVE_RESULT: ${{ needs.native.result }}
       PRIMARY_RESULT: ${{ needs['native-primary'].result }}
     steps:
+    - name: Harden the runner (egress audit)
+      uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      with:
+        egress-policy: audit
     - name: Require complete native producers
       shell: bash
       run: 'set -euo pipefail
@@ -190,6 +202,10 @@ jobs:
         - 6
         - 7
     steps:
+    - name: Harden the runner (egress audit)
+      uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      with:
+        egress-policy: audit
     - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
       with:
         persist-credentials: false
@@ -275,6 +291,10 @@ jobs:
         - 3.12.13
         - 3.13.14
     steps:
+    - name: Harden the runner (egress audit)
+      uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      with:
+        egress-policy: audit
     - name: Require complete interpreter and native producers
       shell: bash
       run: 'set -euo pipefail

@@ -191,7 +191,7 @@ def test_editor_hook_delegation_keeps_the_required_editor_run() -> None:
     assert "if" not in jobs["vscode"]
     assert "vscode" in jobs["ci-gate"]["needs"]
     assert jobs["ci-gate"]["env"]["VSCODE_RESULT"] == "${{ needs.vscode.result }}"
-    assert 'test "$VSCODE_RESULT" = success' in jobs["ci-gate"]["steps"][0]["run"]
+    assert 'test "$VSCODE_RESULT" = success' in jobs["ci-gate"]["steps"][-1]["run"]
 
 
 def test_memory_documentation_cohort_is_enforced_in_ci_and_commit_hook() -> None:

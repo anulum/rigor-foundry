@@ -59,6 +59,10 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
       - name: Validate published release
         env:
           GH_TOKEN: ${{ github.token }}

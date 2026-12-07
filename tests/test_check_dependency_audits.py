@@ -62,6 +62,7 @@ def audit_root(tmp_path: Path) -> Path:
         "tools/ci_workflows.py",
         "tools/ci_native_workflows.py",
         "tools/check_dependency_waivers.py",
+        "tools/workflow_hardening.py",
     ):
         target = tmp_path / relative
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -429,7 +430,7 @@ def test_invalid_utf8_workflow_refuses(audit_root: Path) -> None:
 def test_actual_gate_script_propagates_job_outcomes() -> None:
     """Execute the real gate command for success and every non-success job state."""
     document = yaml.safe_load((ROOT / ".github/workflows/security.yml").read_text())
-    command = document["jobs"]["security-gate"]["steps"][0]["run"]
+    command = document["jobs"]["security-gate"]["steps"][-1]["run"]
     states = ("success", "failure", "cancelled", "skipped", "")
     for scan, node in product(states, repeat=2):
         environment = os.environ.copy()

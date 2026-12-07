@@ -20,6 +20,7 @@ from tools._repository import ROOT
 from tools.ci_native_workflows import NATIVE_WHOLE_FILE_STEP, check_native_jobs
 from tools.ci_workflows import ci_jobs, read_workflow
 from tools.native_test_profiles import DARWIN_TEST_FILES
+from tools.workflow_hardening import HARDEN_RUNNER_STEP
 
 
 def test_actual_native_workflow_passes_the_public_graph_guard() -> None:
@@ -39,7 +40,7 @@ def test_actual_native_workflow_passes_the_public_graph_guard() -> None:
     assert matrix["python-version"] == ["3.11.15", "3.12.13", "3.13.14"]
     assert matrix["platform"] == ["win32", "darwin"]
     assert (
-        actual["native"]["steps"][3]["run"] == "python -m tools.run_native_tests --role ordinary"
+        actual["native"]["steps"][4]["run"] == "python -m tools.run_native_tests --role ordinary"
     )
     assert actual["native-quality"]["needs"] == ["native", "native-primary"]
     assert actual["test"]["needs"] == ["native", "native-primary"]
@@ -67,9 +68,9 @@ def test_changed_native_job_or_consumer_input_is_refused(case: str) -> None:
     """
     jobs = copy.deepcopy(read_workflow(ROOT / ".github/workflows/ci-tests.yml")["jobs"])
     if case == "producer":
-        jobs["native"]["steps"][3]["run"] += " --test-file tests/test_windows_abi.py"
+        jobs["native"]["steps"][4]["run"] += " --test-file tests/test_windows_abi.py"
     elif case == "primary":
-        jobs["native-primary"]["steps"][3]["run"] = (
+        jobs["native-primary"]["steps"][4]["run"] = (
             "python -m tools.run_native_tests --role ordinary"
         )
     elif case == "provenance":
@@ -113,17 +114,18 @@ def test_actual_native_jobs_use_complete_cached_hash_locked_inputs() -> None:
             "test-lock": "requirements/test.txt",
         },
     ]
-    assert native["steps"][1]["with"]["cache"] == "pip"
-    assert set(native["steps"][1]["with"]["cache-dependency-path"].splitlines()) == {
+    assert native["steps"][0] == HARDEN_RUNNER_STEP
+    assert native["steps"][2]["with"]["cache"] == "pip"
+    assert set(native["steps"][2]["with"]["cache-dependency-path"].splitlines()) == {
         "requirements/bootstrap.txt",
         "requirements/test.txt",
         "requirements/runtime.txt",
         "requirements/test-windows.txt",
         "requirements/provenance.txt",
     }
-    assert "--require-hashes" in native["steps"][2]["run"]
-    assert "-r requirements/provenance.txt" in native["steps"][2]["run"]
-    assert native["steps"][4]["run"] == (
+    assert "--require-hashes" in native["steps"][3]["run"]
+    assert "-r requirements/provenance.txt" in native["steps"][3]["run"]
+    assert native["steps"][5]["run"] == (
         "python -m pytest -p no:cacheprovider -q "
         "tests/test_provenance_scan.py tests/test_provenance_attestation.py"
     )
@@ -137,7 +139,8 @@ def test_native_python_provisioning_has_one_verified_uv_acquisition_path() -> No
     editor = read_workflow(ROOT / ".github/workflows/ci-vscode.yml")["jobs"]
     action = "./.github/actions/setup-native-python"
     for name in ("native", "native-primary"):
-        assert native[name]["steps"][1]["uses"] == action
+        assert native[name]["steps"][0] == HARDEN_RUNNER_STEP
+        assert native[name]["steps"][2]["uses"] == action
     native_editor = [step for step in editor["vscode-host"]["steps"] if step.get("uses") == action]
     assert len(native_editor) == 1
     assert native_editor[0]["if"] == "runner.os == 'Windows'"

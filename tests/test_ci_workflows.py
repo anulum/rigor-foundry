@@ -68,6 +68,7 @@ def copy_workflow_repository(destination: Path) -> Path:
         "tools/ci_editor_workflows.py",
         "tools/check_ci_workflows.py",
         "tools/check_action_pins.py",
+        "tools/workflow_hardening.py",
         "editors/vscode/native/editor-hosts.json",
         ".github/actions/install-editor-host/action.yml",
         *[str(path.relative_to(ROOT)) for path in (ROOT / ".github/workflows").glob("*.yml")],

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.ci_workflows import read_workflow
+from tools.workflow_hardening import HARDEN_RUNNER_STEP
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/code-scanning.yml"
@@ -77,9 +78,10 @@ def test_the_upload_checks_the_checkout_before_it_writes_and_uploads_the_profile
         "sarif_file": "${{ runner.temp }}/rigor-foundry.sarif",
         "category": "rigor-foundry",
     }
-    assert steps[0]["uses"].startswith("actions/checkout@")
-    assert steps[0]["with"] == {"persist-credentials": False}
-    install = runs[2]
+    assert steps[0] == HARDEN_RUNNER_STEP
+    assert steps[1]["uses"].startswith("actions/checkout@")
+    assert steps[1]["with"] == {"persist-credentials": False}
+    install = runs[3]
     assert "--require-hashes -r requirements/bootstrap.txt" in install
     assert "--require-hashes --no-build-isolation -r requirements/runtime.txt" in install
     assert "pip install --no-build-isolation --no-deps ." not in install

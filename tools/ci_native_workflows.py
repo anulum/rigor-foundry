@@ -12,6 +12,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from tools.workflow_hardening import HARDEN_RUNNER_STEP
+
 PYTHON_VERSIONS = ["3.11.15", "3.12.13", "3.13.14"]
 NATIVE_METADATA_ENV = {
     "RIGOR_NATIVE_PRIMARY_EVIDENCE_DIR": "${{ runner.temp }}/rigor-native-primary",
@@ -68,6 +70,7 @@ NATIVE_JOB: dict[str, Any] = {
         },
     },
     "steps": [
+        HARDEN_RUNNER_STEP,
         {
             "uses": "actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0",
             "with": {"persist-credentials": False},
@@ -123,17 +126,18 @@ PRIMARY_JOB = {
     "runs-on": "windows-latest",
     "timeout-minutes": 20,
     "steps": [
-        NATIVE_JOB["steps"][0],
+        HARDEN_RUNNER_STEP,
+        NATIVE_JOB["steps"][1],
         {
-            **NATIVE_JOB["steps"][1],
+            **NATIVE_JOB["steps"][2],
             "with": {
-                **NATIVE_JOB["steps"][1]["with"],
+                **NATIVE_JOB["steps"][2]["with"],
                 "python-version": "3.12.13",
                 "cache-dependency-path": NATIVE_RUNTIME_CACHE_PATHS,
             },
         },
         {
-            **NATIVE_JOB["steps"][2],
+            **NATIVE_JOB["steps"][3],
             "run": NATIVE_LOCK_INSTALL.format(locks="-r requirements/test-windows.txt"),
         },
         {
@@ -174,6 +178,7 @@ NATIVE_QUALITY_JOB = {
         "PRIMARY_RESULT": "${{ needs['native-primary'].result }}",
     },
     "steps": [
+        HARDEN_RUNNER_STEP,
         {
             "name": "Require complete native producers",
             "shell": "bash",
