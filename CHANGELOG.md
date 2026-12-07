@@ -7,6 +7,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `REUSE.toml` states the repository licence, Apache-2.0, as a decision of the
+  rights holder (2026-12-07), and cites that decision by the SHA-256 digest of
+  its sealed record. The repository is hybrid: a module under another licence
+  is annotated by path in `REUSE.toml`, with the reason for that licence.
+
 - `tests/test_owner_mark_licences.py` pins the licence of every owner brand
   mark as REUSE itself resolves it. Each kit file and logo must resolve to
   exactly `LicenseRef-Owner-Supplied-Emblem`, and the kit must match its

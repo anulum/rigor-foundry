@@ -5,6 +5,11 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — REUSE configuration
+#
+# Repository licence: Apache-2.0, by decision of the rights holder (2026-12-07).
+# The repository is hybrid: a module under another licence is annotated by path
+# below, with the reason for that licence.
+# Decision record: sha256:d7a8d5a3a455e7e4bc1c62c82e2aac7908f37c26cf6e6462972a17d07ea4e75d
 
 version = 1
 
