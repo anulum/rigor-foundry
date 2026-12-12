@@ -1,0 +1,75 @@
+# Staging conformance evidence
+
+Run from an installed environment with a reviewed scanner export and a checkout
+at the exact commit under review. Use a private output parent outside the checkout.
+
+```sh
+python -m rigor_foundry.addendum_g --root CHECKOUT --input INPUT.json --output NEW_DIR
+```
+
+Exit 0 stages six files. Exit 2 refuses invalid input or an occupied destination.
+The command reads committed Git objects. It never contacts a CI provider, edits
+the checkout, signs, publishes, or changes package metadata.
+
+## Scanner export
+
+Supply a UTF-8 JSON object with unique keys. All digests are lowercase hexadecimal
+SHA-256. Use the same repository and full Git commit ID throughout.
+
+| Key | Required value |
+| --- | --- |
+| repository | GitHub owner/name matching the project name |
+| visibility | public or private. LicenseRef projects require private staging |
+| date | ISO calendar date |
+| deployable_and_sellable | Boolean regulatory trigger |
+| receipts | Nonempty array of completion receipt digests |
+| lock | Complete serialized EffectiveProfileLock |
+| scan | Object with repository, revision, lock_digest and claims |
+| ci | Object keyed by control for exactly the CI-backed claims |
+
+The checkout supplies pyproject.toml with project name, version and string
+licence, README.md with one centred logo block, LICENSE, SECURITY.md,
+CONTRIBUTING.md and REUSE.toml with explicit annotation sections. Each path
+rule links to its source line. Review the REUSE audit separately.
+
+Provide exactly one claim per applicable control. Each has control, category,
+name, topic, status, path and sha256. Use reviewed public names, lowercase
+topic slugs and repository-relative evidence paths to regular committed files.
+Control IDs stay out of the rendered tables. Only planned rows may have
+unresolved adapters or waivers.
+
+* A standard uses certified, conformance-tested, implements, aligned or planned.
+  A certificate requires a committed PDF or PEM and independent validation.
+* A practice uses enforced in CI, measured or planned. Supply openssf and ssdf
+  identifiers such as tests and PW8.1. For measured rows provide a numeric
+  value string matching the committed JSON report's value field. Supported
+  suffixes are %, ms, s and bytes with a space before alphabetic units.
+* Planned rows require stage from development, pilot, production or release.
+* For conformance-tested and enforced in CI provide a CI object with repository,
+  revision, workflow, workflow_sha256, job, conclusion and url. Use a workflow
+  under .github/workflows, its committed job ID, success and a GitHub Actions
+  run URL ending in /job/ followed by a positive numeric ID.
+
+## Release verification
+
+Review README.md, COMPLIANCE.md and PRACTICES.md together. discoverability.json
+suggests topics, package and CodeMeta keywords and project links assuming a
+v-prefixed release tag. Verify link targets before adoption. software.jsonld
+lists tested or certified standards. conformance.intoto.json binds the other
+five files and the canonical input digest.
+
+The release host must authenticate the scanner, lock authority, receipts, CI
+results, evidence semantics, audience and current revision independently.
+A matching digest or URL alone cannot establish these facts. Keep private
+artifacts and their attestations within the same access boundary.
+
+Pass the exact statement bytes to the authorised hybrid signing service.
+Use rigor_foundry.addendum_g.generate(root, trusted_document) afresh for the
+expected mapping. Read the six candidate files as bytes into staged. Invoke
+rigor_foundry.conformance.verify_release(expected, staged, envelope,
+verify_hybrid=trusted_verifier) with the detached DSSE bytes. The host supplies
+the verifier independently of the export. It must require both Ed25519 and
+ML-DSA, the current authorised role and trust epoch, reject dry runs and
+withdrawn keys, and return the verified media type and payload bytes.
+Any exception blocks release. The unsigned staging command alone cannot
+satisfy this check.
