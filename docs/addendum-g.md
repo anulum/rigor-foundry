@@ -73,3 +73,16 @@ ML-DSA, the current authorised role and trust epoch, reject dry runs and
 withdrawn keys, and return the verified media type and payload bytes.
 Any exception blocks release. The unsigned staging command alone cannot
 satisfy this check.
+
+### Selecting a committed snapshot
+
+A host can pass the same full commit ID as the keyword argument
+`revision` to `inspect_repository` and `generate`. Without that argument,
+each call resolves HEAD independently. The scan and CI records must still
+identify the selected commit. Package names compare case-insensitively,
+with runs of dots, hyphens and underscores treated alike. Repository and
+revision identifiers on evidence must match exactly.
+
+For a REUSE annotation with several identifiers, the report lists each
+one at its shared source line. The list preserves the declared identifiers
+without inferring an SPDX operator or granting any additional permissions.

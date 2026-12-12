@@ -58,9 +58,38 @@ def _read(root: Path, revision: str, path: str) -> bytes:
     return _git(root, "show", revision + ":" + path)
 
 
-def inspect_repository(root: Path) -> Row:
+def _annotation_licenses(text: str, baseline: str) -> dict[str, str]:
+    annotations = tomllib.loads(text)["annotations"]
+    lines = [
+        n
+        for n, line in enumerate(text.splitlines(), 1)
+        if re.fullmatch(r"\s*\[\[\s*annotations\s*\]\]\s*(?:#.*)?", line)
+    ]
+    licenses: dict[str, str] = {}
+    found = False
+    for line, item in zip(lines, annotations, strict=True):
+        value = item["SPDX-License-Identifier"]
+        parts = value if isinstance(value, list) else [value]
+        if not parts:
+            raise ValueError("empty licence list")
+        identifiers = [_match(part, r"[a-zA-Z0-9._()+ -]+") for part in parts]
+        found |= baseline in identifiers
+        licenses[str(line)] = ", ".join(identifiers)
+    if not found:
+        raise ValueError("missing baseline in REUSE annotations")
+    return licenses
+
+
+def _project_key(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def inspect_repository(root: Path, *, revision: str | None = None) -> Row:
     """Read the committed project metadata and document bytes without using the work tree."""
-    rev = _match(_git(root, "rev-parse", "HEAD^{commit}").decode().strip(), r"[0-9a-f]{40}")
+    ref = "HEAD" if revision is None else _match(revision, r"[0-9a-f]{40}")
+    rev = _match(_git(root, "rev-parse", ref + "^{commit}").decode().strip(), r"[0-9a-f]{40}")
+    if revision is not None and revision != rev:
+        raise ValueError("expected a commit ID")
     project = tomllib.loads(_read(root, rev, "pyproject.toml").decode())["project"]
     files = {
         name: digest(_read(root, rev, name))
@@ -68,21 +97,13 @@ def inspect_repository(root: Path) -> Row:
     }
     reuse = _read(root, rev, "REUSE.toml")
     files["REUSE.toml"] = digest(reuse)
-    text = reuse.decode()
-    lines = [n for n, line in enumerate(text.splitlines(), 1) if line.strip() == "[[annotations]]"]
-    annotations = tomllib.loads(text)["annotations"]
-    licenses = {
-        str(line): _match(item["SPDX-License-Identifier"], r"[a-zA-Z0-9.()+ -]+")
-        for line, item in zip(lines, annotations, strict=True)
-    }
-    if project["license"] not in licenses.values():
-        raise ValueError("missing baseline in REUSE annotations")
+    licenses = _annotation_licenses(reuse.decode(), project["license"])
     return {
         "annotations": licenses,
         "revision": rev,
         "project": _match(project["name"], r"[A-Za-z0-9_.-]+"),
         "version": _match(project["version"], r"[A-Za-z0-9.+-]+"),
-        "license": _match(project["license"], r"[a-zA-Z0-9.-]+"),
+        "license": _match(project["license"], r"[a-zA-Z0-9._-]+"),
         "files": files,
     }
 
@@ -139,11 +160,11 @@ def _claim(root: Path, meta: Row, row: Row, jobs: Row) -> Claim:
     return Claim(name, status, link, topic, mapping, detail)
 
 
-def generate(root: Path, document: Row) -> dict[str, bytes]:
+def generate(root: Path, document: Row, *, revision: str | None = None) -> dict[str, bytes]:
     """Validate a trusted scanner export against the lock, Git and exact CI result set."""
-    meta = inspect_repository(root)
+    meta = inspect_repository(root, revision=revision)
     repo = _match(document["repository"], r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
-    if repo.split("/")[1].lower() != meta["project"].lower():
+    if _project_key(repo.split("/")[1]) != _project_key(meta["project"]):
         raise ValueError("repository mismatch")
     lock = EffectiveProfileLock.from_dict(document["lock"])
     scan = document["scan"]

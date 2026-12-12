@@ -239,3 +239,77 @@ def test_licence_boundary(checkout: tuple[Path, Row]) -> None:
         ).strip()
         with pytest.raises(ValueError, match=problem):
             generate(root, doc)
+
+
+def test_explicit_revision_and_reuse_lists(checkout: tuple[Path, Row]) -> None:
+    """A later HEAD cannot change a pinned render, even across package spelling changes."""
+    root, doc = checkout
+    original = doc["scan"]["revision"]
+    expected = generate(root, doc)
+
+    def commit() -> str:
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.org",
+                "-c",
+                "commit.gpgSign=false",
+                "commit",
+                "-am",
+                "test: update inputs",
+            ],
+            cwd=root,
+            check=True,
+            capture_output=True,
+        )
+        return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+
+    manifest = root / "pyproject.toml"
+    manifest.write_text(manifest.read_text().replace('"example"', '"Example__Test"'))
+    reuse = root / "REUSE.toml"
+    reuse.write_text(
+        '# Metadata\n[[annotations]] # project licence\npath=["**"]\n'
+        'SPDX-License-Identifier=["AGPL-3.0-or-later", "LicenseRef-Custom_1"]\n'
+    )
+    current = commit()
+    assert generate(root, doc, revision=original) == expected
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.org",
+            "-c",
+            "tag.gpgSign=false",
+            "tag",
+            "-a",
+            "release",
+            "-m",
+            "fixture",
+        ],
+        cwd=root,
+        check=True,
+        capture_output=True,
+    )
+    tag = subprocess.check_output(["git", "rev-parse", "release"], cwd=root, text=True).strip()
+    with pytest.raises(ValueError, match="expected a commit ID"):
+        inspect_repository(root, revision=tag)
+    assert inspect_repository(root, revision=current)["annotations"] == {
+        "2": "AGPL-3.0-or-later, LicenseRef-Custom_1"
+    }
+    with pytest.raises(ValueError, match="invalid release field"):
+        inspect_repository(root, revision="HEAD")
+    doc["repository"] = doc["scan"]["repository"] = "example/example-test"
+    doc["scan"]["revision"] = current
+    for job in doc["ci"].values():
+        job.update(repository=doc["repository"], revision=current)
+        job["url"] = job["url"].replace("/example/example/", "/example/example-test/")
+    assert b"LicenseRef-Custom_1" in generate(root, doc, revision=current)["COMPLIANCE.md"]
+    reuse.write_text('[[annotations]]\npath=["**"]\nSPDX-License-Identifier=[]\n')
+    commit()
+    with pytest.raises(ValueError, match="empty licence list"):
+        inspect_repository(root)
