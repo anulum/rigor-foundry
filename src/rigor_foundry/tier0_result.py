@@ -1,0 +1,182 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — versioned Tier 0 v2 audit results and their tabular renderings
+"""Hold one repository's Tier 0 v2 cells and render the audit outputs.
+
+A result records every profile row's checker status for one repository at one
+committed revision, together with the profile it was measured against and the
+digests of the evidence it read. The JSON form carries schema
+``rigor.tier0.v1``. The tabular forms keep the established parity contract:
+``profile_check.tsv`` (one row per repository, one column per profile row),
+``summary.tsv`` (status counts per row) and ``gaps.json`` (the ``gap``,
+``check`` and ``owner`` rows of each repository).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Final
+
+from rigor_foundry.tier0_profile import STATUSES, Tier0Profile
+from rigor_foundry.tier0_repository import RepoKind
+
+TIER0_RESULT_SCHEMA: Final = "rigor.tier0.v1"
+"""Schema identifier of the JSON result."""
+
+_GAP_STATUSES: Final = ("gap", "check", "owner")
+_DIGEST = re.compile(r"[0-9a-f]{64}\Z")
+_COMMIT = re.compile(r"[0-9a-f]{40}\Z")
+
+
+class ResultError(ValueError):
+    """Raised when a result does not cover the profile exactly or is malformed."""
+
+
+@dataclass(frozen=True)
+class Tier0Result:
+    """One repository's cells at one revision against one pinned profile."""
+
+    profile_revision: str
+    profile_sha256: str
+    repository: str
+    kind: RepoKind
+    commit_sha: str
+    cells: tuple[tuple[str, str], ...]
+    evidence_digests: tuple[tuple[str, str], ...] = ()
+
+    @property
+    def unborn_head(self) -> bool:
+        """Return whether the result was measured on an unborn head."""
+        return not self.commit_sha
+
+    def status(self, row_id: str) -> str:
+        """Return the status of ``row_id``."""
+        return dict(self.cells)[row_id]
+
+    def summary_counts(self) -> dict[str, int]:
+        """Return the number of cells per status, in vocabulary order."""
+        statuses = [status for _row, status in self.cells]
+        return {status: statuses.count(status) for status in STATUSES}
+
+    def to_dict(self) -> dict[str, object]:
+        """Return the ``rigor.tier0.v1`` mapping."""
+        return {
+            "schema_version": TIER0_RESULT_SCHEMA,
+            "profile_revision": self.profile_revision,
+            "profile_sha256": self.profile_sha256,
+            "repository": self.repository,
+            "kind": self.kind.value,
+            "commit_sha": self.commit_sha,
+            "unborn_head": self.unborn_head,
+            "cells": dict(self.cells),
+            "summary_counts": self.summary_counts(),
+            "evidence_digests": dict(self.evidence_digests),
+        }
+
+    def to_json(self) -> str:
+        """Return the canonical JSON text of :meth:`to_dict`."""
+        return json.dumps(self.to_dict(), sort_keys=True, separators=(",", ":")) + "\n"
+
+
+def build_result(
+    profile: Tier0Profile,
+    repository: str,
+    kind: RepoKind,
+    commit_sha: str,
+    statuses: Mapping[str, str],
+    evidence_digests: Mapping[str, str] | None = None,
+) -> Tier0Result:
+    """Return a result after checking that it covers the profile exactly.
+
+    Raises
+    ------
+    ResultError
+        When the repository name is empty, the commit is neither a full commit id
+        nor empty (unborn), a row is missing or unknown, a status is outside the
+        vocabulary, or an evidence digest is malformed.
+    """
+    if not repository:
+        raise ResultError("result lacks a repository name")
+    if any(character in repository for character in "\t\n\r"):
+        raise ResultError("repository name contains a tab or line break")
+    if commit_sha and not _COMMIT.match(commit_sha):
+        raise ResultError(f"commit {commit_sha!r} is not a full commit id")
+    if set(statuses) != set(profile.row_ids):
+        missing = sorted(set(profile.row_ids) - set(statuses))
+        unknown = sorted(set(statuses) - set(profile.row_ids))
+        raise ResultError(
+            f"cells differ from the profile rows: missing {missing}, unknown {unknown}"
+        )
+    for row_id, status in statuses.items():
+        if status not in STATUSES:
+            raise ResultError(f"row {row_id} has status {status!r} outside the vocabulary")
+    digests = dict(evidence_digests or {})
+    for name, digest in digests.items():
+        if not name or not _DIGEST.match(digest):
+            raise ResultError(f"evidence digest {name!r} is not a SHA-256 hex digest")
+    return Tier0Result(
+        profile_revision=profile.revision,
+        profile_sha256=profile.sha256,
+        repository=repository,
+        kind=kind,
+        commit_sha=commit_sha,
+        cells=tuple((row_id, statuses[row_id]) for row_id in profile.row_ids),
+        evidence_digests=tuple(sorted(digests.items())),
+    )
+
+
+def _check_same_rows(results: Sequence[Tier0Result], row_ids: tuple[str, ...]) -> None:
+    """Refuse results whose rows are not ``row_ids`` in order, or that repeat a repository."""
+    names = [result.repository for result in results]
+    if len(set(names)) != len(names):
+        raise ResultError("results repeat a repository")
+    for result in results:
+        if tuple(row for row, _status in result.cells) != row_ids:
+            raise ResultError(
+                f"result for {result.repository} does not follow the profile row order"
+            )
+
+
+def render_profile_check(results: Sequence[Tier0Result], row_ids: tuple[str, ...]) -> str:
+    """Return ``profile_check.tsv``: one line per repository, one column per row."""
+    _check_same_rows(results, row_ids)
+    lines = ["repository\tkind\t" + "\t".join(row_ids)]
+    lines.extend(
+        result.repository
+        + "\t"
+        + result.kind.value
+        + "\t"
+        + "\t".join(status for _row, status in result.cells)
+        for result in results
+    )
+    return "\n".join(lines) + "\n"
+
+
+def render_gaps(results: Sequence[Tier0Result], row_ids: tuple[str, ...]) -> str:
+    """Return ``gaps.json``: the ``gap``, ``check`` and ``owner`` rows of each repository."""
+    _check_same_rows(results, row_ids)
+    gaps = {
+        result.repository: {
+            status: [row for row, cell in result.cells if cell == status]
+            for status in _GAP_STATUSES
+        }
+        for result in results
+    }
+    return json.dumps(gaps, indent=1) + "\n"
+
+
+def render_summary(results: Sequence[Tier0Result], row_ids: tuple[str, ...]) -> str:
+    """Return ``summary.tsv``: per row, the number of repositories in each status."""
+    _check_same_rows(results, row_ids)
+    lines = ["row\t" + "\t".join(STATUSES)]
+    for index, row_id in enumerate(row_ids):
+        column = [result.cells[index][1] for result in results]
+        lines.append(row_id + "\t" + "\t".join(str(column.count(status)) for status in STATUSES))
+    return "\n".join(lines) + "\n"

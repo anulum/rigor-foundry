@@ -7,6 +7,15 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The foundation of the native Tier 0 v2 audit. `rigor_foundry.tier0_profile` reads
+  the ratified profile from the path the caller names, refuses any bytes whose
+  SHA-256 differs from the pinned revision 2026-12-10-v2, and never ships a copy.
+  `rigor_foundry.tier0_repository` reads one repository's committed tree at a
+  pinned commit, read-only, with an unborn head as an explicit empty state;
+  evidence from outside the tree enters only through a captured snapshot.
+  `rigor_foundry.tier0_result` holds one repository's cells in schema
+  `rigor.tier0.v1` and renders `profile_check.tsv`, `summary.tsv` and
+  `gaps.json` in the established parity format.
 - A dependency review runs on every pull request to `main`
   (`.github/workflows/dependency-review.yml`, `actions/dependency-review-action` v5.0.1
   pinned by commit). It fails on any newly introduced dependency with a known

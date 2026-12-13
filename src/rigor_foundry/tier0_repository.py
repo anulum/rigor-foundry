@@ -1,0 +1,272 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — read-only committed-tree view and evidence snapshot for Tier 0 v2 audits
+"""Read one repository's committed tree at a pinned revision, read-only.
+
+Tier 0 v2 rules read only committed content: the tracked paths, the bytes of a
+path at the revision, and whether a pattern occurs in the tree. A repository
+whose ``HEAD`` names a branch that has no commit yet is an *unborn* head, an
+explicit state with no files rather than an error. Evidence from outside the
+tree (the GitHub mirror, PyPI, release tags and records under the coordination
+root) enters only through :class:`Tier0Snapshot`, so a rule never reaches the
+network or the filesystem itself and every cell is reproducible from its inputs.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from enum import StrEnum
+from pathlib import Path
+
+from rigor_foundry.git_provenance import GitRunner
+
+_HEX40 = frozenset("0123456789abcdef")
+
+
+class RepositoryError(RuntimeError):
+    """Raised when a repository's committed tree cannot be read as stated."""
+
+
+class RepoKind(StrEnum):
+    """How a repository is held in the audit roster."""
+
+    FLAGSHIP = "flagship"
+    MEMBER = "member"
+    PROFILE = "profile"
+
+
+@dataclass(frozen=True)
+class RemoteFacts:
+    """Settings of the repository's GitHub mirror; ``present`` is false without a mirror."""
+
+    present: bool = False
+    visibility: str = ""
+    has_pages: bool = False
+    homepage: str = ""
+    discussions: bool = False
+    secret_scanning: bool = False
+    push_protection: bool = False
+    branches: frozenset[str] = frozenset()
+    checks: tuple[str, ...] = ()
+    linear: bool = False
+    signatures: bool = False
+    pypi_reviewer: bool = False
+    pvr: bool = False
+    codeql_default: bool = False
+    tag_verified: str = ""
+    topics: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Tier0Snapshot:
+    """Evidence from outside the committed tree, captured once and passed to every rule."""
+
+    remote: RemoteFacts = field(default_factory=RemoteFacts)
+    pypi_published: bool = False
+    release_tags: tuple[str, ...] = ()
+    approved_decision_digests: frozenset[str] = frozenset()
+    slsa_verification_packets: tuple[object, ...] = ()
+
+
+def _is_commit_id(value: str) -> bool:
+    """Return whether ``value`` is a full lower-case SHA-1 commit id."""
+    return len(value) == 40 and set(value) <= _HEX40
+
+
+def _run(runner: GitRunner, root: Path, *arguments: str, check: bool = True) -> tuple[int, bytes]:
+    """Run one read-only Git command in ``root``, turning any Git failure into a refusal."""
+    try:
+        completed = runner.run(root, "-c", f"safe.directory={root}", *arguments, check=check)
+    except (RuntimeError, ValueError) as error:
+        raise RepositoryError(f"git {arguments[0]} failed in {root}: {error}") from error
+    return completed.returncode, completed.stdout
+
+
+def _repository_root(runner: GitRunner, path: Path) -> Path:
+    """Return the canonical root of the repository at ``path``.
+
+    The path must be the top level of its own repository. A directory inside an
+    enclosing repository is refused, so a read can never fall through to the
+    enclosing repository's history.
+    """
+    try:
+        canonical = path.resolve(strict=True)
+    except OSError as error:
+        raise RepositoryError(f"repository path {path} cannot be resolved") from error
+    if not (canonical / ".git").exists():
+        raise RepositoryError(f"{canonical} is not the root of a repository")
+    _code, output = _run(runner, canonical, "rev-parse", "--show-toplevel")
+    top = Path(output.decode("utf-8", errors="replace").strip()).resolve()
+    if top != canonical:
+        raise RepositoryError(f"{canonical} is not its own repository root ({top} is)")
+    return canonical
+
+
+@dataclass(frozen=True)
+class CommittedTree:
+    """The tracked paths of one repository at one revision, with read-only access."""
+
+    name: str
+    path: Path
+    kind: RepoKind
+    revision: str
+    files: tuple[str, ...]
+    runner: GitRunner = field(compare=False, repr=False)
+    gitlinks: frozenset[str] = frozenset()
+
+    @property
+    def unborn_head(self) -> bool:
+        """Return whether the head names a branch without a commit."""
+        return not self.revision
+
+    def show(self, relative: str) -> str:
+        """Return the text of a tracked file at the revision.
+
+        An untracked path, a submodule gitlink and any path of an unborn head read as ``""``.
+        """
+        if self.unborn_head or relative not in self.files or relative in self.gitlinks:
+            return ""
+        _code, data = _run(self.runner, self.path, "show", f"{self.revision}:{relative}")
+        return data.decode("utf-8", errors="replace")
+
+    def grep(
+        self,
+        pattern: str,
+        paths: tuple[str, ...] = (),
+        *,
+        exclude: tuple[str, ...] = (),
+        ignore_case: bool = False,
+    ) -> bool:
+        """Return whether an extended regular expression matches a tracked text file.
+
+        Parameters
+        ----------
+        pattern : str
+            POSIX extended regular expression.
+        paths : tuple[str, ...]
+            Pathspecs to search; the whole tree when empty.
+        exclude : tuple[str, ...]
+            Pathspecs to leave out, without the ``:!`` prefix.
+        ignore_case : bool
+            Match without regard to case.
+
+        Raises
+        ------
+        RepositoryError
+            When Git fails for a reason other than finding no match.
+        """
+        if self.unborn_head:
+            return False
+        arguments = ["grep", "-l", "-I", "-E"]
+        if ignore_case:
+            arguments.append("-i")
+        arguments.extend(["-e", pattern, self.revision, "--", *(paths or (".",))])
+        arguments.extend(f":!{item}" for item in exclude)
+        code, data = _run(self.runner, self.path, *arguments, check=False)
+        if code == 0:
+            return bool(data.strip())
+        if code == 1:
+            return False
+        raise RepositoryError(f"git grep failed in {self.name} with exit status {code}")
+
+
+def _resolve_head(runner: GitRunner, root: Path) -> str:
+    """Return the ``HEAD`` commit id of ``root``, or ``""`` for an unborn head."""
+    code, output = _run(runner, root, "rev-parse", "--verify", "-q", "HEAD^{commit}", check=False)
+    resolved = output.decode("ascii", errors="replace").strip()
+    if code == 0 and _is_commit_id(resolved):
+        return resolved
+    code, output = _run(runner, root, "symbolic-ref", "-q", "HEAD", check=False)
+    ref = output.decode("utf-8", errors="replace").strip()
+    if code == 0 and ref.startswith("refs/heads/"):
+        code, output = _run(runner, root, "for-each-ref", "--format=%(refname)", ref, check=False)
+        if code == 0 and not output.strip():
+            return ""
+    raise RepositoryError(f"HEAD of {root} is neither a commit nor an unborn branch")
+
+
+def resolve_committed_revision(runner: GitRunner, path: Path) -> str:
+    """Return the ``HEAD`` commit id of the repository rooted at ``path``, or ``""`` when unborn.
+
+    Raises
+    ------
+    RepositoryError
+        When ``path`` is not the root of its own repository, or ``HEAD`` is neither
+        a commit nor an unborn branch.
+    """
+    return _resolve_head(runner, _repository_root(runner, path))
+
+
+def _list_tree(
+    runner: GitRunner, root: Path, revision: str
+) -> tuple[tuple[str, ...], frozenset[str]]:
+    """Return the tracked paths at ``revision`` and the subset that are submodule gitlinks."""
+    _code, listing = _run(runner, root, "ls-tree", "-rz", revision)
+    files: list[str] = []
+    gitlinks: set[str] = set()
+    for entry in listing.split(b"\0"):
+        if not entry:
+            continue
+        meta, _tab, raw_name = entry.partition(b"\t")
+        name = os.fsdecode(raw_name)
+        files.append(name)
+        if meta.split(b" ")[1:2] == [b"commit"]:
+            gitlinks.add(name)
+    return tuple(files), frozenset(gitlinks)
+
+
+def read_committed_tree(
+    runner: GitRunner,
+    name: str,
+    path: Path,
+    kind: RepoKind,
+    *,
+    revision: str | None = None,
+) -> CommittedTree:
+    """Return the committed tree of ``path`` at ``revision``, or at ``HEAD`` when omitted.
+
+    Parameters
+    ----------
+    runner : GitRunner
+        The attested Git executable.
+    name : str
+        Roster name of the repository.
+    path : Path
+        Root of the repository.
+    kind : RepoKind
+        Roster kind of the repository.
+    revision : str | None
+        A full commit id to pin, as recorded in a parity roster.
+
+    Raises
+    ------
+    RepositoryError
+        When ``path`` is not the root of its own repository, the pinned revision is
+        not a full commit id present in the repository, ``HEAD`` cannot be resolved,
+        or Git fails.
+    """
+    root = _repository_root(runner, path)
+    if revision is None:
+        resolved = _resolve_head(runner, root)
+    else:
+        if not _is_commit_id(revision):
+            raise RepositoryError(f"pinned revision {revision!r} is not a full commit id")
+        code, _output = _run(runner, root, "cat-file", "-e", f"{revision}^{{commit}}", check=False)
+        if code != 0:
+            raise RepositoryError(f"pinned revision {revision} is not a commit of {name}")
+        resolved = revision
+    files, gitlinks = _list_tree(runner, root, resolved) if resolved else ((), frozenset())
+    return CommittedTree(
+        name=name,
+        path=root,
+        kind=kind,
+        revision=resolved,
+        files=files,
+        runner=runner,
+        gitlinks=gitlinks,
+    )
