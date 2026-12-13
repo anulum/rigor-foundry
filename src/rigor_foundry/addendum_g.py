@@ -90,11 +90,15 @@ def inspect_repository(root: Path, *, revision: str | None = None) -> Row:
     rev = _match(_git(root, "rev-parse", ref + "^{commit}").decode().strip(), r"[0-9a-f]{40}")
     if revision is not None and revision != rev:
         raise ValueError("expected a commit ID")
-    project = tomllib.loads(_read(root, rev, "pyproject.toml").decode())["project"]
+    manifest = _read(root, rev, "pyproject.toml")
+    project = tomllib.loads(manifest.decode())["project"]
     files = {
         name: digest(_read(root, rev, name))
         for name in ("README.md", "LICENSE", "SECURITY.md", "CONTRIBUTING.md")
     }
+    files["pyproject.toml"] = digest(manifest)
+    if _git(root, "ls-tree", rev, "--", "pylock.toml"):
+        files["pylock.toml"] = digest(_read(root, rev, "pylock.toml"))
     reuse = _read(root, rev, "REUSE.toml")
     files["REUSE.toml"] = digest(reuse)
     licenses = _annotation_licenses(reuse.decode(), project["license"])

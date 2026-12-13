@@ -313,3 +313,48 @@ def test_explicit_revision_and_reuse_lists(checkout: tuple[Path, Row]) -> None:
     commit()
     with pytest.raises(ValueError, match="empty licence list"):
         inspect_repository(root)
+
+
+def test_build_inputs_are_revision_bound(checkout: tuple[Path, Row]) -> None:
+    """Only committed regular files at the requested revision belong in the predicate."""
+    root, doc = checkout
+    original = doc["scan"]["revision"]
+    manifest = root / "pyproject.toml"
+    initial = manifest.read_bytes()
+    lock = root / "pylock.toml"
+    locked = b'lock-version = "1.0"\n'
+    lock.write_bytes(locked)
+    manifest.write_bytes(initial + b"\n")
+    before = generate(root, doc, revision=original)
+    files = json.loads(before[STATEMENT])["predicate"]["files"]
+    assert files["pyproject.toml"] == digest(initial)
+    assert "pylock.toml" not in files
+
+    subprocess.run(["git", "add", "--", lock.name, manifest.name], cwd=root, check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.org",
+            "-c",
+            "commit.gpgSign=false",
+            "commit",
+            "-m",
+            "test: record release inputs",
+        ],
+        cwd=root,
+        check=True,
+        capture_output=True,
+    )
+    revision = inspect_repository(root)["revision"]
+    assert generate(root, doc, revision=original) == before
+    doc["scan"]["revision"] = revision
+    for job in doc["ci"].values():
+        job["revision"] = revision
+    lock.write_bytes(b"uncommitted")
+    after = generate(root, doc, revision=revision)
+    files = json.loads(after[STATEMENT])["predicate"]["files"]
+    assert files["pyproject.toml"] == digest(initial + b"\n")
+    assert files["pylock.toml"] == digest(locked)

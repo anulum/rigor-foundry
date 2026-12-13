@@ -86,3 +86,15 @@ revision identifiers on evidence must match exactly.
 For a REUSE annotation with several identifiers, the report lists each
 one at its shared source line. The list preserves the declared identifiers
 without inferring an SPDX operator or granting any additional permissions.
+
+### Build inputs in the statement
+
+The statement records the SHA-256 of the exact committed `pyproject.toml`
+bytes in `predicate.files`. It also records `pylock.toml` when present in
+that commit. A tracked directory or symbolic link at either path stops
+generation. Uncommitted changes do not affect the statement.
+
+A consumer that requires a lock must reject an absent digest. Verify
+both digests against the bytes used for the build before accepting a pair.
+Keep the independently authenticated wheel digest and installation tests.
+These source digests alone cannot establish which build produced a wheel.
