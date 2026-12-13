@@ -13,7 +13,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 import pytest
 
@@ -295,7 +295,10 @@ def test_guard_rejects_missing_or_invalid_wheel(tmp_path: Path) -> None:
         timeout=10,
     )
     assert missing.returncode == 2
-    assert missing.stdout == "usage: python -m tools.check_distribution_metadata <wheel>\n"
+    assert (
+        missing.stdout
+        == "usage: python -m tools.check_distribution_metadata [--prepare] <wheel>\n"
+    )
 
     nonexistent = tmp_path / "missing.whl"
     assert distribution_metadata_errors(nonexistent) == [f"wheel does not exist: {nonexistent}"]
@@ -306,3 +309,75 @@ def test_guard_rejects_missing_or_invalid_wheel(tmp_path: Path) -> None:
     assert invalid.returncode == 1
     assert "wheel metadata cannot be read" in invalid.stdout
     assert invalid.stderr == ""
+
+
+def _prepare(path: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-m", "tools.check_distribution_metadata", "--prepare", str(path)],
+        cwd=_REPOSITORY_ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+def test_prepare_preserves_wheel_contents_and_is_repeatable(
+    built_wheel: Path, tmp_path: Path
+) -> None:
+    """Prepare an actual distribution without disturbing RECORD or the host mode."""
+    wheel = tmp_path / built_wheel.name
+    wheel.write_bytes(built_wheel.read_bytes())
+    wheel.chmod(0o600)
+    original_mode = wheel.stat().st_mode
+    result = _prepare(wheel)
+    assert result.returncode == 0, result.stdout + result.stderr
+    with ZipFile(wheel) as prepared, ZipFile(built_wheel) as original:
+        assert prepared.namelist() == original.namelist()
+        assert all(i.external_attr >> 16 == 0o100644 for i in prepared.infolist())
+        assert all(prepared.read(n) == original.read(n) for n in original.namelist())
+    assert wheel.stat().st_mode == original_mode
+    first = wheel.read_bytes()
+    assert _prepare(wheel).returncode == 0
+    assert wheel.read_bytes() == first
+
+
+@pytest.mark.parametrize(
+    ("name", "mode", "message"),
+    [
+        ("package/file.py", 0o100755, "unexpected mode"),
+        ("package/link", 0o120644, "unexpected mode"),
+        ("package/file.py", 0o644, "unexpected mode"),
+        ("package.dist-info/RECORD.jws", 0o100644, "signed wheel"),
+        ("package.dist-info/RECORD.p7s", 0o100644, "signed wheel"),
+    ],
+)
+def test_prepare_refuses_unsafe_members_without_writing(
+    built_wheel: Path, tmp_path: Path, name: str, mode: int, message: str
+) -> None:
+    """Refuse ambiguous archive permissions and already signed wheels atomically."""
+    wheel = tmp_path / built_wheel.name
+    wheel.write_bytes(built_wheel.read_bytes())
+    with ZipFile(wheel, "a") as archive:
+        info = ZipInfo(name)
+        info.external_attr = mode << 16
+        archive.writestr(info, b"extra")
+    before = wheel.read_bytes()
+    result = _prepare(wheel)
+    assert result.returncode == 1 and message in result.stdout
+    assert wheel.read_bytes() == before
+
+
+def test_prepare_refuses_duplicate_member_and_symlink(built_wheel: Path, tmp_path: Path) -> None:
+    """Require one unambiguous archive and leave linked inputs untouched."""
+    path = tmp_path / built_wheel.name
+    path.write_bytes(built_wheel.read_bytes())
+    link = tmp_path / "linked.whl"
+    link.symlink_to(path)
+    assert "regular wheel path" in _prepare(link).stdout
+    assert path.read_bytes() == built_wheel.read_bytes()
+    with ZipFile(path, "a") as archive, pytest.warns(UserWarning, match="Duplicate"):
+        archive.writestr(archive.namelist()[0], b"other")
+    before = path.read_bytes()
+    assert "duplicate archive member" in _prepare(path).stdout
+    assert path.read_bytes() == before

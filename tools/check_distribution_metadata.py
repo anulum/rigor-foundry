@@ -13,6 +13,8 @@ import re
 import sys
 import tomllib
 from pathlib import Path
+from shutil import copymode
+from tempfile import TemporaryDirectory
 from typing import cast
 from zipfile import BadZipFile, ZipFile
 
@@ -118,10 +120,37 @@ def distribution_metadata_errors(
     return errors
 
 
+def _prepare_wheel(path: Path) -> None:
+    """Canonicalise file modes in a fresh Hatch wheel before hashing or signing."""
+    if path.is_symlink() or path.suffix != ".whl":
+        raise ValueError("expected a regular wheel path")
+    with TemporaryDirectory(dir=path.parent) as staging:
+        candidate = Path(staging) / path.name
+        with ZipFile(path) as source, ZipFile(candidate, "w") as target:
+            names = source.namelist()
+            if len(names) != len(set(names)):
+                raise ValueError("duplicate archive member")
+            for entry in source.infolist():
+                if entry.filename.endswith(("/RECORD.jws", "/RECORD.p7s")):
+                    raise ValueError("signed wheel cannot be prepared")
+                mode = entry.external_attr >> 16
+                if mode == 0o644 and entry.filename.partition("/")[0].endswith(".dist-info"):
+                    entry.external_attr = (0o100644 << 16) | (entry.external_attr & 0xFFFF)
+                elif mode != 0o100644:
+                    raise ValueError(f"unexpected mode for {entry.filename}")
+                target.writestr(entry, source.read(entry))
+            target.comment = source.comment
+        copymode(path, candidate)
+        candidate.replace(path)
+
+
 def main(argv: list[str]) -> int:
     """Validate one built wheel supplied by release automation."""
+    prepare = argv[:1] == ["--prepare"]
+    if prepare:
+        argv = argv[1:]
     if len(argv) != 1:
-        print("usage: python -m tools.check_distribution_metadata <wheel>")
+        print("usage: python -m tools.check_distribution_metadata [--prepare] <wheel>")
         return 2
     errors = distribution_metadata_errors(Path(argv[0]))
     if errors:
@@ -129,6 +158,12 @@ def main(argv: list[str]) -> int:
         for error in errors:
             print(f"- {error}")
         return 1
+    if prepare:
+        try:
+            _prepare_wheel(Path(argv[0]))
+        except (ValueError, OSError, BadZipFile) as error:
+            print(f"Wheel preparation failed: {error}")
+            return 1
     print("Distribution metadata guard passed")
     return 0
 

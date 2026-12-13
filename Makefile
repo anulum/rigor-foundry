@@ -100,6 +100,7 @@ preflight-fast:
 
 build:
 	$(PYTHON) -m build --no-isolation
+	$(PYTHON) -m tools.check_distribution_metadata --prepare dist/*.whl
 	$(PYTHON) -m twine check dist/*
 
 docs:

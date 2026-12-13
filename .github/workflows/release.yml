@@ -47,7 +47,7 @@ jobs:
           python -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt
           python -m tools.check_release_tag "$GITHUB_REF_NAME"
           python -m build --no-isolation
-          python -m tools.check_distribution_metadata dist/*.whl
+          python -m tools.check_distribution_metadata --prepare dist/*.whl
           python -m twine check dist/*
       - name: Inventory installed release runtime
         run: |

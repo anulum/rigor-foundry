@@ -92,7 +92,7 @@ def preflight_commands(
                     300,
                 ),
                 PreflightStep(
-                    (python, "-m", "tools.check_distribution_metadata"),
+                    (python, "-m", "tools.check_distribution_metadata", "--prepare"),
                     180,
                     (distribution_directory / "*.whl",),
                 ),
