@@ -106,6 +106,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+- The container's Debian security feed moves from the 2026-12-04 snapshot to
+  the 2026-12-08 snapshot (20261208T173612Z), the first one that carries
+  glibc 2.41-12+deb13u6. It fixes CVE-2026-136270 in libc6 and libc-bin,
+  which the image scan reported as HIGH on 2026-12-14.
 - The npm audit of the VS Code extension runs through a gate that accepts a
   finding only under an unexpired waiver in `.github/dependency-waivers.json`.
   A waiver names one advisory on one development-only lock path and version,
