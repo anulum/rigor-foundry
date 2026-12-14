@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
 import sys
 import tomllib
 from collections.abc import Sequence
@@ -23,6 +22,7 @@ from typing import Any
 
 from .conformance import PRACTICE, STANDARD, Claim, digest, encode, render
 from .effective_profile import EffectiveProfileLock
+from .git_provenance import GitRunner
 from .model_primitives import require_digest
 from .workflow_yaml import parse_workflow_yaml
 
@@ -42,9 +42,7 @@ def _match(value: str, pattern: str) -> str:
 
 
 def _git(root: Path, *args: str) -> bytes:
-    return subprocess.run(
-        ["git", "-C", str(root), *args], capture_output=True, check=True, timeout=30
-    ).stdout
+    return GitRunner().run(root, *args, timeout_seconds=30).stdout
 
 
 def _read(root: Path, revision: str, path: str) -> bytes:
@@ -257,7 +255,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         TypeError,
         RecursionError,
         OSError,
-        subprocess.SubprocessError,
+        RuntimeError,
     ):
         print("VAL-30 refused input or destination", file=sys.stderr)
         return 2

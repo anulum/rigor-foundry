@@ -118,12 +118,27 @@ def test_stage(checkout: tuple[Path, Row], tmp_path: Path) -> None:
     staged = {p.name: p.read_bytes() for p in out.iterdir()}
     assert staged == generate(root, doc)
     assert (root / "README.md").read_bytes() == b"dirty"
+
     assert staged["README.md"].startswith(b"![badge]")
     assert json.loads(staged["discoverability.json"])["topics"] == ["checks", "example"]
     statement = json.loads(staged[STATEMENT])
     assert statement["predicate"]["input_sha256"] == digest(source.read_bytes())
     for entry in statement["subject"]:
         assert entry["digest"]["sha256"] == digest(staged[entry["name"]])
+
+
+def test_a_root_that_git_refuses_stages_nothing(
+    checkout: tuple[Path, Row], tmp_path: Path
+) -> None:
+    """The trusted Git runner's refusal ends as the documented exit, not a traceback."""
+    _, doc = checkout
+    plain = tmp_path / "no-repository"
+    plain.mkdir()
+    source = tmp_path / "input.json"
+    source.write_bytes(encode(doc))
+    out = tmp_path / "stage"
+    assert main(["--root", str(plain), "--input", str(source), "--output", str(out)]) == 2
+    assert not out.exists()
 
 
 @pytest.mark.parametrize(
