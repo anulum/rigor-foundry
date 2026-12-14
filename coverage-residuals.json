@@ -37,8 +37,8 @@
         "a disposable package-manager integration host becomes available",
         "sandbox provenance moves to a repository-owned executable"
       ],
-      "reviewed_on": "2026-11-24",
-      "review_by": "2026-12-12"
+      "reviewed_on": "2026-12-14",
+      "review_by": "2027-01-13"
     },
     {
       "residual_id": "CR-ADAPTER-PROVENANCE-RACE",
@@ -57,8 +57,8 @@
         "a disposable package-manager integration host becomes available",
         "sandbox provenance moves to a repository-owned executable"
       ],
-      "reviewed_on": "2026-09-13",
-      "review_by": "2026-12-12"
+      "reviewed_on": "2026-12-14",
+      "review_by": "2027-01-13"
     },
     {
       "residual_id": "CR-BOOTSTRAP-LEDGER-POSTCHECK",
