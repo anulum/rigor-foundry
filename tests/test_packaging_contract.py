@@ -175,7 +175,7 @@ def test_build_backend_and_base_image_are_immutable() -> None:
         "hatchling==1.32.4",
         "packaging==26.4",
         "pathspec==1.1.1",
-        "pluggy==1.6.0",
+        "pluggy==1.7.0",
         "trove-classifiers==2026.9.21.13",
     ]
     assert project["project"]["license"] == "Apache-2.0"
