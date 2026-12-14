@@ -127,9 +127,8 @@ def review_errors(report: AuditReport, review: ReviewRecord) -> tuple[str, ...]:
             not item.strip() for item in review.acceptance_gates
         ):
             errors.append("valid finding requires non-empty acceptance gates")
-    elif review.decision == "accepted-boundary":
-        if not review.boundary_justification.strip():
-            errors.append("accepted boundary requires protocol or hardware justification")
+    elif review.decision == "accepted-boundary" and not review.boundary_justification.strip():
+        errors.append("accepted boundary requires protocol or hardware justification")
     return tuple(errors)
 
 

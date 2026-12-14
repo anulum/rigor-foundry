@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — optional native tree-sitter analysis lock inputs (JS/TS/Go/Rust/C/C++/Julia/Shell)
 
-tree-sitter==0.26.0
+tree-sitter==0.27.0
 tree-sitter-javascript==0.25.0
 tree-sitter-typescript==0.23.2
 tree-sitter-go==0.25.0
