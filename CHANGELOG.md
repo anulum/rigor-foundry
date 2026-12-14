@@ -21,6 +21,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The native Windows jobs extract the verified uv archive with Windows' own
+  `tar.exe`. The hosted `windows-2025` image stopped shipping `unzip`, so the
+  provisioning step ended with "command not found" before any test ran.
 - Editor artifact verification preserves the checkout-mismatch diagnostic when a
   local fixture inherits hosted run metadata. The shared identity guard still
   requires the invoking revision to equal the actual checkout.

@@ -18,6 +18,8 @@ extend-ignore-re = [
 [default.extend-words]
 argv = "argv"
 gitlink = "gitlink"
+# in-toto statement file suffix, as in conformance.intoto.json.
+intoto = "intoto"
 unparseable = "unparseable"
 uncatalogued = "uncatalogued"
 "Šotek" = "Šotek"

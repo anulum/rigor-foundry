@@ -151,7 +151,8 @@ def test_native_python_provisioning_has_one_verified_uv_acquisition_path() -> No
     script = provision["run"]
     verify = script.index('"${hash_command[@]}" --check')
     assert script.index("https://github.com/astral-sh/uv/releases/download/") < verify
-    assert verify < script.index("unzip -p") < script.index('"$uv" --version')
+    assert "unzip" not in script.replace("ships unzip", "")
+    assert verify < script.index('System32/tar.exe" -xOf') < script.index('"$uv" --version')
     assert verify < script.index("tar -xOzf") < script.index('"$uv" --no-config venv')
 
 

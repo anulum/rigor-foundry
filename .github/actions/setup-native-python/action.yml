@@ -70,7 +70,8 @@ runs:
         uv="$uv_root/uv"
         if [[ $RUNNER_OS == Windows ]]; then
           uv="$uv.exe"
-          unzip -p "$archive" uv.exe > "$uv"
+          # The runner image no longer ships unzip. Windows' own tar reads the archive.
+          "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xOf "$(cygpath -w "$archive")" uv.exe > "$uv"
         else
           tar -xOzf "$archive" "${archive_name%.tar.gz}/uv" > "$uv"
         fi

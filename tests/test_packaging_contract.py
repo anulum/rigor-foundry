@@ -173,7 +173,7 @@ def test_build_backend_and_base_image_are_immutable() -> None:
         project = tomllib.load(stream)
     assert project["build-system"]["requires"] == [
         "hatchling==1.32.4",
-        "packaging==26.3",
+        "packaging==26.4",
         "pathspec==1.1.1",
         "pluggy==1.6.0",
         "trove-classifiers==2026.9.21.13",
