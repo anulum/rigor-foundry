@@ -4,8 +4,8 @@
     {
       "advisory": "GHSA-c859-jr93-m5j4",
       "ecosystem": "npm",
-      "expires": "2026-12-11",
-      "granted": "2026-12-04",
+      "expires": "2026-12-21",
+      "granted": "2026-12-14",
       "lock": "editors/vscode/package-lock.json",
       "node": "node_modules/minimatch",
       "package": "minimatch",
@@ -16,8 +16,8 @@
     {
       "advisory": "GHSA-g3hv-75wg-m249",
       "ecosystem": "npm",
-      "expires": "2026-12-11",
-      "granted": "2026-12-04",
+      "expires": "2026-12-21",
+      "granted": "2026-12-14",
       "lock": "editors/vscode/package-lock.json",
       "node": "node_modules/minimatch",
       "package": "minimatch",

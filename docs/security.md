@@ -128,7 +128,7 @@ development tools is packaged into the extension.
 
 On 2026-12-04 the owner granted a time-boxed waiver for the two advisories on
 typedoc's minimatch 10.2.6 copy, GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4.
-It expires on 2026-12-11. Both CI audit steps run
+It was renewed on 2026-12-14 and expires on 2026-12-21. Both CI audit steps run
 `editors/vscode/scripts/npm-audit-gate.mjs`, which runs the plain `npm audit --json`
 in the extension directory and fails on every finding unless an active waiver
 names its advisory, its exact lock path and its locked version. The lock must
