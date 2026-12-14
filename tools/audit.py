@@ -83,6 +83,11 @@ FORBIDDEN_PUBLIC_TERMS = tuple(
         ("Commercial ", "license available"),
     )
 )
+# The release document generator names an adopter's licence. These two files may
+# carry that one identifier (owner decision, 2026-12-14); every other term stays
+# forbidden in them, and the identifier stays forbidden everywhere else.
+ADOPTER_LICENCE_TERM = "".join(("AGPL-", "3.0"))
+ADOPTER_LICENCE_FILES = frozenset({"src/rigor_foundry/conformance.py", "tests/test_addendum_g.py"})
 FORBIDDEN_QUALITY_LABELS = tuple(
     "".join(parts) for parts in (("el", "ite"), ("sup", "erior"), ("str", "ong"), ("eta", "lon"))
 )
@@ -116,6 +121,8 @@ def audit_errors(root: Path = ROOT, *, strict_authoring: bool = False) -> list[s
         if path == Path("tools/audit.py"):
             continue
         for term in FORBIDDEN_PUBLIC_TERMS:
+            if term == ADOPTER_LICENCE_TERM and path.as_posix() in ADOPTER_LICENCE_FILES:
+                continue
             if term in text:
                 errors.append(f"legacy or incompatible public term in {path.as_posix()}: {term}")
         lowered = text.casefold()
