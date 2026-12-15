@@ -21,6 +21,8 @@ becomes an implicit pass.
   exact Git-anchor interchange.
 - [Configuration](configuration.md) explains portable policy discovery and
   adopter-owned variables.
+- [Staging conformance evidence](addendum-g.md) shows how to check a scanner
+  export against a Git commit and prepare six files for review.
 - [Validation](validation.md) distinguishes focused local evidence from the
   exhaustive remote gates.
 - [Security](security.md) defines the adversarial repository boundary.
