@@ -76,6 +76,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The commit message guard reports a subject longer than 72 characters as a
+  note and accepts the commit. The length is a guideline for readable history;
+  a Conventional Commits prefix, vendor-neutral attribution and the Seat
+  trailer still refuse a commit that breaks them.
+
 - The README's header image and closing logos load from absolute
   `raw.githubusercontent.com` URLs, so they also render on PyPI, where the
   README is shown without the repository's `docs/assets/`. The GitHub Actions

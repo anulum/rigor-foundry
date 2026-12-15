@@ -7,7 +7,17 @@
 # RigorFoundry — Commit attribution guard tests
 """Verify conventional subjects and vendor-neutral seat attribution."""
 
-from tools.check_commit_message import AUTHORSHIP, commit_message_errors
+from pathlib import Path
+
+import pytest
+
+from tools.check_commit_message import (
+    AUTHORSHIP,
+    SUBJECT_GUIDELINE_LENGTH,
+    commit_message_errors,
+    commit_message_warnings,
+    main,
+)
 
 
 def test_agent_commit_requires_canonical_authorship_and_vendor_neutral_seat() -> None:
@@ -38,3 +48,41 @@ def test_legacy_coauthor_trailer_is_rejected() -> None:
     )
 
     assert commit_message_errors(message) == ["legacy Co-Authored-By trailers are forbidden"]
+
+
+def test_a_long_subject_is_a_note_not_a_refusal(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The subject length is a guideline: a longer subject is reported and accepted."""
+    subject = "test(editor): " + "x" * (SUBJECT_GUIDELINE_LENGTH - len("test(editor): ") + 5)
+    message = f"{subject}\n\nSeat: c0225017\n\n{AUTHORSHIP}\n"
+    assert len(subject) == SUBJECT_GUIDELINE_LENGTH + 5
+    assert commit_message_errors(message) == []
+    assert commit_message_warnings(message) == [
+        f"subject has {SUBJECT_GUIDELINE_LENGTH + 5} characters; the guideline is {SUBJECT_GUIDELINE_LENGTH}"
+    ]
+    path = tmp_path / "COMMIT_EDITMSG"
+    path.write_text(message, encoding="utf-8")
+    assert main([str(path)]) == 0
+    assert capsys.readouterr().out == (
+        f"Commit message note: subject has {SUBJECT_GUIDELINE_LENGTH + 5} characters; "
+        f"the guideline is {SUBJECT_GUIDELINE_LENGTH}\n"
+    )
+
+
+def test_a_subject_at_the_guideline_has_no_note() -> None:
+    """A subject of exactly the guideline length, and an empty message, carry no note."""
+    subject = "docs: " + "y" * (SUBJECT_GUIDELINE_LENGTH - len("docs: "))
+    assert commit_message_warnings(f"{subject}\n") == []
+    assert commit_message_warnings("") == []
+
+
+def test_main_still_refuses_a_policy_failure(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A real policy failure still refuses the commit, and a wrong call prints its usage."""
+    path = tmp_path / "COMMIT_EDITMSG"
+    path.write_text("update things\n", encoding="utf-8")
+    assert main([str(path)]) == 1
+    assert "subject must use a supported Conventional Commits prefix" in capsys.readouterr().out
+    assert main([]) == 2

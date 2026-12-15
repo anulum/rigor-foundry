@@ -19,6 +19,9 @@ CONVENTIONAL = re.compile(
 )
 SEAT = re.compile(r"^Seat:\s*([A-Za-z0-9-]+)\s*$", re.MULTILINE)
 LEGACY_COAUTHOR = re.compile(r"^Co-Authored-By:\s*.+$", re.MULTILINE | re.IGNORECASE)
+#: A subject longer than this is reported, not refused: the length is a guideline for
+#: readable history, and a precise subject may need a few more characters.
+SUBJECT_GUIDELINE_LENGTH = 72
 _IDENTITIES = (
     "co" + "dex",
     "open" + "ai",
@@ -40,8 +43,6 @@ def commit_message_errors(message: str) -> list[str]:
     subject = message.splitlines()[0] if message.splitlines() else ""
     if not CONVENTIONAL.fullmatch(subject):
         errors.append("subject must use a supported Conventional Commits prefix")
-    if len(subject) > 72:
-        errors.append("subject exceeds 72 characters")
     if FORBIDDEN_IDENTITIES.search(message):
         errors.append("public commit message contains a vendor or model identity")
     if LEGACY_COAUTHOR.search(message):
@@ -59,6 +60,16 @@ def commit_message_errors(message: str) -> list[str]:
     return errors
 
 
+def commit_message_warnings(message: str) -> list[str]:
+    """Return advisory notes that do not refuse the commit."""
+    subject = message.splitlines()[0] if message.splitlines() else ""
+    if len(subject) > SUBJECT_GUIDELINE_LENGTH:
+        return [
+            f"subject has {len(subject)} characters; the guideline is {SUBJECT_GUIDELINE_LENGTH}"
+        ]
+    return []
+
+
 def main(argv: list[str] | None = None) -> int:
     """Validate the commit message file supplied by Git."""
     arguments = sys.argv[1:] if argv is None else argv
@@ -66,6 +77,8 @@ def main(argv: list[str] | None = None) -> int:
         print("usage: python -m tools.check_commit_message <commit-message-file>")
         return 2
     message = Path(arguments[0]).read_text(encoding="utf-8")
+    for warning in commit_message_warnings(message):
+        print(f"Commit message note: {warning}")
     errors = commit_message_errors(message)
     if errors:
         print("Commit message guard failed:")
