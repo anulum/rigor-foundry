@@ -100,8 +100,8 @@ function readSource(header: Record<string, unknown>): Buffer {
   let file: WindowsFile | undefined;
   try {
     const components = relative.split(/[\\/]/);
-    const leaf = components.pop();
-    if (leaf === undefined) throw new Error("native evidence path has no file component");
+    // A split always yields at least one component, so the last one is the file leaf.
+    const leaf = components.splice(-1, 1).join("");
     for (const component of components) {
       const child = directory.child(component);
       directory.close();

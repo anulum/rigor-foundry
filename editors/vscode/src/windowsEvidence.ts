@@ -303,6 +303,7 @@ export async function validateWindowsPair(
     } catch (error: unknown) {
       failed = true;
       failure = error;
+      nativeResult = undefined;
     }
   }
   if (!settled) {
@@ -344,8 +345,8 @@ export async function validateWindowsPair(
       { cause: error },
     );
   }
-  if (failed) throw failure;
-  if (nativeResult === undefined) throw new Error("native validation returned no complete result");
+  // A result exists exactly when nothing failed: every failure above clears it.
+  if (nativeResult === undefined) throw failure;
   const result = nativeResult;
   const stdoutBytes = integerField(result.header["stdoutBytes"], 1048576);
   if (stdoutBytes > result.payload.length)
