@@ -17,6 +17,7 @@ import { once } from "node:events";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { buffer } from "node:stream/consumers";
 import test from "node:test";
 import { frame, identityRecord } from "../../src/windowsProtocol.js";
 
@@ -45,20 +46,14 @@ async function runWorker(editor: string, input: Buffer): Promise<WorkerOutcome> 
     env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
   });
   const completed = once(child, "close");
-  const output: Buffer[] = [];
-  const diagnostic: Buffer[] = [];
-  child.stdout.on("data", (chunk: Buffer): void => {
-    output.push(chunk);
-  });
-  child.stderr.on("data", (chunk: Buffer): void => {
-    diagnostic.push(chunk);
-  });
+  const output = buffer(child.stdout);
+  const diagnostic = buffer(child.stderr);
   child.stdin.end(input);
   await completed;
   return {
     code: child.exitCode,
-    stdout: Buffer.concat(output),
-    stderr: Buffer.concat(diagnostic).toString("utf8"),
+    stdout: await output,
+    stderr: (await diagnostic).toString("utf8"),
   };
 }
 

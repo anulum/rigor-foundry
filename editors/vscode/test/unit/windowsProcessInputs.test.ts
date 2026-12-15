@@ -226,10 +226,16 @@ void test(
     const { runWindowsCommand, WindowsCommandFailure } =
       await import("../../src/windowsProcess.js");
     const root = await workspace(context, "rigor-native-conversation-");
+    // One handler serves the refusal before any output and the empty reply after real output.
+    const emptyReply = {
+      onOutput: (_chunk: Buffer, reply: (bytes: Buffer) => void): void => {
+        reply(Buffer.alloc(0));
+      },
+    };
     await assert.rejects(
       runWindowsCommand(process.execPath, ["-p", "1"], {
         ...options(root),
-        conversation: { onOutput: (): void => undefined },
+        conversation: emptyReply,
       }),
       (error: unknown): boolean =>
         error instanceof WindowsCommandFailure &&
@@ -239,7 +245,7 @@ void test(
     const ready = "process.stdout.write('ready');setInterval(()=>{},1000);";
     for (const respond of [
       (reply: (bytes: Buffer) => void): void => {
-        reply(Buffer.alloc(0));
+        emptyReply.onOutput(Buffer.alloc(0), reply);
       },
       (reply: (bytes: Buffer) => void): void => {
         reply(Buffer.from("first"));
