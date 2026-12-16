@@ -170,7 +170,7 @@ def signed_head(view: Tier0View) -> bool:
     return (
         view.remote.signatures
         and bool(view.revision)
-        and view.committed.signature_status() not in ("", "N")
+        and view.committed.signature_status(view.snapshot.allowed_signers) not in ("", "N")
     )
 
 

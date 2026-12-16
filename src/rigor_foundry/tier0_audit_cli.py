@@ -82,6 +82,10 @@ def _run(
         )
         for path in args.decision_record
     ]
+    if args.allowed_signers is not None:
+        inputs["allowed-signers"] = read_import_file(
+            args.allowed_signers, maximum_bytes=MAX_DECISION_BYTES, label="allowed signers"
+        )[1]
     if args.evidence_root is not None and not args.evidence_root.is_dir():
         raise Tier0AuditError(f"evidence root {args.evidence_root} is not a directory")
     committed = read_committed_tree(
@@ -98,6 +102,9 @@ def _run(
         pypi_published=published,
         decisions=decision_digests(records),
         evidence_root=args.evidence_root,
+        allowed_signers=args.allowed_signers.resolve()
+        if args.allowed_signers is not None
+        else None,
         input_digests=inputs,
     )
     sarif_paths = ((args.sarif_out, False), (args.code_scanning_sarif_out, True))
@@ -146,6 +153,7 @@ def add_tier0_audit_command(
     parser.add_argument("--snapshot", type=Path)
     parser.add_argument("--decision-record", type=Path, action="append", default=[])
     parser.add_argument("--evidence-root", type=Path)
+    parser.add_argument("--allowed-signers", type=Path)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--sarif-out", type=Path)
     parser.add_argument("--code-scanning-sarif-out", type=Path)

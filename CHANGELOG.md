@@ -7,6 +7,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rigor tier0-audit --allowed-signers` pins the SSH allowed-signers file that the
+  signed-head row reads the audited commit's signature against, so the row no
+  longer depends on the auditing host's Git configuration; the file's digest is
+  recorded with the result. `CommittedTree.signature_status` takes the same file.
 - `rigor tier0-audit --sarif-out` writes the Tier 0 result as SARIF 2.1.0 (`gap` an
   error, `check` a warning, `owner` a note, one rule `tier0/<row>` per profile row).
   Rules carry no text of the separately licensed profile unless

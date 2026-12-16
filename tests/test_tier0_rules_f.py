@@ -282,3 +282,27 @@ def test_stage_orders_pending_before_applicability_and_marker(tmp_path: Path) ->
     assert stage(project, "C", lambda: True) == "y"
     assert stage(project, "C", lambda: False, absent="owner") == "owner"
     assert at("T", lambda view: view.project)(project) == "y"
+
+
+def test_f20_verifies_against_the_snapshots_allowed_signers(tmp_path: Path) -> None:
+    """With an allowed-signers file in the snapshot, F20 reads the head's signature against it."""
+    repository = _committed(tmp_path / "pinned", {"README.md": "# x\n"})
+    key = tmp_path / "key"
+    subprocess.run(
+        ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "fixture", "-f", str(key)],
+        check=True,
+        capture_output=True,
+    )
+    repository.git_command("config", "gpg.format", "ssh")
+    repository.git_command("config", "user.signingkey", str(key))
+    repository.write_text("NOTES.md", "signed\n")
+    repository.git_command("add", "NOTES.md")
+    repository.git_command("commit", "-q", "-S", "-m", "docs: signed head")
+    allowed = tmp_path / "allowed"
+    allowed.write_text(f"fixture@example.invalid {key.with_suffix('.pub').read_text()}")
+    committed = read_committed_tree(_runner(), "pinned", repository.root, RepoKind.FLAGSHIP)
+    pinned = Tier0Snapshot(
+        remote=RemoteFacts(present=True, signatures=True), allowed_signers=allowed
+    )
+    assert committed.signature_status(allowed) == "G"
+    assert dict(F_ROWS)["F20"](build_view(committed, pinned)) == "y"

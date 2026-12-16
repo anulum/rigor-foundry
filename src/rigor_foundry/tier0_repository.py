@@ -71,6 +71,7 @@ class Tier0Snapshot:
     release_tags: tuple[str, ...] = ()
     approved_decision_digests: frozenset[str] = frozenset()
     slsa_verification_packets: tuple[object, ...] = ()
+    allowed_signers: Path | None = None
 
 
 def _is_commit_id(value: str) -> bool:
@@ -187,8 +188,15 @@ class CommittedTree:
         code, data = _run(self.runner, self.path, "show", f"{commit}:{relative}", check=False)
         return data.decode("utf-8", errors="replace") if code == 0 else ""
 
-    def signature_status(self) -> str:
+    def signature_status(self, allowed_signers: Path | None = None) -> str:
         """Return Git's ``%G?`` signature status of the revision.
+
+        Parameters
+        ----------
+        allowed_signers : Path | None
+            An SSH allowed-signers file to verify against instead of whatever the
+            repository's or the host's Git configuration names, so the status does not
+            depend on the auditing host.
 
         Returns
         -------
@@ -198,8 +206,20 @@ class CommittedTree:
         """
         if self.unborn_head:
             return ""
+        pinned = (
+            ("-c", f"gpg.ssh.allowedSignersFile={allowed_signers}")
+            if allowed_signers is not None
+            else ()
+        )
         code, data = _run(
-            self.runner, self.path, "log", "-1", "--format=%G?", self.revision, check=False
+            self.runner,
+            self.path,
+            *pinned,
+            "log",
+            "-1",
+            "--format=%G?",
+            self.revision,
+            check=False,
         )
         return data.decode("utf-8", errors="replace").strip() if code == 0 else ""
 

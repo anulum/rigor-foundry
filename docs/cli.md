@@ -182,6 +182,11 @@ profile row (all 133), the status counts, and the digests of the inputs it used.
 - **The evidence folder** (`--evidence-root`) is searched for sealed SLSA
   verification packets. Release row R02 is `y` only when one of them verifies the
   repository's signer workflow.
+- **An allowed-signers file** (`--allowed-signers`) is the SSH allowed-signers list
+  against which the signed-head row reads the audited commit's signature. Without
+  it, Git uses whatever the repository's or the host's configuration names, so the
+  result can differ between hosts; with it, the result depends only on the file,
+  whose digest is recorded.
 
 The result is printed, or written to a new file with `--out`. The command exits 0
 once the audit is complete, whatever the cells say.

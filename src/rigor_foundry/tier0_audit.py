@@ -182,6 +182,7 @@ def audit_repository(
     pypi_published: bool = False,
     decisions: Mapping[str, str] | None = None,
     evidence_root: Path | None = None,
+    allowed_signers: Path | None = None,
     input_digests: Mapping[str, str] | None = None,
 ) -> Tier0Result:
     """Audit one committed tree and return its result.
@@ -201,6 +202,8 @@ def audit_repository(
         approved decisions F32 accepts.
     evidence_root : Path | None
         The evidence folder whose sealed SLSA packets R02 may cite.
+    allowed_signers : Path | None
+        The SSH allowed-signers file F20 verifies the head's signature against.
     input_digests : Mapping[str, str] | None
         Further inputs to record, by name and SHA-256.
 
@@ -219,6 +222,7 @@ def audit_repository(
         slsa_verification_packets=(
             find_slsa_verification_packets(evidence_root) if evidence_root is not None else ()
         ),
+        allowed_signers=allowed_signers,
     )
     evidence = {f"decision:{name}": digest for name, digest in named.items()}
     evidence.update(input_digests or {})

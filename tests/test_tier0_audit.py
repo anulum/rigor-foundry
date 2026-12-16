@@ -424,3 +424,30 @@ def test_profile_text_needs_the_profiles_licence_file(
     _write(tmp_path / "profile.json.license", b"Copyright only\n")
     assert main([*arguments, "--sarif-out", str(tmp_path / "b.sarif")]) == 2
     assert "names no SPDX-License-Identifier" in capsys.readouterr().err
+
+
+def test_the_command_records_the_allowed_signers_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``--allowed-signers`` reaches F20 and its digest is recorded with the other inputs."""
+    root = tmp_path / "demo"
+    _repository(root, {"README.md": "# x\n"})
+    allowed = _write(tmp_path / "allowed_signers", b"fixture@example.invalid ssh-ed25519 AAAA\n")
+    profile = _write(tmp_path / "profile.json", PROFILE)
+    arguments = [
+        "tier0-audit",
+        "--profile",
+        str(profile),
+        "--profile-sha256",
+        PROFILE_SHA256,
+        "--repository",
+        str(root),
+        "--allowed-signers",
+        str(allowed),
+    ]
+    assert main(arguments) == 0
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["evidence_digests"] == {
+        "allowed-signers": hashlib.sha256(allowed.read_bytes()).hexdigest()
+    }
+    assert printed["cells"]["F20"] == "gap"

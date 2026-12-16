@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -246,3 +247,32 @@ def test_another_commit_is_read_only_when_the_repository_holds_it(
     assert tree.show_at(tree.revision, "later.txt") == "later\n"
     assert tree.show_at(first, "later.txt") == ""
     assert tree.show_at("0" * 40, "later.txt") == ""
+
+
+def test_a_pinned_allowed_signers_file_decides_the_signature_status(
+    tmp_path: Path, runner: GitRunner
+) -> None:
+    """The status follows the allowed-signers file given, not the repository's configuration."""
+    repository = GitRepository.create(tmp_path / "signed")
+    repository.write_text("README.md", "# x\n")
+    repository.commit()
+    key, other = tmp_path / "key", tmp_path / "other"
+    for path in (key, other):
+        subprocess.run(
+            ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "fixture", "-f", str(path)],
+            check=True,
+            capture_output=True,
+        )
+    repository.git_command("config", "gpg.format", "ssh")
+    repository.git_command("config", "user.signingkey", str(key))
+    repository.write_text("NOTES.md", "signed\n")
+    repository.git_command("add", "NOTES.md")
+    repository.git_command("commit", "-q", "-S", "-m", "docs: signed head")
+    tree = read_committed_tree(runner, "signed", repository.root, RepoKind.FLAGSHIP)
+    listed = tmp_path / "listed"
+    listed.write_text(f"fixture@example.invalid {key.with_suffix('.pub').read_text()}")
+    unlisted = tmp_path / "unlisted"
+    unlisted.write_text(f"fixture@example.invalid {other.with_suffix('.pub').read_text()}")
+    assert tree.signature_status(listed) == "G"
+    assert tree.signature_status(unlisted) not in ("G", "")
+    assert tree.signature_status() != "G"
