@@ -16,7 +16,10 @@
     "remediation planning",
     "evidence governance"
   ],
-  "license": "https://spdx.org/licenses/Apache-2.0",
+  "license": [
+    "https://spdx.org/licenses/Apache-2.0",
+    "https://spdx.org/licenses/AGPL-3.0-or-later"
+  ],
   "name": "RigorFoundry",
   "url": "https://github.com/anulum/rigor-foundry",
   "version": "1.0.0"

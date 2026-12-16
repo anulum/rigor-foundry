@@ -17,12 +17,13 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from yaml.nodes import MappingNode, ScalarNode
+from yaml.nodes import MappingNode, ScalarNode, SequenceNode
 
 from tools._repository import ROOT, redacted_guard_exit_code
 
 EXPECTED_NAME = "rigor-foundry"
-EXPECTED_LICENSE = "Apache-2.0"
+EXPECTED_LICENSE = "Apache-2.0 AND AGPL-3.0-or-later"
+EXPECTED_LICENCES = ("Apache-2.0", "AGPL-3.0-or-later")
 EXPECTED_PYTHON = ">=3.11"
 EXPECTED_REPOSITORY = "https://github.com/anulum/rigor-foundry"
 
@@ -46,12 +47,16 @@ def _package_version(path: Path) -> str | None:
     return node.value.value
 
 
-def _citation_fields(text: str) -> dict[str, str]:
-    """Read citation identity strings from a YAML mapping with unique field names."""
+def _citation_fields(text: str) -> dict[str, str | tuple[str, ...]]:
+    """Read citation identity strings from a YAML mapping with unique field names.
+
+    ``license`` may also be a non-empty sequence of identifier strings, as Citation
+    File Format 1.2.0 allows for a repository under more than one licence.
+    """
     document = yaml.compose(text, Loader=yaml.SafeLoader)
     if not isinstance(document, MappingNode) or document.tag != "tag:yaml.org,2002:map":
         raise ValueError("CITATION.cff must contain a YAML mapping")
-    fields: dict[str, str] = {}
+    fields: dict[str, str | tuple[str, ...]] = {}
     seen: set[str] = set()
     for key, value in document.value:
         if not isinstance(key, ScalarNode) or key.tag != "tag:yaml.org,2002:str":
@@ -60,6 +65,19 @@ def _citation_fields(text: str) -> dict[str, str]:
             raise ValueError("CITATION.cff field names must be unique")
         seen.add(key.value)
         if key.value not in {"version", "license", "repository-code"}:
+            continue
+        if (
+            key.value == "license"
+            and isinstance(value, SequenceNode)
+            and value.tag == "tag:yaml.org,2002:seq"
+        ):
+            items = value.value
+            if not items or not all(
+                isinstance(item, ScalarNode) and item.tag == "tag:yaml.org,2002:str"
+                for item in items
+            ):
+                raise ValueError("CITATION.cff licence entries must be strings")
+            fields["license"] = tuple(item.value for item in items)
             continue
         if not isinstance(value, ScalarNode) or value.tag != "tag:yaml.org,2002:str":
             raise ValueError("CITATION.cff identity fields must be strings")
@@ -131,8 +149,8 @@ def metadata_errors(root: Path = ROOT) -> list[str]:
     citation = _citation_fields((root / "CITATION.cff").read_text(encoding="utf-8"))
     if citation.get("version") != version:
         errors.append("CITATION.cff version does not match pyproject.toml")
-    if citation.get("license") != EXPECTED_LICENSE:
-        errors.append("CITATION.cff does not declare Apache-2.0")
+    if citation.get("license") != EXPECTED_LICENCES:
+        errors.append("CITATION.cff does not declare Apache-2.0 and AGPL-3.0-or-later")
     if citation.get("repository-code") != EXPECTED_REPOSITORY:
         errors.append("CITATION.cff repository does not match the canonical repository")
 
@@ -144,14 +162,22 @@ def metadata_errors(root: Path = ROOT) -> list[str]:
     software = json.loads((root / "codemeta.json").read_text(encoding="utf-8"))
     if software.get("version") != version:
         errors.append("codemeta.json version does not match pyproject.toml")
-    if software.get("license") != "https://spdx.org/licenses/Apache-2.0":
-        errors.append("codemeta.json does not declare the SPDX Apache-2.0 licence")
+    if software.get("license") != [
+        f"https://spdx.org/licenses/{item}" for item in EXPECTED_LICENCES
+    ]:
+        errors.append(
+            "codemeta.json does not declare the SPDX Apache-2.0 and AGPL-3.0-or-later licences"
+        )
     if software.get("codeRepository") != EXPECTED_REPOSITORY:
         errors.append("codemeta.json repository does not match the canonical repository")
 
     licence = (root / "LICENSE").read_text(encoding="utf-8")
     if not licence.lstrip().startswith("Apache License") or "Version 2.0" not in licence[:200]:
         errors.append("LICENSE is not the canonical Apache-2.0 licence text")
+    agpl = root / "LICENSES" / "AGPL-3.0-or-later.txt"
+    agpl_text = agpl.read_text(encoding="utf-8") if agpl.is_file() else ""
+    if not agpl_text.lstrip().startswith("GNU AFFERO GENERAL PUBLIC LICENSE"):
+        errors.append("LICENSES/AGPL-3.0-or-later.txt is not the canonical AGPL-3.0 licence text")
     return errors
 
 

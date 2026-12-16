@@ -34,6 +34,7 @@ def test_release_metadata_rejects_drift_in_the_version_owner(tmp_path: Path) -> 
         "CITATION.cff",
         "codemeta.json",
         "LICENSE",
+        "LICENSES/AGPL-3.0-or-later.txt",
         "pyproject.toml",
         "src/rigor_foundry/version.py",
     ):
@@ -59,6 +60,7 @@ def metadata_repository(tmp_path: Path) -> Path:
         "CITATION.cff",
         "codemeta.json",
         "LICENSE",
+        "LICENSES/AGPL-3.0-or-later.txt",
         "pyproject.toml",
         "src/rigor_foundry/version.py",
         "tools/__init__.py",
@@ -139,9 +141,9 @@ def test_metadata_does_not_execute_version_source(metadata_repository: Path) -> 
         ),
         (
             "pyproject.toml",
-            'license = "Apache-2.0"',
+            'license = "Apache-2.0 AND AGPL-3.0-or-later"',
             'license = "MIT"',
-            "project.license is 'MIT', expected 'Apache-2.0'",
+            "project.license is 'MIT', expected 'Apache-2.0 AND AGPL-3.0-or-later'",
         ),
         (
             "pyproject.toml",
@@ -163,9 +165,9 @@ def test_metadata_does_not_execute_version_source(metadata_repository: Path) -> 
         ),
         (
             "CITATION.cff",
-            "license: Apache-2.0",
-            "license: MIT",
-            "CITATION.cff does not declare Apache-2.0",
+            "  - AGPL-3.0-or-later\n",
+            "  - MIT\n",
+            "CITATION.cff does not declare Apache-2.0 and AGPL-3.0-or-later",
         ),
         (
             "CITATION.cff",
@@ -175,9 +177,9 @@ def test_metadata_does_not_execute_version_source(metadata_repository: Path) -> 
         ),
         (
             "CITATION.cff",
-            "license: Apache-2.0\n",
+            "license:\n  - Apache-2.0\n  - AGPL-3.0-or-later\n",
             "",
-            "CITATION.cff does not declare Apache-2.0",
+            "CITATION.cff does not declare Apache-2.0 and AGPL-3.0-or-later",
         ),
         (
             ".zenodo.json",
@@ -199,9 +201,9 @@ def test_metadata_does_not_execute_version_source(metadata_repository: Path) -> 
         ),
         (
             "codemeta.json",
-            '"license": "https://spdx.org/licenses/Apache-2.0"',
-            '"license": "https://spdx.org/licenses/MIT"',
-            "codemeta.json does not declare the SPDX Apache-2.0 licence",
+            '"https://spdx.org/licenses/AGPL-3.0-or-later"',
+            '"https://spdx.org/licenses/MIT"',
+            "codemeta.json does not declare the SPDX Apache-2.0 and AGPL-3.0-or-later licences",
         ),
         (
             "codemeta.json",
@@ -220,6 +222,12 @@ def test_metadata_does_not_execute_version_source(metadata_repository: Path) -> 
             "Version 2.0",
             "Version 1.0",
             "LICENSE is not the canonical Apache-2.0 licence text",
+        ),
+        (
+            "LICENSES/AGPL-3.0-or-later.txt",
+            "GNU AFFERO GENERAL PUBLIC LICENSE",
+            "Other licence",
+            "LICENSES/AGPL-3.0-or-later.txt is not the canonical AGPL-3.0 licence text",
         ),
     ),
 )
@@ -488,3 +496,29 @@ def test_metadata_cli_validates_copied_actual_metadata(
         else "Metadata guard failed; finding details are redacted from process output.\n"
     )
     assert completed.stderr == ""
+
+
+@pytest.mark.parametrize("value", ("[]", "[1]", "[Apache-2.0, [AGPL-3.0-or-later]]"))
+def test_metadata_rejects_malformed_citation_licence_lists(
+    metadata_repository: Path, value: str
+) -> None:
+    """A licence list must hold identifier strings and at least one of them."""
+    path = metadata_repository / "CITATION.cff"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "license:\n  - Apache-2.0\n  - AGPL-3.0-or-later\n", f"license: {value}\n", 1
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="licence entries must be strings"):
+        metadata_errors(metadata_repository)
+
+
+def test_metadata_requires_the_agpl_text_of_the_hybrid_modules(metadata_repository: Path) -> None:
+    """The AGPL-3.0-or-later text must ship beside the hybrid modules' declaration."""
+    (metadata_repository / "LICENSES/AGPL-3.0-or-later.txt").unlink()
+
+    assert metadata_errors(metadata_repository) == [
+        "LICENSES/AGPL-3.0-or-later.txt is not the canonical AGPL-3.0 licence text"
+    ]

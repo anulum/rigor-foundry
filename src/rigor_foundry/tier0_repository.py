@@ -134,6 +134,22 @@ class CommittedTree:
         _code, data = _run(self.runner, self.path, "show", f"{self.revision}:{relative}")
         return data.decode("utf-8", errors="replace")
 
+    def signature_status(self) -> str:
+        """Return Git's ``%G?`` signature status of the revision.
+
+        Returns
+        -------
+        str
+            The one-letter status Git reports, or ``""`` for an unborn head or when Git
+            cannot report it.
+        """
+        if self.unborn_head:
+            return ""
+        code, data = _run(
+            self.runner, self.path, "log", "-1", "--format=%G?", self.revision, check=False
+        )
+        return data.decode("utf-8", errors="replace").strip() if code == 0 else ""
+
     def grep(
         self,
         pattern: str,

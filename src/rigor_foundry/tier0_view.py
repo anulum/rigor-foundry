@@ -1,0 +1,299 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — Tier 0 repository view and row staging
+"""The texts and facts that Tier 0 v2 row markers read from one repository.
+
+Ported from the AGENTIC Tier 0 v2 checker, revision 19 (``Repo``, ``load``,
+``stage``, ``at`` and ``remote_row`` of the reviewed ``flagship_profile_check.py``,
+sha256 ``78c962c9…``). The checker read Git and GitHub itself; here the committed
+tree comes from :func:`rigor_foundry.tier0_repository.read_committed_tree` and the
+remote facts from a captured :class:`rigor_foundry.tier0_repository.Tier0Snapshot`,
+so every marker is a pure function of those two inputs. The module stays
+AGPL-3.0-or-later as one of RIGOR-FOUNDRY's hybrid modules, by the rights holder's
+decision recorded in ``REUSE.toml``.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+
+from rigor_foundry.tier0_commit_hooks import TOOL_SCRIPT_RE
+from rigor_foundry.tier0_repository import CommittedTree, RemoteFacts, Tier0Snapshot
+
+Status = str
+"""One cell status of the profile's vocabulary (``y``, ``gap``, ``pending``, ``n/a``, ...)."""
+
+CONFIG_FILE = re.compile(
+    r"(\.github/.+|pyproject\.toml|\.pre-commit-config\.yaml|Makefile|noxfile\.py|tox\.ini|justfile|mkdocs\.ya?ml"
+    r"|deny\.toml|([^/]+/)*Cargo\.toml|([^/]+/)?package\.json|clients/[^/]+/package\.json|tools/[^/]+\.(sh|py)"
+    r"|scripts/[^/]+\.(sh|py)|docs/(.+/)?conf\.py|docs/(.+/)?Makefile|\.cargo/config\.toml|clippy\.toml|rust-toolchain\.toml"
+    r"|requirements[^/]*\.in|typos\.toml|_typos\.toml|\.vale\.ini|\.yamllint(\.ya?ml)?|\.markdownlint[^/]*"
+    r"|taplo\.toml|\.taplo\.toml|towncrier\.toml|\.importlinter|setup\.cfg|mypy\.ini)"
+)
+"""Committed configuration files whose concatenated text most markers search."""
+
+CLE_FILE_RE = re.compile(r"(^|/)(cle|[^/]*\.cle|ecma[-_]?428[^/]*)\.json$", re.IGNORECASE)
+"""Common Lifecycle Enumeration documents."""
+
+TREE_EXCLUDES = ("*.lock", "*lock*.txt", "*lock.json", "CHANGELOG.md")
+"""Pathspecs a whole-tree search leaves out, as the checker did."""
+
+
+@dataclass(frozen=True)
+class Tier0View:
+    """Everything one repository's markers read: committed texts and captured remote facts.
+
+    Attributes
+    ----------
+    committed : CommittedTree
+        The repository's tracked paths at the audited revision.
+    snapshot : Tier0Snapshot
+        Evidence captured outside the committed tree.
+    names, cfg, pre_commit, wf, readme, pyproject, license_text, reuse, citation, paper, cle_docs : str
+        Committed texts the markers search, built by :func:`build_view`.
+    workflows, tool_scripts : Mapping[str, str]
+        Committed workflow and repository-script texts, keyed by path.
+    """
+
+    committed: CommittedTree
+    snapshot: Tier0Snapshot
+    names: str
+    cfg: str
+    pre_commit: str
+    wf: str
+    workflows: Mapping[str, str]
+    readme: str
+    pyproject: str
+    license_text: str
+    reuse: str
+    citation: str
+    tool_scripts: Mapping[str, str]
+    paper: str
+    cle_docs: str
+
+    @property
+    def remote(self) -> RemoteFacts:
+        """Return the captured GitHub mirror facts."""
+        return self.snapshot.remote
+
+    @property
+    def revision(self) -> str:
+        """Return the audited commit id, or ``""`` for an unborn head."""
+        return self.committed.revision
+
+    def has(self, pattern: str, text: str | None = None) -> bool:
+        """Return whether ``pattern`` matches ``text``, or the configuration text when omitted.
+
+        Parameters
+        ----------
+        pattern : str
+            Python regular expression, matched case-insensitively per line.
+        text : str | None
+            The text to search; :attr:`cfg` when ``None``.
+        """
+        return bool(
+            re.search(pattern, self.cfg if text is None else text, re.IGNORECASE | re.MULTILINE)
+        )
+
+    def file(self, pattern: str) -> bool:
+        """Return whether ``pattern`` matches any tracked path, one path per line."""
+        return bool(re.search(pattern, self.names, re.MULTILINE))
+
+    def tree(self, pattern: str, *paths: str, icase: bool = False) -> bool:
+        """Return whether an extended regular expression matches a tracked text file.
+
+        Lock files and ``CHANGELOG.md`` are left out, as the checker did.
+
+        Parameters
+        ----------
+        pattern : str
+            POSIX extended regular expression.
+        *paths : str
+            Pathspecs to search; the whole tree when none are given.
+        icase : bool
+            Match without regard to case.
+        """
+        return self.committed.grep(pattern, paths, exclude=TREE_EXCLUDES, ignore_case=icase)
+
+    def tracked_files(self) -> list[str]:
+        """Return the tracked paths in tree order."""
+        return list(self.committed.files)
+
+    @property
+    def cargo(self) -> bool:
+        """Return whether a Cargo manifest is tracked."""
+        return self.file(r"(^|/)Cargo\.toml$")
+
+    @property
+    def native(self) -> bool:
+        """Return whether the repository builds native code."""
+        return self.cargo or self.has(
+            r"maturin|scikit-build|pybind11|cython|setuptools-rust", self.pyproject
+        )
+
+    @property
+    def project(self) -> bool:
+        """Return whether ``pyproject.toml`` declares a ``[project]`` table."""
+        return self.has(r"^\[project\]", self.pyproject)
+
+    @property
+    def released(self) -> bool:
+        """Return whether the package is published or the repository has a ``v*`` release tag."""
+        return self.snapshot.pypi_published or bool(self.snapshot.release_tags)
+
+    @property
+    def public(self) -> bool:
+        """Return whether the GitHub mirror is public."""
+        return self.remote.visibility == "public"
+
+    @property
+    def site(self) -> bool:
+        """Return whether a documentation site is configured."""
+        return self.file(r"(^|/)mkdocs\.ya?ml$|^docs/(.+/)?conf\.py$")
+
+
+def build_view(committed: CommittedTree, snapshot: Tier0Snapshot) -> Tier0View:
+    """Read the texts the markers search from ``committed`` and bind them to ``snapshot``.
+
+    Parameters
+    ----------
+    committed : CommittedTree
+        The repository's tracked paths at the audited revision.
+    snapshot : Tier0Snapshot
+        Evidence captured outside the committed tree.
+
+    Returns
+    -------
+    Tier0View
+        The view, with workflows and the local composite actions they call, the
+        configuration files of :data:`CONFIG_FILE`, and the named documents.
+    """
+    files = committed.files
+    show = committed.show
+    return Tier0View(
+        committed=committed,
+        snapshot=snapshot,
+        names="\n".join(files),
+        cfg="\n".join(show(path) for path in files if CONFIG_FILE.fullmatch(path)),
+        pre_commit=show(".pre-commit-config.yaml"),
+        wf="\n".join(
+            show(path)
+            for path in files
+            if path.startswith((".github/workflows/", ".github/actions/"))
+        ),
+        workflows={
+            path: show(path)
+            for path in files
+            if path.startswith(".github/workflows/") and path.endswith((".yml", ".yaml"))
+        },
+        readme=show("README.md"),
+        pyproject=show("pyproject.toml"),
+        license_text=show("LICENSE") or show("LICENSE.md") or show("LICENSE.txt"),
+        reuse=show("REUSE.toml"),
+        citation=show("CITATION.cff"),
+        tool_scripts={path: show(path) for path in files if TOOL_SCRIPT_RE.fullmatch(path)},
+        paper="\n".join(
+            show(path) for path in files if path == "paper.md" or path.endswith("/paper.md")
+        ),
+        cle_docs="\n".join(show(path) for path in files if CLE_FILE_RE.search(path)),
+    )
+
+
+Rule = Callable[[Tier0View], Status]
+"""A profile row's evaluation over one repository view."""
+
+
+def flag(ok: bool) -> Status:
+    """Return ``y`` when ``ok`` holds, otherwise ``gap``."""
+    return "y" if ok else "gap"
+
+
+def stage(
+    view: Tier0View,
+    letter: str,
+    ok: Callable[[], bool],
+    applies: bool = True,
+    absent: Status = "gap",
+) -> Status:
+    """Combine a row's stage, applicability and marker into one status.
+
+    Parameters
+    ----------
+    view : Tier0View
+        The repository.
+    letter : str
+        The row's stage: ``F``, ``C``, ``P``, ``R`` or ``T``.
+    ok : Callable[[], bool]
+        The marker, evaluated only when the row applies at its stage.
+    applies : bool
+        The row's applicability condition.
+    absent : Status
+        The status when the marker is absent.
+
+    Returns
+    -------
+    Status
+        ``pending`` before the stage is reached, ``n/a`` when the row does not
+        apply, ``y`` when the marker is present, otherwise ``absent``.
+    """
+    if letter == "P" and not view.public:
+        return "pending"
+    if letter == "C" and not view.project:
+        return "pending"
+    if letter == "R" and not view.released:
+        return "pending"
+    if not applies:
+        return "n/a"
+    return "y" if ok() else absent
+
+
+def always(_view: Tier0View) -> bool:
+    """Return ``True``: the row applies to every repository."""
+    return True
+
+
+def at(
+    letter: str,
+    ok: Callable[[Tier0View], bool],
+    applies: Callable[[Tier0View], bool] = always,
+    absent: Status = "gap",
+) -> Rule:
+    """Return the rule of a row of stage ``letter`` with its marker and applicability.
+
+    Parameters
+    ----------
+    letter : str
+        The row's stage.
+    ok : Callable[[Tier0View], bool]
+        The marker.
+    applies : Callable[[Tier0View], bool]
+        The applicability condition.
+    absent : Status
+        The status when the marker is absent.
+    """
+
+    def check(view: Tier0View) -> Status:
+        return stage(view, letter, lambda: ok(view), applies(view), absent)
+
+    return check
+
+
+def remote_row(ok: Callable[[RemoteFacts], bool]) -> Rule:
+    """Return the rule of a row read from the GitHub mirror: ``pending`` without one.
+
+    Parameters
+    ----------
+    ok : Callable[[RemoteFacts], bool]
+        The marker over the captured mirror facts.
+    """
+
+    def check(view: Tier0View) -> Status:
+        return "pending" if not view.remote.present else flag(ok(view.remote))
+
+    return check

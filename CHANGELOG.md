@@ -7,6 +7,23 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The foundation rows of the native Tier 0 v2 audit. `rigor_foundry.tier0_rules_f`
+  evaluates the 37 F rows (F01-F38 without the retired F33) over a
+  `rigor_foundry.tier0_view.Tier0View`, which `build_view` reads from a committed
+  tree and a captured snapshot. Row F19's commit-message hook analysis lives in
+  `rigor_foundry.tier0_commit_hooks`. The rules are ported from the ecosystem's
+  reviewed Tier 0 v2 checker and reproduce its offline table cell for cell over
+  the 169 repositories of its supply pack (6,253 cells, no difference).
+  `CommittedTree.signature_status` reports the audited commit's signature for F20.
+- RigorFoundry is a hybrid repository in its metadata. The three ported modules
+  and their ported tests keep the checker's AGPL-3.0-or-later, by the rights
+  holder's decision, listed by exact path in `REUSE.toml` with
+  `LICENSES/AGPL-3.0-or-later.txt`. The header guard reads those paths from
+  `REUSE.toml` and requires the AGPL header there and the Apache-2.0 header
+  everywhere else, and refuses a glob in an AGPL annotation. The package declares
+  `Apache-2.0 AND AGPL-3.0-or-later` and ships both texts; `CITATION.cff` and
+  `codemeta.json` list both licences, and `.zenodo.json` keeps `apache-2.0`.
+
 - `docs/THREAT_MODEL.md` names RigorFoundry's assets, trust boundaries, the
   control that answers each threat and the residual risks outside the
   boundary, with links to the security and architecture pages that specify

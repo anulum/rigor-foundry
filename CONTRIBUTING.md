@@ -89,7 +89,9 @@ available through the in-process `metadata_errors` API.
 
 Citation identity is parsed as YAML rather than extracted from text lines.
 `CITATION.cff` must contain one mapping with unique string field names;
-`version`, `license` and `repository-code` must have string values. YAML
+`version` and `repository-code` must have string values, and `license` the
+list of the repository's licence identifiers, `Apache-2.0` and
+`AGPL-3.0-or-later`. YAML
 comments, quoting, escapes, block strings and flow mappings preserve their
 parsed meaning. Duplicate names, including equivalent escaped spellings,
 invalid syntax and incorrect identity types fail validation. This checks

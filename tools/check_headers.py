@@ -5,10 +5,15 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — SPDX header guard
-"""Require the seven-line Apache-2.0 identity header on comment-capable files."""
+"""Require the seven-line identity header on comment-capable files.
+
+Every file carries the Apache-2.0 header, except the hybrid modules that ``REUSE.toml``
+annotates as AGPL-3.0-or-later by exact path; those carry the AGPL header instead.
+"""
 
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 
 from tools._repository import ROOT, read_text, redacted_guard_exit_code, visible_files
@@ -21,6 +26,12 @@ HEADER_LINES = (
     "# © Code 2020–2026 Miroslav Šotek. All rights reserved.",
     "# ORCID: 0009-0009-3560-0851",
     "# Contact: www.anulum.li | protoscience@anulum.li",
+)
+AGPL_IDENTIFIER = "AGPL-3.0-or-later"
+AGPL_HEADER_LINES = (
+    "".join(("# SPDX-License-", "Identifier: ", AGPL_IDENTIFIER)),
+    "# Commercial license available",
+    *HEADER_LINES[2:],
 )
 HEADER_TITLE_PREFIX = "# RigorFoundry — "
 COMMENT_SUFFIXES = {".cff", ".py", ".toml", ".yaml", ".yml"}
@@ -41,9 +52,42 @@ def needs_header(path: Path) -> bool:
     return path.suffix in COMMENT_SUFFIXES or path.name in COMMENT_NAMES
 
 
+def agpl_paths(root: Path = ROOT) -> tuple[frozenset[str], list[str]]:
+    """Return the exact paths ``REUSE.toml`` annotates as AGPL-3.0-or-later.
+
+    Parameters
+    ----------
+    root : Path
+        Repository root holding ``REUSE.toml``.
+
+    Returns
+    -------
+    tuple[frozenset[str], list[str]]
+        The declared paths, and a finding for every glob in an AGPL annotation: a
+        pattern would relicense later files beside the declared ones.
+    """
+    reuse = root / "REUSE.toml"
+    if not reuse.is_file():
+        return frozenset(), []
+    with reuse.open("rb") as stream:
+        annotations = tomllib.load(stream).get("annotations", [])
+    paths: set[str] = set()
+    errors: list[str] = []
+    for annotation in annotations:
+        if annotation.get("SPDX-License-Identifier") != AGPL_IDENTIFIER:
+            continue
+        declared = annotation.get("path", [])
+        for path in [declared] if isinstance(declared, str) else declared:
+            if any(character in path for character in "*?["):
+                errors.append(f"REUSE.toml: AGPL annotation must list exact paths, not {path!r}")
+            else:
+                paths.add(path)
+    return frozenset(paths), errors
+
+
 def header_errors(root: Path = ROOT) -> list[str]:
     """Return deterministic header failures for Git-visible files."""
-    errors: list[str] = []
+    agpl, errors = agpl_paths(root)
     for path in visible_files(root):
         if not needs_header(path):
             continue
@@ -51,15 +95,18 @@ def header_errors(root: Path = ROOT) -> list[str]:
         if text is None:
             errors.append(f"{path.as_posix()}: expected text header")
             continue
-        lines = tuple(text.splitlines()[: len(HEADER_LINES) + 1])
-        common = lines[: len(HEADER_LINES)]
-        title = lines[len(HEADER_LINES)] if len(lines) > len(HEADER_LINES) else ""
+        hybrid = path.as_posix() in agpl
+        expected = AGPL_HEADER_LINES if hybrid else HEADER_LINES
+        lines = tuple(text.splitlines()[: len(expected) + 1])
+        common = lines[: len(expected)]
+        title = lines[len(expected)] if len(lines) > len(expected) else ""
         if (
-            common != HEADER_LINES
+            common != expected
             or not title.startswith(HEADER_TITLE_PREFIX)
             or not title.removeprefix(HEADER_TITLE_PREFIX).strip()
         ):
-            errors.append(f"{path.as_posix()}: missing canonical Apache-2.0 header")
+            licence = AGPL_IDENTIFIER if hybrid else "Apache-2.0"
+            errors.append(f"{path.as_posix()}: missing canonical {licence} header")
     return errors
 
 

@@ -53,6 +53,21 @@ path = ["tests/fixtures/lockfiles/*/*", "tests/fixtures/lockfiles/report-golden.
 SPDX-FileCopyrightText = "1996-2026 Miroslav Šotek"
 SPDX-License-Identifier = "Apache-2.0"
 
+# Hybrid modules: logic ported from the ecosystem's Tier 0 v2 checker keeps that
+# checker's licence, AGPL-3.0-or-later, by decision of the rights holder
+# (2026-12-16). Exact paths only: a later file beside them stays Apache-2.0.
+# Decision record: sha256:6db44149c34f8811d17b142a52caeb8b0f7f62bb097cce76431beb432b5d0eb6
+[[annotations]]
+path = [
+    "src/rigor_foundry/tier0_commit_hooks.py",
+    "src/rigor_foundry/tier0_rules_f.py",
+    "src/rigor_foundry/tier0_view.py",
+    "tests/test_tier0_commit_hooks.py",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "1996-2026 Miroslav Šotek"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
 [[annotations]]
 path = ["tests/fixtures/lockfiles/local-archive-digests/idna-3.4.tar.gz"]
 precedence = "override"
