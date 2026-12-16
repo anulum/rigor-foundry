@@ -208,6 +208,52 @@ Each profile row is a rule `tier0/<row>`.
   findings, because code scanning needs a location. Findings without an anchor
   stay in the `--sarif-out` artefact.
 
+## Standards audit (provisional)
+
+```bash
+rigor standards-audit --tier0-result tier0.json --registry standards.json \
+  --pack uwg-now-core.json --pack uwg-adopt-engineering.json \
+  --pack uwg-domain-regulatory.json --pack uwg-watch-horizon.json \
+  --repository-profile repository-profile.json --trust-store packs-trust.json \
+  --out standards.json.result
+```
+
+The provisional `standards-audit` command audits one repository commit against
+the StandardPacks that ORDINANTIA compiles from its standards registry. It emits a
+`rigor.standards.v1` result, joined to the `rigor.tier0.v1` result of the same
+repository and full commit (`--tier0-result`). The result names every input by
+its digest.
+
+- **The registry** is read from `--registry` and refused unless its SHA-256 is the
+  pinned digest; `--registry-sha256` names another. RIGOR recomputes from it what
+  each pack must contain: the source digest and the exact controls.
+- **Each pack** (`--pack`, repeatable) is admitted only if it parses, matches the
+  recomputed source digest and controls exactly, and carries the baseline licence
+  or a licence that names an owner decision whose record is supplied
+  (`--owner-decision`, repeatable). With `--trust-store`, its signature must also
+  verify against those keys. A refused pack is listed with every reason.
+- **Applicability** comes from the standard's class and scope domain in the
+  registry, the control's condition, and the repository profile
+  (`--repository-profile`, schema `rigor.standards.repository-profile.v1`: scope
+  domains, whether the repository is deployable and sellable, whether watched
+  standards are included, and its domain). A fact the decision needs and the
+  profile does not give makes the control's applicability `unknown`, never
+  "does not apply".
+- **Coverage.** Every control of the registry appears in the result, whether or
+  not its pack was supplied, so a missing pack cannot shrink the audit.
+
+No control passes yet. A verified signature shows integrity, not authority, and
+signing StandardPacks needs an explicit pack-signing binding that the delegation
+authority has not issued. Every control is therefore `check`, with the reasons
+that apply to it, and the verdict is `check`.
+
+Packs marked as dry runs, by a prerelease version or a dry-run source URI, are
+refused unless `--dry-run` is given. A dry-run result is labelled as such on the
+result and on every control, and binds nothing.
+
+The result is printed, or written to a new file with `--out`. The command exits 0
+once the audit is complete.
+
 ## Plan admission attestation (provisional)
 
 ```bash

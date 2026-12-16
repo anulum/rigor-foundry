@@ -83,6 +83,17 @@ PROVISIONAL_CLI_COMMANDS: Mapping[str, CliCommandContract] = MappingProxyType(
             "--valid-minutes",
         ),
         "policy-check": _command("--policy", "--root"),
+        "standards-audit": _command(
+            "--dry-run",
+            "--out",
+            "--owner-decision",
+            "--pack",
+            "--registry",
+            "--registry-sha256",
+            "--repository-profile",
+            "--tier0-result",
+            "--trust-store",
+        ),
         "tier0-audit": _command(
             "--allowed-signers",
             "--code-scanning-sarif-out",

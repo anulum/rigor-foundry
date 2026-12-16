@@ -70,6 +70,7 @@ from .sarif_import_cli import add_import_sarif_command
 from .scanner import scan_repository
 from .source_provenance_cli import add_source_provenance_commands
 from .stable_contract import stable_contract_manifest
+from .standards_audit_cli import add_standards_audit_command
 from .tier0_audit_cli import add_tier0_audit_command
 from .version import __version__
 
@@ -693,6 +694,7 @@ def _parser() -> argparse.ArgumentParser:
     add_plan_admission_command(subparsers)
     add_doctor_command(subparsers, _add_git_trust_arguments, _git_trust_policy)
     add_tier0_audit_command(subparsers, _add_git_trust_arguments, _git_trust_policy)
+    add_standards_audit_command(subparsers)
     add_import_sarif_command(subparsers, _add_git_trust_arguments, _git_trust_policy)
     add_lockfile_integrity_command(subparsers, _add_git_trust_arguments, _git_trust_policy)
     return parser

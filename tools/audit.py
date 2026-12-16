@@ -94,7 +94,9 @@ ADOPTER_LICENCE_FILES = frozenset({"src/rigor_foundry/conformance.py", "tests/te
 # header. The licence declarations, the guards that check the hybrid split with their
 # tests, the packaging contract that holds the published expression, and the Tier 0
 # foundation tests, whose fixtures declare other repositories' licences, may name
-# the identifier. Both terms stay forbidden everywhere else.
+# the identifier. So may the StandardPack admission, whose licence policy admits
+# that identifier as the packs' baseline licence. Both terms stay forbidden
+# everywhere else.
 COMMERCIAL_LICENCE_TERM = "".join(("Commercial ", "license available"))
 LICENCE_IDENTIFIER_FILES = frozenset(
     {
@@ -106,6 +108,7 @@ LICENCE_IDENTIFIER_FILES = frozenset(
         "REUSE.toml",
         "codemeta.json",
         "pyproject.toml",
+        "src/rigor_foundry/standards_admission.py",
         "tests/test_check_headers.py",
         "tests/test_check_metadata.py",
         "tests/test_packaging_contract.py",
