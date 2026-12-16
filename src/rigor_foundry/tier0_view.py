@@ -7,9 +7,8 @@
 # RigorFoundry — Tier 0 repository view and row staging
 """The texts and facts that Tier 0 v2 row markers read from one repository.
 
-Ported from the AGENTIC Tier 0 v2 checker, revision 19 (``Repo``, ``load``,
-``stage``, ``at`` and ``remote_row`` of the reviewed ``flagship_profile_check.py``,
-sha256 ``78c962c9…``). The checker read Git and GitHub itself; here the committed
+Ported from the ecosystem's reviewed Tier 0 v2 checker (its repository view, its
+loader, ``stage``, ``at`` and ``remote_row``; sha256 ``78c962c9…``). The checker read Git and GitHub itself; here the committed
 tree comes from :func:`rigor_foundry.tier0_repository.read_committed_tree` and the
 remote facts from a captured :class:`rigor_foundry.tier0_repository.Tier0Snapshot`,
 so every marker is a pure function of those two inputs. The module stays

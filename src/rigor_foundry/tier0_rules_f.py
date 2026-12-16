@@ -7,10 +7,9 @@
 # RigorFoundry — Tier 0 v2 foundation rows (F family)
 """The 37 foundation rows of the Tier 0 v2 profile, F01–F38 without the retired F33.
 
-Ported from the AGENTIC Tier 0 v2 checker, revision 19 (``rows``, ``docker``,
+Ported from the ecosystem's reviewed Tier 0 v2 checker (its rows, ``docker``,
 ``agpl_baseline_status``, ``declared_editions``, ``has_reuse_lint`` and the F19 hook
-rules of the reviewed ``flagship_profile_check.py``, sha256 ``78c962c9…``), marker for
-marker. Two inputs replace the checker's own I/O: the signature status of F20 comes
+rules; sha256 ``78c962c9…``), marker for marker. Two inputs replace the checker's own I/O: the signature status of F20 comes
 from :meth:`rigor_foundry.tier0_repository.CommittedTree.signature_status`, and the
 approved owner-decision digests of F32 come from the captured
 :class:`rigor_foundry.tier0_repository.Tier0Snapshot`. The module stays

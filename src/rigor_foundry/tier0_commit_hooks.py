@@ -7,8 +7,8 @@
 # RigorFoundry — Tier 0 commit-message hook analysis
 """Decide whether a repository's commit-message hook enforces Conventional Commits.
 
-Ported unchanged from the AGENTIC Tier 0 v2 checker, revision 19 (the reviewed
-``flagship_profile_check.py``, sha256 ``78c962c9…``), for row F19. It reads the
+Ported unchanged from the ecosystem's reviewed Tier 0 v2 checker (sha256
+``78c962c9…``), for row F19. It reads the
 committed ``.pre-commit-config.yaml`` and the repository's own ``tools/`` and
 ``scripts/`` Python sources as text and as syntax trees; it never imports or runs
 them. The module stays AGPL-3.0-or-later as one of RIGOR-FOUNDRY's hybrid modules,

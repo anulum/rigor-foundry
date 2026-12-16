@@ -7,7 +7,7 @@
 # RigorFoundry — Tier 0 row F19 and the commit-message hook analysis
 """Row F19: a commit-message hook that enforces Conventional Commits.
 
-The cases are ported from the AGENTIC Tier 0 v2 checker's own suite, revision 19.
+The cases are ported from the test suite of the ecosystem's reviewed Tier 0 v2 checker.
 Configuration cases run over real committed repositories read through
 :func:`rigor_foundry.tier0_repository.read_committed_tree`; hook and script cases
 call the public :func:`rigor_foundry.tier0_commit_hooks.tool_enforces_conventional_commits`
