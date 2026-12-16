@@ -1,0 +1,318 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — Tier 0 v2 repository audit tests
+"""Audit real committed repositories against a profile of all 133 rows, in process and through the CLI."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+import pytest
+from repository_audit_git_repository import GitRepository
+from tier0_release_support import (
+    SAMPLE_GH_BUNDLE,
+    VALID_CALLER_WF,
+    VALID_REUSABLE_WF,
+    seal_packet,
+    valid_gh_transcript,
+)
+
+from rigor_foundry.cli import main
+from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.tier0_audit import (
+    TIER0_SNAPSHOT_SCHEMA,
+    Tier0AuditError,
+    audit_repository,
+    decision_digests,
+    evaluate_tier0_rows,
+    parse_snapshot_facts,
+)
+from rigor_foundry.tier0_profile import PINNED_PROFILE_SHA256, STATUSES, parse_tier0_profile
+from rigor_foundry.tier0_repository import (
+    RemoteFacts,
+    RepoKind,
+    Tier0Snapshot,
+    read_committed_tree,
+)
+from rigor_foundry.tier0_rules_c import C_ROWS
+from rigor_foundry.tier0_rules_f import F_ROWS
+from rigor_foundry.tier0_rules_p import P_ROWS, T_ROWS
+from rigor_foundry.tier0_rules_r import R_ROWS
+from rigor_foundry.tier0_view import build_view
+
+ROW_IDS = [row_id for rows in (F_ROWS, P_ROWS, C_ROWS, R_ROWS, T_ROWS) for row_id, _rule in rows]
+PUBLIC = {"present": True, "visibility": "public", "topics": ["assurance"], "branches": ["main"]}
+
+
+def _profile_bytes() -> bytes:
+    """Return a well-formed profile of all 133 rows, in the checker's family order."""
+    rows = [
+        {
+            "id": row_id,
+            "practice": f"practice {row_id}",
+            "stage": row_id[0],
+            "phase": "local_scaffold",
+            "applicability": "all",
+            "marker": "tracked files",
+            "status": "decided",
+        }
+        for row_id in ROW_IDS
+    ]
+    document = {
+        "revision": "test-133",
+        "checker_statuses": list(STATUSES),
+        "practice_row_count": len(rows),
+        "practice_rows": rows,
+    }
+    return json.dumps(document).encode("utf-8")
+
+
+PROFILE = _profile_bytes()
+PROFILE_SHA256 = hashlib.sha256(PROFILE).hexdigest()
+
+
+@cache
+def _runner() -> GitRunner:
+    """Return one attested Git runner."""
+    return GitRunner()
+
+
+def _repository(root: Path, files: dict[str, str], *, tag: str | None = None) -> GitRepository:
+    """Commit ``files`` into a new repository, optionally tagging the commit."""
+    repository = GitRepository.create(root)
+    for relative, text in files.items():
+        repository.write_text(relative, text)
+    repository.commit()
+    if tag is not None:
+        repository.git_command("tag", tag)
+    return repository
+
+
+def test_every_row_of_every_family_is_evaluated_once(tmp_path: Path) -> None:
+    """The five families together give exactly the 133 profile rows."""
+    root = tmp_path / "demo"
+    _repository(root, {"README.md": "# x\n"})
+    view = build_view(
+        read_committed_tree(_runner(), "demo", root, RepoKind.FLAGSHIP), Tier0Snapshot()
+    )
+    statuses = evaluate_tier0_rows(view)
+    assert len(ROW_IDS) == len(set(ROW_IDS)) == 133
+    assert set(statuses) == set(ROW_IDS)
+
+
+def test_an_audit_reads_tags_decisions_and_packets(tmp_path: Path) -> None:
+    """A tagged repository is released; decisions and packets reach F32 and R02; digests are recorded."""
+    root = tmp_path / "demo"
+    _repository(
+        root,
+        {
+            ".github/workflows/release.yml": VALID_CALLER_WF,
+            ".github/workflows/reusable-build.yml": VALID_REUSABLE_WF,
+        },
+        tag="v1.0.0",
+    )
+    evidence = tmp_path / "evidence"
+    seal_packet(
+        evidence / "GROUP" / "DEMO" / "slsa_attest_demo",
+        {"attestation-bundle.jsonl": SAMPLE_GH_BUNDLE, "verify.txt": valid_gh_transcript()},
+    )
+    profile = parse_tier0_profile(PROFILE, expected_sha256=PROFILE_SHA256)
+    committed = read_committed_tree(_runner(), "demo", root, RepoKind.FLAGSHIP)
+    assert committed.release_tags() == ("v1.0.0",)
+    result = audit_repository(
+        profile,
+        committed,
+        remote=RemoteFacts(**PUBLIC_FACTS),
+        decisions={"OWNER_DECISION_x.md": "a" * 64},
+        evidence_root=evidence,
+        input_digests={"snapshot": "b" * 64},
+    )
+    assert result.profile_sha256 == PROFILE_SHA256
+    assert [row_id for row_id, _status in result.cells] == ROW_IDS
+    assert result.status("R02") == "y"
+    assert result.status("R01") == "gap"
+    assert result.status("P08") == "gap"
+    assert dict(result.evidence_digests) == {
+        "decision:OWNER_DECISION_x.md": "a" * 64,
+        "snapshot": "b" * 64,
+    }
+    bare = audit_repository(profile, committed)
+    assert bare.status("R02") == "check" and bare.status("P08") == "pending"
+    assert bare.evidence_digests == ()
+
+
+PUBLIC_FACTS: dict[str, Any] = {
+    "present": True,
+    "visibility": "public",
+    "topics": ("assurance",),
+    "branches": frozenset({"main"}),
+}
+
+
+def test_a_snapshot_reads_every_mirror_fact_and_defaults_the_rest() -> None:
+    """Every field of the snapshot is read in its type; absent fields keep their defaults."""
+    full = {
+        "present": True,
+        "visibility": "public",
+        "has_pages": True,
+        "homepage": "https://example.invalid",
+        "discussions": True,
+        "secret_scanning": True,
+        "push_protection": True,
+        "branches": ["main", "gh-pages"],
+        "checks": ["gate"],
+        "linear": True,
+        "signatures": True,
+        "pypi_reviewer": True,
+        "pvr": True,
+        "codeql_default": True,
+        "tag_verified": "true",
+        "topics": ["sarif"],
+    }
+    facts, published = parse_snapshot_facts(
+        {"schema_version": TIER0_SNAPSHOT_SCHEMA, "remote": full, "pypi_published": True}
+    )
+    assert published
+    assert facts == RemoteFacts(
+        present=True,
+        visibility="public",
+        has_pages=True,
+        homepage="https://example.invalid",
+        discussions=True,
+        secret_scanning=True,
+        push_protection=True,
+        branches=frozenset({"main", "gh-pages"}),
+        checks=("gate",),
+        linear=True,
+        signatures=True,
+        pypi_reviewer=True,
+        pvr=True,
+        codeql_default=True,
+        tag_verified="true",
+        topics=("sarif",),
+    )
+    empty, unpublished = parse_snapshot_facts({"schema_version": TIER0_SNAPSHOT_SCHEMA})
+    assert empty == RemoteFacts() and not unpublished
+
+
+@pytest.mark.parametrize(
+    ("document", "message"),
+    [
+        ([], "must be a JSON object"),
+        ({"schema_version": "other"}, "schema must be"),
+        ({"schema_version": TIER0_SNAPSHOT_SCHEMA, "extra": 1}, "unknown fields"),
+        ({"schema_version": TIER0_SNAPSHOT_SCHEMA, "pypi_published": "yes"}, "pypi_published"),
+        ({"schema_version": TIER0_SNAPSHOT_SCHEMA, "remote": []}, "remote must be an object"),
+        ({"schema_version": TIER0_SNAPSHOT_SCHEMA, "remote": {"stars": 3}}, "unknown fields"),
+        (
+            {"schema_version": TIER0_SNAPSHOT_SCHEMA, "remote": {"present": "yes"}},
+            "remote.present",
+        ),
+        (
+            {"schema_version": TIER0_SNAPSHOT_SCHEMA, "remote": {"visibility": 1}},
+            "remote.visibility",
+        ),
+        ({"schema_version": TIER0_SNAPSHOT_SCHEMA, "remote": {"topics": "x"}}, "remote.topics"),
+        ({"schema_version": TIER0_SNAPSHOT_SCHEMA, "remote": {"checks": [1]}}, "remote.checks"),
+    ],
+)
+def test_a_malformed_snapshot_is_refused(document: object, message: str) -> None:
+    """A snapshot of another schema, with unknown fields or wrongly typed facts, is refused."""
+    with pytest.raises(Tier0AuditError, match=message):
+        parse_snapshot_facts(document)
+
+
+def test_decision_records_are_hashed_and_names_must_be_unique() -> None:
+    """Each record is hashed by name; a repeated name is refused."""
+    assert decision_digests([("a.md", b"x")]) == {"a.md": hashlib.sha256(b"x").hexdigest()}
+    with pytest.raises(Tier0AuditError, match="named twice"):
+        decision_digests([("a.md", b"x"), ("a.md", b"y")])
+
+
+def _write(path: Path, data: bytes) -> Path:
+    """Write ``data`` to ``path`` and return the path."""
+    path.write_bytes(data)
+    return path
+
+
+def test_the_command_audits_a_repository_and_prints_its_result(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``rigor tier0-audit`` prints the ``rigor.tier0.v1`` result, or writes it to a new file."""
+    root = tmp_path / "Demo-Repo"
+    _repository(root, {"README.md": "# x\n"}, tag="v0.1.0")
+    profile = _write(tmp_path / "profile.json", PROFILE)
+    snapshot = _write(
+        tmp_path / "snapshot.json",
+        json.dumps(
+            {"schema_version": TIER0_SNAPSHOT_SCHEMA, "remote": PUBLIC, "pypi_published": True}
+        ).encode(),
+    )
+    decision = _write(tmp_path / "OWNER_DECISION_demo.md", b"# decision\n")
+    evidence = tmp_path / "evidence"
+    evidence.mkdir()
+    arguments = [
+        "tier0-audit",
+        "--profile",
+        str(profile),
+        "--profile-sha256",
+        PROFILE_SHA256,
+        "--repository",
+        str(root),
+        "--kind",
+        "member",
+        "--snapshot",
+        str(snapshot),
+        "--decision-record",
+        str(decision),
+        "--evidence-root",
+        str(evidence),
+    ]
+    assert main(arguments) == 0
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["schema_version"] == "rigor.tier0.v1"
+    assert printed["repository"] == "Demo-Repo" and printed["kind"] == "member"
+    assert printed["profile_sha256"] == PROFILE_SHA256
+    assert len(printed["cells"]) == 133
+    assert printed["cells"]["R01"] == "gap" and printed["cells"]["P04"] == "gap"
+    assert printed["evidence_digests"] == {
+        "decision:OWNER_DECISION_demo.md": hashlib.sha256(b"# decision\n").hexdigest(),
+        "snapshot": hashlib.sha256(snapshot.read_bytes()).hexdigest(),
+    }
+    out = tmp_path / "result.json"
+    assert (
+        main(
+            [*arguments, "--name", "demo", "--revision", printed["commit_sha"], "--out", str(out)]
+        )
+        == 0
+    )
+    written = json.loads(out.read_text(encoding="utf-8"))
+    assert written["repository"] == "demo" and written["commit_sha"] == printed["commit_sha"]
+    assert capsys.readouterr().out == ""
+
+
+def test_the_command_refuses_a_profile_of_other_bytes_and_bad_inputs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The pinned digest guards the profile; malformed snapshots and missing evidence folders are refused."""
+    root = tmp_path / "demo"
+    _repository(root, {"README.md": "# x\n"})
+    profile = _write(tmp_path / "profile.json", PROFILE)
+    base = ["tier0-audit", "--profile", str(profile), "--repository", str(root)]
+    assert main(base) == 2
+    assert "profile" in capsys.readouterr().err
+    assert PINNED_PROFILE_SHA256 != PROFILE_SHA256
+    pinned = [*base, "--profile-sha256", PROFILE_SHA256]
+    bad_snapshot = _write(tmp_path / "snapshot.json", b'{"schema_version": "other"}')
+    assert main([*pinned, "--snapshot", str(bad_snapshot)]) == 2
+    assert "snapshot schema" in capsys.readouterr().err
+    assert main([*pinned, "--evidence-root", str(tmp_path / "absent")]) == 2
+    assert "is not a directory" in capsys.readouterr().err

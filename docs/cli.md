@@ -156,6 +156,36 @@ See [CRA readiness rules and StandardPack](cra-rules.md) for policy activation,
 rule verification, pack signing, campaign integration, and the enforcement
 prohibition.
 
+## Tier 0 v2 repository audit (provisional)
+
+```bash
+rigor tier0-audit --profile enterprise_repository_tier0_profile.json \
+  --repository path/to/repository --kind flagship \
+  --snapshot mirror-snapshot.json --decision-record OWNER_DECISION_x.md \
+  --evidence-root path/to/evidence --out tier0.json
+```
+
+The provisional `tier0-audit` command audits one repository against the ratified
+Tier 0 v2 profile and emits a `rigor.tier0.v1` result. The result has one cell per
+profile row (all 133), the status counts, and the digests of the inputs it used.
+
+- **The profile** is read from the path given and refused unless its SHA-256 is the
+  pinned digest. `--profile-sha256` names another digest for another revision.
+- **The repository** is read at `--revision`, or at `HEAD` when that is omitted.
+  Its own `v*` tags decide whether it is released.
+- **The GitHub mirror's settings and the PyPI state** come from a captured
+  `rigor.tier0.snapshot.v1` file (`--snapshot`). The command makes no network
+  call. Without a snapshot there is no mirror and no publication, so the
+  publication rows stay `pending`.
+- **Owner decision records** (`--decision-record`, repeatable) are hashed. Their
+  digests are the decisions the AGPL baseline row accepts.
+- **The evidence folder** (`--evidence-root`) is searched for sealed SLSA
+  verification packets. Release row R02 is `y` only when one of them verifies the
+  repository's signer workflow.
+
+The result is printed, or written to a new file with `--out`. The command exits 0
+once the audit is complete, whatever the cells say.
+
 ## Plan admission attestation (provisional)
 
 ```bash

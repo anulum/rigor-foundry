@@ -134,6 +134,19 @@ class CommittedTree:
         _code, data = _run(self.runner, self.path, "show", f"{self.revision}:{relative}")
         return data.decode("utf-8", errors="replace")
 
+    def release_tags(self) -> tuple[str, ...]:
+        """Return the names of the repository's ``v*`` tags, sorted.
+
+        Returns
+        -------
+        tuple[str, ...]
+            Every tag under ``refs/tags/`` whose name starts with ``v``.
+        """
+        _code, data = _run(
+            self.runner, self.path, "for-each-ref", "--format=%(refname:strip=2)", "refs/tags/v*"
+        )
+        return tuple(sorted(data.decode("utf-8", errors="replace").split()))
+
     def contains_commit(self, commit: str) -> bool:
         """Return whether the repository holds ``commit`` as a commit object.
 

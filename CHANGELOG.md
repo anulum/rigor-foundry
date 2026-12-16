@@ -7,6 +7,14 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rigor tier0-audit` audits one repository against the pinned Tier 0 v2 profile and
+  emits a `rigor.tier0.v1` result covering all 133 rows. The GitHub mirror's
+  settings and the PyPI state come from a captured `rigor.tier0.snapshot.v1` file,
+  so the command makes no network call. The repository's own `v*` tags decide
+  whether it is released, owner decision records and an evidence folder of
+  sealed SLSA packets enter when named, and the result records the digests of
+  those inputs. `rigor_foundry.tier0_audit` holds the composition; a committed
+  tree now lists its release tags.
 - The release rows of the native Tier 0 v2 audit, which complete its 133 rows.
   `rigor_foundry.tier0_rules_r` evaluates R01–R25 once a repository is published
   or carries a release tag. R02 asks for an SLSA Build L3 signer workflow:

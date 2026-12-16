@@ -83,6 +83,22 @@ PROVISIONAL_CLI_COMMANDS: Mapping[str, CliCommandContract] = MappingProxyType(
             "--valid-minutes",
         ),
         "policy-check": _command("--policy", "--root"),
+        "tier0-audit": _command(
+            "--decision-record",
+            "--evidence-root",
+            "--git-executable",
+            "--git-max-version-exclusive",
+            "--git-min-version",
+            "--git-trust-root",
+            "--kind",
+            "--name",
+            "--out",
+            "--profile",
+            "--profile-sha256",
+            "--repository",
+            "--revision",
+            "--snapshot",
+        ),
         "verify-import": _command("--binding", "--report"),
         "scan-provenance": _command(
             "--output", "--policy", "--profile", "--profile-sha256", "--root"

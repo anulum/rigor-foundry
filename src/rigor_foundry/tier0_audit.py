@@ -1,0 +1,232 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — Tier 0 v2 repository audit
+"""Audit one repository against the pinned Tier 0 v2 profile.
+
+The audit reads the committed tree, takes the GitHub mirror's settings and the
+PyPI state from a captured snapshot file (it makes no network call), reads the
+repository's own ``v*`` tags, and evaluates all 133 rows: foundation, core,
+publication, target and release. Owner decision records and sealed SLSA
+verification packets enter only when the caller names them. The result is a
+``rigor.tier0.v1`` document whose cells cover the profile exactly.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Final
+
+from .tier0_profile import Tier0Profile
+from .tier0_repository import CommittedTree, RemoteFacts, Tier0Snapshot
+from .tier0_result import Tier0Result, build_result
+from .tier0_rules_c import evaluate_core_rows
+from .tier0_rules_f import evaluate_foundation_rows
+from .tier0_rules_p import evaluate_publication_rows, evaluate_target_rows
+from .tier0_rules_r import evaluate_release_rows
+from .tier0_slsa_packets import find_slsa_verification_packets
+from .tier0_view import Status, Tier0View, build_view
+
+TIER0_SNAPSHOT_SCHEMA: Final = "rigor.tier0.snapshot.v1"
+"""Schema of the captured mirror and PyPI facts this audit reads."""
+
+
+class Tier0AuditError(ValueError):
+    """Raised when an audit input is malformed."""
+
+
+def evaluate_tier0_rows(view: Tier0View) -> dict[str, Status]:
+    """Return the status of every row of every family for one repository.
+
+    Parameters
+    ----------
+    view : Tier0View
+        The repository.
+
+    Returns
+    -------
+    dict[str, Status]
+        Row id to status for the foundation, core, publication, target and
+        release rows.
+    """
+    statuses: dict[str, Status] = {}
+    for evaluate in (
+        evaluate_foundation_rows,
+        evaluate_core_rows,
+        evaluate_publication_rows,
+        evaluate_target_rows,
+        evaluate_release_rows,
+    ):
+        statuses.update(evaluate(view))
+    return statuses
+
+
+def _flag(remote: Mapping[str, object], name: str) -> bool:
+    """Return a true/false mirror fact, false when absent."""
+    value = remote.get(name, False)
+    if not isinstance(value, bool):
+        raise Tier0AuditError(f"snapshot remote.{name} must be true or false")
+    return value
+
+
+def _text(remote: Mapping[str, object], name: str) -> str:
+    """Return a text mirror fact, empty when absent."""
+    value = remote.get(name, "")
+    if not isinstance(value, str):
+        raise Tier0AuditError(f"snapshot remote.{name} must be a string")
+    return value
+
+
+def _names(remote: Mapping[str, object], name: str) -> tuple[str, ...]:
+    """Return a list-of-names mirror fact, empty when absent."""
+    value = remote.get(name, [])
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise Tier0AuditError(f"snapshot remote.{name} must be a list of strings")
+    return tuple(value)
+
+
+def parse_snapshot_facts(document: object) -> tuple[RemoteFacts, bool]:
+    """Return the mirror facts and the PyPI state of a captured snapshot.
+
+    Parameters
+    ----------
+    document : object
+        The parsed ``rigor.tier0.snapshot.v1`` JSON document.
+
+    Returns
+    -------
+    tuple[RemoteFacts, bool]
+        The mirror's settings, absent fields at their defaults, and whether the
+        package is published on PyPI.
+
+    Raises
+    ------
+    Tier0AuditError
+        When the document is not an object of that schema, names an unknown
+        field, or gives a field of the wrong type.
+    """
+    if not isinstance(document, dict):
+        raise Tier0AuditError("the snapshot must be a JSON object")
+    if document.get("schema_version") != TIER0_SNAPSHOT_SCHEMA:
+        raise Tier0AuditError(f"the snapshot schema must be {TIER0_SNAPSHOT_SCHEMA}")
+    unknown = set(document) - {"schema_version", "remote", "pypi_published"}
+    if unknown:
+        raise Tier0AuditError(f"the snapshot has unknown fields: {sorted(unknown)}")
+    published = document.get("pypi_published", False)
+    if not isinstance(published, bool):
+        raise Tier0AuditError("snapshot pypi_published must be true or false")
+    remote = document.get("remote", {})
+    if not isinstance(remote, dict):
+        raise Tier0AuditError("snapshot remote must be an object")
+    unknown = set(remote) - {field.name for field in dataclasses.fields(RemoteFacts)}
+    if unknown:
+        raise Tier0AuditError(f"snapshot remote has unknown fields: {sorted(unknown)}")
+    facts = RemoteFacts(
+        present=_flag(remote, "present"),
+        visibility=_text(remote, "visibility"),
+        has_pages=_flag(remote, "has_pages"),
+        homepage=_text(remote, "homepage"),
+        discussions=_flag(remote, "discussions"),
+        secret_scanning=_flag(remote, "secret_scanning"),
+        push_protection=_flag(remote, "push_protection"),
+        branches=frozenset(_names(remote, "branches")),
+        checks=_names(remote, "checks"),
+        linear=_flag(remote, "linear"),
+        signatures=_flag(remote, "signatures"),
+        pypi_reviewer=_flag(remote, "pypi_reviewer"),
+        pvr=_flag(remote, "pvr"),
+        codeql_default=_flag(remote, "codeql_default"),
+        tag_verified=_text(remote, "tag_verified"),
+        topics=_names(remote, "topics"),
+    )
+    return facts, published
+
+
+def decision_digests(records: Sequence[tuple[str, bytes]]) -> dict[str, str]:
+    """Return the SHA-256 of each named owner decision record.
+
+    Parameters
+    ----------
+    records : Sequence[tuple[str, bytes]]
+        Each record's name and exact bytes.
+
+    Returns
+    -------
+    dict[str, str]
+        Name to hex digest.
+
+    Raises
+    ------
+    Tier0AuditError
+        When two records share a name.
+    """
+    digests: dict[str, str] = {}
+    for name, data in records:
+        if name in digests:
+            raise Tier0AuditError(f"decision record {name!r} is named twice")
+        digests[name] = hashlib.sha256(data).hexdigest()
+    return digests
+
+
+def audit_repository(
+    profile: Tier0Profile,
+    committed: CommittedTree,
+    *,
+    remote: RemoteFacts | None = None,
+    pypi_published: bool = False,
+    decisions: Mapping[str, str] | None = None,
+    evidence_root: Path | None = None,
+    input_digests: Mapping[str, str] | None = None,
+) -> Tier0Result:
+    """Audit one committed tree and return its result.
+
+    Parameters
+    ----------
+    profile : Tier0Profile
+        The pinned profile; the cells must cover its rows exactly.
+    committed : CommittedTree
+        The repository at its audited revision.
+    remote : RemoteFacts | None
+        The captured mirror settings; absent means no mirror.
+    pypi_published : bool
+        Whether the package is published on PyPI.
+    decisions : Mapping[str, str] | None
+        Owner decision records by name and SHA-256; their digests are the
+        approved decisions F32 accepts.
+    evidence_root : Path | None
+        The evidence folder whose sealed SLSA packets R02 may cite.
+    input_digests : Mapping[str, str] | None
+        Further inputs to record, by name and SHA-256.
+
+    Returns
+    -------
+    Tier0Result
+        The ``rigor.tier0.v1`` result. Its evidence digests name every decision
+        record (``decision:<name>``) and every further input.
+    """
+    named = dict(decisions or {})
+    snapshot = Tier0Snapshot(
+        remote=remote or RemoteFacts(),
+        pypi_published=pypi_published,
+        release_tags=committed.release_tags(),
+        approved_decision_digests=frozenset(named.values()),
+        slsa_verification_packets=(
+            find_slsa_verification_packets(evidence_root) if evidence_root is not None else ()
+        ),
+    )
+    evidence = {f"decision:{name}": digest for name, digest in named.items()}
+    evidence.update(input_digests or {})
+    return build_result(
+        profile,
+        committed.name,
+        committed.kind,
+        committed.revision,
+        evaluate_tier0_rows(build_view(committed, snapshot)),
+        evidence,
+    )
