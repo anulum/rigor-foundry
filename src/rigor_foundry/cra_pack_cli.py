@@ -10,66 +10,20 @@
 from __future__ import annotations
 
 import argparse
-import os
-import stat
 from pathlib import Path
-
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from cryptography.hazmat.primitives.serialization import load_pem_private_key
 
 from .cra_pack import build_cra_pack, cra_pack_payload_digest
 from .cra_protocol import json_text
-from .cra_sbom import read_import_file
 from .internal_storage import write_new_text
+from .operator_keys import load_ed25519_private_key
 from .render_output import display_text
 from .standard_pack import PackSignature
 from .trust import STANDARD_PACK_SIGNATURE_DOMAIN, ed25519_signature_message
 
-_MAX_PRIVATE_KEY_BYTES = 16_384
-
-
-def _load_signing_key(path: Path) -> Ed25519PrivateKey:
-    """Load one bounded, stable, unencrypted Ed25519 PEM private key."""
-    absolute = Path(os.path.abspath(path))
-    before = absolute.stat(follow_symlinks=False)
-    if os.name == "posix" and stat.S_IMODE(before.st_mode) & (stat.S_IRWXG | stat.S_IRWXO):
-        raise ValueError("CRA pack signing key must not grant group or other permissions")
-    payload, _digest = read_import_file(
-        absolute,
-        maximum_bytes=_MAX_PRIVATE_KEY_BYTES,
-        label="CRA pack signing key",
-    )
-    after = absolute.stat(follow_symlinks=False)
-    if (
-        before.st_dev,
-        before.st_ino,
-        before.st_mode,
-        before.st_nlink,
-        before.st_size,
-        before.st_mtime_ns,
-        before.st_ctime_ns,
-    ) != (
-        after.st_dev,
-        after.st_ino,
-        after.st_mode,
-        after.st_nlink,
-        after.st_size,
-        after.st_mtime_ns,
-        after.st_ctime_ns,
-    ):
-        raise ValueError("CRA pack signing key changed while being loaded")
-    try:
-        key = load_pem_private_key(payload, password=None)
-    except (TypeError, ValueError) as exc:
-        raise ValueError("CRA pack signing key must be unencrypted Ed25519 PEM") from exc
-    if not isinstance(key, Ed25519PrivateKey):
-        raise ValueError("CRA pack signing key must be Ed25519")
-    return key
-
 
 def _cra_pack_command(args: argparse.Namespace) -> int:
     """Sign and create one immutable CRA pack JSON file."""
-    key = _load_signing_key(args.signing_key)
+    key = load_ed25519_private_key(args.signing_key, label="CRA pack signing key")
     payload_digest = cra_pack_payload_digest()
     signature = PackSignature.build(
         key_id=args.key_id,

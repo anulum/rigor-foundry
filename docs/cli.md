@@ -156,6 +156,49 @@ See [CRA readiness rules and StandardPack](cra-rules.md) for policy activation,
 rule verification, pack signing, campaign integration, and the enforcement
 prohibition.
 
+## Plan admission attestation (provisional)
+
+```bash
+rigor plan-admission --changeset changeset.json --findings findings.json \
+  --profile-lock-sha256 <active profile lock> --pack <pack id>=<pack sha256> \
+  --ed25519-key gate-ed25519.pem --ml-dsa-65-key gate-ml-dsa-65.pem \
+  --key-epoch 1 --valid-minutes 30 --out changeset.dsse.json
+```
+
+The provisional `plan-admission` command signs the admission of one
+`plan_changeset.v1` document. It creates a DSSE envelope over an in-toto
+Statement v1 with the `plan_admission_predicate.v1` predicate. The statement binds the change set by
+the SHA-256 of its RFC 8785 bytes, taken with `plan_admission_attestation_sha256`
+set to `null`. It also names the change set's namespaces sorted, its base
+definitions, the active profile lock, each standard pack, the findings digest and
+the validity window.
+
+Both halves of the operator's `rigor_gate` key pair sign the same 90-byte message:
+the Ed25519 key, then the ML-DSA-65 key with the context `gotm.hybrid-dsse.v1`.
+The message is RigorFoundry's domain-separated signing message under
+`rigor-foundry.plan-admission.v1`, taken over the SHA-256 of the DSSE
+pre-authentication encoding. Each key identifier is the full stem of the pair's
+`gotm-key-bundle.v1`, `gotm:key:rigor_gate:e<epoch>:<sha256>`.
+
+The envelope file holds canonical RFC 8785 bytes with no trailing newline. Its
+SHA-256 is the value of the change set's `plan_admission_attestation_sha256`.
+
+The command prints:
+- the key stem;
+- the public key bundle;
+- the validity window;
+- that digest.
+
+The command refuses:
+- a key file that grants group or other permissions, is encrypted or holds another
+  kind of key;
+- a change set whose profile lock differs from `--profile-lock-sha256`;
+- an existing output file.
+
+Emission grants nothing. The verifier resolves the signer's key bundle from its own
+trust records and checks namespace approvals separately. The keys are never
+retained.
+
 ## Check a repository policy
 
 ```bash

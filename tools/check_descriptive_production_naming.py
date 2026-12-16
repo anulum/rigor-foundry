@@ -76,6 +76,11 @@ _PLANNING_PATTERNS = (
 )
 
 
+# FIPS 204 names its ML-DSA parameter sets 44, 65 and 87; the class names that carry
+# them are standard identifiers, not planning codes.
+_STANDARD_ALGORITHM_NAMES = re.compile(r"(?<![A-Za-z0-9])MLDSA(?:44|65|87)(?=[A-Z])")
+
+
 def _is_private(path: Path) -> bool:
     """Return whether a path belongs to an allowed private coordination root."""
     return any(path == root or root in path.parents for root in _PRIVATE_ROOTS)
@@ -165,7 +170,8 @@ def _content_errors(
         text = _without_integrity_digest(text)
     if path.suffix == ".svg":
         text = _SVG_PATH_DATA.sub(' d=""', text)
-    for line_number, line in enumerate(text.splitlines(), start=1):
+    for line_number, raw_line in enumerate(text.splitlines(), start=1):
+        line = _STANDARD_ALGORITHM_NAMES.sub("MLDSA", raw_line)
         for label, pattern in _PLANNING_PATTERNS:
             if pattern.search(line):
                 errors.append(f"{path.as_posix()}:{line_number}: {label} is public")

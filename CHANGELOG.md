@@ -7,6 +7,25 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rigor plan-admission` signs the admission of a `plan_changeset.v1` document as
+  a DSSE envelope over an in-toto Statement v1 (`plan_admission_predicate.v1`).
+  The operator's Ed25519 and ML-DSA-65 gate keys both sign one domain-separated
+  90-byte message, and the key identifiers are the full stem of the pair's
+  `gotm-key-bundle.v1`. `rigor_foundry.plan_admission` holds the statement,
+  encoding and signing.
+  - The tests reproduce the agreed interoperability vector byte for byte, and
+    verify emitted envelopes from the specification rather than through the
+    emitter's helpers.
+- `rigor_foundry.jcs` serialises JSON as RFC 8785 bytes over the whole I-JSON value
+  domain, numbers included. It refuses what I-JSON excludes. Its loader refuses
+  repeated member names and non-JSON constants.
+- `rigor_foundry.operator_keys` loads operator-supplied Ed25519 and ML-DSA-65
+  private keys with the checks `cra-pack` already applied:
+  - a private, single-link, bounded file;
+  - the file must not change while it is read;
+  - an unencrypted PEM key of the expected kind.
+
+  `cra-pack` now uses this loader.
 - The foundation rows of the native Tier 0 v2 audit. `rigor_foundry.tier0_rules_f`
   evaluates the 37 F rows (F01-F38 without the retired F33) over a
   `rigor_foundry.tier0_view.Tier0View`, which `build_view` reads from a committed
@@ -134,6 +153,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The descriptive naming guard accepts the FIPS 204 ML-DSA class names
+  (`MLDSA44`, `MLDSA65` and `MLDSA87` followed by the key kind) as standard
+  identifiers. A planning code on the same line, or one that only resembles them,
+  is still refused.
 - The header guard refuses an AGPL-3.0-or-later path in `REUSE.toml` that names
   no repository file, so a renamed hybrid module cannot leave a stale
   declaration behind. The metadata guard refuses a `License ::` classifier

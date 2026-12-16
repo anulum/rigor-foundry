@@ -175,6 +175,7 @@ explicit policy/evidence paths and no remediation authority.
 | `rigor cra-status` | Replay all CRA records and return operational alert status. |
 | `rigor advisory-draft` / `advisory-publish` / `advisory-delay` | Bind prepare-only fixed-vulnerability advisory evidence; never publish. |
 | `rigor cra-pack` | Emit the CRA StandardPack signed by a caller-supplied Ed25519 key. |
+| `rigor plan-admission` | Sign a plan change set's admission with the operator's Ed25519 and ML-DSA-65 gate keys. |
 
 `rigor --version` reports the canonical installed package version. The exact
 stable/provisional top-level import inventory and deprecation policy are

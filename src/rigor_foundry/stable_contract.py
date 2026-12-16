@@ -70,6 +70,18 @@ PROVISIONAL_CLI_COMMANDS: Mapping[str, CliCommandContract] = MappingProxyType(
             "--json",
             "--root",
         ),
+        "plan-admission": _command(
+            "--changeset",
+            "--ed25519-key",
+            "--findings",
+            "--issued-at",
+            "--key-epoch",
+            "--ml-dsa-65-key",
+            "--out",
+            "--pack",
+            "--profile-lock-sha256",
+            "--valid-minutes",
+        ),
         "policy-check": _command("--policy", "--root"),
         "verify-import": _command("--binding", "--report"),
         "scan-provenance": _command(

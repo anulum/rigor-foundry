@@ -50,6 +50,7 @@ from .models import (
 )
 from .offline_verification_cli import add_offline_verify_command
 from .oscal_cli import add_oscal_commands
+from .plan_admission_cli import add_plan_admission_command
 from .policy_check_cli import add_policy_check_command
 from .provenance_scan_cli import add_provenance_scan_command
 from .render_output import display_text, json_document, markdown_code_span
@@ -688,6 +689,7 @@ def _parser() -> argparse.ArgumentParser:
     add_report_diff_command(subparsers)
     add_offline_verify_command(subparsers)
     add_cra_commands(subparsers)
+    add_plan_admission_command(subparsers)
     add_doctor_command(subparsers, _add_git_trust_arguments, _git_trust_policy)
     add_import_sarif_command(subparsers, _add_git_trust_arguments, _git_trust_policy)
     add_lockfile_integrity_command(subparsers, _add_git_trust_arguments, _git_trust_policy)

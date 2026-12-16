@@ -279,7 +279,17 @@ def test_cra_pack_cli_rejects_key_identity_change(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A pathname identity change around the stable key read aborts signing."""
+    """A pathname identity change around the stable key read aborts signing.
+
+    Substitute, justified under the real-tests rule: the refusal needs the key's
+    pathname to be bound to another file between the loader's permission check and
+    its stable read, inside one call. No real event can be ordered between those two
+    system calls without holding them, so a real test could only race. The patched
+    ``Path.stat`` returns a decoy's real status on the second observation; the key,
+    the decoy and the signing are real. Nearest real tests:
+    ``test_cra_pack_cli_rejects_exposed_private_key_permissions`` and
+    ``test_key_files_are_checked_before_signing`` (real files, real modes).
+    """
     key_path = tmp_path / "changing.pem"
     key_path.write_bytes(
         private_key("changing-cra-pack").private_bytes(

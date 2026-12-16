@@ -86,6 +86,31 @@ def test_real_guard_accepts_descriptive_names_standards_and_exact_severity_value
     assert completed.stderr == ""
 
 
+def test_real_guard_accepts_standard_ml_dsa_class_names_but_not_codes_beside_them(
+    tmp_path: Path,
+) -> None:
+    """FIPS 204 parameter-set class names pass; a planted code on the same line does not."""
+    root = _repository(tmp_path)
+    module = "cryptography.hazmat.primitives.asymmetric.mldsa"
+    _write(
+        root,
+        "src/hybrid_keys.py",
+        f"from {module} import MLDSA44PublicKey, MLDSA65PrivateKey, MLDSA87PrivateKey\n",
+    )
+    assert descriptive_naming_errors(root) == []
+
+    planted = "Release" + "D" + "12" + "Store"
+    _write(root, "src/hybrid_keys.py", f"from {module} import MLDSA65PrivateKey as {planted}\n")
+    assert descriptive_naming_errors(root) == [
+        "src/hybrid_keys.py:1: coded camel-case identifier is public"
+    ]
+    lookalike = "X" + "MLDSA" + "65" + "Store"
+    _write(root, "src/hybrid_keys.py", f"{lookalike} = None\n")
+    assert descriptive_naming_errors(root) == [
+        "src/hybrid_keys.py:1: coded camel-case identifier is public"
+    ]
+
+
 def test_real_guard_rejects_codes_in_paths_identifiers_runtime_text_and_docs(
     tmp_path: Path,
 ) -> None:
