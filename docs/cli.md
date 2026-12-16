@@ -186,6 +186,23 @@ profile row (all 133), the status counts, and the digests of the inputs it used.
 The result is printed, or written to a new file with `--out`. The command exits 0
 once the audit is complete, whatever the cells say.
 
+`--sarif-out` writes the result as SARIF 2.1.0 as well. A `gap` becomes an error,
+a `check` a warning and an `owner` row a note; other statuses are not findings.
+Each profile row is a rule `tier0/<row>`.
+
+- **Profile text.** The profile is licensed separately, so by default a rule
+  carries only the row id, a generic title and a link to this page.
+  `--sarif-profile-text` copies the row's practice and marker text into the rules
+  and names beside them the licence that the profile's REUSE `.license` file
+  declares. Without that file the option is refused.
+- **Anchors.** When the audited revision commits the exact profile given, each
+  finding points at its row's line in that file. Its
+  `primaryLocationLineHash` comes from the rule and the path only, so an alert
+  keeps its identity across commits.
+- **Code scanning.** `--code-scanning-sarif-out` writes only the anchored
+  findings, because code scanning needs a location. Findings without an anchor
+  stay in the `--sarif-out` artefact.
+
 ## Plan admission attestation (provisional)
 
 ```bash

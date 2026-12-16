@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -21,11 +22,39 @@ from .jcs import load_json_document
 from .safe_output import write_new_output
 from .tier0_audit import Tier0AuditError, audit_repository, decision_digests, parse_snapshot_facts
 from .tier0_profile import PINNED_PROFILE_SHA256, parse_tier0_profile
-from .tier0_repository import RemoteFacts, RepoKind, read_committed_tree
+from .tier0_repository import CommittedTree, RemoteFacts, RepoKind, read_committed_tree
+from .tier0_sarif import ProfileAnchor, profile_anchor, render_tier0_sarif, tier0_sarif
 
 MAX_PROFILE_BYTES: Final = 4 * 1024 * 1024
 MAX_SNAPSHOT_BYTES: Final = 1024 * 1024
 MAX_DECISION_BYTES: Final = 1024 * 1024
+
+
+_LICENCE_LINE: Final = re.compile(r"^#?\s*SPDX-License-Identifier:\s*(\S.*?)\s*$", re.MULTILINE)
+
+
+def _profile_licence(profile: Path) -> str:
+    """Return the licence the profile's REUSE ``.license`` file names, or refuse."""
+    sidecar = profile.with_name(profile.name + ".license")
+    if not sidecar.is_file():
+        raise Tier0AuditError(f"--sarif-profile-text needs the profile's licence file {sidecar}")
+    text = read_import_file(sidecar, maximum_bytes=MAX_DECISION_BYTES, label="profile licence")[0]
+    match = _LICENCE_LINE.search(text.decode("utf-8", errors="replace"))
+    if match is None:
+        raise Tier0AuditError(f"{sidecar} names no SPDX-License-Identifier")
+    return match.group(1)
+
+
+def _committed_profile(
+    committed: CommittedTree, repository: Path, profile: Path, profile_bytes: bytes
+) -> ProfileAnchor | None:
+    """Return the anchor of the profile when the audited revision commits these exact bytes."""
+    try:
+        relative = profile.resolve().relative_to(repository.resolve()).as_posix()
+    except ValueError:
+        return None
+    text = profile_bytes.decode("utf-8")
+    return profile_anchor(relative, text) if committed.show(relative) == text else None
 
 
 def _run(
@@ -71,10 +100,27 @@ def _run(
         evidence_root=args.evidence_root,
         input_digests=inputs,
     )
+    sarif_paths = ((args.sarif_out, False), (args.code_scanning_sarif_out, True))
+    wanted = [(path, anchored_only) for path, anchored_only in sarif_paths if path is not None]
+    licence = _profile_licence(args.profile) if wanted and args.sarif_profile_text else None
+    anchor = (
+        _committed_profile(committed, args.repository, args.profile, profile_bytes)
+        if wanted
+        else None
+    )
     if args.out is None:
         print(result.to_json(), end="")
     else:
         write_new_output(args.out, result.to_json())
+    for path, anchored_only in wanted:
+        document = tier0_sarif(
+            result,
+            profile,
+            anchor=anchor,
+            profile_text_licence=licence,
+            anchored_only=anchored_only,
+        )
+        write_new_output(path, render_tier0_sarif(document))
     return 0
 
 
@@ -101,5 +147,15 @@ def add_tier0_audit_command(
     parser.add_argument("--decision-record", type=Path, action="append", default=[])
     parser.add_argument("--evidence-root", type=Path)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--sarif-out", type=Path)
+    parser.add_argument("--code-scanning-sarif-out", type=Path)
+    parser.add_argument(
+        "--sarif-profile-text",
+        action="store_true",
+        help=(
+            "Copy the profile's practice and marker text into the SARIF rules, naming the "
+            "licence its REUSE .license file declares."
+        ),
+    )
     add_git_arguments(parser)
     parser.set_defaults(handler=partial(_run, git_policy=git_policy))

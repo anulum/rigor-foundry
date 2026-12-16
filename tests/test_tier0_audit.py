@@ -316,3 +316,111 @@ def test_the_command_refuses_a_profile_of_other_bytes_and_bad_inputs(
     assert "snapshot schema" in capsys.readouterr().err
     assert main([*pinned, "--evidence-root", str(tmp_path / "absent")]) == 2
     assert "is not a directory" in capsys.readouterr().err
+
+
+def _pretty_profile() -> bytes:
+    """Return the 133-row profile pretty-printed, so each row names its id on its own line."""
+    return json.dumps(json.loads(PROFILE), indent=2).encode("utf-8") + b"\n"
+
+
+def test_the_command_writes_sarif_anchored_on_a_committed_profile(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A profile the repository commits anchors findings; elsewhere they stay in the artefact only."""
+    pretty = _pretty_profile()
+    digest = hashlib.sha256(pretty).hexdigest()
+    root = tmp_path / "demo"
+    repository = _repository(root, {"README.md": "# x\n"})
+    repository.write_bytes("configs/tier0.json", pretty)
+    repository.commit("commit the profile")
+    base = ["tier0-audit", "--profile-sha256", digest, "--repository", str(root)]
+    full, scanning = tmp_path / "full.sarif", tmp_path / "scanning.sarif"
+    inside = [*base, "--profile", str(root / "configs" / "tier0.json")]
+    assert (
+        main([*inside, "--sarif-out", str(full), "--code-scanning-sarif-out", str(scanning)]) == 0
+    )
+    capsys.readouterr()
+    scanned = json.loads(scanning.read_text(encoding="utf-8"))["runs"][0]["results"]
+    assert scanned and all(
+        finding["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+        == "configs/tier0.json"
+        for finding in scanned
+    )
+    assert len(json.loads(full.read_text(encoding="utf-8"))["runs"][0]["results"]) == len(scanned)
+    outside_profile = _write(tmp_path / "profile.json", pretty)
+    _write(tmp_path / "profile.json.license", b"# SPDX-License-Identifier: LicenseRef-Profile\n")
+    full_out, scanning_out = tmp_path / "full-out.sarif", tmp_path / "scanning-out.sarif"
+    outside = [*base, "--profile", str(outside_profile), "--sarif-profile-text"]
+    assert (
+        main(
+            [
+                *outside,
+                "--sarif-out",
+                str(full_out),
+                "--code-scanning-sarif-out",
+                str(scanning_out),
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+    artefact = json.loads(full_out.read_text(encoding="utf-8"))["runs"][0]
+    assert artefact["results"] and all(
+        "locations" not in finding for finding in artefact["results"]
+    )
+    assert artefact["tool"]["driver"]["rules"][0]["fullDescription"] == {"text": "practice F01"}
+    assert (
+        artefact["tool"]["driver"]["rules"][0]["properties"]["profile_text_licence"]
+        == "LicenseRef-Profile"
+    )
+    assert json.loads(scanning_out.read_text(encoding="utf-8"))["runs"][0]["results"] == []
+
+
+def test_a_profile_in_the_tree_but_not_committed_as_is_is_no_anchor(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A profile file under the repository whose committed bytes differ gives no anchor."""
+    pretty = _pretty_profile()
+    root = tmp_path / "demo"
+    _repository(root, {"configs/tier0.json": "{}\n"})
+    (root / "configs" / "tier0.json").write_bytes(pretty)
+    scanning = tmp_path / "scanning.sarif"
+    arguments = [
+        "tier0-audit",
+        "--profile",
+        str(root / "configs" / "tier0.json"),
+        "--profile-sha256",
+        hashlib.sha256(pretty).hexdigest(),
+        "--repository",
+        str(root),
+        "--code-scanning-sarif-out",
+        str(scanning),
+    ]
+    assert main(arguments) == 0
+    capsys.readouterr()
+    assert json.loads(scanning.read_text(encoding="utf-8"))["runs"][0]["results"] == []
+
+
+def test_profile_text_needs_the_profiles_licence_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``--sarif-profile-text`` is refused without a licence file, or with one naming no licence."""
+    root = tmp_path / "demo"
+    _repository(root, {"README.md": "# x\n"})
+    profile = _write(tmp_path / "profile.json", PROFILE)
+    arguments = [
+        "tier0-audit",
+        "--profile",
+        str(profile),
+        "--profile-sha256",
+        PROFILE_SHA256,
+        "--repository",
+        str(root),
+        "--sarif-profile-text",
+    ]
+    assert main([*arguments, "--sarif-out", str(tmp_path / "a.sarif")]) == 2
+    refused = capsys.readouterr()
+    assert "needs the profile's licence file" in refused.err and refused.out == ""
+    _write(tmp_path / "profile.json.license", b"Copyright only\n")
+    assert main([*arguments, "--sarif-out", str(tmp_path / "b.sarif")]) == 2
+    assert "names no SPDX-License-Identifier" in capsys.readouterr().err

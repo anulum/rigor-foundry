@@ -7,6 +7,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rigor tier0-audit --sarif-out` writes the Tier 0 result as SARIF 2.1.0 (`gap` an
+  error, `check` a warning, `owner` a note, one rule `tier0/<row>` per profile row).
+  Rules carry no text of the separately licensed profile unless
+  `--sarif-profile-text` asks for it. Findings are anchored on their row's line when
+  the audited revision commits the profile, with a fingerprint from the rule and
+  path only; `--code-scanning-sarif-out` writes just those anchored findings.
 - `rigor tier0-audit` audits one repository against the pinned Tier 0 v2 profile and
   emits a `rigor.tier0.v1` result covering all 133 rows. The GitHub mirror's
   settings and the PyPI state come from a captured `rigor.tier0.snapshot.v1` file,

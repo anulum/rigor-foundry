@@ -84,6 +84,7 @@ PROVISIONAL_CLI_COMMANDS: Mapping[str, CliCommandContract] = MappingProxyType(
         ),
         "policy-check": _command("--policy", "--root"),
         "tier0-audit": _command(
+            "--code-scanning-sarif-out",
             "--decision-record",
             "--evidence-root",
             "--git-executable",
@@ -97,6 +98,8 @@ PROVISIONAL_CLI_COMMANDS: Mapping[str, CliCommandContract] = MappingProxyType(
             "--profile-sha256",
             "--repository",
             "--revision",
+            "--sarif-out",
+            "--sarif-profile-text",
             "--snapshot",
         ),
         "verify-import": _command("--binding", "--report"),
