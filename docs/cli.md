@@ -225,13 +225,16 @@ repository and full commit (`--tier0-result`). The result names every input by
 its digest.
 
 - **The registry** is read from `--registry` and refused unless its SHA-256 is the
-  pinned digest; `--registry-sha256` names another. RIGOR recomputes from it what
-  each pack must contain: the source digest and the exact controls.
+  pinned digest. `--registry-sha256` names another, which is admitted only in a dry
+  run, so a substituted registry cannot shrink a production audit. RIGOR
+  recomputes from the registry what each pack must contain: the source digest and
+  the exact controls.
 - **Each pack** (`--pack`, repeatable) is admitted only if it parses, matches the
   recomputed source digest and controls exactly, and carries the baseline licence
   or a licence that names an owner decision whose record is supplied
-  (`--owner-decision`, repeatable). With `--trust-store`, its signature must also
-  verify against those keys. A refused pack is listed with every reason.
+  (`--owner-decision`, repeatable). Its signature must verify against the keys of
+  `--trust-store`; without that file every pack is refused. A refused pack is
+  listed with every reason.
 - **Applicability** comes from the standard's class and scope domain in the
   registry, the control's condition, and the repository profile
   (`--repository-profile`, schema `rigor.standards.repository-profile.v1`: scope
@@ -247,9 +250,9 @@ signing StandardPacks needs an explicit pack-signing binding that the delegation
 authority has not issued. Every control is therefore `check`, with the reasons
 that apply to it, and the verdict is `check`.
 
-Packs marked as dry runs, by a prerelease version or a dry-run source URI, are
-refused unless `--dry-run` is given. A dry-run result is labelled as such on the
-result and on every control, and binds nothing.
+Packs marked as dry runs, by any SemVer prerelease version or a dry-run source
+URI, are refused unless `--dry-run` is given. A dry-run result carries
+`"dry_run": true`, its verdict stays `check`, and it binds nothing.
 
 The result is printed, or written to a new file with `--out`. The command exits 0
 once the audit is complete.

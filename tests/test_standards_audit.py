@@ -30,18 +30,15 @@ from standards_support import (
 from rigor_foundry.cli import main
 from rigor_foundry.standards_applicability import parse_repository_profile
 from rigor_foundry.standards_audit import (
-    DRY_RUN_REASON,
     NO_SIGNER_BINDING,
     STANDARDS_RESULT_SCHEMA,
     StandardsAuditError,
     StandardsInputs,
     audit_standards,
 )
-from rigor_foundry.standards_registry import parse_registry
 
 _DATA = registry_bytes()
 _DIGEST = hashlib.sha256(_DATA).hexdigest()
-_REGISTRY = parse_registry(_DATA, expected_sha256=_DIGEST)
 _STORE = trust_store("trusted-key")
 
 
@@ -51,13 +48,17 @@ def _inputs(
     packs: Sequence[object] | None = None,
     profile_document: dict[str, Any] | None = None,
     with_profile: bool = True,
-    dry_run: bool = False,
+    dry_run: bool = True,
 ) -> StandardsInputs:
-    """Return complete audit inputs for the demo repository."""
+    """Return complete audit inputs for the demo repository over the test registry.
+
+    The test registry is not the pinned one, so the audit is a dry run unless a test
+    asks for the refusal of a production audit over it.
+    """
     return StandardsInputs(
         tier0_result=tier0 or tier0_result(),
         tier0_result_sha256="1" * 64,
-        registry=_REGISTRY,
+        registry_data=_DATA,
         registry_sha256=_DIGEST,
         packs=packs if packs is not None else [compile_pack("core"), compile_pack("domain")],
         profile=parse_repository_profile(profile_document or profile()) if with_profile else None,
@@ -87,7 +88,7 @@ def test_every_registry_control_is_check_with_its_reasons() -> None:
     assert (result["verdict"], result["verdict_reason"], result["dry_run"]) == (
         "check",
         NO_SIGNER_BINDING,
-        False,
+        True,
     )
     controls = result["controls"]
     assert [item["control_id"] for item in controls] == [
@@ -103,6 +104,10 @@ def test_every_registry_control_is_check_with_its_reasons() -> None:
     assert all(item["reasons"][-1] == NO_SIGNER_BINDING for item in controls)
     assert result["applicability_counts"] == {"applicable": 4, "not-applicable": 2, "unknown": 0}
     assert [pack["admitted"] for pack in result["packs"]] == [True, True]
+    assert [pack["source_digest"] for pack in result["packs"]] == [
+        compile_pack("core")["source_digest"],
+        compile_pack("domain")["source_digest"],
+    ]
     assert result["inputs"]["trust_store_digest"] == _STORE.trust_store_digest
 
 
@@ -124,7 +129,7 @@ def test_without_a_profile_every_control_is_of_unknown_applicability() -> None:
     assert result["inputs"]["repository_profile_sha256"] is None
 
 
-def test_a_dry_run_is_labelled_on_the_result_and_every_control() -> None:
+def test_a_dry_run_is_labelled_on_the_result() -> None:
     """Label a dry run so that no consumer can read it as a production result."""
     dry = [
         compile_pack(
@@ -136,7 +141,7 @@ def test_a_dry_run_is_labelled_on_the_result_and_every_control() -> None:
     ]
     result = _audit(_inputs(packs=dry, dry_run=True))
     assert result["dry_run"] is True
-    assert all(item["reasons"][-1] == DRY_RUN_REASON for item in result["controls"])
+    assert result["verdict"] == "check"
     assert all(pack["dry_run_pack"] and pack["admitted"] for pack in result["packs"])
 
 
@@ -197,6 +202,7 @@ def _command(directory: Path, *extra: str) -> list[str]:
         str(_write(directory, "trust.json", _STORE.to_dict())),
         "--owner-decision",
         str(decision),
+        "--dry-run",
         *extra,
     ]
 
@@ -250,8 +256,10 @@ def test_the_command_refuses_a_tier0_result_that_is_not_an_object(
     assert "not a JSON object" in capsys.readouterr().err
 
 
-def test_the_command_without_profile_or_trust_store_leaves_both_open(tmp_path: Path) -> None:
-    """Leave applicability unknown and signatures unverified when neither input is given."""
+def test_the_command_without_profile_or_trust_store_refuses_and_leaves_unknown(
+    tmp_path: Path,
+) -> None:
+    """Refuse every pack without a trust store and leave applicability unknown without a profile."""
     command = _command(tmp_path)
     for option in ("--repository-profile", "--trust-store"):
         position = command.index(option)
@@ -261,4 +269,27 @@ def test_the_command_without_profile_or_trust_store_leaves_both_open(tmp_path: P
     result = json.loads(out.read_text(encoding="utf-8"))
     assert result["applicability_counts"]["unknown"] == 6
     assert result["inputs"]["trust_store_digest"] is None
-    assert [pack["signature_verified"] for pack in result["packs"]] == [False, False]
+    assert [(pack["signature_verified"], pack["admitted"]) for pack in result["packs"]] == [
+        (False, False),
+        (False, False),
+    ]
+    assert {item["reasons"][0] for item in result["controls"]} == {
+        "pack core was refused",
+        "pack domain was refused",
+    }
+
+
+def test_a_production_audit_over_a_registry_other_than_the_pinned_one_is_refused() -> None:
+    """Refuse a self-supplied registry pin outside a dry run, whatever the packs say."""
+    with pytest.raises(StandardsAuditError, match="admitted only in a dry run"):
+        audit_standards(_inputs(dry_run=False))
+
+
+def test_the_command_refuses_a_self_pinned_smaller_registry_outside_a_dry_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Refuse a smaller registry with its own correct pin and stable, signed packs without --dry-run."""
+    command = _command(tmp_path)
+    command.remove("--dry-run")
+    assert main(command) == 2
+    assert "admitted only in a dry run" in capsys.readouterr().err

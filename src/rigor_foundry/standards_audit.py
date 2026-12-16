@@ -28,7 +28,7 @@ from typing import Final
 from .standard_pack import ControlDefinition
 from .standards_admission import PackAdmission, admit_pack
 from .standards_applicability import Applicability, RepositoryProfile, control_applicability
-from .standards_registry import RegistryPack
+from .standards_registry import PINNED_REGISTRY_SHA256, RegistryPack, parse_registry
 from .tier0_result import TIER0_RESULT_SCHEMA
 from .trust import VerificationTrustStore
 
@@ -37,7 +37,6 @@ NO_SIGNER_BINDING: Final = (
     "no explicit pack-signing binding exists: the delegation authority has issued none, "
     "so no StandardPack signature carries authority"
 )
-DRY_RUN_REASON: Final = "dry run: the packs and their trust are fixtures and bind nothing"
 _FULL_COMMIT: Final = re.compile(r"[0-9a-f]{40}")
 
 
@@ -51,7 +50,7 @@ class StandardsInputs:
 
     tier0_result: Mapping[str, object]
     tier0_result_sha256: str
-    registry: Mapping[str, RegistryPack]
+    registry_data: bytes
     registry_sha256: str
     packs: Sequence[object]
     profile: RepositoryProfile | None
@@ -77,13 +76,15 @@ def _subject(tier0: Mapping[str, object]) -> tuple[str, str, str]:
     return repository, commit, kind
 
 
-def _admissions(inputs: StandardsInputs) -> dict[str, PackAdmission]:
+def _admissions(
+    inputs: StandardsInputs, registry: Mapping[str, RegistryPack]
+) -> dict[str, PackAdmission]:
     """Admit every supplied pack, refusing two packs with one identifier."""
     admissions: dict[str, PackAdmission] = {}
     for document in inputs.packs:
         admission = admit_pack(
             document,
-            registry=inputs.registry,
+            registry=registry,
             trust_store=inputs.trust_store,
             decision_digests=inputs.decision_digests,
             dry_run=inputs.dry_run,
@@ -115,8 +116,6 @@ def _control_entry(
         expected.scope(control.control_id), control, inputs.profile, kind
     )
     reasons = [_pack_reason(expected.pack_id, admission), why, NO_SIGNER_BINDING]
-    if inputs.dry_run:
-        reasons.append(DRY_RUN_REASON)
     return {
         "control_id": control.control_id,
         "pack_id": expected.pack_id,
@@ -134,8 +133,9 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
     Parameters
     ----------
     inputs : StandardsInputs
-        The joined Tier 0 result, the recomputed registry, the supplied packs, the
-        repository profile, the trust store and owner decisions, and their digests.
+        The joined Tier 0 result, the registry bytes and the pin they must have, the
+        supplied packs, the repository profile, the trust store and owner decisions,
+        and their digests.
 
     Returns
     -------
@@ -145,34 +145,43 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
     Raises
     ------
     StandardsAuditError
-        When the Tier 0 result names no full commit, the profile is for another
+        When a registry pin other than the pinned registry is used outside a dry run,
+        the Tier 0 result names no full commit, the profile is for another
         repository, or one pack identifier was supplied twice.
+    StandardsRegistryError
+        When the registry bytes do not have the pin or are not well formed.
     """
+    if not inputs.dry_run and inputs.registry_sha256 != PINNED_REGISTRY_SHA256:
+        raise StandardsAuditError(
+            "a registry other than the pinned one is admitted only in a dry run"
+        )
+    registry = parse_registry(inputs.registry_data, expected_sha256=inputs.registry_sha256)
     repository, commit, kind = _subject(inputs.tier0_result)
     if inputs.profile is not None and inputs.profile.repository != repository:
         raise StandardsAuditError(
             f"the repository profile is for {inputs.profile.repository}, not {repository}"
         )
-    admissions = _admissions(inputs)
+    admissions = _admissions(inputs, registry)
     packs = [admissions[pack_id].to_dict() for pack_id in sorted(admissions)]
     packs += [
         {
             "pack_id": pack_id,
             "supplied": False,
             "version": None,
+            "source_digest": None,
             "pack_digest": None,
             "dry_run_pack": False,
             "signature_verified": False,
             "admitted": False,
             "refusals": ["not supplied"],
         }
-        for pack_id in sorted(set(inputs.registry) - set(admissions))
+        for pack_id in sorted(set(registry) - set(admissions))
     ]
     controls = [
         _control_entry(
             ControlDefinition.from_dict(raw), expected, admissions.get(pack_id), inputs, kind
         )
-        for pack_id, expected in sorted(inputs.registry.items())
+        for pack_id, expected in sorted(registry.items())
         for raw in expected.controls
     ]
     counts = {state.value: 0 for state in Applicability}

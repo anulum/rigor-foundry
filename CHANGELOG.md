@@ -11,13 +11,15 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   of the pinned standards registry and emits a `rigor.standards.v1` result joined
   to the commit's `rigor.tier0.v1` result. RIGOR recomputes each pack's source
   digest and exact controls from the registry, admits a pack only when it matches
-  them, carries an admitted licence and, with a trust store, verifies; it decides
-  each control's applicability from the registry, the control's condition and a
-  repository profile, reading a missing fact as `unknown`. Every registry control
-  is listed, and every one is `check` until an explicit pack-signing binding
-  exists. Dry-run packs are admitted only by `--dry-run`, whose result is labelled.
-  The repository audit admits the admission module naming the packs' baseline
-  licence.
+  them, carries an admitted licence and verifies against the supplied trust store;
+  without a trust store every pack is refused. It decides each control's
+  applicability from the registry, the control's condition and a repository
+  profile, reading a missing fact as `unknown`. Every registry control is listed,
+  and every one is `check` until an explicit pack-signing binding exists. Packs
+  with any SemVer prerelease version or a dry-run source are admitted only by
+  `--dry-run`, whose result is labelled, and so is a registry other than the
+  pinned one. Each supplied pack is listed with its source digest. The repository
+  audit admits the admission module naming the packs' baseline licence.
 - `rigor tier0-audit --allowed-signers` pins the SSH allowed-signers file that the
   signed-head row reads the audited commit's signature against, so the row no
   longer depends on the auditing host's Git configuration; the file's digest is

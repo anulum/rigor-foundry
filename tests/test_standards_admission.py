@@ -64,11 +64,15 @@ def test_a_pack_matching_the_registry_with_a_trusted_signature_is_admitted() -> 
     assert document["pack_digest"] == compile_pack("core")["pack_digest"]
 
 
-def test_without_a_trust_store_the_signature_is_left_unverified() -> None:
-    """Admit on content alone and say the signature was not verified."""
-    admission = _admit(compile_pack("core"), store=None)
-    assert admission.admitted
-    assert not admission.signature_verified
+def test_without_a_trust_store_every_pack_is_refused() -> None:
+    """Refuse a pack whose signature nothing was supplied to verify, even in a dry run."""
+    for dry_run in (False, True):
+        admission = _admit(compile_pack("core"), store=None, dry_run=dry_run)
+        assert not admission.admitted
+        assert not admission.signature_verified
+        assert admission.refusals == (
+            "no trust store was supplied, so the signature is unverified",
+        )
 
 
 @pytest.mark.parametrize(("document", "pack_id"), [([], "?"), ({"pack_id": "core"}, "core")])
@@ -146,14 +150,22 @@ def test_a_decision_backed_licence_needs_its_sealed_decision() -> None:
 
 @pytest.mark.parametrize(
     ("version", "source_uri"),
-    [(DRY_RUN_VERSION, _DRY_URI), ("1.0.0", _DRY_URI), (DRY_RUN_VERSION, None)],
+    [
+        (DRY_RUN_VERSION, _DRY_URI),
+        ("1.0.0", _DRY_URI),
+        (DRY_RUN_VERSION, None),
+        ("1.1.0-rc1", None),
+        ("1.1.0-rc1+build.5", None),
+    ],
 )
 def test_a_dry_run_pack_is_admitted_only_in_a_dry_run(
     version: str, source_uri: str | None
 ) -> None:
-    """Refuse a pack marked dry run by its version or source outside a dry run."""
+    """Refuse a pack marked dry run by any prerelease version or its source outside a dry run."""
     document = compile_pack("core", version=version, source_uri=source_uri)
-    assert _refusals(document) == ("a dry-run pack is refused outside a dry-run audit",)
+    assert _refusals(document) == (
+        "a prerelease or dry-run pack is refused outside a dry-run audit",
+    )
     admission = _admit(document, dry_run=True)
     assert admission.admitted
     assert admission.dry_run_pack
@@ -164,3 +176,10 @@ def test_a_signature_by_an_untrusted_key_is_refused() -> None:
     assert _refusals(compile_pack("core", key_id="other-key")) == (
         "the signature does not verify against the supplied trust store",
     )
+
+
+def test_build_metadata_alone_does_not_mark_a_prerelease() -> None:
+    """Admit a release version that carries only build metadata."""
+    admission = _admit(compile_pack("core", version="1.0.0+build.5"))
+    assert admission.admitted
+    assert not admission.dry_run_pack

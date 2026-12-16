@@ -15,8 +15,9 @@ A pack is admitted only when every one of these holds:
   pinned registry;
 - its licence is the baseline licence, or names an owner decision whose sealed
   record was supplied;
-- it is not a dry-run pack, unless the audit itself is a dry run;
-- when a trust store is given, its signature verifies against it.
+- it is not a dry-run pack, unless the audit itself is a dry run: a SemVer
+  prerelease version or a dry-run source URI marks one;
+- its signature verifies against the supplied trust store.
 
 A verified signature shows integrity only. Authority to sign packs needs an
 explicit binding that the delegation authority has not issued, so admission
@@ -60,6 +61,7 @@ class PackAdmission:
             "pack_id": self.pack_id,
             "supplied": True,
             "version": None if self.pack is None else self.pack.version,
+            "source_digest": None if self.pack is None else self.pack.source_digest,
             "pack_digest": None if self.pack is None else self.pack.pack_digest,
             "dry_run_pack": self.dry_run_pack,
             "signature_verified": self.signature_verified,
@@ -111,7 +113,7 @@ def admit_pack(
     registry : Mapping[str, RegistryPack]
         What each pack must contain, recomputed from the pinned registry.
     trust_store : VerificationTrustStore | None
-        The keys the signature is checked against, or ``None`` to leave it unchecked.
+        The keys the signature must verify against; ``None`` refuses the pack.
     decision_digests : frozenset[str]
         SHA-256 digests of the supplied sealed owner decision records.
     dry_run : bool
@@ -144,9 +146,10 @@ def admit_pack(
     licence_refusal = _licence_refusal(pack.licence, decision_digests)
     if licence_refusal is not None:
         refusals.append(licence_refusal)
-    dry_run_pack = "-dry-run" in pack.version or pack.source_uri.startswith(DRY_RUN_SOURCE_PREFIX)
+    prerelease = "-" in pack.version.split("+", 1)[0]
+    dry_run_pack = prerelease or pack.source_uri.startswith(DRY_RUN_SOURCE_PREFIX)
     if dry_run_pack and not dry_run:
-        refusals.append("a dry-run pack is refused outside a dry-run audit")
+        refusals.append("a prerelease or dry-run pack is refused outside a dry-run audit")
     verified = trust_store is not None and trust_store.verify(
         key_id=pack.signature.key_id,
         algorithm=pack.signature.algorithm,
@@ -154,7 +157,9 @@ def admit_pack(
         payload_digest=pack.signature.payload_digest,
         signature_hex=pack.signature.signature_hex,
     )
-    if trust_store is not None and not verified:
+    if trust_store is None:
+        refusals.append("no trust store was supplied, so the signature is unverified")
+    elif not verified:
         refusals.append("the signature does not verify against the supplied trust store")
     return PackAdmission(
         pack_id=pack.pack_id,

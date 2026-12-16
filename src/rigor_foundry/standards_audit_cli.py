@@ -19,7 +19,7 @@ from .jcs import load_json_document
 from .safe_output import write_new_output
 from .standards_applicability import parse_repository_profile
 from .standards_audit import StandardsInputs, audit_standards
-from .standards_registry import PINNED_REGISTRY_SHA256, parse_registry
+from .standards_registry import PINNED_REGISTRY_SHA256
 from .trust import VerificationTrustStore
 
 MAX_DOCUMENT_BYTES: Final = 4 * 1024 * 1024
@@ -34,10 +34,9 @@ def _read(path: Path, label: str) -> tuple[object, str]:
 def _run(args: argparse.Namespace) -> int:
     """Audit the commit and print or write its ``rigor.standards.v1`` result."""
     tier0, tier0_digest = _read(args.tier0_result, "Tier 0 result")
-    registry_bytes, registry_digest = read_import_file(
+    registry_data = read_import_file(
         args.registry, maximum_bytes=MAX_DOCUMENT_BYTES, label="standards registry"
-    )
-    registry = parse_registry(registry_bytes, expected_sha256=args.registry_sha256)
+    )[0]
     profile, profile_digest = None, None
     if args.repository_profile is not None:
         document, profile_digest = _read(args.repository_profile, "repository profile")
@@ -55,8 +54,8 @@ def _run(args: argparse.Namespace) -> int:
         StandardsInputs(
             tier0_result=tier0,
             tier0_result_sha256=tier0_digest,
-            registry=registry,
-            registry_sha256=registry_digest,
+            registry_data=registry_data,
+            registry_sha256=args.registry_sha256,
             packs=[_read(path, "StandardPack")[0] for path in args.pack],
             profile=profile,
             profile_sha256=profile_digest,
