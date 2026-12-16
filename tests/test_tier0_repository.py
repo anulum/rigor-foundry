@@ -230,3 +230,19 @@ def test_the_view_records_the_canonical_root(tmp_path: Path, runner: GitRunner) 
     link.symlink_to(repository.root, target_is_directory=True)
     tree = read_committed_tree(runner, "ALPHA", link, RepoKind.MEMBER)
     assert tree.path == repository.root.resolve()
+
+
+def test_another_commit_is_read_only_when_the_repository_holds_it(
+    tmp_path: Path, runner: GitRunner
+) -> None:
+    """``show_at`` reads a file at another held commit; a malformed, absent or empty answer reads as ``""``."""
+    repository, first = _committed(tmp_path)
+    repository.write_text("later.txt", "later\n")
+    repository.commit("add a later file")
+    tree = read_committed_tree(runner, "repo", repository.root, RepoKind.FLAGSHIP)
+    assert tree.contains_commit(first)
+    assert not tree.contains_commit("0" * 40)
+    assert not tree.contains_commit("not-a-commit")
+    assert tree.show_at(tree.revision, "later.txt") == "later\n"
+    assert tree.show_at(first, "later.txt") == ""
+    assert tree.show_at("0" * 40, "later.txt") == ""

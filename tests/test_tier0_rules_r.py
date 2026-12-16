@@ -1,0 +1,239 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — Tier 0 v2 release rows over real committed repositories
+"""Evaluate the 25 release rows over real committed repositories.
+
+The cases for R02, R20, R23 and R25 are ported from the test suite of the
+ecosystem's reviewed Tier 0 v2 checker; there they were written over hand-built
+repository records, here every repository is committed with Git, and R02's
+packets are sealed on disk and found by
+:func:`rigor_foundry.tier0_slsa_packets.find_slsa_verification_packets`. The
+mirror's settings and the PyPI state are the audit's captured input and are given
+as data. The file stays AGPL-3.0-or-later with the rows it holds.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from tier0_release_support import (
+    SAMPLE_GH_BUNDLE,
+    SAMPLE_SLSA_PROVENANCE,
+    VALID_CALLER_WF,
+    VALID_GENERATOR_WF,
+    VALID_REUSABLE_WF,
+    git_runner,
+    release_view,
+    seal_packet,
+    valid_gh_transcript,
+    valid_slsa_transcript,
+)
+
+from rigor_foundry.tier0_repository import (
+    RemoteFacts,
+    RepoKind,
+    Tier0Snapshot,
+    read_committed_tree,
+)
+from rigor_foundry.tier0_rules_r import R_ROWS, evaluate_release_rows
+from rigor_foundry.tier0_view import build_view
+
+RELEASE = ".github/workflows/release.yml"
+REUSABLE = ".github/workflows/reusable-build.yml"
+WORKFLOW = (
+    "on: push\njobs:\n  release:\n    steps:\n"
+    "      - run: pypa/gh-action-pypi-publish attest-build-provenance\n"
+    "      - run: cibuildwheel; cosign sign-blob dist; diffoscope a b\n"
+    "      - run: refs/heads/metrics pypistats\n"
+    "      - run: trivy image; cosign sign x; docker/build-push-action push: true\n"
+    "      - run: oras push; predicate-type: https://x/conformance/v1\n"
+    "      - run: attestations: true\n"
+    "      - run: cyclonedx sbom; csaf advisory; cle.json upload\n"
+)
+COMPLETE = {
+    RELEASE: WORKFLOW,
+    "Cargo.toml": '[package]\nname = "x"\n',
+    "Dockerfile": "FROM scratch\n",
+    "Makefile": "check:\n\ttwine check dist/*; mike deploy; openvex; auditwheel show\n",
+    "README.md": "pypi.org/project/x pepy zenodo.org/badge conda-forge\n",
+    "paper.md": "CRediT roles: Conceptualization, Methodology.\nAI tools were disclosed.\n",
+    "ro-crate-metadata.json": "{}\n",
+}
+MIRROR = RemoteFacts(
+    present=True,
+    visibility="public",
+    tag_verified="true",
+    branches=frozenset({"main", "metrics"}),
+    pypi_reviewer=True,
+)
+
+
+def test_a_complete_released_repository_reaches_every_release_row(tmp_path: Path) -> None:
+    """Every marker present: plain rows are ``y``, R20 is ``check``, R02 is ``gap`` without a signer."""
+    statuses = evaluate_release_rows(release_view(tmp_path / "complete", COMPLETE, remote=MIRROR))
+    assert list(statuses) == [row_id for row_id, _rule in R_ROWS]
+    assert list(statuses) == [f"R{index:02d}" for index in range(1, 26)]
+    assert statuses["R02"] == "gap"
+    assert statuses["R20"] == "check"
+    assert {row for row, status in statuses.items() if status != "y"} == {"R02", "R20"}
+
+
+def test_release_rows_wait_for_a_release(tmp_path: Path) -> None:
+    """Unpublished and untagged, every release row is ``pending``."""
+    statuses = evaluate_release_rows(release_view(tmp_path / "unreleased", COMPLETE, pypi=False))
+    assert set(statuses.values()) == {"pending"}
+
+
+def test_a_release_tag_releases_a_repository(tmp_path: Path) -> None:
+    """A ``v*`` tag without PyPI reaches the rows; PyPI-only rows stay ``n/a`` or ``gap``."""
+    statuses = evaluate_release_rows(
+        release_view(tmp_path / "tagged", COMPLETE, pypi=False, remote=MIRROR, tags=("v1.0.0",))
+    )
+    assert statuses["R21"] == "n/a"
+    assert statuses["R05"] == "gap"
+    assert statuses["R24"] == "y"
+
+
+def test_an_empty_released_repository_shows_gaps_owners_checks_and_inapplicable_rows(
+    tmp_path: Path,
+) -> None:
+    """A bare released repository: gaps, owner rows, a check row and the rows that do not apply."""
+    statuses = evaluate_release_rows(release_view(tmp_path / "bare", {"README.md": "# x\n"}))
+    assert {row for row, status in statuses.items() if status == "owner"} == {"R08", "R09"}
+    assert {row for row, status in statuses.items() if status == "check"} == {"R19"}
+    assert {row for row, status in statuses.items() if status == "n/a"} == {
+        "R03",
+        "R15",
+        "R17",
+        "R18",
+        "R22",
+        "R25",
+    }
+    assert {row for row, status in statuses.items() if status == "gap"} == set(statuses) - {
+        "R08",
+        "R09",
+        "R19",
+        "R03",
+        "R15",
+        "R17",
+        "R18",
+        "R22",
+        "R25",
+    }
+
+
+def test_slsa_provenance_is_pending_before_a_release(tmp_path: Path) -> None:
+    """Ported: an unreleased repository with a signer workflow is ``pending``."""
+    files = {RELEASE: VALID_CALLER_WF, REUSABLE: VALID_REUSABLE_WF}
+    assert (
+        evaluate_release_rows(release_view(tmp_path / "demo", files, pypi=False))["R02"]
+        == "pending"
+    )
+
+
+def test_slsa_provenance_needs_a_sealed_packet_for_the_signer(tmp_path: Path) -> None:
+    """Ported: the reusable pattern is ``check`` alone and ``y`` with a sealed packet that verifies it."""
+    files = {RELEASE: VALID_CALLER_WF, REUSABLE: VALID_REUSABLE_WF}
+    empty = tmp_path / "empty"
+    (empty / "GROUP-A").mkdir(parents=True)
+    assert (
+        evaluate_release_rows(release_view(tmp_path / "a" / "demo", files, evidence=empty))["R02"]
+        == "check"
+    )
+    evidence = tmp_path / "evidence"
+    seal_packet(
+        evidence / "GROUP-A" / "DEMO" / "slsa_attest_20261207T100000Z",
+        {"attestation-bundle.jsonl": SAMPLE_GH_BUNDLE, "verify.txt": valid_gh_transcript()},
+    )
+    assert (
+        evaluate_release_rows(release_view(tmp_path / "b" / "demo", files, evidence=evidence))[
+            "R02"
+        ]
+        == "y"
+    )
+
+
+def test_slsa_provenance_generator_path_and_unnamed_trees(tmp_path: Path) -> None:
+    """Ported: the generator is ``y`` with its packet; a tree read without a name is never verified."""
+    evidence = tmp_path / "evidence"
+    seal_packet(
+        evidence / "GROUP-A" / "slsa_verify_demo",
+        {"multiple.intoto.jsonl": SAMPLE_SLSA_PROVENANCE, "verify.txt": valid_slsa_transcript()},
+    )
+    files = {RELEASE: VALID_GENERATOR_WF}
+    view = release_view(tmp_path / "demo", files, evidence=evidence)
+    assert evaluate_release_rows(view)["R02"] == "y"
+    unnamed = release_view(tmp_path / "demo", evidence=evidence, name="")
+    assert evaluate_release_rows(unnamed)["R02"] == "check"
+
+
+def test_slsa_provenance_reads_only_verified_packets_from_the_snapshot(tmp_path: Path) -> None:
+    """A snapshot value that is not a verified packet is ignored."""
+    root = tmp_path / "demo"
+    release_view(root, {RELEASE: VALID_GENERATOR_WF})
+    committed = read_committed_tree(git_runner(), "demo", root, RepoKind.FLAGSHIP)
+    snapshot = Tier0Snapshot(pypi_published=True, slsa_verification_packets=("not a packet",))
+    assert evaluate_release_rows(build_view(committed, snapshot))["R02"] == "check"
+
+
+def test_conformance_predicate_waits_for_its_signature(tmp_path: Path) -> None:
+    """Ported: a conformance predicate is ``check`` until signed; without one it is a ``gap``."""
+    wf = {RELEASE: "run: predicate-type: https://anulum.li/attestations/conformance/v1\n"}
+    assert evaluate_release_rows(release_view(tmp_path / "with", wf))["R20"] == "check"
+    assert (
+        evaluate_release_rows(release_view(tmp_path / "without", {"README.md": "# x\n"}))["R20"]
+        == "gap"
+    )
+
+
+@pytest.mark.parametrize(
+    ("paper", "status"),
+    [
+        (
+            "# Study\n\n## Author contributions (CRediT)\n\nConceptualization, Methodology, Investigation.\n\n"
+            "## AI disclosure\n\nAI tools were used for editing and are disclosed under COPE guidance.\n",
+            "y",
+        ),
+        (
+            "# Study\n\nMethodology and Investigation.\nWe declare that agentic tools assisted.\n",
+            "y",
+        ),
+        ("# Software Paper\n\nThis Software models a main domain.\n", "gap"),
+        ("# Study\n\nCRediT: Conceptualization, Methodology.\nMain domain analysis.\n", "gap"),
+        (
+            "# Software Paper\n\n## AI disclosure\n\nAI tools were disclosed under COPE policy.\n",
+            "gap",
+        ),
+        ("", "gap"),
+    ],
+)
+def test_paper_needs_credit_roles_and_an_ai_disclosure(
+    tmp_path: Path, paper: str, status: str
+) -> None:
+    """Ported: CRediT or two of its roles, and AI named in a disclosure context."""
+    assert (
+        evaluate_release_rows(release_view(tmp_path / "paper", {"paper.md": paper}))["R25"]
+        == status
+    )
+
+
+def test_lifecycle_document_accepts_ecma_428_and_refuses_generic_lifecycle_files(
+    tmp_path: Path,
+) -> None:
+    """Ported: generic lifecycle files are no CLE document; a committed ``cle.json`` with CLE content is."""
+    generic = {
+        "docs/manual/api/claim-lifecycle.md": "# Claim lifecycle\n",
+        "schemas/demo.claim-lifecycle.v1.schema.json": '{"type": "object"}\n',
+    }
+    assert evaluate_release_rows(release_view(tmp_path / "generic", generic))["R23"] == "gap"
+    cle = {"cle.json": '{"definitions": {"support": []}, "events": [{"type": "eos"}]}\n'}
+    assert evaluate_release_rows(release_view(tmp_path / "cle", cle))["R23"] == "y"
+    empty_cle = {"cle.json": "{}\n"}
+    assert evaluate_release_rows(release_view(tmp_path / "empty-cle", empty_cle))["R23"] == "gap"
+    published = {RELEASE: "run: gh release upload v1 ecma-428.json\n"}
+    assert evaluate_release_rows(release_view(tmp_path / "published", published))["R23"] == "y"

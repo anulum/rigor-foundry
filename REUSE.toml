@@ -63,11 +63,18 @@ path = [
     "src/rigor_foundry/tier0_rules_c.py",
     "src/rigor_foundry/tier0_rules_f.py",
     "src/rigor_foundry/tier0_rules_p.py",
+    "src/rigor_foundry/tier0_rules_r.py",
+    "src/rigor_foundry/tier0_slsa_packets.py",
+    "src/rigor_foundry/tier0_slsa_workflows.py",
     "src/rigor_foundry/tier0_view.py",
     "src/rigor_foundry/tier0_workflow_yaml.py",
     "tests/test_tier0_commit_hooks.py",
     "tests/test_tier0_rules_c.py",
     "tests/test_tier0_rules_p.py",
+    "tests/test_tier0_rules_r.py",
+    "tests/test_tier0_slsa_packets.py",
+    "tests/test_tier0_slsa_workflows.py",
+    "tests/tier0_release_support.py",
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "1996-2026 Miroslav Šotek"

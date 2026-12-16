@@ -134,6 +134,46 @@ class CommittedTree:
         _code, data = _run(self.runner, self.path, "show", f"{self.revision}:{relative}")
         return data.decode("utf-8", errors="replace")
 
+    def contains_commit(self, commit: str) -> bool:
+        """Return whether the repository holds ``commit`` as a commit object.
+
+        Parameters
+        ----------
+        commit : str
+            A full commit id.
+
+        Returns
+        -------
+        bool
+            ``True`` when Git finds the commit; a malformed id is never found.
+        """
+        if not _is_commit_id(commit):
+            return False
+        code, _data = _run(
+            self.runner, self.path, "cat-file", "-e", f"{commit}^{{commit}}", check=False
+        )
+        return code == 0
+
+    def show_at(self, commit: str, relative: str) -> str:
+        """Return the text of a file at another commit of the same repository.
+
+        Parameters
+        ----------
+        commit : str
+            A full commit id the repository holds.
+        relative : str
+            The file's path in that commit.
+
+        Returns
+        -------
+        str
+            The file's text, or ``""`` when the commit is not held or has no such file.
+        """
+        if not self.contains_commit(commit):
+            return ""
+        code, data = _run(self.runner, self.path, "show", f"{commit}:{relative}", check=False)
+        return data.decode("utf-8", errors="replace") if code == 0 else ""
+
     def signature_status(self) -> str:
         """Return Git's ``%G?`` signature status of the revision.
 
