@@ -62,10 +62,12 @@ path = [
     "src/rigor_foundry/tier0_commit_hooks.py",
     "src/rigor_foundry/tier0_rules_c.py",
     "src/rigor_foundry/tier0_rules_f.py",
+    "src/rigor_foundry/tier0_rules_p.py",
     "src/rigor_foundry/tier0_view.py",
     "src/rigor_foundry/tier0_workflow_yaml.py",
     "tests/test_tier0_commit_hooks.py",
     "tests/test_tier0_rules_c.py",
+    "tests/test_tier0_rules_p.py",
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "1996-2026 Miroslav Šotek"

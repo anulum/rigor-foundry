@@ -7,6 +7,16 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The publication and target rows of the native Tier 0 v2 audit.
+  `rigor_foundry.tier0_rules_p` evaluates the 14 P rows, P01–P14, which wait for a
+  public mirror and then read its captured settings, the committed README and
+  `pyproject.toml`. It also evaluates the 7 T rows, T01–T07, which name what later
+  stages hold. The README rules check the closing order of the README, the CI and
+  documentation badges, and badges that claim conformance without a verifier.
+  Ported from the ecosystem's reviewed Tier 0 v2 checker and kept
+  AGPL-3.0-or-later, the rows reproduce its offline table for 169 repositories
+  (3,549 cells) and its 12 deterministic mirror vectors (252 cells) without a
+  difference.
 - The core rows of the native Tier 0 v2 audit. `rigor_foundry.tier0_rules_c`
   evaluates the 50 C rows (C01–C50) over a `Tier0View`. C08's API-break gate reads
   the workflows through `rigor_foundry.tier0_workflow_yaml`, a standard-library
