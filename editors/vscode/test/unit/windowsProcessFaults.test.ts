@@ -11,7 +11,10 @@
  * produces on request. The koffi ABI, the resource wrappers, `stat`, the timer and the clock are
  * replaced by authored fakes (owner decision 2026-12-15: ABI fault injection is admitted so the
  * supervisor reaches 100 % coverage without exemptions). Every other line of the supervisor is
- * the shipped code.
+ * the shipped code. A real test is impossible because a live Windows host does not fail
+ * CreateProcess, job accounting or handle release on request; the nearest real behaviour runs
+ * on a Windows host in `windowsProcess.test.ts` (real pipes, early closure, process reaping and
+ * recovery) and `windowsResources.test.ts` (real NTFS handles and native API results).
  * @module
  */
 

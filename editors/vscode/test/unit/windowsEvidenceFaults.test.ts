@@ -11,7 +11,10 @@
  * correct native worker never returns. The worker process runner and the native resource guards
  * are replaced by authored fakes (owner decision 2026-12-15: ABI fault injection is admitted so
  * the controller reaches 100 % coverage without exemptions); the frame protocol, the CLI failure
- * types and every controller line are the shipped code.
+ * types and every controller line are the shipped code. A real test is impossible because a
+ * correct native worker never returns these receipts; the nearest real behaviour runs on a
+ * Windows host in `windowsWorkerRefusals.test.ts` (real malformed requests to the real worker)
+ * and `windowsValidationBarrier.test.ts` (a genuine unseeded validation launch).
  * @module
  */
 

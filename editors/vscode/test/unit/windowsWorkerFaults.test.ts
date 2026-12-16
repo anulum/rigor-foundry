@@ -10,7 +10,11 @@
  * Run the real worker entry point in process against authored native guards, an authored CLI
  * runner and an authored standard input, so guard release and runner failures that a correct
  * Windows host does not produce on request reach their refusals (owner decision 2026-12-15: ABI
- * fault injection is admitted so the worker reaches 100 % coverage without exemptions).
+ * fault injection is admitted so the worker reaches 100 % coverage without exemptions). A real
+ * test is impossible because a correct Windows host does not fail guard release or the CLI runner
+ * on request; the nearest real behaviour runs on a Windows host in `windowsWorker.test.ts` (real
+ * stdout closure and native read recovery) and `windowsWorkerRefusals.test.ts` (real refusals of
+ * the real worker process).
  * @module
  */
 
