@@ -22,7 +22,7 @@ from .jcs import load_json_document
 from .safe_output import write_new_output
 from .standards_applicability import parse_repository_profile
 from .standards_audit import StandardsClaims, StandardsInputs, audit_standards
-from .standards_claims import parse_practice_mapping
+from .standards_claims import PINNED_EVIDENCE_MAP_SHA256, parse_practice_mapping
 from .standards_registry import PINNED_REGISTRY_SHA256
 from .tier0_audit_cli import Tier0Run, add_tier0_input_arguments, tier0_run
 from .trust import VerificationTrustStore
@@ -47,19 +47,32 @@ def _claims(args: argparse.Namespace, run: Tier0Run) -> StandardsClaims | None:
             for path in args.practice_mapping
         )
     }
+    evidence_map = (
+        None
+        if args.evidence_map is None
+        else read_import_file(args.evidence_map, maximum_bytes=MAX_DOCUMENT_BYTES, label="map")[0]
+    )
     if args.standards_profile_path is not None:
         data = run.committed.blob(args.standards_profile_path)
         if data is None:
             raise ValueError(f"{args.standards_profile_path} is not in the audited commit")
-        return StandardsClaims(profile_data=data, bound=True, mappings=mappings)
-    if args.standards_profile is not None:
+        bound = True
+    elif args.standards_profile is not None:
         data = read_import_file(
             args.standards_profile, maximum_bytes=MAX_DOCUMENT_BYTES, label="standards profile"
         )[0]
-        return StandardsClaims(profile_data=data, bound=False, mappings=mappings)
-    if mappings:
-        raise ValueError("--practice-mapping needs a standards profile")
-    return None
+        bound = False
+    else:
+        if mappings or evidence_map is not None:
+            raise ValueError("--practice-mapping and --evidence-map need a standards profile")
+        return None
+    return StandardsClaims(
+        profile_data=data,
+        bound=bound,
+        mappings=mappings,
+        evidence_map_data=evidence_map,
+        evidence_map_sha256=args.evidence_map_sha256,
+    )
 
 
 def _run(
@@ -136,6 +149,12 @@ def add_standards_audit_command(
         help="A standards profile file; its claims are not bound to the commit.",
     )
     parser.add_argument("--practice-mapping", type=Path, action="append", default=[])
+    parser.add_argument(
+        "--evidence-map",
+        type=Path,
+        help="The standards evidence map, maintained outside RIGOR; refused unless pinned.",
+    )
+    parser.add_argument("--evidence-map-sha256", default=PINNED_EVIDENCE_MAP_SHA256)
     parser.add_argument(
         "--dry-run",
         action="store_true",

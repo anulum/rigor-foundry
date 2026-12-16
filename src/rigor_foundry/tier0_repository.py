@@ -160,7 +160,14 @@ class CommittedTree:
         if self.unborn_head:
             return None
         _code, listing = _run(
-            self.runner, self.path, "ls-tree", "-z", self.revision, "--", relative
+            self.runner,
+            self.path,
+            "--literal-pathspecs",
+            "ls-tree",
+            "-z",
+            self.revision,
+            "--",
+            relative,
         )
         entries = [entry for entry in listing.split(b"\0") if entry]
         named = [entry for entry in entries if entry.partition(b"\t")[2] == relative.encode()]

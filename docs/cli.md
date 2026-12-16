@@ -262,11 +262,25 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   A framework standard needs a practice mapping (`--practice-mapping`, schema
   `rigor.practice-mapping.v1`, provisional) for the same standard and repository,
   and OpenSSF a valid badge level.
+- **The evidence map.** Which Tier 0 rows each standard's checker evidence must
+  cite, which standards are frameworks needing a practice mapping, and which badge
+  levels a standard admits come from an evidence map maintained outside RIGOR
+  (`--evidence-map`, schema `rigor.standards-evidence-map.v1`), refused unless its
+  SHA-256 is the pinned one; `--evidence-map-sha256` names another, admitted only in
+  a dry run. Without a map those checks stay open.
+- **Routes.** A claim whose evidence is a digest without artefacts stays open
+  whatever rows it also cites. Artefacts on the checker route are checked at the
+  commit, but RIGOR does not yet tie a row's evidence files to the standard, so the
+  claim stays open on that association.
 - **Gap or check.** A bound claim that RIGOR can show to be false is `gap`, and so
   is the verdict. Evidence it cannot verify yet stays `check`: a tool report or
   test digest without a resolver, a CI link, a mapping or badge without
-  authentication, a cited row that is not `y`, or an unbound profile. Every reason
-  carries a code.
+  authentication, a cited row that is not `y`, or an unbound profile, which every
+  claim of an unbound profile says. Every reason carries a code.
+- **Pins.** Outside a dry run the Tier 0 profile, the registry and the evidence map
+  must be the pinned ones; the refusal names every input that is not. The Tier 0
+  result must name the audited tree's repository, commit and kind, and its digest
+  is recorded.
 
 No control passes yet. A verified signature shows integrity, not authority, and
 signing StandardPacks needs an explicit pack-signing binding that the delegation

@@ -7,14 +7,20 @@
 # RigorFoundry — checking the evidence behind a claimed standard
 """Check a claimed standard's evidence against the audited commit and its Tier 0 result.
 
-A claim is ``gap`` only for a contradiction RIGOR can show against a profile bound
-to the audited commit: a cited Tier 0 row that is a gap, a required row not cited,
-an artefact missing or differing at the commit, an evidence digest that disagrees
-with its artefacts, a repeated evidence signature, a mapping record for another
-standard or repository, or an invalid badge level. Everything RIGOR cannot verify
-yet stays ``check`` with a reason code: a test or tool report without a resolver,
-a CI link, an unauthenticated mapping or badge, a cited row that is not ``y``, or a
-profile not bound to the commit.
+The route a claim takes is identified before anything is credited. A claim whose
+evidence is a digest without artefacts (a test or report digest) stays open with
+``resolver-unavailable`` whatever Tier 0 rows it also cites. A claim with committed
+artefacts and cited rows is on the checker route; its artefacts are checked at the
+commit, but RIGOR does not yet tie a row's evidence files to the standard, so it
+stays open with ``association-unverified``. A tool report label, a CI link, an
+unauthenticated mapping or badge, a cited row that is not ``y`` or a missing
+evidence map also leave a claim open.
+
+A finding contradicts the claim only where RIGOR shows it false: a cited Tier 0
+row that is a gap, an unratified or repeated row, a required row not cited on the
+checker route, an artefact missing, not a regular file or with another digest, an
+evidence digest that disagrees with its artefacts, a repeated evidence signature, a
+mapping record for another subject, or an invalid badge level.
 """
 
 from __future__ import annotations
@@ -25,13 +31,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from .jcs import jcs_sha256
-from .standards_claims import (
-    FRAMEWORK_STANDARD_IDS,
-    OPENSSF_BADGE_LEVELS,
-    STANDARD_CHECKER_ROWS,
-    ClaimedStandard,
-    PracticeMapping,
-)
+from .standards_claims import ClaimedStandard, EvidenceMap, PracticeMapping
 from .tier0_repository import CommittedTree, RepositoryError
 from .tier0_result import Tier0Result
 
@@ -60,6 +60,7 @@ class ClaimContext:
     repository: str
     mappings: Mapping[str, PracticeMapping]
     repeated: frozenset[str]
+    evidence_map: EvidenceMap | None
 
 
 def repeated_evidence(rows: Sequence[ClaimedStandard]) -> frozenset[str]:
@@ -84,10 +85,9 @@ def repeated_evidence(rows: Sequence[ClaimedStandard]) -> frozenset[str]:
     return frozenset(offending)
 
 
-def _checker_findings(row: ClaimedStandard, tier0: Tier0Result) -> list[Finding]:
-    """Check the Tier 0 rows a claim cites against the in-process Tier 0 result."""
+def _cited_findings(row: ClaimedStandard, tier0: Tier0Result) -> list[Finding]:
+    """Check each cited Tier 0 row against the in-process Tier 0 result."""
     cited = row.checker_rows or ()
-    required = STANDARD_CHECKER_ROWS.get(row.standard_id, ())
     ratified = dict(tier0.cells)
     findings = [
         Finding("checker-row-unratified", f"{name} is not a ratified Tier 0 row", True)
@@ -96,15 +96,6 @@ def _checker_findings(row: ClaimedStandard, tier0: Tier0Result) -> list[Finding]
     findings += [
         Finding("checker-row-repeated", f"{name} is cited twice", True)
         for name in sorted({name for name in cited if cited.count(name) > 1})
-    ]
-    if not required:
-        findings.append(
-            Finding("checker-route-unmapped", "no Tier 0 rows are mapped to this standard", True)
-        )
-    findings += [
-        Finding("checker-rows-incomplete", f"required row {name} is not cited", True)
-        for name in required
-        if name not in cited
     ]
     for name in sorted({name for name in cited if name in ratified}):
         status = ratified[name]
@@ -115,6 +106,21 @@ def _checker_findings(row: ClaimedStandard, tier0: Tier0Result) -> list[Finding]
                 Finding("checker-row-not-y", f"{name} is {status} at this commit", False)
             )
     return findings
+
+
+def _coverage_findings(row: ClaimedStandard, evidence_map: EvidenceMap | None) -> list[Finding]:
+    """Check that a checker-route claim cites every row its standard maps to."""
+    if evidence_map is None:
+        return []
+    required = evidence_map.checker_rows.get(row.standard_id, ())
+    cited = row.checker_rows or ()
+    if not required:
+        return [Finding("checker-route-unmapped", "no Tier 0 rows map to this standard", True)]
+    return [
+        Finding("checker-rows-incomplete", f"required row {name} is not cited", True)
+        for name in required
+        if name not in cited
+    ]
 
 
 def _artifact_findings(row: ClaimedStandard, tree: CommittedTree) -> list[Finding]:
@@ -139,8 +145,8 @@ def _artifact_findings(row: ClaimedStandard, tree: CommittedTree) -> list[Findin
 
 def _evidence_digest_findings(row: ClaimedStandard) -> list[Finding]:
     """Check that the row's evidence digest is the one its artefacts give."""
-    if not row.artifacts or row.evidence_sha256 is None:
-        return []
+    if row.evidence_sha256 is None:
+        return [Finding("evidence-digest-missing", "artefacts are named without a digest", True)]
     expected = (
         row.artifacts[0].sha256
         if len(row.artifacts) == 1
@@ -156,56 +162,73 @@ def _evidence_digest_findings(row: ClaimedStandard) -> list[Finding]:
 
 
 def _route_findings(row: ClaimedStandard, context: ClaimContext) -> list[Finding]:
-    """Check the evidence route a promoted claim takes."""
+    """Identify the evidence route a promoted claim takes, then check what it offers."""
     tool_label = TOOL_REPORT_LABEL.format(standard_id=row.standard_id)
     if len(row.artifacts) == 1 and row.artifacts[0].path == tool_label:
         return [
             Finding("resolver-unavailable", "a tool report has no authenticated resolver", False)
         ]
-    findings: list[Finding] = []
-    if row.checker_rows is not None:
-        findings += _checker_findings(row, context.tier0)
-    findings += _artifact_findings(row, context.tree)
-    findings += _evidence_digest_findings(row)
-    if row.evidence_sha256 is None:
-        if row.public_ci_run_url is None:
+    findings = _cited_findings(row, context.tier0) if row.checker_rows is not None else []
+    if row.artifacts:
+        findings += _artifact_findings(row, context.tree)
+        findings += _evidence_digest_findings(row)
+        if row.checker_rows is None:
             findings.append(
-                Finding("evidence-missing", "a promoted claim offers no evidence", True)
+                Finding(
+                    "resolver-unavailable",
+                    "committed artefacts outside the checker route are not tied to the standard",
+                    False,
+                )
             )
         else:
+            findings += _coverage_findings(row, context.evidence_map)
             findings.append(
-                Finding("not-authenticated", "a CI run link proves nothing offline", False)
+                Finding(
+                    "association-unverified",
+                    "RIGOR does not yet tie a Tier 0 row's evidence files to the standard",
+                    False,
+                )
             )
-    elif row.checker_rows is None:
-        detail = (
-            "committed artefacts outside the checker route are not tied to the standard"
-            if row.artifacts
-            else "test evidence has no authenticated resolver"
+    elif row.evidence_sha256 is not None:
+        findings.append(
+            Finding("resolver-unavailable", "a test or report digest has no resolver", False)
         )
-        findings.append(Finding("resolver-unavailable", detail, False))
+    elif row.public_ci_run_url is not None:
+        findings.append(
+            Finding("not-authenticated", "a CI run link proves nothing offline", False)
+        )
+    else:
+        findings.append(Finding("evidence-missing", "a promoted claim offers no evidence", True))
     return findings
 
 
 def _framework_findings(row: ClaimedStandard, context: ClaimContext) -> list[Finding]:
-    """Check the practice mapping and badge a promoted framework claim needs."""
+    """Check the practice mapping and badge level a promoted claim's standard needs."""
+    evidence_map = context.evidence_map
     findings: list[Finding] = []
-    digest = row.practice_mapping_sha256
-    mapping = None if digest is None else context.mappings.get(digest)
-    if digest is None:
-        findings.append(Finding("mapping-missing", "a framework claim names no mapping", True))
-    elif mapping is None:
-        findings.append(
-            Finding("resolver-unavailable", "its mapping record was not supplied", False)
-        )
-    elif mapping.standard_id != row.standard_id or mapping.repository != context.repository:
-        findings.append(
-            Finding("mapping-mismatch", "the mapping record is for another subject", True)
-        )
-    else:
-        findings.append(Finding("not-authenticated", "the mapping record is not approved", False))
-    if row.standard_id == "openssf-best-practices":
+    if evidence_map is None:
+        return findings
+    if row.standard_id in evidence_map.frameworks:
+        digest = row.practice_mapping_sha256
+        mapping = None if digest is None else context.mappings.get(digest)
+        if digest is None:
+            findings.append(Finding("mapping-missing", "a framework claim names no mapping", True))
+        elif mapping is None:
+            findings.append(
+                Finding("resolver-unavailable", "its mapping record was not supplied", False)
+            )
+        elif mapping.standard_id != row.standard_id or mapping.repository != context.repository:
+            findings.append(
+                Finding("mapping-mismatch", "the mapping record is for another subject", True)
+            )
+        else:
+            findings.append(
+                Finding("not-authenticated", "the mapping record is not approved", False)
+            )
+    levels = evidence_map.badge_levels.get(row.standard_id)
+    if levels is not None:
         level = (row.achieved_badge_level or "").strip().lower()
-        if level not in OPENSSF_BADGE_LEVELS:
+        if level not in levels:
             findings.append(Finding("badge-level-invalid", "no valid achieved badge level", True))
         else:
             findings.append(
@@ -223,7 +246,8 @@ def evaluate_claim(row: ClaimedStandard, context: ClaimContext) -> list[Finding]
         The claimed row.
     context : ClaimContext
         The in-process Tier 0 result, the committed tree, the subject repository, the
-        supplied mapping records and the standards whose evidence repeats.
+        supplied mapping records, the standards whose evidence repeats and the
+        evidence map, if one was supplied.
 
     Returns
     -------
@@ -237,6 +261,9 @@ def evaluate_claim(row: ClaimedStandard, context: ClaimContext) -> list[Finding]
         findings.append(
             Finding("evidence-repeated", "its evidence digest repeats another claim's", True)
         )
-    if row.standard_id in FRAMEWORK_STANDARD_IDS:
-        findings += _framework_findings(row, context)
+    if context.evidence_map is None:
+        findings.append(
+            Finding("evidence-map-missing", "no pinned evidence map was supplied", False)
+        )
+    findings += _framework_findings(row, context)
     return findings

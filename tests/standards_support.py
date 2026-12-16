@@ -117,8 +117,8 @@ def registry_document() -> dict[str, Any]:
                 condition=_condition("repo.kind", "website"),
             ),
             _entry("future-crypto", "domain", "WATCH", "general"),
-            _entry("reuse-3.3-spdx", "core", "NOW", "general"),
-            _entry("openssf-best-practices", "domain", "ADOPT", "general"),
+            _entry("demo-licensing", "core", "NOW", "general"),
+            _entry("demo-badged", "domain", "ADOPT", "general"),
             _entry(
                 "audio-safety",
                 "domain",
@@ -276,3 +276,14 @@ def profile(**changes: Any) -> dict[str, Any]:
         "domain": "software-engineering",
         **changes,
     }
+
+
+EVIDENCE_MAP = {
+    "schema_version": "rigor.standards-evidence-map.v1",
+    "source": "a synthetic map for the standards tests",
+    "checker_rows": {"demo-licensing": ["F38"], "demo-typing": ["C01", "F04"]},
+    "framework_standard_ids": ["demo-badged", "demo-framework"],
+    "badge_levels": {"demo-badged": ["bronze", "silver"]},
+}
+EVIDENCE_MAP_BYTES = json.dumps(EVIDENCE_MAP, sort_keys=True).encode()
+EVIDENCE_MAP_SHA256 = hashlib.sha256(EVIDENCE_MAP_BYTES).hexdigest()

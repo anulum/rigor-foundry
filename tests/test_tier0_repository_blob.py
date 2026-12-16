@@ -114,3 +114,14 @@ def test_an_unborn_head_has_no_files(tmp_path: Path) -> None:
     GitRepository.create(tmp_path / "unborn")
     tree = read_committed_tree(_runner(), "unborn", tmp_path / "unborn", RepoKind.FLAGSHIP)
     assert tree.blob("README.md") is None
+
+
+def test_a_name_with_glob_characters_is_read_literally(tmp_path: Path) -> None:
+    """Read a file whose name holds glob characters as that one file, not as a pattern."""
+    repository = GitRepository.create(tmp_path / "demo")
+    repository.write_bytes("assets/a*b.bin", b"star")
+    repository.write_bytes("assets/axb.bin", b"x")
+    repository.commit()
+    tree = read_committed_tree(_runner(), "demo", tmp_path / "demo", RepoKind.FLAGSHIP)
+    assert tree.blob("assets/a*b.bin") == b"star"
+    assert tree.blob("assets/a?b.bin") is None

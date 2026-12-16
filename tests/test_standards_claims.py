@@ -17,11 +17,12 @@ import pytest
 
 from rigor_foundry.standards_claims import (
     Artifact,
+    parse_evidence_map,
     parse_practice_mapping,
     parse_standards_profile,
 )
 
-KNOWN = frozenset({"reuse-3.3-spdx", "openssf-best-practices"})
+KNOWN = frozenset({"demo-licensing", "demo-badged"})
 DIGEST = "a" * 64
 
 
@@ -34,7 +35,7 @@ def test_a_profile_is_read_with_every_claimed_field() -> None:
     """Read every field of a claimed row and the subject the profile names."""
     data = _profile(
         {
-            "standard_id": "reuse-3.3-spdx",
+            "standard_id": "demo-licensing",
             "status": "implements",
             "checker_rows": ["F38"],
             "evidence_artifacts": [{"path": "REUSE.toml", "sha256": DIGEST}],
@@ -42,7 +43,7 @@ def test_a_profile_is_read_with_every_claimed_field() -> None:
             "title": "REUSE",
         },
         {
-            "standard_id": "openssf-best-practices",
+            "standard_id": "demo-badged",
             "status": "aligned",
             "public_ci_run_url": "https://example.invalid/run/1",
             "practice_mapping_sha256": DIGEST,
@@ -64,7 +65,7 @@ def test_a_profile_is_read_with_every_claimed_field() -> None:
 
 def _row(**changes: Any) -> dict[str, Any]:
     """Return a minimal claimed row with ``changes``."""
-    return {"standard_id": "reuse-3.3-spdx", "status": "implements", **changes}
+    return {"standard_id": "demo-licensing", "status": "implements", **changes}
 
 
 @pytest.mark.parametrize(
@@ -103,7 +104,7 @@ def _mapping(**changes: Any) -> dict[str, Any]:
     """Return a complete practice-mapping record with ``changes``."""
     return {
         "schema_version": "rigor.practice-mapping.v1",
-        "standard_id": "openssf-best-practices",
+        "standard_id": "demo-badged",
         "edition_or_version": "2024",
         "repository": "demo",
         "practice_set_sha256": DIGEST,
@@ -122,7 +123,7 @@ def test_a_mapping_record_is_identified_by_its_exact_bytes() -> None:
     """Read the standard and repository a mapping names, and its file digest."""
     data = json.dumps(_mapping()).encode()
     mapping = parse_practice_mapping(data)
-    assert (mapping.standard_id, mapping.repository) == ("openssf-best-practices", "demo")
+    assert (mapping.standard_id, mapping.repository) == ("demo-badged", "demo")
     assert mapping.sha256 == hashlib.sha256(data).hexdigest()
 
 
@@ -169,3 +170,46 @@ def test_malformed_mappings_are_refused(document: object, message: str) -> None:
     """Refuse a mapping record that is not the provisional schema exactly."""
     with pytest.raises(ValueError, match=message):
         parse_practice_mapping(json.dumps(document).encode())
+
+
+def _evidence_map(**changes: Any) -> bytes:
+    """Return the bytes of an evidence map with ``changes``."""
+    document = {
+        "schema_version": "rigor.standards-evidence-map.v1",
+        "source": "a synthetic map",
+        "checker_rows": {"demo-licensing": ["F38"]},
+        "framework_standard_ids": ["demo-badged"],
+        "badge_levels": {"demo-badged": ["bronze", "silver"]},
+        **changes,
+    }
+    return json.dumps(document).encode()
+
+
+def test_an_evidence_map_is_read_when_it_has_the_expected_digest() -> None:
+    """Read the rows, frameworks and badge levels of a map with the expected digest."""
+    data = _evidence_map()
+    evidence_map = parse_evidence_map(data, expected_sha256=hashlib.sha256(data).hexdigest())
+    assert evidence_map.checker_rows == {"demo-licensing": ("F38",)}
+    assert evidence_map.frameworks == frozenset({"demo-badged"})
+    assert evidence_map.badge_levels == {"demo-badged": frozenset({"bronze", "silver"})}
+    with pytest.raises(ValueError, match="has SHA-256"):
+        parse_evidence_map(data, expected_sha256=DIGEST)
+
+
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        (b"[]", "must hold exactly"),
+        (_evidence_map(extra=1), "must hold exactly"),
+        (_evidence_map(schema_version="other"), "must be rigor.standards-evidence-map.v1"),
+        (_evidence_map(source=""), "names no source"),
+        (_evidence_map(checker_rows=[]), "checker_rows must be an object"),
+        (_evidence_map(checker_rows={"demo-licensing": "F38"}), "must be a list of names"),
+        (_evidence_map(framework_standard_ids=["a", "a"]), "repeats a name"),
+        (_evidence_map(badge_levels={"demo-badged": [""]}), "must be a list of names"),
+    ],
+)
+def test_malformed_evidence_maps_are_refused(data: bytes, message: str) -> None:
+    """Refuse an evidence map that is not the schema exactly."""
+    with pytest.raises(ValueError, match=message):
+        parse_evidence_map(data, expected_sha256=hashlib.sha256(data).hexdigest())

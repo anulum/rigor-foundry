@@ -7,6 +7,15 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rigor standards-audit` takes the table of each standard's required Tier 0 rows,
+  framework standards and badge levels from a pinned evidence map maintained
+  outside RIGOR (`--evidence-map`, `rigor.standards-evidence-map.v1`) instead of
+  carrying it. Outside a dry run the Tier 0 profile must be the pinned one as well,
+  and the refusal names every input that is not; the Tier 0 result must name the
+  audited tree's subject, and its digest is recorded. A test or report digest stays
+  unresolved even when the claim also cites Tier 0 rows, artefacts on the checker
+  route stay open until RIGOR ties a row's files to the standard, and every claim
+  of an unbound profile says so. `CommittedTree.blob` reads names literally.
 - `rigor standards-audit` checks the standards a repository claims. It now computes
   the commit's Tier 0 result in the same run, with the `tier0-audit` inputs, and
   embeds it; the supplied `--tier0-result` is gone. A standards profile read from

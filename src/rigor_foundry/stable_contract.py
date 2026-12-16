@@ -87,6 +87,8 @@ PROVISIONAL_CLI_COMMANDS: Mapping[str, CliCommandContract] = MappingProxyType(
             "--allowed-signers",
             "--decision-record",
             "--dry-run",
+            "--evidence-map",
+            "--evidence-map-sha256",
             "--evidence-root",
             "--git-executable",
             "--git-max-version-exclusive",

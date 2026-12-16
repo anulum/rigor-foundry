@@ -24,6 +24,8 @@ from standards_support import (
     DECISION_SHA256,
     DECISION_TEXT,
     DRY_RUN_VERSION,
+    EVIDENCE_MAP_BYTES,
+    EVIDENCE_MAP_SHA256,
     TIER0_PROFILE_BYTES,
     TIER0_PROFILE_SHA256,
     compile_pack,
@@ -44,7 +46,7 @@ from rigor_foundry.standards_audit import (
     StandardsInputs,
     audit_standards,
 )
-from rigor_foundry.standards_claims import parse_practice_mapping
+from rigor_foundry.standards_claims import PINNED_EVIDENCE_MAP_SHA256, parse_practice_mapping
 from rigor_foundry.tier0_repository import CommittedTree, RepoKind, read_committed_tree
 from rigor_foundry.tier0_result import Tier0Result
 
@@ -54,26 +56,26 @@ _STORE = trust_store("trusted-key")
 REUSE = b"version = 1\n"
 REUSE_SHA = hashlib.sha256(REUSE).hexdigest()
 CONTROLS = [
+    "core/demo-licensing",
     "core/market-law",
-    "core/reuse-3.3-spdx",
     "core/sbom-core",
     "core/signed-releases",
     "domain/audio-safety",
+    "domain/demo-badged",
     "domain/future-crypto",
-    "domain/openssf-best-practices",
     "domain/site-access",
 ]
 CLAIMS = {
     "standards": [
         {
-            "standard_id": "reuse-3.3-spdx",
+            "standard_id": "demo-licensing",
             "status": "implements",
             "checker_rows": ["F38"],
             "evidence_artifacts": [{"path": "REUSE.toml", "sha256": REUSE_SHA}],
             "evidence_sha256": REUSE_SHA,
         },
         {
-            "standard_id": "openssf-best-practices",
+            "standard_id": "demo-badged",
             "status": "implements",
             "evidence_sha256": REUSE_SHA,
         },
@@ -81,7 +83,7 @@ CLAIMS = {
 }
 MAPPING = {
     "schema_version": "rigor.practice-mapping.v1",
-    "standard_id": "openssf-best-practices",
+    "standard_id": "demo-badged",
     "edition_or_version": "2024",
     "repository": "demo",
     "practice_set_sha256": "c" * 64,
@@ -172,7 +174,7 @@ def test_every_registry_control_is_check_with_coded_reasons(subject: Subject) ->
     assert result["tier0"] == tier0.to_dict()
     assert [item["control_id"] for item in result["controls"]] == CONTROLS
     assert {item["status"] for item in result["controls"]} == {"check"}
-    assert _codes(result["controls"][1]) == [
+    assert _codes(result["controls"][0]) == [
         "pack-admitted",
         "applicability-applicable",
         "no-claim",
@@ -229,24 +231,40 @@ def test_inputs_that_name_no_commit_or_another_subject_are_refused(subject: Subj
         audit_standards(_inputs(subject, packs=[compile_pack("core"), compile_pack("core")]))
 
 
-def _claims(document: dict[str, Any], *, bound: bool) -> StandardsClaims:
-    """Return claims from one profile document."""
-    return StandardsClaims(profile_data=json.dumps(document).encode(), bound=bound, mappings={})
+def _claims(
+    document: dict[str, Any], *, bound: bool, evidence_map_sha256: str = EVIDENCE_MAP_SHA256
+) -> StandardsClaims:
+    """Return claims from one profile document, with the synthetic evidence map."""
+    return StandardsClaims(
+        profile_data=json.dumps(document).encode(),
+        bound=bound,
+        mappings={},
+        evidence_map_data=EVIDENCE_MAP_BYTES,
+        evidence_map_sha256=evidence_map_sha256,
+    )
 
 
 def test_a_bound_claim_that_is_contradicted_makes_a_gap(subject: Subject) -> None:
     """Prove a gap for a bound claim without its mapping or badge; a supported claim stays check."""
     result = _audit(_inputs(subject, claims=_claims(CLAIMS, bound=True)))
     controls = {item["control_id"]: item for item in result["controls"]}
-    assert controls["core/reuse-3.3-spdx"]["status"] == "check"
-    assert _codes(controls["core/reuse-3.3-spdx"])[2:] == ["no-signer-binding"]
-    assert controls["domain/openssf-best-practices"]["status"] == "gap"
-    assert "mapping-missing" in _codes(controls["domain/openssf-best-practices"])
+    assert controls["core/demo-licensing"]["status"] == "check"
+    assert _codes(controls["core/demo-licensing"])[2:] == [
+        "association-unverified",
+        "no-signer-binding",
+    ]
+    assert controls["domain/demo-badged"]["status"] == "gap"
+    assert "mapping-missing" in _codes(controls["domain/demo-badged"])
     assert (result["verdict"], result["verdict_reason"]) == ("gap", CONTRADICTED)
     assert result["inputs"]["standards_profile_bound"] is True
     assert (
         result["inputs"]["standards_profile_sha256"]
         == hashlib.sha256(json.dumps(CLAIMS).encode()).hexdigest()
+    )
+    assert result["inputs"]["evidence_map_sha256"] == EVIDENCE_MAP_SHA256
+    assert (
+        result["inputs"]["tier0_result_sha256"]
+        == hashlib.sha256(tier0_result_for(subject.tree.revision).to_json().encode()).hexdigest()
     )
 
 
@@ -254,9 +272,7 @@ def test_an_unbound_claim_is_at_most_check(subject: Subject) -> None:
     """Keep a contradicted claim open when the profile is not bound to the commit."""
     result = _audit(_inputs(subject, claims=_claims(CLAIMS, bound=False)))
     openssf = next(
-        item
-        for item in result["controls"]
-        if item["control_id"] == "domain/openssf-best-practices"
+        item for item in result["controls"] if item["control_id"] == "domain/demo-badged"
     )
     assert openssf["status"] == "check"
     assert "profile-not-bound" in _codes(openssf)
@@ -314,6 +330,13 @@ def _command(directory: Path, subject: Subject, *extra: str) -> list[str]:
     ]
 
 
+def _map_file(directory: Path) -> Path:
+    """Write the synthetic evidence map and return its path."""
+    path = directory / "evidence-map.json"
+    path.write_bytes(EVIDENCE_MAP_BYTES)
+    return path
+
+
 def test_the_command_audits_the_commit_with_its_own_tier0_result(
     tmp_path: Path, subject: Subject
 ) -> None:
@@ -327,6 +350,10 @@ def test_the_command_audits_the_commit_with_its_own_tier0_result(
         "standards/profile.json",
         "--practice-mapping",
         str(mapping),
+        "--evidence-map",
+        str(_map_file(tmp_path)),
+        "--evidence-map-sha256",
+        EVIDENCE_MAP_SHA256,
         "--out",
         str(out),
     )
@@ -358,7 +385,7 @@ def test_the_command_reads_an_external_profile_as_unbound(
         ("drop-pin", "not the pinned"),
         ("no-dry-run", "admitted only in a dry run"),
         ("absent-profile", "is not in the audited commit"),
-        ("mapping-alone", "needs a standards profile"),
+        ("mapping-alone", "need a standards profile"),
     ],
 )
 def test_the_command_refuses_inputs_it_cannot_trust(
@@ -393,3 +420,35 @@ def test_the_command_without_profile_or_trust_store_refuses_and_leaves_unknown(
     assert result["applicability_counts"]["unknown"] == 8
     assert result["inputs"]["trust_store_digest"] is None
     assert {pack["admitted"] for pack in result["packs"]} == {False}
+
+
+def test_production_pins_are_named_together_and_overrides_stay_in_dry_runs(
+    subject: Subject,
+) -> None:
+    """Name every input whose expected digest is not the pinned one, outside a dry run only."""
+    with pytest.raises(
+        StandardsAuditError, match="the Tier 0 profile, the standards registry other"
+    ):
+        audit_standards(_inputs(subject, dry_run=False))
+    with pytest.raises(StandardsAuditError, match="standards registry, the evidence map other"):
+        audit_standards(_inputs(subject, dry_run=False, claims=_claims(CLAIMS, bound=True)))
+    pinned_map = _claims(CLAIMS, bound=True, evidence_map_sha256=PINNED_EVIDENCE_MAP_SHA256)
+    with pytest.raises(StandardsAuditError, match="the standards registry other"):
+        audit_standards(_inputs(subject, dry_run=False, claims=pinned_map))
+
+
+def test_a_tier0_result_for_another_subject_than_the_tree_is_refused(subject: Subject) -> None:
+    """Refuse a Tier 0 result that names another commit than the committed tree."""
+    with pytest.raises(StandardsAuditError, match="name different subjects"):
+        audit_standards(_inputs(subject, tier0=tier0_result_for("f" * 40)))
+
+
+def test_an_unbound_claim_without_a_contradiction_still_says_it_is_unbound(
+    subject: Subject,
+) -> None:
+    """Mark every claim of an unbound profile, not only the contradicted ones."""
+    result = _audit(_inputs(subject, claims=_claims(CLAIMS, bound=False)))
+    licensing = next(
+        item for item in result["controls"] if item["control_id"] == "core/demo-licensing"
+    )
+    assert "profile-not-bound" in _codes(licensing)

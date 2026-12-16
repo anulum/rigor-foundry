@@ -11,8 +11,12 @@ A standards profile is the document the publication generator takes: its
 ``standards`` list holds one row per claimed standard, with the status claimed and
 the evidence offered for it. A practice-mapping record (provisional schema
 ``rigor.practice-mapping.v1``) states, for one framework standard, which practices
-the repository covers and with what evidence. Both are read strictly: a malformed
-row is refused, not dropped.
+the repository covers and with what evidence. An evidence map
+(``rigor.standards-evidence-map.v1``) names, for the registry's standards, the Tier 0
+rows checker evidence must cite, the framework standards that need a practice
+mapping, and the badge levels a standard admits; it is maintained outside RIGOR
+and supplied with its pinned digest. All are read strictly: a malformed row is
+refused, not dropped.
 """
 
 from __future__ import annotations
@@ -27,37 +31,12 @@ from .jcs import load_json_document
 
 STATUSES: Final = ("certified", "conformance-tested", "implements", "aligned", "planned")
 PROMOTED_STATUSES: Final = frozenset({"certified", "conformance-tested", "implements"})
-STANDARD_CHECKER_ROWS: Final[Mapping[str, tuple[str, ...]]] = {
-    "reuse-3.3-spdx": ("F38",),
-    "conventional-commits-1.0": ("F19",),
-    "pep-561-typed-packages": ("C01", "F04"),
-    "editorconfig": ("F34",),
-    "llms-txt": ("F21",),
-    "codemeta-citation-cff": ("F02", "F03"),
-    "iso-26324-doi": ("F02",),
-    "cope-allea-credit": ("R25",),
-    "safetensors-signed-models": ("C48",),
-    "openssf-best-practices": ("F01", "P03"),
-    "nist-ssdf-sp-800-218": ("F07", "F17", "F18"),
-    "cyclonedx-1.6-purl-cle": ("F07",),
-    "osv-schema": ("F09",),
-    "security-insights-2.0": ("F28",),
-    "slsa-v1.0": ("R02",),
-    "rfc-8032-ed25519": ("F20",),
-    "iso-29110-9001-33001": ("F15", "C29"),
-    "owasp-asvs-masvs-agentic": ("F05", "F27"),
-}
-"""The Tier 0 rows each standard's checker evidence must cite, as ORDINANTIA ``38a436ae`` maps them."""
-
-FRAMEWORK_STANDARD_IDS: Final = frozenset(
-    {
-        "iso-29110-9001-33001",
-        "nist-ssdf-sp-800-218",
-        "openssf-best-practices",
-        "owasp-asvs-masvs-agentic",
-    }
+EVIDENCE_MAP_SCHEMA: Final = "rigor.standards-evidence-map.v1"
+PINNED_EVIDENCE_MAP_SHA256: Final = (
+    "492f178d174cb7f5b4cd689a8c0ba097f064b05afe389ed5c755d8df2ec59259"
 )
-OPENSSF_BADGE_LEVELS: Final = frozenset({"passing", "silver", "gold"})
+"""SHA-256 of the evidence map taken from ORDINANTIA ``38a436ae``; the map itself is supplied."""
+
 PRACTICE_MAPPING_SCHEMA: Final = "rigor.practice-mapping.v1"
 _HEX64: Final = re.compile(r"[0-9a-f]{64}")
 _MAPPING_FIELDS: Final = frozenset(
@@ -286,4 +265,76 @@ def parse_practice_mapping(data: bytes) -> PracticeMapping:
         standard_id=cast(str, document["standard_id"]),
         repository=cast(str, document["repository"]),
         sha256=hashlib.sha256(data).hexdigest(),
+    )
+
+
+@dataclass(frozen=True)
+class EvidenceMap:
+    """Which Tier 0 rows, mappings and badge levels each standard's evidence needs."""
+
+    checker_rows: Mapping[str, tuple[str, ...]]
+    frameworks: frozenset[str]
+    badge_levels: Mapping[str, frozenset[str]]
+    sha256: str
+
+
+def _names(value: object, field: str) -> tuple[str, ...]:
+    """Return a list of distinct non-empty names, or refuse."""
+    if not isinstance(value, list) or not all(isinstance(item, str) and item for item in value):
+        raise ValueError(f"the evidence map's {field} must be a list of names")
+    names = cast(list[str], value)
+    if len(set(names)) != len(names):
+        raise ValueError(f"the evidence map's {field} repeats a name")
+    return tuple(names)
+
+
+def _named_lists(value: object, field: str) -> dict[str, tuple[str, ...]]:
+    """Return a mapping of standard identifiers to lists of names, or refuse."""
+    if not isinstance(value, dict):
+        raise ValueError(f"the evidence map's {field} must be an object")
+    return {
+        str(name): _names(items, f"{field}.{name}")
+        for name, items in cast(dict[str, object], value).items()
+    }
+
+
+def parse_evidence_map(data: bytes, *, expected_sha256: str) -> EvidenceMap:
+    """Return the evidence map, refusing bytes other than the expected ones.
+
+    Parameters
+    ----------
+    data : bytes
+        The map exactly as read.
+    expected_sha256 : str
+        The SHA-256 the bytes must have.
+
+    Returns
+    -------
+    EvidenceMap
+        The checker rows, framework standards and badge levels it names.
+
+    Raises
+    ------
+    ValueError
+        When the bytes have another digest, or the map is not the schema exactly.
+    """
+    actual = hashlib.sha256(data).hexdigest()
+    if actual != expected_sha256:
+        raise ValueError(f"the evidence map has SHA-256 {actual}, not {expected_sha256}")
+    document = load_json_document(data, label="evidence map")
+    fields = {"schema_version", "source", "checker_rows", "framework_standard_ids", "badge_levels"}
+    if not isinstance(document, dict) or set(document) != fields:
+        raise ValueError(f"an evidence map must hold exactly {sorted(fields)}")
+    if document["schema_version"] != EVIDENCE_MAP_SCHEMA:
+        raise ValueError(f"an evidence map must be {EVIDENCE_MAP_SCHEMA}")
+    if not isinstance(document["source"], str) or not document["source"]:
+        raise ValueError("the evidence map names no source")
+    return EvidenceMap(
+        checker_rows=_named_lists(document["checker_rows"], "checker_rows"),
+        frameworks=frozenset(_names(document["framework_standard_ids"], "framework_standard_ids")),
+        badge_levels={
+            name: frozenset(levels)
+            for name, levels in _named_lists(document["badge_levels"], "badge_levels").items()
+        },
+        sha256=actual,
     )

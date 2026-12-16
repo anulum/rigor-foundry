@@ -18,12 +18,14 @@ from typing import Any
 
 import pytest
 from repository_audit_git_repository import GitRepository
-from standards_support import tier0_result_for
+from standards_support import EVIDENCE_MAP_BYTES, EVIDENCE_MAP_SHA256, tier0_result_for
 
 from rigor_foundry.git_provenance import GitRunner
 from rigor_foundry.standards_claims import (
     ClaimedStandard,
+    EvidenceMap,
     PracticeMapping,
+    parse_evidence_map,
     parse_standards_profile,
 )
 from rigor_foundry.standards_evidence import ClaimContext, evaluate_claim, repeated_evidence
@@ -31,10 +33,10 @@ from rigor_foundry.tier0_repository import CommittedTree, RepoKind, read_committ
 
 KNOWN = frozenset(
     {
-        "reuse-3.3-spdx",
-        "pep-561-typed-packages",
-        "openssf-best-practices",
-        "nist-ssdf-sp-800-218",
+        "demo-licensing",
+        "demo-typing",
+        "demo-badged",
+        "demo-framework",
         "sbom-core",
     }
 )
@@ -70,9 +72,13 @@ def tree(tmp_path: Path) -> CommittedTree:
     return read_committed_tree(_runner(), "demo", tmp_path / "demo", RepoKind.FLAGSHIP)
 
 
+MAP = parse_evidence_map(EVIDENCE_MAP_BYTES, expected_sha256=EVIDENCE_MAP_SHA256)
+OPEN = ("association-unverified", False)
+
+
 def _claim(**fields: Any) -> ClaimedStandard:
     """Return one claimed row, read through the profile parser."""
-    row = {"standard_id": "reuse-3.3-spdx", "status": "implements", **fields}
+    row = {"standard_id": "demo-licensing", "status": "implements", **fields}
     return parse_standards_profile(json.dumps({"standards": [row]}).encode(), KNOWN).rows[0]
 
 
@@ -82,6 +88,7 @@ def _codes(
     *,
     cells: Mapping[str, str] | None = None,
     mappings: Mapping[str, PracticeMapping] | None = None,
+    evidence_map: EvidenceMap | None = MAP,
 ) -> list[tuple[str, bool]]:
     """Return the codes of a claim's findings and whether each contradicts it."""
     context = ClaimContext(
@@ -90,12 +97,13 @@ def _codes(
         repository="demo",
         mappings=mappings or {},
         repeated=frozenset(),
+        evidence_map=evidence_map,
     )
     return [(finding.code, finding.contradiction) for finding in evaluate_claim(claim, context)]
 
 
 def _checker(**fields: Any) -> ClaimedStandard:
-    """Return a REUSE claim on the checker route with its committed artefact."""
+    """Return a claim on the checker route with its committed artefact."""
     return _claim(
         checker_rows=["F38"],
         evidence_artifacts=[{"path": "REUSE.toml", "sha256": REUSE_SHA}],
@@ -104,9 +112,21 @@ def _checker(**fields: Any) -> ClaimedStandard:
     )
 
 
-def test_a_claim_whose_evidence_all_holds_has_no_finding(tree: CommittedTree) -> None:
-    """Leave a fully supported checker-route claim without any finding."""
-    assert _codes(_checker(), tree) == []
+def test_a_checker_claim_whose_evidence_holds_stays_open_on_its_association(
+    tree: CommittedTree,
+) -> None:
+    """Find nothing false in a complete checker claim, yet keep the file association open."""
+    assert _codes(_checker(), tree) == [OPEN]
+
+
+def test_without_an_evidence_map_coverage_and_frameworks_stay_open(tree: CommittedTree) -> None:
+    """Leave required rows and framework needs unchecked, and say the map is missing."""
+    assert _codes(_checker(), tree, evidence_map=None) == [OPEN, ("evidence-map-missing", False)]
+    framework = _claim(standard_id="demo-badged", evidence_sha256=REUSE_SHA)
+    assert _codes(framework, tree, evidence_map=None) == [
+        ("resolver-unavailable", False),
+        ("evidence-map-missing", False),
+    ]
 
 
 def test_a_claim_that_is_not_promoted_is_only_noted(tree: CommittedTree) -> None:
@@ -117,9 +137,9 @@ def test_a_claim_that_is_not_promoted_is_only_noted(tree: CommittedTree) -> None
 @pytest.mark.parametrize(
     ("cells", "expected"),
     [
-        ({"F38": "gap"}, [("checker-row-gap", True)]),
-        ({"F38": "check"}, [("checker-row-not-y", False)]),
-        ({"F38": "n/a"}, [("checker-row-not-y", False)]),
+        ({"F38": "gap"}, [("checker-row-gap", True), OPEN]),
+        ({"F38": "check"}, [("checker-row-not-y", False), OPEN]),
+        ({"F38": "n/a"}, [("checker-row-not-y", False), OPEN]),
     ],
 )
 def test_the_cited_rows_are_read_from_the_tier0_result(
@@ -129,19 +149,42 @@ def test_the_cited_rows_are_read_from_the_tier0_result(
     assert _codes(_checker(), tree, cells=cells) == expected
 
 
-def test_cited_rows_must_be_ratified_distinct_and_complete(tree: CommittedTree) -> None:
+def test_checker_rows_must_be_ratified_distinct_and_complete(tree: CommittedTree) -> None:
     """Refuse unratified or repeated rows, an incomplete set, and rows for an unmapped standard."""
-    claim = _claim(checker_rows=["Z99", "F38", "F38"], evidence_sha256=REUSE_SHA)
+    artefact = [{"path": "REUSE.toml", "sha256": REUSE_SHA}]
+    claim = _claim(
+        checker_rows=["Z99", "F38", "F38"], evidence_artifacts=artefact, evidence_sha256=REUSE_SHA
+    )
     assert _codes(claim, tree) == [
         ("checker-row-unratified", True),
         ("checker-row-repeated", True),
+        OPEN,
     ]
     incomplete = _claim(
-        standard_id="pep-561-typed-packages", checker_rows=["C01"], evidence_sha256=REUSE_SHA
+        standard_id="demo-typing",
+        checker_rows=["C01"],
+        evidence_artifacts=artefact,
+        evidence_sha256=REUSE_SHA,
     )
-    assert _codes(incomplete, tree) == [("checker-rows-incomplete", True)]
-    unmapped = _claim(standard_id="sbom-core", checker_rows=["F38"], evidence_sha256=REUSE_SHA)
-    assert _codes(unmapped, tree) == [("checker-route-unmapped", True)]
+    assert _codes(incomplete, tree) == [("checker-rows-incomplete", True), OPEN]
+    unmapped = _claim(
+        standard_id="sbom-core",
+        checker_rows=["F38"],
+        evidence_artifacts=artefact,
+        evidence_sha256=REUSE_SHA,
+    )
+    assert _codes(unmapped, tree) == [("checker-route-unmapped", True), OPEN]
+
+
+@pytest.mark.parametrize("rows", [["F38"], ["C01"], ["C01", "F04"]])
+def test_a_digest_only_claim_stays_unresolved_whatever_rows_it_cites(
+    tree: CommittedTree, rows: list[str]
+) -> None:
+    """Keep a test or report digest open even with complete or partial incidental rows."""
+    claim = _claim(standard_id="demo-typing", checker_rows=rows, evidence_sha256="a" * 64)
+    assert _codes(claim, tree) == [("resolver-unavailable", False)]
+    gap_row = _claim(standard_id="demo-typing", checker_rows=rows, evidence_sha256="a" * 64)
+    assert ("checker-row-gap", True) in _codes(gap_row, tree, cells={rows[0]: "gap"})
 
 
 @pytest.mark.parametrize(
@@ -174,6 +217,8 @@ def test_several_artefacts_are_bound_by_their_jcs_digest_in_the_given_order(
         evidence_artifacts=[{"path": "REUSE.toml", "sha256": REUSE_SHA}], evidence_sha256=UBER_SHA
     )
     assert ("evidence-digest-mismatch", True) in _codes(single, tree)
+    undigested = _claim(evidence_artifacts=[{"path": "REUSE.toml", "sha256": REUSE_SHA}])
+    assert ("evidence-digest-missing", True) in _codes(undigested, tree)
 
 
 @pytest.mark.parametrize(
@@ -183,7 +228,7 @@ def test_several_artefacts_are_bound_by_their_jcs_digest_in_the_given_order(
             {
                 "status": "conformance-tested",
                 "evidence_artifacts": [
-                    {"path": "reuse-3.3-spdx conformance tool report", "sha256": REUSE_SHA}
+                    {"path": "demo-licensing conformance tool report", "sha256": REUSE_SHA}
                 ],
                 "evidence_sha256": REUSE_SHA,
             },
@@ -208,7 +253,7 @@ def test_a_repeated_evidence_digest_is_a_gap(tree: CommittedTree) -> None:
             {
                 "standards": [
                     {
-                        "standard_id": "reuse-3.3-spdx",
+                        "standard_id": "demo-licensing",
                         "status": "implements",
                         "evidence_sha256": REUSE_SHA,
                     },
@@ -218,7 +263,7 @@ def test_a_repeated_evidence_digest_is_a_gap(tree: CommittedTree) -> None:
                         "evidence_sha256": REUSE_SHA,
                     },
                     {
-                        "standard_id": "pep-561-typed-packages",
+                        "standard_id": "demo-typing",
                         "status": "aligned",
                         "evidence_sha256": REUSE_SHA,
                     },
@@ -235,24 +280,25 @@ def test_a_repeated_evidence_digest_is_a_gap(tree: CommittedTree) -> None:
         repository="demo",
         mappings={},
         repeated=repeated,
+        evidence_map=MAP,
     )
     assert ("evidence-repeated", True) in [
         (finding.code, finding.contradiction) for finding in evaluate_claim(rows[1], context)
     ]
 
 
-def _openssf(**fields: Any) -> ClaimedStandard:
-    """Return a promoted OpenSSF claim on the test-evidence route."""
-    return _claim(standard_id="openssf-best-practices", evidence_sha256=REUSE_SHA, **fields)
+def _badged(**fields: Any) -> ClaimedStandard:
+    """Return a promoted claim of a framework standard that also needs a badge level."""
+    return _claim(standard_id="demo-badged", evidence_sha256=REUSE_SHA, **fields)
 
 
 def test_a_framework_claim_needs_its_mapping_and_badge(tree: CommittedTree) -> None:
     """Prove gaps for a missing mapping or badge level; keep a self-reported level open."""
-    assert _codes(_openssf(), tree)[1:] == [
+    assert _codes(_badged(), tree)[1:] == [
         ("mapping-missing", True),
         ("badge-level-invalid", True),
     ]
-    unsupplied = _openssf(practice_mapping_sha256=REUSE_SHA, achieved_badge_level=" Silver ")
+    unsupplied = _badged(practice_mapping_sha256=REUSE_SHA, achieved_badge_level=" Silver ")
     assert _codes(unsupplied, tree)[1:] == [
         ("resolver-unavailable", False),
         ("not-authenticated", False),
@@ -262,33 +308,25 @@ def test_a_framework_claim_needs_its_mapping_and_badge(tree: CommittedTree) -> N
 @pytest.mark.parametrize(
     ("mapping", "expected"),
     [
-        (
-            PracticeMapping("openssf-best-practices", "demo", REUSE_SHA),
-            ("not-authenticated", False),
-        ),
-        (PracticeMapping("nist-ssdf-sp-800-218", "demo", REUSE_SHA), ("mapping-mismatch", True)),
-        (
-            PracticeMapping("openssf-best-practices", "other", REUSE_SHA),
-            ("mapping-mismatch", True),
-        ),
+        (PracticeMapping("demo-badged", "demo", REUSE_SHA), ("not-authenticated", False)),
+        (PracticeMapping("demo-framework", "demo", REUSE_SHA), ("mapping-mismatch", True)),
+        (PracticeMapping("demo-badged", "other", REUSE_SHA), ("mapping-mismatch", True)),
     ],
 )
 def test_a_supplied_mapping_must_name_the_standard_and_repository(
     tree: CommittedTree, mapping: PracticeMapping, expected: tuple[str, bool]
 ) -> None:
     """Prove a gap for a mapping of another subject; a matching one is still not approved."""
-    claim = _openssf(practice_mapping_sha256=REUSE_SHA, achieved_badge_level="gold")
+    claim = _badged(practice_mapping_sha256=REUSE_SHA, achieved_badge_level="bronze")
     assert _codes(claim, tree, mappings={REUSE_SHA: mapping})[1] == expected
 
 
-def test_a_framework_claim_other_than_openssf_needs_no_badge(tree: CommittedTree) -> None:
-    """Ask only the mapping of a framework that has no badge."""
+def test_a_framework_without_badge_levels_needs_only_its_mapping(tree: CommittedTree) -> None:
+    """Ask only the mapping of a framework standard the map gives no badge levels."""
     claim = _claim(
-        standard_id="nist-ssdf-sp-800-218",
-        evidence_sha256=REUSE_SHA,
-        practice_mapping_sha256=REUSE_SHA,
+        standard_id="demo-framework", evidence_sha256=REUSE_SHA, practice_mapping_sha256=REUSE_SHA
     )
-    mapping = PracticeMapping("nist-ssdf-sp-800-218", "demo", REUSE_SHA)
+    mapping = PracticeMapping("demo-framework", "demo", REUSE_SHA)
     assert _codes(claim, tree, mappings={REUSE_SHA: mapping}) == [
         ("resolver-unavailable", False),
         ("not-authenticated", False),

@@ -25,6 +25,7 @@ at the commit and the profile is bound to it. Every reason carries a code.
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
@@ -32,9 +33,15 @@ from typing import Final
 from .standard_pack import ControlDefinition
 from .standards_admission import PackAdmission, admit_pack
 from .standards_applicability import Applicability, RepositoryProfile, control_applicability
-from .standards_claims import PracticeMapping, parse_standards_profile
+from .standards_claims import (
+    PINNED_EVIDENCE_MAP_SHA256,
+    PracticeMapping,
+    parse_evidence_map,
+    parse_standards_profile,
+)
 from .standards_evidence import ClaimContext, Finding, evaluate_claim, repeated_evidence
 from .standards_registry import PINNED_REGISTRY_SHA256, RegistryPack, parse_registry
+from .tier0_profile import PINNED_PROFILE_SHA256
 from .tier0_repository import CommittedTree
 from .tier0_result import Tier0Result
 from .trust import VerificationTrustStore
@@ -58,6 +65,8 @@ class StandardsClaims:
     profile_data: bytes
     bound: bool
     mappings: Mapping[str, PracticeMapping]
+    evidence_map_data: bytes | None = None
+    evidence_map_sha256: str = PINNED_EVIDENCE_MAP_SHA256
 
 
 @dataclass(frozen=True)
@@ -114,7 +123,7 @@ def _claim_reasons(findings: list[Finding], bound: bool) -> tuple[str, list[dict
     """Return a claim's status and coded reasons; only a bound claim can be a gap."""
     reasons = [finding.to_dict() for finding in findings]
     contradicted = any(finding.contradiction for finding in findings)
-    if contradicted and not bound:
+    if not bound:
         reasons.append(_reason("profile-not-bound", "the claims are not bound to this commit"))
     return ("gap" if contradicted and bound else "check"), reasons
 
@@ -154,10 +163,17 @@ def _control_entry(
 
 def _claims(
     inputs: StandardsInputs, registry: Mapping[str, RegistryPack]
-) -> tuple[dict[str, tuple[list[Finding], bool]], str | None]:
-    """Evaluate every claimed standard, keyed by its identifier, with the profile's digest."""
+) -> tuple[dict[str, tuple[list[Finding], bool]], str | None, str | None]:
+    """Evaluate every claimed standard, with the profile's and the evidence map's digests."""
     if inputs.claims is None:
-        return {}, None
+        return {}, None, None
+    evidence_map = (
+        None
+        if inputs.claims.evidence_map_data is None
+        else parse_evidence_map(
+            inputs.claims.evidence_map_data, expected_sha256=inputs.claims.evidence_map_sha256
+        )
+    )
     known = frozenset(
         control_id.split("/", 1)[1]
         for pack in registry.values()
@@ -175,12 +191,30 @@ def _claims(
         repository=repository,
         mappings=inputs.claims.mappings,
         repeated=repeated_evidence(profile.rows),
+        evidence_map=evidence_map,
     )
     evaluated = {
         row.standard_id: (evaluate_claim(row, context), inputs.claims.bound)
         for row in profile.rows
     }
-    return evaluated, profile.sha256
+    return evaluated, profile.sha256, None if evidence_map is None else evidence_map.sha256
+
+
+def _foreign_pins(inputs: StandardsInputs) -> list[str]:
+    """Return the inputs whose expected digest is not the independently pinned one."""
+    pins = [
+        ("the Tier 0 profile", inputs.tier0.profile_sha256, PINNED_PROFILE_SHA256),
+        ("the standards registry", inputs.registry_sha256, PINNED_REGISTRY_SHA256),
+    ]
+    if inputs.claims is not None and inputs.claims.evidence_map_data is not None:
+        pins.append(
+            ("the evidence map", inputs.claims.evidence_map_sha256, PINNED_EVIDENCE_MAP_SHA256)
+        )
+    foreign: list[str] = []
+    for name, expected, pinned in pins:
+        if expected != pinned:
+            foreign.append(name)
+    return foreign
 
 
 def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
@@ -201,25 +235,32 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
     Raises
     ------
     StandardsAuditError
-        When a registry pin other than the pinned registry is used outside a dry run,
-        the Tier 0 result has no commit, a profile names another repository or commit,
-        or one pack identifier was supplied twice.
+        When a Tier 0 profile, registry or evidence map other than the pinned one is
+        used outside a dry run, the Tier 0 result has no commit or names another
+        subject than the tree, a profile names another repository or commit, or one
+        pack identifier was supplied twice.
     StandardsRegistryError
         When the registry bytes do not have the pin or are not well formed.
     """
-    if not inputs.dry_run and inputs.registry_sha256 != PINNED_REGISTRY_SHA256:
+    tier0 = inputs.tier0
+    foreign = _foreign_pins(inputs)
+    if foreign and not inputs.dry_run:
         raise StandardsAuditError(
-            "a registry other than the pinned one is admitted only in a dry run"
+            f"{', '.join(foreign)} other than the pinned ones are admitted only in a dry run"
         )
     registry = parse_registry(inputs.registry_data, expected_sha256=inputs.registry_sha256)
-    tier0 = inputs.tier0
     if tier0.unborn_head:
         raise StandardsAuditError("an unborn head has no standards audit")
+    tree = inputs.tree
+    if (tier0.repository, tier0.commit_sha, tier0.kind) != (tree.name, tree.revision, tree.kind):
+        raise StandardsAuditError(
+            "the Tier 0 result and the committed tree name different subjects"
+        )
     if inputs.profile is not None and inputs.profile.repository != tier0.repository:
         raise StandardsAuditError(
             f"the repository profile is for {inputs.profile.repository}, not {tier0.repository}"
         )
-    claims, profile_digest = _claims(inputs, registry)
+    claims, profile_digest, map_digest = _claims(inputs, registry)
     admissions = _admissions(inputs, registry)
     packs = [admissions[pack_id].to_dict() for pack_id in sorted(admissions)]
     packs += [
@@ -261,6 +302,7 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
         "verdict": "gap" if contradicted else "check",
         "verdict_reason": CONTRADICTED if contradicted else NO_SIGNER_BINDING,
         "inputs": {
+            "tier0_result_sha256": hashlib.sha256(tier0.to_json().encode()).hexdigest(),
             "registry_sha256": inputs.registry_sha256,
             "repository_profile_sha256": inputs.profile_sha256,
             "trust_store_digest": (
@@ -270,6 +312,7 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
             "standards_profile_sha256": profile_digest,
             "standards_profile_bound": None if claimed is None else claimed.bound,
             "practice_mapping_sha256": [] if claimed is None else sorted(claimed.mappings),
+            "evidence_map_sha256": map_digest,
         },
         "tier0": tier0.to_dict(),
         "packs": packs,
