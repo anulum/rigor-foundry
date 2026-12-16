@@ -522,3 +522,22 @@ def test_metadata_requires_the_agpl_text_of_the_hybrid_modules(metadata_reposito
     assert metadata_errors(metadata_repository) == [
         "LICENSES/AGPL-3.0-or-later.txt is not the canonical AGPL-3.0 licence text"
     ]
+
+
+def test_metadata_refuses_a_licence_classifier_beside_the_expression(
+    metadata_repository: Path,
+) -> None:
+    """A licence classifier would contradict the PEP 639 licence expression."""
+    path = metadata_repository / "pyproject.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "classifiers = [\n",
+            'classifiers = [\n    "License :: OSI Approved :: Apache Software License",\n',
+            1,
+        ),
+        encoding="utf-8",
+    )
+
+    assert metadata_errors(metadata_repository) == [
+        "project.classifiers must not name a licence beside the licence expression"
+    ]

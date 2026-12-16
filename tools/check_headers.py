@@ -88,7 +88,13 @@ def agpl_paths(root: Path = ROOT) -> tuple[frozenset[str], list[str]]:
 def header_errors(root: Path = ROOT) -> list[str]:
     """Return deterministic header failures for Git-visible files."""
     agpl, errors = agpl_paths(root)
-    for path in visible_files(root):
+    visible = visible_files(root)
+    tracked = {path.as_posix() for path in visible}
+    errors.extend(
+        f"REUSE.toml: AGPL annotation lists {path!r}, which is not a repository file"
+        for path in sorted(agpl - tracked)
+    )
+    for path in visible:
         if not needs_header(path):
             continue
         text = read_text(path, root)

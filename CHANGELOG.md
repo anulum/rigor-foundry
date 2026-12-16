@@ -134,6 +134,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The header guard refuses an AGPL-3.0-or-later path in `REUSE.toml` that names
+  no repository file, so a renamed hybrid module cannot leave a stale
+  declaration behind. The metadata guard refuses a `License ::` classifier
+  beside the PEP 639 licence expression, whatever the build backend accepts.
 - The commit message guard reports a subject longer than 72 characters as a
   note and accepts the commit. The length is a guideline for readable history;
   a Conventional Commits prefix, vendor-neutral attribution and the Seat

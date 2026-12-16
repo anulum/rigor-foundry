@@ -137,6 +137,8 @@ def metadata_errors(root: Path = ROOT) -> list[str]:
     if urls.get("Homepage") != EXPECTED_REPOSITORY:
         errors.append("project.urls.Homepage does not match the canonical repository")
     classifiers = set(project.get("classifiers", []))
+    if any(classifier.startswith("License ::") for classifier in classifiers):
+        errors.append("project.classifiers must not name a licence beside the licence expression")
     for minor in ("3.11", "3.12", "3.13"):
         classifier = f"Programming Language :: Python :: {minor}"
         if classifier not in classifiers:

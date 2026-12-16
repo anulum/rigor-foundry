@@ -112,3 +112,13 @@ def test_without_reuse_configuration_every_file_is_apache(tmp_path: Path) -> Non
     _write(root, "module.py", AGPL_HEADER_LINES)
     assert agpl_paths(root) == (frozenset(), [])
     assert header_errors(root) == ["module.py: missing canonical Apache-2.0 header"]
+
+
+def test_an_agpl_path_must_name_a_repository_file(tmp_path: Path) -> None:
+    """A declared AGPL path that no longer exists is a finding, not a silent pass."""
+    root = _unborn(tmp_path)
+    _reuse(root, '["pkg/ported.py", "pkg/renamed.py"]')
+    _write(root, "pkg/ported.py", AGPL_HEADER_LINES)
+    assert header_errors(root) == [
+        "REUSE.toml: AGPL annotation lists 'pkg/renamed.py', which is not a repository file"
+    ]
