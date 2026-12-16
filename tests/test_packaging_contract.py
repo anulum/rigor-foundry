@@ -178,8 +178,12 @@ def test_build_backend_and_base_image_are_immutable() -> None:
         "pluggy==1.7.0",
         "trove-classifiers==2026.9.21.13",
     ]
-    assert project["project"]["license"] == "Apache-2.0"
-    assert project["project"]["license-files"] == ["LICENSE", "NOTICE"]
+    assert project["project"]["license"] == "Apache-2.0 AND AGPL-3.0-or-later"
+    assert project["project"]["license-files"] == [
+        "LICENSE",
+        "NOTICE",
+        "LICENSES/AGPL-3.0-or-later.txt",
+    ]
     assert project["project"]["version"] == __version__
     assert project["project"]["scripts"] == {"rigor": "rigor_foundry.cli:main"}
     assert (
