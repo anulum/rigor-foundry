@@ -32,7 +32,7 @@ from tools.check_action_pins import action_pin_errors
 from tools.check_data_boundary import data_boundary_errors
 from tools.check_dependency_waivers import dependency_waiver_errors
 from tools.check_descriptive_production_naming import descriptive_naming_errors
-from tools.check_headers import header_errors
+from tools.check_headers import AGPL_HEADER_LINES, header_errors
 from tools.check_metadata import metadata_errors
 
 
@@ -76,8 +76,8 @@ def test_repository_audit_rejects_force_added_memory_in_clean_clone(tmp_path: Pa
     assert "private-root-content-cached" in audit_errors(repository.root)
 
 
-def test_adopter_licence_identifier_is_admitted_in_two_files_only(tmp_path: Path) -> None:
-    """The generator and its test may name an adopter's licence; no other file may."""
+def test_licence_terms_are_admitted_only_where_the_licence_is_declared(tmp_path: Path) -> None:
+    """The generator and its test may name an adopter's licence; a stray file may not."""
     repository = _snapshot_visible_repository(tmp_path / "repository")
     term = "AGPL-" + "3.0"
     assert sorted(ADOPTER_LICENCE_FILES) == [
@@ -98,6 +98,33 @@ def test_adopter_licence_identifier_is_admitted_in_two_files_only(tmp_path: Path
     assert audit_errors(repository.root) == [
         f"legacy or incompatible public term in licence-probe.md: {term}",
         f"legacy or incompatible public term in src/rigor_foundry/conformance.py: {retired}",
+    ]
+
+
+def test_hybrid_modules_carry_their_agpl_terms_and_declarations_only_the_identifier(
+    tmp_path: Path,
+) -> None:
+    """A module REUSE.toml declares AGPL carries its header; a declaration file gains no more."""
+    repository = _snapshot_visible_repository(tmp_path / "repository")
+    module = "src/rigor_foundry/hybrid_probe.py"
+    reuse = repository.root / "REUSE.toml"
+    declared = '    "src/rigor_foundry/tier0_commit_hooks.py",\n'
+    reuse_text = reuse.read_text(encoding="utf-8")
+    assert reuse_text.count(declared) == 1
+    reuse.write_text(
+        reuse_text.replace(declared, declared + f'    "{module}",\n'), encoding="utf-8"
+    )
+    header = "\n".join((*AGPL_HEADER_LINES, "# RigorFoundry — hybrid licence probe"))
+    repository.write_text(module, f'{header}\n"""Probe one declared hybrid module."""\n')
+    repository.commit()
+    assert audit_errors(repository.root) == []
+
+    retired = "Commercial " + "license available"
+    readme = repository.root / "README.md"
+    readme.write_text(readme.read_text(encoding="utf-8") + f"\n{retired}\n", encoding="utf-8")
+    repository.commit()
+    assert audit_errors(repository.root) == [
+        f"legacy or incompatible public term in README.md: {retired}"
     ]
 
 

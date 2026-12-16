@@ -20,7 +20,7 @@ from tools.check_action_pins import action_pin_errors
 from tools.check_data_boundary import data_boundary_errors
 from tools.check_dependency_waivers import dependency_waiver_errors
 from tools.check_descriptive_production_naming import descriptive_naming_errors
-from tools.check_headers import header_errors
+from tools.check_headers import agpl_paths, header_errors
 from tools.check_metadata import metadata_errors
 from tools.check_project_memory_privacy import project_memory_privacy_errors
 from tools.check_public_identity import public_identity_errors
@@ -89,6 +89,30 @@ FORBIDDEN_PUBLIC_TERMS = tuple(
 # forbidden in them, and the identifier stays forbidden everywhere else.
 ADOPTER_LICENCE_TERM = "".join(("AGPL-", "3.0"))
 ADOPTER_LICENCE_FILES = frozenset({"src/rigor_foundry/conformance.py", "tests/test_addendum_g.py"})
+# The hybrid licence (owner decision, 2026-12-16): the modules REUSE.toml declares
+# AGPL-3.0-or-later carry that identifier and the commercial-licence line of their
+# header. The licence declarations, the guards that check the hybrid split with their
+# tests, and the Tier 0 foundation tests, whose fixtures declare other repositories'
+# licences, may name the identifier. Both terms stay forbidden everywhere else.
+COMMERCIAL_LICENCE_TERM = "".join(("Commercial ", "license available"))
+LICENCE_IDENTIFIER_FILES = frozenset(
+    {
+        "CHANGELOG.md",
+        "CITATION.cff",
+        "CONTRIBUTING.md",
+        "NOTICE",
+        "README.md",
+        "REUSE.toml",
+        "codemeta.json",
+        "pyproject.toml",
+        "tests/test_check_headers.py",
+        "tests/test_check_metadata.py",
+        "tests/test_tier0_rules_f.py",
+        "tools/check_headers.py",
+        "tools/check_metadata.py",
+    }
+)
+COMMERCIAL_LINE_FILES = frozenset({"tools/check_headers.py"})
 FORBIDDEN_QUALITY_LABELS = tuple(
     "".join(parts) for parts in (("el", "ite"), ("sup", "erior"), ("str", "ong"), ("eta", "lon"))
 )
@@ -106,6 +130,9 @@ def audit_errors(root: Path = ROOT, *, strict_authoring: bool = False) -> list[s
     """
     errors: list[str] = []
     visible = visible_files(root)
+    # A glob in an AGPL annotation is refused by the header guard below; the
+    # exact paths it declares are the hybrid modules.
+    agpl, _globs = agpl_paths(root)
     visible_set = {path.as_posix() for path in visible}
     for required in REQUIRED_PATHS:
         if required not in visible_set:
@@ -121,8 +148,17 @@ def audit_errors(root: Path = ROOT, *, strict_authoring: bool = False) -> list[s
         )
         if path == Path("tools/audit.py"):
             continue
+        posix = path.as_posix()
         for term in FORBIDDEN_PUBLIC_TERMS:
-            if term == ADOPTER_LICENCE_TERM and path.as_posix() in ADOPTER_LICENCE_FILES:
+            if term == ADOPTER_LICENCE_TERM and (
+                posix in ADOPTER_LICENCE_FILES
+                or posix in LICENCE_IDENTIFIER_FILES
+                or posix in agpl
+            ):
+                continue
+            if term == COMMERCIAL_LICENCE_TERM and (
+                posix in COMMERCIAL_LINE_FILES or posix in agpl
+            ):
                 continue
             if term in text:
                 errors.append(f"legacy or incompatible public term in {path.as_posix()}: {term}")

@@ -98,6 +98,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The repository audit admits the hybrid licence's terms where the licence is
+  declared. The modules `REUSE.toml` declares AGPL-3.0-or-later carry that
+  identifier and the commercial-licence line of their header. The licence
+  declarations, the guards that check the hybrid split and their tests, and the
+  Tier 0 foundation tests may name the identifier. Both terms stay forbidden
+  everywhere else. The audit had refused them since the hybrid machinery landed.
 - The native Windows jobs extract the verified uv archive with Windows' own
   `tar.exe`. The hosted `windows-2025` image stopped shipping `unzip`, so the
   provisioning step ended with "command not found" before any test ran.
