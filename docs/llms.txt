@@ -75,4 +75,5 @@ from mkdocs.yml by tools/check_llms_txt.py; change the navigation, not this file
 - [Validation](https://anulum.github.io/rigor-foundry/validation/)
 - [Interpreter CI tests](https://anulum.github.io/rigor-foundry/ci-testing/)
 - [Security](https://anulum.github.io/rigor-foundry/security/)
+- [Threat model](https://anulum.github.io/rigor-foundry/THREAT_MODEL/)
 - [Fuzzing](https://anulum.github.io/rigor-foundry/fuzzing/)

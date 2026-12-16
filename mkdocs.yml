@@ -121,4 +121,5 @@ nav:
   - Validation: validation.md
   - Interpreter CI tests: ci-testing.md
   - Security: security.md
+  - Threat model: THREAT_MODEL.md
   - Fuzzing: fuzzing.md

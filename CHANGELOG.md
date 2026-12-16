@@ -7,6 +7,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `docs/THREAT_MODEL.md` names RigorFoundry's assets, trust boundaries, the
+  control that answers each threat and the residual risks outside the
+  boundary, with links to the security and architecture pages that specify
+  the controls. It is the threat model the Tier 0 v2 standard requires.
+
 - The foundation of the native Tier 0 v2 audit. `rigor_foundry.tier0_profile` reads
   the ratified profile from the path the caller names, refuses any bytes whose
   SHA-256 differs from the pinned revision 2026-12-10-v2, and never ships a copy.
