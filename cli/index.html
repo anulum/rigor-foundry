@@ -1139,6 +1139,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#plan-admission-attestation-provisional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Plan admission attestation (provisional)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#check-a-repository-policy" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2355,6 +2366,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../THREAT_MODEL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../fuzzing/" class="md-nav__link">
         
   
@@ -2494,6 +2532,17 @@
     <span class="md-ellipsis">
       
         Offline CRA preparation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#plan-admission-attestation-provisional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Plan admission attestation (provisional)
       
     </span>
   </a>
@@ -2795,6 +2844,40 @@ deadline semantics, payload partitions, exit codes, and legal-claims boundary.
 See <a href="../cra-rules/">CRA readiness rules and StandardPack</a> for policy activation,
 rule verification, pack signing, campaign integration, and the enforcement
 prohibition.</p>
+<h2 id="plan-admission-attestation-provisional">Plan admission attestation (provisional)<a class="headerlink" href="#plan-admission-attestation-provisional" title="Permanent link">&para;</a></h2>
+<pre><code class="language-bash">rigor plan-admission --changeset changeset.json --findings findings.json \
+  --profile-lock-sha256 &lt;active profile lock&gt; --pack &lt;pack id&gt;=&lt;pack sha256&gt; \
+  --ed25519-key gate-ed25519.pem --ml-dsa-65-key gate-ml-dsa-65.pem \
+  --key-epoch 1 --valid-minutes 30 --out changeset.dsse.json
+</code></pre>
+<p>The provisional <code>plan-admission</code> command signs the admission of one
+<code>plan_changeset.v1</code> document. It creates a DSSE envelope over an in-toto
+Statement v1 with the <code>plan_admission_predicate.v1</code> predicate. The statement binds the change set by
+the SHA-256 of its RFC 8785 bytes, taken with <code>plan_admission_attestation_sha256</code>
+set to <code>null</code>. It also names the change set's namespaces sorted, its base
+definitions, the active profile lock, each standard pack, the findings digest and
+the validity window.</p>
+<p>Both halves of the operator's <code>rigor_gate</code> key pair sign the same 90-byte message:
+the Ed25519 key, then the ML-DSA-65 key with the context <code>gotm.hybrid-dsse.v1</code>.
+The message is RigorFoundry's domain-separated signing message under
+<code>rigor-foundry.plan-admission.v1</code>, taken over the SHA-256 of the DSSE
+pre-authentication encoding. Each key identifier is the full stem of the pair's
+<code>gotm-key-bundle.v1</code>, <code>gotm:key:rigor_gate:e&lt;epoch&gt;:&lt;sha256&gt;</code>.</p>
+<p>The envelope file holds canonical RFC 8785 bytes with no trailing newline. Its
+SHA-256 is the value of the change set's <code>plan_admission_attestation_sha256</code>.</p>
+<p>The command prints:
+- the key stem;
+- the public key bundle;
+- the validity window;
+- that digest.</p>
+<p>The command refuses:
+- a key file that grants group or other permissions, is encrypted or holds another
+  kind of key;
+- a change set whose profile lock differs from <code>--profile-lock-sha256</code>;
+- an existing output file.</p>
+<p>Emission grants nothing. The verifier resolves the signer's key bundle from its own
+trust records and checks namespace approvals separately. The keys are never
+retained.</p>
 <h2 id="check-a-repository-policy">Check a repository policy<a class="headerlink" href="#check-a-repository-policy" title="Permanent link">&para;</a></h2>
 <pre><code class="language-bash">rigor policy-check --root . --policy config/draft-policy.json
 </code></pre>
