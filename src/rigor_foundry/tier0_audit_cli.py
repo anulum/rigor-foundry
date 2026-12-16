@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import re
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from typing import Final
@@ -21,8 +22,9 @@ from .git_provenance import GitRunner, GitTrustPolicy
 from .jcs import load_json_document
 from .safe_output import write_new_output
 from .tier0_audit import Tier0AuditError, audit_repository, decision_digests, parse_snapshot_facts
-from .tier0_profile import PINNED_PROFILE_SHA256, parse_tier0_profile
+from .tier0_profile import PINNED_PROFILE_SHA256, Tier0Profile, parse_tier0_profile
 from .tier0_repository import CommittedTree, RemoteFacts, RepoKind, read_committed_tree
+from .tier0_result import Tier0Result
 from .tier0_sarif import ProfileAnchor, profile_anchor, render_tier0_sarif, tier0_sarif
 
 MAX_PROFILE_BYTES: Final = 4 * 1024 * 1024
@@ -57,10 +59,47 @@ def _committed_profile(
     return profile_anchor(relative, text) if committed.show(relative) == text else None
 
 
-def _run(
-    args: argparse.Namespace, *, git_policy: Callable[[argparse.Namespace], GitTrustPolicy]
-) -> int:
-    """Audit the repository and print or write its ``rigor.tier0.v1`` result."""
+@dataclass(frozen=True)
+class Tier0Run:
+    """One Tier 0 audit run from command-line inputs: its profile, tree and result."""
+
+    profile: Tier0Profile
+    profile_bytes: bytes
+    committed: CommittedTree
+    result: Tier0Result
+
+
+def add_tier0_input_arguments(parser: argparse.ArgumentParser) -> None:
+    """Register the inputs of one Tier 0 audit on a command's parser."""
+    parser.add_argument("--profile", type=Path, required=True)
+    parser.add_argument("--profile-sha256", default=PINNED_PROFILE_SHA256)
+    parser.add_argument("--repository", type=Path, required=True)
+    parser.add_argument("--name")
+    parser.add_argument("--kind", choices=[kind.value for kind in RepoKind], default="flagship")
+    parser.add_argument("--revision")
+    parser.add_argument("--snapshot", type=Path)
+    parser.add_argument("--decision-record", type=Path, action="append", default=[])
+    parser.add_argument("--evidence-root", type=Path)
+    parser.add_argument("--allowed-signers", type=Path)
+
+
+def tier0_run(
+    args: argparse.Namespace, git_policy: Callable[[argparse.Namespace], GitTrustPolicy]
+) -> Tier0Run:
+    """Audit the repository the Tier 0 inputs name and return the run.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Parsed arguments holding the inputs :func:`add_tier0_input_arguments` registers.
+    git_policy : Callable[[argparse.Namespace], GitTrustPolicy]
+        Builds the Git trust policy from the same arguments.
+
+    Returns
+    -------
+    Tier0Run
+        The parsed profile and its bytes, the committed tree and the result.
+    """
     profile_bytes, _profile_digest = read_import_file(
         args.profile, maximum_bytes=MAX_PROFILE_BYTES, label="Tier 0 profile"
     )
@@ -107,6 +146,20 @@ def _run(
         else None,
         input_digests=inputs,
     )
+    return Tier0Run(profile, profile_bytes, committed, result)
+
+
+def _run(
+    args: argparse.Namespace, *, git_policy: Callable[[argparse.Namespace], GitTrustPolicy]
+) -> int:
+    """Audit the repository and print or write its ``rigor.tier0.v1`` result."""
+    run = tier0_run(args, git_policy)
+    profile, profile_bytes, committed, result = (
+        run.profile,
+        run.profile_bytes,
+        run.committed,
+        run.result,
+    )
     sarif_paths = ((args.sarif_out, False), (args.code_scanning_sarif_out, True))
     wanted = [(path, anchored_only) for path, anchored_only in sarif_paths if path is not None]
     licence = _profile_licence(args.profile) if wanted and args.sarif_profile_text else None
@@ -144,16 +197,7 @@ def add_tier0_audit_command(
             "facts come from a captured snapshot, never from the network."
         ),
     )
-    parser.add_argument("--profile", type=Path, required=True)
-    parser.add_argument("--profile-sha256", default=PINNED_PROFILE_SHA256)
-    parser.add_argument("--repository", type=Path, required=True)
-    parser.add_argument("--name")
-    parser.add_argument("--kind", choices=[kind.value for kind in RepoKind], default="flagship")
-    parser.add_argument("--revision")
-    parser.add_argument("--snapshot", type=Path)
-    parser.add_argument("--decision-record", type=Path, action="append", default=[])
-    parser.add_argument("--evidence-root", type=Path)
-    parser.add_argument("--allowed-signers", type=Path)
+    add_tier0_input_arguments(parser)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--sarif-out", type=Path)
     parser.add_argument("--code-scanning-sarif-out", type=Path)

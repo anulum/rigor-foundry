@@ -7,6 +7,19 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rigor standards-audit` checks the standards a repository claims. It now computes
+  the commit's Tier 0 result in the same run, with the `tier0-audit` inputs, and
+  embeds it; the supplied `--tier0-result` is gone. A standards profile read from
+  the commit (`--standards-profile-path`) binds its claims to it; one read from a
+  file (`--standards-profile`) does not. Promoted claims are checked: the mapped
+  Tier 0 rows cited and `y`, each artefact a regular file at the commit with its
+  digest, the evidence digest that artefact's or the RFC 8785 digest of all of
+  them in order, no evidence digest serving two claims, a practice mapping
+  (`--practice-mapping`, provisional `rigor.practice-mapping.v1`) for framework
+  standards and a badge level for OpenSSF. A bound claim shown false is `gap`;
+  evidence that cannot be verified yet stays `check`, and every reason carries a
+  code. `CommittedTree.blob` reads a regular file's exact bytes at the commit and
+  refuses links, submodules, directories and path aliases.
 - `rigor standards-audit` audits one repository commit against the StandardPacks
   of the pinned standards registry and emits a `rigor.standards.v1` result joined
   to the commit's `rigor.tier0.v1` result. RIGOR recomputes each pack's source

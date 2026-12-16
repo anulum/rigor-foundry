@@ -11,15 +11,20 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Final
 
 from .cra_sbom import read_import_file
+from .git_provenance import GitTrustPolicy
 from .jcs import load_json_document
 from .safe_output import write_new_output
 from .standards_applicability import parse_repository_profile
-from .standards_audit import StandardsInputs, audit_standards
+from .standards_audit import StandardsClaims, StandardsInputs, audit_standards
+from .standards_claims import parse_practice_mapping
 from .standards_registry import PINNED_REGISTRY_SHA256
+from .tier0_audit_cli import Tier0Run, add_tier0_input_arguments, tier0_run
 from .trust import VerificationTrustStore
 
 MAX_DOCUMENT_BYTES: Final = 4 * 1024 * 1024
@@ -31,9 +36,37 @@ def _read(path: Path, label: str) -> tuple[object, str]:
     return load_json_document(payload, label=label), digest
 
 
-def _run(args: argparse.Namespace) -> int:
+def _claims(args: argparse.Namespace, run: Tier0Run) -> StandardsClaims | None:
+    """Return the standards profile the arguments name, with its binding and mappings."""
+    mappings = {
+        mapping.sha256: mapping
+        for mapping in (
+            parse_practice_mapping(
+                read_import_file(path, maximum_bytes=MAX_DOCUMENT_BYTES, label="mapping")[0]
+            )
+            for path in args.practice_mapping
+        )
+    }
+    if args.standards_profile_path is not None:
+        data = run.committed.blob(args.standards_profile_path)
+        if data is None:
+            raise ValueError(f"{args.standards_profile_path} is not in the audited commit")
+        return StandardsClaims(profile_data=data, bound=True, mappings=mappings)
+    if args.standards_profile is not None:
+        data = read_import_file(
+            args.standards_profile, maximum_bytes=MAX_DOCUMENT_BYTES, label="standards profile"
+        )[0]
+        return StandardsClaims(profile_data=data, bound=False, mappings=mappings)
+    if mappings:
+        raise ValueError("--practice-mapping needs a standards profile")
+    return None
+
+
+def _run(
+    args: argparse.Namespace, *, git_policy: Callable[[argparse.Namespace], GitTrustPolicy]
+) -> int:
     """Audit the commit and print or write its ``rigor.standards.v1`` result."""
-    tier0, tier0_digest = _read(args.tier0_result, "Tier 0 result")
+    run = tier0_run(args, git_policy)
     registry_data = read_import_file(
         args.registry, maximum_bytes=MAX_DOCUMENT_BYTES, label="standards registry"
     )[0]
@@ -48,12 +81,10 @@ def _run(args: argparse.Namespace) -> int:
         read_import_file(path, maximum_bytes=MAX_DOCUMENT_BYTES, label="owner decision")[1]
         for path in args.owner_decision
     )
-    if not isinstance(tier0, dict):
-        raise ValueError("the Tier 0 result is not a JSON object")
     result = audit_standards(
         StandardsInputs(
-            tier0_result=tier0,
-            tier0_result_sha256=tier0_digest,
+            tier0=run.result,
+            tree=run.committed,
             registry_data=registry_data,
             registry_sha256=args.registry_sha256,
             packs=[_read(path, "StandardPack")[0] for path in args.pack],
@@ -62,6 +93,7 @@ def _run(args: argparse.Namespace) -> int:
             trust_store=trust_store,
             decision_digests=decisions,
             dry_run=args.dry_run,
+            claims=_claims(args, run),
         )
     )
     text = json.dumps(result, sort_keys=True, separators=(",", ":")) + "\n"
@@ -74,27 +106,41 @@ def _run(args: argparse.Namespace) -> int:
 
 def add_standards_audit_command(
     subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    add_git_arguments: Callable[[argparse.ArgumentParser], None],
+    git_policy: Callable[[argparse.Namespace], GitTrustPolicy],
 ) -> None:
-    """Register the standards audit of one repository commit."""
+    """Register the standards audit of one repository commit with the shared Git controls."""
     parser = subparsers.add_parser(
         "standards-audit",
         help=(
             "Audit one repository commit against the StandardPacks of the pinned standards "
-            "registry, joined to its Tier 0 result; no control passes without a pack-signing "
-            "binding."
+            "registry and the standards it claims, with its Tier 0 result computed in the "
+            "same run; no control passes without a pack-signing binding."
         ),
     )
-    parser.add_argument("--tier0-result", type=Path, required=True)
+    add_tier0_input_arguments(parser)
     parser.add_argument("--registry", type=Path, required=True)
     parser.add_argument("--registry-sha256", default=PINNED_REGISTRY_SHA256)
     parser.add_argument("--pack", type=Path, action="append", default=[])
     parser.add_argument("--repository-profile", type=Path)
     parser.add_argument("--trust-store", type=Path)
     parser.add_argument("--owner-decision", type=Path, action="append", default=[])
+    claims = parser.add_mutually_exclusive_group()
+    claims.add_argument(
+        "--standards-profile-path",
+        help="The standards profile's path in the audited commit; its claims are bound to it.",
+    )
+    claims.add_argument(
+        "--standards-profile",
+        type=Path,
+        help="A standards profile file; its claims are not bound to the commit.",
+    )
+    parser.add_argument("--practice-mapping", type=Path, action="append", default=[])
     parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Admit dry-run packs; the result is labelled a dry run and binds nothing.",
     )
     parser.add_argument("--out", type=Path)
-    parser.set_defaults(handler=_run)
+    add_git_arguments(parser)
+    parser.set_defaults(handler=partial(_run, git_policy=git_policy))

@@ -12,15 +12,19 @@ repository and full commit and names every input by its digest. It covers every
 control of the pinned registry, whether or not its pack was supplied, so a
 missing pack cannot shrink the audit.
 
+The Tier 0 result is computed in the same run, on the same committed tree, so
+the cells a claim cites are RIGOR's own. A standards profile, read from the
+audited commit or supplied with the repository and commit it names, adds the
+standards the repository claims; the evidence for each claim is checked.
+
 No control passes yet. Signing a StandardPack needs an explicit pack-signing
-binding from the delegation authority, and none exists, so every control is
-``check`` and the result says why. Admission, applicability and their reasons
-are computed in full, so the result already shows what blocks each control.
+binding from the delegation authority, and none exists, so a control is at most
+``check``. A control is ``gap`` when the repository's own claim is contradicted
+at the commit and the profile is bound to it. Every reason carries a code.
 """
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
@@ -28,8 +32,11 @@ from typing import Final
 from .standard_pack import ControlDefinition
 from .standards_admission import PackAdmission, admit_pack
 from .standards_applicability import Applicability, RepositoryProfile, control_applicability
+from .standards_claims import PracticeMapping, parse_standards_profile
+from .standards_evidence import ClaimContext, Finding, evaluate_claim, repeated_evidence
 from .standards_registry import PINNED_REGISTRY_SHA256, RegistryPack, parse_registry
-from .tier0_result import TIER0_RESULT_SCHEMA
+from .tier0_repository import CommittedTree
+from .tier0_result import Tier0Result
 from .trust import VerificationTrustStore
 
 STANDARDS_RESULT_SCHEMA: Final = "rigor.standards.v1"
@@ -37,7 +44,7 @@ NO_SIGNER_BINDING: Final = (
     "no explicit pack-signing binding exists: the delegation authority has issued none, "
     "so no StandardPack signature carries authority"
 )
-_FULL_COMMIT: Final = re.compile(r"[0-9a-f]{40}")
+CONTRADICTED: Final = "a standard the repository claims is contradicted at this commit"
 
 
 class StandardsAuditError(ValueError):
@@ -45,11 +52,20 @@ class StandardsAuditError(ValueError):
 
 
 @dataclass(frozen=True)
+class StandardsClaims:
+    """A standards profile's bytes, whether they are bound to the audited commit, and mappings."""
+
+    profile_data: bytes
+    bound: bool
+    mappings: Mapping[str, PracticeMapping]
+
+
+@dataclass(frozen=True)
 class StandardsInputs:
     """Everything one standards audit reads, with the digests it is bound by."""
 
-    tier0_result: Mapping[str, object]
-    tier0_result_sha256: str
+    tier0: Tier0Result
+    tree: CommittedTree
     registry_data: bytes
     registry_sha256: str
     packs: Sequence[object]
@@ -58,22 +74,12 @@ class StandardsInputs:
     trust_store: VerificationTrustStore | None
     decision_digests: frozenset[str]
     dry_run: bool
+    claims: StandardsClaims | None = None
 
 
-def _subject(tier0: Mapping[str, object]) -> tuple[str, str, str]:
-    """Return the repository, full commit and kind of a ``rigor.tier0.v1`` result."""
-    if tier0.get("schema_version") != TIER0_RESULT_SCHEMA:
-        raise StandardsAuditError(f"the Tier 0 result must be {TIER0_RESULT_SCHEMA}")
-    repository, commit, kind = (tier0.get(key) for key in ("repository", "commit_sha", "kind"))
-    if not isinstance(repository, str) or not repository:
-        raise StandardsAuditError("the Tier 0 result names no repository")
-    if not isinstance(commit, str) or _FULL_COMMIT.fullmatch(commit) is None:
-        raise StandardsAuditError(
-            "the Tier 0 result has no full commit; an unborn head has no audit"
-        )
-    if not isinstance(kind, str) or not kind:
-        raise StandardsAuditError("the Tier 0 result names no repository kind")
-    return repository, commit, kind
+def _reason(code: str, detail: str) -> dict[str, str]:
+    """Return one coded reason."""
+    return {"code": code, "detail": detail}
 
 
 def _admissions(
@@ -95,13 +101,22 @@ def _admissions(
     return admissions
 
 
-def _pack_reason(pack_id: str, admission: PackAdmission | None) -> str:
+def _pack_reason(pack_id: str, admission: PackAdmission | None) -> dict[str, str]:
     """Return what the state of a control's pack says about the control."""
     if admission is None:
-        return f"pack {pack_id} was not supplied"
+        return _reason("pack-not-supplied", f"pack {pack_id} was not supplied")
     if not admission.admitted:
-        return f"pack {pack_id} was refused"
-    return f"pack {pack_id} was admitted"
+        return _reason("pack-refused", f"pack {pack_id} was refused")
+    return _reason("pack-admitted", f"pack {pack_id} was admitted")
+
+
+def _claim_reasons(findings: list[Finding], bound: bool) -> tuple[str, list[dict[str, str]]]:
+    """Return a claim's status and coded reasons; only a bound claim can be a gap."""
+    reasons = [finding.to_dict() for finding in findings]
+    contradicted = any(finding.contradiction for finding in findings)
+    if contradicted and not bound:
+        reasons.append(_reason("profile-not-bound", "the claims are not bound to this commit"))
+    return ("gap" if contradicted and bound else "check"), reasons
 
 
 def _control_entry(
@@ -109,22 +124,63 @@ def _control_entry(
     expected: RegistryPack,
     admission: PackAdmission | None,
     inputs: StandardsInputs,
-    kind: str,
+    claim: tuple[list[Finding], bool] | None,
 ) -> dict[str, object]:
-    """Return one control's applicability, status and reasons."""
+    """Return one control's applicability, status and coded reasons."""
     applicability, why = control_applicability(
-        expected.scope(control.control_id), control, inputs.profile, kind
+        expected.scope(control.control_id), control, inputs.profile, inputs.tier0.kind.value
     )
-    reasons = [_pack_reason(expected.pack_id, admission), why, NO_SIGNER_BINDING]
+    reasons = [
+        _pack_reason(expected.pack_id, admission),
+        _reason(f"applicability-{applicability.value}", why),
+    ]
+    status = "check"
+    if claim is None:
+        reasons.append(_reason("no-claim", "the repository claims nothing for this standard"))
+    else:
+        status, claim_reasons = _claim_reasons(*claim)
+        reasons += claim_reasons
+    reasons.append(_reason("no-signer-binding", NO_SIGNER_BINDING))
     return {
         "control_id": control.control_id,
         "pack_id": expected.pack_id,
         "version": control.version,
         "mode": control.mode,
         "applicability": applicability.value,
-        "status": "check",
+        "status": status,
         "reasons": reasons,
     }
+
+
+def _claims(
+    inputs: StandardsInputs, registry: Mapping[str, RegistryPack]
+) -> tuple[dict[str, tuple[list[Finding], bool]], str | None]:
+    """Evaluate every claimed standard, keyed by its identifier, with the profile's digest."""
+    if inputs.claims is None:
+        return {}, None
+    known = frozenset(
+        control_id.split("/", 1)[1]
+        for pack in registry.values()
+        for control_id in pack.control_ids()
+    )
+    profile = parse_standards_profile(inputs.claims.profile_data, known)
+    repository = inputs.tier0.repository
+    if profile.repository is not None and profile.repository != repository:
+        raise StandardsAuditError(f"the standards profile is for {profile.repository}")
+    if profile.commit_sha is not None and profile.commit_sha != inputs.tier0.commit_sha:
+        raise StandardsAuditError(f"the standards profile is for commit {profile.commit_sha}")
+    context = ClaimContext(
+        tier0=inputs.tier0,
+        tree=inputs.tree,
+        repository=repository,
+        mappings=inputs.claims.mappings,
+        repeated=repeated_evidence(profile.rows),
+    )
+    evaluated = {
+        row.standard_id: (evaluate_claim(row, context), inputs.claims.bound)
+        for row in profile.rows
+    }
+    return evaluated, profile.sha256
 
 
 def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
@@ -133,21 +189,21 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
     Parameters
     ----------
     inputs : StandardsInputs
-        The joined Tier 0 result, the registry bytes and the pin they must have, the
-        supplied packs, the repository profile, the trust store and owner decisions,
-        and their digests.
+        The in-process Tier 0 result and its committed tree, the registry bytes and the
+        pin they must have, the supplied packs, the repository profile, the trust store,
+        owner decisions and claims, and their digests.
 
     Returns
     -------
     dict[str, object]
-        The result document.
+        The result document, with the Tier 0 result it joins.
 
     Raises
     ------
     StandardsAuditError
         When a registry pin other than the pinned registry is used outside a dry run,
-        the Tier 0 result names no full commit, the profile is for another
-        repository, or one pack identifier was supplied twice.
+        the Tier 0 result has no commit, a profile names another repository or commit,
+        or one pack identifier was supplied twice.
     StandardsRegistryError
         When the registry bytes do not have the pin or are not well formed.
     """
@@ -156,11 +212,14 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
             "a registry other than the pinned one is admitted only in a dry run"
         )
     registry = parse_registry(inputs.registry_data, expected_sha256=inputs.registry_sha256)
-    repository, commit, kind = _subject(inputs.tier0_result)
-    if inputs.profile is not None and inputs.profile.repository != repository:
+    tier0 = inputs.tier0
+    if tier0.unborn_head:
+        raise StandardsAuditError("an unborn head has no standards audit")
+    if inputs.profile is not None and inputs.profile.repository != tier0.repository:
         raise StandardsAuditError(
-            f"the repository profile is for {inputs.profile.repository}, not {repository}"
+            f"the repository profile is for {inputs.profile.repository}, not {tier0.repository}"
         )
+    claims, profile_digest = _claims(inputs, registry)
     admissions = _admissions(inputs, registry)
     packs = [admissions[pack_id].to_dict() for pack_id in sorted(admissions)]
     packs += [
@@ -179,31 +238,40 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
     ]
     controls = [
         _control_entry(
-            ControlDefinition.from_dict(raw), expected, admissions.get(pack_id), inputs, kind
+            control,
+            expected,
+            admissions.get(pack_id),
+            inputs,
+            claims.get(control.control_id.split("/", 1)[1]),
         )
         for pack_id, expected in sorted(registry.items())
-        for raw in expected.controls
+        for control in (ControlDefinition.from_dict(raw) for raw in expected.controls)
     ]
     counts = {state.value: 0 for state in Applicability}
-    for control in controls:
-        counts[str(control["applicability"])] += 1
+    for control_entry in controls:
+        counts[str(control_entry["applicability"])] += 1
+    contradicted = any(entry["status"] == "gap" for entry in controls)
+    claimed = inputs.claims
     return {
         "schema_version": STANDARDS_RESULT_SCHEMA,
-        "repository": repository,
-        "commit_sha": commit,
-        "kind": kind,
+        "repository": tier0.repository,
+        "commit_sha": tier0.commit_sha,
+        "kind": tier0.kind.value,
         "dry_run": inputs.dry_run,
-        "verdict": "check",
-        "verdict_reason": NO_SIGNER_BINDING,
+        "verdict": "gap" if contradicted else "check",
+        "verdict_reason": CONTRADICTED if contradicted else NO_SIGNER_BINDING,
         "inputs": {
-            "tier0_result_sha256": inputs.tier0_result_sha256,
             "registry_sha256": inputs.registry_sha256,
             "repository_profile_sha256": inputs.profile_sha256,
             "trust_store_digest": (
                 None if inputs.trust_store is None else inputs.trust_store.trust_store_digest
             ),
             "owner_decision_sha256": sorted(inputs.decision_digests),
+            "standards_profile_sha256": profile_digest,
+            "standards_profile_bound": None if claimed is None else claimed.bound,
+            "practice_mapping_sha256": [] if claimed is None else sorted(claimed.mappings),
         },
+        "tier0": tier0.to_dict(),
         "packs": packs,
         "controls": controls,
         "applicability_counts": counts,

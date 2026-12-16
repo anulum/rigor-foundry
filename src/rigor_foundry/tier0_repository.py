@@ -135,6 +135,43 @@ class CommittedTree:
         _code, data = _run(self.runner, self.path, "show", f"{self.revision}:{relative}")
         return data.decode("utf-8", errors="replace")
 
+    def blob(self, relative: str) -> bytes | None:
+        """Return the exact bytes of a regular file at the revision, or ``None`` when absent.
+
+        The entry is looked up by its exact name at the commit and read as a raw blob,
+        so binary content keeps its bytes and an empty file is told apart from a
+        missing one. An unborn head has no files.
+
+        Raises
+        ------
+        RepositoryError
+            When the path is not a plain repository path (empty, absolute, with a
+            backslash, a NUL, or an empty, ``.`` or ``..`` segment) or names a
+            symbolic link, a submodule or a directory.
+        """
+        segments = relative.split("/")
+        if (
+            not relative
+            or "\\" in relative
+            or "\0" in relative
+            or any(segment in {"", ".", ".."} for segment in segments)
+        ):
+            raise RepositoryError(f"{relative!r} is not a plain repository path")
+        if self.unborn_head:
+            return None
+        _code, listing = _run(
+            self.runner, self.path, "ls-tree", "-z", self.revision, "--", relative
+        )
+        entries = [entry for entry in listing.split(b"\0") if entry]
+        named = [entry for entry in entries if entry.partition(b"\t")[2] == relative.encode()]
+        if not named:
+            return None
+        mode, _kind, oid = named[0].partition(b"\t")[0].split(b" ")
+        if mode not in {b"100644", b"100755"}:
+            raise RepositoryError(f"{relative} is not a regular file (mode {mode.decode()})")
+        _code, data = _run(self.runner, self.path, "cat-file", "blob", oid.decode())
+        return data
+
     def release_tags(self) -> tuple[str, ...]:
         """Return the names of the repository's ``v*`` tags, sorted.
 

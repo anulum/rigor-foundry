@@ -18,6 +18,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+from collections.abc import Mapping
 from typing import Any
 
 from signing_fixtures import pack_signature
@@ -31,6 +32,13 @@ from rigor_foundry.standard_pack import (
     StandardPack,
 )
 from rigor_foundry.standards_admission import BASELINE_LICENCE
+from rigor_foundry.tier0_profile import STATUSES, parse_tier0_profile
+from rigor_foundry.tier0_repository import RepoKind
+from rigor_foundry.tier0_result import Tier0Result, build_result
+from rigor_foundry.tier0_rules_c import C_ROWS
+from rigor_foundry.tier0_rules_f import F_ROWS
+from rigor_foundry.tier0_rules_p import P_ROWS, T_ROWS
+from rigor_foundry.tier0_rules_r import R_ROWS
 
 DECISION_TEXT = b"Owner decision record for a decision-backed pack licence.\n"
 DECISION_SHA256 = hashlib.sha256(DECISION_TEXT).hexdigest()
@@ -109,6 +117,8 @@ def registry_document() -> dict[str, Any]:
                 condition=_condition("repo.kind", "website"),
             ),
             _entry("future-crypto", "domain", "WATCH", "general"),
+            _entry("reuse-3.3-spdx", "core", "NOW", "general"),
+            _entry("openssf-best-practices", "domain", "ADOPT", "general"),
             _entry(
                 "audio-safety",
                 "domain",
@@ -223,15 +233,36 @@ def changed_registry(**changes: Any) -> dict[str, Any]:
     return document
 
 
-def tier0_result(**changes: Any) -> dict[str, Any]:
-    """Return a ``rigor.tier0.v1`` result document for one repository commit."""
-    return {
-        "schema_version": "rigor.tier0.v1",
-        "repository": "demo",
-        "commit_sha": "a" * 40,
-        "kind": "flagship",
-        **changes,
+ROW_IDS = [row_id for rows in (F_ROWS, P_ROWS, C_ROWS, R_ROWS, T_ROWS) for row_id, _rule in rows]
+TIER0_PROFILE_BYTES = json.dumps(
+    {
+        "revision": "test-133",
+        "checker_statuses": list(STATUSES),
+        "practice_row_count": len(ROW_IDS),
+        "practice_rows": [
+            {
+                "id": row_id,
+                "practice": f"practice {row_id}",
+                "stage": row_id[0],
+                "phase": "local_scaffold",
+                "applicability": "all",
+                "marker": "tracked files",
+                "status": "decided",
+            }
+            for row_id in ROW_IDS
+        ],
     }
+).encode("utf-8")
+TIER0_PROFILE_SHA256 = hashlib.sha256(TIER0_PROFILE_BYTES).hexdigest()
+
+
+def tier0_result_for(
+    commit: str, cells: Mapping[str, str] | None = None, repository: str = "demo"
+) -> Tier0Result:
+    """Return a Tier 0 result value for one commit: every row y unless ``cells`` says otherwise."""
+    profile = parse_tier0_profile(TIER0_PROFILE_BYTES, expected_sha256=TIER0_PROFILE_SHA256)
+    statuses = dict.fromkeys(ROW_IDS, "y") | dict(cells or {})
+    return build_result(profile, repository, RepoKind.FLAGSHIP, commit, statuses)
 
 
 def profile(**changes: Any) -> dict[str, Any]:

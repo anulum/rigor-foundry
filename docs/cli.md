@@ -211,18 +211,23 @@ Each profile row is a rule `tier0/<row>`.
 ## Standards audit (provisional)
 
 ```bash
-rigor standards-audit --tier0-result tier0.json --registry standards.json \
+rigor standards-audit --profile enterprise_repository_tier0_profile.json \
+  --repository path/to/repository --snapshot mirror-snapshot.json \
+  --registry standards.json \
   --pack uwg-now-core.json --pack uwg-adopt-engineering.json \
   --pack uwg-domain-regulatory.json --pack uwg-watch-horizon.json \
   --repository-profile repository-profile.json --trust-store packs-trust.json \
-  --out standards.json.result
+  --standards-profile-path standards/profile.json \
+  --practice-mapping openssf-mapping.json --out standards.json.result
 ```
 
 The provisional `standards-audit` command audits one repository commit against
 the StandardPacks that ORDINANTIA compiles from its standards registry. It emits a
-`rigor.standards.v1` result, joined to the `rigor.tier0.v1` result of the same
-repository and full commit (`--tier0-result`). The result names every input by
-its digest.
+`rigor.standards.v1` result for the commit and names every input by its digest.
+It computes the commit's `rigor.tier0.v1` result in the same run, with the same
+inputs as `tier0-audit` (`--profile`, `--repository`, `--revision`, `--snapshot`,
+`--decision-record`, `--evidence-root`, `--allowed-signers` and the Git trust
+options), and embeds it, so the Tier 0 cells it relies on are its own.
 
 - **The registry** is read from `--registry` and refused unless its SHA-256 is the
   pinned digest. `--registry-sha256` names another, which is admitted only in a dry
@@ -245,10 +250,28 @@ its digest.
 - **Coverage.** Every control of the registry appears in the result, whether or
   not its pack was supplied, so a missing pack cannot shrink the audit.
 
+- **Claims.** The standards the repository claims come from a standards profile:
+  `--standards-profile-path` reads it from the audited commit, which binds the
+  claims to it; `--standards-profile` reads a file, whose claims stay unbound.
+  For each promoted claim (`implements`, `conformance-tested`, `certified`) RIGOR
+  checks the evidence: the Tier 0 rows the standard needs must be cited and be `y`
+  in its own Tier 0 result; each named artefact must be a regular file at the
+  commit with the stated SHA-256, read as raw bytes; the evidence digest must be
+  that artefact's, or the RFC 8785 digest of `{"artifacts": [...]}` in the given
+  order; one evidence digest may not serve two claims without distinct artefacts.
+  A framework standard needs a practice mapping (`--practice-mapping`, schema
+  `rigor.practice-mapping.v1`, provisional) for the same standard and repository,
+  and OpenSSF a valid badge level.
+- **Gap or check.** A bound claim that RIGOR can show to be false is `gap`, and so
+  is the verdict. Evidence it cannot verify yet stays `check`: a tool report or
+  test digest without a resolver, a CI link, a mapping or badge without
+  authentication, a cited row that is not `y`, or an unbound profile. Every reason
+  carries a code.
+
 No control passes yet. A verified signature shows integrity, not authority, and
 signing StandardPacks needs an explicit pack-signing binding that the delegation
-authority has not issued. Every control is therefore `check`, with the reasons
-that apply to it, and the verdict is `check`.
+authority has not issued. A control is therefore at most `check`, with the
+reasons that apply to it, unless a claim is shown false.
 
 Packs marked as dry runs, by any SemVer prerelease version or a dry-run source
 URI, are refused unless `--dry-run` is given. A dry-run result carries

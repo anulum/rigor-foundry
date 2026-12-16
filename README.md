@@ -177,7 +177,7 @@ explicit policy/evidence paths and no remediation authority.
 | `rigor cra-pack` | Emit the CRA StandardPack signed by a caller-supplied Ed25519 key. |
 | `rigor plan-admission` | Sign a plan change set's admission with the operator's Ed25519 and ML-DSA-65 gate keys. |
 | `rigor tier0-audit` | Audit one repository against the pinned Tier 0 v2 profile from a captured mirror snapshot, offline. |
-| `rigor standards-audit` | Audit one commit against the StandardPacks of the pinned standards registry, fail closed until pack signing is bound. |
+| `rigor standards-audit` | Audit one commit against the StandardPacks of the pinned standards registry and the standards it claims, with its own Tier 0 result; fail closed until pack signing is bound. |
 
 `rigor --version` reports the canonical installed package version. The exact
 stable/provisional top-level import inventory and deprecation policy are
