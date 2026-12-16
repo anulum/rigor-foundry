@@ -1,0 +1,353 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — Tier 0 v2 core rows over real committed repositories
+"""Evaluate the 50 core rows over real committed repositories.
+
+The cases for C08, C11, C23 and C46-C48 are ported from the test suite of the
+ecosystem's reviewed Tier 0 v2 checker; there they were written over hand-built
+repository records, here every view is built by
+:func:`rigor_foundry.tier0_view.build_view` from a repository committed with Git
+and read through :func:`rigor_foundry.tier0_repository.read_committed_tree`.
+Nothing is substituted. The file stays AGPL-3.0-or-later with the rows it holds.
+"""
+
+from __future__ import annotations
+
+from functools import cache
+from pathlib import Path
+
+import pytest
+from repository_audit_git_repository import GitRepository
+
+from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.tier0_repository import RepoKind, Tier0Snapshot, read_committed_tree
+from rigor_foundry.tier0_rules_c import (
+    C_ROWS,
+    MISSING_DOCSTRING_CATEGORY,
+    evaluate_core_rows,
+    has_docstring_enforcement,
+)
+from rigor_foundry.tier0_view import Tier0View, build_view
+
+PROJECT = '[project]\nname = "demo"\nrequires-python = ">=3.12"\n'
+WORKFLOW = (
+    "on: push\njobs:\n  test:\n    runs-on: ubuntu-24.04-arm\n    steps:\n"
+    "      - run: cargo doc --no-deps\n"
+    "      - run: python -m pytest --python 3.13t\n"
+    "      - run: codecov upload; codspeed run\n"
+    "      - run: python -m pytest --allow-prereleases 3.16\n"
+    "      - run: pip install --upgrade-deps canary\n"
+    "      - run: pytest --nbmake notebooks\n"
+    "      - run: cargo +nightly msrv check\n"
+    "      - run: cosign sign-blob models/weights.safetensors\n"
+)
+CONFIG = (
+    "# hypothesis atheris clusterfuzzlite mutmut doctest-modules griffe check\n"
+    "# import-linter deptry lowest-direct pytest-randomly xenon --max-absolute B\n"
+    "# interrogate vulture pyright pint typeguard syrupy -Zsanitizer=address\n"
+    "# loom cargo careful cargo hack cargo llvm-cov dvc cargo semver-checks\n"
+    "# cargo audit cargo deny miri kani\n"
+    "# clippy -D warnings cargo machete\n"
+)
+COMPLETE = {
+    "pyproject.toml": PROJECT
+    + 'license = "AGPL-3.0-or-later"\nlicense-files = ["LICENSE"]\n'
+    + '[tool.pytest.ini_options]\nfilterwarnings = ["error"]\n',
+    "Cargo.toml": '[package]\nname = "demo"\nrust-version = "1.80"\n[features]\nfast = []\n',
+    "src/lib.rs": "#![forbid(unsafe_code)]\nuse std::sync::Mutex<u8>;\n",
+    "src/demo/py.typed": "",
+    "Makefile": CONFIG,
+    ".github/workflows/ci.yml": WORKFLOW,
+    "README.md": "[![codecov](https://codecov.io/gh/x/y)](https://codecov.io)\n",
+    "fuzz/target.py": "import atheris\n",
+    "benchmarks/bench.py": "def bench() -> None: ...\n",
+    "notebooks/tour.ipynb": "{}\n",
+    "lean-toolchain": "leanprover/lean4:v4.0.0\n",
+    "Dockerfile": "FROM scratch\n",
+    "tests/test_machine.py": "from hypothesis.stateful import RuleBasedStateMachine\n",
+    "docs/model_card.md": "# Model card\n",
+    "pylock.toml": "lock-version = 1\n",
+    "models/weights.safetensors": "weights\n",
+    "docs/constants.md": "CODATA 2022 and GUM uncertainty.\n",
+}
+
+
+@cache
+def _runner() -> GitRunner:
+    """Return one attested Git runner."""
+    return GitRunner()
+
+
+def _view(root: Path, files: dict[str, str], snapshot: Tier0Snapshot | None = None) -> Tier0View:
+    """Commit ``files`` into a new repository and return its view."""
+    repository = GitRepository.create(root)
+    for relative, text in files.items():
+        repository.write_text(relative, text)
+    repository.commit()
+    committed = read_committed_tree(_runner(), root.name, repository.root, RepoKind.FLAGSHIP)
+    return build_view(committed, snapshot or Tier0Snapshot())
+
+
+def _row(view: Tier0View, row_id: str) -> str:
+    """Return one core row's status."""
+    return evaluate_core_rows(view)[row_id]
+
+
+def test_a_complete_repository_satisfies_every_core_row(tmp_path: Path) -> None:
+    """Every marker present in committed files yields ``y`` for all 50 rows, in profile order."""
+    statuses = evaluate_core_rows(_view(tmp_path / "complete", COMPLETE))
+    assert list(statuses) == [row_id for row_id, _rule in C_ROWS]
+    assert list(statuses) == [f"C{index:02d}" for index in range(1, 51)]
+    assert {row: status for row, status in statuses.items() if status != "y"} == {}
+
+
+def test_core_rows_wait_for_a_python_project(tmp_path: Path) -> None:
+    """Without a ``[project]`` table every core row is still ``pending``."""
+    statuses = evaluate_core_rows(_view(tmp_path / "unprojected", {"README.md": "# x\n"}))
+    assert set(statuses.values()) == {"pending"}
+
+
+def test_an_empty_project_reports_gaps_checks_and_inapplicable_rows(tmp_path: Path) -> None:
+    """A bare project shows each row's own absent status and applicability."""
+    statuses = evaluate_core_rows(_view(tmp_path / "bare", {"pyproject.toml": PROJECT}))
+    not_applicable = {"C04", "C12", "C13", "C14", "C15", "C17", "C30", "C35"}
+    not_applicable |= {"C36", "C37", "C38", "C39", "C40", "C41", "C42", "C43", "C48", "C50"}
+    checks = {"C16", "C31", "C32", "C34", "C44", "C45", "C49"}
+    assert {row for row, status in statuses.items() if status == "n/a"} == not_applicable
+    assert {row for row, status in statuses.items() if status == "check"} == checks
+    assert {row for row, status in statuses.items() if status not in ("n/a", "check")} == {
+        row for row, status in statuses.items() if status == "gap"
+    }
+    assert statuses["C17"] == "n/a"
+
+
+def test_benchmarks_without_a_benchmark_service_are_the_owners_call(tmp_path: Path) -> None:
+    """Benchmarks without CodSpeed or Bencher are ``owner``, not ``gap``."""
+    files = {"pyproject.toml": PROJECT, "benchmarks/bench.py": "x = 1\n"}
+    assert _row(_view(tmp_path / "bench", files), "C17") == "owner"
+
+
+def test_licence_metadata_needs_both_expression_and_files(tmp_path: Path) -> None:
+    """Ported: C46 reads ``license`` and ``license-files`` from the project."""
+    both = PROJECT + 'license = "AGPL-3.0-or-later"\nlicense-files = ["LICENSE"]\n'
+    only = PROJECT + 'license = "AGPL-3.0-or-later"\n'
+    assert _row(_view(tmp_path / "both", {"pyproject.toml": both}), "C46") == "y"
+    assert _row(_view(tmp_path / "only", {"pyproject.toml": only}), "C46") == "gap"
+
+
+def test_a_tracked_pylock_is_matched(tmp_path: Path) -> None:
+    """Ported: C47 matches a tracked ``pylock*.toml`` without dependency groups."""
+    lock = {"pyproject.toml": PROJECT, "pylock.toml": "lock-version = 1\n"}
+    assert _row(_view(tmp_path / "lock", lock), "C47") == "y"
+    assert _row(_view(tmp_path / "none", {"pyproject.toml": PROJECT}), "C47") == "gap"
+
+
+@pytest.mark.parametrize(
+    ("files", "status"),
+    [
+        ({"tests/fixtures/sample.pt": "w\n"}, "check"),
+        ({"models/weights.pkl": "w\n"}, "gap"),
+        (
+            {
+                "models/weights.safetensors": "w\n",
+                ".github/workflows/sign.yml": "run: cosign sign\n",
+            },
+            "y",
+        ),
+        ({"models/weights.safetensors": "w\n"}, "gap"),
+        ({"README.md": "# x\n"}, "n/a"),
+    ],
+)
+def test_trained_weights_separate_fixtures_unsafe_files_and_signed_safetensors(
+    tmp_path: Path, files: dict[str, str], status: str
+) -> None:
+    """Ported: test fixtures are ``check``, unsafe weights ``gap``, signed safetensors ``y``."""
+    assert _row(_view(tmp_path / "weights", {"pyproject.toml": PROJECT, **files}), "C48") == status
+
+
+def test_trained_weights_wait_for_a_project_table(tmp_path: Path) -> None:
+    """C48 waits for a ``[project]`` table like every core row."""
+    files = {"pyproject.toml": "[tool.ruff]\nline-length = 99\n", "models/w.pkl": "w\n"}
+    assert _row(_view(tmp_path / "tool-only", files), "C48") == "pending"
+
+
+RUFF_OK = PROJECT + '[tool.ruff.lint]\nselect = ["E", "F", "D"]\nignore = ["D105", "E501"]\n'
+RUFF_PUBLIC_IGNORED = (
+    PROJECT
+    + '[tool.ruff.lint]\nselect = ["E", "F", "D"]\nignore = ["D100", "D101", "D102", "D103"]\n'
+)
+RUFF_CATEGORY_IGNORED = (
+    PROJECT
+    + f'[tool.ruff.lint]\nselect = ["E", "F", "D"]\nignore = ["{MISSING_DOCSTRING_CATEGORY}"]\n'
+)
+RUFF_NO_D = PROJECT + '[tool.ruff.lint]\nselect = ["E", "F"]\n'
+
+
+@pytest.mark.parametrize(
+    ("files", "status"),
+    [
+        ({"pyproject.toml": PROJECT, "Makefile": "interrogate src\n"}, "y"),
+        ({"pyproject.toml": RUFF_OK}, "y"),
+        ({"pyproject.toml": RUFF_PUBLIC_IGNORED}, "gap"),
+        ({"pyproject.toml": RUFF_CATEGORY_IGNORED}, "gap"),
+        ({"pyproject.toml": RUFF_NO_D}, "gap"),
+        ({"pyproject.toml": PROJECT + '[tool.ruff]\nextend-select = ["ALL"]\n'}, "y"),
+        ({"pyproject.toml": PROJECT + "[tool\n"}, "gap"),
+        ({"pyproject.toml": '[tool]\nruff = "x"\n' + PROJECT}, "gap"),
+        ({"pyproject.toml": PROJECT + '[tool.ruff]\nlint = "x"\nselect = ["D"]\n'}, "y"),
+    ],
+)
+def test_docstring_enforcement_accepts_interrogate_or_ruff_without_public_rules_ignored(
+    tmp_path: Path, files: dict[str, str], status: str
+) -> None:
+    """Ported and extended: interrogate, or Ruff pydocstyle or ``ALL`` without public rules ignored."""
+    assert _row(_view(tmp_path / "docstrings", files), "C23") == status
+
+
+REAL_SCRIPT = "import griffe\ndef run():\n    return list(griffe.find_breaking_changes(a, b))\n"
+ALIAS_SCRIPT = "import griffe as g\ndef run():\n    return list(g.find_breaking_changes(a, b))\n"
+FROM_SCRIPT = "from griffe import find_breaking_changes\ndef run():\n    return find_breaking_changes(a, b)\n"
+
+
+@pytest.mark.parametrize(
+    ("files", "status"),
+    [
+        (
+            {
+                ".github/workflows/ci.yml": "run: python tools/check_api_breaks.py --base HEAD~1\n",
+                "tools/check_api_breaks.py": REAL_SCRIPT,
+            },
+            "y",
+        ),
+        (
+            {
+                ".github/workflows/ci.yml": (
+                    "on: push\njobs:\n  check:\n    steps:\n      - run: |\n"
+                    "          if true; then base=HEAD^; fi\n"
+                    '          python3 -B scripts/api_diff.py --base "$base"\n'
+                ),
+                "scripts/api_diff.py": ALIAS_SCRIPT,
+            },
+            "y",
+        ),
+        (
+            {
+                ".github/workflows/ci.yml": "run: python3 scripts/api_diff.py\n",
+                "scripts/api_diff.py": FROM_SCRIPT,
+            },
+            "y",
+        ),
+        (
+            {
+                ".github/workflows/ci.yml": (
+                    'on:\n  push:\n    paths:\n      - "tools/check_api_breaks.py"\n'
+                    "jobs:\n  t:\n    steps:\n      - run: pytest -q\n"
+                ),
+                "tools/check_api_breaks.py": REAL_SCRIPT,
+            },
+            "gap",
+        ),
+        (
+            {
+                ".github/workflows/ci.yml": "run: cat tools/check_api_breaks.py\n",
+                "tools/check_api_breaks.py": REAL_SCRIPT,
+            },
+            "gap",
+        ),
+        (
+            {
+                ".github/workflows/ci.yml": "run: echo python tools/check_api_breaks.py\n",
+                "tools/check_api_breaks.py": REAL_SCRIPT,
+            },
+            "gap",
+        ),
+        (
+            {
+                ".github/workflows/ci.yml": 'run: python -c "print(1)" tools/check_api_breaks.py\n',
+                "tools/check_api_breaks.py": REAL_SCRIPT,
+            },
+            "gap",
+        ),
+        (
+            {
+                ".github/workflows/ci.yml": "run: python tools/check_api_breaks.py\n",
+                "tools/check_api_breaks.py": 'import griffe\n"""Would call find_breaking_changes one day."""\n',
+            },
+            "gap",
+        ),
+        (
+            {
+                ".github/workflows/ci.yml": "run: python tools/check_api_breaks.py\n",
+                "tools/check_api_breaks.py": "from griffe import find_breaking_changes\n",
+            },
+            "gap",
+        ),
+        (
+            {
+                ".github/workflows/ci.yml": "run: python tools/check_api_breaks.py\n",
+                "tools/check_api_breaks.py": "import griffe\ndef (\n",
+            },
+            "gap",
+        ),
+        (
+            {
+                ".github/workflows/ci.yml": "run: python tools/check_api_breaks.py\n",
+                "tools/check_api_breaks.py": "import os\nos.getcwd()\n",
+            },
+            "gap",
+        ),
+        (
+            {
+                ".github/workflows/ci.yml": "run: python tools/check_api_breaks.py\n",
+                "tools/check_api_breaks.py": (
+                    "from os import path\nfrom griffe import load, find_breaking_changes as diff\n"
+                    "def run():\n    return diff(load(path), load(path))\n"
+                ),
+            },
+            "y",
+        ),
+        ({"tools/check_api_breaks.py": REAL_SCRIPT}, "gap"),
+        ({".github/workflows/ci.yml": "run: python tools/check.py\n"}, "gap"),
+        (
+            {
+                ".github/workflows/ci.yml": "run: python tools/nested/check.py\n",
+                "tools/nested/check.py": REAL_SCRIPT,
+            },
+            "gap",
+        ),
+    ],
+)
+def test_api_break_gate_accepts_a_ci_python_tool_calling_griffe_and_rejects_decoys(
+    tmp_path: Path, files: dict[str, str], status: str
+) -> None:
+    """Ported: a CI ``run:`` Python invocation of a tool that really calls ``find_breaking_changes``."""
+    assert _row(_view(tmp_path / "api", {"pyproject.toml": PROJECT, **files}), "C08") == status
+
+
+def test_api_break_gate_on_a_rust_project_also_needs_semver_checks(tmp_path: Path) -> None:
+    """A crate's public API needs ``cargo semver-checks`` beside the Python gate."""
+    files = {
+        "pyproject.toml": PROJECT,
+        "Cargo.toml": '[package]\nname = "x"\n',
+        "Makefile": "griffe check\n",
+    }
+    assert _row(_view(tmp_path / "crate", files), "C08") == "gap"
+    files["Makefile"] += "cargo semver-checks\n"
+    assert _row(_view(tmp_path / "crate-checked", files), "C08") == "y"
+
+
+@pytest.mark.parametrize("lean_file", ["lean-toolchain", "proofs/lakefile.lean", "lakefile.toml"])
+def test_lean_is_required_whatever_the_kind(tmp_path: Path, lean_file: str) -> None:
+    """Ported: an absent Lean project is ``gap``, a present one ``y``."""
+    assert _row(_view(tmp_path / "bare", {"pyproject.toml": PROJECT}), "C11") == "gap"
+    files = {"pyproject.toml": PROJECT, lean_file: "x\n"}
+    assert _row(_view(tmp_path / "lean", files), "C11") == "y"
+
+
+def test_docstring_enforcement_reads_nothing_without_a_pyproject(tmp_path: Path) -> None:
+    """Without ``pyproject.toml`` or interrogate there is no docstring enforcement to read."""
+    assert has_docstring_enforcement(_view(tmp_path / "plain", {"README.md": "# x\n"})) is False

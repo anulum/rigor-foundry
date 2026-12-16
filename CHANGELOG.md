@@ -7,6 +7,13 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The core rows of the native Tier 0 v2 audit. `rigor_foundry.tier0_rules_c`
+  evaluates the 50 C rows (C01–C50) over a `Tier0View`. C08's API-break gate reads
+  the workflows through `rigor_foundry.tier0_workflow_yaml`, a standard-library
+  reader of workflow triggers, permissions, jobs, steps and `run:` scripts that
+  the later rows share. Both are ported from the ecosystem's reviewed Tier 0 v2
+  checker and stay AGPL-3.0-or-later. They reproduce its offline table cell for
+  cell over the 169 repositories of its supply pack: 8,450 cells, no difference.
 - `rigor plan-admission` signs the admission of a `plan_changeset.v1` document as
   a DSSE envelope over an in-toto Statement v1 (`plan_admission_predicate.v1`).
   The operator's Ed25519 and ML-DSA-65 gate keys both sign one domain-separated
