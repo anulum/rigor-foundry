@@ -92,8 +92,9 @@ ADOPTER_LICENCE_FILES = frozenset({"src/rigor_foundry/conformance.py", "tests/te
 # The hybrid licence (owner decision, 2026-12-16): the modules REUSE.toml declares
 # AGPL-3.0-or-later carry that identifier and the commercial-licence line of their
 # header. The licence declarations, the guards that check the hybrid split with their
-# tests, and the Tier 0 foundation tests, whose fixtures declare other repositories'
-# licences, may name the identifier. Both terms stay forbidden everywhere else.
+# tests, the packaging contract that holds the published expression, and the Tier 0
+# foundation tests, whose fixtures declare other repositories' licences, may name
+# the identifier. Both terms stay forbidden everywhere else.
 COMMERCIAL_LICENCE_TERM = "".join(("Commercial ", "license available"))
 LICENCE_IDENTIFIER_FILES = frozenset(
     {
@@ -107,6 +108,7 @@ LICENCE_IDENTIFIER_FILES = frozenset(
         "pyproject.toml",
         "tests/test_check_headers.py",
         "tests/test_check_metadata.py",
+        "tests/test_packaging_contract.py",
         "tests/test_tier0_rules_f.py",
         "tools/check_headers.py",
         "tools/check_metadata.py",
