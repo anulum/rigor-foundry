@@ -18,7 +18,7 @@ specified in [Security](security.md), the
 ## Assets
 
 - **Evidence integrity.** Reports, report differences, reviews, gate and
-  campaign artifacts must describe exactly the tracked bytes that were audited.
+  campaign artefacts must describe exactly the tracked bytes that were audited.
   Missing evidence never becomes a pass.
 - **The audited repository and its host.** An audit must not modify the audited
   repository, write outside validated ignored destinations or run untrusted
@@ -51,7 +51,7 @@ specified in [Security](security.md), the
 | Path traversal, symlink escape, gitlinks, hard links, writes outside the audit root | Fail-closed tracked inventory, no-follow descriptor walks, single-link regular files and validated ignored destinations ([Security](security.md)) |
 | Unsafe parsing, unbounded output, denial of service, archive expansion | Bounded snapshots, mandatory timeouts, process-tree termination and a streaming aggregate output cap; malformed or truncated output is unavailable evidence ([Security](security.md)) |
 | Stale evidence, digest substitution, policy weakening, cross-repository promotion | Content-addressed reports bound to Git object ids; tracked, non-symlink policies; promotion only through the explicit review and maturity path ([Architecture](architecture.md)) |
-| Secret leakage | Profile variables hold provider references, never values; raw argv, environment values, excerpts and command output are excluded from artifacts ([security policy](https://github.com/anulum/rigor-foundry/security/policy)) |
+| Secret leakage | Profile variables hold provider references, never values; raw argv, environment values, excerpts and command output are excluded from artefacts ([security policy](https://github.com/anulum/rigor-foundry/security/policy)) |
 | Forged or replayed signatures, unknown keys, trust-store substitution | Ed25519 over a versioned, length-prefixed protocol domain; distinct pack and reviewer domains; unique key identifiers and raw keys; legacy envelopes fail closed ([Security](security.md)) |
 | Supply-chain substitution in actions, packages, images or releases | Full-SHA action pins, hash-locked Python dependencies, content-addressed downloads, the pinned Debian snapshot and byte-identical rebuilds before signing ([Security](security.md)) |
 | Expired or broadened dependency exceptions | Owner-granted npm waivers only, one advisory each, at most seven days, guarded in CI ([Security](security.md#dependency-advisory-audits)) |
