@@ -114,6 +114,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+- The VS Code extension's development lock takes semver 7.8.6. Version 7.8.5
+  is affected by GHSA-rfgr-cjwv-66j6, a regular-expression denial of service
+  in range parsing, which the npm audit gate refused on 2026-12-16 because no
+  waiver covers it. The fix is the patched release, not a waiver.
 - The two npm audit waivers for typedoc's minimatch 10.2.6 copy
   (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) expired on 2026-12-11. The owner
   renewed them on 2026-12-14 until 2026-12-21: TypeDoc 0.28.20 is still the
