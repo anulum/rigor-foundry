@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 from repository_audit_git_repository import GitRepository
+from syscall_stop import StopRule, run_stopped
 
 from rigor_foundry.git_inventory import is_git_ignored, load_git_inventory
 from rigor_foundry.git_provenance import GitExecutableProvenance, GitTrustPolicy
@@ -108,43 +109,51 @@ def test_stable_reader_validates_buffer_limit_and_keeps_tracked_hardlink_compati
         os.close(descriptor)
 
 
-def test_stable_reader_stops_when_file_grows_past_maximum(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Growth after descriptor validation cannot force an unbounded content pass."""
+# Reads one file through the stable reader with a seven-byte limit and reports
+# the refusal.
+_READ_WITH_A_SEVEN_BYTE_LIMIT = """
+import os
+import sys
+from pathlib import Path
+
+from rigor_foundry.stable_reads import open_directory_no_follow, read_stable_regular_file_at
+
+root = Path(sys.argv[1])
+descriptor = open_directory_no_follow(root)
+try:
+    read_stable_regular_file_at(descriptor, sys.argv[2], sys.argv[2], maximum_bytes=7)
+    print("read")
+except RuntimeError as exc:
+    print(exc)
+finally:
+    os.close(descriptor)
+"""
+
+
+def test_stable_reader_stops_when_file_grows_past_maximum(tmp_path: Path) -> None:
+    """Growth after descriptor validation cannot force an unbounded content pass.
+
+    The read runs in a child under strace, held on leaving its first
+    ``fstat`` of the opened file, which finds the seven bytes within the
+    limit; the test appends a real eighth byte, and the bounded content pass
+    stops at the limit.
+    """
     root = tmp_path / "root"
     root.mkdir()
     target = root / "target.bin"
     target.write_bytes(b"content")
-    descriptor = open_directory_no_follow(root)
-    real_fdopen = os.fdopen
-    grown = False
 
-    def grow_before_read(
-        file_descriptor: int,
-        *args: object,
-        **kwargs: object,
-    ) -> object:
-        nonlocal grown
-        if not grown:
-            with target.open("ab") as handle:
-                handle.write(b"X")
-            grown = True
-        return real_fdopen(file_descriptor, *args, **kwargs)  # type: ignore[call-overload]
+    def grow() -> None:
+        with target.open("ab") as handle:
+            handle.write(b"X")
 
-    monkeypatch.setattr(os, "fdopen", grow_before_read)
-    try:
-        with pytest.raises(RuntimeError, match="exceeds the read limit"):
-            read_stable_regular_file_at(
-                descriptor,
-                target.name,
-                target.name,
-                maximum_bytes=7,
-            )
-    finally:
-        os.close(descriptor)
-    assert grown
+    completed = run_stopped(
+        [sys.executable, "-c", _READ_WITH_A_SEVEN_BYTE_LIMIT, str(root), target.name],
+        StopRule("fstat", target),
+        grow,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert "exceeds the read limit" in completed.stdout.splitlines()[-1]
     assert target.read_bytes() == b"contentX"
 
 

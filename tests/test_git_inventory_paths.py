@@ -13,12 +13,13 @@ import errno
 import hashlib
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 from repository_audit_git_repository import GitRepository
+from syscall_stop import StopRule, run_stopped
 
-from rigor_foundry import stable_reads
 from rigor_foundry.git_inventory import is_git_ignored, load_git_inventory
 from rigor_foundry.git_provenance import GitRunner
 from rigor_foundry.stable_reads import (
@@ -302,77 +303,93 @@ def test_inventory_refuses_non_utf8_status_path_then_reads_the_committed_removal
     assert not any(path.startswith("src/removed-") for path in paths)
 
 
-def test_stable_reader_refuses_a_file_removed_while_it_is_read(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+# Reads one file through the stable reader and reports the refusal's reason and
+# the kind of its cause.
+_READ_STABLY = """
+import os
+import sys
+from pathlib import Path
+
+from rigor_foundry.stable_reads import (
+    StableReadError,
+    open_directory_no_follow,
+    read_stable_regular_file_at,
+)
+
+descriptor = open_directory_no_follow(Path(sys.argv[1]))
+try:
+    read_stable_regular_file_at(descriptor, sys.argv[2], sys.argv[2])
+    print("read")
+except StableReadError as exc:
+    print(f"{exc.reason}|{type(exc.__cause__).__name__}")
+finally:
+    os.close(descriptor)
+"""
+
+
+def test_stable_reader_refuses_a_file_removed_while_it_is_read(tmp_path: Path) -> None:
     """A name removed after the descriptor opened makes the final path check inaccessible.
+
+    The read runs in a child under strace, held on leaving its first
+    ``fstat`` of the opened file; the test removes the real name, and the
+    reader's final check of the path finds nothing there.
 
     Parameters
     ----------
     tmp_path : Path
         Owned directory holding one record.
-    monkeypatch : pytest.MonkeyPatch
-        Wraps the genuine snapshot so the real name is removed right after the first one.
     """
     target = tmp_path / "record.bin"
     target.write_bytes(b"record\n")
-    snapshot = stable_reads._file_snapshot
-    calls = 0
-
-    def remove_after_first_snapshot(
-        metadata: os.stat_result,
-    ) -> tuple[int, int, int, int, int, int, int]:
-        """Take the genuine snapshot, then unlink the real name once."""
-        nonlocal calls
-        calls += 1
-        result = snapshot(metadata)
-        if calls == 1:
-            target.unlink()
-        return result
-
-    monkeypatch.setattr(stable_reads, "_file_snapshot", remove_after_first_snapshot)
-    descriptor = open_directory_no_follow(tmp_path)
-    try:
-        with pytest.raises(StableReadError) as failure:
-            read_stable_regular_file_at(descriptor, target.name, target.name)
-    finally:
-        os.close(descriptor)
-    assert failure.value.reason == "inaccessible"
-    assert isinstance(failure.value.__cause__, FileNotFoundError)
-    assert calls == 1
+    completed = run_stopped(
+        [sys.executable, "-c", _READ_STABLY, str(tmp_path), target.name],
+        StopRule("fstat", target),
+        target.unlink,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "inaccessible|FileNotFoundError"
     assert not target.exists()
 
 
-def test_inventory_refuses_a_tracked_symlink_removed_after_its_check(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+# Loads the repository's inventory and reports the refusal and the kind of its cause.
+_LOAD_INVENTORY = """
+import sys
+from pathlib import Path
+
+from rigor_foundry.git_inventory import load_git_inventory
+
+try:
+    load_git_inventory(Path(sys.argv[1]))
+    print("loaded")
+except RuntimeError as exc:
+    print(f"{exc}|{type(exc.__cause__).__name__}")
+"""
+
+
+def test_inventory_refuses_a_tracked_symlink_removed_after_its_check(tmp_path: Path) -> None:
     """A tracked symlink removed between its type check and its target read is refused.
+
+    The inventory loads in a child under strace, held on leaving its
+    ``lstat`` of the tracked link, the type check; the test removes the real
+    link, and reading its target fails.
 
     Parameters
     ----------
     tmp_path : Path
         Owned repository allocation.
-    monkeypatch : pytest.MonkeyPatch
-        Wraps the genuine type check so the real link is removed right after it answers.
     """
     repository = GitRepository.create(tmp_path / "repository")
     repository.write_text("src/target.py", "VALUE = 1\n")
     link = repository.root / "src/alias.py"
     link.symlink_to("target.py")
     repository.commit()
-    is_symlink = Path.is_symlink
-
-    def remove_after_type_check(path: Path) -> bool:
-        """Answer from the real check, then remove the tracked link once."""
-        answer = is_symlink(path)
-        if path == link and answer:
-            link.unlink()
-        return answer
-
-    monkeypatch.setattr(Path, "is_symlink", remove_after_type_check)
-    with pytest.raises(
-        RuntimeError, match=r"cannot read tracked symlink: src/alias\.py"
-    ) as failure:
-        load_git_inventory(repository.root)
-    assert isinstance(failure.value.__cause__, FileNotFoundError)
+    completed = run_stopped(
+        [sys.executable, "-c", _LOAD_INVENTORY, str(repository.root)],
+        StopRule("lstat", link),
+        link.unlink,
+    )
+    assert completed.returncode == 0, completed.stderr
+    refusal, cause = completed.stdout.splitlines()[-1].split("|")
+    assert "cannot read tracked symlink: src/alias.py" in refusal
+    assert cause == "FileNotFoundError"
     assert not link.exists() and not link.is_symlink()
