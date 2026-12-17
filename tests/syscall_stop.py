@@ -286,6 +286,66 @@ def run_with_error(
     subprocess.CompletedProcess[str]
         The child's exit status and output.
     """
+    return _run_injected(command, rule, f"error={error}", timeout=timeout)
+
+
+def run_with_result(
+    command: Sequence[str],
+    rule: StopRule,
+    result: int,
+    *,
+    timeout: float = 60.0,
+) -> subprocess.CompletedProcess[str]:
+    """Run a command under strace with the chosen call returning ``result`` once.
+
+    strace skips the ``rule.occurrence``-th matching call and returns
+    ``result`` in the kernel's place, such as a read that ends early; every
+    other call runs.
+
+    Parameters
+    ----------
+    command : Sequence[str]
+        The real child command.
+    rule : StopRule
+        The call whose result strace supplies.
+    result : int
+        The return value, such as 0 bytes read.
+    timeout : float
+        Seconds for the run.
+
+    Returns
+    -------
+    subprocess.CompletedProcess[str]
+        The child's exit status and output.
+    """
+    return _run_injected(command, rule, f"retval={result}", timeout=timeout)
+
+
+def _run_injected(
+    command: Sequence[str],
+    rule: StopRule,
+    action: str,
+    *,
+    timeout: float,
+) -> subprocess.CompletedProcess[str]:
+    """Run a command under strace with one injection on the chosen call.
+
+    Parameters
+    ----------
+    command : Sequence[str]
+        The real child command.
+    rule : StopRule
+        The call strace replaces once.
+    action : str
+        strace's injection, ``error=<ERRNO>`` or ``retval=<N>``.
+    timeout : float
+        Seconds for the run.
+
+    Returns
+    -------
+    subprocess.CompletedProcess[str]
+        The child's exit status and output.
+    """
     strace = strace_executable()
     argv = [
         strace,
@@ -298,7 +358,7 @@ def run_with_error(
         "-P",
         str(rule.path),
         "-e",
-        f"inject={rule.syscall}:error={error}:when={rule.occurrence}",
+        f"inject={rule.syscall}:{action}:when={rule.occurrence}",
         *command,
     ]
     return subprocess.run(  # nosec B603

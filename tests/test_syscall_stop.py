@@ -22,6 +22,7 @@ from syscall_stop import (
     path_status_call,
     run_stopped,
     run_with_error,
+    run_with_result,
     strace_executable,
     tracing_state,
 )
@@ -167,3 +168,22 @@ def test_the_path_status_call_holds_a_child_at_its_lstat(tmp_path: Path) -> None
     assert path_status_call() in {"lstat", "newfstatat"}
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines()[-1] == "False"
+
+
+def test_a_supplied_result_replaces_one_real_read(tmp_path: Path) -> None:
+    """The chosen read returns the supplied result; the next one reads the file."""
+    read = tmp_path / "read"
+    read.write_bytes(b"content")
+    completed = run_with_result(
+        [
+            sys.executable,
+            "-c",
+            "import os, sys; fd = os.open(sys.argv[1], os.O_RDONLY); "
+            "print(len(os.pread(fd, 7, 0)), len(os.pread(fd, 7, 0)))",
+            str(read),
+        ],
+        StopRule("pread64", read),
+        0,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "0 7"

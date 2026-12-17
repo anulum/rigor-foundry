@@ -23,6 +23,7 @@ import types
 from pathlib import Path
 
 import pytest
+from syscall_stop import StopRule, run_with_result
 
 from rigor_foundry.sarif_import_channel import SecondOutputChannel
 from rigor_foundry.sarif_import_document import MAX_SARIF_BYTES, SarifImportRefused
@@ -110,21 +111,44 @@ def test_an_output_with_a_writable_mapping_cannot_be_sealed_or_read() -> None:
             channel.read()
 
 
-def test_a_read_that_ends_before_the_sealed_size_is_refused(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+# Writes a SARIF file through a real grandchild into a channel and reads it back.
+_WRITE_AND_READ_A_CHANNEL = """
+import subprocess
+import sys
+
+from rigor_foundry.sarif_import_channel import SecondOutputChannel
+
+with SecondOutputChannel() as channel:
+    code = "import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2])"
+    subprocess.run(
+        [sys.executable, "-c", code, sys.argv[1], channel.path],
+        pass_fds=(channel.descriptor,),
+        check=True,
+    )
+    try:
+        print(len(channel.read()))
+    except ValueError as exc:
+        print(exc)
+"""
+# The kernel's name for the channel's memory file, as strace resolves its descriptor.
+_MEMORY_FILE = Path("/memfd:rigor-second-output")
+
+
+def test_a_read_that_ends_before_the_sealed_size_is_refused() -> None:
     """A positional read that ends early is refused, never returned short.
 
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Makes the positional read end early.
+    The channel is written and read in a child under strace, whose first
+    ``pread64`` of the memory file returns 0 bytes in the kernel's place. A
+    sealed memory file cannot really end before its size, so strace supplies
+    the short result at the system call; the channel's code runs unchanged.
     """
-    with SecondOutputChannel() as channel:
-        assert _child_writes(channel, SARIF) == 0
-        monkeypatch.setattr(os, "pread", lambda descriptor, length, offset: b"")
-        with pytest.raises(ValueError, match="ended before its sealed size"):
-            channel.read()
+    completed = run_with_result(
+        [sys.executable, "-c", _WRITE_AND_READ_A_CHANNEL, str(SARIF)],
+        StopRule("pread64", _MEMORY_FILE),
+        0,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "the second output ended before its sealed size"
 
 
 def test_a_platform_without_memory_files_has_no_channel(monkeypatch: pytest.MonkeyPatch) -> None:
