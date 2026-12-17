@@ -7,11 +7,9 @@
 # RigorFoundry — GitHub Action pin guard tests
 """Verify mutable actions and checkout credentials fail closed."""
 
-import runpy
+import subprocess
 import sys
 from pathlib import Path
-
-import pytest
 
 from tools.check_action_pins import (
     action_metadata_errors,
@@ -250,11 +248,15 @@ def test_repository_guard_reports_absent_workflows_and_prefixes_nested_failures(
     ]
 
 
-def test_module_entrypoint_reports_success_without_disclosing_findings(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The module entrypoint delegates to the fixed redacted guard renderer."""
-    monkeypatch.delitem(sys.modules, "tools.check_action_pins")
-    with pytest.raises(SystemExit) as raised:
-        runpy.run_module("tools.check_action_pins", run_name="__main__")
-    assert raised.value.code == 0
+def test_module_entrypoint_reports_success_without_disclosing_findings() -> None:
+    """The module entrypoint, run as a fresh process, prints only the fixed success line."""
+    completed = subprocess.run(
+        [sys.executable, "-m", "tools.check_action_pins"],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "Action pin guard passed"
