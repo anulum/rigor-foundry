@@ -39,6 +39,14 @@ from .standards_contract import (
 )
 from .standards_publication import PINNED_PUBLICATION_DECISION_SHA256
 from .standards_registry import PINNED_REGISTRY_SHA256
+from .standards_release import PINNED_SIGSTORE_ROOT_SHA256, PinnedInput, ReleaseInputs
+from .standards_release_records import (
+    PINNED_CALLEE_POLICY_SHA256,
+    PINNED_GH_VERIFICATION_RECORD_SHA256,
+    PINNED_RELEASE_ASSETS_SHA256,
+    PINNED_RELEASE_SCOPE_SHA256,
+    PINNED_RELEASE_VERIFICATION_SHA256,
+)
 from .tier0_audit_cli import Tier0Run, add_tier0_input_arguments, tier0_run
 from .trust import VerificationTrustStore
 from .verification_policy import OfflineTrustPolicy
@@ -173,6 +181,45 @@ def _bases(args: argparse.Namespace) -> list[StandardsBase]:
     return bases
 
 
+_RELEASE_INPUTS: Final = (
+    ("scope", "release_scope", "release scope record", PINNED_RELEASE_SCOPE_SHA256),
+    (
+        "verification",
+        "release_verification",
+        "release verification packet",
+        PINNED_RELEASE_VERIFICATION_SHA256,
+    ),
+    ("assets", "release_assets", "release assets record", PINNED_RELEASE_ASSETS_SHA256),
+    (
+        "gh_record",
+        "gh_verification_record",
+        "gh verification record",
+        PINNED_GH_VERIFICATION_RECORD_SHA256,
+    ),
+    ("callee_policy", "callee_policy", "callee policy", PINNED_CALLEE_POLICY_SHA256),
+    ("root", "sigstore_root", "Sigstore root", PINNED_SIGSTORE_ROOT_SHA256),
+)
+
+
+def _release(args: argparse.Namespace) -> ReleaseInputs:
+    """Return the release gate's inputs with their pins, refusing a pin without its input."""
+    fields: dict[str, PinnedInput] = {}
+    for field, option, label, own_pin in _RELEASE_INPUTS:
+        path, pin = getattr(args, option), getattr(args, f"{option}_sha256")
+        if path is None:
+            if pin != own_pin:
+                flag = option.replace("_", "-")
+                raise ValueError(f"--{flag}-sha256 names no --{flag}")
+            continue
+        data = read_import_file(path, maximum_bytes=MAX_DOCUMENT_BYTES, label=label)[0]
+        fields[field] = PinnedInput(data, pin)
+    bundles = tuple(
+        read_import_file(path, maximum_bytes=MAX_DOCUMENT_BYTES, label="release bundle")[0]
+        for path in args.release_bundle
+    )
+    return ReleaseInputs(**fields, bundles=bundles)
+
+
 def _run(
     args: argparse.Namespace, *, git_policy: Callable[[argparse.Namespace], GitTrustPolicy]
 ) -> int:
@@ -214,6 +261,7 @@ def _run(
             assessments=_assessments(args),
             publication=_publication(args),
             bases=_bases(args),
+            release=_release(args),
         )
     )
     text = json.dumps(result, sort_keys=True, separators=(",", ":")) + "\n"
@@ -302,6 +350,21 @@ def add_standards_audit_command(
     )
     parser.add_argument("--release-base-sha256", default=PINNED_RELEASE_BASE_SHA256)
     parser.add_argument("--pr-base-sha256", default=PINNED_PR_BASE_SHA256)
+    for _field, option, label, own_pin in _RELEASE_INPUTS:
+        flag = option.replace("_", "-")
+        parser.add_argument(
+            f"--{flag}",
+            type=Path,
+            help=f"The {label} for the R02 release gate; authoritative only when pinned.",
+        )
+        parser.add_argument(f"--{flag}-sha256", default=own_pin)
+    parser.add_argument(
+        "--release-bundle",
+        type=Path,
+        action="append",
+        default=[],
+        help="A Sigstore bundle the release verification packet names; repeat for each.",
+    )
     parser.add_argument(
         "--dry-run",
         action="store_true",

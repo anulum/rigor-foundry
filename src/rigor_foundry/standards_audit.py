@@ -23,7 +23,9 @@ promoted claim without one stays unproven.
 
 The ``headers`` block holds the header years against a base selected by a
 pinned release or pull-request base record
-(:mod:`rigor_foundry.standards_headers`); without one it is unassessed.
+(:mod:`rigor_foundry.standards_headers`); without one it is unassessed. The
+``release`` block reports the R02 release gate
+(:mod:`rigor_foundry.standards_release`), which never completes yet.
 
 No control passes yet. Signing a StandardPack needs an explicit pack-signing
 binding from the delegation authority, and none exists, so a control is at most
@@ -74,6 +76,14 @@ from .standards_publication import (
     repository_profile_digest,
 )
 from .standards_registry import PINNED_REGISTRY_SHA256, RegistryPack, parse_registry
+from .standards_release import PINNED_SIGSTORE_ROOT_SHA256, ReleaseInputs, evaluate_release
+from .standards_release_records import (
+    PINNED_CALLEE_POLICY_SHA256,
+    PINNED_GH_VERIFICATION_RECORD_SHA256,
+    PINNED_RELEASE_ASSETS_SHA256,
+    PINNED_RELEASE_SCOPE_SHA256,
+    PINNED_RELEASE_VERIFICATION_SHA256,
+)
 from .standards_reviewer_roster import parse_reviewer_roster
 from .tier0_profile import PINNED_PROFILE_SHA256
 from .tier0_repository import CommittedTree
@@ -170,6 +180,7 @@ class StandardsInputs:
     assessments: StandardsAssessments | None = None
     publication: StandardsPublication | None = None
     bases: Sequence[StandardsBase] = ()
+    release: ReleaseInputs | None = None
 
 
 _Claim = tuple[list[Finding], bool, bool, str]
@@ -340,6 +351,26 @@ def _foreign_pins(inputs: StandardsInputs) -> list[str]:
             if base.pull_request
             else ("the release base record", base.sha256, PINNED_RELEASE_BASE_SHA256)
         )
+    release = inputs.release
+    if release is not None:
+        for name, supplied, own in (
+            ("the release scope record", release.scope, PINNED_RELEASE_SCOPE_SHA256),
+            (
+                "the release verification packet",
+                release.verification,
+                PINNED_RELEASE_VERIFICATION_SHA256,
+            ),
+            ("the release assets record", release.assets, PINNED_RELEASE_ASSETS_SHA256),
+            (
+                "the gh verification record",
+                release.gh_record,
+                PINNED_GH_VERIFICATION_RECORD_SHA256,
+            ),
+            ("the callee policy", release.callee_policy, PINNED_CALLEE_POLICY_SHA256),
+            ("the Sigstore root", release.root, PINNED_SIGSTORE_ROOT_SHA256),
+        ):
+            if supplied is not None:
+                pins.append((name, supplied.sha256, own))
     foreign: list[str] = []
     for name, expected, pinned in pins:
         if expected != pinned:
@@ -533,9 +564,12 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
         or a supplied input does not have the digest it is pinned by.
     StandardsRegistryError
         When the registry bytes do not have the pin or are not well formed.
+    ReleaseInputError
+        When a release input does not have its pinned digest, or a release scope or
+        assets record was captured after the audit.
     ValueError
-        When a supplied document is malformed, including a publication decision or
-        a base record.
+        When a supplied document is malformed, including a publication decision, a
+        base record or a release record.
     """
     tier0 = inputs.tier0
     if inputs.audited_at.utcoffset() is None:
@@ -599,6 +633,12 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
     publication = _publication(inputs, controls, claims)
     headers = _headers(inputs)
     base = headers["base"]
+    release = evaluate_release(
+        inputs.tree,
+        repository=tier0.repository,
+        audited_at=inputs.audited_at,
+        inputs=inputs.release or ReleaseInputs(),
+    )
     claimed = inputs.claims
     return {
         "schema_version": STANDARDS_RESULT_SCHEMA,
@@ -633,4 +673,5 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
         "applicability_counts": counts,
         "publication": publication,
         "headers": headers,
+        "release": release,
     }

@@ -1,0 +1,289 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — the R02 release gate on a real release, diagnostics only
+"""Run the release gate on the real ``build`` 1.4.4 release; it reports and never completes."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+from datetime import UTC, datetime
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+import pytest
+from standards_release_support import (
+    SDIST,
+    SOURCE,
+    TAG_OBJECT,
+    WHEEL,
+    assets,
+    build_repository,
+    bundle_line,
+    digest,
+    distributions,
+    gh_record,
+    packet,
+    root,
+    scope,
+)
+
+from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.standards_release import (
+    PinnedInput,
+    ReleaseInputError,
+    ReleaseInputs,
+    evaluate_release,
+)
+from rigor_foundry.tier0_repository import CommittedTree, RepoKind, read_committed_tree
+
+NOW = datetime(2026, 12, 17, 6, tzinfo=UTC)
+
+
+@cache
+def _runner() -> GitRunner:
+    """Return one attested Git runner."""
+    return GitRunner()
+
+
+@pytest.fixture
+def tree(tmp_path: Path) -> CommittedTree:
+    """Return ``pypa/build`` at its real tag ``1.4.4``."""
+    return read_committed_tree(
+        _runner(), "build", build_repository(tmp_path / "build"), RepoKind.FLAGSHIP
+    )
+
+
+def _inputs(**changes: Any) -> ReleaseInputs:
+    """Return every release input for the real release, each pinned by its own digest."""
+
+    def pinned(data: bytes) -> PinnedInput:
+        return PinnedInput(data, digest(data))
+
+    base = ReleaseInputs(
+        scope=pinned(scope()),
+        verification=pinned(packet()),
+        assets=pinned(assets()),
+        gh_record=pinned(gh_record()),
+        root=pinned(root()),
+        bundles=(bundle_line(),),
+    )
+    return replace(base, **changes)
+
+
+def _block(tree: CommittedTree, inputs: ReleaseInputs) -> Any:
+    """Return the release block after a JSON round trip, which it must survive unchanged."""
+    block = evaluate_release(tree, repository="build", audited_at=NOW, inputs=inputs)
+    assert json.loads(json.dumps(block)) == block
+    return block
+
+
+def _codes(block: Any) -> list[str]:
+    """Return the block's reason codes."""
+    return [reason["code"] for reason in block["reasons"]]
+
+
+def test_the_real_release_is_verified_and_reported_inline_never_complete(
+    tree: CommittedTree,
+) -> None:
+    """Authenticate the real bundles, bind the tag and the gh record, then refuse to complete."""
+    block = _block(tree, _inputs())
+    assert (block["complete"], block["assessed"]) == (False, True)
+    assert (block["state"], block["tag_name"], block["assessment"]) == (
+        "released",
+        "1.4.4",
+        "current",
+    )
+    assert block["classification"] == "inline"
+    assert block["signer_matches_shape"] is False
+    assert block["shape"]["classification"] is None
+    assert _codes(block) == [
+        "release-inline-attestation",
+        "release-call-ambiguous",
+        "release-checker-closure-unbound",
+        "release-diagnostics-only",
+        "release-positive-path-unproven",
+    ]
+    assert block["inputs"]["release_scope"] == [digest(scope()), True]
+    assert block["inputs"]["gh_verification_record"] == [digest(gh_record()), True]
+
+
+def test_unpinned_inputs_are_read_but_not_pinned(tree: CommittedTree) -> None:
+    """Report each input unpinned when no pin is supplied, and read a callee policy too."""
+    policy = json.dumps(
+        {
+            "schema_version": "rigor.standards.callee-policy.v1",
+            "callees": [
+                {
+                    "repository": "pypa/build",
+                    "path": ".github/workflows/cd.yml",
+                    "commit": SOURCE,
+                    "workflow_sha256": "a" * 64,
+                    "review": "REVIEW_example",
+                }
+            ],
+        }
+    ).encode()
+    block = _block(
+        tree,
+        _inputs(
+            scope=PinnedInput(scope()),
+            gh_record=None,
+            root=PinnedInput(root()),
+            callee_policy=PinnedInput(policy),
+        ),
+    )
+    assert block["inputs"]["release_scope"] == [digest(scope()), False]
+    assert block["inputs"]["callee_policy"] == [digest(policy), False]
+    assert "release-gh-record-missing" in _codes(block)
+
+
+@pytest.mark.parametrize(
+    ("changes", "code"),
+    [
+        ({"scope": None}, "release-scope-missing"),
+        (
+            {
+                "scope": PinnedInput(
+                    scope(
+                        repositories=[
+                            json.loads(scope())["repositories"][0] | {"repository": "other"}
+                        ]
+                    )
+                )
+            },
+            "release-scope-unknown",
+        ),
+        ({"verification": None}, "release-packet-missing"),
+        (
+            {"verification": PinnedInput(packet(repository="other"))},
+            "release-packet-other-repository",
+        ),
+        ({"verification": PinnedInput(packet(tag_name="1.4.3"))}, "release-not-designated"),
+        ({"assets": None}, "release-assets-missing"),
+        ({"assets": PinnedInput(assets(tag_name="1.4.3"))}, "release-assets-mismatch"),
+        (
+            {"assets": PinnedInput(assets(captured_at="2026-01-01T00:00:00Z"))},
+            "release-assets-stale",
+        ),
+        (
+            {"assets": PinnedInput(assets(assets=distributions(WHEEL)))},
+            "release-distributions-mismatch",
+        ),
+        ({"bundles": ()}, "release-bundles-mismatch"),
+        ({"root": None}, "release-verifier-unavailable"),
+        ({"root": PinnedInput(b"{}")}, "release-bundle-unverified"),
+    ],
+)
+def test_each_missing_or_mismatched_input_stops_the_gate(
+    tree: CommittedTree, changes: dict[str, Any], code: str
+) -> None:
+    """Stop at the first input that cannot hold, with its code, and never complete."""
+    block = _block(tree, _inputs(**changes))
+    assert _codes(block)[-2:] == [code, "release-positive-path-unproven"]
+    assert block["complete"] is False
+
+
+def test_a_subset_of_the_signed_distributions_is_refused(tree: CommittedTree) -> None:
+    """Refuse a packet and assets that agree on the wheel alone: the bundle signs both."""
+    inputs = _inputs(
+        verification=PinnedInput(packet(distributions=distributions(WHEEL))),
+        assets=PinnedInput(assets(assets=distributions(WHEEL))),
+    )
+    assert _codes(_block(tree, inputs))[-2] == "release-subjects-mismatch"
+
+
+def test_a_historical_packet_is_reported_and_never_current(tree: CommittedTree) -> None:
+    """Read a historical packet through, but say it never counts as current."""
+    block = _block(tree, _inputs(verification=PinnedInput(packet(assessment="historical"))))
+    assert block["assessment"] == "historical"
+    assert _codes(block)[0] == "release-historical"
+
+
+def test_the_tag_object_must_be_the_releases_annotated_tag(tree: CommittedTree) -> None:
+    """Refuse a release whose named tag object is its commit, not its annotated tag."""
+    inputs = _inputs(
+        scope=PinnedInput(
+            scope(
+                repositories=[
+                    json.loads(scope())["repositories"][0]
+                    | {
+                        "latest_applicable_release": json.loads(scope())["repositories"][0][
+                            "latest_applicable_release"
+                        ]
+                        | {"tag_object": SOURCE}
+                    }
+                ]
+            )
+        ),
+        verification=PinnedInput(packet(tag_object=SOURCE)),
+        assets=PinnedInput(assets(tag_object=SOURCE)),
+    )
+    assert _codes(_block(tree, inputs))[-2] == "release-tag-mismatch"
+
+
+def test_a_release_outside_the_audited_history_is_refused(tmp_path: Path) -> None:
+    """Refuse a release a shallow clone cannot show to be in the audited commit's history."""
+    repository = build_repository(tmp_path / "build")
+    from standards_release_support import _git
+
+    _git(repository, "checkout", "-q", "--orphan", "other")
+    _git(repository, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "other")
+    tree = read_committed_tree(_runner(), "build", repository, RepoKind.FLAGSHIP)
+    assert _codes(_block(tree, _inputs()))[-2] == "release-source-not-in-history"
+
+
+def test_the_gh_record_must_bind_the_packet_and_the_signer(tree: CommittedTree) -> None:
+    """Report a record whose digest, coverage, status or signer does not bind."""
+    record = json.loads(gh_record())
+    failed = json.loads(gh_record())
+    failed["verifications"][0]["exit_status"] = 1
+    partial = json.loads(gh_record())
+    partial["verifications"] = partial["verifications"][:1]
+    for document in (record, failed, partial):
+        data = json.dumps(document).encode()
+        inputs = _inputs(
+            verification=PinnedInput(packet(gh_verification_record_sha256=digest(data))),
+            gh_record=PinnedInput(data),
+        )
+        assert "release-gh-record-mismatch" in _codes(_block(tree, inputs)) or document is record
+    unnamed = _inputs(verification=PinnedInput(packet(gh_verification_record_sha256="0" * 64)))
+    assert "release-gh-record-mismatch" in _codes(_block(tree, unnamed))
+
+
+def test_a_pin_mismatch_or_a_future_capture_refuses_the_audit(tree: CommittedTree) -> None:
+    """Refuse an input off its pin, and a scope or assets record captured after the audit."""
+    with pytest.raises(ReleaseInputError, match="the release scope does not have"):
+        evaluate_release(
+            tree,
+            repository="build",
+            audited_at=NOW,
+            inputs=_inputs(scope=PinnedInput(scope(), "0" * 64)),
+        )
+    later = "2026-12-18T00:00:00Z"
+    with pytest.raises(ReleaseInputError, match="scope was captured after"):
+        evaluate_release(
+            tree,
+            repository="build",
+            audited_at=NOW,
+            inputs=_inputs(scope=PinnedInput(scope(captured_at=later))),
+        )
+    with pytest.raises(ReleaseInputError, match="assets were captured after"):
+        evaluate_release(
+            tree,
+            repository="build",
+            audited_at=NOW,
+            inputs=_inputs(assets=PinnedInput(assets(captured_at=later))),
+        )
+
+
+def test_the_real_objects_are_the_releases(tree: CommittedTree) -> None:
+    """Hold the real annotated tag and its commit, and both real distributions."""
+    assert tree.object_type(TAG_OBJECT) == "tag"
+    assert tree.revision == SOURCE
+    assert {item["name"] for item in distributions()} == {WHEEL, SDIST}

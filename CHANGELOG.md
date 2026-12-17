@@ -7,6 +7,16 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rigor standards-audit` reports a `release` block, the first half of the SLSA
+  provenance release gate. It verifies a release's Sigstore bundles in process under
+  a pinned trusted root for the release's repository, source commit and tag, checks
+  that the signed subjects are exactly the release's distributions from an
+  independently captured assets record, binds the annotated tag and the sealed `gh
+  attestation verify` record, and classifies the attestation as inline, the
+  qualifying reusable-workflow pattern, a variant awaiting an equivalence decision
+  or unclassified. It never completes yet, and none of its records has a pinned
+  digest.
+
 - `rigor standards-audit` reports a `headers` block: the copyright years of the
   commit's headers under the Tier 0 profile's year policy, against a base selected
   only by a release-base record (`--release-base`, `rigor.standards.release-base.v1`)

@@ -1,0 +1,261 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — the shape of a release's build and attestation workflows
+"""Classify real committed release workflows as section 2, the L3 variant or neither."""
+
+from __future__ import annotations
+
+import json
+from functools import cache
+from pathlib import Path
+
+import pytest
+from repository_audit_git_repository import GitRepository
+
+from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.standards_release_records import parse_callee_policy
+from rigor_foundry.standards_release_workflow import (
+    L3_VARIANT,
+    SECTION_2,
+    callee_shape,
+    calls,
+    release_shape,
+)
+from rigor_foundry.tier0_repository import CommittedTree, RepoKind, read_committed_tree
+
+PIN = "a" * 40
+EXACT = "      id-token: write\n      attestations: write\n      contents: read\n"
+EXTENDED = EXACT + "      actions: read\n      artifact-metadata: write\n"
+
+
+@cache
+def _runner() -> GitRunner:
+    """Return one attested Git runner."""
+    return GitRunner()
+
+
+def callee(
+    *, action: str = "actions/attest-build-provenance", permissions: str = EXACT, top: str = ""
+) -> str:
+    """Return a reusable build-and-attest workflow."""
+    return (
+        "on:\n  workflow_call:\n"
+        f"permissions:\n  contents: read\n{top}"
+        "jobs:\n  attest:\n    runs-on: ubuntu-24.04\n"
+        f"    permissions:\n{permissions}"
+        "    steps:\n"
+        f"      - uses: actions/checkout@{PIN}\n"
+        "      - run: python -m build\n"
+        f"      - uses: {action}@{PIN}\n"
+        "        with:\n          subject-path: dist/*\n"
+    )
+
+
+def caller(*targets: str) -> str:
+    """Return a release workflow whose jobs call each target."""
+    jobs = "".join(f"  job{index}:\n    uses: {target}\n" for index, target in enumerate(targets))
+    return "on:\n  push:\n    tags: ['v*']\njobs:\n" + jobs
+
+
+def _repository(tmp_path: Path, files: dict[str, str]) -> tuple[CommittedTree, str]:
+    """Commit the files and return the tree and its commit."""
+    repository = GitRepository.create(tmp_path / "demo")
+    for path, text in files.items():
+        repository.write_text(path, text)
+    commit = repository.commit()
+    return read_committed_tree(_runner(), "demo", repository.root, RepoKind.FLAGSHIP), commit
+
+
+def _shape(
+    tree: CommittedTree, commit: str, policy_data: bytes | None = None
+) -> dict[str, object]:
+    """Return the shape of the release workflow at ``commit`` as a document."""
+    policy = None if policy_data is None else parse_callee_policy(policy_data)
+    return release_shape(
+        tree,
+        github="anulum/demo",
+        source_commit=commit,
+        tag_name="v1.0.0",
+        caller_path=".github/workflows/release.yml",
+        policy=policy,
+    ).to_dict()
+
+
+def _codes(shape: dict[str, object]) -> list[str]:
+    """Return a shape's reason codes."""
+    reasons = shape["reasons"]
+    assert isinstance(reasons, list)
+    return [reason["code"] for reason in reasons]
+
+
+def test_a_sha_call_to_an_exact_attest_build_provenance_callee_is_section_2(
+    tmp_path: Path,
+) -> None:
+    """Classify the CEO decision's own pattern, with the signer the call would give."""
+    repository = GitRepository.create(tmp_path / "demo")
+    repository.write_text(".github/workflows/build.yml", callee())
+    first = repository.commit()
+    repository.write_text(
+        ".github/workflows/release.yml",
+        caller(f"anulum/demo/.github/workflows/build.yml@{first}"),
+    )
+    source = repository.commit()
+    tree = read_committed_tree(_runner(), "demo", repository.root, RepoKind.FLAGSHIP)
+    shape = _shape(tree, source)
+    assert shape["classification"] == SECTION_2
+    assert shape["call"] == {
+        "job": "job0",
+        "form": "sha",
+        "repository": "anulum/demo",
+        "path": ".github/workflows/build.yml",
+        "commit": first,
+        "expected_signer_uri": f"https://github.com/anulum/demo/.github/workflows/build.yml@{first}",
+    }
+    assert (shape["attest_action"], shape["permissions"]) == ("attest-build-provenance", "exact")
+
+
+@pytest.mark.parametrize(
+    ("action", "permissions", "kinds"),
+    [
+        ("actions/attest", EXTENDED, ("attest", "extended")),
+        ("actions/attest-build-provenance", EXACT, ("attest-build-provenance", "exact")),
+        ("actions/attest", EXACT, ("attest", "exact")),
+    ],
+)
+def test_a_local_call_is_the_l3_variant_whatever_else_matches(
+    tmp_path: Path, action: str, permissions: str, kinds: tuple[str, str]
+) -> None:
+    """Classify a same-repository call as the variant, signing at the tag and source commit."""
+    tree, commit = _repository(
+        tmp_path,
+        {
+            ".github/workflows/build-release.yml": callee(action=action, permissions=permissions),
+            ".github/workflows/release.yml": caller("./.github/workflows/build-release.yml"),
+        },
+    )
+    shape = _shape(tree, commit)
+    assert shape["classification"] == L3_VARIANT
+    call = shape["call"]
+    assert isinstance(call, dict)
+    assert (call["form"], call["commit"]) == ("local", commit)
+    assert call["expected_signer_uri"] == (
+        "https://github.com/anulum/demo/.github/workflows/build-release.yml@refs/tags/v1.0.0"
+    )
+    assert (shape["attest_action"], shape["permissions"]) == kinds
+
+
+@pytest.mark.parametrize(
+    ("files", "code"),
+    [
+        (
+            {"b.yml": callee(permissions=EXACT + "      packages: write\n")},
+            "release-permissions-unknown",
+        ),
+        ({"b.yml": callee(top="  packages: write\n")}, "release-callee-unqualified"),
+        (
+            {"b.yml": callee().replace(f"actions/checkout@{PIN}", "actions/checkout@v4")},
+            "release-callee-unqualified",
+        ),
+        (
+            {"b.yml": callee() + f"  again:\n    steps:\n      - uses: actions/attest@{PIN}\n"},
+            "release-callee-unqualified",
+        ),
+    ],
+)
+def test_an_unknown_dimension_leaves_even_a_mixed_variant_unclassified(
+    tmp_path: Path, files: dict[str, str], code: str
+) -> None:
+    """Refuse unknown permissions, top-level write, an unpinned step or a second attesting job."""
+    tree, commit = _repository(
+        tmp_path,
+        {f".github/workflows/{name}": text for name, text in files.items()}
+        | {".github/workflows/release.yml": caller("./.github/workflows/b.yml")},
+    )
+    shape = _shape(tree, commit)
+    assert shape["classification"] is None
+    assert code in _codes(shape)
+
+
+@pytest.mark.parametrize(
+    "targets",
+    [
+        ("./.github/workflows/a.yml", "./.github/workflows/b.yml"),
+        ("./.github/workflows/a.yml", "anulum/other/.github/workflows/x.yml@v1"),
+        (f"anulum/other/.github/workflows/x.yml@{PIN}",),
+        ("./.github/workflows/plain.yml",),
+    ],
+)
+def test_no_single_known_attesting_call_is_ambiguous(
+    tmp_path: Path, targets: tuple[str, ...]
+) -> None:
+    """Refuse two attesting calls, an unpinned or unknown callee, and no attesting call."""
+    tree, commit = _repository(
+        tmp_path,
+        {
+            ".github/workflows/a.yml": callee(),
+            ".github/workflows/b.yml": callee(),
+            ".github/workflows/plain.yml": "on:\n  workflow_call:\njobs:\n  t:\n    steps:\n      - run: true\n",
+            ".github/workflows/release.yml": caller(*targets),
+        },
+    )
+    assert _codes(_shape(tree, commit)) == ["release-call-ambiguous"]
+
+
+def test_a_reviewed_callee_in_another_repository_comes_from_the_policy(tmp_path: Path) -> None:
+    """Classify a call to another repository only through a reviewed policy entry."""
+    target = f"anulum/builder/.github/workflows/build.yml@{PIN}"
+    tree, commit = _repository(tmp_path, {".github/workflows/release.yml": caller(target)})
+    assert _codes(_shape(tree, commit)) == ["release-call-ambiguous"]
+    policy = {
+        "schema_version": "rigor.standards.callee-policy.v1",
+        "callees": [
+            {
+                "repository": "anulum/builder",
+                "path": ".github/workflows/build.yml",
+                "commit": PIN,
+                "workflow_sha256": "b" * 64,
+                "review": "REVIEW_2026-12-17T000000Z_example",
+            }
+        ],
+    }
+    shape = _shape(tree, commit, json.dumps(policy).encode())
+    assert shape["classification"] == SECTION_2
+
+
+def test_a_missing_caller_has_no_shape(tmp_path: Path) -> None:
+    """Report a caller path the source commit does not hold."""
+    tree, commit = _repository(tmp_path, {"README.md": "demo\n"})
+    shape = _shape(tree, commit)
+    assert (shape["classification"], shape["call"]) == (None, None)
+    assert _codes(shape) == ["release-caller-missing"]
+
+
+def test_malformed_workflows_give_no_calls_and_no_attestation() -> None:
+    """Read no call from text that is not a workflow, and no attestation from such a callee."""
+    assert calls("jobs: [\n", "anulum/demo", PIN, "v1") == []
+    assert calls("jobs: 3\n", "anulum/demo", PIN, "v1") == []
+    assert calls("jobs:\n  a:\n    uses:\n      - x\n  b: 1\n", "anulum/demo", PIN, "v1") == []
+    broken = callee_shape("jobs: [\n")
+    assert (broken.attests, broken.problems) == (False, ("the callee is not a workflow",))
+    loose = callee_shape(
+        "jobs:\n  a:\n    steps: 3\n  b:\n    steps:\n      - run: x\n      - 4\n"
+        "      - uses:\n          - y\n"
+    )
+    assert (loose.attests, loose.problems) == (False, ())
+    assert callee_shape("permissions: write-all\njobs: {}\n").problems == (
+        "the callee grants write permissions at the top level",
+    )
+
+
+def test_two_tags_on_one_commit_expect_different_signers() -> None:
+    """Bind a same-repository call's expected signer to the tag, not only the commit."""
+    text = caller("./.github/workflows/build.yml")
+    [first] = calls(text, "anulum/demo", PIN, "v1.0.0")
+    [second] = calls(text, "anulum/demo", PIN, "v1.0.0-again")
+    assert first.commit == second.commit == PIN
+    assert first.signer_uri != second.signer_uri
+    assert second.signer_uri.endswith("@refs/tags/v1.0.0-again")

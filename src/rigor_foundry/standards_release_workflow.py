@@ -1,0 +1,318 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — the shape of a release's build and attestation workflows
+"""Read the shape of the workflow that built and attested a release, at its source commit.
+
+This is the static half of the R02 release gate: what the committed caller
+workflow calls and what the callee does. It is kept apart from the verified
+signer of a bundle, which only the certificate can tell.
+
+A callee in another repository cannot be read here, so it is known only
+through the reviewed callee policy, whose entries are reviewed ``qualifying-pattern``
+callees, each bound to its repository, path, commit and the digest of its
+bytes.
+
+The caller is read at the release's source commit. Its job-level reusable
+calls are found structurally. A callee is read from the audited repository
+when it lives there, or taken from a reviewed, digest-bound callee policy;
+otherwise its capabilities are unknown. Exactly one call may reach an attesting
+callee, and no call may be unknown, or the shape is ambiguous.
+
+The chosen call is classified along three dimensions:
+
+- the call: by full commit SHA (``sha``) or same-repository (``local``);
+- the attest action, pinned by full SHA: ``actions/attest-build-provenance``
+  or ``actions/attest``;
+- the attesting job's permissions: exactly ``id-token: write``,
+  ``attestations: write``, ``contents: read`` (``exact``), or that set with
+  ``actions: read`` and ``artifact-metadata: write`` (``extended``).
+
+``qualifying-pattern`` is the release policy's pattern: ``sha``,
+``attest-build-provenance`` and ``exact``. Any other combination of known
+values is ``l3-variant-pending-equivalence``. A value outside the known ones,
+in any dimension, leaves the shape unclassified, even beside known ones.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Final
+
+from .standards_release_records import CalleePolicy
+from .tier0_repository import CommittedTree
+from .workflow_yaml import WorkflowFormatError, WorkflowValue, parse_workflow_yaml
+
+SECTION_2: Final = "qualifying-pattern"
+L3_VARIANT: Final = "l3-variant-pending-equivalence"
+_REMOTE_CALL: Final = re.compile(
+    r"(?P<repository>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/(?P<path>\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml)"
+    r"@(?P<ref>[^@\s]+)"
+)
+_LOCAL_CALL: Final = re.compile(r"\./(?P<path>\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml)")
+_SHA: Final = re.compile(r"[0-9a-f]{40}")
+_PINNED_USES: Final = re.compile(
+    r"(?:[^@\s]+@[0-9a-f]{40}|\./[^@\s]+|docker://[^@\s]+@sha256:[0-9a-f]{64})"
+)
+_ATTEST_ACTIONS: Final = {
+    "actions/attest-build-provenance": "attest-build-provenance",
+    "actions/attest": "attest",
+}
+_EXACT: Final = {"id-token": "write", "attestations": "write", "contents": "read"}
+_EXTENDED: Final = _EXACT | {"actions": "read", "artifact-metadata": "write"}
+
+
+@dataclass(frozen=True)
+class Call:
+    """One job-level reusable call: its form, callee and the signer it would give."""
+
+    job: str
+    form: str
+    repository: str
+    path: str
+    commit: str
+    signer_uri: str
+
+
+@dataclass(frozen=True)
+class Callee:
+    """What a callee workflow does: whether it attests, how, and what it violates."""
+
+    attests: bool
+    action: str
+    permissions: str
+    problems: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Shape:
+    """The classified shape of a release's workflows, or the reasons it has none."""
+
+    classification: str | None
+    call: Call | None
+    action: str | None
+    permissions: str | None
+    reasons: tuple[dict[str, str], ...]
+
+    def to_dict(self) -> dict[str, object]:
+        """Return the shape as the release block reports it."""
+        return {
+            "classification": self.classification,
+            "call": None
+            if self.call is None
+            else {
+                "job": self.call.job,
+                "form": self.call.form,
+                "repository": self.call.repository,
+                "path": self.call.path,
+                "commit": self.call.commit,
+                "expected_signer_uri": self.call.signer_uri,
+            },
+            "attest_action": self.action,
+            "permissions": self.permissions,
+            "reasons": list(self.reasons),
+        }
+
+
+def _reason(code: str, detail: str) -> dict[str, str]:
+    """Return one coded reason."""
+    return {"code": code, "detail": detail}
+
+
+def _parse(text: str) -> dict[str, WorkflowValue] | None:
+    """Return a workflow's top-level mapping, or ``None`` when it is not a workflow."""
+    try:
+        return parse_workflow_yaml(text).mapping()
+    except WorkflowFormatError:
+        return None
+
+
+def _jobs(workflow: Mapping[str, WorkflowValue]) -> dict[str, dict[str, WorkflowValue]]:
+    """Return each job's mapping; a malformed job set reads as no jobs."""
+    jobs = workflow.get("jobs")
+    if jobs is None or jobs.kind != "mapping":
+        return {}
+    return {name: job.mapping() for name, job in jobs.pairs if job.kind == "mapping"}
+
+
+def _permissions(value: WorkflowValue | None) -> dict[str, str] | str:
+    """Return a permissions block as a mapping, or its scalar spelling."""
+    if value is None:
+        return {}
+    if value.kind == "scalar":
+        return value.scalar()
+    return {key: item.text for key, item in value.pairs}
+
+
+def calls(text: str, github: str, commit: str, tag_name: str) -> list[Call]:
+    """Return the job-level reusable calls of a caller workflow.
+
+    Parameters
+    ----------
+    text : str
+        The caller workflow's text at the source commit.
+    github : str
+        The audited repository's ``owner/name``.
+    commit : str
+        The source commit; a same-repository callee is read there.
+    tag_name : str
+        The release's tag; a same-repository call signs at its reference.
+
+    Returns
+    -------
+    list[Call]
+        Each call by full SHA or from the same repository, in job order. A
+        call by any other reference has form ``unpinned``.
+    """
+    workflow = _parse(text)
+    found: list[Call] = []
+    for job, fields in _jobs(workflow or {}).items():
+        uses = fields.get("uses")
+        if uses is None or uses.kind != "scalar":
+            continue
+        target = uses.scalar()
+        local = _LOCAL_CALL.fullmatch(target)
+        remote = _REMOTE_CALL.fullmatch(target)
+        if local is not None:
+            path = local["path"]
+            uri = f"https://github.com/{github}/{path}@refs/tags/{tag_name}"
+            found.append(Call(job, "local", github, path, commit, uri))
+        elif remote is not None and _SHA.fullmatch(remote["ref"]) is not None:
+            uri = f"https://github.com/{target}"
+            found.append(
+                Call(job, "sha", remote["repository"], remote["path"], remote["ref"], uri)
+            )
+        else:
+            found.append(Call(job, "unpinned", "", target, "", ""))
+    return found
+
+
+def callee_shape(text: str) -> Callee:
+    """Return what a callee workflow does.
+
+    Parameters
+    ----------
+    text : str
+        The callee workflow's text.
+
+    Returns
+    -------
+    Callee
+        Whether one job attests, its attest action and permission set (``exact``,
+        ``extended`` or ``other``), and every problem: write permissions at the
+        top level, a step not pinned by full SHA, or more than one attesting job.
+    """
+    workflow = _parse(text)
+    if workflow is None:
+        return Callee(False, "", "", ("the callee is not a workflow",))
+    problems: list[str] = []
+    top = _permissions(workflow.get("permissions"))
+    if top == "write-all" or (isinstance(top, dict) and "write" in top.values()):
+        problems.append("the callee grants write permissions at the top level")
+    attesting: list[tuple[str, str]] = []
+    for name, job in _jobs(workflow).items():
+        steps = job.get("steps")
+        for step in () if steps is None or steps.kind != "sequence" else steps.items:
+            uses = step.mapping().get("uses") if step.kind == "mapping" else None
+            if uses is None or uses.kind != "scalar":
+                continue
+            target = uses.scalar()
+            if _PINNED_USES.fullmatch(target) is None:
+                problems.append(f"job {name} uses {target} without a full SHA")
+            action = _ATTEST_ACTIONS.get(target.split("@", 1)[0])
+            if action is not None:
+                granted = _permissions(job.get("permissions"))
+                kind = (
+                    "exact"
+                    if granted == _EXACT
+                    else "extended"
+                    if granted == _EXTENDED
+                    else "other"
+                )
+                attesting.append((action, kind))
+    if len(attesting) > 1:
+        problems.append("more than one job attests")
+    action, permissions = attesting[0] if attesting else ("", "")
+    return Callee(bool(attesting), action, permissions, tuple(problems))
+
+
+def _callee(
+    call: Call, tree: CommittedTree, github: str, policy: CalleePolicy | None
+) -> Callee | None:
+    """Return a call's callee from the audited repository or the policy, or ``None``."""
+    if call.repository == github and tree.object_type(call.commit) == "commit":
+        return callee_shape(tree.show_at(call.commit, call.path))
+    entry = (
+        None if policy is None else policy.callees.get((call.repository, call.path, call.commit))
+    )
+    if entry is None:
+        return None
+    return Callee(True, "attest-build-provenance", "exact", ())
+
+
+def release_shape(
+    tree: CommittedTree,
+    *,
+    github: str,
+    source_commit: str,
+    tag_name: str,
+    caller_path: str,
+    policy: CalleePolicy | None,
+) -> Shape:
+    """Classify the workflows that built and attested a release.
+
+    Parameters
+    ----------
+    tree : CommittedTree
+        The audited repository.
+    github : str
+        Its ``owner/name``.
+    source_commit : str
+        The release's source commit, which holds the caller.
+    tag_name : str
+        The release's tag.
+    caller_path : str
+        The caller workflow's path, from the authenticated certificate.
+    policy : CalleePolicy | None
+        Reviewed callees in other repositories, when supplied.
+
+    Returns
+    -------
+    Shape
+        The classification, the chosen call, its attest action and permission
+        set, or the reasons the shape is ambiguous or unclassified.
+    """
+    text = tree.show_at(source_commit, caller_path)
+    if not text:
+        return Shape(None, None, None, None, (_reason("release-caller-missing", caller_path),))
+    found = calls(text, github, source_commit, tag_name)
+    known = [
+        (call, _callee(call, tree, github, policy)) for call in found if call.form != "unpinned"
+    ]
+    unknown = [call.path for call, callee in known if callee is None]
+    unknown += [call.path for call in found if call.form == "unpinned"]
+    attesting = [(call, callee) for call, callee in known if callee is not None and callee.attests]
+    if unknown or len(attesting) != 1:
+        detail = f"{len(attesting)} attesting calls; unknown: {sorted(unknown)}"
+        return Shape(None, None, None, None, (_reason("release-call-ambiguous", detail),))
+    call, callee = attesting[0]
+    reasons = [_reason("release-callee-unqualified", problem) for problem in callee.problems]
+    if callee.permissions == "other":
+        reasons.append(
+            _reason("release-permissions-unknown", "neither the exact nor the extended set")
+        )
+    if reasons:
+        return Shape(None, call, callee.action, callee.permissions, tuple(reasons))
+    section_2 = (call.form, callee.action, callee.permissions) == (
+        "sha",
+        "attest-build-provenance",
+        "exact",
+    )
+    return Shape(
+        SECTION_2 if section_2 else L3_VARIANT, call, callee.action, callee.permissions, ()
+    )

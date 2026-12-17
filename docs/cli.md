@@ -356,6 +356,30 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   block is unassessed. The records have no pinned digest yet, so
   `--release-base-sha256` and `--pr-base-sha256` are admitted only in a dry run; an
   unpinned record only diagnoses.
+- **Release gate.** The result's `release` block reports whether a released
+  repository's designated release is verified for SLSA provenance. It never
+  completes yet: every step runs and reports, and `complete` stays false with
+  `release-positive-path-unproven` until a real release of the qualifying pattern
+  has been read through it. The inputs are a release scope record
+  (`--release-scope`, `rigor.standards.release-scope.v1`: each repository
+  `released`, with its latest applicable release as of the capture, or `unknown`), a
+  verification packet (`--release-verification`), an independently captured assets
+  record (`--release-assets`), the Sigstore bundles (`--release-bundle`,
+  repeatable), a Sigstore trusted root (`--sigstore-root`), the sealed `gh
+  attestation verify` record (`--gh-verification-record`) and, for a reusable
+  workflow in another repository, a reviewed callee policy (`--callee-policy`).
+  Releases are named by their Git tag. Each bundle is verified in process under the
+  root for the release's repository, source commit and tag; no `gh` process runs and
+  no recorded output is trusted. The signed subjects must be exactly the
+  distributions, the tag object must be the release's annotated tag held by the
+  audited repository, and the source commit must be in the audited history. The
+  block then reports the authenticated classification: `inline` when the
+  certificate's signer is its caller, or the workflows' shape read at the source
+  commit (a reusable call by full SHA to `attest-build-provenance` with exactly
+  `id-token: write`, `attestations: write` and `contents: read` is the qualifying
+  pattern; other known combinations are reported as a variant awaiting an
+  equivalence decision; anything unknown is unclassified). No record has a pinned
+  digest yet, so the `-sha256` pins are admitted only in a dry run.
 - **The audit's instant.** The command reads the UTC clock once when it starts,
   records it as `audited_at`, and uses it for every time check, the header year
   included.
