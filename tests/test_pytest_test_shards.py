@@ -170,10 +170,30 @@ def test_actual_collection_refuses_duplicates_empty_partitions_and_partial_comma
         result = execute_shard(root, 3, 4, place=False)
         assert "empty test shard" in result.stdout + result.stderr
     elif case == "unplanned":
-        place_plan(root, 4)
+        # A module added after planning is collected but named by no plan. Pytest
+        # runs directly here, so the refusal is measured in its own process.
+        plan = place_plan(root, 4)
         (root / "tests/test_shard_four.py").write_text("def test_late():\n    pass\n")
-        result = execute_shard(root, 0, 4, place=False)
-        assert "test_shard_four.py" in result.stdout + result.stderr
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "tests",
+                "-p",
+                "tools.pytest_test_shards",
+                "--test-shard-index=0",
+                "--test-shard-count=4",
+                f"--test-shard-plan={plan}",
+                "--test-shard-observations=observations.json",
+            ],
+            cwd=root,
+            env=shard_environment(root),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert "tests/test_shard_four.py" in result.stdout + result.stderr
         assert "not in the shard plan" in result.stdout + result.stderr
     else:
         args = [sys.executable, "-m", "pytest", "-p", "tools.pytest_test_shards"]
@@ -226,7 +246,7 @@ def test_existing_skip_xfail_and_nested_unsharded_pytest_semantics(tmp_path: Pat
     assert len(outcomes) == 2
 
 
-@pytest.mark.parametrize("case", ["complete", "reserved", "duplicate", "empty", "unplanned"])
+@pytest.mark.parametrize("case", ["complete", "reserved", "duplicate", "empty"])
 def test_public_pytest_entrypoint_observes_real_collection_and_terminal_phases(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str
 ) -> None:
@@ -272,9 +292,6 @@ def test_public_pytest_entrypoint_observes_real_collection_and_terminal_phases(
     if case == "empty":
         # The plan gives shard 3 a module that now collects nothing.
         (root / "tests/test_shard_two.py").write_text("VALUE = 1\n")
-    elif case == "unplanned":
-        # A module added after planning is collected but named by no plan.
-        (root / "tests/test_late.py").write_text("def test_late():\n    pass\n")
     monkeypatch.chdir(root)
     result = pytest.main(
         [

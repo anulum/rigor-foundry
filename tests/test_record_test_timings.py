@@ -20,7 +20,7 @@ from xml.parsers import expat
 import pytest
 from test_run_test_shard import execute_shard, shard_environment, shard_repository
 
-from tools.record_test_timings import junit_cases, main, owner, record_lane
+from tools.record_test_timings import junit_cases, owner, record_lane
 from tools.test_shard_schedule import read_document, validate_record
 
 LANE = platform.python_version()
@@ -83,13 +83,8 @@ def test_a_record_names_every_module_that_ran_and_each_shards_wall_time(shards: 
     assert all(shard.test_seconds <= shard.wall_seconds for shard in record.shards)
 
 
-def test_the_command_writes_the_record_and_reports_each_gap(
-    shards: Path,
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Write the record, read it back as a restore would, and report every shard's gap.
+def test_the_command_writes_the_record_and_reports_each_gap(shards: Path, tmp_path: Path) -> None:
+    """Write the record from the real command, read it back as a restore would, and see each gap.
 
     Parameters
     ----------
@@ -97,18 +92,31 @@ def test_the_command_writes_the_record_and_reports_each_gap(
         The retained evidence of four real shards.
     tmp_path : Path
         Holds the written record.
-    capsys : pytest.CaptureFixture[str]
-        The command's annotations.
-    monkeypatch : pytest.MonkeyPatch
-        Sets the run identity the command reads from its environment.
     """
-    for name, value in shard_environment(shards).items():
-        monkeypatch.setenv(name, value)
     output = tmp_path / "records" / f"{LANE}.json"
-    arguments = ["--directory", str(shards / "test-shards"), "--lane", LANE, "--count", "4"]
-    assert main([*arguments, "--output", str(output)]) == 0
-    assert validate_record(read_document(output), lane=LANE).lane == LANE
-    notices = capsys.readouterr().out.splitlines()
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "tools.record_test_timings",
+            "--directory",
+            str(shards / "test-shards"),
+            "--lane",
+            LANE,
+            "--count",
+            "4",
+            "--output",
+            str(output),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+        env=shard_environment(shards),
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert validate_record(read_document(output), lane=LANE).run_id == "12345"
+    notices = completed.stdout.splitlines()
     assert len(notices) == 4
     assert all(line.startswith(f"::notice::lane {LANE} shard ") for line in notices)
     assert all("import and collection" in line for line in notices)

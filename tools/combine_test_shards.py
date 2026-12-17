@@ -12,8 +12,9 @@ from __future__ import annotations
 import argparse
 import os
 import platform
+import sys
 import warnings
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import cast
@@ -23,7 +24,7 @@ import coverage
 from tools.native_coverage import native_coverage_inputs
 from tools.run_test_shard import pytest_command
 from tools.test_shard_evidence import digest, require, source_identity, validate_receipt
-from tools.test_shard_schedule import load_plan, module_of
+from tools.test_shard_schedule import ShardPlan, load_plan, module_of
 
 
 @contextmanager
@@ -35,6 +36,31 @@ def _reporting_coverage() -> Iterator[coverage.Coverage]:
         yield measured
     finally:
         measured.get_data().close(force=True)
+
+
+def planned_without_items(plan: ShardPlan, collected: Sequence[str]) -> list[str]:
+    """Return a notice for each planned module that collected no test item on this lane.
+
+    A module-level ``importorskip`` can leave a planned module empty on one
+    interpreter; the plan is advice there, so the union reports it, not refuses.
+
+    Parameters
+    ----------
+    plan : ShardPlan
+        The lane's plan.
+    collected : Sequence[str]
+        Every collected node id.
+
+    Returns
+    -------
+    list[str]
+        One workflow notice per such module, in path order.
+    """
+    present = {module_of(node) for node in collected}
+    return [
+        f"::notice::{name} is planned but collected no test item on this lane"
+        for name in sorted(set(plan.modules) - present)
+    ]
 
 
 def combine_shards(directory: Path, count: int, native_directory: Path | None = None) -> None:
@@ -75,10 +101,9 @@ def combine_shards(directory: Path, count: int, native_directory: Path | None = 
             collected = actual
         require(actual == collected)
         inputs.append(str((shard / ".coverage").resolve()))
-    # A planned module can collect nothing on one interpreter (a module-level
-    # importorskip); the plan is advice there, so it is reported, not refused.
-    for name in sorted(set(plan.modules) - {module_of(node) for node in collected or []}):
-        print(f"::notice::{name} is planned but collected no test item on this lane")
+    sys.stdout.write(
+        "".join(f"{notice}\n" for notice in planned_without_items(plan, collected or []))
+    )
     native_inputs, packages, tests = native_coverage_inputs(root, native_directory, identity)
     inputs.extend(native_inputs)
     measured = coverage.Coverage(config_file="pyproject.toml", data_file=".coverage")

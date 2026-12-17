@@ -21,8 +21,9 @@ import coverage
 import pytest
 from test_run_test_shard import execute_shard, shard_environment, shard_repository
 
-from tools.combine_test_shards import combine_shards, main
+from tools.combine_test_shards import combine_shards, main, planned_without_items
 from tools.test_shard_evidence import digest, read_record
+from tools.test_shard_schedule import ShardPlan
 
 
 @pytest.fixture(scope="module")
@@ -278,19 +279,13 @@ def test_actual_union_module_entrypoint_requires_complete_attempt(
     assert (root / "coverage.xml").is_file()
 
 
-def test_a_planned_module_that_collects_nothing_is_reported_not_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Combine a complete run whose plan names a module that collected no item.
+def test_a_planned_module_that_collects_nothing_is_reported_not_refused(tmp_path: Path) -> None:
+    """Combine, in a real union process, a run whose plan names a module that collected nothing.
 
     Parameters
     ----------
     tmp_path : Path
         Independent repository whose fifth module defines no test.
-    monkeypatch : pytest.MonkeyPatch
-        Set real working directory and explicit run environment only.
-    capsys : pytest.CaptureFixture[str]
-        The union's report and notices.
     """
     root = shard_repository(tmp_path / "repository")
     # The even plan gives this module to shard 0 beside the dispatch tests, as a
@@ -302,11 +297,41 @@ def test_a_planned_module_that_collects_nothing_is_reported_not_refused(
         result = execute_shard(root, index)
         assert result.returncode == 0, result.stdout + result.stderr
         (root / ".rigor-test-shard").rename(directory / f"shard-{index}")
-    monkeypatch.chdir(root)
-    for name, value in shard_environment(root).items():
-        monkeypatch.setenv(name, value)
-    assert main(["--directory", str(directory), "--count", "4"]) == 0
+    union = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "tools.combine_test_shards",
+            "--directory",
+            "test-shards",
+            "--count",
+            "4",
+        ],
+        cwd=root,
+        env=shard_environment(root),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert union.returncode == 0, union.stdout + union.stderr
     notice = (
         "::notice::tests/test_shard_zero.py is planned but collected no test item on this lane"
     )
-    assert capsys.readouterr().out.count(notice) == 1
+    assert union.stdout.count(notice) == 1
+
+
+def test_planned_modules_without_items_are_named_in_path_order() -> None:
+    """Name each planned module that collected nothing, and nothing when every one did."""
+    plan = ShardPlan(
+        "3.12.13",
+        2,
+        "module-round-robin-v1",
+        None,
+        {"tests/test_b.py": 0, "tests/test_a.py": 1, "tests/test_c.py": 0},
+    )
+    assert planned_without_items(plan, ["tests/test_b.py::test_one"]) == [
+        "::notice::tests/test_a.py is planned but collected no test item on this lane",
+        "::notice::tests/test_c.py is planned but collected no test item on this lane",
+    ]
+    collected = ["tests/test_a.py::t", "tests/test_b.py::t", "tests/test_c.py::t"]
+    assert planned_without_items(plan, collected) == []

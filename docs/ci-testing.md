@@ -70,7 +70,10 @@ or a selection other than the plan's. A planned module that collects nothing on
 one interpreter, for example after a module-level `importorskip`, is reported as
 a notice, not refused. Native file runs read no plan; their observations say so.
 
-The plan artifact belongs to the run, not to an attempt. After a successful push
+The plan artifact belongs to the run, not to an attempt. That alone does not let
+a failed-job-only rerun finish: each partition's evidence is named per attempt,
+and the union reads the current attempt only, so rerun the whole workflow. After
+a successful push
 to `main` only, a `shard-timings` job turns each interpreter's retained JUnit
 cases, selections and receipts into that interpreter's next timing record. It
 saves the record under a run-and-attempt key; pull requests read records but
