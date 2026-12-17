@@ -529,22 +529,19 @@ def test_timeline_rule_branches_preserve_product_stage_and_track_boundaries() ->
     }
 
 
-def test_corrupt_component_inventory_never_degrades_to_absence(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Only the exact no-inventory state is tolerated; all corruption fails closed."""
+def test_corrupt_component_inventory_never_degrades_to_absence(tmp_path: Path) -> None:
+    """Only the exact no-inventory state is tolerated; all corruption fails closed.
+
+    A real inventory record that is not JSON sits in the product's
+    component-evidence directory, so the store cannot verify it and the scan
+    refuses instead of reporting that no inventory exists.
+    """
     repository = GitRepository.create(tmp_path / "repository")
     activate(repository)
     bootstrap(repository)
-
-    def corrupt_inventory(_self: object, _product_key: str) -> None:
-        """Raise the existing corruption control at the legacy patched boundary."""
-        raise ValueError("corrupt component inventory")
-
-    monkeypatch.setattr(
-        "rigor_foundry.cra_rules.CraComponentEvidenceStore.current_inventory",
-        corrupt_inventory,
-    )
-    with pytest.raises(ValueError, match="corrupt component inventory"):
+    records = repository.root / ".rigor/cra/inventories/widget"
+    records.mkdir(mode=0o700, parents=True)
+    (records / "corrupt.json").write_bytes(b"{")
+    (records / "corrupt.json").chmod(0o600)
+    with pytest.raises(ValueError, match="CRA component-evidence record is not valid JSON"):
         scan_repository(repository.root)
