@@ -10,13 +10,14 @@
 from __future__ import annotations
 
 import json
-import os
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
 
 import pytest
 from repository_audit_git_repository import GitRepository, sample_tree_anchor
+from syscall_stop import StopRule, run_stopped
 
 from rigor_foundry import scan_repository
 from rigor_foundry.campaign_identity import InferenceIdentity
@@ -376,103 +377,74 @@ def test_cr004_cr006_and_advisory_lifecycle_share_campaign_candidates(tmp_path: 
         scan_repository(repository.root)
 
 
+# Scans the repository and prints the refusal, or that the scan completed.
+_SCAN_REPORTING_REFUSAL = """
+import sys
+from pathlib import Path
+
+from rigor_foundry import scan_repository
+
+try:
+    scan_repository(Path(sys.argv[1]))
+    print("scanned")
+except RuntimeError as exc:
+    print(exc)
+"""
+
+
 def test_scan_rejects_cra_state_change_between_inventory_and_locked_replay(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A real state mutation after the first digest cannot yield a mixed CRA report."""
+    """A real state mutation after the first digest cannot yield a mixed CRA report.
+
+    The scan runs in a child under strace, held on leaving its ``openat`` of
+    the CRA lock, before it takes the lock and replays the state; the test
+    rewrites a real file of the CRA state.
+    """
     repository = GitRepository.create(tmp_path / "repository")
     activate(repository)
     bootstrap(repository)
     changing = repository.write_text(".rigor/cra/operator-note.txt", "before\n")
-    lock_path = repository.root / ".rigor/cra/.lock"
-    real_open = os.open
-    mutated = False
 
-    def mutate_before_lock(
-        path: os.PathLike[str] | str | bytes,
-        flags: int,
-        mode: int = 0o777,
-        *,
-        dir_fd: int | None = None,
-    ) -> int:
-        """Mutate fixture evidence immediately before opening the real CRA lock."""
-        nonlocal mutated
-        if (
-            not mutated
-            and dir_fd is None
-            and not isinstance(path, int)
-            and os.path.abspath(os.fsdecode(path)) == os.path.abspath(lock_path)
-        ):
-            changing.write_text("after\n", encoding="utf-8")
-            mutated = True
-        if dir_fd is None:
-            return real_open(path, flags, mode)
-        return real_open(path, flags, mode, dir_fd=dir_fd)
+    def change_state() -> None:
+        changing.write_text("after\n", encoding="utf-8")
 
-    monkeypatch.setattr(os, "open", mutate_before_lock)
-    monkeypatch.setattr(
-        os,
-        "supports_dir_fd",
-        frozenset(
-            mutate_before_lock if function is real_open else function
-            for function in os.supports_dir_fd
-        ),
+    completed = run_stopped(
+        [sys.executable, "-c", _SCAN_REPORTING_REFUSAL, str(repository.root)],
+        StopRule("openat", repository.root / ".rigor/cra/.lock"),
+        change_state,
     )
-    with pytest.raises(RuntimeError, match="CRA state changed"):
-        scan_repository(repository.root)
-    assert mutated
+    assert completed.returncode == 0, completed.stderr
+    assert "CRA state changed" in completed.stdout.splitlines()[-1]
 
 
 def test_scan_rejects_tracked_change_between_inventory_and_cra_replay(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A tracked mutation during locked CRA replay cannot produce a mixed report."""
+    """A tracked mutation during locked CRA replay cannot produce a mixed report.
+
+    The scan runs in a child under strace, held on leaving its ``openat`` of
+    the CRA lock, before it takes the lock and replays the state; the test
+    rewrites the real tracked disclosure file.
+    """
     repository = GitRepository.create(tmp_path / "repository")
     activate(repository)
     bootstrap(repository)
     disclosure = repository.root / "SECURITY.md"
-    lock_path = repository.root / ".rigor/cra/.lock"
-    real_open = os.open
-    mutated = False
 
-    def mutate_tracked_before_lock(
-        path: os.PathLike[str] | str | bytes,
-        flags: int,
-        mode: int = 0o777,
-        *,
-        dir_fd: int | None = None,
-    ) -> int:
-        """Mutate fixture evidence immediately before opening the real CRA lock."""
-        nonlocal mutated
-        if (
-            not mutated
-            and dir_fd is None
-            and not isinstance(path, int)
-            and os.path.abspath(os.fsdecode(path)) == os.path.abspath(lock_path)
-        ):
-            disclosure.write_text(
-                "# Vulnerability disclosure\n\nContact changed@example.invalid.\n",
-                encoding="utf-8",
-            )
-            mutated = True
-        if dir_fd is None:
-            return real_open(path, flags, mode)
-        return real_open(path, flags, mode, dir_fd=dir_fd)
+    def change_disclosure() -> None:
+        disclosure.write_text(
+            "# Vulnerability disclosure\n\nContact changed@example.invalid.\n",
+            encoding="utf-8",
+        )
 
-    monkeypatch.setattr(os, "open", mutate_tracked_before_lock)
-    monkeypatch.setattr(
-        os,
-        "supports_dir_fd",
-        frozenset(
-            mutate_tracked_before_lock if function is real_open else function
-            for function in os.supports_dir_fd
-        ),
+    completed = run_stopped(
+        [sys.executable, "-c", _SCAN_REPORTING_REFUSAL, str(repository.root)],
+        StopRule("openat", repository.root / ".rigor/cra/.lock"),
+        change_disclosure,
     )
-    with pytest.raises(RuntimeError, match="tracked repository state changed"):
-        scan_repository(repository.root)
-    assert mutated
+    assert completed.returncode == 0, completed.stderr
+    assert "tracked repository state changed" in completed.stdout.splitlines()[-1]
 
 
 def test_timeline_rule_branches_preserve_product_stage_and_track_boundaries() -> None:
