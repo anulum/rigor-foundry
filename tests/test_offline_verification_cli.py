@@ -25,6 +25,7 @@ from offline_verification_fixtures import (
     trust_policy,
     verification_bundle,
 )
+from syscall_stop import StopRule, run_stopped
 
 from rigor_foundry.audit_primitives import LEGACY_REPORT_SCHEMA_VERSION, canonical_digest
 from rigor_foundry.cli import main
@@ -222,27 +223,35 @@ def test_cli_reports_platform_without_nofollow_as_unsupported(
     assert "requires O_NOFOLLOW" in capsys.readouterr().err
 
 
-def test_cli_rejects_input_identity_change_during_read(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """A path mutation observed across the bounded read fails closed."""
+# Runs the command line with the given arguments and exits with its status.
+_RUN_CLI = """
+import sys
+
+from rigor_foundry.cli import main
+
+sys.exit(main(sys.argv[1:]))
+"""
+
+
+def test_cli_rejects_input_identity_change_during_read(tmp_path: Path) -> None:
+    """A path mutation observed across the bounded read fails closed.
+
+    The command runs in a child under strace, held on leaving the first
+    ``fstat`` of the opened bundle, the snapshot taken before reading; the
+    test moves the real bundle's modification time on by one millisecond,
+    and the snapshot after the read differs.
+    """
     bundle, policy = write_inputs(tmp_path)
-    real_fstat = os.fstat
-    calls = 0
 
-    def drifting_fstat(descriptor: int) -> os.stat_result:
-        nonlocal calls
-        calls += 1
-        if calls == 2:
-            current = real_fstat(descriptor)
-            os.utime(bundle, ns=(current.st_atime_ns, current.st_mtime_ns + 1_000_000))
-        return real_fstat(descriptor)
+    def touch_bundle() -> None:
+        current = bundle.stat()
+        os.utime(bundle, ns=(current.st_atime_ns, current.st_mtime_ns + 1_000_000))
 
-    monkeypatch.setattr(os, "fstat", drifting_fstat)
-    code = main(
+    completed = run_stopped(
         [
+            sys.executable,
+            "-c",
+            _RUN_CLI,
             "verify",
             "--bundle",
             str(bundle),
@@ -250,7 +259,9 @@ def test_cli_rejects_input_identity_change_during_read(
             str(policy),
             "--at",
             EVALUATED_AT,
-        ]
+        ],
+        StopRule("fstat", bundle),
+        touch_bundle,
     )
-    assert code == 2
-    assert "changed while it was read" in capsys.readouterr().err
+    assert completed.returncode == 2, completed.stderr
+    assert "changed while it was read" in completed.stderr
