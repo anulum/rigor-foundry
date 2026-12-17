@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import ast
 import copy
 import hashlib
 import json
@@ -495,3 +496,64 @@ def test_the_closure_refuses_an_import_it_would_not_follow(source: bytes, messag
     """Refuse a package import in any form the closure does not follow, or a missing module."""
     with pytest.raises(ValueError, match=message):
         import_closure({"a": source, "b": b""}, "a")
+
+
+def _init_outsiders(source: bytes) -> list[str]:
+    """Return each statement of a package ``__init__`` that is not a docstring, import or list.
+
+    The closure digest leaves the package ``__init__`` out because it may hold only
+    its docstring, ``from .module import name`` statements and one ``__all__`` of
+    names; anything else could run code the generator's identity does not cover.
+    """
+    outsiders: list[str] = []
+    seen_all = False
+    for index, node in enumerate(ast.parse(source).body):
+        docstring = (
+            index == 0
+            and isinstance(node, ast.Expr)
+            and isinstance(node.value, ast.Constant)
+            and isinstance(node.value.value, str)
+        )
+        relative = isinstance(node, ast.ImportFrom) and node.level == 1 and bool(node.module)
+        names = (
+            isinstance(node, ast.Assign)
+            and [ast.unparse(target) for target in node.targets] == ["__all__"]
+            and isinstance(node.value, ast.List | ast.Tuple)
+            and all(
+                isinstance(item, ast.Constant) and isinstance(item.value, str)
+                for item in node.value.elts
+            )
+            and not seen_all
+        )
+        seen_all = seen_all or names
+        if not (docstring or relative or names):
+            outsiders.append(ast.unparse(node).splitlines()[0])
+    return outsiders
+
+
+def test_the_package_init_left_out_of_the_closure_runs_nothing_else() -> None:
+    """Hold the package ``__init__`` to its docstring, relative imports and one ``__all__``."""
+    source = resources.files("rigor_foundry").joinpath("__init__.py").read_bytes()
+    assert _init_outsiders(source) == []
+    assert any(isinstance(node, ast.ImportFrom) for node in ast.parse(source).body)
+
+
+@pytest.mark.parametrize(
+    ("source", "outsider"),
+    [
+        (b'"""Doc."""\nx = 1\n', "x = 1"),
+        (b'"""Doc."""\nimport json\n', "import json"),
+        (b'"""Doc."""\nfrom json import dumps\n', "from json import dumps"),
+        (b'"""Doc."""\nfrom . import models\n', "from . import models"),
+        (b'"""Doc."""\n"""Second."""\n', "'Second.'"),
+        (b"print(1)\n", "print(1)"),
+        (b'__all__ = ["a"]\n__all__ = ["b"]\n', "__all__ = ['b']"),
+        (b"__all__ = [name for name in ()]\n", "__all__ = [name for name in ()]"),
+        (b"__all__ = [1]\n", "__all__ = [1]"),
+        (b"__all__ = names = []\n", "__all__ = names = []"),
+        (b"if True:\n    from .a import b\n", "if True:"),
+    ],
+)
+def test_any_other_statement_in_the_package_init_is_refused(source: bytes, outsider: str) -> None:
+    """Report a statement the package ``__init__`` may not hold, by its first line."""
+    assert _init_outsiders(source) == [outsider]

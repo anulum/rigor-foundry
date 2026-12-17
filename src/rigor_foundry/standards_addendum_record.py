@@ -85,7 +85,8 @@ def import_closure(sources: Mapping[str, bytes], root: str) -> tuple[str, ...]:
 
     Only ``from .module import name`` is followed. The package's ``__init__``
     runs on any import but is not part of the closure: the generator reads none
-    of its names.
+    of its names, and a test holds it to its docstring, ``from .module import``
+    statements and one ``__all__``.
 
     Parameters
     ----------
