@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 from typing import cast
 
@@ -18,6 +19,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from signing_fixtures import private_key, trust_store
+from syscall_stop import StopRule, run_stopped
 
 from rigor_foundry.cli import main
 from rigor_foundry.compliance_maps import builtin_template
@@ -275,20 +277,25 @@ def test_cra_pack_cli_rejects_exposed_private_key_permissions(tmp_path: Path) ->
     )
 
 
-def test_cra_pack_cli_rejects_key_identity_change(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+# Runs the command line with the given arguments and exits with its status.
+_RUN_CLI = """
+import sys
+
+from rigor_foundry.cli import main
+
+sys.exit(main(sys.argv[1:]))
+"""
+
+
+def test_cra_pack_cli_rejects_key_identity_change(tmp_path: Path) -> None:
     """A pathname identity change around the stable key read aborts signing.
 
-    Substitute, justified under the real-tests rule: the refusal needs the key's
-    pathname to be bound to another file between the loader's permission check and
-    its stable read, inside one call. No real event can be ordered between those two
-    system calls without holding them, so a real test could only race. The patched
-    ``Path.stat`` returns a decoy's real status on the second observation; the key,
-    the decoy and the signing are real. Nearest real tests:
-    ``test_cra_pack_cli_rejects_exposed_private_key_permissions`` and
-    ``test_key_files_are_checked_before_signing`` (real files, real modes).
+    The command runs in a child under strace, held on leaving the stable
+    read's final check of the key's name, its second ``newfstatat`` of
+    ``changing.pem`` relative to the key's directory, after which only the
+    loader's own final ``lstat`` of the path remains; the test moves a decoy
+    with the same bytes and mode onto the key's name, so the stable read
+    succeeds and the loader sees another file at the path.
     """
     key_path = tmp_path / "changing.pem"
     key_path.write_bytes(
@@ -302,35 +309,23 @@ def test_cra_pack_cli_rejects_key_identity_change(
     decoy = tmp_path / "decoy.pem"
     decoy.write_bytes(key_path.read_bytes())
     decoy.chmod(0o600)
-    absolute = key_path.absolute()
-    real_stat = Path.stat
-    observations = 0
-
-    def changed_second_stat(
-        path: Path,
-        *,
-        follow_symlinks: bool = True,
-    ) -> os.stat_result:
-        nonlocal observations
-        if path == absolute:
-            observations += 1
-            if observations == 2:
-                return real_stat(decoy, follow_symlinks=follow_symlinks)
-        return real_stat(path, follow_symlinks=follow_symlinks)
-
-    monkeypatch.setattr(Path, "stat", changed_second_stat)
-    assert (
-        main(
-            [
-                "cra-pack",
-                "--out",
-                str(tmp_path / "out.json"),
-                "--signing-key",
-                str(key_path),
-                "--key-id",
-                "changing-cra-pack",
-            ]
-        )
-        == 2
+    completed = run_stopped(
+        [
+            sys.executable,
+            "-c",
+            _RUN_CLI,
+            "cra-pack",
+            "--out",
+            str(tmp_path / "out.json"),
+            "--signing-key",
+            str(key_path),
+            "--key-id",
+            "changing-cra-pack",
+        ],
+        StopRule("newfstatat", Path(key_path.name), occurrence=2),
+        lambda: os.replace(decoy, key_path),
     )
-    assert observations == 2
+    assert completed.returncode == 2, completed.stderr
+    assert "changed while being loaded" in completed.stderr
+    assert not decoy.exists()
+    assert not (tmp_path / "out.json").exists()
