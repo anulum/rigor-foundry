@@ -12,17 +12,21 @@ fails: its subject is the audited one; its decision is ``pass`` or ``fail``; it
 takes effect no earlier than the audited commit; the roster, the review trust
 policy and the adapter locks are supplied; its evidence binds the locked
 adapters; the evidence is fresh and covers every required adapter and type at
-the effective-from instant; enough independent reviewers signed it; evidence and
-reviews are still valid when the audit runs; every evidence item is a regular
-file of the audited commit with its digest and size; and the roster, the trust
-policy and the locks are each pinned.
+the effective-from instant; enough independent reviewers signed it; the evidence is
+still fresh and enough of those same reviews are still valid when the audit
+runs; every evidence item is a regular file of the audited commit with its
+digest and size; and the roster, the trust policy and the locks are each pinned.
 
 The time, freshness and reviewer rules are RIGOR's existing ones
 (:mod:`rigor_foundry.assessment_evidence_validation`). A review counts only when
-it was signed after the latest observation it endorses, by an active key of its
-reviewer's own roster person, who did not make the commit; one review counts per
-person. ``assessed_at`` is the effective-from instant the reviewers signed, not a
-time anything proves; the audit's own clock carries the current-validity check.
+it was signed after the latest observation it endorses and no later than the
+effective-from instant, by a key of its reviewer's own roster person that is
+active then and when the audit runs, and its reviewer did not make the commit;
+an unsigned commit, or one whose signer no person can be found for, leaves no
+reviewer independent. One review counts per person, chosen only among reviews
+valid at both instants. ``assessed_at`` is the effective-from instant the
+reviewers signed, not a time anything proves; the audit's own clock carries the
+current-validity check.
 
 Nothing here passes a control. A contract that holds stays ``check``, and a
 verified ``fail`` is a contradiction only for a promoted claim.
@@ -96,13 +100,16 @@ def _counted(
     body: str,
     ready: _Ready,
     makers: Makers,
-    instant: datetime,
+    instants: tuple[datetime, ...],
 ) -> list[tuple[str, ReviewerAttestation]]:
     """Return one verified, independent, in-order review per roster person.
 
-    Every filter, including the time order and each key's status at signing and
-    at ``instant``, runs before one review is chosen per person, in digest order.
-    The evidence is non-empty here: the evidence contract already held.
+    A review is kept only when it holds at every one of ``instants``: signed after
+    the latest observation it endorses and no later than each instant, verified,
+    unexpired, and by a key active when it was signed and at each instant. Every
+    filter runs before one review is chosen per person, in digest order, so two
+    reviews each valid at only one instant never make one count. The evidence
+    is non-empty here: the evidence contract already held.
     """
     latest = max(
         parse_utc_timestamp(item.observed_at, "evidence.observed_at")
@@ -119,12 +126,23 @@ def _counted(
             person.person_id in makers.person_ids
             or reviewed < latest
             or ready.policy.key_status(review.key_id, reviewed) != "active"
-            or ready.policy.key_status(review.key_id, instant) != "active"
-            or not review.verified_at(instant, assessment.decision, body, store)
+            or any(
+                ready.policy.key_status(review.key_id, instant) != "active"
+                or not review.verified_at(instant, assessment.decision, body, store)
+                for instant in instants
+            )
         ):
             continue
         counted.setdefault(person.person_id, review)
     return sorted(counted.items())
+
+
+def _people(counted: list[tuple[str, ReviewerAttestation]]) -> list[dict[str, str]]:
+    """Return the counted reviewers as the result records them."""
+    return [
+        {"person_id": person, "reviewer_id": review.reviewer_id, "key_id": review.key_id}
+        for person, review in counted
+    ]
 
 
 def _reviewer_failure(
@@ -240,24 +258,22 @@ def _evaluate(
         return Finding("evidence-contract-unmet", failure, False)
     body = assessment.body_digest(expected)
     makers = ready.roster.makers(
-        (*context.commit.identities, assessment.assessor), context.commit.signature, ready.policy
+        (*context.commit.identities, assessment.assessor), context.commit.signatures, ready.policy
     )
     record["excluded_people"] = sorted(makers.person_ids)
-    if makers.unattributed_signer:
-        detail = "the commit's signer is no person of the roster, so no reviewer is independent"
+    if makers.unattributed:
+        detail = f"{makers.unattributed}, so no reviewer is independent of its makers"
         return Finding("reviewers-insufficient", detail, False)
-    counted = _counted(assessment, body, ready, makers, effective)
-    failure = _reviewer_failure(control, assessment, body, counted, effective, ready)
+    then = _counted(assessment, body, ready, makers, (effective,))
+    record["reviewers_at_assessed_at"] = _people(then)
+    failure = _reviewer_failure(control, assessment, body, then, effective, ready)
     if failure is not None:
         return Finding("reviewers-insufficient", failure, False)
-    record["counted_reviewers"] = [
-        {"person_id": person, "reviewer_id": review.reviewer_id, "key_id": review.key_id}
-        for person, review in counted
-    ]
+    both = _counted(assessment, body, ready, makers, (effective, context.audited_at))
+    record["counted_reviewers"] = _people(both)
     current = _evidence_failure(control, assessment, context.audited_at)
     if current is None:
-        now = _counted(assessment, body, ready, makers, context.audited_at)
-        current = _reviewer_failure(control, assessment, body, now, context.audited_at, ready)
+        current = _reviewer_failure(control, assessment, body, both, context.audited_at, ready)
     if current is not None:
         return Finding("assessment-not-current", current, False)
     failure = _artifact_failure(assessment, context.tree)
@@ -297,7 +313,8 @@ def evaluate_contract(
     tuple[Finding, dict[str, object]]
         The finding of the first step that fails, or of the decision, and the
         assessment's digest, body digest, effective-from instant, decision,
-        route, excluded people and counted reviewers.
+        route, excluded people, the reviewers counted at the effective-from
+        instant, and those counted at it and at the audit instant alike.
     """
     record: dict[str, object] = {
         "assessment_sha256": assessment.sha256,
@@ -306,6 +323,7 @@ def evaluate_contract(
         "assessed_at_meaning": EFFECTIVE_FROM,
         "decision": assessment.decision,
         "excluded_people": [],
+        "reviewers_at_assessed_at": [],
         "counted_reviewers": [],
     }
     finding = _evaluate(control, assessment, context, record, promoted=promoted)

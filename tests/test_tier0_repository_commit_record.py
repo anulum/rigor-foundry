@@ -35,10 +35,10 @@ def _runner() -> GitRunner:
     return GitRunner()
 
 
-def _record(root: Path) -> tuple[datetime, frozenset[str], str]:
+def _record(root: Path) -> tuple[datetime, frozenset[str], tuple[str, ...]]:
     """Return the commit record of the repository's head as a plain tuple."""
     record = read_committed_tree(_runner(), "demo", root, RepoKind.FLAGSHIP).commit_record()
-    return record.committed_at, record.identities, record.signature
+    return record.committed_at, record.identities, record.signatures
 
 
 def _repository(root: Path) -> GitRepository:
@@ -76,7 +76,7 @@ def test_every_identity_source_is_read_once_from_a_plain_commit(tmp_path: Path) 
         "Third",
         "team@example.invalid",
     }
-    assert signature == ""
+    assert signature == ()
     assert AUTHORSHIP_TRAILERS == ("Seat", "Co-authored-by", "Signed-off-by")
 
 
@@ -97,32 +97,22 @@ def test_a_signed_commit_carries_its_armoured_signature(tmp_path: Path) -> None:
     commit_at(repository, WHEN, "feat: signed", signing_key=ssh_key_file(tmp_path, "signer"))
     raw = repository.git_command("cat-file", "commit", "HEAD").stdout
     assert "\ngpgsig -----BEGIN SSH SIGNATURE-----" in raw
-    _when, _identities, signature = _record(tmp_path / "demo")
-    lines = signature.splitlines()
+    _when, _identities, signatures = _record(tmp_path / "demo")
+    assert len(signatures) == 1
+    lines = signatures[0].splitlines()
     assert lines[0] == "-----BEGIN SSH SIGNATURE-----"
     assert lines[-1] == "-----END SSH SIGNATURE-----"
 
 
-@pytest.mark.parametrize("header", ["gpgsig", "gpgsig-sha256"])
-def test_a_signature_ends_where_the_next_header_begins(tmp_path: Path, header: str) -> None:
-    """Stop the signature at the next header, in a commit object written by hand.
-
-    ``gpgsig-sha256`` is the header Git writes for a SHA-256 signature; a commit
-    can carry it whatever its repository's object format.
-    """
-    repository = _repository(tmp_path / "demo")
-    commit_at(repository, WHEN, "feat: first")
+def _hand_written(repository: GitRepository, headers: str) -> None:
+    """Point HEAD at a commit object written by hand with the given extra headers."""
     tree = repository.git_command("rev-parse", "HEAD^{tree}").stdout.strip()
     stamp = f"{int(WHEN.timestamp())} +0000"
     raw = (
         f"tree {tree}\n"
         f"author A <a@example.invalid> {stamp}\n"
         f"committer A <a@example.invalid> {stamp}\n"
-        f"{header} -----BEGIN SSH SIGNATURE-----\n"
-        " U1NIU0lH\n"
-        " -----END SSH SIGNATURE-----\n"
-        "x-extra first\n"
-        " continued\n"
+        f"{headers}"
         "\n"
         "feat: hand-written\n"
     )
@@ -135,9 +125,41 @@ def test_a_signature_ends_where_the_next_header_begins(tmp_path: Path, header: s
         check=True,
     ).stdout.strip()
     repository.git_command("update-ref", "HEAD", written)
-    _when, identities, signature = _record(tmp_path / "demo")
-    assert signature == ("-----BEGIN SSH SIGNATURE-----\nU1NIU0lH\n-----END SSH SIGNATURE-----")
+
+
+@pytest.mark.parametrize("header", ["gpgsig", "gpgsig-sha256"])
+def test_a_signature_ends_where_the_next_header_begins(tmp_path: Path, header: str) -> None:
+    """Stop the signature at the next header, in a commit object written by hand.
+
+    ``gpgsig-sha256`` is the header Git writes for a SHA-256 signature; a commit
+    can carry it whatever its repository's object format.
+    """
+    repository = _repository(tmp_path / "demo")
+    commit_at(repository, WHEN, "feat: first")
+    _hand_written(
+        repository,
+        f"{header} -----BEGIN SSH SIGNATURE-----\n"
+        " U1NIU0lH\n"
+        " -----END SSH SIGNATURE-----\n"
+        "x-extra first\n"
+        " continued\n",
+    )
+    _when, identities, signatures = _record(tmp_path / "demo")
+    assert signatures == ("-----BEGIN SSH SIGNATURE-----\nU1NIU0lH\n-----END SSH SIGNATURE-----",)
     assert identities == {"A", "a@example.invalid"}
+
+
+def test_every_signature_of_a_commit_is_returned(tmp_path: Path) -> None:
+    """Return both signatures of a commit that carries a SHA-1 and a SHA-256 one."""
+    repository = _repository(tmp_path / "demo")
+    commit_at(repository, WHEN, "feat: first")
+    _hand_written(
+        repository,
+        "gpgsig -----BEGIN SSH SIGNATURE-----\n first\n -----END SSH SIGNATURE-----\n"
+        "gpgsig-sha256 -----BEGIN SSH SIGNATURE-----\n second\n -----END SSH SIGNATURE-----\n",
+    )
+    _when, _identities, signatures = _record(tmp_path / "demo")
+    assert [signature.splitlines()[1] for signature in signatures] == ["first", "second"]
 
 
 def test_an_unborn_head_has_no_commit_record(tmp_path: Path) -> None:

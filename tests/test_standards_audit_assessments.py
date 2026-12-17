@@ -29,6 +29,7 @@ from standards_contract_support import (
     control,
     locks,
     roster,
+    ssh_key_file,
     subject_for,
     timeline,
     trust_policy,
@@ -60,10 +61,11 @@ TIMES = timeline()
 DATA = registry_bytes()
 DIGEST = hashlib.sha256(DATA).hexdigest()
 REUSE = b"version = 1\n"
-KEYS = ("ada-key", "grace-key")
+KEYS = ("ada-key", "author-key", "grace-key")
 PEOPLE = roster(
     ("grace", ["Grace Hopper"], ["grace-key"]),
     ("ada", ["Ada Lovelace"], ["ada-key"]),
+    ("tester", ["Repository Audit Tests"], ["author-key"]),
 )
 POLICY = trust_policy(TIMES, *KEYS)
 LOCKS = locks()
@@ -118,12 +120,14 @@ class Subject:
 
 @pytest.fixture
 def subject(tmp_path: Path) -> Subject:
-    """Commit REUSE evidence, the scanner report and the standards profile."""
+    """Commit REUSE evidence, the scanner report and the standards profile, signed by the author."""
     repository = GitRepository.create(tmp_path / "demo")
     repository.write_bytes("REUSE.toml", REUSE)
     repository.write_bytes(REPORT_PATH, REPORT)
     repository.write_text("standards/profile.json", json.dumps(CLAIMS))
-    commit_at(repository, TIMES.base, "feat: evidence")
+    commit_at(
+        repository, TIMES.base, "feat: evidence", signing_key=ssh_key_file(tmp_path, "author-key")
+    )
     tree = read_committed_tree(_runner(), "demo", tmp_path / "demo", RepoKind.FLAGSHIP)
     return Subject(tmp_path / "demo", tree)
 
@@ -249,6 +253,21 @@ def test_a_verified_fail_of_a_promoted_claim_is_a_gap_only_when_bound(
     licensing = _control(result, "core/demo-licensing")
     assert licensing["status"] == status
     assert "assessment-failed" in _codes(licensing)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_reviews_valid_at_one_instant_each_make_no_gap(subject: Subject, reverse: bool) -> None:
+    """Keep a bound promoted claim at check when no single review holds at both instants."""
+    reviews = [
+        Review("grace", "grace-key", reviewed=20.0, expires=40.0),
+        Review("ada", "ada-key", reviewed=35.0),
+    ]
+    document = _document(subject, decision="fail", reviews=reviews[::-1] if reverse else reviews)
+    result = _audit(_inputs(subject, _assessments([document])))
+    licensing = _control(result, "core/demo-licensing")
+    assert licensing["status"] == "check"
+    assert licensing["evidence_contract"]["route"] == "assessment-not-current"
+    assert licensing["evidence_contract"]["counted_reviewers"] == []
 
 
 def test_an_unclaimed_control_reports_its_assessment_after_no_claim(subject: Subject) -> None:

@@ -14,8 +14,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   audited commit, and enough independent reviewers who signed the assessment with
   active keys of a review trust policy (`--review-trust-policy`) and whom a
   reviewer roster (`--reviewer-roster`) attributes to people other than the
-  commit's makers. Evidence, reviews and keys are rechecked at the audit's own
-  clock, recorded as `audited_at`. Roster, trust policy and locks have no pinned
+  commit's makers, as the commit's SSH signatures show; an unsigned commit leaves
+  no reviewer independent. A review counts only when it holds both at the
+  assessment's effective-from instant and at the audit's own clock, recorded as
+  `audited_at`. Roster, trust policy and locks have no pinned
   digest yet, so they only diagnose outside a dry run. A promoted claim without an
   assessment stays open; a verified, current and committed `fail` of a bound
   promoted claim is a `gap`. Each control records the route taken and the counted

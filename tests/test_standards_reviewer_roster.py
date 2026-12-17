@@ -49,7 +49,8 @@ def _signed(tmp_path: Path, key_id: str) -> str:
     repository.write_text("README.md", "# Demo\n")
     commit_at(repository, TIMES.base, "feat: signed", signing_key=ssh_key_file(tmp_path, key_id))
     tree = read_committed_tree(_runner(), "signed", tmp_path / "signed", RepoKind.FLAGSHIP)
-    return tree.commit_record().signature
+    (signature,) = tree.commit_record().signatures
+    return signature
 
 
 def _document(**changes: Any) -> bytes:
@@ -136,12 +137,16 @@ def test_a_key_enrolled_to_someone_else_is_refused() -> None:
         with_seat.check_policy(trust_policy(TIMES, "ada-key", enrolled={"ada-key": "RIGOR/grace"}))
 
 
-def test_a_commits_makers_resolve_to_whole_people() -> None:
-    """Resolve a maker's alias to the person, and name nobody for an unlisted identity."""
+def test_an_unsigned_commit_names_people_but_stays_unattributed() -> None:
+    """Resolve a maker's alias to the person, and still call an unsigned commit unattributed.
+
+    The names a commit records are its author's own assertion, so they exclude
+    whom they name but cannot show that nobody else made the commit.
+    """
     parsed = parse_reviewer_roster(PEOPLE)
-    makers = parsed.makers(["seat-ada", "Unlisted Person"], "", trust_policy(TIMES, "ada-key"))
+    makers = parsed.makers(["seat-ada", "Unlisted Person"], (), trust_policy(TIMES, "ada-key"))
     assert makers.person_ids == {"ada"}
-    assert not makers.unattributed_signer
+    assert makers.unattributed == "the commit is unsigned"
 
 
 def test_an_ssh_signer_resolves_by_policy_key_or_by_fingerprint(tmp_path: Path) -> None:
@@ -149,16 +154,22 @@ def test_an_ssh_signer_resolves_by_policy_key_or_by_fingerprint(tmp_path: Path) 
     parsed = parse_reviewer_roster(PEOPLE)
     policy = trust_policy(TIMES, "ada-key", "grace-key", "unowned-key")
     signature = _signed(tmp_path, "grace-key")
-    assert parsed.makers([], signature, policy).person_ids == {"grace"}
+    attributed = parsed.makers([], (signature,), policy)
+    assert (attributed.person_ids, attributed.unattributed) == (frozenset({"grace"}), "")
     outsider = _signed(tmp_path / "other", "linus-git-key")
-    unknown = parsed.makers([], outsider, policy)
-    assert unknown.unattributed_signer and unknown.person_ids == frozenset()
+    unknown = parsed.makers([], (outsider,), policy)
+    assert unknown.unattributed == "a signer of the commit is no person of the roster"
+    assert unknown.person_ids == frozenset()
+    both = parsed.makers([], (signature, outsider), policy)
+    assert (both.person_ids, bool(both.unattributed)) == (frozenset({"grace"}), True)
+    ada = _signed(tmp_path / "ada", "ada-key")
+    assert parsed.makers([], (signature, ada), policy).person_ids == {"grace", "ada"}
     blob = ssh_signer_key(outsider)
     assert blob is not None
     by_fingerprint = parse_reviewer_roster(
         roster(("linus", [ssh_fingerprint(blob)], []), ("ada", [], ["ada-key"]))
     )
-    assert by_fingerprint.makers([], outsider, policy).person_ids == {"linus"}
+    assert by_fingerprint.makers([], (outsider,), policy).person_ids == {"linus"}
 
 
 def test_the_fingerprint_is_the_one_openssh_prints(tmp_path: Path) -> None:
@@ -198,8 +209,8 @@ def _armour(payload: bytes) -> str:
 def test_a_signature_that_names_no_ssh_key_cannot_be_attributed(signature: str) -> None:
     """Return no key for another kind of signature or an unreadable one, and attribute nobody."""
     assert ssh_signer_key(signature) is None
-    makers = parse_reviewer_roster(PEOPLE).makers([], signature, trust_policy(TIMES, "ada-key"))
-    assert makers.unattributed_signer
+    makers = parse_reviewer_roster(PEOPLE).makers([], (signature,), trust_policy(TIMES, "ada-key"))
+    assert makers.unattributed
 
 
 @pytest.mark.parametrize(
@@ -215,5 +226,5 @@ def test_a_readable_signature_around_a_malformed_key_cannot_be_attributed(blob: 
     length = len(blob).to_bytes(4, "big")
     signature = _armour(b"SSHSIG\x00\x00\x00\x01" + length + blob)
     assert ssh_signer_key(signature) == blob
-    makers = parse_reviewer_roster(PEOPLE).makers([], signature, trust_policy(TIMES, "ada-key"))
-    assert makers.unattributed_signer
+    makers = parse_reviewer_roster(PEOPLE).makers([], (signature,), trust_policy(TIMES, "ada-key"))
+    assert makers.unattributed

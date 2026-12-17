@@ -89,15 +89,16 @@ class Tier0Snapshot:
 
 @dataclass(frozen=True)
 class CommitRecord:
-    """When Git recorded one commit, every identity that made it, and its signature.
+    """When Git recorded one commit, every identity that made it, and its signatures.
 
-    ``signature`` is the armoured signature exactly as the commit object carries it,
-    or ``""`` for an unsigned commit. It is not verified here.
+    ``signatures`` holds every armoured signature the commit object carries, under
+    ``gpgsig`` and ``gpgsig-sha256``, exactly as written; an unsigned commit has
+    none. They are not verified here.
     """
 
     committed_at: datetime
     identities: frozenset[str]
-    signature: str
+    signatures: tuple[str, ...]
 
 
 def _named_identities(value: str) -> tuple[str, ...]:
@@ -131,19 +132,21 @@ def _message_identities(message: str) -> list[str]:
     return identities
 
 
-def _signature(commit_object: bytes) -> str:
-    """Return the armoured signature in a raw commit object's headers, or ``""``."""
+def _signatures(commit_object: bytes) -> tuple[str, ...]:
+    """Return every armoured signature in a raw commit object's headers."""
     headers = commit_object.split(b"\n\n", 1)[0].split(b"\n")
+    found: list[str] = []
     for index, line in enumerate(headers):
         header = next((name for name in _SIGNATURE_HEADERS if line.startswith(name)), None)
-        if header is not None:
-            lines = [line.removeprefix(header)]
-            for continuation in headers[index + 1 :]:
-                if not continuation.startswith(b" "):
-                    break
-                lines.append(continuation[1:])
-            return b"\n".join(lines).decode("utf-8", errors="replace")
-    return ""
+        if header is None:
+            continue
+        lines = [line.removeprefix(header)]
+        for continuation in headers[index + 1 :]:
+            if not continuation.startswith(b" "):
+                break
+            lines.append(continuation[1:])
+        found.append(b"\n".join(lines).decode("utf-8", errors="replace"))
+    return tuple(found)
 
 
 def _is_commit_id(value: str) -> bool:
@@ -252,7 +255,7 @@ class CommittedTree:
         return data
 
     def commit_record(self) -> CommitRecord:
-        """Return the revision's committer time, the identities that made it and its signature.
+        """Return the revision's committer time, the identities that made it and its signatures.
 
         The identities are the author's and the committer's names and email
         addresses and every identity the message names as a maker (see
@@ -261,7 +264,7 @@ class CommittedTree:
         Returns
         -------
         CommitRecord
-            The committer time with its offset, the identities and the signature.
+            The committer time with its offset, the identities and the signatures.
 
         Raises
         ------
@@ -285,7 +288,7 @@ class CommittedTree:
         return CommitRecord(
             committed_at=datetime.fromisoformat(committed_at),
             identities=frozenset(item.strip() for item in identities if item.strip()),
-            signature=_signature(commit_object),
+            signatures=_signatures(commit_object),
         )
 
     def release_tags(self) -> tuple[str, ...]:

@@ -17,10 +17,12 @@ not enrol a key to anyone else. A review can therefore be attributed to one
 person only, and one person cannot count twice under two aliases.
 
 The makers of the audited commit are excluded from reviewing it: every identity
-the commit records and, when it is signed, its signer. An SSH signer is found by
-its public key, in the trust policy or by fingerprint among the identities.
-Any other or unreadable signature cannot be attributed, and then no reviewer of
-that commit is independent.
+the commit records and every signer of it. The names a commit records are its
+author's own assertion, so only a signature attributes it: an unsigned commit,
+or one with any signature that cannot be attributed, leaves no reviewer of it
+independent. An SSH signer is found by its public key, in the trust policy or by
+fingerprint among the identities; any other or unreadable signature cannot be
+attributed.
 """
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final, cast
 
@@ -51,10 +53,14 @@ class Person:
 
 @dataclass(frozen=True)
 class Makers:
-    """The people a commit's makers resolve to, and whether its signer stays unknown."""
+    """The people a commit's makers resolve to, and why it cannot be attributed, if so.
+
+    ``unattributed`` is ``""`` when every signature names a roster person, and
+    otherwise says why the commit's makers are not known.
+    """
 
     person_ids: frozenset[str]
-    unattributed_signer: bool
+    unattributed: str
 
 
 def _strings(value: object, field: str, *, allow_empty: bool) -> tuple[str, ...]:
@@ -156,7 +162,7 @@ class ReviewerRoster:
                 )
 
     def makers(
-        self, identities: Iterable[str], signature: str, policy: OfflineTrustPolicy
+        self, identities: Iterable[str], signatures: Sequence[str], policy: OfflineTrustPolicy
     ) -> Makers:
         """Return the people a commit's makers resolve to.
 
@@ -164,25 +170,26 @@ class ReviewerRoster:
         ----------
         identities : Iterable[str]
             Every identity the commit records, and the assessor.
-        signature : str
-            The commit's armoured signature, or ``""``.
+        signatures : Sequence[str]
+            The commit's armoured signatures; none for an unsigned commit.
         policy : OfflineTrustPolicy
             The review trust policy, whose key bytes identify an SSH signer.
 
         Returns
         -------
         Makers
-            The people any of the identities or the signer resolves to, and whether
-            the signer stays unknown. An identity of no person names no reviewer,
-            so it needs no exclusion.
+            The people any identity or signer resolves to, and, for an unsigned
+            commit or a signer no person can be found for, why the makers are not
+            known. An identity of no person names no reviewer, so it needs no
+            exclusion.
         """
         excluded = set(identities)
-        unattributed = False
-        if signature:
+        unattributed = "" if signatures else "the commit is unsigned"
+        for signature in signatures:
             blob = ssh_signer_key(signature)
             signer = None if blob is None else self._signer(blob, policy)
             if signer is None:
-                unattributed = True
+                unattributed = "a signer of the commit is no person of the roster"
             else:
                 excluded.add(signer)
         people = {person.person_id for item in excluded if (person := self.person_for(item))}

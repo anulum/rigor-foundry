@@ -52,12 +52,12 @@ from rigor_foundry.verification_policy import OfflineTrustPolicy
 
 TIMES = timeline()
 DEFINITION = control()
-KEYS = ("ada-key", "alan-key", "alan-old-key", "grace-key")
+KEYS = ("ada-key", "alan-key", "alan-old-key", "author-key", "grace-key")
 PEOPLE = roster(
     ("grace", ["Grace Hopper", "grace@example.invalid"], ["grace-key"]),
     ("ada", ["Ada Lovelace", "ada@example.invalid", "seat-ada"], ["ada-key"]),
     ("alan", ["Alan Turing", "alan@example.invalid"], ["alan-key", "alan-old-key"]),
-    ("tester", ["Repository Audit Tests", "audit-tests@example.invalid"], []),
+    ("tester", ["Repository Audit Tests", "audit-tests@example.invalid"], ["author-key"]),
 )
 GRACE = Review("grace", "grace-key")
 
@@ -69,9 +69,13 @@ def _runner() -> GitRunner:
 
 
 def _tree(
-    directory: Path, message: str = "feat: evidence", *, signer: str | None = None
+    directory: Path, message: str = "feat: evidence", *, signer: str | None = "author-key"
 ) -> CommittedTree:
-    """Commit the evidence, a link to it and nothing else, at the timeline's base."""
+    """Commit the evidence and a link to it at the timeline's base, signed by default.
+
+    The default signer is the author's own key, which the roster gives to the
+    person the commit's names resolve to, so the commit is attributed.
+    """
     repository = GitRepository.create(directory / "demo")
     repository.write_bytes(REPORT_PATH, REPORT)
     repository.symlink("evidence/link.json", "report.json")
@@ -132,7 +136,7 @@ def _evaluate(
 
 @pytest.fixture
 def tree(tmp_path: Path) -> CommittedTree:
-    """Return the committed tree of an unsigned commit by the test identity."""
+    """Return the committed tree of a commit the test identity made and signed."""
     return _tree(tmp_path)
 
 
@@ -371,7 +375,7 @@ def test_an_assessment_valid_then_but_not_now_is_not_current(
     """Recheck evidence, reviews and keys at the audit's own instant."""
     finding, record = _evaluate(tree, context=_context(tree, **context_options), **options)
     assert finding.code == "assessment-not-current"
-    assert record["counted_reviewers"] != []
+    assert record["reviewers_at_assessed_at"] != []
 
 
 @pytest.mark.parametrize(
@@ -391,3 +395,73 @@ def test_evidence_that_is_not_the_commits_file_is_unbound(
     finding, _record = _evaluate(tree, items=[evidence(TIMES, reference=reference, data=data)])
     assert finding.code == "evidence-artifacts-unbound"
     assert "evidence report-1" in finding.detail
+
+
+def test_an_unsigned_commit_leaves_no_reviewer_independent(tmp_path: Path) -> None:
+    """Count nobody for a commit whose makers only name themselves."""
+    finding, record = _evaluate(_tree(tmp_path, signer=None))
+    assert finding.code == "reviewers-insufficient"
+    assert "the commit is unsigned" in finding.detail
+    assert record["counted_reviewers"] == []
+
+
+TIME_SPLIT = [
+    Review("grace", "grace-key", reviewed=20.0, expires=40.0),
+    Review("ada", "ada-key", reviewed=35.0),
+]
+
+
+@pytest.mark.parametrize("decision", ["pass", "fail"])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_reviews_each_valid_at_one_instant_never_add_up(
+    tree: CommittedTree, decision: str, reverse: bool
+) -> None:
+    """Count no review valid only at the effective-from instant or only at the audit.
+
+    One review expires at the audit and the other was signed after the
+    assessment took effect; each alone falls short, and together, in either
+    order, they still do.
+    """
+    reviews = TIME_SPLIT[::-1] if reverse else TIME_SPLIT
+    finding, record = _evaluate(tree, reviews=reviews, decision=decision)
+    assert (finding.code, finding.contradiction) == ("assessment-not-current", False)
+    assert record["reviewers_at_assessed_at"] == [
+        {"person_id": "grace", "reviewer_id": "grace", "key_id": "grace-key"}
+    ]
+    assert record["counted_reviewers"] == []
+
+
+def test_one_persons_aliases_split_across_the_instants_never_add_up(tree: CommittedTree) -> None:
+    """Count no person whose alias reviews are each valid at only one instant."""
+    reviews = [
+        Review("Alan Turing", "alan-key", reviewed=20.0, expires=40.0),
+        Review("alan@example.invalid", "alan-old-key", reviewed=35.0),
+    ]
+    finding, record = _evaluate(tree, reviews=reviews)
+    assert finding.code == "assessment-not-current"
+    assert record["counted_reviewers"] == []
+
+
+def test_a_key_revoked_before_the_audit_is_not_replaced_by_a_late_review(
+    tree: CommittedTree,
+) -> None:
+    """Keep a review whose key was revoked since out, whatever later review joins it."""
+    context = _context(tree, policy=trust_policy(TIMES, *KEYS, revoked={"grace-key": 35.0}))
+    finding, record = _evaluate(
+        tree, context=context, reviews=[GRACE, Review("ada", "ada-key", reviewed=35.0)]
+    )
+    assert finding.code == "assessment-not-current"
+    assert record["counted_reviewers"] == []
+
+
+@pytest.mark.parametrize("decision", ["pass", "fail"])
+def test_a_review_valid_at_both_instants_is_the_one_that_counts(
+    tree: CommittedTree, decision: str
+) -> None:
+    """Count the one review in the window that holds at both instants."""
+    reviews = [*TIME_SPLIT, Review("Alan Turing", "alan-key", reviewed=25.0)]
+    finding, record = _evaluate(tree, reviews=reviews, decision=decision)
+    assert finding.code == ("evidence-contract-met" if decision == "pass" else "assessment-failed")
+    assert record["counted_reviewers"] == [
+        {"person_id": "alan", "reviewer_id": "Alan Turing", "key_id": "alan-key"}
+    ]

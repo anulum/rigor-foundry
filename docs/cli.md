@@ -299,12 +299,17 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   `assessed_at` is the effective-from instant the reviewers signed, not an
   authenticated time.
 - **Independent reviewers.** A review counts when it was signed after the latest
-  observation it endorses, by an active key the roster gives the reviewer's person,
-  and that person did not make the commit: neither the assessor, the author or
-  committer, anyone named by a `Seat:`, `Co-authored-by:`, `Signed-off-by:` or
-  `Authored by <names> (<email>)` line, nor the commit's signer, found by the SSH
-  key in its signature. A signer the roster cannot name leaves no reviewer
-  independent. One review counts per person, whatever aliases they use. A verified,
+  observation it endorses and no later than `assessed_at`, holds both at
+  `assessed_at` and at `audited_at` (verified, unexpired, its key active then and
+  when it was signed), with a key the roster gives the reviewer's person, and that
+  person did not make the commit: neither the assessor, the author or committer,
+  anyone named by a `Seat:`, `Co-authored-by:`, `Signed-off-by:` or
+  `Authored by <names> (<email>)` line, nor any signer of the commit, found by the
+  SSH key in its signature. The names a commit records are its author's own
+  assertion, so an unsigned commit, or a signer the roster cannot name, leaves no
+  reviewer independent. One review counts per person, whatever aliases they use,
+  chosen only among reviews valid at both instants; the result records the
+  reviewers at `assessed_at` and those counted at both. A verified,
   current and committed `fail` makes a promoted claim false, and a `gap` when the
   claims are bound; a contract that holds stays `check`.
 - **Pins.** Outside a dry run the Tier 0 profile, the registry and the evidence map
