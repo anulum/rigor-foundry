@@ -19,6 +19,7 @@ import pytest
 from syscall_stop import (
     REQUIRE_ENVIRONMENT,
     StopRule,
+    path_status_call,
     run_stopped,
     run_with_error,
     strace_executable,
@@ -142,3 +143,27 @@ def test_a_chosen_call_fails_with_the_named_error(tmp_path: Path) -> None:
     failed = run_with_error(command, StopRule("fsync", tmp_path), "EIO")
     assert failed.returncode == 0, failed.stderr
     assert failed.stdout.splitlines()[-1] == f"OSError|{errno.EIO}"
+
+
+def test_the_path_status_call_holds_a_child_at_its_lstat(tmp_path: Path) -> None:
+    """The probed call is the one this interpreter makes for ``os.lstat``.
+
+    The child checks a real file, is held on leaving that check, and looks
+    again after the test removes the file; it sees the removal, so the hold
+    fell between the two looks.
+    """
+    checked = tmp_path / "checked"
+    checked.write_text("present", encoding="utf-8")
+    completed = run_stopped(
+        [
+            sys.executable,
+            "-c",
+            "import os, sys; os.lstat(sys.argv[1]); print(os.path.lexists(sys.argv[1]))",
+            str(checked),
+        ],
+        StopRule(path_status_call(), checked),
+        checked.unlink,
+    )
+    assert path_status_call() in {"lstat", "newfstatat"}
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "False"

@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 from repository_audit_git_repository import GitRepository
-from syscall_stop import StopRule, run_stopped
+from syscall_stop import StopRule, path_status_call, run_stopped
 
 from rigor_foundry.git_inventory import is_git_ignored, load_git_inventory
 from rigor_foundry.git_provenance import GitRunner
@@ -371,8 +371,9 @@ def test_inventory_refuses_a_tracked_symlink_removed_after_its_check(tmp_path: P
     """A tracked symlink removed between its type check and its target read is refused.
 
     The inventory loads in a child under strace, held on leaving its
-    ``lstat`` of the tracked link, the type check; the test removes the real
-    link, and reading its target fails.
+    ``os.lstat`` of the tracked link, the type check (the ``lstat`` or
+    ``newfstatat`` call ``path_status_call`` finds for this interpreter); the
+    test removes the real link, and reading its target fails.
 
     Parameters
     ----------
@@ -386,7 +387,7 @@ def test_inventory_refuses_a_tracked_symlink_removed_after_its_check(tmp_path: P
     repository.commit()
     completed = run_stopped(
         [sys.executable, "-c", _LOAD_INVENTORY, str(repository.root)],
-        StopRule("lstat", link),
+        StopRule(path_status_call(), link),
         link.unlink,
     )
     assert completed.returncode == 0, completed.stderr

@@ -21,10 +21,12 @@ so a missing strace fails there. Elsewhere these tests are skipped.
 from __future__ import annotations
 
 import contextlib
+import functools
 import os
 import shutil
 import signal
 import subprocess  # nosec B404
+import sys
 import tempfile
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -74,6 +76,47 @@ def strace_executable(environment: Mapping[str, str] = os.environ) -> str:
     if environment.get(REQUIRE_ENVIRONMENT) == "1":
         raise RuntimeError("strace is required here but is not installed")
     pytest.skip("strace is not installed; CI's Linux lanes require it")
+
+
+@functools.cache
+def path_status_call() -> str:
+    """Return the system call this interpreter makes for ``os.lstat`` of a path.
+
+    Interpreters linked against a current C library make ``newfstatat`` for
+    both ``os.lstat`` and ``os.stat``, as CI's do; standalone builds make
+    ``lstat`` and ``stat``. A real probe of ``sys.executable`` under strace
+    names the one in use, so a rule on a path's status check holds the child
+    wherever it runs. Where the call is ``newfstatat``, a rule's occurrence
+    counts the path's ``os.stat`` calls too.
+
+    Returns
+    -------
+    str
+        The name of the probed call, ``lstat`` or ``newfstatat`` on x86-64.
+    """
+    with tempfile.TemporaryDirectory(prefix="rigor-strace-probe-") as directory:
+        probed = Path(directory, "probed")
+        probed.touch()
+        record = Path(directory, "trace")
+        subprocess.run(  # nosec B603
+            [
+                strace_executable(),
+                "-qq",
+                "-o",
+                str(record),
+                "-P",
+                str(probed),
+                sys.executable,
+                "-I",
+                "-c",
+                "import os, sys; os.lstat(sys.argv[1])",
+                str(probed),
+            ],
+            check=True,
+            capture_output=True,
+            timeout=60,
+        )
+        return record.read_text(encoding="utf-8").split("(", 1)[0].strip()
 
 
 def tracing_state(pid: int) -> str | None:
