@@ -501,8 +501,8 @@ class CommittedTree:
             position = text_end + 1
         return tuple(lines)
 
-    def show_at(self, commit: str, relative: str) -> str:
-        """Return the text of a file at another commit of the same repository.
+    def blob_at(self, commit: str, relative: str) -> bytes | None:
+        """Return the exact committed bytes of a file at another commit of the same repository.
 
         Parameters
         ----------
@@ -513,13 +513,16 @@ class CommittedTree:
 
         Returns
         -------
-        str
-            The file's text, or ``""`` when the commit is not held or has no such file.
+        bytes | None
+            The blob's bytes, undecoded, or ``None`` when the commit is not held or
+            the path names no blob in it.
         """
         if not self.contains_commit(commit):
-            return ""
-        code, data = _run(self.runner, self.path, "show", f"{commit}:{relative}", check=False)
-        return data.decode("utf-8", errors="replace") if code == 0 else ""
+            return None
+        code, data = _run(
+            self.runner, self.path, "cat-file", "blob", f"{commit}:{relative}", check=False
+        )
+        return data if code == 0 else None
 
     def signature_status(self, allowed_signers: Path | None = None) -> str:
         """Return Git's ``%G?`` signature status of the revision.

@@ -21,6 +21,11 @@ callee policy, whose entries are reviewed ``qualifying-pattern``
 callees, each bound to its repository, path, commit and the digest of its
 bytes.
 
+Workflows are read as their exact committed blobs: a reviewed digest is
+compared with the callee's raw bytes, and a caller or callee whose bytes are
+not valid UTF-8 leaves the shape unclassified, never read through a lossy
+decoding.
+
 The caller is read at the release's source commit. Its job-level reusable
 calls are found structurally. A callee is read from the audited repository
 when it lives there, or taken from a reviewed, digest-bound callee policy;
@@ -72,6 +77,7 @@ _ATTEST_ACTIONS: Final = {
 _EXACT: Final = {"id-token": "write", "attestations": "write", "contents": "read"}
 _EXTENDED: Final = _EXACT | {"actions": "read", "artifact-metadata": "write"}
 _SUBJECTS: Final = frozenset({"subject-path", "subject-digest", "subject-checksums"})
+_NOT_UTF8: Final = "the callee's committed bytes are not valid UTF-8"
 _UNREVIEWED: Final = (
     "the callee's build is not established by a reviewed callee policy entry for its exact bytes"
 )
@@ -293,6 +299,20 @@ def callee_shape(text: str) -> Callee:
     return Callee(bool(attesting), action, permissions, tuple(problems))
 
 
+def _text(data: bytes) -> str | None:
+    """Return committed workflow bytes decoded strictly as UTF-8, or ``None`` when they are not."""
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def _undecodable(paths: list[str]) -> Shape:
+    """Return the unclassified shape of workflows whose committed bytes are not valid UTF-8."""
+    detail = f"not valid UTF-8 at the commit read: {sorted(paths)}"
+    return Shape(None, None, None, None, (_reason("release-workflow-encoding", detail),))
+
+
 def _callee(
     call: Call, tree: CommittedTree, github: str, policy: CalleePolicy | None
 ) -> Callee | None:
@@ -301,13 +321,17 @@ def _callee(
         None if policy is None else policy.callees.get((call.repository, call.path, call.commit))
     )
     if call.repository == github and tree.object_type(call.commit) == "commit":
-        text = tree.show_at(call.commit, call.path)
+        data = tree.blob_at(call.commit, call.path)
+        text = _text(data or b"")
+        if text is None:
+            return Callee(False, "", "", (_NOT_UTF8,))
         shape = callee_shape(text)
-        reviewed = entry is not None and (
-            entry.workflow_sha256,
-            entry.attest_action,
-            entry.permissions,
-        ) == (hashlib.sha256(text.encode("utf-8")).hexdigest(), shape.action, shape.permissions)
+        reviewed = (
+            data is not None
+            and entry is not None
+            and (entry.workflow_sha256, entry.attest_action, entry.permissions)
+            == (hashlib.sha256(data).hexdigest(), shape.action, shape.permissions)
+        )
         problem = () if reviewed or not shape.attests else (_UNREVIEWED,)
         return Callee(shape.attests, shape.action, shape.permissions, shape.problems + problem)
     if entry is None:
@@ -347,13 +371,20 @@ def release_shape(
         The classification, the chosen call, its attest action and permission
         set, or the reasons the shape is ambiguous or unclassified.
     """
-    text = tree.show_at(source_commit, caller_path)
+    text = _text(tree.blob_at(source_commit, caller_path) or b"")
+    if text is None:
+        return _undecodable([caller_path])
     if not text:
         return Shape(None, None, None, None, (_reason("release-caller-missing", caller_path),))
     found = calls(text, github, source_commit, tag_name)
     known = [
         (call, _callee(call, tree, github, policy)) for call in found if call.form != "unpinned"
     ]
+    undecodable = [
+        call.path for call, callee in known if callee is not None and _NOT_UTF8 in callee.problems
+    ]
+    if undecodable:
+        return _undecodable(undecodable)
     unknown = [
         call.path
         for call, callee in known

@@ -378,7 +378,8 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   commit (a reusable call by full SHA, granted and running `attest-build-provenance`
   with exactly `id-token: write`, `attestations: write` and `contents: read`, is the
   qualifying pattern; whether an attesting callee really builds what it attests is
-  established only by a reviewed callee policy entry for its exact bytes; other
+  established only by a reviewed callee policy entry for its exact committed
+  bytes, and a workflow whose bytes are not valid UTF-8 is never classified; other
   known combinations are reported as a variant awaiting an equivalence decision;
   anything unknown is unclassified). No record has a pinned digest yet, so the
   `-sha256` pins are admitted only in a dry run.

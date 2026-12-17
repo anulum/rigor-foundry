@@ -236,7 +236,7 @@ def test_the_view_records_the_canonical_root(tmp_path: Path, runner: GitRunner) 
 def test_another_commit_is_read_only_when_the_repository_holds_it(
     tmp_path: Path, runner: GitRunner
 ) -> None:
-    """``show_at`` reads a file at another held commit; a malformed, absent or empty answer reads as ``""``."""
+    """``blob_at`` reads a file's exact bytes at another held commit; a malformed or absent answer reads as ``None``."""
     repository, first = _committed(tmp_path)
     repository.write_text("later.txt", "later\n")
     repository.commit("add a later file")
@@ -244,9 +244,9 @@ def test_another_commit_is_read_only_when_the_repository_holds_it(
     assert tree.contains_commit(first)
     assert not tree.contains_commit("0" * 40)
     assert not tree.contains_commit("not-a-commit")
-    assert tree.show_at(tree.revision, "later.txt") == "later\n"
-    assert tree.show_at(first, "later.txt") == ""
-    assert tree.show_at("0" * 40, "later.txt") == ""
+    assert tree.blob_at(tree.revision, "later.txt") == b"later\n"
+    assert tree.blob_at(first, "later.txt") is None
+    assert tree.blob_at("0" * 40, "later.txt") is None
 
 
 def test_a_pinned_allowed_signers_file_decides_the_signature_status(

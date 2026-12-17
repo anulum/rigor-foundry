@@ -73,14 +73,21 @@ def review(
     action: str = "attest-build-provenance",
     permissions: str = "exact",
     text: str | None = None,
+    data: bytes | None = None,
 ) -> bytes:
-    """Return a reviewed callee policy for the workflow at ``path`` and ``commit``."""
-    body = tree.show_at(commit, path) if text is None else text
+    """Return a reviewed callee policy for the workflow at ``path`` and ``commit``.
+
+    The digest covers the callee's exact committed bytes, or ``text`` encoded as
+    UTF-8, or ``data``, when given.
+    """
+    body = tree.blob_at(commit, path) if text is None else text.encode()
+    body = body if data is None else data
+    assert body is not None
     entry = {
         "repository": "anulum/demo",
         "path": path,
         "commit": commit,
-        "workflow_sha256": hashlib.sha256(body.encode()).hexdigest(),
+        "workflow_sha256": hashlib.sha256(body).hexdigest(),
         "attest_action": action,
         "permissions": permissions,
         "review": "REVIEW_example",
@@ -392,6 +399,58 @@ def test_a_review_of_other_bytes_does_not_establish_the_build(tmp_path: Path) ->
     reasons = shape["reasons"]
     assert isinstance(reasons, list)
     assert any("reviewed callee policy" in reason["detail"] for reason in reasons)
+
+
+def _sha_release(tmp_path: Path, callee_bytes: bytes) -> tuple[CommittedTree, str, str]:
+    """Commit a callee's exact bytes, then a caller that pins it by SHA; return tree and commits."""
+    repository = GitRepository.create(tmp_path / "demo")
+    repository.write_bytes(".github/workflows/build.yml", callee_bytes)
+    first = repository.commit()
+    repository.write_text(
+        ".github/workflows/release.yml",
+        caller(f"anulum/demo/.github/workflows/build.yml@{first}"),
+    )
+    source = repository.commit()
+    return (
+        read_committed_tree(_runner(), "demo", repository.root, RepoKind.FLAGSHIP),
+        first,
+        source,
+    )
+
+
+def test_valid_utf8_holding_a_literal_replacement_character_qualifies(tmp_path: Path) -> None:
+    """Read a callee holding U+FFFD as the bytes it is, so its exact reviewed digest qualifies."""
+    tree, first, source = _sha_release(tmp_path, (callee() + "# \ufffd\n").encode())
+    shape = _shape(tree, source, review(tree, ".github/workflows/build.yml", first))
+    assert shape["classification"] == SECTION_2
+    assert shape["reasons"] == []
+
+
+def test_a_callee_that_is_not_utf8_is_unclassified_whatever_its_review(tmp_path: Path) -> None:
+    """Never read invalid callee bytes through a lossy decoding, nor qualify them by a review."""
+    tree, first, source = _sha_release(tmp_path, callee().encode() + b"# \xff\n")
+    lossy = (callee() + "# \ufffd\n").encode()
+    for data in (lossy, None):
+        policy = review(tree, ".github/workflows/build.yml", first, data=data)
+        shape = _shape(tree, source, policy)
+        assert shape["classification"] is None
+        assert _codes(shape) == ["release-workflow-encoding"]
+
+
+def test_a_caller_that_is_not_utf8_is_unclassified(tmp_path: Path) -> None:
+    """Refuse to classify a release whose caller's committed bytes are not valid UTF-8."""
+    repository = GitRepository.create(tmp_path / "demo")
+    repository.write_text(".github/workflows/b.yml", callee())
+    text = caller("./.github/workflows/b.yml")
+    repository.write_bytes(".github/workflows/release.yml", text.encode() + b"# \xc3\n")
+    commit = repository.commit()
+    tree = read_committed_tree(_runner(), "demo", repository.root, RepoKind.FLAGSHIP)
+    shape = _shape(tree, commit, review(tree, ".github/workflows/b.yml", commit))
+    assert shape["classification"] is None
+    assert _codes(shape) == ["release-workflow-encoding"]
+    reasons = shape["reasons"]
+    assert isinstance(reasons, list)
+    assert "release.yml" in reasons[0]["detail"]
 
 
 def test_two_tags_on_one_commit_expect_different_signers() -> None:

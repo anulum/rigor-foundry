@@ -153,7 +153,8 @@ def _resolve_reusable_target(
     to the workflow at the audited revision.
     """
     if view.committed.contains_commit(pinned_sha):
-        text = view.committed.show_at(pinned_sha, _WORKFLOWS + reusable_file)
+        data = view.committed.blob_at(pinned_sha, _WORKFLOWS + reusable_file) or b""
+        text = data.decode("utf-8", errors="replace")
         return parse_workflow(text) if text.strip() else None
     return parsed.get(_WORKFLOWS + reusable_file)
 
