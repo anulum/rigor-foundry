@@ -7,6 +7,20 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rigor standards-audit` holds a signed assessment of a control
+  (`--control-assessment`, `rigor.standards.control-assessment.v1`) to the
+  control's evidence contract: fresh evidence covering every required adapter and
+  type, bound to locked adapters (`--adapter-locks`) and to regular files of the
+  audited commit, and enough independent reviewers who signed the assessment with
+  active keys of a review trust policy (`--review-trust-policy`) and whom a
+  reviewer roster (`--reviewer-roster`) attributes to people other than the
+  commit's makers. Evidence, reviews and keys are rechecked at the audit's own
+  clock, recorded as `audited_at`. Roster, trust policy and locks have no pinned
+  digest yet, so they only diagnose outside a dry run. A promoted claim without an
+  assessment stays open; a verified, current and committed `fail` of a bound
+  promoted claim is a `gap`. Each control records the route taken and the counted
+  reviewers.
+
 - `rigor standards-audit` takes the table of each standard's required Tier 0 rows,
   framework standards and badge levels from a pinned evidence map maintained
   outside RIGOR (`--evidence-map`, `rigor.standards-evidence-map.v1`) instead of

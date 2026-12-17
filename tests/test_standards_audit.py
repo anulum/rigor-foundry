@@ -251,8 +251,10 @@ def test_a_bound_claim_that_is_contradicted_makes_a_gap(subject: Subject) -> Non
     assert controls["core/demo-licensing"]["status"] == "check"
     assert _codes(controls["core/demo-licensing"])[2:] == [
         "association-unverified",
+        "assessment-missing",
         "no-signer-binding",
     ]
+    assert controls["core/demo-licensing"]["evidence_contract"] is None
     assert controls["domain/demo-badged"]["status"] == "gap"
     assert "mapping-missing" in _codes(controls["domain/demo-badged"])
     assert (result["verdict"], result["verdict_reason"]) == ("gap", CONTRADICTED)

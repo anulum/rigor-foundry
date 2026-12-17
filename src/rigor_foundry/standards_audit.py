@@ -17,6 +17,10 @@ the cells a claim cites are RIGOR's own. A standards profile, read from the
 audited commit or supplied with the repository and commit it names, adds the
 standards the repository claims; the evidence for each claim is checked.
 
+A signed assessment of a control is held to the control's evidence contract
+(:mod:`rigor_foundry.standards_contract`) against the audit's own clock; a
+promoted claim without one stays unproven.
+
 No control passes yet. Signing a StandardPack needs an explicit pack-signing
 binding from the delegation authority, and none exists, so a control is at most
 ``check``. A control is ``gap`` when the repository's own claim is contradicted
@@ -28,23 +32,35 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Final
 
 from .standard_pack import ControlDefinition
 from .standards_admission import PackAdmission, admit_pack
 from .standards_applicability import Applicability, RepositoryProfile, control_applicability
+from .standards_assessment import SignedAssessment, parse_adapter_locks, parse_control_assessment
 from .standards_claims import (
     PINNED_EVIDENCE_MAP_SHA256,
     PracticeMapping,
     parse_evidence_map,
     parse_standards_profile,
 )
+from .standards_contract import (
+    PINNED_ADAPTER_LOCKS_SHA256,
+    PINNED_REVIEW_TRUST_POLICY_DIGEST,
+    PINNED_REVIEWER_ROSTER_SHA256,
+    AssessmentAuthority,
+    ContractContext,
+    evaluate_contract,
+)
 from .standards_evidence import ClaimContext, Finding, evaluate_claim, repeated_evidence
 from .standards_registry import PINNED_REGISTRY_SHA256, RegistryPack, parse_registry
+from .standards_reviewer_roster import parse_reviewer_roster
 from .tier0_profile import PINNED_PROFILE_SHA256
 from .tier0_repository import CommittedTree
 from .tier0_result import Tier0Result
 from .trust import VerificationTrustStore
+from .verification_policy import OfflineTrustPolicy
 
 STANDARDS_RESULT_SCHEMA: Final = "rigor.standards.v1"
 NO_SIGNER_BINDING: Final = (
@@ -70,6 +86,25 @@ class StandardsClaims:
 
 
 @dataclass(frozen=True)
+class StandardsAssessments:
+    """Signed control assessments, the authority they are held against, and the audit clock.
+
+    ``audited_at`` is the audit's own instant, taken once outside every input.
+    Each pin defaults to RIGOR's own, which is ``None`` while no authority exists;
+    another pin is admitted only in a dry run.
+    """
+
+    documents: Sequence[bytes]
+    audited_at: datetime
+    roster_data: bytes | None = None
+    roster_sha256: str | None = PINNED_REVIEWER_ROSTER_SHA256
+    trust_policy: OfflineTrustPolicy | None = None
+    trust_policy_digest: str | None = PINNED_REVIEW_TRUST_POLICY_DIGEST
+    adapter_locks_data: bytes | None = None
+    adapter_locks_sha256: str | None = PINNED_ADAPTER_LOCKS_SHA256
+
+
+@dataclass(frozen=True)
 class StandardsInputs:
     """Everything one standards audit reads, with the digests it is bound by."""
 
@@ -84,6 +119,11 @@ class StandardsInputs:
     decision_digests: frozenset[str]
     dry_run: bool
     claims: StandardsClaims | None = None
+    assessments: StandardsAssessments | None = None
+
+
+_Claim = tuple[list[Finding], bool, bool]
+_Contract = tuple[Finding, dict[str, object]]
 
 
 def _reason(code: str, detail: str) -> dict[str, str]:
@@ -119,7 +159,7 @@ def _pack_reason(pack_id: str, admission: PackAdmission | None) -> dict[str, str
     return _reason("pack-admitted", f"pack {pack_id} was admitted")
 
 
-def _claim_reasons(findings: list[Finding], bound: bool) -> tuple[str, list[dict[str, str]]]:
+def _claim_reasons(findings: Sequence[Finding], bound: bool) -> tuple[str, list[dict[str, str]]]:
     """Return a claim's status and coded reasons; only a bound claim can be a gap."""
     reasons = [finding.to_dict() for finding in findings]
     contradicted = any(finding.contradiction for finding in findings)
@@ -133,9 +173,10 @@ def _control_entry(
     expected: RegistryPack,
     admission: PackAdmission | None,
     inputs: StandardsInputs,
-    claim: tuple[list[Finding], bool] | None,
+    claim: _Claim | None,
+    contract: _Contract | None,
 ) -> dict[str, object]:
-    """Return one control's applicability, status and coded reasons."""
+    """Return one control's applicability, status, coded reasons and evidence contract."""
     applicability, why = control_applicability(
         expected.scope(control.control_id), control, inputs.profile, inputs.tier0.kind.value
     )
@@ -146,8 +187,16 @@ def _control_entry(
     status = "check"
     if claim is None:
         reasons.append(_reason("no-claim", "the repository claims nothing for this standard"))
+        if contract is not None:
+            reasons.append(contract[0].to_dict())
     else:
-        status, claim_reasons = _claim_reasons(*claim)
+        findings, bound, promoted = claim
+        if contract is not None:
+            findings = [*findings, contract[0]]
+        elif promoted:
+            missing = "no signed assessment of this control was supplied"
+            findings = [*findings, Finding("assessment-missing", missing, False)]
+        status, claim_reasons = _claim_reasons(findings, bound)
         reasons += claim_reasons
     reasons.append(_reason("no-signer-binding", NO_SIGNER_BINDING))
     return {
@@ -158,12 +207,13 @@ def _control_entry(
         "applicability": applicability.value,
         "status": status,
         "reasons": reasons,
+        "evidence_contract": None if contract is None else contract[1],
     }
 
 
 def _claims(
     inputs: StandardsInputs, registry: Mapping[str, RegistryPack]
-) -> tuple[dict[str, tuple[list[Finding], bool]], str | None, str | None]:
+) -> tuple[dict[str, _Claim], str | None, str | None]:
     """Evaluate every claimed standard, with the profile's and the evidence map's digests."""
     if inputs.claims is None:
         return {}, None, None
@@ -194,7 +244,7 @@ def _claims(
         evidence_map=evidence_map,
     )
     evaluated = {
-        row.standard_id: (evaluate_claim(row, context), inputs.claims.bound)
+        row.standard_id: (evaluate_claim(row, context), inputs.claims.bound, row.promoted)
         for row in profile.rows
     }
     return evaluated, profile.sha256, None if evidence_map is None else evidence_map.sha256
@@ -202,7 +252,7 @@ def _claims(
 
 def _foreign_pins(inputs: StandardsInputs) -> list[str]:
     """Return the inputs whose expected digest is not the independently pinned one."""
-    pins = [
+    pins: list[tuple[str, str | None, str | None]] = [
         ("the Tier 0 profile", inputs.tier0.profile_sha256, PINNED_PROFILE_SHA256),
         ("the standards registry", inputs.registry_sha256, PINNED_REGISTRY_SHA256),
     ]
@@ -210,11 +260,125 @@ def _foreign_pins(inputs: StandardsInputs) -> list[str]:
         pins.append(
             ("the evidence map", inputs.claims.evidence_map_sha256, PINNED_EVIDENCE_MAP_SHA256)
         )
+    assessed = inputs.assessments
+    if assessed is not None:
+        pins += [
+            ("the reviewer roster", assessed.roster_sha256, PINNED_REVIEWER_ROSTER_SHA256),
+            (
+                "the review trust policy",
+                assessed.trust_policy_digest,
+                PINNED_REVIEW_TRUST_POLICY_DIGEST,
+            ),
+            ("the adapter locks", assessed.adapter_locks_sha256, PINNED_ADAPTER_LOCKS_SHA256),
+        ]
     foreign: list[str] = []
     for name, expected, pinned in pins:
         if expected != pinned:
             foreign.append(name)
     return foreign
+
+
+def _pinned(name: str, actual: str | None, pin: str | None) -> bool:
+    """Return whether a supplied input has its pin; refuse one with another digest."""
+    if actual is None or pin is None:
+        return False
+    if actual != pin:
+        raise StandardsAuditError(f"{name} does not have its pinned digest")
+    return True
+
+
+def _assessments(
+    assessed: StandardsAssessments, controls: Mapping[str, ControlDefinition]
+) -> dict[str, SignedAssessment]:
+    """Return every supplied assessment by the control its subject names."""
+    assessments: dict[str, SignedAssessment] = {}
+    for document in assessed.documents:
+        assessment = parse_control_assessment(document)
+        control_id = assessment.subject.control_id
+        if control_id not in controls:
+            raise StandardsAuditError(f"an assessment names {control_id}, no registry control")
+        if control_id in assessments:
+            raise StandardsAuditError(f"control {control_id} is assessed twice")
+        if assessment.effective_from > assessed.audited_at:
+            raise StandardsAuditError(
+                f"the assessment of {control_id} takes effect after the audit"
+            )
+        assessments[control_id] = assessment
+    return assessments
+
+
+def _contracts(
+    inputs: StandardsInputs,
+    controls: Mapping[str, ControlDefinition],
+    claims: Mapping[str, _Claim],
+) -> tuple[dict[str, _Contract], dict[str, object]]:
+    """Hold every supplied assessment to its control's contract; return the inputs it used."""
+    assessed = inputs.assessments
+    if assessed is None:
+        return {}, {
+            "control_assessment_sha256": [],
+            "reviewer_roster_sha256": None,
+            "review_trust_policy_digest": None,
+            "adapter_locks_sha256": None,
+            "audited_at": None,
+        }
+    if assessed.audited_at.utcoffset() is None:
+        raise StandardsAuditError("the audit instant must be timezone-aware")
+    roster = None if assessed.roster_data is None else parse_reviewer_roster(assessed.roster_data)
+    policy = assessed.trust_policy
+    locks = (
+        None
+        if assessed.adapter_locks_data is None
+        else parse_adapter_locks(assessed.adapter_locks_data)
+    )
+    if roster is not None and policy is not None:
+        roster.check_policy(policy)
+    pinned = [
+        _pinned(
+            "the reviewer roster",
+            None if roster is None else roster.sha256,
+            assessed.roster_sha256,
+        ),
+        _pinned(
+            "the review trust policy",
+            None if policy is None else policy.policy_digest,
+            assessed.trust_policy_digest,
+        ),
+        _pinned(
+            "the adapter locks",
+            None if locks is None else locks.sha256,
+            assessed.adapter_locks_sha256,
+        ),
+    ]
+    assessments = _assessments(assessed, controls)
+    used: dict[str, object] = {
+        "control_assessment_sha256": sorted(item.sha256 for item in assessments.values()),
+        "reviewer_roster_sha256": None if roster is None else roster.sha256,
+        "review_trust_policy_digest": None if policy is None else policy.policy_digest,
+        "adapter_locks_sha256": None if locks is None else locks.sha256,
+        "audited_at": assessed.audited_at.isoformat(),
+    }
+    if not assessments:
+        return {}, used
+    context = ContractContext(
+        repository=inputs.tier0.repository,
+        commit_sha=inputs.tier0.commit_sha,
+        commit=inputs.tree.commit_record(),
+        audited_at=assessed.audited_at,
+        tree=inputs.tree,
+        authority=AssessmentAuthority(roster, policy, locks, all(pinned)),
+    )
+    contracts = {
+        control_id: evaluate_contract(
+            controls[control_id],
+            assessment,
+            context,
+            promoted=control_id.split("/", 1)[1] in claims
+            and claims[control_id.split("/", 1)[1]][2],
+        )
+        for control_id, assessment in assessments.items()
+    }
+    return contracts, used
 
 
 def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
@@ -261,6 +425,12 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
             f"the repository profile is for {inputs.profile.repository}, not {tier0.repository}"
         )
     claims, profile_digest, map_digest = _claims(inputs, registry)
+    definitions = {
+        control.control_id: control
+        for expected in registry.values()
+        for control in (ControlDefinition.from_dict(raw) for raw in expected.controls)
+    }
+    contracts, assessment_inputs = _contracts(inputs, definitions, claims)
     admissions = _admissions(inputs, registry)
     packs = [admissions[pack_id].to_dict() for pack_id in sorted(admissions)]
     packs += [
@@ -279,14 +449,15 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
     ]
     controls = [
         _control_entry(
-            control,
+            definitions[control_id],
             expected,
             admissions.get(pack_id),
             inputs,
-            claims.get(control.control_id.split("/", 1)[1]),
+            claims.get(control_id.split("/", 1)[1]),
+            contracts.get(control_id),
         )
         for pack_id, expected in sorted(registry.items())
-        for control in (ControlDefinition.from_dict(raw) for raw in expected.controls)
+        for control_id in expected.control_ids()
     ]
     counts = {state.value: 0 for state in Applicability}
     for control_entry in controls:
@@ -313,6 +484,7 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
             "standards_profile_bound": None if claimed is None else claimed.bound,
             "practice_mapping_sha256": [] if claimed is None else sorted(claimed.mappings),
             "evidence_map_sha256": map_digest,
+            **assessment_inputs,
         },
         "tier0": tier0.to_dict(),
         "packs": packs,

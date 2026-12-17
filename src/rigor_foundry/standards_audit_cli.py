@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 from collections.abc import Callable
+from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 from typing import Final
@@ -21,11 +22,22 @@ from .git_provenance import GitTrustPolicy
 from .jcs import load_json_document
 from .safe_output import write_new_output
 from .standards_applicability import parse_repository_profile
-from .standards_audit import StandardsClaims, StandardsInputs, audit_standards
+from .standards_audit import (
+    StandardsAssessments,
+    StandardsClaims,
+    StandardsInputs,
+    audit_standards,
+)
 from .standards_claims import PINNED_EVIDENCE_MAP_SHA256, parse_practice_mapping
+from .standards_contract import (
+    PINNED_ADAPTER_LOCKS_SHA256,
+    PINNED_REVIEW_TRUST_POLICY_DIGEST,
+    PINNED_REVIEWER_ROSTER_SHA256,
+)
 from .standards_registry import PINNED_REGISTRY_SHA256
 from .tier0_audit_cli import Tier0Run, add_tier0_input_arguments, tier0_run
 from .trust import VerificationTrustStore
+from .verification_policy import OfflineTrustPolicy
 
 MAX_DOCUMENT_BYTES: Final = 4 * 1024 * 1024
 
@@ -75,6 +87,54 @@ def _claims(args: argparse.Namespace, run: Tier0Run) -> StandardsClaims | None:
     )
 
 
+def _bytes(path: Path | None, label: str) -> bytes | None:
+    """Return one optional input's exact bytes."""
+    if path is None:
+        return None
+    return read_import_file(path, maximum_bytes=MAX_DOCUMENT_BYTES, label=label)[0]
+
+
+def _assessments(args: argparse.Namespace) -> StandardsAssessments | None:
+    """Return the signed assessments and their authority, with the audit's own instant."""
+    named = (
+        args.control_assessment,
+        args.reviewer_roster,
+        args.review_trust_policy,
+        args.adapter_locks,
+    )
+    pins = (
+        args.reviewer_roster_sha256,
+        args.review_trust_policy_digest,
+        args.adapter_locks_sha256,
+    )
+    if not any(named) and pins == (
+        PINNED_REVIEWER_ROSTER_SHA256,
+        PINNED_REVIEW_TRUST_POLICY_DIGEST,
+        PINNED_ADAPTER_LOCKS_SHA256,
+    ):
+        return None
+    policy = (
+        None
+        if args.review_trust_policy is None
+        else OfflineTrustPolicy.from_dict(
+            _read(args.review_trust_policy, "review trust policy")[0]
+        )
+    )
+    return StandardsAssessments(
+        documents=[
+            read_import_file(path, maximum_bytes=MAX_DOCUMENT_BYTES, label="control assessment")[0]
+            for path in args.control_assessment
+        ],
+        audited_at=datetime.now(UTC),
+        roster_data=_bytes(args.reviewer_roster, "reviewer roster"),
+        roster_sha256=args.reviewer_roster_sha256,
+        trust_policy=policy,
+        trust_policy_digest=args.review_trust_policy_digest,
+        adapter_locks_data=_bytes(args.adapter_locks, "adapter locks"),
+        adapter_locks_sha256=args.adapter_locks_sha256,
+    )
+
+
 def _run(
     args: argparse.Namespace, *, git_policy: Callable[[argparse.Namespace], GitTrustPolicy]
 ) -> int:
@@ -107,6 +167,7 @@ def _run(
             decision_digests=decisions,
             dry_run=args.dry_run,
             claims=_claims(args, run),
+            assessments=_assessments(args),
         )
     )
     text = json.dumps(result, sort_keys=True, separators=(",", ":")) + "\n"
@@ -155,6 +216,19 @@ def add_standards_audit_command(
         help="The standards evidence map, maintained outside RIGOR; refused unless pinned.",
     )
     parser.add_argument("--evidence-map-sha256", default=PINNED_EVIDENCE_MAP_SHA256)
+    parser.add_argument(
+        "--control-assessment",
+        type=Path,
+        action="append",
+        default=[],
+        help="A signed assessment of one control, held to its evidence contract.",
+    )
+    parser.add_argument("--reviewer-roster", type=Path)
+    parser.add_argument("--reviewer-roster-sha256", default=PINNED_REVIEWER_ROSTER_SHA256)
+    parser.add_argument("--review-trust-policy", type=Path)
+    parser.add_argument("--review-trust-policy-digest", default=PINNED_REVIEW_TRUST_POLICY_DIGEST)
+    parser.add_argument("--adapter-locks", type=Path)
+    parser.add_argument("--adapter-locks-sha256", default=PINNED_ADAPTER_LOCKS_SHA256)
     parser.add_argument(
         "--dry-run",
         action="store_true",

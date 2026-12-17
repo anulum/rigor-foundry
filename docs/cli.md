@@ -277,10 +277,43 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   test digest without a resolver, a CI link, a mapping or badge without
   authentication, a cited row that is not `y`, or an unbound profile, which every
   claim of an unbound profile says. Every reason carries a code.
+- **Evidence contracts.** A signed assessment of a control
+  (`--control-assessment`, repeatable, schema
+  `rigor.standards.control-assessment.v1`) is held to the control's evidence
+  contract, and a promoted claim without one stays open. The assessment names its
+  subject (repository, full commit, control and the digests of the control and of
+  its contract), the assessor, `assessed_at`, the decision, its evidence
+  references and reviewer attestations; reviewers sign everything else, with the
+  subject the audit expects, so an approval cannot move to another commit. Steps,
+  in order, stopping at the first that fails: the subject is the audited one; the
+  decision is `pass` or `fail`; it takes effect no earlier than the commit; the
+  reviewer roster (`--reviewer-roster`, `rigor.standards.reviewer-roster.v1`), the
+  review trust policy (`--review-trust-policy`, an offline trust policy with key
+  lifecycles) and the adapter locks (`--adapter-locks`,
+  `rigor.standards.adapter-locks.v1`) are supplied; every evidence item binds a
+  locked adapter; the evidence is fresh and covers every required adapter and type
+  at `assessed_at`; enough independent reviewers signed; evidence, reviews and keys
+  are still valid at the audit's own clock, read once when the command starts and
+  recorded as `audited_at`; every evidence item is a regular file of the commit
+  with its digest and size; and the roster, trust policy and locks are each pinned.
+  `assessed_at` is the effective-from instant the reviewers signed, not an
+  authenticated time.
+- **Independent reviewers.** A review counts when it was signed after the latest
+  observation it endorses, by an active key the roster gives the reviewer's person,
+  and that person did not make the commit: neither the assessor, the author or
+  committer, anyone named by a `Seat:`, `Co-authored-by:`, `Signed-off-by:` or
+  `Authored by <names> (<email>)` line, nor the commit's signer, found by the SSH
+  key in its signature. A signer the roster cannot name leaves no reviewer
+  independent. One review counts per person, whatever aliases they use. A verified,
+  current and committed `fail` makes a promoted claim false, and a `gap` when the
+  claims are bound; a contract that holds stays `check`.
 - **Pins.** Outside a dry run the Tier 0 profile, the registry and the evidence map
-  must be the pinned ones; the refusal names every input that is not. The Tier 0
-  result must name the audited tree's repository, commit and kind, and its digest
-  is recorded.
+  must be the pinned ones; the refusal names every input that is not. The roster,
+  review trust policy and adapter locks have no pinned digest yet: supplied without
+  one they are evaluated but only diagnose, and `--reviewer-roster-sha256`,
+  `--review-trust-policy-digest` and `--adapter-locks-sha256` are admitted only in a
+  dry run. The Tier 0 result must name the audited tree's repository, commit and
+  kind, and its digest is recorded.
 
 No control passes yet. A verified signature shows integrity, not authority, and
 signing StandardPacks needs an explicit pack-signing binding that the delegation
@@ -289,7 +322,8 @@ reasons that apply to it, unless a claim is shown false.
 
 Packs marked as dry runs, by any SemVer prerelease version or a dry-run source
 URI, are refused unless `--dry-run` is given. A dry-run result carries
-`"dry_run": true`, its verdict stays `check`, and it binds nothing.
+`"dry_run": true` and binds nothing: whatever its verdict, a consumer must refuse
+it for production use.
 
 The result is printed, or written to a new file with `--out`. The command exits 0
 once the audit is complete.

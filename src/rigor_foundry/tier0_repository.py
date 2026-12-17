@@ -19,13 +19,26 @@ network or the filesystem itself and every cell is reproducible from its inputs.
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 
 from rigor_foundry.git_provenance import GitRunner
 
 _HEX40 = frozenset("0123456789abcdef")
+AUTHORSHIP_TRAILERS = ("Seat", "Co-authored-by", "Signed-off-by")
+"""Trailer keys whose values name who made a commit; a key is matched case-insensitively."""
+
+_AUTHORSHIP_LINE = re.compile(
+    r"(?:" + "|".join(re.escape(key) for key in AUTHORSHIP_TRAILERS) + r")\s*:\s*(?P<value>.+)",
+    re.IGNORECASE,
+)
+_NAMED_ADDRESS = re.compile(r"(?P<name>.*?)\s*<(?P<address>[^<>]*)>\s*")
+_AUTHORED_BY = re.compile(r"Authored by (?P<names>.+?) \((?P<address>[^()\s]+)\)\s*")
+_NAME_SEPARATOR = re.compile(r"\s*(?:&|,|\band\b)\s*")
+_SIGNATURE_HEADERS = (b"gpgsig ", b"gpgsig-sha256 ")
 
 
 class RepositoryError(RuntimeError):
@@ -72,6 +85,65 @@ class Tier0Snapshot:
     approved_decision_digests: frozenset[str] = frozenset()
     slsa_verification_packets: tuple[object, ...] = ()
     allowed_signers: Path | None = None
+
+
+@dataclass(frozen=True)
+class CommitRecord:
+    """When Git recorded one commit, every identity that made it, and its signature.
+
+    ``signature`` is the armoured signature exactly as the commit object carries it,
+    or ``""`` for an unsigned commit. It is not verified here.
+    """
+
+    committed_at: datetime
+    identities: frozenset[str]
+    signature: str
+
+
+def _named_identities(value: str) -> tuple[str, ...]:
+    """Return the name and the address of a ``Name <address>`` value, or the value itself."""
+    matched = _NAMED_ADDRESS.fullmatch(value)
+    if matched is None:
+        return (value,)
+    return matched["name"], matched["address"]
+
+
+def _message_identities(message: str) -> list[str]:
+    """Return the identities a commit message names as its makers.
+
+    Every line, wherever it stands, is read: an :data:`AUTHORSHIP_TRAILERS` line
+    gives its value (a ``Name <address>`` value gives both), and an
+    ``Authored by <names> (<address>)`` line gives each name and the address. A
+    line Git would not parse as a trailer still counts, so a commit cannot hide
+    a maker by breaking its trailer block.
+    """
+    identities: list[str] = []
+    for line in message.splitlines():
+        stripped = line.strip()
+        trailer = _AUTHORSHIP_LINE.fullmatch(stripped)
+        if trailer is not None:
+            identities.extend(_named_identities(trailer["value"].strip()))
+            continue
+        authored = _AUTHORED_BY.fullmatch(stripped)
+        if authored is not None:
+            identities.extend(_NAME_SEPARATOR.split(authored["names"]))
+            identities.append(authored["address"])
+    return identities
+
+
+def _signature(commit_object: bytes) -> str:
+    """Return the armoured signature in a raw commit object's headers, or ``""``."""
+    headers = commit_object.split(b"\n\n", 1)[0].split(b"\n")
+    for index, line in enumerate(headers):
+        header = next((name for name in _SIGNATURE_HEADERS if line.startswith(name)), None)
+        if header is not None:
+            lines = [line.removeprefix(header)]
+            for continuation in headers[index + 1 :]:
+                if not continuation.startswith(b" "):
+                    break
+                lines.append(continuation[1:])
+            return b"\n".join(lines).decode("utf-8", errors="replace")
+    return ""
 
 
 def _is_commit_id(value: str) -> bool:
@@ -178,6 +250,43 @@ class CommittedTree:
             raise RepositoryError(f"{relative} is not a regular file (mode {mode.decode()})")
         _code, data = _run(self.runner, self.path, "cat-file", "blob", oid.decode())
         return data
+
+    def commit_record(self) -> CommitRecord:
+        """Return the revision's committer time, the identities that made it and its signature.
+
+        The identities are the author's and the committer's names and email
+        addresses and every identity the message names as a maker (see
+        :func:`_message_identities`), each as the commit records it.
+
+        Returns
+        -------
+        CommitRecord
+            The committer time with its offset, the identities and the signature.
+
+        Raises
+        ------
+        RepositoryError
+            For an unborn head, which has no commit, or when Git fails.
+        """
+        if self.unborn_head:
+            raise RepositoryError(f"{self.name} has an unborn head and no commit")
+        _code, data = _run(
+            self.runner,
+            self.path,
+            "show",
+            "-s",
+            "--no-show-signature",
+            "--format=%cI%x00%an%x00%ae%x00%cn%x00%ce%x00%B",
+            self.revision,
+        )
+        committed_at, *identities, message = data.decode("utf-8", errors="replace").split("\0", 5)
+        identities.extend(_message_identities(message))
+        _code, commit_object = _run(self.runner, self.path, "cat-file", "commit", self.revision)
+        return CommitRecord(
+            committed_at=datetime.fromisoformat(committed_at),
+            identities=frozenset(item.strip() for item in identities if item.strip()),
+            signature=_signature(commit_object),
+        )
 
     def release_tags(self) -> tuple[str, ...]:
         """Return the names of the repository's ``v*`` tags, sorted.

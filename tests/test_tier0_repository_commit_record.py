@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — tests for who made a commit and when
+"""Read a commit's committer time, every identity that made it, and its signature."""
+
+from __future__ import annotations
+
+import subprocess
+from datetime import UTC, datetime
+from functools import cache
+from pathlib import Path
+
+import pytest
+from repository_audit_git_repository import GitRepository
+from standards_contract_support import commit_at, ssh_key_file
+
+from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.tier0_repository import (
+    AUTHORSHIP_TRAILERS,
+    RepoKind,
+    RepositoryError,
+    read_committed_tree,
+)
+
+WHEN = datetime(2026, 7, 1, 9, 30, tzinfo=UTC)
+
+
+@cache
+def _runner() -> GitRunner:
+    """Return one attested Git runner."""
+    return GitRunner()
+
+
+def _record(root: Path) -> tuple[datetime, frozenset[str], str]:
+    """Return the commit record of the repository's head as a plain tuple."""
+    record = read_committed_tree(_runner(), "demo", root, RepoKind.FLAGSHIP).commit_record()
+    return record.committed_at, record.identities, record.signature
+
+
+def _repository(root: Path) -> GitRepository:
+    """Return a repository with one file to commit."""
+    repository = GitRepository.create(root)
+    repository.write_text("README.md", "# Demo\n")
+    return repository
+
+
+def test_every_identity_source_is_read_once_from_a_plain_commit(tmp_path: Path) -> None:
+    """Read author, committer, each authorship trailer and the Authored by line."""
+    repository = _repository(tmp_path / "demo")
+    message = (
+        "feat: one change\n\n"
+        "Body text that names nobody.\n\n"
+        "Seat: c0ffee01\n"
+        "co-authored-by: Ada Lovelace <ada@example.invalid>\n"
+        "Signed-off-by: Grace Hopper <grace@example.invalid>\n"
+        "Authored by Anulum Fortis & Arcane Sapience, Second Name and Third (team@example.invalid)\n"
+    )
+    commit_at(repository, WHEN, message)
+    committed_at, identities, signature = _record(tmp_path / "demo")
+    assert committed_at == WHEN
+    assert identities == {
+        "Repository Audit Tests",
+        "audit-tests@example.invalid",
+        "c0ffee01",
+        "Ada Lovelace",
+        "ada@example.invalid",
+        "Grace Hopper",
+        "grace@example.invalid",
+        "Anulum Fortis",
+        "Arcane Sapience",
+        "Second Name",
+        "Third",
+        "team@example.invalid",
+    }
+    assert signature == ""
+    assert AUTHORSHIP_TRAILERS == ("Seat", "Co-authored-by", "Signed-off-by")
+
+
+def test_an_authorship_line_counts_even_outside_a_trailer_block(tmp_path: Path) -> None:
+    """Read a Seat line that Git would not parse as a trailer, and a bare trailer value."""
+    repository = _repository(tmp_path / "demo")
+    message = (
+        "fix: two\n\nSeat: hidden-seat\nAuthored by Someone (someone@example.invalid)\nprose\n"
+    )
+    commit_at(repository, WHEN, message + "Co-authored-by: bare-value\n")
+    _when, identities, _signature = _record(tmp_path / "demo")
+    assert {"hidden-seat", "Someone", "someone@example.invalid", "bare-value"} <= identities
+
+
+def test_a_signed_commit_carries_its_armoured_signature(tmp_path: Path) -> None:
+    """Return the SSH signature Git wrote into a signed commit, without verifying it."""
+    repository = _repository(tmp_path / "demo")
+    commit_at(repository, WHEN, "feat: signed", signing_key=ssh_key_file(tmp_path, "signer"))
+    raw = repository.git_command("cat-file", "commit", "HEAD").stdout
+    assert "\ngpgsig -----BEGIN SSH SIGNATURE-----" in raw
+    _when, _identities, signature = _record(tmp_path / "demo")
+    lines = signature.splitlines()
+    assert lines[0] == "-----BEGIN SSH SIGNATURE-----"
+    assert lines[-1] == "-----END SSH SIGNATURE-----"
+
+
+@pytest.mark.parametrize("header", ["gpgsig", "gpgsig-sha256"])
+def test_a_signature_ends_where_the_next_header_begins(tmp_path: Path, header: str) -> None:
+    """Stop the signature at the next header, in a commit object written by hand.
+
+    ``gpgsig-sha256`` is the header Git writes for a SHA-256 signature; a commit
+    can carry it whatever its repository's object format.
+    """
+    repository = _repository(tmp_path / "demo")
+    commit_at(repository, WHEN, "feat: first")
+    tree = repository.git_command("rev-parse", "HEAD^{tree}").stdout.strip()
+    stamp = f"{int(WHEN.timestamp())} +0000"
+    raw = (
+        f"tree {tree}\n"
+        f"author A <a@example.invalid> {stamp}\n"
+        f"committer A <a@example.invalid> {stamp}\n"
+        f"{header} -----BEGIN SSH SIGNATURE-----\n"
+        " U1NIU0lH\n"
+        " -----END SSH SIGNATURE-----\n"
+        "x-extra first\n"
+        " continued\n"
+        "\n"
+        "feat: hand-written\n"
+    )
+    written = subprocess.run(  # nosec B603
+        [repository.git, "hash-object", "-t", "commit", "-w", "--literally", "--stdin"],
+        cwd=repository.root,
+        input=raw,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    repository.git_command("update-ref", "HEAD", written)
+    _when, identities, signature = _record(tmp_path / "demo")
+    assert signature == ("-----BEGIN SSH SIGNATURE-----\nU1NIU0lH\n-----END SSH SIGNATURE-----")
+    assert identities == {"A", "a@example.invalid"}
+
+
+def test_an_unborn_head_has_no_commit_record(tmp_path: Path) -> None:
+    """Refuse to describe the commit of a head that has none."""
+    GitRepository.create(tmp_path / "demo")
+    tree = read_committed_tree(_runner(), "demo", tmp_path / "demo", RepoKind.FLAGSHIP)
+    with pytest.raises(RepositoryError, match="unborn head and no commit"):
+        tree.commit_record()
