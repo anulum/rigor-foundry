@@ -10,15 +10,17 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
 from repository_audit_git_repository import GitRepository
+from syscall_stop import StopRule, path_status_call, run_stopped
 
 from rigor_foundry import sarif_import_cli
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.cli import main
-from rigor_foundry.git_inventory import GitInventory, load_git_inventory
+from rigor_foundry.git_inventory import load_git_inventory
 from rigor_foundry.safe_output import write_new_output
 from rigor_foundry.sarif_import import import_sarif
 from rigor_foundry.sarif_import_document import MAX_SARIF_BYTES
@@ -452,13 +454,27 @@ def test_verify_import_refuses_records_that_do_not_belong_together(
         assert message in capsys.readouterr().err
 
 
+# Runs the command line with the given arguments and exits with its status.
+_RUN_CLI = """
+import sys
+
+from rigor_foundry.cli import main
+
+sys.exit(main(sys.argv[1:]))
+"""
+
+
 def test_a_checkout_that_moves_after_its_inventory_is_refused_and_writes_nothing(
     scanned: GitRepository,
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """The run must scan the content of the inventory the CLI anchors against.
+
+    The command runs in a child under strace, held on leaving its first
+    ``os.lstat`` of the report path (the call ``path_status_call`` finds for
+    this interpreter), which it makes once the inventory is loaded and the
+    configuration checked, before the profile runs; the test changes and
+    commits a tracked file of the real checkout.
 
     Parameters
     ----------
@@ -466,22 +482,21 @@ def test_a_checkout_that_moves_after_its_inventory_is_refused_and_writes_nothing
         The checkout with one finding.
     tmp_path : Path
         Owned output allocation.
-    monkeypatch : pytest.MonkeyPatch
-        Moves the checkout right after the command loaded and checked its inventory.
-    capsys : pytest.CaptureFixture[str]
-        Captures the refusal.
     """
-    checked = sarif_import_cli._require_tracked_configuration
+    report, binding = tmp_path / "report.json", tmp_path / "binding.json"
+    arguments = _execute(scanned, report, binding, "--head", _head(scanned))
 
-    def moving(inventory: GitInventory, configuration: str) -> None:
-        checked(inventory, configuration)
+    def move_checkout() -> None:
         scanned.write_text("src/app/settings.py", "def run(expression):\n    return expression\n")
         scanned.commit()
 
-    monkeypatch.setattr(sarif_import_cli, "_require_tracked_configuration", moving)
-    report, binding = tmp_path / "report.json", tmp_path / "binding.json"
-    assert main(_execute(scanned, report, binding, "--head", _head(scanned))) == 2
-    assert "does not match the audited tracked input" in capsys.readouterr().err
+    completed = run_stopped(
+        [sys.executable, "-c", _RUN_CLI, *arguments],
+        StopRule(path_status_call(), report),
+        move_checkout,
+    )
+    assert completed.returncode == 2, completed.stderr
+    assert "does not match the audited tracked input" in completed.stderr
     assert not report.exists() and not binding.exists()
 
 
