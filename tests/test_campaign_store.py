@@ -12,10 +12,12 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
 from repository_audit_git_repository import GitRepository
+from syscall_stop import StopRule, run_stopped
 
 from rigor_foundry.campaign_compare import compare_campaign
 from rigor_foundry.campaign_identity import InferenceIdentity
@@ -583,38 +585,41 @@ def test_campaign_run_loading_rejects_linked_directory(tmp_path: Path) -> None:
     assert (external_runs / stored.attestation.run_id / "report.json").is_file()
 
 
-def test_campaign_loading_rejects_file_replacement_before_revalidation(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A real inode replacement at the finish check fails closed."""
+# Loads the campaign record and prints the refusal, or that it loaded.
+_LOAD_CAMPAIGN_REPORTING_REFUSAL = """
+import sys
+from pathlib import Path
+
+from rigor_foundry.campaign_store import load_campaign
+
+try:
+    load_campaign(Path(sys.argv[1]))
+    print("loaded")
+except ValueError as exc:
+    print(exc)
+"""
+
+
+def test_campaign_loading_rejects_file_replacement_before_revalidation(tmp_path: Path) -> None:
+    """A real inode replacement at the finish check fails closed.
+
+    The load runs in a child under strace, held on leaving its second
+    ``fstat`` of the opened record, the one after the content was read; the
+    test replaces the record's name with a copy of the same bytes, so the
+    open descriptor is unchanged and only the final path check sees a new
+    inode.
+    """
     _repository, campaign_path, _campaign, _stored = _campaign_bundle(tmp_path)
     replacement = tmp_path / "replacement.json"
     replacement.write_bytes(campaign_path.read_bytes())
-    real_stat = os.stat
-    replaced = False
-
-    def replace_before_revalidation(
-        path: str | bytes | os.PathLike[str] | os.PathLike[bytes],
-        *,
-        dir_fd: int | None = None,
-        follow_symlinks: bool = True,
-    ) -> os.stat_result:
-        nonlocal replaced
-        if (
-            not replaced
-            and path == campaign_path.name
-            and dir_fd is not None
-            and not follow_symlinks
-        ):
-            os.replace(replacement, campaign_path)
-            replaced = True
-        return real_stat(path, dir_fd=dir_fd, follow_symlinks=follow_symlinks)
-
-    monkeypatch.setattr(os, "stat", replace_before_revalidation)
-    with pytest.raises(ValueError, match="changed while it was read"):
-        load_campaign(campaign_path)
-    assert replaced
+    completed = run_stopped(
+        [sys.executable, "-c", _LOAD_CAMPAIGN_REPORTING_REFUSAL, str(campaign_path)],
+        StopRule("fstat", campaign_path, occurrence=2),
+        lambda: os.replace(replacement, campaign_path),
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert "changed while it was read" in completed.stdout.splitlines()[-1]
+    assert not replacement.exists()
 
 
 def test_campaign_loading_fails_closed_without_no_follow_support(
