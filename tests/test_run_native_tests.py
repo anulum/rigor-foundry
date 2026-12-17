@@ -201,8 +201,7 @@ def test_main_uses_actual_public_arguments(
     root = native_repository(tmp_path)
     monkeypatch.chdir(root)
     monkeypatch.setenv("GITHUB_ACTIONS", "false")
-    monkeypatch.setattr(sys, "argv", ["run_native_tests", "--test-file", NATIVE_OWNER])
-    assert main() == 0
+    assert main(["--test-file", NATIVE_OWNER]) == 0
 
 
 @pytest.mark.parametrize("selection", [(), (NATIVE_OWNER, NATIVE_OWNER), ("pyproject.toml",)])
@@ -322,8 +321,7 @@ def test_missing_git_and_nonrepository_state_have_fixed_cli_refusal(
         Inspect only the fixed source-free diagnostic.
     """
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(sys, "argv", ["run_native_tests"])
-    assert main() == 1
+    assert main([]) == 1
     assert capsys.readouterr().err == "Native test evidence is incomplete\n"
     monkeypatch.setenv("PATH", str(tmp_path / "no-executables"))
     with pytest.raises(ValueError, match="Git is unavailable"):

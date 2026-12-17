@@ -10,8 +10,6 @@
 from __future__ import annotations
 
 import json
-import runpy
-import sys
 from pathlib import Path
 
 import pytest
@@ -31,22 +29,15 @@ def test_cli_process_replay(tmp_path: Path) -> None:
     assert json.loads(first.stdout)["promotable"] is False
 
 
-def test_cli_callable_and_module_entry(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Execute the public command and its main-module dispatch with real inputs."""
+def test_cli_callable_and_module_entry(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Give the same answer from the callable command and from its real module process."""
     snapshot(tmp_path)
-    argv = arguments(tmp_path, limits(tmp_path))
-    assert main(argv) == 0
+    budget = limits(tmp_path)
+    assert main(arguments(tmp_path, budget)) == 0
     direct = capsys.readouterr()
-    monkeypatch.setattr(sys, "argv", ["discovery-source", *argv])
-    with (
-        pytest.warns(RuntimeWarning, match="found in sys.modules"),
-        pytest.raises(SystemExit) as exit_info,
-    ):
-        runpy.run_module("rigor_foundry.discovery_source_cli", run_name="__main__")
-    assert exit_info.value.code == 0
-    assert capsys.readouterr().out == direct.out
+    process = cli(tmp_path, budget)
+    assert process.returncode == 0
+    assert process.stdout == direct.out
 
 
 @pytest.mark.parametrize(

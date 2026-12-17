@@ -188,8 +188,13 @@ def run_native_tests(files: Sequence[str] | None = None, *, role: NativeRole = "
     return 0
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     """Run native evidence production with source-free CLI refusal text.
+
+    Parameters
+    ----------
+    argv : list[str] | None
+        The arguments, or ``None`` for the process's own.
 
     Returns
     -------
@@ -199,7 +204,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--test-file", action="append", dest="files")
     parser.add_argument("--role", choices=("ordinary", "primary"), default="ordinary")
-    arguments = parser.parse_args()
+    arguments = parser.parse_args(argv)
     try:
         return run_native_tests(arguments.files, role=arguments.role)
     except (OSError, ValueError, subprocess.SubprocessError):

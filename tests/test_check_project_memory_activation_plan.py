@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 import json
-import runpy
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -175,14 +175,18 @@ def test_aggregate_byte_budget_applies_across_all_real_inputs(
     assert main(args) == 1
 
 
-def test_script_entrypoint_returns_proposal_only_status(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Keep the executable script entrypoint equivalent to non-authorising proposal validation."""
+def test_script_entrypoint_returns_proposal_only_status(tmp_path: Path) -> None:
+    """Keep the script's entry point, run as its own process, a non-authorising validation."""
     args = inputs(tmp_path)
-    script = Path(__file__).resolve().parents[1] / "tools/check_project_memory_activation_plan.py"
-    monkeypatch.setattr(sys, "argv", [str(script), *args])
-    with pytest.raises(SystemExit) as error:
-        runpy.run_path(str(script), run_name="__main__")
-    assert error.value.code == 0
-    assert capsys.readouterr().out == "project-memory-activation-plan: VALIDATED_NOT_AUTHORISED\n"
+    root = Path(__file__).resolve().parents[1]
+    completed = subprocess.run(
+        [sys.executable, "-m", "tools.check_project_memory_activation_plan", *args],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout == "project-memory-activation-plan: VALIDATED_NOT_AUTHORISED\n"
