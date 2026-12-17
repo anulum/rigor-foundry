@@ -16,7 +16,6 @@ from pathlib import Path
 import pytest
 from repository_audit_git_repository import GitRepository
 
-import rigor_foundry.cross_repository_runtime as runtime
 from rigor_foundry.campaign_evidence import ToolchainIdentity
 from rigor_foundry.cross_repository_campaign import InterRepositoryEdge
 from rigor_foundry.cross_repository_capture import (
@@ -357,18 +356,28 @@ def test_corrupt_historical_object_aborts_git_inspection(tmp_path: Path) -> None
         )
 
 
-def test_controlled_checkout_failure_is_materialisation_failure(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A post-availability checkout failure produces one bounded failed outcome."""
+def test_controlled_checkout_failure_is_materialisation_failure(tmp_path: Path) -> None:
+    """A post-availability checkout failure produces one bounded failed outcome.
+
+    The commit object stays, so the availability check passes; the loose
+    object of a blob its tree needs is really removed after the capture. Git
+    then leaves the file out of the checkout and still exits 0, and the
+    read-back of the materialised commit refuses the incomplete tree.
+    """
     prepared = _prepare(tmp_path / "source", "repository")
+    prepared.repository.git_command("config", "gc.auto", "0")
     capture, plan = _freeze((prepared.request,))
-
-    def fail_materialisation(*_args: object, **_kwargs: object) -> None:
-        raise RuntimeError("controlled checkout boundary failure")
-
-    monkeypatch.setattr(runtime, "materialise_historical_commit", fail_materialisation)
+    blob = prepared.repository.git_command(
+        "rev-parse", f"{prepared.historical_head}:src/repository.py"
+    ).stdout.strip()
+    loose = prepared.repository.root / ".git/objects" / blob[:2] / blob[2:]
+    loose.unlink()
+    assert (
+        prepared.repository.git_command(
+            "rev-parse", "--verify", "--quiet", f"{prepared.historical_head}^{{commit}}"
+        ).stdout.strip()
+        == prepared.historical_head
+    )
 
     execution = execute_cross_repository_campaign(
         plan=plan,

@@ -23,8 +23,14 @@ from .model_primitives import require_git_object
 
 def materialise_historical_commit(
     source: Path, destination: Path, commit: str, runner: GitRunner
-) -> None:
-    """Check out one exact commit from the local source object store."""
+) -> GitInventory:
+    """Check out one exact commit from the local source object store and verify it.
+
+    Git can report success for a checkout that could not read an object: it
+    leaves that file out and exits 0. The exit status is therefore not
+    completeness, and the checkout is read back and refused unless it is
+    clean, detached at the commit and byte-identical to Git's objects.
+    """
     object_format = "sha1" if len(commit) == 40 else "sha256"
     runner.run(destination, "init", "--quiet", "--template=", f"--object-format={object_format}")
     object_store = runner.run(
@@ -55,6 +61,7 @@ def materialise_historical_commit(
         b"* -text -crlf -eol -ident -filter -working-tree-encoding\n"
     )
     runner.run(destination, "checkout", "--quiet", "--detach", "--no-recurse-submodules", commit)
+    return load_verified_historical_inventory(destination, commit, runner)
 
 
 def load_verified_historical_inventory(
@@ -81,8 +88,7 @@ def historical_inventory(source: Path, revision: str, runner: GitRunner) -> Iter
         )
     with tempfile.TemporaryDirectory(prefix="rigor-historical-scan-", dir=parent) as temporary:
         checkout = Path(temporary)
-        materialise_historical_commit(source, checkout, commit, runner)
-        yield load_verified_historical_inventory(checkout, commit, runner)
+        yield materialise_historical_commit(source, checkout, commit, runner)
 
 
 def describe_historical_ignored_paths(
