@@ -22,7 +22,6 @@ from test_project_registry_cutover import REGISTRY_PATH, filesystem, plan
 from test_project_registry_models import authority, registry
 
 import rigor_foundry.project_registry_cutover as cutover_module
-import rigor_foundry.project_registry_recovery as recovery_module
 from rigor_foundry.project_registry_cutover import (
     ProjectRegistryCutoverInvalid,
     ProjectRegistryCutoverPlan,
@@ -601,32 +600,14 @@ def test_successor_recovery_rejects_prior_consumer_digest_substitution(tmp_path:
         )
 
 
-def test_recovery_rejects_oversized_transaction_and_lock_storage_failure(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Recovery enforces its aggregate bound and reports an unusable lock path."""
+def test_recovery_reports_an_unusable_lock_path(tmp_path: Path) -> None:
+    """Recovery reports a lock path that is not a lock file.
+
+    Its byte bound is met by a real oversized transaction in
+    test_project_registry_byte_bounds.py.
+    """
     candidate = registry()
-
-    bound_scenario = tmp_path / "bound"
-    bound_scenario.mkdir()
-    root, transactions = filesystem(bound_scenario, candidate)
-    cutover = plan(candidate)
-    run_crash_worker(root, transactions, cutover, 1)
-    monkeypatch.setattr(recovery_module, "PROJECT_REGISTRY_MAX_TRANSACTION_BYTES", 1)
-    with pytest.raises(ProjectRegistryCutoverInvalid, match="exceeds its byte bound"):
-        recover_project_registry_cutover(
-            root,
-            REGISTRY_PATH,
-            transactions,
-            candidate.generation_id,
-            candidate.registry_sha256,
-        )
-
-    monkeypatch.undo()
-    lock_scenario = tmp_path / "lock"
-    lock_scenario.mkdir()
-    root, transactions = filesystem(lock_scenario, candidate)
+    root, transactions = filesystem(tmp_path, candidate)
     cutover = plan(candidate)
     run_crash_worker(root, transactions, cutover, 1)
     lock_path = transactions / ".cutover.lock"

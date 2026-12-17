@@ -93,7 +93,7 @@
     },
     {
       "dependency_boundary": "Public registry cutover plans, consumer outputs, state loading and transition validation share real temporary registry/consumer targets. Recovery workers and the integrity CLI verify the same transaction state. Model builders come from test_project_registry_models; filesystem and plan builders are also consumed by cutover safety, fault, recovery and command tests. No physical project migration, live registry authority, remote publication or memory activation is performed.",
-      "lines": 790,
+      "lines": 777,
       "path": "tests/test_project_registry_cutover.py",
       "reassess_when": "The file exceeds 900 lines, another registry backend or transaction lifecycle is added, or shared filesystem/plan fixtures change responsibility; extract shared support before extending those fixture contracts.",
       "responsibility": "Registry cutover transaction contract: exact predecessor and consumer identity admission, initial and successor commit, profiled upgrade and downgrade refusal, private target custody, rollback, recovery and complete post-write state verification."

@@ -13,17 +13,25 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
+from project_registry_large import SELECTOR_PAYLOAD_BYTES
 from test_project_memory_activation_plan import profiled_proposal, proposal
 
-import tools.check_project_memory_activation_plan as command
+from rigor_foundry.project_registry_cutover import PROJECT_REGISTRY_MAX_TRANSACTION_BYTES
 from rigor_foundry.project_registry_models import PROJECT_REGISTRY_MAX_CONSUMERS
 from tools.check_project_memory_activation_plan import main
 
 
-def inputs(root: Path, *, profiled: bool = False) -> list[str]:
+def inputs(
+    root: Path,
+    *,
+    profiled: bool = False,
+    selector_sizes: Sequence[int] = (),
+    index_padding: int = 0,
+) -> list[str]:
     """Write complete private proposal inputs and return their explicit command arguments.
 
     Parameters
@@ -32,13 +40,18 @@ def inputs(root: Path, *, profiled: bool = False) -> list[str]:
         Existing fixture directory for proposal bytes and consumer outputs.
     profiled
         Select the deployment-profile-bound proposal variant.
+    selector_sizes
+        Payload lengths of extra global audit selectors.
+    index_padding
+        Bytes added to the original project index, before its final newline.
 
     Returns
     -------
     list[str]
         Input paths followed by explicit previous/candidate consumer-output arguments.
     """
-    p = profiled_proposal() if profiled else proposal()
+    p = profiled_proposal() if profiled else proposal(selector_sizes=selector_sizes)
+    p.index = p.index[:-1] + b"." * index_padding + b"\n"
     entries = (
         ("previous.json", p.previous.to_bytes()),
         ("candidate.json", p.cutover.candidate.to_bytes()),
@@ -163,16 +176,37 @@ def test_cli_cannot_apply_a_proposal(tmp_path: Path) -> None:
     assert error.value.code == 2
 
 
-def test_aggregate_byte_budget_applies_across_all_real_inputs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Count all actual input files against the selected aggregate byte ceiling."""
-    args = inputs(tmp_path)
-    total = sum(path.stat().st_size for path in tmp_path.iterdir())
-    monkeypatch.setattr(command, "PROJECT_REGISTRY_MAX_TRANSACTION_BYTES", total)
-    assert main(args) == 0
-    monkeypatch.setattr(command, "PROJECT_REGISTRY_MAX_TRANSACTION_BYTES", total - 1)
-    assert main(args) == 1
+def test_aggregate_byte_budget_applies_across_all_real_inputs(tmp_path: Path) -> None:
+    """Real inputs that total exactly the 32 MiB budget pass; one byte more is refused.
+
+    The proposal's 67 global audit selectors carry payloads of about 250 KB,
+    the same on each side of the cutover since an activation must not change
+    a global payload, so its files reach the budget without lowering it. The
+    last selector is trimmed on both sides, and the original project index
+    takes the odd byte, until the files total exactly the budget; the second
+    set adds one byte to the index.
+    """
+    sizes = [SELECTOR_PAYLOAD_BYTES] * 67
+    probe = tmp_path / "probe"
+    probe.mkdir()
+    inputs(probe, selector_sizes=sizes)
+    excess = (
+        sum(path.stat().st_size for path in probe.iterdir())
+        - PROJECT_REGISTRY_MAX_TRANSACTION_BYTES
+    )
+    assert 0 < excess < SELECTOR_PAYLOAD_BYTES
+    trim = (excess + 1) // 2
+    sizes[-1] -= trim
+    for name, padding, code in (
+        ("exact", 2 * trim - excess, 0),
+        ("over", 2 * trim - excess + 1, 1),
+    ):
+        folder = tmp_path / name
+        folder.mkdir()
+        args = inputs(folder, selector_sizes=sizes, index_padding=padding)
+        total = sum(path.stat().st_size for path in folder.iterdir())
+        assert total == PROJECT_REGISTRY_MAX_TRANSACTION_BYTES + code
+        assert main(args) == code
 
 
 def test_script_entrypoint_returns_proposal_only_status(tmp_path: Path) -> None:

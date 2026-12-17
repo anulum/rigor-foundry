@@ -428,10 +428,11 @@ def test_plan_rejects_incomplete_or_foreign_consumer_outputs() -> None:
         )
 
 
-def test_plan_rejects_invalid_digests_identity_and_size(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Every precondition and update identity is bounded before filesystem access."""
+def test_plan_rejects_invalid_digests_and_identity() -> None:
+    """Every precondition and update identity is bounded before filesystem access.
+
+    The plan's byte bound is met by a real plan in test_project_registry_byte_bounds.py.
+    """
     candidate = registry()
     outputs = build_registry_consumer_outputs(candidate, {})
     with pytest.raises(ProjectRegistryCutoverInvalid, match="digest is invalid"):
@@ -463,14 +464,6 @@ def test_plan_rejects_invalid_digests_identity_and_size(
             candidate,
             expected_registry_sha256=None,
             updates=(identity_mismatch, updates[1]),
-        )
-
-    monkeypatch.setattr(cutover_module, "PROJECT_REGISTRY_MAX_TRANSACTION_BYTES", 1)
-    with pytest.raises(ProjectRegistryCutoverInvalid, match="exceeds"):
-        ProjectRegistryCutoverPlan.build(
-            candidate,
-            expected_registry_sha256=None,
-            updates=updates,
         )
 
 
@@ -734,21 +727,15 @@ def test_cutover_rejects_missing_expected_prior_objects(tmp_path: Path) -> None:
         apply_project_registry_cutover(root, REGISTRY_PATH, transactions, successor)
 
 
-def test_snapshot_bound_and_storage_failures_are_fail_closed(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Runtime snapshot and lock failures leave live targets untouched."""
+def test_lock_storage_failure_is_fail_closed(tmp_path: Path) -> None:
+    """A lock path that is not a lock file refuses the cutover.
+
+    The snapshot byte bound is met by a real successor in
+    test_project_registry_byte_bounds.py.
+    """
     candidate = registry()
     root, transactions = filesystem(tmp_path, candidate)
     cutover = plan(candidate)
-    monkeypatch.setattr(cutover_module, "PROJECT_REGISTRY_MAX_TRANSACTION_BYTES", 1)
-    with pytest.raises(ProjectRegistryCutoverInvalid, match="snapshot exceeds"):
-        apply_project_registry_cutover(root, REGISTRY_PATH, transactions, cutover)
-    assert not (root / REGISTRY_PATH).exists()
-
-    monkeypatch.undo()
-    (transactions / ".cutover.lock").unlink()
     (transactions / ".cutover.lock").mkdir()
     with pytest.raises(ProjectRegistryCutoverInvalid, match="lock or storage failed"):
         apply_project_registry_cutover(root, REGISTRY_PATH, transactions, cutover)

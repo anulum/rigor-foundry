@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import json
 import posixpath
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 import pytest
 from project_memory_store_support import record
+from project_registry_large import audit_selectors, selector_payloads
 from test_project_registry_models import consumers, group, profiled_registry, project, registry
 
 from rigor_foundry.project_memory_activation_plan import validate_project_memory_activation_plan
@@ -87,8 +89,21 @@ def test_v1_activation_refuses_profiled_registry(side: str) -> None:
         p.check()
 
 
-def proposal() -> Proposal:
-    """Build a single-project activation with an unchanged sibling and global consumer."""
+def proposal(*, selector_sizes: Sequence[int] = ()) -> Proposal:
+    """Build a single-project activation with an unchanged sibling and global consumers.
+
+    Parameters
+    ----------
+    selector_sizes : Sequence[int]
+        The payload length of each extra global audit selector. An activation
+        must not change a global payload, so each selector carries the same
+        payload before and after the cutover.
+
+    Returns
+    -------
+    Proposal
+        The proposal; without sizes it has one global consumer and no selectors.
+    """
     groups = (group(),)
     projects = (project(), project("PROJECT-B"))
     base = registry(groups=groups, projects=projects)
@@ -98,7 +113,10 @@ def proposal() -> Proposal:
     previous = replace(
         base,
         consumers=tuple(
-            sorted((*consumers(projects, groups), extra), key=lambda c: c.consumer_id)
+            sorted(
+                (*consumers(projects, groups), extra, *audit_selectors(len(selector_sizes))),
+                key=lambda c: c.consumer_id,
+            )
         ),
     )
     previous = ProjectRegistry.build(
@@ -118,14 +136,17 @@ def proposal() -> Proposal:
         consumers=previous.consumers,
     )
     old_outputs = build_registry_consumer_outputs(
-        previous, {"global-boot": {"selector": "explicit"}}
+        previous,
+        {
+            "global-boot": {"selector": "explicit"},
+            **selector_payloads(previous, "a", selector_sizes),
+        },
     )
     outputs = build_registry_consumer_outputs(
         candidate,
         {
-            c.consumer_id: {"selector": "explicit"}
-            for c in candidate.consumers
-            if c.kind not in {"group-view", "project-index"}
+            "global-boot": {"selector": "explicit"},
+            **selector_payloads(candidate, "a", selector_sizes),
         },
     )
     plan = ProjectRegistryCutoverPlan.build(
