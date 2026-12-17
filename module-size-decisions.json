@@ -44,7 +44,7 @@
     },
     {
       "dependency_boundary": "Canonical audit primitives, GitInventory, GitRunner, and the descriptor-based stable reads in stable_reads provide identity and Git-ignore checks; native Windows collection is delegated to windows_ignored_inventory; scanner, campaign, CRA, and policy owners consume the resulting declarations and evidence. No rule verdict, CRA interpretation, or ignored-content persistence is owned here.",
-      "lines": 739,
+      "lines": 747,
       "path": "src/rigor_foundry/ignored_inventory.py",
       "reassess_when": "The file exceeds 850 lines, directory manifests gain an independently versioned public protocol, another capture family introduces a separate resource model, or descriptor traversal becomes a reusable storage subsystem.",
       "responsibility": "Policy-declared ignored-inventory protocol and collector owner for strict declarations, canonical evidence parsing and digests, bounded no-follow file and directory capture, resource limits, and concurrent filesystem-mutation rejection."

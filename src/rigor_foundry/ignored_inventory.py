@@ -506,6 +506,14 @@ def _directory_entries(
         after = _snapshot(os.fstat(descriptor))
     except OSError as exc:
         raise _DirectoryReadError("changed-while-read") from exc
+    # An entry inserted or removed during the read moves the directory's
+    # ctime, so the snapshot comparison already refuses every change a test
+    # can make on the runner. The names comparison covers what remains when
+    # timestamps do not move: coarse-timestamp filesystems such as vfat,
+    # cached attributes such as NFS actimeo, and a change within one tick on
+    # kernels before multigrain timestamps. None of these can be produced
+    # without root or a special mount, so this half of the condition has no
+    # test of its own (CEO §8 note, f636 reading of 3bb5a3e, 2026-12-17).
     if names != after_names or before != after:
         raise _DirectoryReadError("changed-while-read")
     return entries
