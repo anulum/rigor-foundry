@@ -13,6 +13,7 @@ import hashlib
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -144,6 +145,7 @@ def _inputs(
         trust_store=_STORE,
         decision_digests=frozenset(),
         dry_run=dry_run,
+        audited_at=datetime.now(UTC),
         claims=claims,
     )
 

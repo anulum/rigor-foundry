@@ -54,6 +54,12 @@ from .standards_contract import (
     evaluate_contract,
 )
 from .standards_evidence import ClaimContext, Finding, evaluate_claim, repeated_evidence
+from .standards_publication import (
+    PINNED_PUBLICATION_DECISION_SHA256,
+    PublicationFacts,
+    evaluate_publication,
+    parse_publication_decision,
+)
 from .standards_registry import PINNED_REGISTRY_SHA256, RegistryPack, parse_registry
 from .standards_reviewer_roster import parse_reviewer_roster
 from .tier0_profile import PINNED_PROFILE_SHA256
@@ -87,15 +93,13 @@ class StandardsClaims:
 
 @dataclass(frozen=True)
 class StandardsAssessments:
-    """Signed control assessments, the authority they are held against, and the audit clock.
+    """Signed control assessments and the authority they are held against.
 
-    ``audited_at`` is the audit's own instant, taken once outside every input.
     Each pin defaults to RIGOR's own, which is ``None`` while no authority exists;
     another pin is admitted only in a dry run.
     """
 
     documents: Sequence[bytes]
-    audited_at: datetime
     roster_data: bytes | None = None
     roster_sha256: str | None = PINNED_REVIEWER_ROSTER_SHA256
     trust_policy: OfflineTrustPolicy | None = None
@@ -105,8 +109,24 @@ class StandardsAssessments:
 
 
 @dataclass(frozen=True)
+class StandardsPublication:
+    """The owner's publication decision, and the pin that makes it the current one.
+
+    The pin defaults to RIGOR's own, which is ``None`` while no authority exists;
+    another pin is admitted only in a dry run.
+    """
+
+    data: bytes | None
+    sha256: str | None = PINNED_PUBLICATION_DECISION_SHA256
+
+
+@dataclass(frozen=True)
 class StandardsInputs:
-    """Everything one standards audit reads, with the digests it is bound by."""
+    """Everything one standards audit reads, with the digests it is bound by.
+
+    ``audited_at`` is the audit's own instant, taken once when the audit starts
+    and outside every input; every time check of the audit uses it.
+    """
 
     tier0: Tier0Result
     tree: CommittedTree
@@ -118,11 +138,13 @@ class StandardsInputs:
     trust_store: VerificationTrustStore | None
     decision_digests: frozenset[str]
     dry_run: bool
+    audited_at: datetime
     claims: StandardsClaims | None = None
     assessments: StandardsAssessments | None = None
+    publication: StandardsPublication | None = None
 
 
-_Claim = tuple[list[Finding], bool, bool]
+_Claim = tuple[list[Finding], bool, bool, str]
 _Contract = tuple[Finding, dict[str, object]]
 
 
@@ -190,7 +212,7 @@ def _control_entry(
         if contract is not None:
             reasons.append(contract[0].to_dict())
     else:
-        findings, bound, promoted = claim
+        findings, bound, promoted, _status = claim
         if contract is not None:
             findings = [*findings, contract[0]]
         elif promoted:
@@ -244,7 +266,12 @@ def _claims(
         evidence_map=evidence_map,
     )
     evaluated = {
-        row.standard_id: (evaluate_claim(row, context), inputs.claims.bound, row.promoted)
+        row.standard_id: (
+            evaluate_claim(row, context),
+            inputs.claims.bound,
+            row.promoted,
+            row.status,
+        )
         for row in profile.rows
     }
     return evaluated, profile.sha256, None if evidence_map is None else evidence_map.sha256
@@ -271,6 +298,14 @@ def _foreign_pins(inputs: StandardsInputs) -> list[str]:
             ),
             ("the adapter locks", assessed.adapter_locks_sha256, PINNED_ADAPTER_LOCKS_SHA256),
         ]
+    if inputs.publication is not None:
+        pins.append(
+            (
+                "the publication decision",
+                inputs.publication.sha256,
+                PINNED_PUBLICATION_DECISION_SHA256,
+            )
+        )
     foreign: list[str] = []
     for name, expected, pinned in pins:
         if expected != pinned:
@@ -288,7 +323,9 @@ def _pinned(name: str, actual: str | None, pin: str | None) -> bool:
 
 
 def _assessments(
-    assessed: StandardsAssessments, controls: Mapping[str, ControlDefinition]
+    assessed: StandardsAssessments,
+    controls: Mapping[str, ControlDefinition],
+    audited_at: datetime,
 ) -> dict[str, SignedAssessment]:
     """Return every supplied assessment by the control its subject names."""
     assessments: dict[str, SignedAssessment] = {}
@@ -299,7 +336,7 @@ def _assessments(
             raise StandardsAuditError(f"an assessment names {control_id}, no registry control")
         if control_id in assessments:
             raise StandardsAuditError(f"control {control_id} is assessed twice")
-        if assessment.effective_from > assessed.audited_at:
+        if assessment.effective_from > audited_at:
             raise StandardsAuditError(
                 f"the assessment of {control_id} takes effect after the audit"
             )
@@ -320,10 +357,7 @@ def _contracts(
             "reviewer_roster_sha256": None,
             "review_trust_policy_digest": None,
             "adapter_locks_sha256": None,
-            "audited_at": None,
         }
-    if assessed.audited_at.utcoffset() is None:
-        raise StandardsAuditError("the audit instant must be timezone-aware")
     roster = None if assessed.roster_data is None else parse_reviewer_roster(assessed.roster_data)
     policy = assessed.trust_policy
     locks = (
@@ -350,13 +384,12 @@ def _contracts(
             assessed.adapter_locks_sha256,
         ),
     ]
-    assessments = _assessments(assessed, controls)
+    assessments = _assessments(assessed, controls, inputs.audited_at)
     used: dict[str, object] = {
         "control_assessment_sha256": sorted(item.sha256 for item in assessments.values()),
         "reviewer_roster_sha256": None if roster is None else roster.sha256,
         "review_trust_policy_digest": None if policy is None else policy.policy_digest,
         "adapter_locks_sha256": None if locks is None else locks.sha256,
-        "audited_at": assessed.audited_at.isoformat(),
     }
     if not assessments:
         return {}, used
@@ -364,7 +397,7 @@ def _contracts(
         repository=inputs.tier0.repository,
         commit_sha=inputs.tier0.commit_sha,
         commit=inputs.tree.commit_record(),
-        audited_at=assessed.audited_at,
+        audited_at=inputs.audited_at,
         tree=inputs.tree,
         authority=AssessmentAuthority(roster, policy, locks, all(pinned)),
     )
@@ -379,6 +412,44 @@ def _contracts(
         for control_id, assessment in assessments.items()
     }
     return contracts, used
+
+
+def _publication(
+    inputs: StandardsInputs, controls: Sequence[Mapping[str, object]], claims: Mapping[str, _Claim]
+) -> dict[str, object]:
+    """Return the publication block, refusing a decision for another subject or from the future."""
+    tier0 = inputs.tier0
+    facts = PublicationFacts(
+        row_statuses=dict(tier0.cells),
+        applicable=frozenset(
+            str(entry["control_id"]).split("/", 1)[1]
+            for entry in controls
+            if entry["applicability"] == Applicability.APPLICABLE.value
+        ),
+        unknown=frozenset(
+            str(entry["control_id"]).split("/", 1)[1]
+            for entry in controls
+            if entry["applicability"] == Applicability.UNKNOWN.value
+        ),
+        claims={standard: claim[3] for standard, claim in claims.items()},
+        contradicted=frozenset(
+            str(entry["control_id"]).split("/", 1)[1]
+            for entry in controls
+            if entry["status"] == "gap"
+        ),
+        deployable=None if inputs.profile is None else inputs.profile.deployable_and_sellable,
+    )
+    supplied = inputs.publication
+    if supplied is None or supplied.data is None:
+        return evaluate_publication(facts, None, pinned=False)
+    decision = parse_publication_decision(supplied.data)
+    subject = (decision.repository, decision.commit_sha, decision.tier0_profile_sha256)
+    if subject != (tier0.repository, tier0.commit_sha, tier0.profile_sha256):
+        raise StandardsAuditError("the publication decision is for another subject or profile")
+    if decision.decided > inputs.audited_at:
+        raise StandardsAuditError("the publication decision was made after the audit")
+    pinned = _pinned("the publication decision", decision.sha256, supplied.sha256)
+    return evaluate_publication(facts, decision, pinned=pinned)
 
 
 def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
@@ -405,8 +476,12 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
         pack identifier was supplied twice.
     StandardsRegistryError
         When the registry bytes do not have the pin or are not well formed.
+    ValueError
+        When a supplied document is malformed, including a publication decision.
     """
     tier0 = inputs.tier0
+    if inputs.audited_at.utcoffset() is None:
+        raise StandardsAuditError("the audit instant must be timezone-aware")
     foreign = _foreign_pins(inputs)
     if foreign and not inputs.dry_run:
         raise StandardsAuditError(
@@ -463,6 +538,7 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
     for control_entry in controls:
         counts[str(control_entry["applicability"])] += 1
     contradicted = any(entry["status"] == "gap" for entry in controls)
+    publication = _publication(inputs, controls, claims)
     claimed = inputs.claims
     return {
         "schema_version": STANDARDS_RESULT_SCHEMA,
@@ -485,9 +561,12 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
             "practice_mapping_sha256": [] if claimed is None else sorted(claimed.mappings),
             "evidence_map_sha256": map_digest,
             **assessment_inputs,
+            "publication_decision_sha256": publication["decision_sha256"],
+            "audited_at": inputs.audited_at.isoformat(),
         },
         "tier0": tier0.to_dict(),
         "packs": packs,
         "controls": controls,
         "applicability_counts": counts,
+        "publication": publication,
     }

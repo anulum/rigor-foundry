@@ -312,6 +312,25 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   reviewers at `assessed_at` and those counted at both. A verified,
   current and committed `fail` makes a promoted claim false, and a `gap` when the
   claims are bound; a contract that holds stays `check`.
+- **Publication.** The result's `publication` block says whether the standards may
+  be published, and every coded reason they may not. RIGOR computes it and reads no
+  claim of it: the practice rows (exactly F01–F38 except F33, P01–P14, C01–C50,
+  R01–R25, T01–T07) come from its own Tier 0 result and must each be `y` or `n/a`
+  (`owner` is an unsettled owner cell, `gap`, `check`, `pending` and `target` are
+  incomplete); every applicable standard needs a promoted claim (an unsigned one is
+  counted as pending sign-off, a signed `planned` or an `aligned` one still blocks);
+  unknown applicability and a contradicted claim block. Decisions only the owner can
+  make come from a publication decision (`--publication-decision`,
+  `rigor.standards.publication-decision.v1`) for the exact repository, commit, Tier 0
+  profile, applicable standards and practice rows: applicability sign-off, each
+  `n/a` row by name, the regulatory determination of a deployable and sellable
+  repository (its text and the text's SHA-256) and inventories of owner decisions
+  and triage that must cover every owner row, blocking row and contradiction.
+  Covered but open items still block. The decision is current only when pinned; it
+  has no pinned digest yet, so `--publication-decision-sha256` is admitted only in
+  a dry run, and a decision made after the audit's instant refuses the audit.
+- **The audit's instant.** The command reads the UTC clock once when it starts,
+  records it as `audited_at`, and uses it for every time check.
 - **Pins.** Outside a dry run the Tier 0 profile, the registry and the evidence map
   must be the pinned ones; the refusal names every input that is not. The roster,
   review trust policy and adapter locks have no pinned digest yet: supplied without

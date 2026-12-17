@@ -7,6 +7,15 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rigor standards-audit` reports a `publication` block: whether the repository's
+  standards may be published, computed from RIGOR's own Tier 0 rows, applicability,
+  claims and contradictions, with an owner's publication decision
+  (`--publication-decision`, `rigor.standards.publication-decision.v1`) for
+  applicability sign-off, each `n/a` row, the regulatory determination and the
+  inventories of owner decisions and triage. The decision binds the exact commit and
+  sets, and is current only when pinned. The audit's instant is read once at the
+  start of every run and recorded as `audited_at`.
+
 - `rigor standards-audit` holds a signed assessment of a control
   (`--control-assessment`, `rigor.standards.control-assessment.v1`) to the
   control's evidence contract: fresh evidence covering every required adapter and

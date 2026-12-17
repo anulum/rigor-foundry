@@ -79,7 +79,6 @@ PINS_IN_RESULT = (
     "reviewer_roster_sha256",
     "review_trust_policy_digest",
     "adapter_locks_sha256",
-    "audited_at",
 )
 
 
@@ -143,7 +142,6 @@ def _assessments(documents: list[bytes], **changes: Any) -> StandardsAssessments
     """Return complete assessment inputs, pinned for a dry run unless changed."""
     values: dict[str, Any] = {
         "documents": documents,
-        "audited_at": TIMES.instant(40),
         "roster_data": PEOPLE,
         "trust_policy": POLICY,
         "adapter_locks_data": LOCKS,
@@ -159,6 +157,7 @@ def _inputs(
     bound: bool = True,
     dry_run: bool = True,
     claims: dict[str, Any] | None = None,
+    audited_at: datetime | None = None,
 ) -> StandardsInputs:
     """Return complete audit inputs over the test registry, with the claims and assessments."""
     return StandardsInputs(
@@ -172,6 +171,7 @@ def _inputs(
         trust_store=trust_store("trusted-key"),
         decision_digests=frozenset(),
         dry_run=dry_run,
+        audited_at=TIMES.instant(40) if audited_at is None else audited_at,
         claims=StandardsClaims(
             profile_data=json.dumps(claims or CLAIMS).encode(),
             bound=bound,
@@ -212,6 +212,7 @@ def test_without_assessments_nothing_is_recorded_and_promoted_claims_stay_unprov
     assert {key: result["inputs"][key] for key in PINS_IN_RESULT} == dict.fromkeys(
         PINS_IN_RESULT
     ) | {"control_assessment_sha256": []}
+    assert datetime.fromisoformat(result["inputs"]["audited_at"]) == TIMES.instant(40)
     licensing = _control(result, "core/demo-licensing")
     assert "assessment-missing" in _codes(licensing)
     assert licensing["evidence_contract"] is None
@@ -321,16 +322,30 @@ def test_each_pin_and_each_input_absent_alone_keeps_the_contract_open(
         ({"roster_sha256": "0" * 64}, "the reviewer roster does not have its pinned digest"),
         ({"trust_policy_digest": "0" * 64}, "the review trust policy does not have its pinned"),
         ({"adapter_locks_sha256": "0" * 64}, "the adapter locks does not have its pinned"),
-        ({"audited_at": datetime(2026, 7, 1, 12)}, "must be timezone-aware"),
-        ({"audited_at": TIMES.instant(20)}, "takes effect after the audit"),
     ],
 )
 def test_assessment_inputs_that_cannot_be_trusted_refuse_the_audit(
     subject: Subject, changes: dict[str, Any], message: str
 ) -> None:
-    """Refuse a pin another input does not have, a naive clock and an assessment from the future."""
+    """Refuse a pin another input does not have."""
     with pytest.raises(StandardsAuditError, match=message):
         audit_standards(_inputs(subject, _assessments([_document(subject)], **changes)))
+
+
+@pytest.mark.parametrize(
+    ("audited_at", "message"),
+    [
+        (datetime(2026, 7, 1, 12), "must be timezone-aware"),
+        (TIMES.instant(20), "takes effect after the audit"),
+    ],
+)
+def test_a_naive_clock_or_an_assessment_from_the_future_refuses_the_audit(
+    subject: Subject, audited_at: datetime, message: str
+) -> None:
+    """Refuse a naive audit instant, and an assessment that takes effect after it."""
+    inputs = _inputs(subject, _assessments([_document(subject)]), audited_at=audited_at)
+    with pytest.raises(StandardsAuditError, match=message):
+        audit_standards(inputs)
 
 
 @pytest.mark.parametrize("reverse", [False, True])

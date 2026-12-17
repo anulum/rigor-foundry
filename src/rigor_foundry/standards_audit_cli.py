@@ -26,6 +26,7 @@ from .standards_audit import (
     StandardsAssessments,
     StandardsClaims,
     StandardsInputs,
+    StandardsPublication,
     audit_standards,
 )
 from .standards_claims import PINNED_EVIDENCE_MAP_SHA256, parse_practice_mapping
@@ -34,6 +35,7 @@ from .standards_contract import (
     PINNED_REVIEW_TRUST_POLICY_DIGEST,
     PINNED_REVIEWER_ROSTER_SHA256,
 )
+from .standards_publication import PINNED_PUBLICATION_DECISION_SHA256
 from .standards_registry import PINNED_REGISTRY_SHA256
 from .tier0_audit_cli import Tier0Run, add_tier0_input_arguments, tier0_run
 from .trust import VerificationTrustStore
@@ -125,7 +127,6 @@ def _assessments(args: argparse.Namespace) -> StandardsAssessments | None:
             read_import_file(path, maximum_bytes=MAX_DOCUMENT_BYTES, label="control assessment")[0]
             for path in args.control_assessment
         ],
-        audited_at=datetime.now(UTC),
         roster_data=_bytes(args.reviewer_roster, "reviewer roster"),
         roster_sha256=args.reviewer_roster_sha256,
         trust_policy=policy,
@@ -135,10 +136,28 @@ def _assessments(args: argparse.Namespace) -> StandardsAssessments | None:
     )
 
 
+def _publication(args: argparse.Namespace) -> StandardsPublication | None:
+    """Return the publication decision and its pin, when either is named."""
+    if (
+        args.publication_decision is None
+        and args.publication_decision_sha256 == PINNED_PUBLICATION_DECISION_SHA256
+    ):
+        return None
+    return StandardsPublication(
+        data=_bytes(args.publication_decision, "publication decision"),
+        sha256=args.publication_decision_sha256,
+    )
+
+
 def _run(
     args: argparse.Namespace, *, git_policy: Callable[[argparse.Namespace], GitTrustPolicy]
 ) -> int:
-    """Audit the commit and print or write its ``rigor.standards.v1`` result."""
+    """Audit the commit and print or write its ``rigor.standards.v1`` result.
+
+    The audit's own instant is read from the clock once, before any input, and
+    every time check of the audit uses it.
+    """
+    audited_at = datetime.now(UTC)
     run = tier0_run(args, git_policy)
     registry_data = read_import_file(
         args.registry, maximum_bytes=MAX_DOCUMENT_BYTES, label="standards registry"
@@ -166,8 +185,10 @@ def _run(
             trust_store=trust_store,
             decision_digests=decisions,
             dry_run=args.dry_run,
+            audited_at=audited_at,
             claims=_claims(args, run),
             assessments=_assessments(args),
+            publication=_publication(args),
         )
     )
     text = json.dumps(result, sort_keys=True, separators=(",", ":")) + "\n"
@@ -229,6 +250,14 @@ def add_standards_audit_command(
     parser.add_argument("--review-trust-policy-digest", default=PINNED_REVIEW_TRUST_POLICY_DIGEST)
     parser.add_argument("--adapter-locks", type=Path)
     parser.add_argument("--adapter-locks-sha256", default=PINNED_ADAPTER_LOCKS_SHA256)
+    parser.add_argument(
+        "--publication-decision",
+        type=Path,
+        help="The owner's publication decision for the commit; current only when pinned.",
+    )
+    parser.add_argument(
+        "--publication-decision-sha256", default=PINNED_PUBLICATION_DECISION_SHA256
+    )
     parser.add_argument(
         "--dry-run",
         action="store_true",
