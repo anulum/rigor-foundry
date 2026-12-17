@@ -43,15 +43,16 @@ runs.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Sequence
+import json
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from importlib.util import find_spec
-from itertools import pairwise
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from .model_primitives import parse_utc_timestamp
 from .standards_release_records import (
+    GhVerification,
     GhVerificationRecord,
     ReleaseVerification,
     parse_callee_policy,
@@ -62,10 +63,17 @@ from .standards_release_records import (
 )
 from .tier0_repository import CommittedTree, RepositoryError
 
+if TYPE_CHECKING:
+    from .standards_release_signature import SignedProvenance
+
 PINNED_SIGSTORE_ROOT_SHA256: Final[str | None] = None
 """SHA-256 of the Sigstore trusted root with authority; none is pinned yet."""
 _CLASS_REASONS: Final = {
     "inline": ("release-inline-attestation", "the caller signed its own attestation"),
+    "signer-mismatch": (
+        "release-signer-mismatch",
+        "a bundle's signer is not the reusable call the release workflow makes",
+    ),
     "l3-variant-pending-equivalence": (
         "release-l3-variant-pending-equivalence",
         "this variant of the reusable-workflow pattern awaits an equivalence decision",
@@ -128,26 +136,109 @@ def _tag_header(tree: CommittedTree, tag_object: str) -> dict[str, str]:
     return {key: fields.get(key, "") for key in ("object", "type", "tag")}
 
 
-def _gh_binds(record: GhVerificationRecord, packet: ReleaseVerification, signer: str) -> str:
-    """Return why the sealed ``gh`` record does not bind the packet, or ``""`` when it does."""
-    if (record.sha256, record.tag_name) != (packet.gh_record_sha256, packet.tag_name):
-        return "the record is not the one the packet names"
-    expected = {(item.name, item.sha256) for item in packet.distributions}
-    covered = {(item.artifact, item.artifact_sha256) for item in record.verifications}
-    if covered != expected or len(record.verifications) != len(expected):
-        return "the record does not cover each distribution exactly once"
-    for item in record.verifications:
-        command = list(item.command)
-        flags = dict(pairwise(command))
-        if (
-            command[:3] != ["gh", "attestation", "verify"]
-            or item.exit_status != 0
-            or item.bundle_sha256 not in packet.bundles
-            or "--bundle" not in flags
-            or flags.get("--signer-workflow") != signer
-        ):
-            return f"the verification of {item.artifact} is not bound or did not succeed"
+_GH_FLAGS: Final = frozenset(
+    {"--bundle", "--repo", "--signer-workflow", "--custom-trusted-root", "--format"}
+)
+
+
+def _dig(value: object, *keys: str) -> object:
+    """Return a nested member of decoded JSON, or ``None`` where a level is missing."""
+    for key in keys:
+        value = value.get(key) if isinstance(value, dict) else None
+    return value
+
+
+def _result_binds(result: object, artifact_sha256: str, signed: SignedProvenance) -> bool:
+    """Return whether one ``gh`` result shows this artifact and this bundle's certificate."""
+    certificate = _dig(result, "verificationResult", "signature", "certificate")
+    subjects = _dig(result, "verificationResult", "statement", "subject")
+    digests = (
+        {_dig(item, "digest", "sha256") for item in subjects}
+        if isinstance(subjects, list)
+        else set()
+    )
+    return (
+        _dig(certificate, "buildSignerURI") == signed.claims["signer_uri"]
+        and _dig(certificate, "buildConfigURI") == signed.claims["config_uri"]
+        and _dig(certificate, "sourceRepositoryDigest") == signed.claims["source_digest"]
+        and artifact_sha256 in digests
+    )
+
+
+def _output_binds(output: str, artifact_sha256: str, signed: SignedProvenance) -> bool:
+    """Return whether ``gh``'s JSON output reports a verification of this artifact and bundle."""
+    try:
+        results = json.loads(output)
+    except ValueError:
+        return False
+    return (
+        isinstance(results, list)
+        and bool(results)
+        and all(_result_binds(result, artifact_sha256, signed) for result in results)
+    )
+
+
+def _verification_problem(
+    item: GhVerification,
+    github: str,
+    by_bundle: Mapping[str, SignedProvenance],
+    paths: dict[str, str],
+) -> str:
+    """Return why one sealed ``gh`` verification does not bind, or ``""`` when it does."""
+    command = list(item.command)
+    rest = command[4:]
+    flags = dict(zip(rest[0::2], rest[1::2], strict=False))
+    if (
+        command[:3] != ["gh", "attestation", "verify"]
+        or len(command) < 4
+        or len(rest) % 2
+        or len(flags) != len(rest) // 2
+        or not set(flags) <= _GH_FLAGS
+    ):
+        return f"the command for {item.artifact} is not one unambiguous gh attestation verify"
+    signed = by_bundle.get(item.bundle_sha256)
+    if signed is None:
+        return f"the verification of {item.artifact} names a bundle that was not supplied"
+    signer = signed.claims["signer_uri"].removeprefix("https://github.com/").split("@", 1)[0]
+    path = flags.get("--bundle", "")
+    if (
+        command[3] != item.artifact
+        or flags.get("--repo") != github
+        or flags.get("--signer-workflow") != signer
+        or flags.get("--format") != "json"
+        or not path
+        or paths.setdefault(path, item.bundle_sha256) != item.bundle_sha256
+        or paths.setdefault(f"digest:{item.bundle_sha256}", path) != path
+        or item.exit_status != 0
+        or (item.artifact, item.artifact_sha256)
+        not in {(found.name, found.sha256) for found in signed.subjects}
+        or not _output_binds(item.output, item.artifact_sha256, signed)
+    ):
+        return f"the verification of {item.artifact} is not bound to its bundle or did not succeed"
     return ""
+
+
+def _gh_binds(
+    record: GhVerificationRecord,
+    packet: ReleaseVerification,
+    github: str,
+    by_bundle: Mapping[str, SignedProvenance],
+) -> str:
+    """Return why the sealed ``gh`` record does not bind the release, or ``""`` when it does."""
+    if (record.sha256, record.repository, record.tag_name) != (
+        packet.gh_record_sha256,
+        packet.repository,
+        packet.tag_name,
+    ):
+        return "the record is not the one the packet names"
+    covered = sorted((item.artifact, item.artifact_sha256) for item in record.verifications)
+    if covered != sorted((item.name, item.sha256) for item in packet.distributions):
+        return "the record does not cover each distribution exactly once"
+    paths: dict[str, str] = {}
+    problems = [
+        _verification_problem(item, github, by_bundle, paths) for item in record.verifications
+    ]
+    return next((problem for problem in problems if problem), "")
 
 
 def evaluate_release(
@@ -253,7 +344,14 @@ def evaluate_release(
     subject = (packet.repository, packet.tag_name, packet.tag_object, packet.source_commit)
     if (assets.repository, assets.tag_name, assets.tag_object, assets.peeled_commit) != subject:
         return finish("release-assets-mismatch", "the assets record is for another release")
-    if captured < parse_utc_timestamp(designated.published_at, "published_at"):
+    if packet.assessment == "historical":
+        reasons.append(
+            _reason(
+                "release-historical-publication-unknown",
+                "a historical release's own publication time is not recorded",
+            )
+        )
+    elif captured < parse_utc_timestamp(designated.published_at, "published_at"):
         return finish("release-assets-stale", "the assets were captured before the release")
     if set(assets.assets) != set(packet.distributions):
         return finish(
@@ -282,14 +380,16 @@ def evaluate_release(
     except ProvenanceRefused as refused:
         return finish(refused.code, str(refused))
     block["assessed"] = True
-    prefix = f"https://github.com/{entry.github}/"
-    suffix = f"@{source.ref}"
-    caller = signed[0].claims["config_uri"].removeprefix(prefix).removesuffix(suffix)
-    subjects = {(found.name, found.sha256) for item in signed for found in item.subjects}
-    if subjects != {(item.name, item.sha256) for item in packet.distributions}:
+    by_bundle = dict(
+        zip((hashlib.sha256(bundle).hexdigest() for bundle in inputs.bundles), signed, strict=True)
+    )
+    pairs = [(found.name, found.sha256) for item in signed for found in item.subjects]
+    if len(set(pairs)) != len(pairs) or set(pairs) != {
+        (item.name, item.sha256) for item in packet.distributions
+    }:
         return finish(
             "release-subjects-mismatch",
-            "the signed subjects are not exactly the distributions, each with one digest",
+            "the bundles do not sign each distribution exactly once, with its digest",
         )
     header = _tag_header(tree, packet.tag_object)
     if header != {"object": packet.source_commit, "type": "commit", "tag": packet.tag_name}:
@@ -308,32 +408,46 @@ def evaluate_release(
             policy.sha256,
             _pinned("the callee policy", policy.sha256, inputs.callee_policy.sha256),
         ]
-    shape = release_shape(
-        tree,
-        github=entry.github,
-        source_commit=packet.source_commit,
-        tag_name=packet.tag_name,
-        caller_path=caller,
-        policy=policy,
-    )
-    inline = all(item.claims["signer_uri"] == item.claims["config_uri"] for item in signed)
-    call = shape.call
-    classification = "inline" if inline else shape.classification
-    block |= {
-        "shape": shape.to_dict(),
-        "classification": classification,
-        "signer_matches_shape": call is not None
-        and all(
-            (item.claims["signer_uri"], item.claims["signer_digest"])
-            == (call.signer_uri, call.commit)
-            for item in signed
-        ),
+    shapes = {
+        caller: release_shape(
+            tree,
+            github=entry.github,
+            source_commit=packet.source_commit,
+            tag_name=packet.tag_name,
+            caller_path=caller,
+            policy=policy,
+        )
+        for caller in sorted({item.caller for item in signed})
     }
-    reasons.extend(
-        _reason(*_CLASS_REASONS[key]) for key in [classification] if key in _CLASS_REASONS
-    )
-    reasons.extend(shape.reasons)
-    signer = signed[0].claims["signer_uri"].removeprefix("https://github.com/").split("@", 1)[0]
+    bundles: list[dict[str, object]] = []
+    for digest, item in sorted(by_bundle.items()):
+        call = shapes[item.caller].call
+        inline = item.claims["signer_uri"] == item.claims["config_uri"]
+        matches = call is not None and (
+            item.claims["signer_uri"],
+            item.claims["signer_digest"],
+        ) == (call.signer_uri, call.commit)
+        mismatch = "signer-mismatch"
+        bundles.append(
+            {
+                "bundle_sha256": digest,
+                "caller": item.caller,
+                "signer_uri": item.claims["signer_uri"],
+                "signer_matches_shape": matches,
+                "classification": "inline"
+                if inline
+                else (shapes[item.caller].classification if matches else mismatch),
+            }
+        )
+    classes = sorted({str(bundle["classification"]) for bundle in bundles})
+    block |= {
+        "bundles": bundles,
+        "classification": classes,
+        "shape": {caller: shape.to_dict() for caller, shape in shapes.items()},
+        "signer_matches_shape": all(bundle["signer_matches_shape"] for bundle in bundles),
+    }
+    reasons.extend(_reason(*_CLASS_REASONS[key]) for key in classes if key in _CLASS_REASONS)
+    reasons.extend(reason for shape in shapes.values() for reason in shape.reasons)
     if inputs.gh_record is None:
         reasons.append(_reason("release-gh-record-missing", "no sealed gh verification record"))
     else:
@@ -342,7 +456,7 @@ def evaluate_release(
             record.sha256,
             _pinned("the gh verification record", record.sha256, inputs.gh_record.sha256),
         ]
-        problem = _gh_binds(record, packet, signer)
+        problem = _gh_binds(record, packet, entry.github, by_bundle)
         if problem:
             reasons.append(_reason("release-gh-record-mismatch", problem))
     reasons.append(

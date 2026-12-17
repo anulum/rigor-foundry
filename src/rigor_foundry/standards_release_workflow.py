@@ -65,6 +65,14 @@ _ATTEST_ACTIONS: Final = {
 }
 _EXACT: Final = {"id-token": "write", "attestations": "write", "contents": "read"}
 _EXTENDED: Final = _EXACT | {"actions": "read", "artifact-metadata": "write"}
+_SUBJECTS: Final = frozenset({"subject-path", "subject-digest", "subject-checksums"})
+
+
+def _granted(grants: dict[str, str] | str) -> bool:
+    """Return whether a calling job grants nothing beyond the extended attest set."""
+    return isinstance(grants, dict) and all(
+        _EXTENDED.get(key) == value for key, value in grants.items()
+    )
 
 
 @dataclass(frozen=True)
@@ -77,6 +85,7 @@ class Call:
     path: str
     commit: str
     signer_uri: str
+    grants: dict[str, str] | str = ""
 
 
 @dataclass(frozen=True)
@@ -176,20 +185,42 @@ def calls(text: str, github: str, commit: str, tag_name: str) -> list[Call]:
         if uses is None or uses.kind != "scalar":
             continue
         target = uses.scalar()
+        grants = _permissions(fields.get("permissions"))
         local = _LOCAL_CALL.fullmatch(target)
         remote = _REMOTE_CALL.fullmatch(target)
         if local is not None:
             path = local["path"]
             uri = f"https://github.com/{github}/{path}@refs/tags/{tag_name}"
-            found.append(Call(job, "local", github, path, commit, uri))
+            found.append(Call(job, "local", github, path, commit, uri, grants))
         elif remote is not None and _SHA.fullmatch(remote["ref"]) is not None:
             uri = f"https://github.com/{target}"
             found.append(
-                Call(job, "sha", remote["repository"], remote["path"], remote["ref"], uri)
+                Call(job, "sha", remote["repository"], remote["path"], remote["ref"], uri, grants)
             )
         else:
             found.append(Call(job, "unpinned", "", target, "", ""))
     return found
+
+
+def _callable(workflow: Mapping[str, WorkflowValue]) -> bool:
+    """Return whether a workflow can be called as a reusable workflow."""
+    trigger = workflow.get("on")
+    if trigger is None:
+        return False
+    if trigger.kind == "scalar":
+        return trigger.scalar() == "workflow_call"
+    if trigger.kind == "sequence":
+        return any(
+            item.kind == "scalar" and item.text == "workflow_call" for item in trigger.items
+        )
+    return "workflow_call" in dict(trigger.pairs)
+
+
+def _writes(permissions: dict[str, str] | str) -> bool:
+    """Return whether a permissions block grants any write."""
+    if isinstance(permissions, str):
+        return permissions == "write-all"
+    return "write" in permissions.values()
 
 
 def callee_shape(text: str) -> Callee:
@@ -204,37 +235,50 @@ def callee_shape(text: str) -> Callee:
     -------
     Callee
         Whether one job attests, its attest action and permission set (``exact``,
-        ``extended`` or ``other``), and every problem: write permissions at the
-        top level, a step not pinned by full SHA, or more than one attesting job.
+        ``extended`` or ``other``), and every problem: not a reusable workflow,
+        write permissions at the top level, a call to another reusable workflow,
+        a step not pinned by full SHA, an attestation without a build step before
+        it or without a named subject, or more than one attesting job.
     """
     workflow = _parse(text)
     if workflow is None:
         return Callee(False, "", "", ("the callee is not a workflow",))
     problems: list[str] = []
-    top = _permissions(workflow.get("permissions"))
-    if top == "write-all" or (isinstance(top, dict) and "write" in top.values()):
+    if not _callable(workflow):
+        problems.append("the callee is not a reusable workflow")
+    if _writes(_permissions(workflow.get("permissions"))):
         problems.append("the callee grants write permissions at the top level")
     attesting: list[tuple[str, str]] = []
     for name, job in _jobs(workflow).items():
+        if "uses" in job:
+            problems.append(f"job {name} calls another reusable workflow")
         steps = job.get("steps")
+        built = False
         for step in () if steps is None or steps.kind != "sequence" else steps.items:
-            uses = step.mapping().get("uses") if step.kind == "mapping" else None
+            fields = step.mapping() if step.kind == "mapping" else {}
+            built = built or "run" in fields
+            uses = fields.get("uses")
             if uses is None or uses.kind != "scalar":
                 continue
             target = uses.scalar()
             if _PINNED_USES.fullmatch(target) is None:
                 problems.append(f"job {name} uses {target} without a full SHA")
             action = _ATTEST_ACTIONS.get(target.split("@", 1)[0])
-            if action is not None:
-                granted = _permissions(job.get("permissions"))
-                kind = (
-                    "exact"
-                    if granted == _EXACT
-                    else "extended"
-                    if granted == _EXTENDED
-                    else "other"
-                )
-                attesting.append((action, kind))
+            if action is None:
+                continue
+            given = fields.get("with")
+            named = (
+                given is not None
+                and given.kind == "mapping"
+                and bool(_SUBJECTS & dict(given.pairs).keys())
+            )
+            if not (built and named):
+                problems.append(f"job {name} attests without a build step and a named subject")
+            granted = _permissions(job.get("permissions"))
+            kind = (
+                "exact" if granted == _EXACT else "extended" if granted == _EXTENDED else "other"
+            )
+            attesting.append((action, kind))
     if len(attesting) > 1:
         problems.append("more than one job attests")
     action, permissions = attesting[0] if attesting else ("", "")
@@ -252,7 +296,7 @@ def _callee(
     )
     if entry is None:
         return None
-    return Callee(True, "attest-build-provenance", "exact", ())
+    return Callee(True, entry.attest_action, entry.permissions, ())
 
 
 def release_shape(
@@ -294,7 +338,11 @@ def release_shape(
     known = [
         (call, _callee(call, tree, github, policy)) for call in found if call.form != "unpinned"
     ]
-    unknown = [call.path for call, callee in known if callee is None]
+    unknown = [
+        call.path
+        for call, callee in known
+        if callee is None or (not callee.attests and callee.problems)
+    ]
     unknown += [call.path for call in found if call.form == "unpinned"]
     attesting = [(call, callee) for call, callee in known if callee is not None and callee.attests]
     if unknown or len(attesting) != 1:
@@ -302,6 +350,14 @@ def release_shape(
         return Shape(None, None, None, None, (_reason("release-call-ambiguous", detail),))
     call, callee = attesting[0]
     reasons = [_reason("release-callee-unqualified", problem) for problem in callee.problems]
+    caller = _parse(text) or {}
+    if _writes(_permissions(caller.get("permissions"))) or not _granted(call.grants):
+        reasons.append(
+            _reason(
+                "release-caller-grants",
+                "the caller grants write at the top level or more than the attest set",
+            )
+        )
     if callee.permissions == "other":
         reasons.append(
             _reason("release-permissions-unknown", "neither the exact nor the extended set")

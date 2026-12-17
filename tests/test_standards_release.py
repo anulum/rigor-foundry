@@ -99,9 +99,18 @@ def test_the_real_release_is_verified_and_reported_inline_never_complete(
         "1.4.4",
         "current",
     )
-    assert block["classification"] == "inline"
+    assert block["classification"] == ["inline"]
     assert block["signer_matches_shape"] is False
-    assert block["shape"]["classification"] is None
+    assert block["bundles"] == [
+        {
+            "bundle_sha256": digest(bundle_line()),
+            "caller": ".github/workflows/cd.yml",
+            "signer_uri": "https://github.com/pypa/build/.github/workflows/cd.yml@refs/tags/1.4.4",
+            "signer_matches_shape": False,
+            "classification": "inline",
+        }
+    ]
+    assert block["shape"][".github/workflows/cd.yml"]["classification"] is None
     assert _codes(block) == [
         "release-inline-attestation",
         "release-call-ambiguous",
@@ -124,6 +133,8 @@ def test_unpinned_inputs_are_read_but_not_pinned(tree: CommittedTree) -> None:
                     "path": ".github/workflows/cd.yml",
                     "commit": SOURCE,
                     "workflow_sha256": "a" * 64,
+                    "attest_action": "attest-build-provenance",
+                    "permissions": "exact",
                     "review": "REVIEW_example",
                 }
             ],
@@ -238,22 +249,74 @@ def test_a_release_outside_the_audited_history_is_refused(tmp_path: Path) -> Non
     assert _codes(_block(tree, _inputs()))[-2] == "release-source-not-in-history"
 
 
-def test_the_gh_record_must_bind_the_packet_and_the_signer(tree: CommittedTree) -> None:
-    """Report a record whose digest, coverage, status or signer does not bind."""
+def _changed_command(index: int, position: int, value: str) -> dict[str, Any]:
+    """Return the real gh record with one command argument replaced."""
+    document: dict[str, Any] = json.loads(gh_record())
+    document["verifications"][index]["command"][position] = value
+    return document
+
+
+def _changed(index: int, **fields: Any) -> dict[str, Any]:
+    """Return the real gh record with fields of one verification replaced."""
+    document: dict[str, Any] = json.loads(gh_record())
+    document["verifications"][index] |= fields
+    return document
+
+
+def _gh_cases() -> list[dict[str, Any]]:
+    """Return every changed gh record that must not bind the release."""
     record = json.loads(gh_record())
-    failed = json.loads(gh_record())
-    failed["verifications"][0]["exit_status"] = 1
-    partial = json.loads(gh_record())
-    partial["verifications"] = partial["verifications"][:1]
-    for document in (record, failed, partial):
-        data = json.dumps(document).encode()
-        inputs = _inputs(
-            verification=PinnedInput(packet(gh_verification_record_sha256=digest(data))),
-            gh_record=PinnedInput(data),
-        )
-        assert "release-gh-record-mismatch" in _codes(_block(tree, inputs)) or document is record
+    command = record["verifications"][0]["command"]
+    cases = [
+        record | {"repository": "other"},
+        record | {"verifications": record["verifications"][:1]},
+        _changed(0, exit_status=1),
+        _changed(0, output=""),
+        _changed(0, output="[]"),
+        _changed(0, output="[1]"),
+        _changed(0, output=record["verifications"][0]["output"].replace("cd.yml", "other.yml")),
+        _changed(0, bundle_sha256="0" * 64),
+        _changed(0, command=["git", *command[1:]]),
+        _changed(0, command=[*command, "--extra"]),
+        _changed(0, command=[*command, "--unknown", "x"]),
+        _changed(0, command=[*command, "--repo", "pypa/build"]),
+        _changed_command(0, 3, "other.whl"),
+        _changed_command(0, command.index("--repo") + 1, "pypa/other"),
+        _changed_command(0, command.index("--format") + 1, "table"),
+        _changed_command(0, command.index("--signer-workflow") + 1, "pypa/build/x.yml"),
+        _changed_command(1, command.index("--bundle") + 1, "other.jsonl"),
+    ]
+    return cases
+
+
+@pytest.mark.parametrize("document", _gh_cases())
+def test_a_gh_record_that_does_not_bind_every_detail_is_reported(
+    tree: CommittedTree, document: dict[str, Any]
+) -> None:
+    """Report a record off its repository, coverage, argv, bundle path, status or output."""
+    data = json.dumps(document).encode()
+    inputs = _inputs(
+        verification=PinnedInput(packet(gh_verification_record_sha256=digest(data))),
+        gh_record=PinnedInput(data),
+    )
+    assert "release-gh-record-mismatch" in _codes(_block(tree, inputs))
+
+
+def test_the_real_gh_record_binds_and_a_foreign_one_is_reported(tree: CommittedTree) -> None:
+    """Accept the real record, and report one the packet does not name."""
+    assert "release-gh-record-mismatch" not in _codes(_block(tree, _inputs()))
     unnamed = _inputs(verification=PinnedInput(packet(gh_verification_record_sha256="0" * 64)))
     assert "release-gh-record-mismatch" in _codes(_block(tree, unnamed))
+
+
+def test_a_historical_packet_has_no_publication_time_of_its_own(tree: CommittedTree) -> None:
+    """Report that a historical release's own publication time is unknown."""
+    inputs = _inputs(
+        verification=PinnedInput(packet(assessment="historical")),
+        assets=PinnedInput(assets(captured_at="2026-01-01T00:00:00Z")),
+    )
+    codes = _codes(_block(tree, inputs))
+    assert codes[:2] == ["release-historical", "release-historical-publication-unknown"]
 
 
 def test_a_pin_mismatch_or_a_future_capture_refuses_the_audit(tree: CommittedTree) -> None:

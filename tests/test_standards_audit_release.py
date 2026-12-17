@@ -116,7 +116,7 @@ def test_a_dry_run_reads_the_real_release_through_the_gate(tree: CommittedTree) 
     assert (block["complete"], block["assessed"], block["classification"]) == (
         False,
         True,
-        "inline",
+        ["inline"],
     )
 
 

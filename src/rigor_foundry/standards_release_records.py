@@ -152,12 +152,18 @@ class GhVerificationRecord:
 
 @dataclass(frozen=True)
 class Callee:
-    """One reviewed reusable workflow, bound to its commit and the digest of its bytes."""
+    """One reviewed reusable workflow, bound to its commit and the digest of its bytes.
+
+    ``attest_action`` and ``permissions`` are what the review found the callee
+    to use, as the workflow shape names them; they are never assumed.
+    """
 
     repository: str
     path: str
     commit: str
     workflow_sha256: str
+    attest_action: str
+    permissions: str
     review: str
 
 
@@ -520,8 +526,23 @@ def parse_callee_policy(data: bytes) -> CalleePolicy:
         entry = _members(
             item,
             "each callee",
-            frozenset({"repository", "path", "commit", "workflow_sha256", "review"}),
+            frozenset(
+                {
+                    "repository",
+                    "path",
+                    "commit",
+                    "workflow_sha256",
+                    "attest_action",
+                    "permissions",
+                    "review",
+                }
+            ),
         )
+        action, permissions = entry["attest_action"], entry["permissions"]
+        if action not in {"attest-build-provenance", "attest"}:
+            raise ValueError("attest_action must be attest-build-provenance or attest")
+        if permissions not in {"exact", "extended"}:
+            raise ValueError("permissions must be exact or extended")
         callee = Callee(
             repository=_match(entry["repository"], _GITHUB, "repository", "an owner/name pair"),
             path=_match(entry["path"], _WORKFLOW_PATH, "path", "a workflow file path"),
@@ -529,6 +550,8 @@ def parse_callee_policy(data: bytes) -> CalleePolicy:
             workflow_sha256=_match(
                 entry["workflow_sha256"], _DIGEST, "workflow_sha256", "a lowercase SHA-256"
             ),
+            attest_action=action,
+            permissions=permissions,
             review=_text(entry["review"], "review"),
         )
         key = (callee.repository, callee.path, callee.commit)

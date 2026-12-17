@@ -18,10 +18,13 @@ from typing import Any
 
 import pytest
 from cryptography import x509
+from sigstore.errors import VerificationError
+from sigstore.models import Bundle
 
 from rigor_foundry.standards_release_records import Distribution
 from rigor_foundry.standards_release_signature import (
     IN_TOTO_MEDIA_TYPE,
+    CallerPolicy,
     ProvenanceRefused,
     ReleaseSource,
     certificate_claims,
@@ -72,6 +75,19 @@ def test_a_real_bundle_is_authenticated_for_its_own_source() -> None:
         "build-1.4.4.tar.gz",
     ]
     assert signed.subjects[0].sha256.startswith("8c3f48a6090b")
+    assert signed.caller == ".github/workflows/cd.yml"
+
+
+def test_the_caller_policy_binds_the_release_workflow_at_its_tag() -> None:
+    """Accept the real certificate's caller for its own tag and refuse it for another."""
+    certificate = Bundle.from_json(bundle()).signing_certificate
+    policy = CallerPolicy(BUILD_SOURCE)
+    policy.verify(certificate)
+    assert policy.caller(certificate) == ".github/workflows/cd.yml"
+    other = CallerPolicy(ReleaseSource("pypa/build", BUILD_COMMIT, "1.4.3"))
+    assert other.caller(certificate) is None
+    with pytest.raises(VerificationError, match="not a workflow of this release"):
+        other.verify(certificate)
 
 
 @pytest.mark.parametrize(

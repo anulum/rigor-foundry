@@ -218,12 +218,15 @@ def test_a_reviewed_callee_in_another_repository_comes_from_the_policy(tmp_path:
                 "path": ".github/workflows/build.yml",
                 "commit": PIN,
                 "workflow_sha256": "b" * 64,
+                "attest_action": "attest",
+                "permissions": "extended",
                 "review": "REVIEW_2026-12-17T000000Z_example",
             }
         ],
     }
     shape = _shape(tree, commit, json.dumps(policy).encode())
-    assert shape["classification"] == SECTION_2
+    assert shape["classification"] == L3_VARIANT
+    assert (shape["attest_action"], shape["permissions"]) == ("attest", "extended")
 
 
 def test_a_missing_caller_has_no_shape(tmp_path: Path) -> None:
@@ -242,13 +245,84 @@ def test_malformed_workflows_give_no_calls_and_no_attestation() -> None:
     broken = callee_shape("jobs: [\n")
     assert (broken.attests, broken.problems) == (False, ("the callee is not a workflow",))
     loose = callee_shape(
-        "jobs:\n  a:\n    steps: 3\n  b:\n    steps:\n      - run: x\n      - 4\n"
-        "      - uses:\n          - y\n"
+        "on: workflow_call\njobs:\n  a:\n    steps: 3\n  b:\n    steps:\n      - run: x\n"
+        "      - 4\n      - uses:\n          - y\n"
     )
     assert (loose.attests, loose.problems) == (False, ())
-    assert callee_shape("permissions: write-all\njobs: {}\n").problems == (
+    listed = callee_shape("on: [push, workflow_call]\njobs: {}\n")
+    assert listed.problems == ()
+    untriggered = callee_shape("jobs: {}\n")
+    assert untriggered.problems == ("the callee is not a reusable workflow",)
+    assert callee_shape("on: workflow_call\npermissions: write-all\njobs: {}\n").problems == (
         "the callee grants write permissions at the top level",
     )
+
+
+@pytest.mark.parametrize(
+    ("text", "problem"),
+    [
+        (callee().replace("workflow_call", "push"), "not a reusable workflow"),
+        (callee().replace("      - run: python -m build\n", ""), "without a build step"),
+        (
+            callee().replace("        with:\n          subject-path: dist/*\n", ""),
+            "without a build step and a named subject",
+        ),
+        (
+            callee() + f"  nested:\n    uses: anulum/other/.github/workflows/x.yml@{PIN}\n",
+            "calls another reusable workflow",
+        ),
+    ],
+)
+def test_an_unqualified_attesting_callee_is_never_classified(
+    tmp_path: Path, text: str, problem: str
+) -> None:
+    """Refuse an attesting callee that is not callable, builds nothing, names no subject or nests."""
+    tree, commit = _repository(
+        tmp_path,
+        {
+            ".github/workflows/b.yml": text,
+            ".github/workflows/release.yml": caller("./.github/workflows/b.yml"),
+        },
+    )
+    shape = _shape(tree, commit)
+    assert shape["classification"] is None
+    reasons = shape["reasons"]
+    assert isinstance(reasons, list)
+    assert any(problem in reason["detail"] for reason in reasons)
+
+
+def test_an_unresolved_call_beside_an_attesting_one_is_ambiguous(tmp_path: Path) -> None:
+    """Treat a call to a workflow the commit does not hold as unknown, not as harmless."""
+    tree, commit = _repository(
+        tmp_path,
+        {
+            ".github/workflows/b.yml": callee(),
+            ".github/workflows/release.yml": caller(
+                "./.github/workflows/b.yml", "./.github/workflows/missing.yml"
+            ),
+        },
+    )
+    assert _codes(_shape(tree, commit)) == ["release-call-ambiguous"]
+
+
+@pytest.mark.parametrize(
+    "release",
+    [
+        "permissions:\n  contents: write\n" + caller("./.github/workflows/b.yml"),
+        caller("./.github/workflows/b.yml") + "    permissions:\n      packages: write\n",
+    ],
+)
+def test_a_caller_granting_write_or_more_than_the_attest_set_is_refused(
+    tmp_path: Path, release: str
+) -> None:
+    """Refuse top-level write in the caller, or a calling job granting beyond the attest set."""
+    tree, commit = _repository(
+        tmp_path,
+        {".github/workflows/b.yml": callee(), ".github/workflows/release.yml": release},
+    )
+    shape = _shape(tree, commit)
+    assert shape["classification"] is None
+    assert "release-caller-grants" in _codes(shape)
 
 
 def test_two_tags_on_one_commit_expect_different_signers() -> None:

@@ -187,6 +187,8 @@ CALLEE = {
     "path": ".github/workflows/build.yml",
     "commit": "a" * 40,
     "workflow_sha256": "b" * 64,
+    "attest_action": "attest-build-provenance",
+    "permissions": "exact",
     "review": "REVIEW_example",
 }
 
@@ -195,7 +197,11 @@ def test_a_callee_policy_keys_each_reviewed_workflow() -> None:
     """Key each reviewed callee by repository, path and commit."""
     policy = records.parse_callee_policy(_policy(CALLEE))
     entry = policy.callees[("anulum/builder", ".github/workflows/build.yml", "a" * 40)]
-    assert entry.review == "REVIEW_example"
+    assert (entry.review, entry.attest_action, entry.permissions) == (
+        "REVIEW_example",
+        "attest-build-provenance",
+        "exact",
+    )
 
 
 @pytest.mark.parametrize(
@@ -205,6 +211,8 @@ def test_a_callee_policy_keys_each_reviewed_workflow() -> None:
         (_policy(CALLEE | {"path": "build.yml"}), "workflow file path"),
         (_policy(CALLEE | {"repository": "builder"}), "owner/name pair"),
         (_policy(CALLEE | {"workflow_sha256": "c"}), "lowercase SHA-256"),
+        (_policy(CALLEE | {"attest_action": "sign"}), "attest_action must be"),
+        (_policy(CALLEE | {"permissions": "all"}), "permissions must be"),
     ],
 )
 def test_a_malformed_callee_policy_is_refused(data: bytes, message: str) -> None:

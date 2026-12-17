@@ -11,7 +11,8 @@ The bundle is verified in process, under a pinned Sigstore trusted root, by the
 ``sigstore`` library: no ``gh`` process runs and no recorded output is read, so
 a changed bundle whose transcript still says "success" fails here. The signing
 certificate must have been issued to a GitHub Actions run of the release's own
-repository, at its source commit and its tag. Only after that are the
+repository, at its source commit and its tag, by a caller workflow of that
+repository at that tag and commit (its Build Config URI and digest). Only after that are the
 certificate's build claims read, so a claim is never classified before it is
 authenticated.
 
@@ -25,6 +26,7 @@ naming each subject once with its SHA-256.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,10 +36,12 @@ from typing import Final, cast
 from cryptography import x509
 from cryptography.hazmat import asn1
 from sigstore.errors import Error as SigstoreError
+from sigstore.errors import VerificationError
 from sigstore.models import Bundle, TrustedRoot
 from sigstore.verify import Verifier
 from sigstore.verify.policy import (
     AllOf,
+    OIDCBuildConfigDigest,
     OIDCIssuerV2,
     OIDCSourceRepositoryDigest,
     OIDCSourceRepositoryRef,
@@ -92,10 +96,36 @@ class ReleaseSource:
 
 @dataclass(frozen=True)
 class SignedProvenance:
-    """An authenticated bundle's certificate claims and statement subjects."""
+    """An authenticated bundle's certificate claims, caller workflow and statement subjects."""
 
     claims: Mapping[str, str]
+    caller: str
     subjects: tuple[Distribution, ...]
+
+
+class CallerPolicy:
+    """A Sigstore policy: the certificate's caller is a workflow of the release, at its tag.
+
+    The Build Config URI must be exactly
+    ``https://github.com/<repository>/.github/workflows/<file>@refs/tags/<tag>``.
+    """
+
+    def __init__(self, source: ReleaseSource) -> None:
+        self.pattern = re.compile(
+            re.escape(f"{source.uri}/")
+            + r"(?P<path>\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml)"
+            + re.escape(f"@{source.ref}")
+        )
+
+    def caller(self, certificate: x509.Certificate) -> str | None:
+        """Return the caller workflow's path, or ``None`` when the URI is not this release's."""
+        found = self.pattern.fullmatch(certificate_claims(certificate)["config_uri"])
+        return None if found is None else found["path"]
+
+    def verify(self, cert: x509.Certificate) -> None:
+        """Refuse a certificate whose caller is not a workflow of this release at its tag."""
+        if self.caller(cert) is None:
+            raise VerificationError("the certificate's caller is not a workflow of this release")
 
 
 def certificate_claims(certificate: x509.Certificate) -> dict[str, str]:
@@ -204,12 +234,15 @@ def verify_provenance(bundle: bytes, root: bytes, source: ReleaseSource) -> Sign
         root and the source, or the codes of :func:`statement_subjects` and
         :func:`certificate_claims`.
     """
+    caller = CallerPolicy(source)
     policy = AllOf(
         [
             OIDCIssuerV2(GITHUB_ISSUER),
             OIDCSourceRepositoryURI(source.uri),
             OIDCSourceRepositoryDigest(source.commit),
             OIDCSourceRepositoryRef(source.ref),
+            OIDCBuildConfigDigest(source.commit),
+            caller,
         ]
     )
     try:
@@ -222,4 +255,6 @@ def verify_provenance(bundle: bytes, root: bytes, source: ReleaseSource) -> Sign
     except (ValueError, SigstoreError) as error:
         raise ProvenanceRefused("release-bundle-unverified", str(error)) from error
     subjects = statement_subjects(media_type, statement)
-    return SignedProvenance(certificate_claims(parsed.signing_certificate), subjects)
+    certificate = parsed.signing_certificate
+    workflow = caller.caller(certificate) or ""
+    return SignedProvenance(certificate_claims(certificate), workflow, subjects)
