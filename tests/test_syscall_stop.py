@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import subprocess
 import sys
@@ -19,6 +20,7 @@ from syscall_stop import (
     REQUIRE_ENVIRONMENT,
     StopRule,
     run_stopped,
+    run_with_error,
     strace_executable,
     tracing_state,
 )
@@ -114,3 +116,29 @@ def test_a_finished_process_has_no_state_and_a_live_one_has_one() -> None:
     reaped.wait(timeout=60)
     assert tracing_state(reaped.pid) is None
     assert tracing_state(os.getpid()) == "R"
+
+
+# Syncs a directory and reports success or the error number the sync returned.
+_SYNC_AND_REPORT = """
+import os
+import sys
+
+descriptor = os.open(sys.argv[1], os.O_RDONLY)
+try:
+    os.fsync(descriptor)
+    print("synced")
+except OSError as exc:
+    print(f"OSError|{exc.errno}")
+finally:
+    os.close(descriptor)
+"""
+
+
+def test_a_chosen_call_fails_with_the_named_error(tmp_path: Path) -> None:
+    """The chosen call returns the named error once; unchosen runs are untouched."""
+    command = [sys.executable, "-c", _SYNC_AND_REPORT, str(tmp_path)]
+    plain = subprocess.run(command, capture_output=True, text=True, timeout=60, check=True)
+    assert plain.stdout.splitlines()[-1] == "synced"
+    failed = run_with_error(command, StopRule("fsync", tmp_path), "EIO")
+    assert failed.returncode == 0, failed.stderr
+    assert failed.stdout.splitlines()[-1] == f"OSError|{errno.EIO}"

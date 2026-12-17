@@ -22,12 +22,9 @@ import sys
 from pathlib import Path
 
 import pytest
-from syscall_stop import StopRule, run_stopped
+from syscall_stop import StopRule, run_stopped, run_with_error
 
-from rigor_foundry import internal_storage
 from rigor_foundry.internal_storage import (
-    exclusive_lock,
-    open_verified_text_for_append,
     regular_file_identity,
 )
 
@@ -184,158 +181,159 @@ def test_component_linked_out_after_the_ignore_check_cannot_escape(tmp_path: Pat
     assert list(outside.iterdir()) == []
 
 
-def test_append_refuses_a_file_replaced_after_its_descriptor_opened(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+# Opens one record for verified append with the identity the parent recorded,
+# and reports the refusal.
+_OPEN_FOR_APPEND = """
+import sys
+from pathlib import Path
+
+from rigor_foundry.internal_storage import open_verified_text_for_append
+
+expected = (int(sys.argv[2]), int(sys.argv[3]))
+try:
+    with open_verified_text_for_append(Path(sys.argv[1]), expected, label="record"):
+        pass
+    print("opened")
+except ValueError as exc:
+    print(exc)
+"""
+
+
+def test_append_refuses_a_file_replaced_after_its_descriptor_opened(tmp_path: Path) -> None:
     """The path identity checked after opening must still be the opened inode.
+
+    The append runs in a child under strace, held on leaving its first
+    ``fstat`` of the descriptor it opened; the test replaces the real file at
+    the path, so the path's identity no longer names the opened inode.
 
     Parameters
     ----------
     tmp_path : Path
         Owned record allocation.
-    monkeypatch : pytest.MonkeyPatch
-        Wraps the genuine identity read so the file is replaced just before it.
     """
     path = tmp_path / "record.log"
-    expected = _record(path)
-    identity = internal_storage.regular_file_identity
-
-    def replace_before_read(candidate: Path, *, label: str) -> tuple[int, int]:
-        """Replace the real file at the path, then read its identity."""
-        _replace(candidate)
-        return identity(candidate, label=label)
-
-    monkeypatch.setattr(internal_storage, "regular_file_identity", replace_before_read)
-    with (
-        pytest.raises(ValueError, match="changed while it was opened"),
-        open_verified_text_for_append(path, expected, label="record"),
-    ):
-        pass
+    first, second = _record(path)
+    completed = run_stopped(
+        [sys.executable, "-c", _OPEN_FOR_APPEND, str(path), str(first), str(second)],
+        StopRule("fstat", path),
+        lambda: _replace(path),
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "record changed while it was opened"
     assert path.read_text(encoding="utf-8") == "replacement\n"
 
 
-def test_append_refuses_a_link_added_before_locking(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A second hard link created before the lock is taken is detected after locking.
+def test_append_refuses_a_link_added_before_locking(tmp_path: Path) -> None:
+    """A second hard link created around the lock is detected after locking.
+
+    The append runs in a child under strace, held on leaving the ``flock`` of
+    its descriptor; the test creates a real second link to the record, and the
+    count read after locking finds two.
 
     Parameters
     ----------
     tmp_path : Path
         Owned record allocation.
-    monkeypatch : pytest.MonkeyPatch
-        Wraps the genuine lock so a real second link exists before it is acquired.
     """
     path = tmp_path / "record.log"
-    expected = _record(path)
+    first, second_part = _record(path)
     second = tmp_path / "second-link.log"
-    acquire = internal_storage._acquire_flock
-
-    def link_before_lock(descriptor: int, locked: Path) -> None:
-        """Create a real second link to the record, then take the genuine lock."""
-        os.link(locked, second)
-        acquire(descriptor, locked)
-
-    monkeypatch.setattr(internal_storage, "_acquire_flock", link_before_lock)
-    with (
-        pytest.raises(ValueError, match="gained another link before append locking"),
-        open_verified_text_for_append(path, expected, label="record"),
-    ):
-        pass
+    completed = run_stopped(
+        [sys.executable, "-c", _OPEN_FOR_APPEND, str(path), str(first), str(second_part)],
+        StopRule("flock", path),
+        lambda: os.link(path, second),
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "record gained another link before append locking"
     assert os.stat(path).st_nlink == 2
     assert second.read_text(encoding="utf-8") == "first\n"
 
 
-def test_append_refuses_a_file_replaced_while_it_was_being_locked(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_append_refuses_a_file_replaced_while_it_was_being_locked(tmp_path: Path) -> None:
     """The identity read after locking must still name the locked inode.
+
+    The append runs in a child under strace, held on leaving the second
+    ``fstat`` of its descriptor, the link count check made after locking; the
+    test replaces the real file at the path, so the identity read that
+    follows names another inode.
 
     Parameters
     ----------
     tmp_path : Path
         Owned record allocation.
-    monkeypatch : pytest.MonkeyPatch
-        Wraps the genuine identity read so only the post-lock read sees a replacement.
     """
     path = tmp_path / "record.log"
-    expected = _record(path)
-    identity = internal_storage.regular_file_identity
-    calls = 0
-
-    def replace_before_second_read(candidate: Path, *, label: str) -> tuple[int, int]:
-        """Read the real identity, replacing the file before the post-lock read."""
-        nonlocal calls
-        calls += 1
-        if calls == 2:
-            _replace(candidate)
-        return identity(candidate, label=label)
-
-    monkeypatch.setattr(internal_storage, "regular_file_identity", replace_before_second_read)
-    with (
-        pytest.raises(ValueError, match="changed while append locking"),
-        open_verified_text_for_append(path, expected, label="record"),
-    ):
-        pass
-    assert calls == 2
+    first, second = _record(path)
+    completed = run_stopped(
+        [sys.executable, "-c", _OPEN_FOR_APPEND, str(path), str(first), str(second)],
+        StopRule("fstat", path, occurrence=2),
+        lambda: _replace(path),
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "record changed while append locking"
 
 
-def test_lock_refuses_a_lock_file_replaced_before_entry(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A lock file replaced before its lock is taken is refused before the body runs.
+# Takes the exclusive lock on one path and reports the refusal, or that the body ran.
+_TAKE_THE_LOCK = """
+import sys
+from pathlib import Path
+
+from rigor_foundry.internal_storage import exclusive_lock
+
+try:
+    with exclusive_lock(Path(sys.argv[1])):
+        print("the lock body ran")
+except ValueError as exc:
+    print(exc)
+except OSError as exc:
+    print(f"OSError|{exc.errno}")
+"""
+
+
+def test_lock_refuses_a_lock_file_replaced_before_entry(tmp_path: Path) -> None:
+    """A lock file replaced while its lock is being taken is refused before the body runs.
+
+    The lock is taken in a child under strace, held on leaving the ``flock``
+    of the opened lock file; the test replaces the real file at the path, so
+    the identity check before entry names another inode.
 
     Parameters
     ----------
     tmp_path : Path
         Owned lock allocation.
-    monkeypatch : pytest.MonkeyPatch
-        Wraps the genuine lock so the lock file is replaced right before it is locked.
     """
     path = tmp_path / "record.lock"
-    acquire = internal_storage._acquire_flock
-
-    def replace_lock_before_locking(descriptor: int, locked: Path) -> None:
-        """Replace the real lock file, then take the genuine lock on the opened inode."""
-        if locked == path:
-            _replace(path)
-        acquire(descriptor, locked)
-
-    monkeypatch.setattr(internal_storage, "_acquire_flock", replace_lock_before_locking)
-    with (
-        pytest.raises(ValueError, match="lock path changed before entry"),
-        exclusive_lock(path),
-    ):
-        raise AssertionError("the lock body ran after the lock file was replaced")
+    completed = run_stopped(
+        [sys.executable, "-c", _TAKE_THE_LOCK, str(path)],
+        StopRule("flock", path),
+        lambda: _replace(path),
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert "lock path changed before entry" in completed.stdout.splitlines()[-1]
     assert path.read_text(encoding="utf-8") == "replacement\n"
 
 
-def test_lock_propagates_a_real_unexpected_lock_failure(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A lock failure other than contention is re-raised unchanged.
+@pytest.mark.parametrize("locked", ["parent directory", "lock file"])
+def test_lock_propagates_a_real_unexpected_lock_failure(tmp_path: Path, locked: str) -> None:
+    """A lock failure other than contention is re-raised unchanged, whichever lock fails.
+
+    The lock is taken in a child under strace, whose ``flock`` of the chosen
+    descriptor (the parent directory's, taken first, or the lock file's)
+    returns ``EBADF`` in the kernel's place. The error reaches the caller with
+    its own number, the body never runs, and only the locks actually taken are
+    released.
 
     Parameters
     ----------
     tmp_path : Path
         Owned lock allocation.
-    monkeypatch : pytest.MonkeyPatch
-        Wraps the genuine lock call so its descriptor really refers to a path-only open.
+    locked : str
+        Which lock fails.
     """
     path = tmp_path / "record.lock"
-    lock = internal_storage._flock
-
-    def lock_a_path_only_descriptor(descriptor: int, *, unlock: bool = False) -> None:
-        """Make the descriptor a real path-only open, then call the genuine lock."""
-        if not unlock:
-            path_only = os.open(tmp_path, os.O_PATH)
-            try:
-                os.dup2(path_only, descriptor)
-            finally:
-                os.close(path_only)
-        lock(descriptor, unlock=unlock)
-
-    monkeypatch.setattr(internal_storage, "_flock", lock_a_path_only_descriptor)
-    with pytest.raises(OSError) as failure, exclusive_lock(path):
-        raise AssertionError("the lock body ran without a lock")
-    assert failure.value.errno == errno.EBADF
+    target = tmp_path if locked == "parent directory" else path
+    completed = run_with_error(
+        [sys.executable, "-c", _TAKE_THE_LOCK, str(path)], StopRule("flock", target), "EBADF"
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines() == [f"OSError|{errno.EBADF}"]

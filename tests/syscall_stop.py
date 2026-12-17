@@ -213,3 +213,51 @@ def _run_reported(
         process.communicate()
         raise
     return subprocess.CompletedProcess(list(command), process.returncode, stdout, stderr)
+
+
+def run_with_error(
+    command: Sequence[str],
+    rule: StopRule,
+    error: str,
+    *,
+    timeout: float = 60.0,
+) -> subprocess.CompletedProcess[str]:
+    """Run a command under strace with the chosen call failing once in the kernel's place.
+
+    strace skips the ``rule.occurrence``-th matching call and returns ``error``
+    from it, as the kernel would for a real fault; every other call runs.
+
+    Parameters
+    ----------
+    command : Sequence[str]
+        The real child command.
+    rule : StopRule
+        The call that fails.
+    error : str
+        The errno name the call returns, such as ``EBADF``.
+    timeout : float
+        Seconds for the run.
+
+    Returns
+    -------
+    subprocess.CompletedProcess[str]
+        The child's exit status and output.
+    """
+    strace = strace_executable()
+    argv = [
+        strace,
+        "-f",
+        "-qq",
+        "-o",
+        os.devnull,
+        "-e",
+        f"trace={rule.syscall}",
+        "-P",
+        str(rule.path),
+        "-e",
+        f"inject={rule.syscall}:error={error}:when={rule.occurrence}",
+        *command,
+    ]
+    return subprocess.run(  # nosec B603
+        argv, capture_output=True, text=True, timeout=timeout, check=False
+    )
