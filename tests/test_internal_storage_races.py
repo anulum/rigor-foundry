@@ -25,15 +25,10 @@ import pytest
 from syscall_stop import StopRule, run_stopped
 
 from rigor_foundry import internal_storage
-from rigor_foundry.git_inventory import is_git_ignored
-from rigor_foundry.git_provenance import (
-    GitRunner,
-)
 from rigor_foundry.internal_storage import (
     exclusive_lock,
     open_verified_text_for_append,
     regular_file_identity,
-    resolve_ignored_path,
 )
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX storage races")
@@ -135,38 +130,56 @@ def test_tracked_check_reports_a_trusted_git_that_vanishes_before_use(tmp_path: 
     assert not executable.exists()
 
 
-def test_component_linked_out_after_the_ignore_check_cannot_escape(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+# Resolves one record path under the repository's ignored records directory and
+# reports the refusal and the kind of its cause.
+_RESOLVE_RECORD = """
+import sys
+from pathlib import Path
+
+from rigor_foundry.internal_storage import resolve_ignored_path
+
+try:
+    resolve_ignored_path(Path(sys.argv[1]), Path(".rigor-internal/records/one.json"), label="record")
+    print("resolved")
+except ValueError as exc:
+    print(f"{exc}|{type(exc.__cause__).__name__}")
+"""
+
+
+def test_component_linked_out_after_the_ignore_check_cannot_escape(tmp_path: Path) -> None:
     """A directory swapped for an outside link after the checks is refused on resolution.
+
+    The resolution runs in a child under strace. Git's ignore check runs in
+    its own process, which examines the records directory by the path
+    relative to the repository; that process is held on leaving the
+    examination, and the test replaces the real directory with a link to a
+    directory outside the repository. Git answers from what it examined, and
+    the resolution's own final examination finds the link.
 
     Parameters
     ----------
     tmp_path : Path
         Owned repository and outside target.
-    monkeypatch : pytest.MonkeyPatch
-        Wraps the genuine ignore check so the link appears right after it answers.
     """
     root = _repository(tmp_path)
     records = root / ".rigor-internal/records"
     records.mkdir(parents=True)
     outside = tmp_path / "outside"
     outside.mkdir()
-    is_ignored = is_git_ignored
 
-    def link_out_after_check(
-        repository: Path, relative: Path, *, git_runner: GitRunner | None = None
-    ) -> bool:
-        """Answer from the real check, then replace the directory with an outside link."""
-        answer = is_ignored(repository, relative, git_runner=git_runner)
+    def link_out() -> None:
         records.rmdir()
         records.symlink_to(outside, target_is_directory=True)
-        return answer
 
-    monkeypatch.setattr(internal_storage, "is_git_ignored", link_out_after_check)
-    with pytest.raises(ValueError, match="path escapes the repository") as failure:
-        resolve_ignored_path(root, Path(".rigor-internal/records/one.json"), label="record")
-    assert isinstance(failure.value.__cause__, ValueError)
+    completed = run_stopped(
+        [sys.executable, "-c", _RESOLVE_RECORD, str(root)],
+        StopRule("newfstatat", Path(".rigor-internal/records")),
+        link_out,
+    )
+    assert completed.returncode == 0, completed.stderr
+    refusal, cause = completed.stdout.splitlines()[-1].split("|")
+    assert "path escapes the repository" in refusal
+    assert cause == "ValueError"
     assert records.is_symlink()
     assert list(outside.iterdir()) == []
 
