@@ -21,6 +21,8 @@ import pytest
 import rigor_foundry.osv_database as osv_database
 from rigor_foundry.osv_database import (
     MAX_OSV_ARCHIVE_BYTES,
+    MAX_OSV_UNCOMPRESSED_BYTES,
+    MAX_OSV_ZIP_ENTRIES,
     OSVDatabaseArchive,
     OSVDatabaseInvalid,
     OSVDatabaseManifest,
@@ -51,6 +53,35 @@ def _archive(*, name: str = "OSV-TEST.json", payload: bytes | None = None) -> by
         info.compress_type = zipfile.ZIP_DEFLATED
         archive.writestr(info, body)
     return output.getvalue()
+
+
+def _archive_of(names: list[str]) -> bytes:
+    """Return a stored ZIP archive with one small JSON member per name."""
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_STORED) as archive:
+        for name in names:
+            archive.writestr(zipfile.ZipInfo(name, date_time=(2026, 7, 19, 0, 0, 0)), b"{}")
+    return output.getvalue()
+
+
+def _crowded_archive(count: int) -> bytes:
+    """Return a real archive with ``count`` small JSON members."""
+    return _archive_of([f"OSV-{index}.json" for index in range(count)])
+
+
+def _declaring(payload: bytes, size: int) -> bytes:
+    """Return the archive with every central directory entry declaring ``size`` bytes.
+
+    Only the uncompressed-size field of each central directory header (offset 24
+    from the header's signature) changes, so the archive still opens and lists its
+    members, as a crafted archive from a hostile mirror would.
+    """
+    edited = bytearray(payload)
+    start = 0
+    while (start := edited.find(b"PK\x01\x02", start)) != -1:
+        edited[start + 24 : start + 28] = size.to_bytes(4, "little")
+        start += 4
+    return bytes(edited)
 
 
 def _manifest(payload: bytes, ecosystem: str = "PyPI") -> OSVDatabaseManifest:
@@ -204,10 +235,7 @@ def test_projection_rejects_unsafe_or_non_advisory_zip_members(tmp_path: Path, n
         materialise_osv_database(_manifest(payload), source, tmp_path / "output")
 
 
-def test_projection_rejects_malformed_empty_and_oversized_zip_data(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_projection_rejects_malformed_empty_and_oversized_zip_data(tmp_path: Path) -> None:
     """Malformed, empty, over-count, tiny, and over-expanded archives fail closed."""
     empty = io.BytesIO()
     with zipfile.ZipFile(empty, "w"):
@@ -225,15 +253,24 @@ def test_projection_rejects_malformed_empty_and_oversized_zip_data(
     with pytest.raises(OSVDatabaseInvalid, match="member is unsafe"):
         materialise_osv_database(_manifest(tiny), source, tmp_path / "tiny-output")
 
-    valid = _archive()
-    source = _write_source(tmp_path / "count", "PyPI", valid)
-    monkeypatch.setattr(osv_database, "MAX_OSV_ZIP_ENTRIES", 0)
+    crowded = _crowded_archive(MAX_OSV_ZIP_ENTRIES + 1)
+    source = _write_source(tmp_path / "count", "PyPI", crowded)
     with pytest.raises(OSVDatabaseInvalid, match="entry count"):
-        materialise_osv_database(_manifest(valid), source, tmp_path / "count-output")
-    monkeypatch.setattr(osv_database, "MAX_OSV_ZIP_ENTRIES", 200_000)
-    monkeypatch.setattr(osv_database, "MAX_OSV_UNCOMPRESSED_BYTES", 1)
+        materialise_osv_database(_manifest(crowded), source, tmp_path / "count-output")
+
+    # A hostile archive: its central directory declares two members of just over
+    # 2 GiB each, more than 4 GiB together, while it holds a few bytes. The bound
+    # is judged on the declared sizes, before anything is inflated.
+    declared = 2**31 + 1
+    assert 2 * declared > MAX_OSV_UNCOMPRESSED_BYTES
+    hostile = _declaring(_archive_of(["a.json", "b.json"]), declared)
+    assert [item.file_size for item in zipfile.ZipFile(io.BytesIO(hostile)).infolist()] == [
+        declared,
+        declared,
+    ]
+    source = _write_source(tmp_path / "expanded", "PyPI", hostile)
     with pytest.raises(OSVDatabaseInvalid, match="expands beyond"):
-        materialise_osv_database(_manifest(valid), source, tmp_path / "expanded-output")
+        materialise_osv_database(_manifest(hostile), source, tmp_path / "expanded-output")
 
 
 def test_projection_handles_read_and_write_boundary_failures(

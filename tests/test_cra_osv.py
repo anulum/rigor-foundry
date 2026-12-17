@@ -16,9 +16,15 @@ from pathlib import Path
 import pytest
 from test_cra_component_evidence_cli import NOW, osv_output, osv_result
 
-import rigor_foundry.cra_osv as osv_module
 from rigor_foundry.adapter_profiles import AdapterProfileEvidence, profile_by_name
-from rigor_foundry.cra_osv import OsvAwarenessEvidence, import_osv_awareness
+from rigor_foundry.cra_osv import (
+    MAX_OSV_FINDINGS,
+    MAX_OSV_OUTPUT_BYTES,
+    MAX_OSV_PACKAGES,
+    MAX_OSV_RESULTS,
+    OsvAwarenessEvidence,
+    import_osv_awareness,
+)
 from rigor_foundry.cra_protocol import json_text
 
 
@@ -105,10 +111,7 @@ def test_malformed_osv_shapes_fail_through_public_import(
         )
 
 
-def test_strict_json_and_all_osv_item_bounds_fail_closed(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_strict_json_and_all_osv_item_bounds_fail_closed(tmp_path: Path) -> None:
     """Duplicate/non-finite JSON and each explicit collection bound are enforced."""
     for index, payload in enumerate((b'{"results":[],"results":[]}', b'{"results":NaN}')):
         case = tmp_path / str(index)
@@ -134,38 +137,45 @@ def test_strict_json_and_all_osv_item_bounds_fail_closed(
             imported_at=NOW,
         )
 
-    monkeypatch.setattr(osv_module, "MAX_OSV_RESULTS", 0)
-    result_path, output_path = write_inputs(tmp_path / "result-bound", osv_output())
-    with pytest.raises(ValueError, match="results exceed"):
-        import_osv_awareness(
-            adapter_result_path=result_path,
-            output_path=output_path,
-            external_id="OSV-TEST-1",
-            package_name="urllib3",
-            imported_at=NOW,
-        )
-    monkeypatch.setattr(osv_module, "MAX_OSV_RESULTS", 10_000)
-    monkeypatch.setattr(osv_module, "MAX_OSV_PACKAGES", 0)
-    result_path, output_path = write_inputs(tmp_path / "package-bound", osv_output())
-    with pytest.raises(ValueError, match="packages exceed"):
-        import_osv_awareness(
-            adapter_result_path=result_path,
-            output_path=output_path,
-            external_id="OSV-TEST-1",
-            package_name="urllib3",
-            imported_at=NOW,
-        )
-    monkeypatch.setattr(osv_module, "MAX_OSV_PACKAGES", 100_000)
-    monkeypatch.setattr(osv_module, "MAX_OSV_FINDINGS", 0)
-    result_path, output_path = write_inputs(tmp_path / "finding-bound", osv_output())
-    with pytest.raises(ValueError, match="findings exceed"):
-        import_osv_awareness(
-            adapter_result_path=result_path,
-            output_path=output_path,
-            external_id="OSV-TEST-1",
-            package_name="urllib3",
-            imported_at=NOW,
-        )
+    # Each bound is met by a real oversized document, under the 16 MiB output bound.
+    # The result and package counts are checked before their entries are read.
+    package = json.loads(osv_output())["results"][0]["packages"][0]
+    source = {"path": "/workspace/requirements.txt", "type": "lockfile"}
+    oversized = {
+        "result-bound": ({"results": [{}] * (MAX_OSV_RESULTS + 1)}, "results exceed"),
+        "package-bound": (
+            {"results": [{"source": source, "packages": [{}] * (MAX_OSV_PACKAGES + 1)}]},
+            "packages exceed",
+        ),
+        "finding-bound": (
+            {
+                "results": [
+                    {
+                        "source": source,
+                        "packages": [
+                            {
+                                "package": package["package"],
+                                "vulnerabilities": [{"id": "OSV-TEST-1"}] * (MAX_OSV_FINDINGS + 1),
+                            }
+                        ],
+                    }
+                ]
+            },
+            "findings exceed",
+        ),
+    }
+    for name, (document, message) in oversized.items():
+        payload = json.dumps(document, separators=(",", ":")).encode()
+        assert len(payload) <= MAX_OSV_OUTPUT_BYTES
+        result_path, output_path = write_inputs(tmp_path / name, payload)
+        with pytest.raises(ValueError, match=message):
+            import_osv_awareness(
+                adapter_result_path=result_path,
+                output_path=output_path,
+                external_id="OSV-TEST-1",
+                package_name="urllib3",
+                imported_at=NOW,
+            )
 
 
 def test_adapter_profile_status_counts_and_selection_are_exact(tmp_path: Path) -> None:

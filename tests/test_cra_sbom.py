@@ -10,12 +10,13 @@
 from __future__ import annotations
 
 import json
+from typing import cast
 
 import pytest
 from test_cra_inventory import cyclonedx, spdx
 
-import rigor_foundry.cra_sbom as sbom_module
-from rigor_foundry.cra_sbom import parse_sbom
+from rigor_foundry.cra_inventory import SbomFormat
+from rigor_foundry.cra_sbom import MAX_COMPONENTS, parse_sbom
 
 
 def encoded(value: object) -> bytes:
@@ -149,15 +150,20 @@ def test_spdx_external_reference_rules_and_duplicate_package_ids() -> None:
         parse_sbom(encoded(duplicate), "spdx-2.3")
 
 
-def test_component_and_format_bounds_are_enforced(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The public parser enforces its item bound and closed format vocabulary."""
-    monkeypatch.setattr(sbom_module, "MAX_COMPONENTS", 1)
+def test_component_and_format_bounds_are_enforced() -> None:
+    """The public parser enforces its real item bound and closed format vocabulary."""
+    document = json.loads(cyclonedx())
+    # The count is checked before any component is read, so the bound holds for
+    # an oversized SBOM whatever its entries say; one entry fewer reaches them.
+    document["components"] = [{}] * (MAX_COMPONENTS + 1)
     with pytest.raises(ValueError, match="component limit"):
-        parse_sbom(cyclonedx(), "cyclonedx-1.5")
+        parse_sbom(encoded(document), "cyclonedx-1.5")
+    document["components"] = [{}] * MAX_COMPONENTS
+    with pytest.raises(ValueError) as below:
+        parse_sbom(encoded(document), "cyclonedx-1.5")
+    assert "component limit" not in str(below.value)
     with pytest.raises(ValueError, match="unsupported"):
-        parse_sbom(b"{}", "unknown")  # type: ignore[arg-type]
+        parse_sbom(b"{}", cast(SbomFormat, "unknown"))
 
 
 def test_spdx_package_without_external_refs_has_no_purl() -> None:
