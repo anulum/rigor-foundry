@@ -9,7 +9,10 @@
 
 from __future__ import annotations
 
+import errno
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -28,7 +31,6 @@ from rigor_foundry.project_registry_models import ProjectRegistration, ProjectRe
 @pytest.mark.parametrize(
     ("scenario", "match"),
     [
-        ("snapshot-write", "snapshot could not be created"),
         ("journal-absent", "journal is absent"),
         ("journal-digest", "digest does not close"),
         ("journal-shape", "journal is malformed"),
@@ -41,7 +43,7 @@ def test_cutover_rejects_snapshot_and_journal_storage_failures(
     scenario: str,
     match: str,
 ) -> None:
-    """The public cutover reports every durable-evidence preparation failure."""
+    """The public cutover reports every journal preparation failure."""
     candidate = registry()
     root, transactions = filesystem(tmp_path, candidate)
     cutover = plan(candidate)
@@ -49,8 +51,6 @@ def test_cutover_rejects_snapshot_and_journal_storage_failures(
     original_replace = atomic_replace_text
 
     def injected_write(path: Path, text: str) -> None:
-        if scenario == "snapshot-write":
-            raise OSError("injected snapshot write failure")
         if path.name != "journal.json":
             original_write(path, text)
             return
@@ -76,6 +76,99 @@ def test_cutover_rejects_snapshot_and_journal_storage_failures(
 
     with pytest.raises(ProjectRegistryCutoverInvalid, match=match):
         apply_project_registry_cutover(root, REGISTRY_PATH, transactions, cutover)
+
+
+# Runs one cutover with the kernel's file-size limit below the first snapshot.
+# SIGXFSZ is ignored so that the write returns EFBIG instead of ending the
+# process, and the limit is lifted again before the child reports and exits.
+_UNDER_FILE_SIZE_LIMIT = """
+import resource
+import signal
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[3])
+from test_project_registry_cutover import REGISTRY_PATH, plan
+from test_project_registry_models import registry
+
+from rigor_foundry.project_registry_cutover import (
+    ProjectRegistryCutoverInvalid,
+    apply_project_registry_cutover,
+)
+
+signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+resource.setrlimit(resource.RLIMIT_FSIZE, (int(sys.argv[4]), hard))
+try:
+    apply_project_registry_cutover(
+        Path(sys.argv[1]), REGISTRY_PATH, Path(sys.argv[2]), plan(registry())
+    )
+    outcome = "applied"
+except ProjectRegistryCutoverInvalid as exc:
+    cause = exc.__cause__
+    outcome = f"{exc}|{getattr(cause, 'errno', None)}"
+finally:
+    resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
+print(outcome)
+"""
+
+
+def test_cutover_reports_a_real_snapshot_write_failure(tmp_path: Path) -> None:
+    """A snapshot the kernel refuses to write stops the cutover before any target changes.
+
+    The cutover runs in a child whose file-size limit (100 bytes) is below the
+    candidate registry snapshot, so the real write fails with ``EFBIG``.
+    """
+    candidate = registry()
+    root, transactions = filesystem(tmp_path, candidate)
+    cutover = plan(candidate)
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            _UNDER_FILE_SIZE_LIMIT,
+            str(root),
+            str(transactions),
+            str(Path(__file__).parent),
+            "100",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    outcome = completed.stdout.splitlines()[-1]
+    assert outcome == f"transaction snapshot could not be created|{errno.EFBIG}"
+    assert not (root / REGISTRY_PATH).exists()
+    assert not any((root / update.output.target_path).exists() for update in cutover.updates)
+
+
+def test_cutover_restores_prior_state_when_a_consumer_directory_refuses_the_write(
+    tmp_path: Path,
+) -> None:
+    """A consumer whose directory is read-only fails the cutover and undoes the earlier writes.
+
+    The first consumer is written for real, the second consumer's directory
+    really refuses the replacement, and the real rollback removes the first.
+    """
+    candidate = registry()
+    root, transactions = filesystem(tmp_path, candidate)
+    cutover = plan(candidate)
+    first_target = root / cutover.updates[0].output.target_path
+    second_target = root / cutover.updates[1].output.target_path
+    second_target.parent.chmod(0o500)
+    try:
+        with pytest.raises(
+            ProjectRegistryCutoverInvalid, match="prior state was restored"
+        ) as caught:
+            apply_project_registry_cutover(root, REGISTRY_PATH, transactions, cutover)
+    finally:
+        second_target.parent.chmod(0o700)
+    assert "atomic replacement failed" in str(caught.value.__cause__)
+    assert not first_target.exists()
+    assert not second_target.exists()
+    assert not (root / REGISTRY_PATH).exists()
 
 
 def test_cutover_rejects_registry_consumer_overlap(tmp_path: Path) -> None:
