@@ -22,14 +22,12 @@ import sys
 from pathlib import Path
 
 import pytest
+from syscall_stop import StopRule, run_stopped
 
 from rigor_foundry import internal_storage
 from rigor_foundry.git_inventory import is_git_ignored
 from rigor_foundry.git_provenance import (
-    _COMMAND_OUTPUT_LIMIT,
-    _COMMAND_TIMEOUT_SECONDS,
     GitRunner,
-    GitTrustPolicy,
 )
 from rigor_foundry.internal_storage import (
     exclusive_lock,
@@ -72,17 +70,41 @@ def _replace(path: Path) -> None:
     os.replace(replacement, path)
 
 
-def test_tracked_check_reports_a_trusted_git_that_vanishes_before_use(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+# Resolves the record path with Git trusted only from the given tool directory,
+# and reports the refusal and the kind of its cause.
+_RESOLVE_WITH_TRUSTED_GIT = """
+import sys
+from pathlib import Path
+
+from rigor_foundry.git_provenance import GitTrustPolicy
+from rigor_foundry.internal_storage import resolve_ignored_path
+
+try:
+    resolve_ignored_path(
+        Path(sys.argv[1]),
+        Path(".rigor-internal/record.json"),
+        label="record",
+        git_trust_policy=GitTrustPolicy(trusted_roots=(sys.argv[2],)),
+    )
+    print("resolved")
+except RuntimeError as exc:
+    print(f"{exc}|{type(exc.__cause__).__name__}")
+"""
+
+
+def test_tracked_check_reports_a_trusted_git_that_vanishes_before_use(tmp_path: Path) -> None:
     """A trusted Git removed before the tracked-path check fails closed with context.
+
+    The resolution runs in a child under strace. Before each Git call the
+    runner hashes the trusted executable through an open descriptor, in two
+    reads. The child is held on leaving the first read of the fourth hash,
+    the one the ``ls-files`` call makes, and the test removes the real
+    executable; the runner then finds it gone, inside the tracked-path check.
 
     Parameters
     ----------
     tmp_path : Path
         Owned repository and trusted tool directory.
-    monkeypatch : pytest.MonkeyPatch
-        Wraps the genuine runner so the executable disappears before the real call.
     """
     root = _repository(tmp_path)
     tools = tmp_path / "tools"
@@ -100,37 +122,16 @@ def test_tracked_check_reports_a_trusted_git_that_vanishes_before_use(
         encoding="utf-8",
     )
     executable.chmod(0o755)
-    run = GitRunner.run
 
-    def remove_before_tracked_check(
-        owner: GitRunner,
-        cwd: Path,
-        *arguments: str,
-        check: bool = True,
-        timeout_seconds: int = _COMMAND_TIMEOUT_SECONDS,
-        output_limit: int = _COMMAND_OUTPUT_LIMIT,
-    ) -> subprocess.CompletedProcess[bytes]:
-        """Remove the real trusted executable only before the tracked-path query."""
-        if "ls-files" in arguments:
-            executable.unlink()
-        return run(
-            owner,
-            cwd,
-            *arguments,
-            check=check,
-            timeout_seconds=timeout_seconds,
-            output_limit=output_limit,
-        )
-
-    monkeypatch.setattr(GitRunner, "run", remove_before_tracked_check)
-    with pytest.raises(RuntimeError, match="git tracked-path check failed") as failure:
-        resolve_ignored_path(
-            root,
-            Path(".rigor-internal/record.json"),
-            label="record",
-            git_trust_policy=GitTrustPolicy(trusted_roots=(str(tools),)),
-        )
-    assert isinstance(failure.value.__cause__, (OSError, RuntimeError))
+    completed = run_stopped(
+        [sys.executable, "-c", _RESOLVE_WITH_TRUSTED_GIT, str(root), str(tools)],
+        StopRule("read", executable, occurrence=7),
+        executable.unlink,
+    )
+    assert completed.returncode == 0, completed.stderr
+    refusal, cause = completed.stdout.splitlines()[-1].split("|")
+    assert "git tracked-path check failed" in refusal
+    assert cause in {"OSError", "FileNotFoundError", "RuntimeError"}
     assert not executable.exists()
 
 
