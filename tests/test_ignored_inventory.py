@@ -21,6 +21,7 @@ from typing import cast
 
 import pytest
 from repository_audit_git_repository import GitRepository
+from syscall_stop import StopRule, run_stopped
 
 import rigor_foundry
 import rigor_foundry.ignored_inventory as ignored_inventory_module
@@ -495,11 +496,26 @@ def test_directory_digest_rejects_nested_directory_replacement(
     assert evidence.reason == "changed-while-read"
 
 
-def test_directory_digest_rejects_entry_inserted_during_manifest_read(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A directory entry inserted before final enumeration invalidates the manifest."""
+# Scans the repository and reports its first ignored-inventory evidence.
+_SCAN_FIRST_EVIDENCE = """
+import sys
+from pathlib import Path
+
+import rigor_foundry
+
+evidence = rigor_foundry.scan_repository(Path(sys.argv[1])).ignored_inventory_evidence[0]
+print(f"{evidence.status}|{evidence.reason}")
+"""
+
+
+def test_directory_digest_rejects_entry_inserted_during_manifest_read(tmp_path: Path) -> None:
+    """A directory entry inserted before final enumeration invalidates the manifest.
+
+    The scan runs in a child under strace, held on leaving the second
+    ``getdents64`` of the declared directory, which ends its first
+    enumeration; the test inserts a real entry, and the final enumeration
+    differs from the first.
+    """
     repository = GitRepository.create(tmp_path / "repository")
     repository.write_policy(
         ignored_inventory=[_declaration("state", ".rigor/state", "directory-sha256")]
@@ -508,28 +524,18 @@ def test_directory_digest_rejects_entry_inserted_during_manifest_read(
     repository.commit()
     state = repository.root / ".rigor/state"
     state.mkdir(parents=True)
-    initial = state.stat()
-    real_listdir = os.listdir
-    enumerations = 0
 
-    def insert_before_final_enumeration(
-        path: os.PathLike[str] | os.PathLike[bytes] | str | bytes | int,
-    ) -> list[str] | list[bytes]:
-        """Insert a real entry before the selected directory's final enumeration."""
-        nonlocal enumerations
-        if isinstance(path, int):
-            observed = os.fstat(path)
-            if (observed.st_dev, observed.st_ino) == (initial.st_dev, initial.st_ino):
-                enumerations += 1
-                if enumerations == 2:
-                    (state / "inserted").write_text("new", encoding="utf-8")
-        return real_listdir(path)
+    def insert() -> None:
+        (state / "inserted").write_text("new", encoding="utf-8")
 
-    monkeypatch.setattr(os, "listdir", insert_before_final_enumeration)
-    evidence = rigor_foundry.scan_repository(repository.root).ignored_inventory_evidence[0]
-    assert enumerations == 2
-    assert evidence.status == "unavailable"
-    assert evidence.reason == "changed-while-read"
+    completed = run_stopped(
+        [sys.executable, "-c", _SCAN_FIRST_EVIDENCE, str(repository.root)],
+        StopRule("getdents64", state, occurrence=2),
+        insert,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "unavailable|changed-while-read"
+    assert (state / "inserted").read_text(encoding="utf-8") == "new"
 
 
 @pytest.mark.parametrize("blocked_name", ["state", "nested"])
