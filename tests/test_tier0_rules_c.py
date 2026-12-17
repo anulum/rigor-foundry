@@ -189,7 +189,7 @@ def test_trained_weights_wait_for_a_project_table(tmp_path: Path) -> None:
         (RUFF_OK, "echo ok # pydoclint src", "gap"),
         (RUFF_OK, "pydoclint --version", "gap"),
         (RUFF_OK, "pydoclint src || true", "gap"),
-        (RUFF_OK, "python -m pydoclint src", "y"),
+        (RUFF_OK, "python -m pydoclint src", "gap"),
         (RUFF_OK.replace('"D"', '"ALL"'), "uv run pydoclint src", "y"),
         (RUFF_OK.replace('"D"', f'"{MISSING_DOCSTRING_CATEGORY}"'), "pydoclint src", "gap"),
         (RUFF_OK.replace("numpy", "google"), "pydoclint src", "gap"),
@@ -223,7 +223,7 @@ def test_docstring_enforcement_requires_both_gates(
         ('import subprocess\nsubprocess.run(["pydoclint", "src"], check=True)', "y"),
         (
             'import subprocess, sys\nsubprocess.check_call((sys.executable, "-m", "pydoclint", "src"))',
-            "y",
+            "gap",
         ),
         ('import subprocess\nsubprocess.run(["echo", "pydoclint"])', "gap"),
         ('import subprocess\nsubprocess.run("echo pydoclint")', "gap"),
@@ -406,6 +406,7 @@ CEILINGS = "[ceilings]\nDOC101 = 2\n"
     ("command", "source", "budget", "status"),
     [
         ("python -m tools.budget", VISITOR_GATE, CEILINGS, "y"),
+        ("python -m tools.check_docstring_budget", VISITOR_GATE, CEILINGS, "y"),
         ("python -m tools.budget", VISITOR_GATE, "[ceilings]", "y"),
         ("python -m tools.budget --help", VISITOR_GATE, CEILINGS, "gap"),
         ("python -m tools.budget_more", VISITOR_GATE, CEILINGS, "gap"),
@@ -441,6 +442,7 @@ def test_docstring_visitor_in_committed_ci(
     files = {
         "pyproject.toml": RUFF_OK,
         "tools/budget.py": source,
+        "tools/check_docstring_budget.py": source,
         ".github/workflows/ci.yml": WORKFLOW + f"      - run: {command}\n",
     }
     if budget is not None:

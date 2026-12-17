@@ -190,7 +190,7 @@ def _runs_pydoclint(view: Tier0View) -> bool:
     """Recognise a direct CI invocation or a Python gate that runs pydoclint."""
     runs = workflow_run_blocks(view)
     direct = re.compile(
-        r"(?m)^[ \t]*(?:uv run )?(?:[\w./-]+/)?(?:python[0-9.]* -m )?pydoclint"
+        r"(?m)^[ \t]*(?:uv run )?(?:[\w./-]+/)?pydoclint"
         r"(?![^\n]*(?:--(?:help|version|exit-zero)\b|[|;&]))[ \t]+[^\s#]"
     )
     if any(direct.search(run) for run in runs):
@@ -227,15 +227,6 @@ def _runs_pydoclint(view: Tier0View) -> bool:
                 continue
             if words[:1] == ["pydoclint"] and len(words) > 1:
                 return True
-            if len(words) > 3 and words[1:3] == ["-m", "pydoclint"]:
-                first = argv.elts[0]
-                if (
-                    isinstance(first, ast.Attribute)
-                    and isinstance(first.value, ast.Name)
-                    and first.value.id == "sys"
-                    and first.attr == "executable"
-                ) or (isinstance(words[0], str) and re.fullmatch(r"python[0-9.]*", words[0])):
-                    return True
     return False
 
 
