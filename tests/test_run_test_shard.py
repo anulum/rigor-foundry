@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -20,8 +21,9 @@ import coverage
 import pytest
 
 from tools._repository import ROOT
+from tools.plan_test_shards import plan_lanes
 from tools.run_test_shard import pytest_command, run_shard
-from tools.test_shard_schedule import COLD_STRATEGY
+from tools.test_shard_schedule import lane_plan_path
 
 FIXTURE_TESTS = """import subprocess
 import sys
@@ -37,6 +39,14 @@ class TestDispatch:
         )
         assert completed.stdout.strip() == "valid"
         assert dispatch(command) in {"1.0", "valid", "unsupported"}
+"""
+# Shards run whole modules, so the fixture has one module per shard of the
+# largest count its tests plan, each exercising the package.
+FIXTURE_MODULES = ("test_shard_one.py", "test_shard_two.py", "test_shard_three.py")
+FIXTURE_MODULE = """def test_version():
+    from rigor_foundry.native_dispatch import dispatch
+
+    assert dispatch("version") == "1.0"
 """
 
 
@@ -64,6 +74,8 @@ def shard_repository(destination: Path) -> Path:
     )
     (destination / "tests").mkdir()
     (destination / "tests/test_dispatch.py").write_text(FIXTURE_TESTS)
+    for name in FIXTURE_MODULES:
+        (destination / "tests" / name).write_text(FIXTURE_MODULE)
     (destination / "pyproject.toml").write_text(
         '[tool.pytest.ini_options]\naddopts = "--strict-config --strict-markers"\n'
         "xfail_strict = true\n"
@@ -75,15 +87,33 @@ def shard_repository(destination: Path) -> Path:
     return destination
 
 
-def shard_environment(root: Path, strategy: str = COLD_STRATEGY) -> dict[str, str]:
+def place_plan(root: Path, count: int = 4) -> Path:
+    """Write this interpreter's shard plan for the fixture, as the plan job would.
+
+    Parameters
+    ----------
+    root : Path
+        Actual fixture repository.
+    count : int
+        Shards to plan.
+
+    Returns
+    -------
+    Path
+        The placed plan, an even split because the fixture has no record.
+    """
+    lane = platform.python_version()
+    plan_lanes(root, [lane], count, root / ".rigor-test-timings", {lane: ""})
+    return lane_plan_path(root, lane)
+
+
+def shard_environment(root: Path) -> dict[str, str]:
     """Supply deterministic explicit run identity and the fixture source import.
 
     Parameters
     ----------
     root : Path
         Actual fixture repository.
-    strategy : str
-        Explicit versioned scheduling cohort.
 
     Returns
     -------
@@ -94,7 +124,6 @@ def shard_environment(root: Path, strategy: str = COLD_STRATEGY) -> dict[str, st
         **os.environ,
         "PYTHONPATH": os.pathsep.join((str(root / "src"), str(ROOT))),
         "PYTHONDONTWRITEBYTECODE": "1",
-        "RIGOR_TEST_SHARD_STRATEGY": strategy,
         "GITHUB_REPOSITORY": "qualification/shards",
         "GITHUB_RUN_ID": "12345",
         "GITHUB_RUN_ATTEMPT": "2",
@@ -103,7 +132,7 @@ def shard_environment(root: Path, strategy: str = COLD_STRATEGY) -> dict[str, st
 
 
 def execute_shard(
-    root: Path, index: int = 0, count: int = 4, strategy: str = COLD_STRATEGY
+    root: Path, index: int = 0, count: int = 4, *, place: bool = True
 ) -> subprocess.CompletedProcess[str]:
     """Execute the actual current launcher in an independent fixture repository.
 
@@ -115,14 +144,17 @@ def execute_shard(
         Selected zero-based partition.
     count : int
         Complete partition count.
-    strategy : str
-        Explicit versioned scheduling cohort.
+    place : bool
+        Place this count's plan first, as the plan job would; ``False`` keeps
+        whatever plan the test placed or left out.
 
     Returns
     -------
     subprocess.CompletedProcess[str]
         Actual process exit and captured pytest diagnostics.
     """
+    if place:
+        place_plan(root, count)
     return subprocess.run(
         [
             sys.executable,
@@ -134,7 +166,7 @@ def execute_shard(
             str(count),
         ],
         cwd=root,
-        env=shard_environment(root, strategy),
+        env=shard_environment(root),
         capture_output=True,
         text=True,
         timeout=30,
@@ -255,6 +287,9 @@ def test_launcher_measures_actual_public_cli_from_complete_source_copy(
         Set only an inherited option that the explicit launcher must not forward.
     """
     root = shard_repository(tmp_path)
+    # One shard runs the focused public test alone, over the real package.
+    for name in FIXTURE_MODULES:
+        (root / "tests" / name).unlink()
     target = root / "src/rigor_foundry"
     shutil.rmtree(target)
     shutil.copytree(

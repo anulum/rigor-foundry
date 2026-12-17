@@ -142,7 +142,6 @@ def test_real_windows_data_maps_every_original_package_and_test_arc(
         "GITHUB_RUN_ID": identity["run_id"],
         "GITHUB_RUN_ATTEMPT": identity["run_attempt"],
         "GITHUB_SHA": identity["head"],
-        "RIGOR_TEST_SHARD_STRATEGY": identity["strategy"],
     }
     actual = json.loads(
         subprocess.check_output(

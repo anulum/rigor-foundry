@@ -43,7 +43,7 @@ def test_actual_native_workflow_passes_the_public_graph_guard() -> None:
         actual["native"]["steps"][4]["run"] == "python -m tools.run_native_tests --role ordinary"
     )
     assert actual["native-quality"]["needs"] == ["native", "native-primary"]
-    assert actual["test"]["needs"] == ["native", "native-primary"]
+    assert actual["test"]["needs"] == ["native", "native-primary", "shard-plan"]
     assert actual["test"]["strategy"]["matrix"]["shard"] == list(range(8))
     assert actual["test-coverage"]["needs"] == [
         "native",

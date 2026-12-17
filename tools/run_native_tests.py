@@ -167,9 +167,7 @@ def run_native_tests(files: Sequence[str] | None = None, *, role: NativeRole = "
     require(source_identity(root, identity_environment) == identity)
     require(native_package_root(root) == package_root)
     require_role_coverage(role, output / ".coverage")
-    artifacts = validate_native_observations(
-        output, selected, require_primary=role == "primary", identity=identity
-    )
+    artifacts = validate_native_observations(output, selected, require_primary=role == "primary")
     record = {
         "schema_version": 2,
         "role": role,

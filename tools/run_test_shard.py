@@ -12,8 +12,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from tools.ordinary_coverage import require_ordinary_coverage
@@ -24,6 +26,7 @@ from tools.test_shard_evidence import (
     validate_artifacts,
     validate_observations,
 )
+from tools.test_shard_schedule import lane_plan_path, load_plan
 
 SHARD_DIRECTORY = Path(".rigor-test-shard")
 
@@ -57,6 +60,8 @@ def pytest_command(index: int, count: int) -> list[str]:
         str(index),
         "--test-shard-count",
         str(count),
+        "--test-shard-plan",
+        str(lane_plan_path(Path("."), platform.python_version())),
         "--test-shard-observations",
         str(SHARD_DIRECTORY / "observations.json"),
         "--junitxml",
@@ -86,6 +91,7 @@ def run_shard(index: int, count: int) -> int:
     require(type(index) is int and type(count) is int and 0 <= index < count)
     root = Path.cwd()
     identity = source_identity(root, dict(os.environ))
+    plan, plan_sha256 = load_plan(root, platform.python_version(), count)
     SHARD_DIRECTORY.mkdir()
     command = pytest_command(index, count)
     environment = {
@@ -94,24 +100,25 @@ def run_shard(index: int, count: int) -> int:
         if not name.startswith(("COVERAGE_", "COV_CORE_")) and name != "PYTEST_ADDOPTS"
     }
     environment["COVERAGE_FILE"] = str((root / SHARD_DIRECTORY / ".coverage").resolve())
+    started = time.monotonic()
     result = subprocess.run(command, env=environment, check=False)
+    wall_seconds = round(time.monotonic() - started, 3)
     if result.returncode != 0:
         return result.returncode
     require(source_identity(root, dict(os.environ)) == identity)
     observations = read_record(SHARD_DIRECTORY / "observations.json")
-    require(observations["strategy"] == identity["strategy"])
-    require(observations["timings"] == json.loads(identity["schedule"]))
-    validate_observations(observations, index, count)
+    validate_observations(observations, index, count, plan, plan_sha256)
     require_ordinary_coverage(SHARD_DIRECTORY / ".coverage")
     artifacts = validate_artifacts(SHARD_DIRECTORY, len(observations["selected"]))
     temporary = SHARD_DIRECTORY / "receipt.pending"
     temporary.write_text(
         json.dumps(
             {
-                "schema_version": 2,
+                "schema_version": 3,
                 "identity": identity,
                 "command": command,
                 "artifacts": artifacts,
+                "wall_seconds": wall_seconds,
             },
             sort_keys=True,
         ),

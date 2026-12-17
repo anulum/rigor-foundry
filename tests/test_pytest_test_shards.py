@@ -16,10 +16,22 @@ import sys
 from pathlib import Path
 
 import pytest
-from test_run_test_shard import execute_shard, shard_environment, shard_repository
+from test_run_test_shard import (
+    FIXTURE_MODULES,
+    execute_shard,
+    place_plan,
+    shard_environment,
+    shard_repository,
+)
 
 from tools._repository import ROOT
-from tools.test_shard_evidence import read_record, validate_junit, validate_observations
+from tools.test_shard_evidence import (
+    UNPLANNED,
+    read_record,
+    validate_junit,
+    validate_observations,
+)
+from tools.test_shard_schedule import module_of, plan_digest, read_document, validate_plan
 
 
 @pytest.mark.parametrize("hook", ["finish", "late-registered-wrapper"])
@@ -67,6 +79,7 @@ def test_actual_final_collection_has_disjoint_complete_parameterized_shards(
     )
     assert control.returncode == 0, control.stdout + control.stderr
     complete: list[str] = json.loads((root / "final-items.json").read_text())
+    plan = validate_plan(read_document(place_plan(root, 4)), count=4)
     seen: list[str] = []
     for index in range(4):
         result = execute_shard(root, index)
@@ -74,13 +87,17 @@ def test_actual_final_collection_has_disjoint_complete_parameterized_shards(
         directory = root / ".rigor-test-shard"
         record = json.loads((directory / "observations.json").read_text())
         assert record["collected"] == complete
-        assert record["selected"] == complete[index::4]
-        assert all("::TestDispatch::test_dispatch[" in item for item in complete)
+        # Each shard runs its planned module's items, in final collection order.
+        assert record["selected"] == [
+            item for item in complete if plan.modules[module_of(item)] == index
+        ]
+        assert len({module_of(item) for item in record["selected"]}) == 1
         seen.extend(record["selected"])
         directory.rename(root / f"retained-{index}")
-    assert len(seen) == len(set(seen)) == len(complete) == 4
-    assert complete[0].endswith("[version1]")
-    assert complete[-1].endswith("[version0]")
+    assert sorted(seen) == sorted(complete) and len(complete) == 7
+    dispatch = [item for item in complete if "::TestDispatch::test_dispatch[" in item]
+    assert dispatch[0].endswith("[version1]")
+    assert dispatch[-1].endswith("[version0]")
 
 
 @pytest.mark.parametrize(
@@ -124,7 +141,9 @@ def test_real_selection_and_early_exit_options_cannot_produce_a_receipt(
     assert not (root / ".rigor-test-shard/receipt.json").exists()
 
 
-@pytest.mark.parametrize("case", ["duplicate", "empty", "missing-arguments", "selected-file"])
+@pytest.mark.parametrize(
+    "case", ["duplicate", "empty", "unplanned", "missing-arguments", "selected-file"]
+)
 def test_actual_collection_refuses_duplicates_empty_partitions_and_partial_commands(
     tmp_path: Path, case: str
 ) -> None:
@@ -145,8 +164,17 @@ def test_actual_collection_refuses_duplicates_empty_partitions_and_partial_comma
         result = execute_shard(root)
         assert "duplicate collected test identity" in result.stdout + result.stderr
     elif case == "empty":
-        result = execute_shard(root, 9, 10)
+        # The plan gives shard 3 a module that now collects nothing.
+        place_plan(root, 4)
+        (root / "tests/test_shard_two.py").write_text("VALUE = 1\n")
+        result = execute_shard(root, 3, 4, place=False)
         assert "empty test shard" in result.stdout + result.stderr
+    elif case == "unplanned":
+        place_plan(root, 4)
+        (root / "tests/test_shard_four.py").write_text("def test_late():\n    pass\n")
+        result = execute_shard(root, 0, 4, place=False)
+        assert "test_shard_four.py" in result.stdout + result.stderr
+        assert "not in the shard plan" in result.stdout + result.stderr
     else:
         args = [sys.executable, "-m", "pytest", "-p", "tools.pytest_test_shards"]
         if case == "selected-file":
@@ -189,7 +217,7 @@ def test_existing_skip_xfail_and_nested_unsharded_pytest_semantics(tmp_path: Pat
     result = execute_shard(root, count=1)
     assert result.returncode == 0, result.stdout + result.stderr
     record = json.loads((root / ".rigor-test-shard/observations.json").read_text())
-    assert len(record["selected"]) == 7
+    assert len(record["selected"]) == 10
     outcomes = [
         phases
         for phases in record["phases"].values()
@@ -198,7 +226,7 @@ def test_existing_skip_xfail_and_nested_unsharded_pytest_semantics(tmp_path: Pat
     assert len(outcomes) == 2
 
 
-@pytest.mark.parametrize("case", ["complete", "reserved", "duplicate", "empty"])
+@pytest.mark.parametrize("case", ["complete", "reserved", "duplicate", "empty", "unplanned"])
 def test_public_pytest_entrypoint_observes_real_collection_and_terminal_phases(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str
 ) -> None:
@@ -234,10 +262,20 @@ def test_public_pytest_entrypoint_observes_real_collection_and_terminal_phases(
         (root / "conftest.py").write_text(
             "def pytest_collection_finish(session):\n    session.items.append(session.items[0])\n"
         )
+    index, count = (3, 4) if case == "empty" else (0, 1)
+    if case != "empty":
+        # This process already imported the real package, so the run keeps to
+        # the rewritten module alone.
+        for name in FIXTURE_MODULES:
+            (root / "tests" / name).unlink()
+    plan_path = place_plan(root, count)
+    if case == "empty":
+        # The plan gives shard 3 a module that now collects nothing.
+        (root / "tests/test_shard_two.py").write_text("VALUE = 1\n")
+    elif case == "unplanned":
+        # A module added after planning is collected but named by no plan.
+        (root / "tests/test_late.py").write_text("def test_late():\n    pass\n")
     monkeypatch.chdir(root)
-    monkeypatch.setenv("RIGOR_TEST_SHARD_STRATEGY", "item-round-robin-v1")
-    index = 9 if case == "empty" else 0
-    count = 10 if case == "empty" else 1
     result = pytest.main(
         [
             "tests",
@@ -247,12 +285,15 @@ def test_public_pytest_entrypoint_observes_real_collection_and_terminal_phases(
             "tools.pytest_test_shards",
             f"--test-shard-index={index}",
             f"--test-shard-count={count}",
+            f"--test-shard-plan={plan_path}",
             "--test-shard-observations=observations.json",
         ]
     )
     if case in {"complete", "reserved"}:
         assert result == 0
-        assert len(validate_observations(read_record(root / "observations.json"), 0, 1)) == 4
+        plan = validate_plan(read_document(plan_path), count=1)
+        observed = read_record(root / "observations.json")
+        assert len(validate_observations(observed, 0, 1, plan, plan_digest(plan_path))) == 4
     else:
         assert result != 0
 
@@ -276,8 +317,6 @@ def test_real_job_argument_subtests_preserve_parent_phases_and_junit_counts(
     name = "tests/test_windows_job_observation.py"
     shutil.copy2(ROOT / name, root / name)
     shutil.copy2(ROOT / "pyproject.toml", root / "pyproject.toml")
-    (root / ".github").mkdir()
-    shutil.copy2(ROOT / ".github/test-timings.json", root / ".github/test-timings.json")
     assert (root / name).read_bytes() == (ROOT / name).read_bytes()
     monkeypatch.chdir(root)
     result = pytest.main(
@@ -295,8 +334,8 @@ def test_real_job_argument_subtests_preserve_parent_phases_and_junit_counts(
     )
     assert result == 0
     observed = read_record(root / "observations.json")
-    assert observed["schema_version"] == 3
-    selected = validate_observations(observed, 0, 1)
+    assert (observed["schema_version"], observed["plan"]) == (4, UNPLANNED)
+    selected = validate_observations(observed, 0, 1, None, UNPLANNED)
     assert len(selected) == 6
     assert sum(len(events) for events in observed["subtests"].values()) == 11
     assert all(
@@ -324,5 +363,8 @@ def test_ordinary_collection_never_imports_reserved_owner_aliases(tmp_path: Path
     result = execute_shard(root, 0, 1)
     assert result.returncode == 0, result.stdout + result.stderr
     observed = read_record(root / ".rigor-test-shard/observations.json")
-    assert len(observed["collected"]) == 4
-    assert all(node.startswith("tests/test_dispatch.py::") for node in observed["collected"])
+    assert len(observed["collected"]) == 7
+    assert not {module_of(node) for node in observed["collected"]} & {
+        f"tests/{name}" for name in PRIMARY_TEST_NAMES
+    }
+    assert sum(node.startswith("tests/test_dispatch.py::") for node in observed["collected"]) == 4

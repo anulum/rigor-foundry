@@ -11,17 +11,31 @@ RigorFoundry — Interpreter test partitions and coverage
 # Interpreter tests and coverage
 
 Each advertised Python interpreter runs the complete pytest collection in eight
-deterministic partitions. The final collection, after ordinary collection hooks,
-is the sole membership source. A longest-first schedule assigns whole modules
-to the least loaded partition using `.github/test-timings.json`. Item order,
-parameters and fixture context stay with the original pytest items. New modules
-receive the median across all valid historical module durations; removed modules are never collected
-from timing hints. The explicit
-`item-round-robin-v1` strategy permits a no-profile cold start; the CI-declared
-`module-lpt-v1` strategy requires its profile. Missing, empty, malformed, linked
-or unreadable expected profiles fail the run. Every
-partition installs the original hash-locked test, native and security tools and
-the separate documentation renderer.
+partitions. Before any partition starts, one `shard-plan` job writes one plan per
+interpreter (`rigor.test-shard-plan.v1`), and every partition of that interpreter
+reads it; no partition chooses its own modules.
+
+- **Discovery.** The plan job finds the modules without importing them: every
+  `tests/**/test_*.py`, minus the separately required primary modules and the
+  conftest's literal `collect_ignore` names, which are the rules collection
+  applies here.
+- **Durations.** It restores each interpreter's newest timing record
+  (`rigor.test-timings.v2`) from the Actions cache and validates it as on save.
+  The record is checked against its cache key, and the plan binds the record's
+  digest and key.
+- **Fallback.** An interpreter whose record the cache evicted uses the newest
+  record of another interpreter, and the job says which.
+- **Assignment.** Whole modules go longest first to the least loaded partition.
+  A module with no record counts at the median, and a recorded module that no
+  longer exists drops out. With no usable record, the plan is an even split by
+  path, announced as a notice.
+- **Matrix.** The plan job proves that the test job's matrix runs exactly the
+  planned interpreters and partitions.
+- **Growth.** It warns when a partition is projected past 12 minutes (the job's
+  limit is 20), with the partition count that would fit and any module that
+  alone passes the target.
+
+The durations are scheduling advice, never an allowlist.
 
 The workflow invokes `python -m tools.run_test_shard --index 0 --count 8` for
 each index from zero through seven. This launcher requires the GitHub repository,
@@ -46,21 +60,25 @@ means that attribution may be incomplete. Keep subprocess branch measurement
 and separate ordinary/primary databases enabled. A successful test process
 with incomplete context attribution does not qualify that attribution.
 
-All partitions and consumers use the same versioned timing snapshot from their
-checkout. Its normalized content is bound into the source identity and retained
-observations in schema version 2; the launcher and union reject a different
-profile, strategy, algorithm version or legacy receipt. Costs use positive
-integer microseconds (nearest-even rounding, minimum one), doubled internally
-to represent even-sized medians exactly. Duration ties use module path order;
-load ties use the lowest shard index. Timing hints
-cannot remove tests or become coverage evidence. The initial snapshot aggregates
-all four Python 3.12 JUnit shards from workflow run `40844337454` at revision
-`1ba6c7893ef43102ca391aa7f621f7f19895c620`, containing 6,473 tests across
-374 modules. Durations are advisory seconds including setup and teardown.
-Refresh the snapshot from a complete successful collection and review the diff;
-independently restored mutable caches must never choose partition membership.
-Eight partitions reduce predicted per-job test work, but hosted runtime, queue
-delay and runner-minute changes require measurement after publication.
+Each partition reads its interpreter's plan from `.rigor-test-shard-plan/`. Its
+observations (schema version 4) name the plan's SHA-256. A collected module the
+plan does not name stops the partition before any test runs. The receipt (schema
+version 3) also records the partition's wall time.
+
+The union reads the same plan and refuses observations that name another plan,
+or a selection other than the plan's. A planned module that collects nothing on
+one interpreter, for example after a module-level `importorskip`, is reported as
+a notice, not refused. Native file runs read no plan; their observations say so.
+
+The plan artifact belongs to the run, not to an attempt. After a successful push
+to `main` only, a `shard-timings` job turns each interpreter's retained JUnit
+cases, selections and receipts into that interpreter's next timing record. It
+saves the record under a run-and-attempt key; pull requests read records but
+never write them. Each JUnit class is given to the one module whose dotted path
+it starts with, so a test class generated at import time is counted with its
+module. The job reports each partition's wall time beside the sum of its test
+times. The gap is import and collection time, which test times miss. A record
+that does not add up fails the job visibly.
 
 Each interpreter's union job downloads only artifacts from the same run attempt.
 `python -m tools.combine_test_shards --directory test-shards --count 8` requires

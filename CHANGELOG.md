@@ -7,6 +7,19 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- CI plans each interpreter's test partitions once per run.
+  - The plan uses the module durations that the last successful run on `main`
+    recorded.
+  - A `shard-plan` job writes one plan per interpreter, and every partition reads
+    it.
+  - A `shard-timings` job records the next durations from that run's own JUnit
+    cases, on `main` only.
+  - Unknown modules count at the median. An evicted record falls back to another
+    interpreter's. With no record, the plan is an announced even split.
+  - The plan job proves the test matrix and warns when a partition would pass
+    12 minutes.
+  - The committed `.github/test-timings.json` and its strategies are retired.
+
 - `rigor standards-audit` reads generation records of the addendum generator.
   - A record holds the scanner document and the blob id of every committed file
     the generator read. The audit reads the files from the source revision.

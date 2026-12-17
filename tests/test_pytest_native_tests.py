@@ -19,7 +19,7 @@ import pytest
 
 from tools import pytest_native_tests
 from tools._repository import ROOT
-from tools.test_shard_evidence import validate_observations
+from tools.test_shard_evidence import UNPLANNED, validate_observations
 
 NATIVE_OWNER = "tests/test_windows_job_observation.py"
 
@@ -75,7 +75,7 @@ def test_complete_native_file_preserves_real_parent_and_subtest_events(tmp_path:
     result = native_pytest(output, NATIVE_OWNER)
     assert result.returncode == 0, result.stdout + result.stderr
     record = json.loads(output.read_text())
-    selected = validate_observations(record, 0, 1)
+    selected = validate_observations(record, 0, 1, None, UNPLANNED)
     assert len(selected) == 6
     assert all(node.startswith(NATIVE_OWNER + "::") for node in selected)
     assert sum(map(len, record["subtests"].values())) == 11

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import platform
 import warnings
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -22,6 +23,7 @@ import coverage
 from tools.native_coverage import native_coverage_inputs
 from tools.run_test_shard import pytest_command
 from tools.test_shard_evidence import digest, require, source_identity, validate_receipt
+from tools.test_shard_schedule import load_plan, module_of
 
 
 @contextmanager
@@ -60,16 +62,23 @@ def combine_shards(directory: Path, count: int, native_directory: Path | None = 
     require({path.name for path in directory.iterdir()} == expected)
     root = Path.cwd()
     identity = source_identity(root, dict(os.environ))
+    plan, plan_sha256 = load_plan(root, platform.python_version(), count)
     collected: list[str] | None = None
     inputs: list[str] = []
     for index in range(count):
         shard = directory / f"shard-{index}"
         require(shard.is_dir() and not shard.is_symlink())
-        actual = validate_receipt(shard, identity, index, count, pytest_command(index, count))
+        actual = validate_receipt(
+            shard, identity, index, count, pytest_command(index, count), plan, plan_sha256
+        )
         if collected is None:
             collected = actual
         require(actual == collected)
         inputs.append(str((shard / ".coverage").resolve()))
+    # A planned module can collect nothing on one interpreter (a module-level
+    # importorskip); the plan is advice there, so it is reported, not refused.
+    for name in sorted(set(plan.modules) - {module_of(node) for node in collected or []}):
+        print(f"::notice::{name} is planned but collected no test item on this lane")
     native_inputs, packages, tests = native_coverage_inputs(root, native_directory, identity)
     inputs.extend(native_inputs)
     measured = coverage.Coverage(config_file="pyproject.toml", data_file=".coverage")
@@ -101,8 +110,13 @@ def combine_shards(directory: Path, count: int, native_directory: Path | None = 
     require(source_identity(Path.cwd(), dict(os.environ)) == identity)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     """Run the complete-union gate for the current interpreter and run attempt.
+
+    Parameters
+    ----------
+    argv : list[str] | None
+        The arguments, or ``None`` for the process's own.
 
     Returns
     -------
@@ -113,7 +127,7 @@ def main() -> int:
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--count", type=int, required=True)
     parser.add_argument("--native-directory", type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     combine_shards(args.directory, args.count, args.native_directory)
     return 0
 

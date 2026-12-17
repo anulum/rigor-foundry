@@ -24,11 +24,14 @@ from tools.ci_native_workflows import (
 )
 from tools.ci_workflows import (
     CI_WORKFLOWS,
+    PLAN_DOWNLOAD,
     PYTHON_VERSIONS,
     REQUIRED_JOB,
     SARIF_SCHEMA_STEP,
     SHARD_COUNT,
+    SHARD_PLAN_JOB,
     SHARD_STEP,
+    SHARD_TIMINGS_JOB,
     SHARD_UPLOAD,
     UNION_DOWNLOAD,
     UNION_STEP,
@@ -52,8 +55,8 @@ tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP/rigor-actionlint" act
 "$RUNNER_TEMP/rigor-actionlint/actionlint" -version
 "$RUNNER_TEMP/rigor-actionlint/actionlint"
 python -m tools.check_ci_workflows
-python -m ruff check --config 'lint.per-file-ignores={}' --config 'lint.ignore=[]' tools/test_shard_schedule.py tools/ci_workflows.py tools/ci_native_workflows.py tools/check_ci_workflows.py tools/pytest_test_shards.py tools/test_shard_evidence.py tools/run_test_shard.py tools/combine_test_shards.py tests/test_test_shard_schedule.py tests/test_ci_workflows.py tests/test_ci_native_workflows.py tests/test_check_ci_workflows.py tests/test_pytest_test_shards.py tests/test_test_shard_evidence.py tests/test_run_test_shard.py tests/test_combine_test_shards.py tests/test_ci_workflow.py tests/test_documentation_publication.py tests/test_packaging_contract.py tests/test_pypi_downloads.py tools/check_full_file_coverage.py tests/test_check_full_file_coverage.py tools/native_test_evidence.py tools/run_native_tests.py tools/pytest_native_tests.py tools/native_coverage.py tests/test_native_test_evidence.py tests/test_run_native_tests.py tests/test_pytest_native_tests.py tests/test_native_coverage.py tools/native_test_profiles.py tools/ordinary_coverage.py tests/test_native_test_profiles.py tests/test_ordinary_coverage.py tests/test_native_coverage_ownership.py tests/test_native_observation_identity.py tools/ci_editor_workflows.py tests/test_ci_editor_workflows.py tools/workflow_hardening.py tests/test_workflow_hardening.py
-python -m pytest tests/test_test_shard_schedule.py tests/test_ci_workflows.py tests/test_ci_native_workflows.py tests/test_check_ci_workflows.py tests/test_pytest_test_shards.py tests/test_test_shard_evidence.py tests/test_run_test_shard.py tests/test_combine_test_shards.py tests/test_ci_workflow.py tests/test_documentation_publication.py tests/test_packaging_contract.py tests/test_pypi_downloads.py tests/test_check_full_file_coverage.py --cov=tools.test_shard_schedule --cov=test_test_shard_schedule --cov=tools.ci_workflows --cov=tools.ci_native_workflows --cov=test_ci_native_workflows --cov=tools.check_ci_workflows --cov=tools.pytest_test_shards --cov=tools.test_shard_evidence --cov=tools.run_test_shard --cov=tools.combine_test_shards --cov=test_ci_workflows --cov=test_check_ci_workflows --cov=test_pytest_test_shards --cov=test_test_shard_evidence --cov=test_run_test_shard --cov=test_combine_test_shards --cov=test_ci_workflow --cov=test_documentation_publication --cov=test_packaging_contract --cov=test_pypi_downloads --cov=tools.check_full_file_coverage --cov=test_check_full_file_coverage tests/test_ci_editor_workflows.py --cov=tools.ci_editor_workflows --cov=test_ci_editor_workflows tests/test_workflow_hardening.py --cov=tools.workflow_hardening --cov=test_workflow_hardening --cov-branch --cov-report=term-missing --cov-fail-under=100
+python -m ruff check --config 'lint.per-file-ignores={}' --config 'lint.ignore=[]' tools/test_shard_schedule.py tools/plan_test_shards.py tools/record_test_timings.py tools/ci_workflows.py tools/ci_native_workflows.py tools/check_ci_workflows.py tools/pytest_test_shards.py tools/test_shard_evidence.py tools/run_test_shard.py tools/combine_test_shards.py tests/test_test_shard_schedule.py tests/test_plan_test_shards.py tests/test_record_test_timings.py tests/test_ci_workflows.py tests/test_ci_native_workflows.py tests/test_check_ci_workflows.py tests/test_pytest_test_shards.py tests/test_test_shard_evidence.py tests/test_run_test_shard.py tests/test_combine_test_shards.py tests/test_ci_workflow.py tests/test_documentation_publication.py tests/test_packaging_contract.py tests/test_pypi_downloads.py tools/check_full_file_coverage.py tests/test_check_full_file_coverage.py tools/native_test_evidence.py tools/run_native_tests.py tools/pytest_native_tests.py tools/native_coverage.py tests/test_native_test_evidence.py tests/test_run_native_tests.py tests/test_pytest_native_tests.py tests/test_native_coverage.py tools/native_test_profiles.py tools/ordinary_coverage.py tests/test_native_test_profiles.py tests/test_ordinary_coverage.py tests/test_native_coverage_ownership.py tests/test_native_observation_identity.py tools/ci_editor_workflows.py tests/test_ci_editor_workflows.py tools/workflow_hardening.py tests/test_workflow_hardening.py
+python -m pytest tests/test_test_shard_schedule.py tests/test_plan_test_shards.py tests/test_record_test_timings.py tests/test_ci_workflows.py tests/test_ci_native_workflows.py tests/test_check_ci_workflows.py tests/test_pytest_test_shards.py tests/test_test_shard_evidence.py tests/test_run_test_shard.py tests/test_combine_test_shards.py tests/test_ci_workflow.py tests/test_documentation_publication.py tests/test_packaging_contract.py tests/test_pypi_downloads.py tests/test_check_full_file_coverage.py --cov=tools.test_shard_schedule --cov=test_test_shard_schedule --cov=tools.plan_test_shards --cov=test_plan_test_shards --cov=tools.record_test_timings --cov=test_record_test_timings --cov=tools.ci_workflows --cov=tools.ci_native_workflows --cov=test_ci_native_workflows --cov=tools.check_ci_workflows --cov=tools.pytest_test_shards --cov=tools.test_shard_evidence --cov=tools.run_test_shard --cov=tools.combine_test_shards --cov=test_ci_workflows --cov=test_check_ci_workflows --cov=test_pytest_test_shards --cov=test_test_shard_evidence --cov=test_run_test_shard --cov=test_combine_test_shards --cov=test_ci_workflow --cov=test_documentation_publication --cov=test_packaging_contract --cov=test_pypi_downloads --cov=tools.check_full_file_coverage --cov=test_check_full_file_coverage tests/test_ci_editor_workflows.py --cov=tools.ci_editor_workflows --cov=test_ci_editor_workflows tests/test_workflow_hardening.py --cov=tools.workflow_hardening --cov=test_workflow_hardening --cov-branch --cov-report=term-missing --cov-fail-under=100
 """,
 }
 
@@ -203,7 +206,7 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
         job = document["jobs"][name]
         _require(not set(job).intersection({"if", "continue-on-error", "defaults"}))
         prerequisites = {
-            "test": ["native", "native-primary"],
+            "test": ["native", "native-primary", "shard-plan"],
             "vscode": ["vscode-native", "vscode-host"],
         }
         _require(
@@ -224,7 +227,6 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
         execution["env"]
         == {
             "PYTHONPATH": "${{ github.workspace }}/src",
-            "RIGOR_TEST_SHARD_STRATEGY": "module-lpt-v1",
         }
     )
     _require(
@@ -235,7 +237,11 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
         }
     )
     _require(execution["steps"][:1] == [HARDEN_RUNNER_STEP])
-    _require(execution["steps"][-3:] == [SARIF_SCHEMA_STEP, SHARD_STEP, SHARD_UPLOAD])
+    _require(
+        execution["steps"][-4:] == [SARIF_SCHEMA_STEP, PLAN_DOWNLOAD, SHARD_STEP, SHARD_UPLOAD]
+    )
+    _require(test_jobs["shard-plan"] == SHARD_PLAN_JOB)
+    _require(test_jobs["shard-timings"] == SHARD_TIMINGS_JOB)
     union = test_jobs["test-coverage"]
     _require(
         set(union) == {"needs", "if", "env", "runs-on", "timeout-minutes", "strategy", "steps"}
@@ -249,7 +255,6 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
         union["env"]
         == {
             "PYTHONPATH": "${{ github.workspace }}/src",
-            "RIGOR_TEST_SHARD_STRATEGY": "module-lpt-v1",
             "TEST_RESULT": "${{ needs.test.result }}",
             "NATIVE_RESULT": "${{ needs.native.result }}",
             "NATIVE_QUALITY_RESULT": "${{ needs['native-quality'].result }}",
@@ -263,10 +268,10 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
     _require(union["steps"][:1] == [HARDEN_RUNNER_STEP])
     steps = union["steps"][1:]
     _require(
-        len(steps) == 10
+        len(steps) == 11
         and steps[0] == UNION_PREREQUISITE_STEP
-        and steps[4:7] == [UNION_DOWNLOAD, NATIVE_COVERAGE_DOWNLOAD, UNION_STEP]
-        and steps[8] == NATIVE_WHOLE_FILE_STEP
+        and steps[4:8] == [UNION_DOWNLOAD, NATIVE_COVERAGE_DOWNLOAD, PLAN_DOWNLOAD, UNION_STEP]
+        and steps[9] == NATIVE_WHOLE_FILE_STEP
     )
     _require(steps[1] == execution["steps"][1])
     _require(
@@ -288,14 +293,14 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
         }
     )
     _require(
-        steps[7]
+        steps[8]
         == {
             "name": "Enforce exact native dispatch coverage",
             "run": "python -m coverage report --include='*/native_dispatch.py' --fail-under=100",
         }
     )
     _require(
-        steps[9]
+        steps[10]
         == {
             "uses": SHARD_UPLOAD["uses"],
             "if": "matrix.python-version == '3.12.13'",

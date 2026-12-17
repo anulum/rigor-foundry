@@ -9,8 +9,7 @@
 
 from __future__ import annotations
 
-import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Literal
 
@@ -22,6 +21,7 @@ from tools.ordinary_coverage import require_ordinary_coverage
 from tools.test_shard_evidence import (
     ARTIFACT_NAMES,
     IDENTITY_FIELDS,
+    UNPLANNED,
     artifact_bytes,
     read_record,
     require,
@@ -96,7 +96,6 @@ def validate_native_observations(
     files: Sequence[str],
     *,
     require_primary: bool,
-    identity: Mapping[str, str] | None = None,
 ) -> dict[str, str]:
     """Reconcile real successful pytest phases, selected owners and retained branch data.
 
@@ -108,10 +107,6 @@ def validate_native_observations(
         Expected complete test-file selection.
     require_primary : bool
         Require the competent owner's twelve native regressions without skips.
-    identity : Mapping[str, str] or None
-        Expected source-bound observation strategy and timing snapshot. Producers
-        and receipt consumers always supply this; standalone observation parsing
-        makes no source/run identity claim.
 
     Returns
     -------
@@ -119,10 +114,8 @@ def validate_native_observations(
         Digests of all three validated raw observations.
     """
     observed = read_record(directory / "observations.json")
-    if identity is not None:
-        require(observed["strategy"] == identity["strategy"])
-        require(observed["timings"] == json.loads(identity["schedule"]))
-    selected = validate_observations(observed, 0, 1)
+    # A native run is one explicit partition over declared files; it reads no plan.
+    selected = validate_observations(observed, 0, 1, None, UNPLANNED)
     require({node.split("::", 1)[0] for node in selected} == set(files))
     if require_primary:
         # Independent replays retain their actual file-ID namespaces; the consumer
@@ -221,7 +214,6 @@ def validate_native_receipt(
             directory,
             files,
             require_primary=role == "primary",
-            identity=identity,
         )
     )
     require(set(record["artifacts"]) == set(ARTIFACT_NAMES))

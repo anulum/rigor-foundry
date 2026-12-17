@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -26,6 +27,7 @@ from test_run_test_shard import execute_shard, shard_environment, shard_reposito
 from tools.run_test_shard import pytest_command
 from tools.test_shard_evidence import (
     MAX_ARTIFACT_BYTES,
+    UNPLANNED,
     artifact_bytes,
     read_record,
     source_identity,
@@ -33,6 +35,25 @@ from tools.test_shard_evidence import (
     validate_observations,
     validate_receipt,
 )
+from tools.test_shard_schedule import ShardPlan, load_plan
+
+
+def lane_plan(root: Path, count: int = 1) -> tuple[ShardPlan, str]:
+    """Return the plan a fixture's shards read, with the digest of its bytes.
+
+    Parameters
+    ----------
+    root : Path
+        The fixture repository.
+    count : int
+        The shard count it was planned for.
+
+    Returns
+    -------
+    tuple[ShardPlan, str]
+        The plan and its SHA-256.
+    """
+    return load_plan(root, platform.python_version(), count)
 
 
 @pytest.fixture(scope="module")
@@ -69,8 +90,10 @@ def test_real_receipt_and_source_identity_bind_config_and_runtime(
     """
     root = successful_shard
     identity = source_identity(root, shard_environment(root))
-    collection = validate_receipt(root / ".rigor-test-shard", identity, 0, 1, pytest_command(0, 1))
-    assert len(collection) == 4
+    collection = validate_receipt(
+        root / ".rigor-test-shard", identity, 0, 1, pytest_command(0, 1), *lane_plan(root)
+    )
+    assert len(collection) == 7
     copy = shard_repository(tmp_path)
     original = source_identity(copy, shard_environment(copy))
     assert original == identity
@@ -128,10 +151,10 @@ def test_bounded_records_refuse_ambiguous_or_nonregular_artifacts(
     [
         ("extra", 1),
         ("schema_version", 1),
-        ("schema_version", 2),
-        ("strategy", "unknown-v1"),
-        ("timings", []),
-        ("timings", {"tests/test_dispatch.py": 1}),
+        ("schema_version", 3),
+        ("plan", "a" * 64),
+        ("plan", UNPLANNED),
+        ("plan", None),
         ("index", True),
         ("index", 1),
         ("count", True),
@@ -167,7 +190,7 @@ def test_real_observations_refuse_wrong_identity_collection_or_phase_set(
     observed = read_record(successful_shard / ".rigor-test-shard/observations.json")
     observed[field] = value
     with pytest.raises(ValueError):
-        validate_observations(observed, 0, 1)
+        validate_observations(observed, 0, 1, *lane_plan(successful_shard))
 
 
 @pytest.mark.parametrize(
@@ -195,7 +218,7 @@ def test_missing_reordered_and_failing_real_phase_observations_refuse(
     observed = read_record(successful_shard / ".rigor-test-shard/observations.json")
     observed["phases"][observed["selected"][0]] = phases
     with pytest.raises(ValueError):
-        validate_observations(observed, 0, 1)
+        validate_observations(observed, 0, 1, *lane_plan(successful_shard))
 
 
 @pytest.mark.parametrize(
@@ -217,7 +240,7 @@ def test_actual_subtest_accounting_refuses_missing_or_nonpassing_call_events(
     observed = read_record(successful_shard / ".rigor-test-shard/observations.json")
     observed["subtests"] = {observed["selected"][0]: events}
     with pytest.raises(ValueError):
-        validate_observations(observed, 0, 1)
+        validate_observations(observed, 0, 1, *lane_plan(successful_shard))
 
 
 def test_subtest_events_cannot_belong_to_a_parent_skipped_during_setup(
@@ -235,7 +258,7 @@ def test_subtest_events_cannot_belong_to_a_parent_skipped_during_setup(
     observed["phases"][node] = [["setup", "skipped"], ["teardown", "passed"]]
     observed["subtests"] = {node: [["call", "passed"]]}
     with pytest.raises(ValueError):
-        validate_observations(observed, 0, 1)
+        validate_observations(observed, 0, 1, *lane_plan(successful_shard))
 
 
 @pytest.mark.parametrize("case", ["missing", "sequence", "non-list-events"])
@@ -337,6 +360,10 @@ def test_actual_junit_and_raw_database_must_be_readable_and_complete(
         ("extra", True),
         ("schema_version", True),
         ("schema_version", 1),
+        ("schema_version", 2),
+        ("wall_seconds", 0),
+        ("wall_seconds", True),
+        ("wall_seconds", float("inf")),
         ("identity", {}),
         ("command", ["true"]),
         ("artifacts", {}),
@@ -364,9 +391,11 @@ def test_receipt_cannot_replace_actual_run_identity_command_or_artifact_hashes(
     (directory / "receipt.json").write_text(json.dumps(receipt))
     identity = source_identity(successful_shard, shard_environment(successful_shard))
     with pytest.raises(ValueError):
-        validate_receipt(directory, identity, 0, 1, pytest_command(0, 1))
+        validate_receipt(
+            directory, identity, 0, 1, pytest_command(0, 1), *lane_plan(successful_shard)
+        )
     with pytest.raises(ValueError):
-        validate_receipt(directory, {}, 0, 1, pytest_command(0, 1))
+        validate_receipt(directory, {}, 0, 1, pytest_command(0, 1), *lane_plan(successful_shard))
 
 
 @pytest.mark.parametrize("case", ["line-only", "unrelated-source"])
@@ -424,3 +453,29 @@ def test_real_runtime_coverage_requires_branch_observations_for_the_package(
     assert measured.returncode == 0, measured.stdout + measured.stderr
     with pytest.raises(ValueError):
         validate_artifacts(directory, 4)
+
+
+def test_observations_are_judged_against_the_plan_the_union_read(
+    successful_shard: Path, tmp_path: Path
+) -> None:
+    """Refuse a plan that names no module of the collection, and an unplanned run of two.
+
+    Parameters
+    ----------
+    successful_shard : Path
+        Immutable original successful process evidence, planned as one shard.
+    tmp_path : Path
+        Holds a plan for another suite.
+    """
+    observed = read_record(successful_shard / ".rigor-test-shard/observations.json")
+    plan, digest = lane_plan(successful_shard)
+    assert validate_observations(observed, 0, 1, plan, digest) == observed["collected"]
+    other = ShardPlan(plan.lane, 1, plan.strategy, None, {"tests/test_other.py": 0})
+    with pytest.raises(ValueError):
+        validate_observations(observed, 0, 1, other, digest)
+    observed["plan"] = UNPLANNED
+    assert validate_observations(observed, 0, 1, None, UNPLANNED) == observed["collected"]
+    with pytest.raises(ValueError):
+        validate_observations(observed, 0, 2, None, UNPLANNED)
+    with pytest.raises(ValueError):
+        validate_observations(observed, 0, 1, None, digest)

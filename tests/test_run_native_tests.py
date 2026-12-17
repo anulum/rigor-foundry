@@ -54,8 +54,7 @@ def native_repository(root: Path) -> Path:
     (root / "tools").mkdir()
     for path in (ROOT / "tools").glob("*.py"):
         shutil.copyfile(path, root / "tools" / path.name)
-    (root / ".github").mkdir()
-    for name in ("pyproject.toml", ".gitignore", ".github/test-timings.json"):
+    for name in ("pyproject.toml", ".gitignore"):
         shutil.copyfile(ROOT / name, root / name)
     for arguments in (
         ["init", "--initial-branch=main", "--quiet"],

@@ -73,12 +73,9 @@ def test_actual_complete_union_keeps_every_input_and_exports_exact_xml(
         for path in directory.rglob("*")
         if path.is_file()
     }
-    monkeypatch.setattr(
-        sys, "argv", ["combine-test-shards", "--directory", str(directory), "--count", "4"]
-    )
     with warnings.catch_warnings(record=True) as emitted:
         warnings.simplefilter("always", ResourceWarning)
-        assert main() == 0
+        assert main(["--directory", str(directory), "--count", "4"]) == 0
         gc.collect()
     assert not emitted
     assert (root / "coverage.xml").is_file()
@@ -116,21 +113,17 @@ def test_complete_linux_shards_cannot_replace_missing_required_native_platforms(
         monkeypatch.setenv(name, value)
     native = root / "native"
     (native / "win32").mkdir(parents=True)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "combine-test-shards",
-            "--directory",
-            str(root / "test-shards"),
-            "--count",
-            "4",
-            "--native-directory",
-            str(native),
-        ],
-    )
     with pytest.raises(ValueError):
-        main()
+        main(
+            [
+                "--directory",
+                str(root / "test-shards"),
+                "--count",
+                "4",
+                "--native-directory",
+                str(native),
+            ]
+        )
     assert not (root / ".coverage").exists()
     assert not (root / "coverage.xml").exists()
 
@@ -229,7 +222,8 @@ def test_actual_partial_runtime_data_refuses_both_original_thresholds(
         Independent raw report directory.
     """
     root = shutil.copytree(complete_union, tmp_path / "repository")
-    raw = root / "test-shards/shard-0/.coverage"
+    # Shard 1 runs a module that only asks for the version: partial runtime data.
+    raw = root / "test-shards/shard-1/.coverage"
     environment = {**shard_environment(root), "COVERAGE_FILE": str(raw)}
     for arguments in (["--fail-under=98"], ["--include=*/native_dispatch.py", "--fail-under=100"]):
         result = subprocess.run(
@@ -282,3 +276,37 @@ def test_actual_union_module_entrypoint_requires_complete_attempt(
     )
     assert valid.returncode == 0, valid.stdout + valid.stderr
     assert (root / "coverage.xml").is_file()
+
+
+def test_a_planned_module_that_collects_nothing_is_reported_not_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Combine a complete run whose plan names a module that collected no item.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Independent repository whose fifth module defines no test.
+    monkeypatch : pytest.MonkeyPatch
+        Set real working directory and explicit run environment only.
+    capsys : pytest.CaptureFixture[str]
+        The union's report and notices.
+    """
+    root = shard_repository(tmp_path / "repository")
+    # The even plan gives this module to shard 0 beside the dispatch tests, as a
+    # module-level skip on one interpreter would leave it.
+    (root / "tests/test_shard_zero.py").write_text("VALUE = 0\n")
+    directory = root / "test-shards"
+    directory.mkdir()
+    for index in range(4):
+        result = execute_shard(root, index)
+        assert result.returncode == 0, result.stdout + result.stderr
+        (root / ".rigor-test-shard").rename(directory / f"shard-{index}")
+    monkeypatch.chdir(root)
+    for name, value in shard_environment(root).items():
+        monkeypatch.setenv(name, value)
+    assert main(["--directory", str(directory), "--count", "4"]) == 0
+    notice = (
+        "::notice::tests/test_shard_zero.py is planned but collected no test item on this lane"
+    )
+    assert capsys.readouterr().out.count(notice) == 1

@@ -673,6 +673,13 @@ def test_stable_required_contexts_execute_the_actual_strict_shell(state: str) ->
         "schema-removed",
         "schema-after-shard",
         "schema-unchecked",
+        "plan-removed",
+        "plan-needs",
+        "plan-job",
+        "plan-artifact",
+        "timings-on-every-event",
+        "timings-job",
+        "union-plan",
         "union-needs",
         "union-if",
         "union-env",
@@ -709,7 +716,7 @@ def test_actual_complete_shard_and_union_graph_refuses_partial_execution(
     if case == "shard-count":
         execution["strategy"]["matrix"]["shard"].pop()
     elif case == "execution-env":
-        execution["env"].pop("RIGOR_TEST_SHARD_STRATEGY")
+        execution["env"]["RIGOR_TEST_SHARD_STRATEGY"] = "module-lpt-v1"
     elif case == "interpreter":
         execution["strategy"]["matrix"]["python-version"].pop()
     elif case == "fail-fast":
@@ -721,15 +728,35 @@ def test_actual_complete_shard_and_union_graph_refuses_partial_execution(
     elif case == "attempt-upload":
         execution["steps"][-1]["with"]["name"] = "shared-attempt-input"
     elif case.startswith("schema-"):
-        schema = execution["steps"][-3]
+        schema = execution["steps"][-4]
         assert schema["name"] == "Fetch the pinned SARIF schema"
         assert "sha256sum --check --strict" in schema["run"]
         if case == "schema-removed":
-            del execution["steps"][-3]
+            del execution["steps"][-4]
         elif case == "schema-after-shard":
-            execution["steps"][-3:-1] = [execution["steps"][-2], schema]
+            execution["steps"][-4:-1] = [execution["steps"][-3], execution["steps"][-2], schema]
         else:
             schema["run"] = schema["run"].replace("sha256sum --check --strict", "true")
+    elif case == "plan-removed":
+        assert execution["steps"][-3]["with"]["name"] == "test-shard-plan-${{ github.run_id }}"
+        del execution["steps"][-3]
+    elif case == "plan-needs":
+        execution["needs"].remove("shard-plan")
+    elif case == "plan-job":
+        document["jobs"]["shard-plan"]["steps"][-2]["run"] += " --count 7"
+    elif case == "plan-artifact":
+        upload = document["jobs"]["shard-plan"]["steps"][-1]["with"]
+        upload["name"] = "test-shard-plan-${{ github.run_id }}-${{ github.run_attempt }}"
+    elif case == "timings-on-every-event":
+        del document["jobs"]["shard-timings"]["if"]
+    elif case == "timings-job":
+        document["jobs"]["shard-timings"]["steps"][-1]["with"]["key"] = "rigor-test-timings"
+    elif case == "union-plan":
+        union["steps"] = [
+            step
+            for step in union["steps"]
+            if step.get("with", {}).get("name") != ("test-shard-plan-${{ github.run_id }}")
+        ]
     elif case in {"union-needs", "union-if", "union-env", "union-timeout", "union-matrix"}:
         field, value = {
             "union-needs": ("needs", []),

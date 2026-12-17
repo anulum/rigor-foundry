@@ -31,8 +31,10 @@
         "native",
         "native-primary",
         "native-quality",
+        "shard-plan",
         "test",
-        "test-coverage"
+        "test-coverage",
+        "shard-timings"
       ]
     },
     ".github/workflows/ci-vscode.yml": {

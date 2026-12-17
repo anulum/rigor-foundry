@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Native observation identity qualification
-"""Bind actual observation schedules at both public producer and consumer boundaries."""
+"""Hold native observations to one unplanned partition at the producer and the consumer."""
 
 from __future__ import annotations
 
@@ -19,15 +19,14 @@ from test_run_native_tests import NATIVE_OWNER, execute_native, native_repositor
 from test_run_native_tests import completed_native as completed_native
 
 from tools.native_coverage import native_coverage_inputs
-from tools.test_shard_evidence import digest, read_record
-from tools.test_shard_schedule import COLD_STRATEGY, WARM_STRATEGY
+from tools.test_shard_evidence import UNPLANNED, digest, read_record
 
 
-@pytest.mark.parametrize("case", ["strategy", "timings"])
-def test_ordinary_consumer_refuses_changed_observation_cohort(
+@pytest.mark.parametrize("case", ["plan", "selection"])
+def test_ordinary_consumer_refuses_a_planned_or_partial_native_observation(
     completed_native: Path, tmp_path: Path, case: str
 ) -> None:
-    """Refuse invalid copies whose updated digest agrees with a different cohort.
+    """Refuse invalid copies whose updated digest claims a plan or drops an item.
 
     Parameters
     ----------
@@ -36,7 +35,7 @@ def test_ordinary_consumer_refuses_changed_observation_cohort(
     tmp_path : Path
         Owned known-invalid artifact copy; no raw arcs are altered.
     case : str
-        Change the algorithm/cohort or only its advisory duration snapshot.
+        Claim a shard plan's digest, or select less than was collected.
     """
     directory = tmp_path / "native"
     artifact = shutil.copytree(
@@ -44,13 +43,14 @@ def test_ordinary_consumer_refuses_changed_observation_cohort(
     )
     record = read_record(artifact / "receipt.json")
     observed = read_record(artifact / "observations.json")
-    assert observed["strategy"] == record["identity"]["strategy"] == WARM_STRATEGY
+    assert observed["plan"] == UNPLANNED
+    assert observed["selected"] == observed["collected"]
+    assert all(node.startswith(NATIVE_OWNER) for node in observed["selected"])
     before = digest(artifact / ".coverage")
-    if case == "strategy":
-        observed["strategy"] = COLD_STRATEGY
-        observed["timings"] = {}
+    if case == "plan":
+        observed["plan"] = "a" * 64
     else:
-        observed["timings"] = {NATIVE_OWNER: 12345.0}
+        observed["selected"] = observed["selected"][1:]
     (artifact / "observations.json").write_text(json.dumps(observed))
     record["artifacts"]["observations.json"] = digest(artifact / "observations.json")
     (artifact / "receipt.json").write_text(json.dumps(record))
@@ -65,7 +65,7 @@ def test_ordinary_consumer_refuses_changed_observation_cohort(
     assert digest(artifact / ".coverage") == before
 
 
-@pytest.mark.parametrize("case", ["strategy", "timings"])
+@pytest.mark.parametrize("case", ["plan", "selection"])
 def test_actual_native_cli_refuses_observation_change_before_publication(
     completed_native: Path, tmp_path: Path, case: str
 ) -> None:
@@ -78,7 +78,7 @@ def test_actual_native_cli_refuses_observation_change_before_publication(
     tmp_path : Path
         Genuine ordinary-only Git fixture and unchanged production package.
     case : str
-        Change the emitted algorithm/cohort or duration snapshot after observation.
+        Claim a shard plan, or drop a selected item, after observation.
     """
     root = native_repository(tmp_path / "repository")
     (root / "conftest.py").write_text(
@@ -87,15 +87,15 @@ def test_actual_native_cli_refuses_observation_change_before_publication(
         "    path = Path('.rigor-native-coverage/observations.json')\n"
         "    record = json.loads(path.read_text())\n"
         + (
-            "    record['strategy'] = 'item-round-robin-v1'\n    record['timings'] = {}\n"
-            if case == "strategy"
-            else "    record['timings'] = {'tests/test_windows_job_observation.py': 12345.0}\n"
+            "    record['plan'] = 'a' * 64\n"
+            if case == "plan"
+            else "    record['selected'] = record['selected'][1:]\n"
         )
         + "    path.write_text(json.dumps(record))\n"
     )
     result = execute_native(root)
     observed = read_record(root / ".rigor-native-coverage/observations.json")
-    assert observed["exitstatus"] == 0 and len(observed["selected"]) == 6
+    assert observed["exitstatus"] == 0 and len(observed["collected"]) == 6
     baseline = read_record(completed_native / ".rigor-native-coverage/observations.json")
     assert observed["collected"] == baseline["collected"]
     assert observed["phases"] == baseline["phases"]

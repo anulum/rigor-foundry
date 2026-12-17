@@ -17,7 +17,6 @@ jobs:
     env: &id001
       PYTHONPATH: ${{ github.workspace }}
       PYTHONUTF8: '1'
-      RIGOR_TEST_SHARD_STRATEGY: module-lpt-v1
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     strategy:
@@ -125,7 +124,6 @@ jobs:
     timeout-minutes: 15
     env:
       PYTHONPATH: ${{ github.workspace }}/src
-      RIGOR_TEST_SHARD_STRATEGY: module-lpt-v1
       NATIVE_RESULT: ${{ needs.native.result }}
       PRIMARY_RESULT: ${{ needs['native-primary'].result }}
     steps:
@@ -179,10 +177,68 @@ jobs:
         python -m tools.check_full_file_coverage --data-file .coverage tools/native_test_evidence.py tools/run_native_tests.py tools/pytest_native_tests.py tools/native_coverage.py tests/test_native_test_evidence.py tests/test_run_native_tests.py tests/test_pytest_native_tests.py tests/test_native_coverage.py tools/native_test_profiles.py tools/ordinary_coverage.py tests/test_native_test_profiles.py tests/test_ordinary_coverage.py tests/test_native_coverage_ownership.py tests/test_native_observation_identity.py
 
         '
+  shard-plan:
+    env:
+      PYTHONPATH: ${{ github.workspace }}/src
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+    - name: Harden the runner (egress audit)
+      uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
+      with:
+        egress-policy: audit
+    - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      with:
+        python-version: 3.12.13
+        cache: pip
+        cache-dependency-path: |
+          requirements/bootstrap.txt
+          requirements/ci.txt
+    - name: Install hash-locked shard timing environment
+      run: |
+        python -m pip install --require-hashes -r requirements/bootstrap.txt
+        python -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt
+    - name: Restore the 3.11.15 timing record
+      id: timings-3-11-15
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: .rigor-test-timings/3.11.15.json
+        key: rigor-test-timings-v2-3.11.15-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: rigor-test-timings-v2-3.11.15-
+    - name: Restore the 3.12.13 timing record
+      id: timings-3-12-13
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: .rigor-test-timings/3.12.13.json
+        key: rigor-test-timings-v2-3.12.13-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: rigor-test-timings-v2-3.12.13-
+    - name: Restore the 3.13.14 timing record
+      id: timings-3-13-14
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: .rigor-test-timings/3.13.14.json
+        key: rigor-test-timings-v2-3.13.14-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: rigor-test-timings-v2-3.13.14-
+    - name: Plan every lane's shards from the records
+      env:
+        TIMINGS_KEY_3_11_15: ${{ steps.timings-3-11-15.outputs.cache-matched-key }}
+        TIMINGS_KEY_3_12_13: ${{ steps.timings-3-12-13.outputs.cache-matched-key }}
+        TIMINGS_KEY_3_13_14: ${{ steps.timings-3-13-14.outputs.cache-matched-key }}
+      run: python -m tools.plan_test_shards --count 8 --lane 3.11.15 --cache-key "3.11.15=$TIMINGS_KEY_3_11_15" --lane 3.12.13 --cache-key "3.12.13=$TIMINGS_KEY_3_12_13" --lane 3.13.14 --cache-key "3.13.14=$TIMINGS_KEY_3_13_14"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: test-shard-plan-${{ github.run_id }}
+        path: .rigor-test-shard-plan/
+        include-hidden-files: true
+        if-no-files-found: error
+        retention-days: 14
+        overwrite: true
   test:
     env:
       PYTHONPATH: ${{ github.workspace }}/src
-      RIGOR_TEST_SHARD_STRATEGY: module-lpt-v1
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -251,6 +307,10 @@ jobs:
         schema="$RUNNER_TEMP/sarif-schema-2.1.0.json"
         curl --proto '=https' --tlsv1.2 --fail --location --output "$schema" "$(python -m tools.sarif_schema_pin url)"
         printf '%s  %s\n' "$(python -m tools.sarif_schema_pin sha256)" "$schema" | sha256sum --check --strict
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: test-shard-plan-${{ github.run_id }}
+        path: .rigor-test-shard-plan
     - name: Run exhaustive CI-owned suite
       env:
         RIGOR_DOCUMENTATION_PYTHON: ${{ runner.temp }}/rigor-docs-venv/bin/python
@@ -268,6 +328,7 @@ jobs:
     needs:
     - native
     - native-primary
+    - shard-plan
   test-coverage:
     needs:
     - native
@@ -276,7 +337,6 @@ jobs:
     - test
     env:
       PYTHONPATH: ${{ github.workspace }}/src
-      RIGOR_TEST_SHARD_STRATEGY: module-lpt-v1
       TEST_RESULT: ${{ needs.test.result }}
       NATIVE_RESULT: ${{ needs.native.result }}
       NATIVE_QUALITY_RESULT: ${{ needs['native-quality'].result }}
@@ -330,6 +390,10 @@ jobs:
       with:
         pattern: native-python-ordinary-*-${{ matrix.python-version }}-${{ github.run_attempt }}
         path: native-data
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: test-shard-plan-${{ github.run_id }}
+        path: .rigor-test-shard-plan
     - name: Combine complete interpreter coverage
       shell: bash
       run: "set -euo pipefail\nfor index in 0 1 2 3 4 5 6 7; do\n  mv \"test-shards/test-shard-${{ matrix.python-version }}-${{ github.run_attempt }}-$index\" \"test-shards/shard-$index\"\ndone\nfor platform in win32 darwin; do\n  mv \"native-data/native-python-ordinary-$platform-${{ matrix.python-version }}-${{ github.run_attempt }}\" \"native-data/$platform\"\ndone\npython -m tools.combine_test_shards --directory test-shards --count 8 --native-directory native-data\n"
@@ -347,5 +411,57 @@ jobs:
         if-no-files-found: error
         retention-days: 14
     if: ${{ always() }}
+  shard-timings:
+    needs:
+    - test-coverage
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    env:
+      PYTHONPATH: ${{ github.workspace }}/src
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version:
+        - 3.11.15
+        - 3.12.13
+        - 3.13.14
+    steps:
+    - name: Harden the runner (egress audit)
+      uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
+      with:
+        egress-policy: audit
+    - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      with:
+        python-version: ${{ matrix.python-version }}
+        cache: pip
+        cache-dependency-path: |
+          requirements/bootstrap.txt
+          requirements/ci.txt
+    - name: Install hash-locked shard timing environment
+      run: |
+        python -m pip install --require-hashes -r requirements/bootstrap.txt
+        python -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        pattern: test-shard-${{ matrix.python-version }}-${{ github.run_attempt }}-*
+        path: test-shards
+    - name: Name each shard's retained evidence
+      shell: bash
+      run: |
+        set -euo pipefail
+        for index in 0 1 2 3 4 5 6 7; do
+          mv "test-shards/test-shard-${{ matrix.python-version }}-${{ github.run_attempt }}-$index" "test-shards/shard-$index"
+        done
+    - name: Record this lane's module durations
+      run: python -m tools.record_test_timings --directory test-shards --lane ${{ matrix.python-version }} --count 8 --output .rigor-test-timings/${{ matrix.python-version }}.json
+    - name: Save this lane's record for the next run
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: .rigor-test-timings/${{ matrix.python-version }}.json
+        key: rigor-test-timings-v2-${{ matrix.python-version }}-${{ github.run_id }}-${{ github.run_attempt }}
 'on':
   workflow_call:

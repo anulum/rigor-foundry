@@ -46,7 +46,6 @@ NATIVE_JOB: dict[str, Any] = {
     "env": {
         "PYTHONPATH": "${{ github.workspace }}",
         "PYTHONUTF8": "1",
-        "RIGOR_TEST_SHARD_STRATEGY": "module-lpt-v1",
     },
     "runs-on": "${{ matrix.runner }}",
     "timeout-minutes": 20,
@@ -173,7 +172,6 @@ NATIVE_QUALITY_JOB = {
     "timeout-minutes": 15,
     "env": {
         "PYTHONPATH": "${{ github.workspace }}/src",
-        "RIGOR_TEST_SHARD_STRATEGY": "module-lpt-v1",
         "NATIVE_RESULT": "${{ needs.native.result }}",
         "PRIMARY_RESULT": "${{ needs['native-primary'].result }}",
     },

@@ -31,6 +31,7 @@ from tools.native_test_evidence import (
 from tools.native_test_profiles import DARWIN_TEST_FILES
 from tools.test_shard_evidence import (
     ARTIFACT_NAMES,
+    UNPLANNED,
     digest,
     read_record,
     source_identity,
@@ -247,7 +248,7 @@ def test_actual_primary_observations_have_all_required_successful_calls(
         == "primary"
     )
     observed = read_record(actual_primary_artifacts / "observations.json")
-    selected = validate_observations(observed, 0, 1)
+    selected = validate_observations(observed, 0, 1, None, UNPLANNED)
     files = sorted({node.split("::", 1)[0] for node in selected})
     assert PRIMARY_TEST_NAMES.issubset({Path(name.replace("\\", "/")).name for name in files})
     assert validate_native_observations(actual_primary_artifacts, files, require_primary=True) == {
@@ -272,7 +273,7 @@ def test_primary_admission_refuses_missing_actual_parent_or_subtest_success(
     """
     directory = shutil.copytree(actual_primary_artifacts, tmp_path / "artifacts")
     observed = read_record(directory / "observations.json")
-    selected = validate_observations(observed, 0, 1)
+    selected = validate_observations(observed, 0, 1, None, UNPLANNED)
     files = sorted({node.split("::", 1)[0] for node in selected})
     node = next(
         item

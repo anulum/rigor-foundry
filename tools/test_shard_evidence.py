@@ -19,7 +19,10 @@ from xml.parsers import expat
 import coverage
 
 from tools.ordinary_coverage import require_ordinary_coverage
-from tools.test_shard_schedule import WARM_STRATEGY, partition, read_timings
+from tools.test_shard_schedule import ShardPlan, plan_selection, validate_seconds
+
+# A single explicit partition, such as a native file run, reads no plan.
+UNPLANNED = "unplanned"
 
 MAX_ARTIFACT_BYTES = 64 * 1024 * 1024
 IDENTITY_FIELDS = {
@@ -30,12 +33,10 @@ IDENTITY_FIELDS = {
     "python",
     "source",
     "config",
-    "schedule",
-    "strategy",
 }
 OBSERVATION_FIELDS = {
     "schema_version",
-    "strategy",
+    "plan",
     "index",
     "count",
     "collected",
@@ -43,7 +44,6 @@ OBSERVATION_FIELDS = {
     "phases",
     "subtests",
     "exitstatus",
-    "timings",
 }
 ARTIFACT_NAMES = ("observations.json", "junit.xml", ".coverage")
 
@@ -160,9 +160,7 @@ def source_identity(root: Path, environment: dict[str, str]) -> dict[str, str]:
     ):
         source.update(name.encode() + b"\0")
         source.update(bytes.fromhex(digest(Path(__file__).with_name(name + ".py"))))
-    strategy = environment.get("RIGOR_TEST_SHARD_STRATEGY", WARM_STRATEGY)
     result = {
-        "strategy": strategy,
         "repository": environment.get("GITHUB_REPOSITORY", ""),
         "run_id": environment.get("GITHUB_RUN_ID", ""),
         "run_attempt": environment.get("GITHUB_RUN_ATTEMPT", ""),
@@ -170,16 +168,15 @@ def source_identity(root: Path, environment: dict[str, str]) -> dict[str, str]:
         "python": platform.python_version(),
         "source": source.hexdigest(),
         "config": digest(root / "pyproject.toml"),
-        "schedule": json.dumps(
-            read_timings(root, strategy), sort_keys=True, separators=(",", ":")
-        ),
     }
     require(all(result.values()))
     return result
 
 
-def validate_observations(record: dict[str, Any], index: int, count: int) -> list[str]:
-    """Require exact ordered collection, selection and successful terminal phases.
+def validate_observations(
+    record: dict[str, Any], index: int, count: int, plan: ShardPlan | None, plan_sha256: str
+) -> list[str]:
+    """Require exact ordered collection, the planned selection and successful phases.
 
     Parameters
     ----------
@@ -189,6 +186,12 @@ def validate_observations(record: dict[str, Any], index: int, count: int) -> lis
         Required zero-based partition index.
     count : int
         Required number of partitions.
+    plan : ShardPlan | None
+        The lane's plan, which every partition of the run read, or ``None`` for
+        one explicit partition that selects everything it collected.
+    plan_sha256 : str
+        The digest of the plan's bytes, which the observations must name, or
+        ``UNPLANNED`` without a plan.
 
     Returns
     -------
@@ -196,7 +199,9 @@ def validate_observations(record: dict[str, Any], index: int, count: int) -> lis
         Complete ordered collection, identical across all partitions.
     """
     require(set(record) == OBSERVATION_FIELDS)
-    require(type(record["schema_version"]) is int and record["schema_version"] == 3)
+    require(type(record["schema_version"]) is int and record["schema_version"] == 4)
+    require(record["plan"] == plan_sha256)
+    require(plan.count == count if plan is not None else count == 1 and plan_sha256 == UNPLANNED)
     require(type(record["index"]) is int and record["index"] == index)
     require(type(record["count"]) is int and record["count"] == count)
     require(type(record["exitstatus"]) is int and record["exitstatus"] == 0)
@@ -204,7 +209,10 @@ def validate_observations(record: dict[str, Any], index: int, count: int) -> lis
     require(isinstance(collected, list) and bool(collected))
     require(all(isinstance(item, str) and bool(item) for item in collected))
     require(len(set(collected)) == len(collected))
-    selected = partition(collected, count, record["timings"], record["strategy"])[index]
+    try:
+        selected = list(collected) if plan is None else plan_selection(plan, collected, index)
+    except ValueError:
+        selected = []
     require(bool(selected) and record["selected"] == selected)
     phases = record["phases"]
     require(isinstance(phases, dict) and set(phases) == set(selected))
@@ -323,7 +331,13 @@ def validate_artifacts(directory: Path, selected_count: int) -> dict[str, str]:
 
 
 def validate_receipt(
-    directory: Path, identity: dict[str, str], index: int, count: int, command: list[str]
+    directory: Path,
+    identity: dict[str, str],
+    index: int,
+    count: int,
+    command: list[str],
+    plan: ShardPlan,
+    plan_sha256: str,
 ) -> list[str]:
     """Validate a completed same-attempt receipt against every actual artifact.
 
@@ -339,6 +353,10 @@ def validate_receipt(
         Expected complete partition count.
     command : list[str]
         Exact invocation shared by this partition and its consumer.
+    plan : ShardPlan
+        The lane's plan, which the union read.
+    plan_sha256 : str
+        The digest of that plan's bytes, which the observations must name.
 
     Returns
     -------
@@ -347,13 +365,12 @@ def validate_receipt(
     """
     require(set(identity) == IDENTITY_FIELDS and all(identity.values()))
     receipt = read_record(directory / "receipt.json")
-    require(set(receipt) == {"schema_version", "identity", "command", "artifacts"})
-    require(type(receipt["schema_version"]) is int and receipt["schema_version"] == 2)
+    require(set(receipt) == {"schema_version", "identity", "command", "artifacts", "wall_seconds"})
+    require(type(receipt["schema_version"]) is int and receipt["schema_version"] == 3)
     require(receipt["identity"] == identity and receipt["command"] == command)
+    validate_seconds(receipt["wall_seconds"])
     observed = read_record(directory / "observations.json")
-    require(observed["strategy"] == identity["strategy"])
-    require(observed["timings"] == json.loads(identity["schedule"]))
-    collected = validate_observations(observed, index, count)
+    collected = validate_observations(observed, index, count, plan, plan_sha256)
     require_ordinary_coverage(directory / ".coverage")
     require(receipt["artifacts"] == validate_artifacts(directory, len(observed["selected"])))
     return collected

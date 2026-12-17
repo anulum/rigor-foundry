@@ -5,19 +5,19 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Final pytest collection partitioning
-"""Partition actual collected items and retain provisional execution observations."""
+"""Select the collected items the run's shard plan gives this shard, and observe them."""
 
 from __future__ import annotations
 
 import json
-import os
 from collections.abc import Generator
 from pathlib import Path
 
 import pytest
 
 from tools.native_test_profiles import PRIMARY_TEST_NAMES
-from tools.test_shard_schedule import WARM_STRATEGY, partition, read_timings
+from tools.test_shard_evidence import UNPLANNED
+from tools.test_shard_schedule import plan_digest, plan_selection, read_document, validate_plan
 
 
 class ShardObserver:
@@ -26,7 +26,7 @@ class ShardObserver:
     Parameters
     ----------
     config : pytest.Config
-        Invocation containing explicit index, count and provisional output.
+        Invocation containing explicit index, count, plan and provisional output.
     """
 
     def __init__(self, config: pytest.Config) -> None:
@@ -38,8 +38,10 @@ class ShardObserver:
         self.selected: list[str] = []
         self.phases: dict[str, list[list[str]]] = {}
         self.subtests: dict[str, list[list[str]]] = {}
-        self.strategy = os.environ.get("RIGOR_TEST_SHARD_STRATEGY", WARM_STRATEGY)
-        self.timings = read_timings(Path.cwd(), self.strategy)
+        plan = config.getoption("test_shard_plan")
+        # One explicit partition, such as a native file run, selects all it collects.
+        self.plan = validate_plan(read_document(Path(plan)), count=self.count) if plan else None
+        self.plan_sha256 = plan_digest(Path(plan)) if plan else UNPLANNED
 
     @pytest.hookimpl(wrapper=True, tryfirst=True)
     def pytest_runtestloop(self, session: pytest.Session) -> Generator[None, object, object]:
@@ -63,14 +65,20 @@ class ShardObserver:
         Raises
         ------
         pytest.UsageError
-            Collection identities or the selected partition are incomplete.
+            Collection identities repeat, a collected module is not in the plan,
+            or the plan gives this shard nothing.
         """
         self.collected = [item.nodeid for item in session.items]
         if len(set(self.collected)) != len(self.collected):
             raise pytest.UsageError("duplicate collected test identity")
-        selected = set(
-            partition(self.collected, self.count, self.timings, self.strategy)[self.index]
-        )
+        try:
+            selected = set(
+                self.collected
+                if self.plan is None
+                else plan_selection(self.plan, self.collected, self.index)
+            )
+        except ValueError as error:
+            raise pytest.UsageError(str(error)) from error
         session.items[:] = [item for item in session.items if item.nodeid in selected]
         self.selected = [item.nodeid for item in session.items]
         session.testscollected = len(session.items)
@@ -106,15 +114,14 @@ class ShardObserver:
         self.output.write_text(
             json.dumps(
                 {
-                    "schema_version": 3,
-                    "strategy": self.strategy,
+                    "schema_version": 4,
+                    "plan": self.plan_sha256,
                     "index": self.index,
                     "count": self.count,
                     "collected": self.collected,
                     "selected": self.selected,
                     "phases": self.phases,
                     "subtests": self.subtests,
-                    "timings": self.timings,
                     "exitstatus": int(exitstatus),
                 },
                 sort_keys=True,
@@ -134,6 +141,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     group = parser.getgroup("complete test shards")
     group.addoption("--test-shard-index", type=int)
     group.addoption("--test-shard-count", type=int)
+    group.addoption("--test-shard-plan")
     group.addoption("--test-shard-observations")
 
 
@@ -153,6 +161,7 @@ def pytest_configure(config: pytest.Config) -> None:
     index = config.getoption("test_shard_index")
     count = config.getoption("test_shard_count")
     output = config.getoption("test_shard_observations")
+    plan = config.getoption("test_shard_plan")
     forbidden = (
         "collectonly",
         "maxfail",
@@ -173,6 +182,7 @@ def pytest_configure(config: pytest.Config) -> None:
         or type(count) is not int
         or not 0 <= index < count
         or not output
+        or not plan
         or config.args != ["tests"]
         or any(config.getoption(name, default=None) for name in forbidden)
     ):
