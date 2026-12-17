@@ -7,6 +7,16 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rigor standards-audit` reports a `surfaces` block and an `eligibility` block.
+  - **`surfaces`** holds a public repository's tracked files to a committed,
+    digest-pinned public-surface policy, evaluated by Git over committed bytes, with
+    exceptions that are exact strings scoped to a repository and paths. It lists
+    README table rows that advertise `planned` or `aligned` claims, and reports test
+    evidence for every promoted claim.
+  - **`eligibility`** is recomputed from every gate's block, fail-closed, with each
+    blocker listed on its own. It is never eligible yet, because no pack-signing
+    authority binds a pass, and no inventory of generated outputs exists.
+
 - `rigor standards-audit` reports a `release` block, the first half of the SLSA
   provenance release gate. It verifies a release's Sigstore bundles in process under
   a pinned trusted root for the release's repository, source commit and tag, checks

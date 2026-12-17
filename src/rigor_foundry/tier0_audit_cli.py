@@ -61,12 +61,13 @@ def _committed_profile(
 
 @dataclass(frozen=True)
 class Tier0Run:
-    """One Tier 0 audit run from command-line inputs: its profile, tree and result."""
+    """One Tier 0 audit run from command-line inputs: its profile, tree, result and remote facts."""
 
     profile: Tier0Profile
     profile_bytes: bytes
     committed: CommittedTree
     result: Tier0Result
+    remote: RemoteFacts
 
 
 def add_tier0_input_arguments(parser: argparse.ArgumentParser) -> None:
@@ -146,7 +147,7 @@ def tier0_run(
         else None,
         input_digests=inputs,
     )
-    return Tier0Run(profile, profile_bytes, committed, result)
+    return Tier0Run(profile, profile_bytes, committed, result, remote)
 
 
 def _run(

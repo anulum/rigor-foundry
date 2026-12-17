@@ -383,6 +383,37 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   known combinations are reported as a variant awaiting an equivalence decision;
   anything unknown is unclassified). No record has a pinned digest yet, so the
   `-sha256` pins are admitted only in a dry run.
+- **The `surfaces` block.** It reports what an audited commit shows publicly, under
+  RIGOR's own committed public-surface policy, whose SHA-256 the block records with
+  RIGOR's version:
+  - **Visibility** comes from the Tier 0 snapshot (`--snapshot`), which is not
+    authenticated host evidence. Without it the coverage is unknown.
+  - **A public repository** has every tracked file at the commit as a public
+    surface. Each rule is a POSIX extended expression that Git evaluates over the
+    committed bytes. The rules cover agent vendor and model names, transcript
+    identifiers, private coordination paths, preview markers, internal work
+    identifiers and self-asserted conformance badges.
+  - **Exceptions** are exact strings scoped to a repository and paths, each with
+    its reason and the reading that admitted it. A finding reports the rule, path
+    and line, never the text.
+  - **A README table row** that lists a `planned` or `aligned` claim is a finding.
+  - **Test evidence.** For every promoted claim, on any surface and in a private
+    repository too, the block reports whether the claim has test evidence. It has
+    it only when its evidence routes raise no reason at all.
+  - **Never complete yet.** No pinned inventory of generated and externally
+    published outputs exists yet, so none of them is checked or regenerated.
+- **The `eligibility` block.** It is recomputed after every gate and lists every
+  blocker with its gate and code, so no blocker hides another. The blockers are:
+  - a dry run;
+  - an open Tier 0 row;
+  - an incomplete publication, headers, release or surfaces block;
+  - an unknown release scope, or a historical assessment;
+  - unknown surface coverage;
+  - a control whose applicability is unknown, that nobody claims, that is a gap,
+    or that has not passed;
+  - the absent pack-signing authority.
+
+  The last means it is never eligible yet.
 - **The audit's instant.** The command reads the UTC clock once when it starts,
   records it as `audited_at`, and uses it for every time check, the header year
   included.

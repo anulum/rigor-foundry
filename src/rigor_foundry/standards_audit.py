@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Final, cast
 
@@ -66,6 +66,7 @@ from .standards_contract import (
     ContractContext,
     evaluate_contract,
 )
+from .standards_eligibility import evaluate_eligibility
 from .standards_evidence import ClaimContext, Finding, evaluate_claim, repeated_evidence
 from .standards_headers import evaluate_headers
 from .standards_publication import (
@@ -85,8 +86,10 @@ from .standards_release_records import (
     PINNED_RELEASE_VERIFICATION_SHA256,
 )
 from .standards_reviewer_roster import parse_reviewer_roster
+from .standards_surface_policy import packaged_surface_policy
+from .standards_surfaces import SurfaceClaim, evaluate_surfaces
 from .tier0_profile import PINNED_PROFILE_SHA256
-from .tier0_repository import CommittedTree
+from .tier0_repository import CommittedTree, RemoteFacts
 from .tier0_result import Tier0Result
 from .trust import VerificationTrustStore
 from .verification_policy import OfflineTrustPolicy
@@ -162,7 +165,9 @@ class StandardsInputs:
     """Everything one standards audit reads, with the digests it is bound by.
 
     ``audited_at`` is the audit's own instant, taken once when the audit starts
-    and outside every input; every time check of the audit uses it.
+    and outside every input; every time check of the audit uses it. ``remote``
+    holds the caller's snapshot facts, which only say, unauthenticated, whether the
+    repository is public.
     """
 
     tier0: Tier0Result
@@ -181,6 +186,7 @@ class StandardsInputs:
     publication: StandardsPublication | None = None
     bases: Sequence[StandardsBase] = ()
     release: ReleaseInputs | None = None
+    remote: RemoteFacts = field(default_factory=RemoteFacts)
 
 
 _Claim = tuple[list[Finding], bool, bool, str]
@@ -639,6 +645,18 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
         audited_at=inputs.audited_at,
         inputs=inputs.release or ReleaseInputs(),
     )
+    surfaces = evaluate_surfaces(
+        tree,
+        remote=inputs.remote,
+        repository=tier0.repository,
+        claims=[
+            SurfaceClaim(standard_id, status, promoted, tuple(item.code for item in found))
+            for standard_id, (found, _bound, promoted, status) in sorted(claims.items())
+        ],
+        policy=packaged_surface_policy(),
+    )
+    blocks = {"publication": publication, "headers": headers, "release": release}
+    blocks["surfaces"] = surfaces
     claimed = inputs.claims
     return {
         "schema_version": STANDARDS_RESULT_SCHEMA,
@@ -671,7 +689,8 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
         "packs": packs,
         "controls": controls,
         "applicability_counts": counts,
-        "publication": publication,
-        "headers": headers,
-        "release": release,
+        **blocks,
+        "eligibility": evaluate_eligibility(
+            dry_run=inputs.dry_run, tier0=tier0, controls=controls, blocks=blocks
+        ),
     }

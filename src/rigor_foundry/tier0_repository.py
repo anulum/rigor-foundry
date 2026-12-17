@@ -39,6 +39,17 @@ _NAMED_ADDRESS = re.compile(r"(?P<name>.*?)\s*<(?P<address>[^<>]*)>\s*")
 _AUTHORED_BY = re.compile(r"Authored by (?P<names>.+?) \((?P<address>[^()\s]+)\)\s*")
 _NAME_SEPARATOR = re.compile(r"\s*(?:&|,|\band\b)\s*")
 _SIGNATURE_HEADERS = (b"gpgsig ", b"gpgsig-sha256 ")
+# Committed bytes as text, whatever attributes say, without entering submodules.
+_LINE_GREP = (
+    "grep",
+    "-z",
+    "-n",
+    "-a",
+    "-E",
+    "--no-recurse-submodules",
+    "--no-color",
+    "--no-column",
+)
 
 
 class RepositoryError(RuntimeError):
@@ -436,7 +447,9 @@ class CommittedTree:
                 changed.append(path.decode("utf-8", errors="replace"))
         return tuple(sorted(changed))
 
-    def matching_lines(self, pattern: str) -> tuple[tuple[str, int, str], ...]:
+    def matching_lines(
+        self, pattern: str, *, ignore_case: bool = False
+    ) -> tuple[tuple[str, int, str], ...]:
         """Return every line of a tracked file at the revision that matches ``pattern``.
 
         Every regular file's committed bytes are searched as text, whatever the
@@ -447,6 +460,8 @@ class CommittedTree:
         ----------
         pattern : str
             A POSIX extended regular expression.
+        ignore_case : bool
+            Match without regard to case.
 
         Returns
         -------
@@ -461,25 +476,9 @@ class CommittedTree:
         """
         if self.unborn_head:
             return ()
-        code, data = _run(
-            self.runner,
-            self.path,
-            "grep",
-            "-z",
-            "-n",
-            "-a",
-            "-E",
-            "--no-recurse-submodules",
-            "--no-color",
-            "--no-column",
-            "--full-name",
-            "-e",
-            pattern,
-            self.revision,
-            "--",
-            ".",
-            check=False,
-        )
+        case = ("-i",) if ignore_case else ()
+        arguments = (*_LINE_GREP, *case, "--full-name", "-e", pattern, self.revision, "--", ".")
+        code, data = _run(self.runner, self.path, *arguments, check=False)
         if code == 1:
             return ()
         if code != 0:

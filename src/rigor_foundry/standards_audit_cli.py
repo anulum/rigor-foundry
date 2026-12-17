@@ -262,6 +262,7 @@ def _run(
             publication=_publication(args),
             bases=_bases(args),
             release=_release(args),
+            remote=run.remote,
         )
     )
     text = json.dumps(result, sort_keys=True, separators=(",", ":")) + "\n"
