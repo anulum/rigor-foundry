@@ -14,11 +14,18 @@ another module. That is an attribute or item assigned or deleted through a name
 the module imported, ``setattr``, ``delattr`` or ``object.__setattr__`` on such a
 name, or a write through ``globals()``, ``locals()`` or ``vars()``. These tests
 refuse each of those forms in every module of the package.
+
+A call can also change another module's objects, for example ``HANDLERS.append(fn)``
+or a registering decorator. So every call a module makes while it is imported,
+rooted in a name it imported from the package, must be on a reviewed list of calls
+that change no shared state. No class may have a creation hook
+(``__init_subclass__``, ``__set_name__`` or a ``metaclass``) that could register it.
 """
 
 from __future__ import annotations
 
 import ast
+from collections.abc import Iterator
 from importlib import resources
 from importlib.resources.abc import Traversable
 
@@ -27,6 +34,21 @@ import pytest
 PACKAGE = "rigor_foundry"
 NAMESPACES = frozenset({"globals", "locals", "vars"})
 SETTERS = frozenset({"setattr", "delattr", "object.__setattr__", "object.__delattr__"})
+# Every call a package module makes while it is imported, rooted in a name it
+# imported from the package, with why it changes no shared state.
+REVIEWED_IMPORT_TIME_CALLS = {
+    "DigestReading": "constructs a frozen dataclass",
+    "DiscoveryLimits": "constructs a frozen dataclass that validates its fields",
+    "PolicyReadBudget1.build": "classmethod that constructs a frozen, validated budget",
+    "RuleGuidance": "constructs a frozen dataclass that validates its fields",
+    "RuleGuidanceCase": "constructs a frozen dataclass",
+    "YamlLimits": "constructs a frozen dataclass",
+    "main": "__main__.py runs the command line only when started as a program",
+    "profile_by_name": "looks a built-in profile up in a constant table",
+    "remote_row": "returns a new closure over its argument",
+    "suffixes_with": "returns a new frozenset from a constant table",
+}
+CREATION_HOOKS = frozenset({"__init_subclass__", "__set_name__"})
 
 
 def _modules(folder: Traversable, prefix: str) -> dict[str, bytes]:
@@ -103,6 +125,149 @@ def _foreign_writes(source: bytes) -> list[str]:
         ):
             found.append(f"{node.lineno}: {ast.unparse(node)}")
     return found
+
+
+def _package_names(tree: ast.Module) -> set[str]:
+    """Return every name an import of the package itself binds in the module."""
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and (
+            node.level or (node.module or "").split(".")[0] == PACKAGE
+        ):
+            names.update(alias.asname or alias.name for alias in node.names)
+        elif isinstance(node, ast.Import):
+            names.update(
+                (alias.asname or alias.name).split(".")[0]
+                for alias in node.names
+                if alias.name.split(".")[0] == PACKAGE
+            )
+    return names
+
+
+def _import_time(tree: ast.AST) -> Iterator[ast.AST]:
+    """Yield every node evaluated when the module is imported.
+
+    Function and lambda bodies run later and are skipped; their decorators,
+    default values and annotations, and class bodies, run at import.
+    """
+    pending: list[ast.AST] = [tree]
+    while pending:
+        node = pending.pop()
+        yield node
+        children = list(ast.iter_child_nodes(node))
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            children = [child for child in children if child not in node.body]
+        elif isinstance(node, ast.Lambda):
+            children = [node.args]
+        pending.extend(children)
+
+
+def _import_time_calls(source: bytes) -> list[str]:
+    """Return each call made at import that is rooted in a name imported from the package.
+
+    A decorator applied by name is a call too.
+
+    Parameters
+    ----------
+    source : bytes
+        The module's source.
+
+    Returns
+    -------
+    list[str]
+        The callee of each such call, as written.
+    """
+    tree = ast.parse(source)
+    package = _package_names(tree)
+    calls: list[str] = []
+    for node in _import_time(tree):
+        callees = [node.func] if isinstance(node, ast.Call) else []
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            callees += [item for item in node.decorator_list if not isinstance(item, ast.Call)]
+        for callee in callees:
+            root = _root(callee)
+            if isinstance(root, ast.Name) and root.id in package:
+                calls.append(ast.unparse(callee))
+    return calls
+
+
+def _creation_hooks(source: bytes) -> list[str]:
+    """Return each class creation hook a module defines or passes."""
+    hooks: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.ClassDef):
+            hooks += [
+                f"{node.name}: metaclass" for item in node.keywords if item.arg == "metaclass"
+            ]
+            hooks += [
+                f"{node.name}.{item.name}"
+                for item in node.body
+                if isinstance(item, ast.FunctionDef) and item.name in CREATION_HOOKS
+            ]
+    return hooks
+
+
+def test_import_time_calls_into_the_package_are_exactly_the_reviewed_ones() -> None:
+    """Find only reviewed calls into the package at import, and every reviewed one in use."""
+    modules = _modules(resources.files(PACKAGE), "")
+    found = {call for source in modules.values() for call in _import_time_calls(source)}
+    assert found == set(REVIEWED_IMPORT_TIME_CALLS)
+    hooked = {
+        path: hooks for path, source in modules.items() if (hooks := _creation_hooks(source))
+    }
+    assert hooked == {}
+
+
+@pytest.mark.parametrize(
+    ("source", "calls"),
+    [
+        (b"from .x import HANDLERS\nHANDLERS.append(print)\n", ["HANDLERS.append"]),
+        (b"from .x import REGISTRY\nif True:\n    REGISTRY.update({})\n", ["REGISTRY.update"]),
+        (b"from .x import register\n@register\ndef f():\n    pass\n", ["register"]),
+        (b"from .x import register\n@register('a')\nclass C:\n    pass\n", ["register"]),
+        (b"from .x import make\ndef f(a=make()):\n    pass\n", ["make"]),
+        (b"from .x import make\nasync def f(*, a=make()):\n    pass\n", ["make"]),
+        (b"from .x import make\nclass C:\n    A = make()\n", ["make"]),
+        (b"from .x import make\nf = lambda a=make(): a\n", ["make"]),
+        (b"from . import x\nx.register(1)\n", ["x.register"]),
+        (b"import rigor_foundry.x\nrigor_foundry.x.register(1)\n", ["rigor_foundry.x.register"]),
+        (b"from rigor_foundry.x import make as build\nbuild()\n", ["build"]),
+    ],
+)
+def test_each_import_time_call_into_the_package_is_found(source: bytes, calls: list[str]) -> None:
+    """Report each call into the package that runs when the module is imported."""
+    assert _import_time_calls(source) == calls
+
+
+def test_calls_that_run_later_or_leave_the_package_are_not_import_time_calls() -> None:
+    """Skip calls in function and lambda bodies, and calls rooted outside the package."""
+    source = (
+        b"import json\n"
+        b"from .x import HANDLERS, make\n"
+        b"TEXT = json.dumps({})\n"
+        b"def f():\n"
+        b"    HANDLERS.append(1)\n"
+        b"async def g():\n"
+        b"    make()\n"
+        b"class C:\n"
+        b"    def m(self):\n"
+        b"        make()\n"
+        b"h = lambda: make()\n"
+    )
+    assert _import_time_calls(source) == []
+
+
+@pytest.mark.parametrize(
+    ("source", "hook"),
+    [
+        (b"class C(metaclass=type):\n    pass\n", "C: metaclass"),
+        (b"class C:\n    def __init_subclass__(cls):\n        pass\n", "C.__init_subclass__"),
+        (b"class C:\n    def __set_name__(self, owner, name):\n        pass\n", "C.__set_name__"),
+    ],
+)
+def test_each_class_creation_hook_is_found(source: bytes, hook: str) -> None:
+    """Report a metaclass and each creation hook a class defines."""
+    assert _creation_hooks(source) == [hook]
 
 
 def test_no_package_module_writes_another_modules_names() -> None:
