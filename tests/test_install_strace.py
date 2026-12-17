@@ -12,6 +12,8 @@ from __future__ import annotations
 import dataclasses
 import errno
 import hashlib
+import os
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -119,6 +121,50 @@ def test_a_refused_write_leaves_no_partial_package(tmp_path: Path) -> None:
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines()[-1] == f"OSError|{errno.EFBIG}"
     assert list(tmp_path.iterdir()) == []
+
+
+# Downloads strace through the environment's HTTPS proxy, which urllib honours,
+# and reports the refusal with the kind of error behind it.
+_DOWNLOAD_THROUGH_THE_PROXY = """
+from tools.install_strace import STRACE, download
+
+try:
+    download(STRACE)
+    outcome = "downloaded"
+except RuntimeError as exc:
+    outcome = f"{exc}|{type(exc.__cause__).__name__}"
+print(outcome)
+"""
+
+
+def test_a_refused_connection_is_reported_as_unretrievable() -> None:
+    """A real refused connection to the configured proxy is reported, not retried or hidden.
+
+    The proxy is a loopback port that was bound and closed again, so the
+    connection is really refused before any byte of the package arrives.
+    """
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    proxy = f"http://127.0.0.1:{port}"
+    environment = {
+        **os.environ,
+        "HTTPS_PROXY": proxy,
+        "https_proxy": proxy,
+        "NO_PROXY": "",
+        "no_proxy": "",
+    }
+    completed = subprocess.run(
+        [sys.executable, "-c", _DOWNLOAD_THROUGH_THE_PROXY],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+        cwd=Path(__file__).resolve().parents[1],
+        env=environment,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "cannot retrieve pinned strace package|URLError"
 
 
 def test_the_module_entry_point_verifies_the_host() -> None:

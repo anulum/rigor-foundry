@@ -178,6 +178,10 @@ def download(pin: PackagePin) -> bytes:
     try:
         with urllib.request.urlopen(request, timeout=30) as response:  # nosec B310
             final = urlparse(response.geturl())
+            # Only a man-in-the-middle of the TLS origin reaches this refusal and
+            # the size refusal below; no real origin misbehaves on demand, so
+            # they stay untested defensive checks, as in install_bubblewrap
+            # (CEO §8 note, f636 reading of 59a13bb, 2026-12-17).
             if final.scheme != "https" or final.hostname != _ORIGIN:
                 raise RuntimeError(f"{pin.name} package redirected outside Ubuntu Security")
             declared = response.headers.get("Content-Length")
