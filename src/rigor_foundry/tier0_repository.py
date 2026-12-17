@@ -351,7 +351,9 @@ class CommittedTree:
         also compares the ids. Parents are read from the commit objects
         themselves, whose ids bind them: replacement objects are off for every
         read, the commit-graph cache is not used, and a repository with local
-        grafts, which rewrite parents, is refused rather than read.
+        grafts, which rewrite parents, is refused rather than read. A shallow
+        clone can show an ancestor but cannot rule one out, so its "no" is
+        refused too.
 
         Parameters
         ----------
@@ -366,8 +368,8 @@ class CommittedTree:
         Raises
         ------
         RepositoryError
-            When either id is malformed, the repository has local grafts, or Git
-            cannot answer.
+            When either id is malformed, the repository has local grafts, a
+            shallow clone does not find the ancestor, or Git cannot answer.
         """
         if not (_is_commit_id(ancestor) and _is_commit_id(descendant)):
             raise RepositoryError("ancestry is read only between full commit ids")
@@ -390,6 +392,13 @@ class CommittedTree:
         )
         if code not in {0, 1}:
             raise RepositoryError(f"git merge-base failed in {self.name} with exit status {code}")
+        if code == 1:
+            _code, shallow = _run(self.runner, self.path, "rev-parse", "--is-shallow-repository")
+            if shallow.strip() == b"true":
+                raise RepositoryError(
+                    f"{self.name} is a shallow clone, so an ancestor past its boundary "
+                    "cannot be ruled out"
+                )
         return code == 0
 
     def changed_files(self, base: str) -> tuple[str, ...]:

@@ -167,6 +167,38 @@ def test_local_grafts_make_ancestry_unreadable(tmp_path: Path) -> None:
         tree.is_ancestor(unrelated, tip)
 
 
+def test_a_committed_binary_attribute_cannot_hide_a_line(tmp_path: Path) -> None:
+    """Read a file as text even when the commit's own attributes call it binary."""
+    repository = GitRepository.create(tmp_path / "demo")
+    repository.write_text(".gitattributes", "a.py binary\n")
+    repository.write_text("a.py", "# marker a\n")
+    repository.commit()
+    assert _tree(repository).matching_lines("marker") == (("a.py", 1, "# marker a"),)
+
+
+def test_a_shallow_clone_cannot_rule_an_ancestor_out(tmp_path: Path) -> None:
+    """Answer yes within the boundary and refuse a no that the boundary could cause."""
+    origin = GitRepository.create(tmp_path / "origin")
+    origin.write_text("a.py", "a\n")
+    first = origin.commit()
+    origin.git_command("tag", "first")
+    origin.write_text("a.py", "b\n")
+    second = origin.commit()
+    origin.write_text("a.py", "c\n")
+    tip = origin.commit()
+    origin.git_command(
+        "clone", "-q", "--depth", "2", f"file://{origin.root}", str(tmp_path / "shallow")
+    )
+    shallow = GitRepository(root=tmp_path / "shallow", git=origin.git)
+    shallow.git_command("fetch", "-q", "--depth", "1", "origin", "tag", "first")
+    tree = read_committed_tree(_runner(), "demo", tmp_path / "shallow", RepoKind.FLAGSHIP)
+    assert tree.revision == tip
+    assert tree.object_type(first) == "commit"
+    assert tree.is_ancestor(second, tip)
+    with pytest.raises(RepositoryError, match="shallow clone"):
+        tree.is_ancestor(first, tip)
+
+
 def test_an_unborn_head_has_no_matching_lines(tmp_path: Path) -> None:
     """Read no lines where no commit exists."""
     repository = GitRepository.create(tmp_path / "demo")

@@ -321,39 +321,41 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   counted as pending sign-off, a signed `planned` or an `aligned` one still blocks);
   unknown applicability and a contradicted claim block. Decisions only the owner can
   make come from a publication decision (`--publication-decision`,
-  `rigor.standards.publication-decision.v1`) for the exact repository, commit, Tier 0
-  profile, repository profile (`repository_profile_digest`, the RFC 8785 digest of
+  `rigor.standards.publication-decision.v1`) for the exact repository, commit, Tier
+  0 profile, repository profile (`repository_profile_digest`, the RFC 8785 digest of
   the profile's facts as RIGOR parsed them, whatever digest a caller reports),
-  applicable standards and practice rows: applicability sign-off, each
-  `n/a` row by name, the regulatory determination of a deployable and sellable
-  repository (its text and the text's SHA-256) and inventories of owner decisions
-  and triage that must cover every owner row, blocking row and contradiction.
-  Covered but open items still block, and every open item blocks on its own. The decision is current only when pinned; it
-  has no pinned digest yet, so `--publication-decision-sha256` is admitted only in
-  a dry run, and a decision made after the audit's instant refuses the audit.
+  applicable standards and practice rows: applicability sign-off, each `n/a` row by
+  name, the regulatory determination of a deployable and sellable repository (its
+  text and the text's SHA-256) and inventories of owner decisions and triage that
+  must cover every owner row, blocking row and contradiction. Covered but open items
+  still block, and every open item blocks on its own. The decision is current only
+  when pinned; it has no pinned digest yet, so `--publication-decision-sha256` is
+  admitted only in a dry run, and a decision made after the audit's instant refuses
+  the audit.
 - **Header years.** The result's `headers` block holds the copyright years of the
-  commit's headers to the pinned Tier 0 profile's `spdx_header_year_policy`,
-  against a base. No tag selects the base: only a release-base record
-  (`--release-base`, `rigor.standards.release-base.v1`: repository, release, the
-  commit it peels to and the tip it was selected for) or a pull-request base record
-  (`--pr-base`, `rigor.standards.pr-base.v1`: repository, number, exact head and
-  base). One of them at most; it must name this repository and commit, and its base
-  must be a commit object (an annotated tag's own id is refused), held, and a strict
-  ancestor, read from the commit objects alone (local grafts make it unverifiable,
-  and the commit-graph cache is not used). Changed files are those added, modified or changed in type since the
-  base, with renames off, so a moved or copied file is an added one. The year is the
-  UTC year of `audited_at`. Every committed file is read as text, whatever
-  attributes say. Within its first 20 lines a header carries
-  `© Concepts 1996–<year>` and `© Code 2020–<year>` (a `.license` sidecar may carry
-  `SPDX-FileCopyrightText: 1996-<year> … (concepts)` and `2020-<year> … (code)`) with
-  one end year; a changed file and the sidecar of a changed file need the current
-  year, any other file 2026 or later. A single year, another start year, mixed or
-  future years, half a pair and a stale year are each a coded finding; a changed file
-  without header lines is listed in `without_header`, for the repository's own
-  header policy. Only the years are read; the holder, the dash and the rest of the
-  line are the header form's concern. Without an admitted base the block is unassessed. The records have
-  no pinned digest yet, so `--release-base-sha256` and `--pr-base-sha256` are
-  admitted only in a dry run; an unpinned record only diagnoses.
+  commit's headers to the pinned Tier 0 profile's `spdx_header_year_policy`, against
+  a base. No tag selects the base: only a release-base record (`--release-base`,
+  `rigor.standards.release-base.v1`: repository, release, the commit it peels to and
+  the tip it was selected for) or a pull-request base record (`--pr-base`,
+  `rigor.standards.pr-base.v1`: repository, number, exact head and base). One of
+  them at most; it must name this repository and commit, and its base must be a
+  commit object (an annotated tag's own id is refused), held, and a strict ancestor,
+  read from the commit objects alone (local grafts make it unverifiable, and the
+  commit-graph cache is not used). Changed files are those added, modified or
+  changed in type since the base, with renames off, so a moved or copied file is an
+  added one. The year is the UTC year of `audited_at`. Every committed file is read
+  as text, whatever attributes say. Within its first 20 lines a header carries `©
+  Concepts 1996–<year>` and `© Code 2020–<year>` (a `.license` sidecar may carry
+  `SPDX-FileCopyrightText: 1996-<year> … (concepts)` and `2020-<year> … (code)`)
+  with one end year; a changed file and the sidecar of a changed file need the
+  current year, any other file 2026 or later. A single year, another start year,
+  mixed or future years, half a pair and a stale year are each a coded finding; a
+  changed file without header lines is listed in `without_header`, for the
+  repository's own header policy. Only the years are read; the holder, the dash and
+  the rest of the line are the header form's concern. Without an admitted base the
+  block is unassessed. The records have no pinned digest yet, so
+  `--release-base-sha256` and `--pr-base-sha256` are admitted only in a dry run; an
+  unpinned record only diagnoses.
 - **The audit's instant.** The command reads the UTC clock once when it starts,
   records it as `audited_at`, and uses it for every time check, the header year
   included.
