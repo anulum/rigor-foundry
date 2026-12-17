@@ -330,9 +330,10 @@ finally:
 def test_stable_reader_refuses_a_file_removed_while_it_is_read(tmp_path: Path) -> None:
     """A name removed after the descriptor opened makes the final path check inaccessible.
 
-    The read runs in a child under strace, held on leaving its first
-    ``fstat`` of the opened file; the test removes the real name, and the
-    reader's final check of the path finds nothing there.
+    The read runs in a child under strace, held on leaving the ``fstat`` it
+    makes after the content pass (its third of the file, after the one before
+    reading and the one inside ``os.fdopen``); the test removes the real
+    name, and the reader's final check of the path finds nothing there.
 
     Parameters
     ----------
@@ -343,7 +344,7 @@ def test_stable_reader_refuses_a_file_removed_while_it_is_read(tmp_path: Path) -
     target.write_bytes(b"record\n")
     completed = run_stopped(
         [sys.executable, "-c", _READ_STABLY, str(tmp_path), target.name],
-        StopRule("fstat", target),
+        StopRule("fstat", target, occurrence=3),
         target.unlink,
     )
     assert completed.returncode == 0, completed.stderr
