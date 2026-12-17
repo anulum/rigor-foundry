@@ -37,6 +37,7 @@ from .standards_contract import (
     PINNED_REVIEW_TRUST_POLICY_DIGEST,
     PINNED_REVIEWER_ROSTER_SHA256,
 )
+from .standards_generation import GenerationInputs
 from .standards_publication import PINNED_PUBLICATION_DECISION_SHA256
 from .standards_registry import PINNED_REGISTRY_SHA256
 from .standards_release import PINNED_SIGSTORE_ROOT_SHA256, PinnedInput, ReleaseInputs
@@ -220,6 +221,26 @@ def _release(args: argparse.Namespace) -> ReleaseInputs:
     return ReleaseInputs(**fields, bundles=bundles)
 
 
+def _generation(args: argparse.Namespace) -> GenerationInputs:
+    """Return the surface inventory and generation records with their pins."""
+    if args.surface_inventory is None and args.surface_inventory_sha256 is not None:
+        raise ValueError("--surface-inventory-sha256 names no --surface-inventory")
+    inventory = (
+        None
+        if args.surface_inventory is None
+        else read_import_file(
+            args.surface_inventory, maximum_bytes=MAX_DOCUMENT_BYTES, label="surface inventory"
+        )[0]
+    )
+    records = tuple(
+        read_import_file(path, maximum_bytes=MAX_DOCUMENT_BYTES, label="generation record")[0]
+        for path in args.generation_record
+    )
+    return GenerationInputs(
+        inventory, args.surface_inventory_sha256, records, tuple(args.generation_record_sha256)
+    )
+
+
 def _run(
     args: argparse.Namespace, *, git_policy: Callable[[argparse.Namespace], GitTrustPolicy]
 ) -> int:
@@ -262,6 +283,7 @@ def _run(
             publication=_publication(args),
             bases=_bases(args),
             release=_release(args),
+            generation=_generation(args),
             remote=run.remote,
         )
     )
@@ -365,6 +387,25 @@ def add_standards_audit_command(
         action="append",
         default=[],
         help="A Sigstore bundle the release verification packet names; repeat for each.",
+    )
+    parser.add_argument(
+        "--surface-inventory",
+        type=Path,
+        help="The surface inventory of generated and published outputs; diagnostic until pinned.",
+    )
+    parser.add_argument("--surface-inventory-sha256")
+    parser.add_argument(
+        "--generation-record",
+        type=Path,
+        action="append",
+        default=[],
+        help="A record of how the conformance generator produced its outputs; repeat for each.",
+    )
+    parser.add_argument(
+        "--generation-record-sha256",
+        action="append",
+        default=[],
+        help="The SHA-256 of one supplied generation record; each pin names exactly one.",
     )
     parser.add_argument(
         "--dry-run",

@@ -20,8 +20,11 @@ The ``surfaces`` block of ``rigor.standards.v1`` records:
   whether it has test evidence: only when its evidence routes raised no reason
   at all, never on a caller's flag.
 
-No pinned inventory of generated and externally published outputs exists yet,
-so none is enumerated, checked or regenerated, and the block is never complete.
+Generated outputs are checked against a supplied surface inventory and the
+generation records that produced them (:mod:`rigor_foundry.standards_generation`).
+Neither has a pinned digest yet and no audit input verifies a record's authority,
+so the block is never complete. It also records the RIGOR commit it ran from, when
+that is a clean Git checkout.
 """
 
 from __future__ import annotations
@@ -29,8 +32,11 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Final
 
+from .git_provenance import GitRunner
+from .standards_generation import GenerationInputs, evaluate_generated, resolve_generation
 from .standards_surface_policy import SurfacePolicy, surface_findings
 from .tier0_repository import CommittedTree, RemoteFacts
 from .version import __version__
@@ -63,6 +69,35 @@ def _surrogate(path: str) -> bool:
     except UnicodeEncodeError:
         return True
     return False
+
+
+def rigor_checkout_revision(root: Path, runner: GitRunner) -> tuple[str | None, str]:
+    """Return the commit of a RIGOR checkout, or ``None`` and why it cannot be named.
+
+    Parameters
+    ----------
+    root : Path
+        The directory RIGOR's package was loaded from, two levels above it.
+    runner : GitRunner
+        The Git runner to read it with.
+
+    Returns
+    -------
+    tuple[str | None, str]
+        The checkout's ``HEAD`` and ``""``; or ``None`` with the reason when the
+        package does not come from a Git checkout or the checkout has uncommitted
+        changes to tracked files.
+    """
+    if not (root / ".git").exists():
+        return None, "RIGOR is not running from a Git checkout"
+    safe = f"safe.directory={root}"
+    head = runner.run(root, "-c", safe, "rev-parse", "--verify", "HEAD", check=False)
+    status = runner.run(
+        root, "-c", safe, "status", "--porcelain", "--untracked-files=no", check=False
+    )
+    if head.returncode != 0 or status.returncode != 0 or status.stdout.strip():
+        return None, "RIGOR's checkout has no commit or has uncommitted changes"
+    return head.stdout.decode().strip(), ""
 
 
 def _visibility(remote: RemoteFacts) -> str:
@@ -130,6 +165,7 @@ def evaluate_surfaces(
     repository: str,
     claims: Sequence[SurfaceClaim],
     policy: SurfacePolicy,
+    generation: GenerationInputs | None = None,
 ) -> dict[str, object]:
     """Return the ``surfaces`` block of one audited commit.
 
@@ -145,6 +181,8 @@ def evaluate_surfaces(
         Every claimed standard, with its status and the codes of its findings.
     policy : SurfacePolicy
         The committed public-surface policy.
+    generation : GenerationInputs | None
+        The supplied surface inventory and generation records, with their pins.
 
     Returns
     -------
@@ -159,6 +197,9 @@ def evaluate_surfaces(
     ------
     RepositoryError
         When Git fails to search the committed tree.
+    GenerationRecordError
+        When a supplied inventory or generation record is malformed, does not have
+        its given pin, or its pins cannot be paired one to one.
     """
     visibility = _visibility(remote)
     public = visibility == "public"
@@ -178,13 +219,11 @@ def evaluate_surfaces(
                 "the visibility comes from the caller's snapshot, not authenticated host evidence",
             )
         )
-    reasons.append(
-        _reason(
-            "surfaces-inventory-absent",
-            "no pinned surface inventory enumerates generated or externally published "
-            "outputs, so none of them is checked or regenerated",
-        )
+    inventory, records = resolve_generation(generation)
+    generated, generated_reasons = evaluate_generated(
+        tree, repository=repository, inventory=inventory, records=records
     )
+    reasons += generated_reasons
     scanned = surface_findings(policy, tree, repository) if public else ()
     findings = [item for item in scanned if not item.pending]
     pending = [item for item in scanned if item.pending]
@@ -233,9 +272,15 @@ def evaluate_surfaces(
                 "a promoted claim has no verified test, CI result or tool verification",
             )
         )
+    rigor_commit, rigor_commit_reason = rigor_checkout_revision(
+        Path(__file__).resolve().parents[2], tree.runner
+    )
     return {
         "policy_sha256": policy.sha256,
         "rigor_version": __version__,
+        "rigor_commit": rigor_commit,
+        "rigor_commit_reason": rigor_commit_reason,
+        "generated": generated,
         "visibility": visibility,
         "visibility_authenticated": False,
         "enumerated": len(tree.files) if public else 0,

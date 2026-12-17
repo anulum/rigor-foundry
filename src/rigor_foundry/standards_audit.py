@@ -68,6 +68,7 @@ from .standards_contract import (
 )
 from .standards_eligibility import evaluate_eligibility
 from .standards_evidence import ClaimContext, Finding, evaluate_claim, repeated_evidence
+from .standards_generation import GenerationInputs, generation_pins
 from .standards_headers import evaluate_headers
 from .standards_publication import (
     PINNED_PUBLICATION_DECISION_SHA256,
@@ -77,14 +78,7 @@ from .standards_publication import (
     repository_profile_digest,
 )
 from .standards_registry import PINNED_REGISTRY_SHA256, RegistryPack, parse_registry
-from .standards_release import PINNED_SIGSTORE_ROOT_SHA256, ReleaseInputs, evaluate_release
-from .standards_release_records import (
-    PINNED_CALLEE_POLICY_SHA256,
-    PINNED_GH_VERIFICATION_RECORD_SHA256,
-    PINNED_RELEASE_ASSETS_SHA256,
-    PINNED_RELEASE_SCOPE_SHA256,
-    PINNED_RELEASE_VERIFICATION_SHA256,
-)
+from .standards_release import ReleaseInputs, evaluate_release, release_pins
 from .standards_reviewer_roster import parse_reviewer_roster
 from .standards_surface_policy import packaged_surface_policy
 from .standards_surfaces import SurfaceClaim, evaluate_surfaces
@@ -187,6 +181,7 @@ class StandardsInputs:
     bases: Sequence[StandardsBase] = ()
     release: ReleaseInputs | None = None
     remote: RemoteFacts = field(default_factory=RemoteFacts)
+    generation: GenerationInputs | None = None
 
 
 _Claim = tuple[list[Finding], bool, bool, str]
@@ -357,26 +352,7 @@ def _foreign_pins(inputs: StandardsInputs) -> list[str]:
             if base.pull_request
             else ("the release base record", base.sha256, PINNED_RELEASE_BASE_SHA256)
         )
-    release = inputs.release
-    if release is not None:
-        for name, supplied, own in (
-            ("the release scope record", release.scope, PINNED_RELEASE_SCOPE_SHA256),
-            (
-                "the release verification packet",
-                release.verification,
-                PINNED_RELEASE_VERIFICATION_SHA256,
-            ),
-            ("the release assets record", release.assets, PINNED_RELEASE_ASSETS_SHA256),
-            (
-                "the gh verification record",
-                release.gh_record,
-                PINNED_GH_VERIFICATION_RECORD_SHA256,
-            ),
-            ("the callee policy", release.callee_policy, PINNED_CALLEE_POLICY_SHA256),
-            ("the Sigstore root", release.root, PINNED_SIGSTORE_ROOT_SHA256),
-        ):
-            if supplied is not None:
-                pins.append((name, supplied.sha256, own))
+    pins += release_pins(inputs.release) + generation_pins(inputs.generation)
     foreign: list[str] = []
     for name, expected, pinned in pins:
         if expected != pinned:
@@ -654,6 +630,7 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
             for standard_id, (found, _bound, promoted, status) in sorted(claims.items())
         ],
         policy=packaged_surface_policy(),
+        generation=inputs.generation,
     )
     blocks = {"publication": publication, "headers": headers, "release": release}
     blocks["surfaces"] = surfaces

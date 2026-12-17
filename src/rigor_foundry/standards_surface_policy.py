@@ -77,6 +77,27 @@ _VERIFIER_BADGE: Final = re.compile(
 _UNPORTABLE: Final = ("(?", "[:", "[=", "[.", "*?", "+?", "??", "}?", "*+", "++", "?+", "}+")
 
 
+def named_path(path: str) -> dict[str, str]:
+    """Return a tracked path for a report: as text, or as the hexadecimal of its bytes.
+
+    Parameters
+    ----------
+    path : str
+        A path as the committed tree names it, losslessly.
+
+    Returns
+    -------
+    dict[str, str]
+        ``{"path": path}`` when the path is UTF-8, else ``{"path_bytes": hex}``, so
+        two different paths never read alike in a report.
+    """
+    try:
+        path.encode()
+    except UnicodeEncodeError:
+        return {"path_bytes": os.fsencode(path).hex()}
+    return {"path": path}
+
+
 class SurfacePolicyError(ValueError):
     """A public-surface policy that is malformed, unportable or not the pinned one."""
 
@@ -154,15 +175,7 @@ class SurfaceFinding:
         A path whose bytes are not UTF-8 is reported as the hexadecimal of its bytes, so
         two paths never read alike.
         """
-        try:
-            self.path.encode()
-        except UnicodeEncodeError:
-            return {
-                "rule": self.rule_id,
-                "path_bytes": os.fsencode(self.path).hex(),
-                "line": self.line,
-            }
-        return {"rule": self.rule_id, "path": self.path, "line": self.line}
+        return {"rule": self.rule_id, **named_path(self.path), "line": self.line}
 
 
 def _unportable(pattern: str) -> str | None:
@@ -405,6 +418,7 @@ __all__ = [
     "SurfacePolicy",
     "SurfacePolicyError",
     "SurfaceRule",
+    "named_path",
     "packaged_surface_policy",
     "parse_surface_policy",
     "surface_findings",

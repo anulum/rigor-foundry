@@ -7,6 +7,17 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rigor standards-audit` checks generated surfaces.
+  - It reads a surface inventory (`--surface-inventory`) and generation records of
+    the conformance generator (`--generation-record`).
+  - Each record is replayed exactly against the committed bytes, the README
+    rendering again to itself, and bound to its source revision, the audited
+    repository and its README blob.
+  - It requires exact coverage of every tracked generated output.
+  - The conformance generator now reads one typed input declaration: exactly 13
+    metadata keys, with annotation lines in numeric order.
+  - The block records RIGOR's own commit when it runs from a clean checkout.
+
 - `rigor standards-audit` reports a `surfaces` block and an `eligibility` block.
   - **`surfaces`** holds a public repository's tracked files to a committed,
     digest-pinned public-surface policy, evaluated by Git over committed bytes, with

@@ -7,15 +7,30 @@
 # RigorFoundry — release evidence tests
 """Exercise statement and surface agreement independently of signing infrastructure."""
 
+import ast
+import hashlib
 import json
+from importlib import resources
 from typing import Any
 
 import pytest
 
-from rigor_foundry.conformance import STATEMENT, Claim, check_statement, render, verify_release
+from rigor_foundry.conformance import (
+    METADATA_KEYS,
+    OUTPUTS,
+    STATEMENT,
+    Claim,
+    ConformanceInputs,
+    ConformanceMetadata,
+    check_statement,
+    render,
+    render_inputs,
+    verify_release,
+)
 
 LOGO = b'<p align="center">\r\n<a>\r\n<img src="protoscience_logo.png">\r\n'
-META: dict[str, Any] = {
+# The nine keys this generator was first tested with; the declaration now has 13.
+OLD_META: dict[str, Any] = {
     "repository": "example/example",
     "version": "1.0.0",
     "date": "2026-12-12",
@@ -25,6 +40,31 @@ META: dict[str, Any] = {
     "license": "LicenseRef-Example",
     "annotations": {"1": "LicenseRef-Example"},
     "regulatory": "Pending determination.",
+}
+META: dict[str, Any] = OLD_META | {
+    "project": "example",
+    "files": {"README.md": "d" * 64},
+    "input_sha256": "e" * 64,
+    "visibility": "private",
+}
+ROWS = [
+    Claim(name, status, "example.md", name.lower())
+    for name, status in (
+        ("One", "certified"),
+        ("Two", "aligned"),
+        ("Three", "implements"),
+        ("Four", "planned"),
+    )
+]
+PRACTICES = [Claim("Five", "enforced in CI", "ci.md", "five", "OSPS-BR-01")]
+# Output digests of the generator before its inputs were typed, for lines 2 and 10.
+PINNED = {
+    "COMPLIANCE.md": "a013295a776571a689a19fb19fafb4373736593688dbd472ba8779205a74232d",
+    "PRACTICES.md": "b3b0a41845acb47ae96848eb8d5e82064be37629348e564a6217235dde1f5e3d",
+    "README.md": "fd62673085cbaff41bcf25aae0aa1ff28f1aa0f096aaa2599e2c8980a865a0ed",
+    STATEMENT: "9cd9b7cc0f41baa5c6611c54ea1c663382c2357ced2387765baaf7365f390076",
+    "discoverability.json": "13316d366c0174bcccdf067979048511706ab0958c1784a290397942a3ad4183",
+    "software.jsonld": "7513de99f393ba6211eb35ed34bfdda0f215aa9757abb22c622d8558ea6790dc",
 }
 
 
@@ -90,3 +130,81 @@ def test_manual_content() -> None:
     for marker in (b"## Standards", LOGO):
         with pytest.raises(ValueError):
             render(META, original.replace(marker, b"Manual text\n" + marker), [], [])
+
+
+@pytest.mark.parametrize(
+    "annotations",
+    [
+        {"2": "LicenseRef-Example", "10": "Apache-2.0"},
+        {"10": "Apache-2.0", "2": "LicenseRef-Example"},
+    ],
+)
+def test_annotation_lines_keep_numeric_order_through_a_sorted_round_trip(
+    annotations: dict[str, str],
+) -> None:
+    """Render the bytes the generator gave before its inputs were typed, in either key order."""
+    metadata = json.loads(json.dumps(META | {"annotations": annotations}, sort_keys=True))
+    outputs = render(metadata, LOGO, ROWS, PRACTICES)
+    assert sorted(outputs) == sorted(OUTPUTS)
+    assert {name: hashlib.sha256(data).hexdigest() for name, data in outputs.items()} == PINNED
+
+
+def test_the_typed_declaration_is_what_render_reads() -> None:
+    """Give the same bytes through the typed inputs and through the mapping."""
+    inputs = ConformanceInputs(
+        ConformanceMetadata.from_mapping(META), LOGO, tuple(ROWS), tuple(PRACTICES)
+    )
+    assert render_inputs(inputs) == render(META, LOGO, ROWS, PRACTICES)
+    assert set(inputs.metadata.to_mapping()) == set(METADATA_KEYS) == set(META)
+
+
+def test_the_nine_key_metadata_is_refused_rather_than_completed() -> None:
+    """Refuse the old metadata explicitly; a missing input is never defaulted."""
+    with pytest.raises(ValueError, match=r"missing \['files', 'input_sha256', 'project'"):
+        render(OLD_META, LOGO, ROWS, PRACTICES)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"extra": 1}, r"extra \['extra'\]"),
+        ({"annotations": {"02": "X"}}, "canonical decimals"),
+        ({"annotations": {"0": "X"}}, "canonical decimals"),
+        ({"annotations": {"x": "X"}}, "canonical decimals"),
+        ({"annotations": ["1"]}, "map strings to strings"),
+        ({"annotations": {"1": 1}}, "map strings to strings"),
+        ({"files": {"README.md": "short"}}, "SHA-256 digests"),
+        ({"receipts": "c" * 64}, "must be a list"),
+        ({"receipts": 5}, "must be a list"),
+        ({"receipts": ["short"]}, "receipts is malformed"),
+        ({"date": "20261212"}, "calendar date"),
+        ({"date": ""}, "date is malformed"),
+        ({"visibility": "internal"}, "visibility is malformed"),
+        ({"revision": "a" * 39}, "revision is malformed"),
+        ({"input_sha256": "e"}, "input_sha256 is malformed"),
+        ({"lock_digest": None}, "lock_digest is malformed"),
+        ({"project": ""}, "project is malformed"),
+    ],
+)
+def test_every_malformed_metadata_value_is_refused(change: dict[str, Any], message: str) -> None:
+    """Refuse an extra key, a non-canonical line and every malformed value."""
+    with pytest.raises(ValueError, match=message):
+        ConformanceMetadata.from_mapping(META | change)
+
+
+def test_the_generator_imports_nothing_of_rigor_foundry() -> None:
+    """Keep the module's own bytes the whole generator, so its digest identifies it."""
+    source = resources.files("rigor_foundry").joinpath("conformance.py").read_text()
+    imported = {
+        node.module or "" if isinstance(node, ast.ImportFrom) else alias.name
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Import | ast.ImportFrom)
+        for alias in node.names
+    }
+    relative = [
+        node
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.ImportFrom) and node.level
+    ]
+    assert relative == []
+    assert not {name for name in imported if name.startswith("rigor_foundry")}

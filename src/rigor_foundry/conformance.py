@@ -5,22 +5,56 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — evidence-bound release documents
-"""Render reviewed claims into one consistent set of release surfaces."""
+"""Render reviewed claims into one consistent set of release surfaces.
+
+The generator reads nothing but one typed object, :class:`ConformanceInputs`,
+whose fields are the declaration of its inputs: the 13 metadata values the
+addendum generator passes, the README it rewrites, and the standards and
+practices rows. It opens no file and reads no clock, environment or network, so a
+recorded set of inputs regenerates the same bytes.
+"""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from datetime import date as calendar_date
+from typing import Final
 
 PREDICATE = "https://anulum.li/attestations/conformance/v1"
 TESTED = {"certified", "conformance-tested"}
 STANDARD = TESTED | {"implements", "aligned", "planned"}
 PRACTICE = {"enforced in CI", "measured", "planned"}
 STATEMENT = "conformance.intoto.json"
+OUTPUTS: Final = (
+    "COMPLIANCE.md",
+    "PRACTICES.md",
+    "README.md",
+    STATEMENT,
+    "discoverability.json",
+    "software.jsonld",
+)
+METADATA_KEYS: Final = (
+    "annotations",
+    "date",
+    "files",
+    "input_sha256",
+    "license",
+    "lock_digest",
+    "project",
+    "receipts",
+    "regulatory",
+    "repository",
+    "revision",
+    "version",
+    "visibility",
+)
+_HEX64: Final = re.compile(r"[0-9a-f]{64}")
+_COMMIT: Final = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+_LINE: Final = re.compile(r"[1-9][0-9]*")
 
 
 @dataclass(frozen=True)
@@ -35,6 +69,125 @@ class Claim:
     detail: str = ""
 
 
+def _text(value: object, name: str, pattern: re.Pattern[str] | None = None) -> str:
+    """Return a non-empty string metadata value, or refuse it."""
+    if not isinstance(value, str) or not value or (pattern and not pattern.fullmatch(value)):
+        raise ValueError(f"conformance metadata {name} is malformed")
+    return value
+
+
+def _strings(value: object, name: str) -> dict[str, str]:
+    """Return a mapping of strings to strings, or refuse it."""
+    if not isinstance(value, Mapping) or not all(
+        isinstance(key, str) and isinstance(item, str) for key, item in value.items()
+    ):
+        raise ValueError(f"conformance metadata {name} must map strings to strings")
+    return dict(value)
+
+
+@dataclass(frozen=True)
+class ConformanceMetadata:
+    """The 13 metadata values ``render`` reads, typed, with no default and no extra.
+
+    ``annotations`` holds ``(source line, licence expression)`` pairs in ascending
+    line order, so a round trip through sorted JSON keys cannot reorder them.
+    """
+
+    annotations: tuple[tuple[int, str], ...]
+    date: str
+    files: tuple[tuple[str, str], ...]
+    input_sha256: str
+    license: str
+    lock_digest: str
+    project: str
+    receipts: tuple[str, ...]
+    regulatory: str
+    repository: str
+    revision: str
+    version: str
+    visibility: str
+
+    @classmethod
+    def from_mapping(cls, metadata: Mapping[str, object]) -> ConformanceMetadata:
+        """Return the typed metadata of a mapping that holds exactly the 13 declared keys.
+
+        Parameters
+        ----------
+        metadata : Mapping[str, object]
+            The metadata, as the addendum generator builds it or a record holds it.
+
+        Returns
+        -------
+        ConformanceMetadata
+            The values, annotation lines in ascending numeric order.
+
+        Raises
+        ------
+        ValueError
+            When a key is missing or extra, an annotation line is not a canonical
+            positive decimal, or a value is malformed.
+        """
+        keys = set(metadata)
+        if keys != set(METADATA_KEYS):
+            missing, extra = sorted(set(METADATA_KEYS) - keys), sorted(keys - set(METADATA_KEYS))
+            raise ValueError(f"conformance metadata keys: missing {missing}, extra {extra}")
+        annotations = _strings(metadata["annotations"], "annotations")
+        if not all(_LINE.fullmatch(line) for line in annotations):
+            raise ValueError("conformance metadata annotation lines must be canonical decimals")
+        files = _strings(metadata["files"], "files")
+        if not all(_HEX64.fullmatch(value) for value in files.values()):
+            raise ValueError("conformance metadata files must map names to SHA-256 digests")
+        receipts = metadata["receipts"]
+        if isinstance(receipts, str) or not isinstance(receipts, Sequence):
+            raise ValueError("conformance metadata receipts must be a list")
+        dated = _text(metadata["date"], "date")
+        if calendar_date.fromisoformat(dated).isoformat() != dated:
+            raise ValueError("conformance metadata date must be a calendar date")
+        return cls(
+            annotations=tuple(sorted((int(line), text) for line, text in annotations.items())),
+            date=dated,
+            files=tuple(sorted(files.items())),
+            input_sha256=_text(metadata["input_sha256"], "input_sha256", _HEX64),
+            license=_text(metadata["license"], "license"),
+            lock_digest=_text(metadata["lock_digest"], "lock_digest", _HEX64),
+            project=_text(metadata["project"], "project"),
+            receipts=tuple(_text(item, "receipts", _HEX64) for item in receipts),
+            regulatory=_text(metadata["regulatory"], "regulatory"),
+            repository=_text(metadata["repository"], "repository"),
+            revision=_text(metadata["revision"], "revision", _COMMIT),
+            version=_text(metadata["version"], "version"),
+            visibility=_text(metadata["visibility"], "visibility", re.compile("public|private")),
+        )
+
+    def to_mapping(self) -> dict[str, object]:
+        """Return the metadata as ``render`` and its attestation read it, lines in numeric order."""
+        return {
+            "annotations": {str(line): text for line, text in self.annotations},
+            "date": self.date,
+            "files": dict(self.files),
+            "input_sha256": self.input_sha256,
+            "license": self.license,
+            "lock_digest": self.lock_digest,
+            "project": self.project,
+            "receipts": list(self.receipts),
+            "regulatory": self.regulatory,
+            "repository": self.repository,
+            "revision": self.revision,
+            "version": self.version,
+            "visibility": self.visibility,
+        }
+
+
+@dataclass(frozen=True)
+class ConformanceInputs:
+    """Everything the generator reads: its complete, typed input declaration."""
+
+    metadata: ConformanceMetadata
+    readme: bytes
+    standards: tuple[Claim, ...]
+    practices: tuple[Claim, ...]
+
+
 def digest(data: bytes) -> str:
     """Hash the exact bytes a consumer will read."""
     return hashlib.sha256(data).hexdigest()
@@ -47,7 +200,7 @@ def encode(value: object) -> bytes:
     ).encode()
 
 
-def _readme(original: bytes, standards: list[Claim]) -> bytes:
+def _readme(original: bytes, standards: Sequence[Claim]) -> bytes:
     text = original.decode("utf-8")
     matches = list(
         re.finditer(r'(?m)^<p align="center">\r?\n[^\n]*\n[^\n]*protoscience_logo\.', text)
@@ -100,7 +253,7 @@ def _readme(original: bytes, standards: list[Claim]) -> bytes:
     return (before + newline.join(lines) + after).encode()
 
 
-def _table(rows: list[Claim], *, standards: bool) -> str:
+def _table(rows: Sequence[Claim], *, standards: bool) -> str:
     lines = [
         "| Name | Status | Evidence | "
         + ("Detail" if standards else "OpenSSF / NIST SSDF")
@@ -116,9 +269,63 @@ def _table(rows: list[Claim], *, standards: bool) -> str:
 
 
 def render(
-    metadata: dict[str, Any], readme: bytes, standards: list[Claim], practices: list[Claim]
+    metadata: Mapping[str, object],
+    readme: bytes,
+    standards: Sequence[Claim],
+    practices: Sequence[Claim],
 ) -> dict[str, bytes]:
-    """Derive unsigned signing inputs and all documents from the same checked rows."""
+    """Derive unsigned signing inputs and all documents from the same checked rows.
+
+    Parameters
+    ----------
+    metadata : Mapping[str, object]
+        Exactly the 13 declared metadata values.
+    readme : bytes
+        The README the generator rewrites.
+    standards : Sequence[Claim]
+        The standards rows.
+    practices : Sequence[Claim]
+        The engineering-practice rows.
+
+    Returns
+    -------
+    dict[str, bytes]
+        The six outputs, by path.
+
+    Raises
+    ------
+    ValueError
+        When the metadata are not exactly the declared values, or the README or
+        the rows cannot be rendered.
+    """
+    inputs = ConformanceInputs(
+        ConformanceMetadata.from_mapping(metadata), readme, tuple(standards), tuple(practices)
+    )
+    return render_inputs(inputs)
+
+
+def render_inputs(inputs: ConformanceInputs) -> dict[str, bytes]:
+    """Return the six outputs of one complete, typed input declaration.
+
+    Parameters
+    ----------
+    inputs : ConformanceInputs
+        The metadata, the README and the rows.
+
+    Returns
+    -------
+    dict[str, bytes]
+        The six outputs, by path.
+
+    Raises
+    ------
+    ValueError
+        When the README or the rows cannot be rendered.
+    """
+    metadata = inputs.metadata.to_mapping()
+    readme, standards, practices = inputs.readme, inputs.standards, inputs.practices
+    annotations = dict(inputs.metadata.annotations)
+    receipts = list(inputs.metadata.receipts)
     identity = f"{metadata['repository']} {metadata['version']} · {metadata['date']}"
     header = f"{identity}\n\nGenerated by RIGOR-FOUNDRY from commit `{metadata['revision']}` and EffectiveProfileLock `{metadata['lock_digest']}`.\n\n"
     license_text = metadata["license"]
@@ -128,13 +335,13 @@ def render(
         "# Compliance\n\n"
         + header
         + "Receipt digests — "
-        + ", ".join(metadata["receipts"])
+        + ", ".join(receipts)
         + "\n\n## Standards\n\n"
         + _table(standards, standards=True)
     )
     paths = "\n".join(
         f"- [Path rules](REUSE.toml#L{line}) — `{expression}`"
-        for line, expression in metadata["annotations"].items()
+        for line, expression in annotations.items()
     )
     compliance += f"""
 ## Licensing and security

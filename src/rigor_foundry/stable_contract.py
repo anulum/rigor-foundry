@@ -95,6 +95,8 @@ PROVISIONAL_CLI_COMMANDS: Mapping[str, CliCommandContract] = MappingProxyType(
             "--evidence-map",
             "--evidence-map-sha256",
             "--evidence-root",
+            "--generation-record",
+            "--generation-record-sha256",
             "--gh-verification-record",
             "--gh-verification-record-sha256",
             "--git-executable",
@@ -136,6 +138,8 @@ PROVISIONAL_CLI_COMMANDS: Mapping[str, CliCommandContract] = MappingProxyType(
             "--snapshot",
             "--standards-profile",
             "--standards-profile-path",
+            "--surface-inventory",
+            "--surface-inventory-sha256",
             "--trust-store",
         ),
         "tier0-audit": _command(

@@ -44,6 +44,7 @@ from datetime import UTC, datetime
 from typing import Final
 
 from .standards_base import BaseAdmission
+from .standards_surface_policy import named_path
 from .tier0_repository import CommittedTree
 
 HEADER_REGION: Final = 20
@@ -226,7 +227,7 @@ def evaluate_headers(
     headers = {path: year_lines(lines) for path, lines in numbered.items()}
     headers = {path: lines for path, lines in headers.items() if lines}
     findings = [
-        {"path": path, "code": code, "detail": detail}
+        {**named_path(path), "code": code, "detail": detail}
         for path in sorted(headers)
         for code, detail in check_years(headers[path], changed=path in strict, year=year)
     ]

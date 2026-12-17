@@ -52,6 +52,11 @@ from typing import TYPE_CHECKING, Final
 
 from .model_primitives import parse_utc_timestamp
 from .standards_release_records import (
+    PINNED_CALLEE_POLICY_SHA256,
+    PINNED_GH_VERIFICATION_RECORD_SHA256,
+    PINNED_RELEASE_ASSETS_SHA256,
+    PINNED_RELEASE_SCOPE_SHA256,
+    PINNED_RELEASE_VERIFICATION_SHA256,
     GhVerification,
     GhVerificationRecord,
     ReleaseVerification,
@@ -261,6 +266,37 @@ def _gh_binds(
         _verification_problem(item, github, by_bundle, paths) for item in record.verifications
     ]
     return next((problem for problem in problems if problem), "")
+
+
+def release_pins(release: ReleaseInputs | None) -> list[tuple[str, str | None, str | None]]:
+    """Return each supplied release input's given pin with the one RIGOR holds.
+
+    Parameters
+    ----------
+    release : ReleaseInputs | None
+        The supplied release inputs.
+
+    Returns
+    -------
+    list[tuple[str, str | None, str | None]]
+        The input's name, the pin given for it and the pin RIGOR holds, for every
+        supplied input.
+    """
+    if release is None:
+        return []
+    named = (
+        ("the release scope record", release.scope, PINNED_RELEASE_SCOPE_SHA256),
+        (
+            "the release verification packet",
+            release.verification,
+            PINNED_RELEASE_VERIFICATION_SHA256,
+        ),
+        ("the release assets record", release.assets, PINNED_RELEASE_ASSETS_SHA256),
+        ("the gh verification record", release.gh_record, PINNED_GH_VERIFICATION_RECORD_SHA256),
+        ("the callee policy", release.callee_policy, PINNED_CALLEE_POLICY_SHA256),
+        ("the Sigstore root", release.root, PINNED_SIGSTORE_ROOT_SHA256),
+    )
+    return [(name, supplied.sha256, own) for name, supplied, own in named if supplied is not None]
 
 
 def evaluate_release(

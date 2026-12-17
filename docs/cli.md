@@ -411,8 +411,31 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   - **Test evidence.** For every promoted claim, on any surface and in a private
     repository too, the block reports whether the claim has test evidence. It has
     it only when its evidence routes raise no reason at all.
-  - **Never complete yet.** No pinned inventory of generated and externally
-    published outputs exists yet, so none of them is checked or regenerated.
+  - **Generated outputs.** `--surface-inventory`
+    (`rigor.standards.surface-inventory.v1`) lists every expected output with its
+    path, kind and SHA-256 for the audited repository and commit.
+    `--generation-record` (`rigor.standards.generation-record.v1`, repeatable)
+    states how RIGOR's conformance generator produced its six outputs: the source
+    revision, the generator's module, version and code digest, and every declared
+    input. The 13 metadata keys must all be present, none may be added, and
+    annotation lines are kept in numeric order.
+    - Coverage is exact. Every tracked generated output has one producing record
+      and every record output is inventoried. An output that is not listed is
+      found by its bytes and by its rendered header.
+    - Each record is judged three ways:
+      - **replayed:** regeneration gives the committed bytes, and rendering the
+        README again reproduces it;
+      - **bound:** its revision is the source, an ancestor, its repository is
+        the audited one, and its README is the regular blob it names, with the
+        digest its metadata holds;
+      - **authorised:** no audit input verifies the recorded lock, receipts or
+        claims yet, so it is never true.
+    - The `-sha256` pins pair one to one with the documents and are admitted only
+      in a dry run, because RIGOR pins no inventory or record yet.
+  - **RIGOR's own commit.** The block also records RIGOR's commit, when it runs
+    from a clean Git checkout.
+  - **Never complete yet.** No supplied inventory or record is pinned, and no
+    record's authority is verified, so the block is never complete.
 - **The `eligibility` block.** It is recomputed after every gate and lists every
   blocker with its gate and code, so no blocker hides another. The blockers are:
   - a dry run;
