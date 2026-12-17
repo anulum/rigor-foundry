@@ -13,9 +13,11 @@ registry, the claims from the standards profile and contradictions from the
 claims' own checks. Decisions only an owner can make come from one
 ``rigor.standards.publication-decision.v1`` record: applicability sign-off,
 the ``n/a`` rows, the regulatory determination and the inventories of owner
-decisions and triage. The record is current only when its digest is pinned;
-it binds the exact repository, commit, Tier 0 profile, applicable standards
-and practice rows, so it cannot be carried to another subject.
+decisions and triage, every open item of which blocks on its own. The record
+is current only when its digest is pinned; it binds the exact repository,
+commit, Tier 0 profile, repository profile (the scope and the regulatory
+facts), applicable standards and practice rows, so it cannot be carried to
+another subject or scope.
 
 Nothing here passes a control. The result is a ``publication`` block that is
 complete only when every requirement holds and the decision is pinned.
@@ -53,6 +55,7 @@ _FIELDS: Final = frozenset(
         "repository",
         "commit_sha",
         "tier0_profile_sha256",
+        "repository_profile_sha256",
         "applicable_standards",
         "checker_rows",
         "applicability_signed_off",
@@ -83,6 +86,7 @@ class PublicationDecision:
     repository: str
     commit_sha: str
     tier0_profile_sha256: str
+    repository_profile_sha256: str | None
     applicable_standards: frozenset[str]
     checker_rows: frozenset[str]
     applicability_signed_off: bool
@@ -138,7 +142,7 @@ def _inventory(value: object, field: str, settled_state: str) -> tuple[Inventory
         item_id, state = entry["id"], entry["state"]
         if not isinstance(item_id, str) or not item_id.strip():
             raise ValueError(f"{where}.id must be a non-empty string")
-        if state not in {settled_state, "open"}:
+        if not isinstance(state, str) or state not in {settled_state, "open"}:
             raise ValueError(f"{where}.state must be {settled_state} or open")
         items.append(
             InventoryItem(item_id, _names(entry["subjects"], f"{where}.subjects"), state != "open")
@@ -201,10 +205,14 @@ def parse_publication_decision(data: bytes) -> PublicationDecision:
     if not isinstance(signed, bool):
         raise ValueError("applicability_signed_off must be a boolean")
     supersedes = fields["supersedes"]
+    scope = fields["repository_profile_sha256"]
     return PublicationDecision(
         repository=repository,
         commit_sha=commit,
         tier0_profile_sha256=_digest(fields["tier0_profile_sha256"], "tier0_profile_sha256"),
+        repository_profile_sha256=(
+            None if scope is None else _digest(scope, "repository_profile_sha256")
+        ),
         applicable_standards=_names(fields["applicable_standards"], "applicable_standards"),
         checker_rows=_names(fields["checker_rows"], "checker_rows"),
         applicability_signed_off=signed,
@@ -330,6 +338,13 @@ def _inventory_reasons(
     if blocking - triaged:
         detail = f"blockers outside the triage inventory: {_listed(blocking - triaged)}"
         reasons.append(_reason("triage-inventory-incomplete", detail))
+    for code, items in (
+        ("owner-decision-open", decision.owner_decisions),
+        ("triage-open", decision.triage),
+    ):
+        for item in items:
+            if not item.settled:
+                reasons.append(_reason(code, f"{item.item_id} is still open"))
     return reasons
 
 

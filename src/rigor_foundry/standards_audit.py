@@ -443,8 +443,18 @@ def _publication(
     if supplied is None or supplied.data is None:
         return evaluate_publication(facts, None, pinned=False)
     decision = parse_publication_decision(supplied.data)
-    subject = (decision.repository, decision.commit_sha, decision.tier0_profile_sha256)
-    if subject != (tier0.repository, tier0.commit_sha, tier0.profile_sha256):
+    subject = (
+        decision.repository,
+        decision.commit_sha,
+        decision.tier0_profile_sha256,
+        decision.repository_profile_sha256,
+    )
+    if subject != (
+        tier0.repository,
+        tier0.commit_sha,
+        tier0.profile_sha256,
+        inputs.profile_sha256,
+    ):
         raise StandardsAuditError("the publication decision is for another subject or profile")
     if decision.decided > inputs.audited_at:
         raise StandardsAuditError("the publication decision was made after the audit")

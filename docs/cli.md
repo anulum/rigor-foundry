@@ -322,11 +322,12 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   unknown applicability and a contradicted claim block. Decisions only the owner can
   make come from a publication decision (`--publication-decision`,
   `rigor.standards.publication-decision.v1`) for the exact repository, commit, Tier 0
-  profile, applicable standards and practice rows: applicability sign-off, each
+  profile, repository profile (its SHA-256 binds the scope and the regulatory facts),
+  applicable standards and practice rows: applicability sign-off, each
   `n/a` row by name, the regulatory determination of a deployable and sellable
   repository (its text and the text's SHA-256) and inventories of owner decisions
   and triage that must cover every owner row, blocking row and contradiction.
-  Covered but open items still block. The decision is current only when pinned; it
+  Covered but open items still block, and every open item blocks on its own. The decision is current only when pinned; it
   has no pinned digest yet, so `--publication-decision-sha256` is admitted only in
   a dry run, and a decision made after the audit's instant refuses the audit.
 - **The audit's instant.** The command reads the UTC clock once when it starts,

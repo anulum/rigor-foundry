@@ -44,6 +44,7 @@ def decision_document(**changes: Any) -> dict[str, Any]:
         "repository": "demo",
         "commit_sha": "a" * 40,
         "tier0_profile_sha256": "b" * 64,
+        "repository_profile_sha256": "2" * 64,
         "applicable_standards": ["sbom-core", "signed-releases"],
         "checker_rows": sorted(PRACTICE_ROWS),
         "applicability_signed_off": False,
@@ -231,6 +232,11 @@ def test_owner_and_triage_inventories_must_cover_every_blocker() -> None:
             decision_document(owner_decisions=[{"id": "", "subjects": [], "state": "open"}]),
             "id must be a non-empty string",
         ),
+        (decision_document(repository_profile_sha256="scope"), "lowercase SHA-256"),
+        (
+            decision_document(owner_decisions=[{"id": "o", "subjects": [], "state": []}]),
+            "must be settled or open",
+        ),
         (
             decision_document(triage=[{"id": "t", "subjects": [], "state": "settled"}]),
             "must be resolved or open",
@@ -252,3 +258,44 @@ def test_a_malformed_decision_is_refused(document: object, message: str) -> None
     """Refuse every shape the schema does not admit, and a determination that is not its digest."""
     with pytest.raises(ValueError, match=message):
         parse_publication_decision(json.dumps(document).encode())
+
+
+@pytest.mark.parametrize(
+    ("changes", "code"),
+    [
+        (
+            {"owner_decisions": [{"id": "owner-1", "subjects": ["F01"], "state": "open"}]},
+            "owner-decision-open",
+        ),
+        (
+            {"triage": [{"id": "triage-1", "subjects": ["sbom-core"], "state": "open"}]},
+            "triage-open",
+        ),
+        (
+            {"owner_decisions": [{"id": "owner-1", "subjects": [], "state": "open"}]},
+            "owner-decision-open",
+        ),
+        (
+            {
+                "triage": [
+                    {"id": "triage-1", "subjects": ["F01"], "state": "resolved"},
+                    {"id": "triage-2", "subjects": [], "state": "open"},
+                ]
+            },
+            "triage-open",
+        ),
+    ],
+)
+def test_every_open_inventory_item_blocks_on_its_own(changes: dict[str, Any], code: str) -> None:
+    """Keep publication incomplete for one open item, even when every fact is green."""
+    block = evaluate_publication(FACTS, _decision(**changes), pinned=True)
+    assert (block["complete"], _codes(block)) == (False, [code])
+
+
+def test_settled_items_alone_leave_a_green_decision_complete() -> None:
+    """Complete publication with settled and resolved items only."""
+    decision = _decision(
+        owner_decisions=[{"id": "owner-1", "subjects": ["F01"], "state": "settled"}],
+        triage=[{"id": "triage-1", "subjects": [], "state": "resolved"}],
+    )
+    assert evaluate_publication(FACTS, decision, pinned=True)["complete"] is True

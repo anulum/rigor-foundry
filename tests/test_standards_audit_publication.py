@@ -102,6 +102,7 @@ def _decision_bytes(tree: CommittedTree, **changes: Any) -> bytes:
         "repository": "demo",
         "commit_sha": tree.revision,
         "tier0_profile_sha256": TIER0_PROFILE_SHA256,
+        "repository_profile_sha256": "2" * 64,
         "applicable_standards": applicable,
         "na_rows_signed_off": [],
     }
@@ -151,6 +152,8 @@ def test_a_dry_run_pin_makes_the_decision_current(tree: CommittedTree) -> None:
         ({"commit_sha": "f" * 40}, "another subject or profile"),
         ({"repository": "other"}, "another subject or profile"),
         ({"tier0_profile_sha256": "e" * 64}, "another subject or profile"),
+        ({"repository_profile_sha256": "3" * 64}, "another subject or profile"),
+        ({"repository_profile_sha256": None}, "another subject or profile"),
         (
             {"decided_at": (NOW + timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")},
             "made after the audit",
@@ -179,13 +182,16 @@ def test_a_decision_with_another_pin_or_a_pin_outside_a_dry_run_is_refused(
 
 def test_the_command_reads_the_decision_and_its_pin(tmp_path: Path, tree: CommittedTree) -> None:
     """Audit from the command line with a pinned dry-run decision and the clock read at entry."""
-    data = _decision_bytes(tree)
+    profile_bytes = json.dumps(profile()).encode()
+    data = _decision_bytes(
+        tree, repository_profile_sha256=hashlib.sha256(profile_bytes).hexdigest()
+    )
     files = {
         "standards.json": DATA,
         "tier0-profile.json": TIER0_PROFILE_BYTES,
         "core.json": json.dumps(compile_pack("core")).encode(),
         "domain.json": json.dumps(compile_pack("domain")).encode(),
-        "profile.json": json.dumps(profile()).encode(),
+        "profile.json": profile_bytes,
         "decision.json": data,
     }
     for name, content in files.items():
