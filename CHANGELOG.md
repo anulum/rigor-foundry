@@ -7,6 +7,16 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rigor standards-audit` reports a `headers` block: the copyright years of the
+  commit's headers under the Tier 0 profile's year policy, against a base selected
+  only by a release-base record (`--release-base`, `rigor.standards.release-base.v1`)
+  or a pull-request base record (`--pr-base`, `rigor.standards.pr-base.v1`) for the
+  exact repository and commit, never by a tag. A file changed since the base, and
+  the sidecar of one, must end its `© Concepts 1996–` and `© Code 2020–` lines in
+  the UTC year of the audit's instant; any other file in 2026 or later. Without an
+  admitted base the block is unassessed, and a record is authoritative only when
+  pinned.
+
 - `rigor standards-audit` reports a `publication` block: whether the repository's
   standards may be published, computed from RIGOR's own Tier 0 rows, applicability,
   claims and contradictions, with an owner's publication decision

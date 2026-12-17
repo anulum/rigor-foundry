@@ -324,6 +324,157 @@ class CommittedTree:
         )
         return code == 0
 
+    def object_type(self, object_id: str) -> str:
+        """Return the type of the object a full id names, without peeling it.
+
+        Parameters
+        ----------
+        object_id : str
+            A full object id.
+
+        Returns
+        -------
+        str
+            ``commit``, ``tag``, ``tree`` or ``blob`` exactly as stored, so an
+            annotated tag is never taken for the commit it points to; ``""`` when
+            the id is malformed or the repository does not hold the object.
+        """
+        if not _is_commit_id(object_id):
+            return ""
+        code, data = _run(self.runner, self.path, "cat-file", "-t", object_id, check=False)
+        return data.decode("utf-8", errors="replace").strip() if code == 0 else ""
+
+    def is_ancestor(self, ancestor: str, descendant: str) -> bool:
+        """Return whether commit ``ancestor`` is reachable from commit ``descendant``.
+
+        A commit is its own ancestor here; a caller that needs a strict ancestor
+        also compares the ids.
+
+        Parameters
+        ----------
+        ancestor, descendant : str
+            Full commit ids the repository holds.
+
+        Returns
+        -------
+        bool
+            ``True`` when ``ancestor`` is in the history of ``descendant``.
+
+        Raises
+        ------
+        RepositoryError
+            When either id is malformed or Git cannot answer.
+        """
+        if not (_is_commit_id(ancestor) and _is_commit_id(descendant)):
+            raise RepositoryError("ancestry is read only between full commit ids")
+        code, _data = _run(
+            self.runner,
+            self.path,
+            "merge-base",
+            "--is-ancestor",
+            ancestor,
+            descendant,
+            check=False,
+        )
+        if code not in {0, 1}:
+            raise RepositoryError(f"git merge-base failed in {self.name} with exit status {code}")
+        return code == 0
+
+    def changed_files(self, base: str) -> tuple[str, ...]:
+        """Return the regular files the revision added, modified or changed in type since ``base``.
+
+        Renames are not detected, so a moved or copied file is an added one.
+        Deleted paths, symbolic links and submodules are left out: none of them
+        is a regular file at the revision.
+
+        Parameters
+        ----------
+        base : str
+            A full commit id the repository holds.
+
+        Returns
+        -------
+        tuple[str, ...]
+            The paths, sorted.
+
+        Raises
+        ------
+        RepositoryError
+            For an unborn head, a malformed id, or when Git fails.
+        """
+        if self.unborn_head or not _is_commit_id(base):
+            raise RepositoryError("changed files are read only between two commits")
+        _code, data = _run(
+            self.runner, self.path, "diff-tree", "-r", "-z", "--no-renames", base, self.revision
+        )
+        fields = data.split(b"\0")
+        changed: list[str] = []
+        for meta, path in zip(fields[0::2], fields[1::2], strict=False):
+            _old_mode, new_mode, _old, _new, status = meta.removeprefix(b":").split(b" ")
+            if status in {b"A", b"M", b"T"} and new_mode in {b"100644", b"100755"}:
+                changed.append(path.decode("utf-8", errors="replace"))
+        return tuple(sorted(changed))
+
+    def matching_lines(self, pattern: str) -> tuple[tuple[str, int, str], ...]:
+        """Return every line of a tracked text file at the revision that matches ``pattern``.
+
+        Parameters
+        ----------
+        pattern : str
+            A POSIX extended regular expression.
+
+        Returns
+        -------
+        tuple[tuple[str, int, str], ...]
+            The path, the line number counted from one, and the line's text, in
+            Git's order; binary files are skipped and an unborn head has none.
+
+        Raises
+        ------
+        RepositoryError
+            When Git fails for a reason other than finding no match.
+        """
+        if self.unborn_head:
+            return ()
+        code, data = _run(
+            self.runner,
+            self.path,
+            "grep",
+            "-z",
+            "-n",
+            "-I",
+            "-E",
+            "--no-color",
+            "--no-column",
+            "--full-name",
+            "-e",
+            pattern,
+            self.revision,
+            "--",
+            ".",
+            check=False,
+        )
+        if code == 1:
+            return ()
+        if code != 0:
+            raise RepositoryError(f"git grep failed in {self.name} with exit status {code}")
+        prefix = f"{self.revision}:".encode()
+        lines: list[tuple[str, int, str]] = []
+        position = 0
+        while position < len(data):
+            path_end = data.index(b"\0", position)
+            number_end = data.index(b"\0", path_end + 1)
+            text_end = data.index(b"\n", number_end + 1)
+            lines.append(
+                (
+                    data[position:path_end].removeprefix(prefix).decode("utf-8", errors="replace"),
+                    int(data[path_end + 1 : number_end]),
+                    data[number_end + 1 : text_end].decode("utf-8", errors="replace"),
+                )
+            )
+            position = text_end + 1
+        return tuple(lines)
+
     def show_at(self, commit: str, relative: str) -> str:
         """Return the text of a file at another commit of the same repository.
 

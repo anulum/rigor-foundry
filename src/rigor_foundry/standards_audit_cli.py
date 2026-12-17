@@ -24,11 +24,13 @@ from .safe_output import write_new_output
 from .standards_applicability import parse_repository_profile
 from .standards_audit import (
     StandardsAssessments,
+    StandardsBase,
     StandardsClaims,
     StandardsInputs,
     StandardsPublication,
     audit_standards,
 )
+from .standards_base import PINNED_PR_BASE_SHA256, PINNED_RELEASE_BASE_SHA256
 from .standards_claims import PINNED_EVIDENCE_MAP_SHA256, parse_practice_mapping
 from .standards_contract import (
     PINNED_ADAPTER_LOCKS_SHA256,
@@ -149,6 +151,28 @@ def _publication(args: argparse.Namespace) -> StandardsPublication | None:
     )
 
 
+def _bases(args: argparse.Namespace) -> list[StandardsBase]:
+    """Return the supplied base records with their pins, refusing a pin without its record."""
+    bases: list[StandardsBase] = []
+    for path, pin, own_pin, pull_request, option in (
+        (
+            args.release_base,
+            args.release_base_sha256,
+            PINNED_RELEASE_BASE_SHA256,
+            False,
+            "release",
+        ),
+        (args.pr_base, args.pr_base_sha256, PINNED_PR_BASE_SHA256, True, "pr"),
+    ):
+        if path is None:
+            if pin != own_pin:
+                raise ValueError(f"--{option}-base-sha256 names no --{option}-base record")
+            continue
+        data = read_import_file(path, maximum_bytes=MAX_DOCUMENT_BYTES, label="base record")[0]
+        bases.append(StandardsBase(data=data, pull_request=pull_request, sha256=pin))
+    return bases
+
+
 def _run(
     args: argparse.Namespace, *, git_policy: Callable[[argparse.Namespace], GitTrustPolicy]
 ) -> int:
@@ -189,6 +213,7 @@ def _run(
             claims=_claims(args, run),
             assessments=_assessments(args),
             publication=_publication(args),
+            bases=_bases(args),
         )
     )
     text = json.dumps(result, sort_keys=True, separators=(",", ":")) + "\n"
@@ -258,6 +283,25 @@ def add_standards_audit_command(
     parser.add_argument(
         "--publication-decision-sha256", default=PINNED_PUBLICATION_DECISION_SHA256
     )
+    base = parser.add_mutually_exclusive_group()
+    base.add_argument(
+        "--release-base",
+        type=Path,
+        help=(
+            "The release-base record selecting the previous release for the commit; the "
+            "header years are compared against it, with authority only when pinned."
+        ),
+    )
+    base.add_argument(
+        "--pr-base",
+        type=Path,
+        help=(
+            "The pull-request base record for the commit as the pull request's exact head; "
+            "the header years are compared against it, with authority only when pinned."
+        ),
+    )
+    parser.add_argument("--release-base-sha256", default=PINNED_RELEASE_BASE_SHA256)
+    parser.add_argument("--pr-base-sha256", default=PINNED_PR_BASE_SHA256)
     parser.add_argument(
         "--dry-run",
         action="store_true",

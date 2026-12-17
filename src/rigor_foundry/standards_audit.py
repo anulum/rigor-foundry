@@ -21,6 +21,10 @@ A signed assessment of a control is held to the control's evidence contract
 (:mod:`rigor_foundry.standards_contract`) against the audit's own clock; a
 promoted claim without one stays unproven.
 
+The ``headers`` block holds the header years against a base selected by a
+pinned release or pull-request base record
+(:mod:`rigor_foundry.standards_headers`); without one it is unassessed.
+
 No control passes yet. Signing a StandardPack needs an explicit pack-signing
 binding from the delegation authority, and none exists, so a control is at most
 ``check``. A control is ``gap`` when the repository's own claim is contradicted
@@ -33,12 +37,19 @@ import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Final
+from typing import Final, cast
 
 from .standard_pack import ControlDefinition
 from .standards_admission import PackAdmission, admit_pack
 from .standards_applicability import Applicability, RepositoryProfile, control_applicability
 from .standards_assessment import SignedAssessment, parse_adapter_locks, parse_control_assessment
+from .standards_base import (
+    PINNED_PR_BASE_SHA256,
+    PINNED_RELEASE_BASE_SHA256,
+    admit_base,
+    parse_pr_base,
+    parse_release_base,
+)
 from .standards_claims import (
     PINNED_EVIDENCE_MAP_SHA256,
     PracticeMapping,
@@ -54,6 +65,7 @@ from .standards_contract import (
     evaluate_contract,
 )
 from .standards_evidence import ClaimContext, Finding, evaluate_claim, repeated_evidence
+from .standards_headers import evaluate_headers
 from .standards_publication import (
     PINNED_PUBLICATION_DECISION_SHA256,
     PublicationFacts,
@@ -122,6 +134,20 @@ class StandardsPublication:
 
 
 @dataclass(frozen=True)
+class StandardsBase:
+    """A record selecting the base the header years are compared against, and its pin.
+
+    ``pull_request`` says whether it is a pull-request base record rather than a
+    release-base record. The pin defaults to RIGOR's own for that kind, which is
+    ``None`` while no authority exists; another pin is admitted only in a dry run.
+    """
+
+    data: bytes
+    pull_request: bool = False
+    sha256: str | None = None
+
+
+@dataclass(frozen=True)
 class StandardsInputs:
     """Everything one standards audit reads, with the digests it is bound by.
 
@@ -143,6 +169,7 @@ class StandardsInputs:
     claims: StandardsClaims | None = None
     assessments: StandardsAssessments | None = None
     publication: StandardsPublication | None = None
+    bases: Sequence[StandardsBase] = ()
 
 
 _Claim = tuple[list[Finding], bool, bool, str]
@@ -307,6 +334,12 @@ def _foreign_pins(inputs: StandardsInputs) -> list[str]:
                 PINNED_PUBLICATION_DECISION_SHA256,
             )
         )
+    for base in inputs.bases:
+        pins.append(
+            ("the pull-request base record", base.sha256, PINNED_PR_BASE_SHA256)
+            if base.pull_request
+            else ("the release base record", base.sha256, PINNED_RELEASE_BASE_SHA256)
+        )
     foreign: list[str] = []
     for name, expected, pinned in pins:
         if expected != pinned:
@@ -459,6 +492,22 @@ def _publication(
     return evaluate_publication(facts, decision, pinned=pinned)
 
 
+def _headers(inputs: StandardsInputs) -> dict[str, object]:
+    """Return the headers block, refusing more than one base record."""
+    if len(inputs.bases) > 1:
+        raise StandardsAuditError("supply one base record: a release base or a pull-request base")
+    if not inputs.bases:
+        return evaluate_headers(inputs.tree, None, pinned=False, audited_at=inputs.audited_at)
+    supplied = inputs.bases[0]
+    if supplied.pull_request:
+        record, name = parse_pr_base(supplied.data), "the pull-request base record"
+    else:
+        record, name = parse_release_base(supplied.data), "the release base record"
+    pinned = _pinned(name, record.sha256, supplied.sha256)
+    admission = admit_base(record, inputs.tree, inputs.tier0.repository)
+    return evaluate_headers(inputs.tree, admission, pinned=pinned, audited_at=inputs.audited_at)
+
+
 def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
     """Return the ``rigor.standards.v1`` result of one repository commit.
 
@@ -479,12 +528,14 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
     StandardsAuditError
         When a Tier 0 profile, registry or evidence map other than the pinned one is
         used outside a dry run, the Tier 0 result has no commit or names another
-        subject than the tree, a profile names another repository or commit, or one
-        pack identifier was supplied twice.
+        subject than the tree, a profile names another repository or commit, one
+        pack identifier was supplied twice, more than one base record was supplied,
+        or a supplied input does not have the digest it is pinned by.
     StandardsRegistryError
         When the registry bytes do not have the pin or are not well formed.
     ValueError
-        When a supplied document is malformed, including a publication decision.
+        When a supplied document is malformed, including a publication decision or
+        a base record.
     """
     tier0 = inputs.tier0
     if inputs.audited_at.utcoffset() is None:
@@ -546,6 +597,8 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
         counts[str(control_entry["applicability"])] += 1
     contradicted = any(entry["status"] == "gap" for entry in controls)
     publication = _publication(inputs, controls, claims)
+    headers = _headers(inputs)
+    base = headers["base"]
     claimed = inputs.claims
     return {
         "schema_version": STANDARDS_RESULT_SCHEMA,
@@ -569,6 +622,9 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
             "evidence_map_sha256": map_digest,
             **assessment_inputs,
             "publication_decision_sha256": publication["decision_sha256"],
+            "base_record_sha256": None
+            if base is None
+            else cast(Mapping[str, object], base)["record_sha256"],
             "audited_at": inputs.audited_at.isoformat(),
         },
         "tier0": tier0.to_dict(),
@@ -576,4 +632,5 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
         "controls": controls,
         "applicability_counts": counts,
         "publication": publication,
+        "headers": headers,
     }
