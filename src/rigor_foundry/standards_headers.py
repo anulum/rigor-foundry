@@ -18,7 +18,9 @@ A header carries two lines with one end year, ``© Concepts 1996–<year>`` and
 ``© Code 2020–<year>``; a ``.license`` sidecar carries
 ``SPDX-FileCopyrightText: 1996-<year> … (concepts)`` and
 ``SPDX-FileCopyrightText: 2020-<year> … (code)`` as well or instead. Lines are
-read from the first :data:`HEADER_REGION` lines of every tracked text file. A
+read from the first :data:`HEADER_REGION` lines of every tracked file's
+committed bytes, as text whatever its attributes say, so neither a worktree
+nor a local attributes file can hide a header from the audit. A
 changed file's sidecar is held to the current year as the file is, since it
 carries the file's provenance. A single year, a start other than 1996 or 2020,
 mixed end years, a future year, a missing line of the pair and a stale year are

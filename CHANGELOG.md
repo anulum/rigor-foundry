@@ -15,7 +15,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the sidecar of one, must end its `© Concepts 1996–` and `© Code 2020–` lines in
   the UTC year of the audit's instant; any other file in 2026 or later. Without an
   admitted base the block is unassessed, and a record is authoritative only when
-  pinned.
+  pinned. Headers are read from the committed bytes whatever attributes say, and
+  a repository with local grafts leaves its base unverifiable.
 
 - `rigor standards-audit` reports a `publication` block: whether the repository's
   standards may be published, computed from RIGOR's own Tier 0 rows, applicability,

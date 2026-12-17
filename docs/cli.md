@@ -339,9 +339,11 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   (`--pr-base`, `rigor.standards.pr-base.v1`: repository, number, exact head and
   base). One of them at most; it must name this repository and commit, and its base
   must be a commit object (an annotated tag's own id is refused), held, and a strict
-  ancestor. Changed files are those added, modified or changed in type since the
+  ancestor, read from the commit objects alone (local grafts make it unverifiable,
+  and the commit-graph cache is not used). Changed files are those added, modified or changed in type since the
   base, with renames off, so a moved or copied file is an added one. The year is the
-  UTC year of `audited_at`. Within its first 20 lines a header carries
+  UTC year of `audited_at`. Every committed file is read as text, whatever
+  attributes say. Within its first 20 lines a header carries
   `© Concepts 1996–<year>` and `© Code 2020–<year>` (a `.license` sidecar may carry
   `SPDX-FileCopyrightText: 1996-<year> … (concepts)` and `2020-<year> … (code)`) with
   one end year; a changed file and the sidecar of a changed file need the current

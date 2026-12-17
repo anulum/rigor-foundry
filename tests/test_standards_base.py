@@ -198,6 +198,19 @@ def test_a_base_is_admitted_only_for_this_repository_and_commit(
         assert refused.to_dict(pinned=True)["admitted"] is False
 
 
+def test_ancestry_rewritten_by_local_grafts_is_unverifiable(
+    history: tuple[GitRepository, dict[str, str]],
+) -> None:
+    """Refuse a base a graft would make an ancestor, instead of trusting the graft."""
+    repository, ids = history
+    repository.write_text(".git/info/grafts", f"{ids['tip']} {ids['side']}\n")
+    record = parse_release_base(release_record(release_commit=ids["side"], tip_commit=ids["tip"]))
+    admission = admit_base(record, _tree(repository), "demo")
+    assert admission.base_commit is None
+    assert [reason["code"] for reason in admission.reasons] == ["base-ancestry-unverifiable"]
+    assert "local grafts" in admission.reasons[0]["detail"]
+
+
 def test_a_pull_request_whose_head_moved_or_base_left_its_history_is_refused(
     history: tuple[GitRepository, dict[str, str]],
 ) -> None:

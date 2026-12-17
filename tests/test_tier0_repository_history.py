@@ -118,7 +118,7 @@ def test_changed_files_need_two_commits(tmp_path: Path) -> None:
 
 
 def test_matching_lines_keep_exact_paths_numbers_and_text(tmp_path: Path) -> None:
-    """Report every matching line of text files, whatever the path holds, and skip binaries."""
+    """Report every matching line, whatever the path holds, binary content included."""
     repository = GitRepository.create(tmp_path / "demo")
     repository.write_text("odd: name.py", "# first\n# marker one\n")
     repository.write_text("line\nbreak.py", "# marker two: with a colon\n")
@@ -127,12 +127,44 @@ def test_matching_lines_keep_exact_paths_numbers_and_text(tmp_path: Path) -> Non
     repository.commit()
     tree = _tree(repository)
     assert tree.matching_lines("marker") == (
+        ("binary.dat", 1, "marker\0binary"),
         ("line\nbreak.py", 1, "# marker two: with a colon"),
         ("odd: name.py", 2, "# marker one"),
     )
     assert tree.matching_lines("absent") == ()
     with pytest.raises(RepositoryError, match="git grep failed"):
         tree.matching_lines("(")
+
+
+def test_attributes_outside_the_commit_cannot_hide_a_line(tmp_path: Path) -> None:
+    """Read committed bytes as text despite worktree and local attributes marking them binary."""
+    repository = GitRepository.create(tmp_path / "demo")
+    repository.write_text("a.py", "# marker a\n")
+    repository.write_text("b.py", "# marker b\n")
+    repository.commit()
+    repository.write_text(".gitattributes", "a.py binary\n")
+    repository.write_text(".git/info/attributes", "b.py -diff -text\n")
+    assert _tree(repository).matching_lines("marker") == (
+        ("a.py", 1, "# marker a"),
+        ("b.py", 1, "# marker b"),
+    )
+
+
+def test_local_grafts_make_ancestry_unreadable(tmp_path: Path) -> None:
+    """Refuse ancestry where a graft could give the tip an unrelated parent."""
+    repository = GitRepository.create(tmp_path / "demo")
+    repository.write_text("a.py", "a\n")
+    tip = repository.commit()
+    repository.git_command("checkout", "-q", "--orphan", "other")
+    repository.write_text("b.py", "b\n")
+    unrelated = repository.commit()
+    repository.git_command("checkout", "-q", "main")
+    repository.git_command("commit-graph", "write", "--reachable")
+    tree = _tree(repository)
+    assert not tree.is_ancestor(unrelated, tip)
+    repository.write_text(".git/info/grafts", f"{tip} {unrelated}\n")
+    with pytest.raises(RepositoryError, match="local grafts"):
+        tree.is_ancestor(unrelated, tip)
 
 
 def test_an_unborn_head_has_no_matching_lines(tmp_path: Path) -> None:

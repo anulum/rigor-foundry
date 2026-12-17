@@ -348,7 +348,10 @@ class CommittedTree:
         """Return whether commit ``ancestor`` is reachable from commit ``descendant``.
 
         A commit is its own ancestor here; a caller that needs a strict ancestor
-        also compares the ids.
+        also compares the ids. Parents are read from the commit objects
+        themselves, whose ids bind them: replacement objects are off for every
+        read, the commit-graph cache is not used, and a repository with local
+        grafts, which rewrite parents, is refused rather than read.
 
         Parameters
         ----------
@@ -363,13 +366,22 @@ class CommittedTree:
         Raises
         ------
         RepositoryError
-            When either id is malformed or Git cannot answer.
+            When either id is malformed, the repository has local grafts, or Git
+            cannot answer.
         """
         if not (_is_commit_id(ancestor) and _is_commit_id(descendant)):
             raise RepositoryError("ancestry is read only between full commit ids")
+        _code, location = _run(self.runner, self.path, "rev-parse", "--git-path", "info/grafts")
+        grafts = self.path / location.decode("utf-8", errors="replace").strip()
+        if grafts.exists() or grafts.is_symlink():
+            raise RepositoryError(
+                f"{self.name} has local grafts, which rewrite parents, so ancestry is not read"
+            )
         code, _data = _run(
             self.runner,
             self.path,
+            "-c",
+            "core.commitGraph=false",
             "merge-base",
             "--is-ancestor",
             ancestor,
@@ -416,7 +428,11 @@ class CommittedTree:
         return tuple(sorted(changed))
 
     def matching_lines(self, pattern: str) -> tuple[tuple[str, int, str], ...]:
-        """Return every line of a tracked text file at the revision that matches ``pattern``.
+        """Return every line of a tracked file at the revision that matches ``pattern``.
+
+        Every regular file's committed bytes are searched as text, whatever the
+        repository's or the worktree's attributes say: no file is skipped as
+        binary, and submodules are not entered.
 
         Parameters
         ----------
@@ -427,7 +443,7 @@ class CommittedTree:
         -------
         tuple[tuple[str, int, str], ...]
             The path, the line number counted from one, and the line's text, in
-            Git's order; binary files are skipped and an unborn head has none.
+            Git's order; an unborn head has none.
 
         Raises
         ------
@@ -442,8 +458,9 @@ class CommittedTree:
             "grep",
             "-z",
             "-n",
-            "-I",
+            "-a",
             "-E",
+            "--no-recurse-submodules",
             "--no-color",
             "--no-column",
             "--full-name",

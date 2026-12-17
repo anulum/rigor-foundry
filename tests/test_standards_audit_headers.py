@@ -141,6 +141,24 @@ def test_local_tags_cannot_shrink_the_comparison(
     assert tree.changed_files(ids["edit"]) == ("b.py",)
 
 
+def test_attributes_outside_the_commit_change_nothing(
+    history: tuple[CommittedTree, dict[str, str]],
+) -> None:
+    """Find the same stale header when worktree or local attributes call the file binary."""
+    tree, ids = history
+    data = release_record(release_commit=ids["release"], tip_commit=ids["tip"])
+    clean = _headers(_inputs(tree, _pinned(data)))
+    (tree.path / ".gitattributes").write_text("a.py binary\n", encoding="utf-8")
+    (tree.path / ".git" / "info").mkdir(exist_ok=True)
+    (tree.path / ".git" / "info" / "attributes").write_text("a.py -diff\n", encoding="utf-8")
+    dirty = _headers(_inputs(tree, _pinned(data)))
+    assert dirty == clean
+    assert [(item["path"], item["code"]) for item in dirty["findings"]] == [
+        ("a.py", "header-stale-year")
+    ]
+    assert dirty["checked_files"] == 2
+
+
 def test_a_tag_object_is_refused_where_its_commit_is_admitted(
     history: tuple[CommittedTree, dict[str, str]],
 ) -> None:

@@ -24,8 +24,9 @@ repository holds can select the base.
 
 The record must name the audited repository and commit, and its base must be a
 commit object (never an annotated tag's own id), held by the repository and a
-strict ancestor of the audited commit. Anything else leaves the comparison
-unassessed, with a coded reason; nothing is guessed.
+strict ancestor of the audited commit, read from the commit objects
+themselves (local grafts make the ancestry unverifiable). Anything else leaves
+the comparison unassessed, with a coded reason; nothing is guessed.
 """
 
 from __future__ import annotations
@@ -36,7 +37,7 @@ from dataclasses import dataclass
 from typing import Final, cast
 
 from .jcs import load_json_document
-from .tier0_repository import CommittedTree
+from .tier0_repository import CommittedTree, RepositoryError
 
 RELEASE_BASE_SCHEMA: Final = "rigor.standards.release-base.v1"
 PR_BASE_SCHEMA: Final = "rigor.standards.pr-base.v1"
@@ -195,7 +196,11 @@ def _refusal(record: BaseRecord, tree: CommittedTree, repository: str) -> tuple[
         return "base-not-a-commit", f"{record.base_commit} is a {kind} object, not a commit"
     if record.base_commit == tree.revision:
         return "base-is-tip", "the base is the audited commit itself"
-    if not tree.is_ancestor(record.base_commit, tree.revision):
+    try:
+        descends = tree.is_ancestor(record.base_commit, tree.revision)
+    except RepositoryError as error:
+        return "base-ancestry-unverifiable", str(error)
+    if not descends:
         return "base-not-ancestor", f"{record.base_commit} is not in the audited commit's history"
     return None
 
