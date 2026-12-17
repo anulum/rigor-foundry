@@ -17,11 +17,9 @@ import pytest
 from repository_audit_git_repository import GitRepository
 from syscall_stop import StopRule, path_status_call, run_stopped
 
-from rigor_foundry import sarif_import_cli
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.cli import main
 from rigor_foundry.git_inventory import load_git_inventory
-from rigor_foundry.safe_output import write_new_output
 from rigor_foundry.sarif_import import import_sarif
 from rigor_foundry.sarif_import_document import MAX_SARIF_BYTES
 from rigor_foundry.sarif_import_report import read_import_report
@@ -503,10 +501,12 @@ def test_a_checkout_that_moves_after_its_inventory_is_refused_and_writes_nothing
 def test_an_executed_report_is_never_written_without_its_binding(
     scanned: GitRepository,
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """The binding is written first, so a failed report write leaves no unbound report.
+
+    The report's directory grants no write permission, so the kernel refuses
+    to create the report after the binding was written beside it.
 
     Parameters
     ----------
@@ -514,19 +514,16 @@ def test_an_executed_report_is_never_written_without_its_binding(
         The checkout with one finding.
     tmp_path : Path
         Owned output allocation.
-    monkeypatch : pytest.MonkeyPatch
-        Fails the write of the report path.
     capsys : pytest.CaptureFixture[str]
         Captures the refusal.
     """
-    report, binding = tmp_path / "report.json", tmp_path / "binding.json"
-
-    def failing(path: Path, text: str) -> None:
-        if path == report:
-            raise OSError("the report could not be written")
-        write_new_output(path, text)
-
-    monkeypatch.setattr(sarif_import_cli, "write_new_output", failing)
-    assert main(_execute(scanned, report, binding, "--head", _head(scanned))) == 2
-    assert "the report could not be written" in capsys.readouterr().err
+    closed = tmp_path / "closed"
+    closed.mkdir()
+    report, binding = closed / "report.json", tmp_path / "binding.json"
+    closed.chmod(0o500)
+    try:
+        assert main(_execute(scanned, report, binding, "--head", _head(scanned))) == 2
+    finally:
+        closed.chmod(0o700)
+    assert f"cannot create output safely: {report}" in capsys.readouterr().err
     assert binding.exists() and not report.exists()
