@@ -17,16 +17,22 @@ pathological expression runs in Git's engine. Rules use only the subset of the
 syntax on which Git's engine and Python's agree, which this module checks when it
 reads the policy.
 
-A rule that reads binary files reads them too; one that does not skips a file
-whose committed bytes hold a NUL in their first 8000 bytes, as Git judges content,
-never by an attribute a repository could set.
+Every tracked file is read, binary or not: a NUL never hides a line.
 
 An exception is an exact string, never an expression, scoped to a repository,
 by its name as the audit gives it and without regard to case as GitHub compares
-names, and to paths, with its reason and the reading that admitted it. A matching line is
-excepted only when, with every applicable exception's text blanked, the rule no
-longer matches it. A line that Python's engine does not match as Git's did is
-never excepted, so the two engines can only disagree towards a finding.
+names, and to paths, with its reason, the reading that admitted it and its state.
+Each match of a rule is judged on its own: it is excepted only when an occurrence
+of an applicable exception's text contains the match's first character, so an
+exception for a prefix never covers a longer token that merely contains it. A
+line is excepted when every match on it is. A line that Python's engine does not
+match as Git's did is never excepted, so the two engines can only disagree
+towards a finding.
+
+An exception still ``pending`` a decision excepts its lines, but each line it
+alone excepts is reported as pending, never silently admitted. An exception of
+the badge rule must be one complete Markdown badge whose image is served by a
+verifier's badge route, so no prefix can admit a badge another server shows.
 """
 
 from __future__ import annotations
@@ -44,7 +50,7 @@ from .tier0_repository import CommittedTree
 PUBLIC_SURFACE_POLICY_SCHEMA: Final = "rigor.standards.public-surface-policy.v1"
 PUBLIC_SURFACE_POLICY_RESOURCE: Final = "public_surface_policy.json"
 PUBLIC_SURFACE_POLICY_SHA256: Final = (
-    "218359beee694383f282943a992e5e02f7f53d9fae3df6e7655ffc1741aa4236"
+    "ce143f8aba23e988a6a622243c325b0429566212ef975e833189842d0a3803bf"
 )
 
 _RULE_ID: Final = re.compile(r"[a-z][a-z0-9-]{2,63}")
@@ -52,7 +58,14 @@ _REVIEW: Final = re.compile(r"REVIEW_[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}Z")
 _REPOSITORY: Final = re.compile(r"[A-Za-z0-9_.-]+")
 # Escapes both engines read alike; every other backslash sequence is refused.
 _ESCAPED: Final = frozenset(r"b.()[]{}|*+?\/^$-")
-_BINARY_PREFIX: Final = 8000
+_STATES: Final = frozenset({"admitted", "pending"})
+BADGE_RULE: Final = "self-asserted-conformance-badge"
+# The badge routes of verifiers that check what their badge shows.
+_VERIFIER_BADGE: Final = re.compile(
+    r"!\[[^\]\n]*\]\((?:https://(?:www\.)?bestpractices\.dev/projects/[0-9]+/badge"
+    r"|https://api\.(?:securityscorecards|scorecard)\.dev/projects/github\.com/"
+    r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/badge)\)"
+)
 _UNPORTABLE: Final = ("(?", "[:", "[=", "[.", "*?", "+?", "??", "}?", "*+", "++", "?+", "}+")
 
 
@@ -68,7 +81,6 @@ class SurfaceRule:
     description: str
     pattern: str
     ignore_case: bool
-    binary: bool
     compiled: re.Pattern[str] = field(compare=False, repr=False)
 
 
@@ -82,6 +94,7 @@ class SurfaceException:
     paths: tuple[str, ...]
     reason: str
     review: str
+    state: str
 
     def applies(self, repository: str, path: str) -> bool:
         """Return whether the exception covers a path of a repository.
@@ -97,8 +110,8 @@ class SurfaceException:
         -------
         bool
             Whether the repository is the exception's, compared without regard
-            to case, or it names every repository, and a scope is ``*``, the exact path, or a directory
-            ending with ``/`` that holds the path.
+            to case, or it names every repository, and a scope is ``*``, the
+            exact path, or a directory ending with ``/`` that holds the path.
         """
         if self.repository != "*" and self.repository.casefold() != repository.casefold():
             return False
@@ -124,9 +137,10 @@ class SurfaceFinding:
     rule_id: str
     path: str
     line: int
+    pending: bool = False
 
     def to_dict(self) -> dict[str, object]:
-        """Return the finding as it appears in ``rigor.standards.v1``."""
+        """Return the finding, or the pending exception, as ``rigor.standards.v1`` shows it."""
         return {"rule": self.rule_id, "path": self.path, "line": self.line}
 
 
@@ -159,16 +173,15 @@ def _fields(item: object, names: frozenset[str], what: str) -> Mapping[str, obje
 
 def _rule(item: object) -> SurfaceRule:
     """Return one validated rule."""
-    names = frozenset({"id", "description", "pattern", "ignore_case", "binary"})
-    raw = _fields(item, names, "rule")
+    raw = _fields(item, frozenset({"id", "description", "pattern", "ignore_case"}), "rule")
     rule_id = _text(raw["id"], "a rule id")
     if _RULE_ID.fullmatch(rule_id) is None:
         raise SurfacePolicyError(f"rule id {rule_id!r} is not a lower-case slug")
     pattern = _text(raw["pattern"], f"rule {rule_id}'s pattern")
     problem = _unportable(pattern)
-    ignore_case, binary = raw["ignore_case"], raw["binary"]
-    if not isinstance(ignore_case, bool) or not isinstance(binary, bool):
-        raise SurfacePolicyError(f"rule {rule_id}'s ignore_case and binary must be true or false")
+    ignore_case = raw["ignore_case"]
+    if not isinstance(ignore_case, bool):
+        raise SurfacePolicyError(f"rule {rule_id}'s ignore_case must be true or false")
     try:
         compiled = re.compile(pattern, re.IGNORECASE if ignore_case else 0)
     except re.error as error:
@@ -179,12 +192,12 @@ def _rule(item: object) -> SurfaceRule:
     if problem is not None:
         raise SurfacePolicyError(f"rule {rule_id}'s pattern is refused: {problem}")
     description = _text(raw["description"], f"rule {rule_id}'s description")
-    return SurfaceRule(rule_id, description, pattern, ignore_case, binary, compiled)
+    return SurfaceRule(rule_id, description, pattern, ignore_case, compiled)
 
 
 def _exception(item: object, rules: frozenset[str]) -> SurfaceException:
     """Return one validated exception for a known rule."""
-    names = frozenset({"rule", "repository", "text", "paths", "reason", "review"})
+    names = frozenset({"rule", "repository", "text", "paths", "reason", "review", "state"})
     raw = _fields(item, names, "exception")
     rule_id = _text(raw["rule"], "an exception's rule")
     if rule_id not in rules:
@@ -202,13 +215,20 @@ def _exception(item: object, rules: frozenset[str]) -> SurfaceException:
     review = _text(raw["review"], "an exception's review")
     if _REVIEW.fullmatch(review) is None:
         raise SurfacePolicyError(f"exception review {review!r} does not name a reading")
+    state = raw["state"]
+    if state not in _STATES:
+        raise SurfacePolicyError(f"exception state {state!r} is not admitted or pending")
+    text = _text(raw["text"], "an exception's text")
+    if rule_id == BADGE_RULE and _VERIFIER_BADGE.fullmatch(text) is None:
+        raise SurfacePolicyError("a badge exception must be one whole badge on a verifier's route")
     return SurfaceException(
         rule_id,
         repository,
-        _text(raw["text"], "an exception's text"),
+        text,
         tuple(paths),
         _text(raw["reason"], "an exception's reason"),
         review,
+        str(state),
     )
 
 
@@ -276,12 +296,16 @@ def packaged_surface_policy() -> SurfacePolicy:
 
 
 def _excepted(rule: SurfaceRule, text: str, exceptions: list[SurfaceException]) -> bool:
-    """Return whether blanking the exceptions' texts leaves a line the rule no longer matches."""
-    if not exceptions or rule.compiled.search(text) is None:
+    """Return whether an exception's occurrence contains the start of every match on a line."""
+    matches = list(rule.compiled.finditer(text))
+    if not exceptions or not matches:
         return False
-    for item in sorted(exceptions, key=lambda entry: len(entry.text), reverse=True):
-        text = text.replace(item.text, " ")
-    return rule.compiled.search(text) is None
+    spans = [
+        (found.start(), found.end())
+        for item in exceptions
+        for found in re.finditer(re.escape(item.text), text)
+    ]
+    return all(any(start <= match.start() < end for start, end in spans) for match in matches)
 
 
 def surface_findings(
@@ -301,7 +325,8 @@ def surface_findings(
     Returns
     -------
     tuple[SurfaceFinding, ...]
-        The findings, by rule in the policy's order, then in Git's order.
+        The findings, by rule in the policy's order, then in Git's order; a line
+        only a pending exception excepts is marked ``pending``.
 
     Raises
     ------
@@ -309,24 +334,23 @@ def surface_findings(
         When Git fails for a reason other than finding no match.
     """
     findings: list[SurfaceFinding] = []
-    binary: dict[str, bool] = {}
     for rule in policy.rules:
         for path, number, text in tree.matching_lines(rule.pattern, ignore_case=rule.ignore_case):
-            if path not in binary:
-                binary[path] = b"\0" in (tree.blob(path) or b"")[:_BINARY_PREFIX]
-            if binary[path] and not rule.binary:
-                continue
             scoped = [
                 item
                 for item in policy.exceptions
                 if item.rule_id == rule.rule_id and item.applies(repository, path)
             ]
-            if not _excepted(rule, text, scoped):
-                findings.append(SurfaceFinding(rule.rule_id, path, number))
+            admitted = [item for item in scoped if item.state == "admitted"]
+            if _excepted(rule, text, admitted):
+                continue
+            pending = _excepted(rule, text, scoped)
+            findings.append(SurfaceFinding(rule.rule_id, path, number, pending))
     return tuple(findings)
 
 
 __all__ = [
+    "BADGE_RULE",
     "PUBLIC_SURFACE_POLICY_RESOURCE",
     "PUBLIC_SURFACE_POLICY_SCHEMA",
     "PUBLIC_SURFACE_POLICY_SHA256",

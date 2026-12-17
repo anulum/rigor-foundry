@@ -389,14 +389,20 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   - **Visibility** comes from the Tier 0 snapshot (`--snapshot`), which is not
     authenticated host evidence. Without it the coverage is unknown.
   - **A public repository** has every tracked file at the commit as a public
-    surface. Each rule is a POSIX extended expression that Git evaluates over the
-    committed bytes. The rules cover agent vendor and model names, transcript
+    surface, and every file is read, binary or not. Each rule is a POSIX extended
+    expression that Git evaluates over the committed bytes. The rules cover agent vendor and model names, transcript
     identifiers, private coordination paths, preview markers, internal work
     identifiers and self-asserted conformance badges.
   - **Exceptions** are exact strings scoped to a repository and paths, each with
-    its reason and the reading that admitted it. A finding reports the rule, path
-    and line, never the text.
-  - **A README table row** that lists a `planned` or `aligned` claim is a finding.
+    its reason and the reading that admitted it.
+    - Each match is judged on its own. An exception covers a match only when an
+      occurrence of its text holds the match's first character.
+    - An exception still pending a decision is reported, line by line, and keeps
+      the block incomplete.
+    - A badge exception must be one whole badge on a verifier's badge route.
+    - A finding reports the rule, path and line, never the text.
+  - **A README table row** that lists a `planned` or `aligned` claim is a finding,
+    in a GitHub table with or without outer pipes.
   - **Test evidence.** For every promoted claim, on any surface and in a private
     repository too, the block reports whether the claim has test evidence. It has
     it only when its evidence routes raise no reason at all.

@@ -47,6 +47,7 @@ from rigor_foundry.tier0_repository import (
 from rigor_foundry.version import __version__
 
 VENDOR = "Clau" + "de"
+ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = RemoteFacts(present=True, visibility="public")
 PRIVATE = RemoteFacts(present=True, visibility="private")
 README = "\n".join(
@@ -59,8 +60,14 @@ README = "\n".join(
         "  | BETA | aligned |",
         "| BETA-NEXT | aligned |",
         "| GAMMA | implements |",
-        "ALPHA is planned, said in prose.",
+        "",
+        "ALPHA is planned, said in prose | with a pipe.",
         f"Written with {VENDOR}.",
+        "",
+        "Standard | Status",
+        ":--- | ---:",
+        "BETA | aligned",
+        "# Heading after the table | ALPHA",
         "",
     ]
 )
@@ -91,10 +98,12 @@ def tree(tmp_path: Path) -> CommittedTree:
     return read_committed_tree(_runner(), "demo", repository.root, RepoKind.FLAGSHIP)
 
 
-def _block(tree: CommittedTree, remote: RemoteFacts, claims: Any = CLAIMS) -> dict[str, Any]:
+def _block(
+    tree: CommittedTree, remote: RemoteFacts, claims: Any = CLAIMS, repository: str = "demo"
+) -> dict[str, Any]:
     """Return the surfaces block after a JSON round trip."""
     block = evaluate_surfaces(
-        tree, remote=remote, repository="demo", claims=claims, policy=packaged_surface_policy()
+        tree, remote=remote, repository=repository, claims=claims, policy=packaged_surface_policy()
     )
     loaded: dict[str, Any] = json.loads(json.dumps(block))
     return loaded
@@ -124,11 +133,13 @@ def test_a_public_repository_is_scanned_whole_and_never_complete(tree: Committed
     assert (block["visibility"], block["visibility_authenticated"]) == ("public", False)
     assert block["enumerated"] == len(tree.files) == 1
     assert block["findings"] == [
-        {"rule": "vendor-or-model-identity", "path": "README.md", "line": 10}
+        {"rule": "vendor-or-model-identity", "path": "README.md", "line": 11}
     ]
+    assert block["pending_exceptions"] == []
     assert block["planned_claims"] == [
         {"standard_id": "ALPHA", "status": "planned", "path": "README.md", "line": 5},
         {"standard_id": "BETA", "status": "aligned", "path": "README.md", "line": 6},
+        {"standard_id": "BETA", "status": "aligned", "path": "README.md", "line": 15},
     ]
     assert block["r41"] == R41
     assert block["complete"] is False
@@ -173,6 +184,22 @@ def test_without_a_known_visibility_the_coverage_is_unknown(
     assert _codes(block) == ["surfaces-visibility-unknown", "surfaces-inventory-absent"]
 
 
+def test_a_pending_exception_keeps_the_block_incomplete_and_visible() -> None:
+    """Show the lines RIGOR's own pending exception admits, and why the block is incomplete."""
+    tree = read_committed_tree(_runner(), "rigor-foundry", ROOT, RepoKind.FLAGSHIP)
+    block = _block(tree, PUBLIC, claims=(), repository="rigor-foundry")
+    pending = block["pending_exceptions"]
+    assert pending
+    assert {item["path"] for item in pending} == {"docs/assets/rigor_foundry_repo_header.png"}
+    assert block["findings"] == []
+    codes = [reason["code"] for reason in block["reasons"]]
+    assert codes == [
+        "surfaces-visibility-unauthenticated",
+        "surfaces-inventory-absent",
+        "surfaces-exceptions-pending",
+    ]
+
+
 def _inputs(tree: CommittedTree, remote: RemoteFacts) -> StandardsInputs:
     """Return dry-run audit inputs over the test registry, with the snapshot's remote facts."""
     return StandardsInputs(
@@ -197,7 +224,7 @@ def test_the_audit_reports_surfaces_and_never_eligibility(tree: CommittedTree) -
     surfaces = result["surfaces"]
     assert (surfaces["visibility"], surfaces["enumerated"]) == ("public", 1)
     assert surfaces["findings"] == [
-        {"rule": "vendor-or-model-identity", "path": "README.md", "line": 10}
+        {"rule": "vendor-or-model-identity", "path": "README.md", "line": 11}
     ]
     assert result["eligibility"]["eligible"] is False
     codes = [blocker["code"] for blocker in result["eligibility"]["blockers"]]

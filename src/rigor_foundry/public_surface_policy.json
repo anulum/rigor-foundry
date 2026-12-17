@@ -5,43 +5,37 @@
       "id": "vendor-or-model-identity",
       "description": "An agent vendor, product or model name, or a seat named after one.",
       "pattern": "\\b(c[o]dex|open[a]i|chat[g]pt|clau[d]e|anthro[p]ic|gem[i]ni|g[r]ok|x[a]i)\\b|\\bgp[t]-[0-9]",
-      "ignore_case": true,
-      "binary": true
+      "ignore_case": true
     },
     {
       "id": "transcript-identifier",
       "description": "A session or transcript identifier written next to its label.",
       "pattern": "(session|transcript)[_ -]?id[^0-9a-f]{0,6}[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
-      "ignore_case": true,
-      "binary": true
+      "ignore_case": true
     },
     {
       "id": "private-coordination-path",
       "description": "A path of the private coordination workspace.",
       "pattern": "\\.coordinatio[n]/|agentic-share[d]|agentic_group_workspac[e]|04_ARCANE_SAPIENC[E]|aaa_God_of_the_Mat[h]",
-      "ignore_case": false,
-      "binary": true
+      "ignore_case": false
     },
     {
       "id": "internal-preview-marker",
       "description": "A marker that keeps a surface from publication.",
       "pattern": "internal-preview:[ ]*do-not-publis[h]",
-      "ignore_case": true,
-      "binary": true
+      "ignore_case": true
     },
     {
       "id": "internal-work-identifier",
       "description": "A work item written as a namespace and a number, outside the standard prefixes excepted below.",
       "pattern": "\\b[A-Z]{2,8}-[1-9][0-9]*\\b",
-      "ignore_case": false,
-      "binary": false
+      "ignore_case": false
     },
     {
       "id": "self-asserted-conformance-badge",
-      "description": "A badge whose own text asserts conformance or certification, served by no verifier excepted below.",
-      "pattern": "!\\[[^]]*\\b(ISO|SOC ?2|GDPR|CRA|NIST|SSDF|SLSA|FIPS|OSPS)\\b[^]]*\\b(compliant|certified|conformant|verified|level ?[1-4])\\b[^]]*\\]\\( *<?https?://",
-      "ignore_case": true,
-      "binary": true
+      "description": "A badge whose text or image address asserts conformance or certification, unless a verifier serves it.",
+      "pattern": "!\\[[^]]*\\b(ISO|IEC|SOC ?2|GDPR|CRA|PLD|NIST|SSDF|SLSA|FIPS|OSPS)\\b[^]]*\\b(compliant|certified|conformant|verified|gold|silver|level([ _-]|%20)?[1-4])\\b[^]]*\\]\\(|!\\[[^]]*\\]\\([^)]*\\b(ISO|IEC|SOC ?2|GDPR|CRA|PLD|NIST|SSDF|SLSA|FIPS|OSPS)\\b[^)]*\\b(compliant|certified|conformant|verified|gold|silver|level([ _-]|%20)?[1-4])\\b|!\\[[^]]*\\b(ISO|IEC|SOC ?2|GDPR|CRA|PLD|NIST|SSDF|SLSA|FIPS|OSPS)\\b[^]]*\\]\\([^)]*\\b(compliant|certified|conformant|verified|gold|silver|level([ _-]|%20)?[1-4])\\b",
+      "ignore_case": true
     }
   ],
   "exceptions": [
@@ -53,7 +47,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a licence identifier",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -63,7 +58,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a licence identifier",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -73,7 +69,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a licence identifier",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -83,7 +80,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a licence identifier",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -93,7 +91,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a licence identifier",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -103,7 +102,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a licence identifier",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -113,7 +113,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a licence identifier",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -123,7 +124,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a licence identifier",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -133,7 +135,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a licence identifier",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -143,7 +146,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a licence identifier",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -153,7 +157,8 @@
         "*"
       ],
       "reason": "the standard source prefix of an SPDX identifier",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -163,7 +168,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a standard's number",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -173,7 +179,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a standard's number",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -183,7 +190,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a standard's number",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -193,7 +201,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a standard's number",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -203,7 +212,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a standard's number",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -213,7 +223,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a standard's number",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -223,7 +234,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a standard's number",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -233,7 +245,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a standard's number",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -243,7 +256,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a standard's number",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -253,7 +267,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a standard's number",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -263,7 +278,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a standard's level",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -273,7 +289,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a baseline control",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -283,7 +300,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a standard's name",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -293,7 +311,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a standard's name",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -303,7 +322,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a regulation's number",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -313,7 +333,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a public vulnerability identifier",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -323,7 +344,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a public weakness identifier",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -333,7 +355,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a public advisory identifier",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -343,7 +366,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a public advisory identifier",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -353,7 +377,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a public advisory identifier",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -363,7 +388,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a scoring version",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -373,7 +399,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a hash function's name",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -383,7 +410,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a character encoding's name",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -393,7 +421,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a signature parameter set's name",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -403,67 +432,8 @@
         "*"
       ],
       "reason": "the standard source prefix of a licence's published name",
-      "review": "REVIEW_2026-12-17T051432Z"
-    },
-    {
-      "rule": "self-asserted-conformance-badge",
-      "repository": "*",
-      "text": "https://www.bestpractices.dev/projects/",
-      "paths": [
-        "*"
-      ],
-      "reason": "a third party verifies what this badge shows",
-      "review": "REVIEW_2026-12-17T051432Z"
-    },
-    {
-      "rule": "self-asserted-conformance-badge",
-      "repository": "*",
-      "text": "https://bestpractices.dev/projects/",
-      "paths": [
-        "*"
-      ],
-      "reason": "a third party verifies what this badge shows",
-      "review": "REVIEW_2026-12-17T051432Z"
-    },
-    {
-      "rule": "self-asserted-conformance-badge",
-      "repository": "*",
-      "text": "https://api.securityscorecards.dev/projects/",
-      "paths": [
-        "*"
-      ],
-      "reason": "a third party verifies what this badge shows",
-      "review": "REVIEW_2026-12-17T051432Z"
-    },
-    {
-      "rule": "self-asserted-conformance-badge",
-      "repository": "*",
-      "text": "https://api.scorecard.dev/projects/",
-      "paths": [
-        "*"
-      ],
-      "reason": "a third party verifies what this badge shows",
-      "review": "REVIEW_2026-12-17T051432Z"
-    },
-    {
-      "rule": "self-asserted-conformance-badge",
-      "repository": "*",
-      "text": "https://api.reuse.software/badge/",
-      "paths": [
-        "*"
-      ],
-      "reason": "a third party verifies what this badge shows",
-      "review": "REVIEW_2026-12-17T051432Z"
-    },
-    {
-      "rule": "self-asserted-conformance-badge",
-      "repository": "*",
-      "text": "https://img.shields.io/ossf-scorecard/",
-      "paths": [
-        "*"
-      ],
-      "reason": "a third party verifies what this badge shows",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -473,7 +443,8 @@
         "tests/"
       ],
       "reason": "identifiers of real records that RIGOR's own tests and documents construct",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -483,7 +454,8 @@
         "tests/"
       ],
       "reason": "identifiers of real records that RIGOR's own tests and documents construct",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -493,7 +465,8 @@
         "tests/"
       ],
       "reason": "identifiers of real records that RIGOR's own tests and documents construct",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -505,7 +478,8 @@
         "tests/test_cra_models.py"
       ],
       "reason": "identifiers of real records that RIGOR's own tests and documents construct",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -518,7 +492,8 @@
         "tests/test_cra_store.py"
       ],
       "reason": "identifiers of real records that RIGOR's own tests and documents construct",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -528,7 +503,8 @@
         "tests/"
       ],
       "reason": "identifiers of real records that RIGOR's own tests and documents construct",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -538,7 +514,8 @@
         "tests/"
       ],
       "reason": "identifiers of real records that RIGOR's own tests and documents construct",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -548,7 +525,8 @@
         "tests/"
       ],
       "reason": "identifiers of real records that RIGOR's own tests and documents construct",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -558,7 +536,8 @@
         "tests/"
       ],
       "reason": "identifiers of real records that RIGOR's own tests and documents construct",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -568,7 +547,8 @@
         "tests/"
       ],
       "reason": "identifiers of real records that RIGOR's own tests and documents construct",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -578,7 +558,8 @@
         "tests/"
       ],
       "reason": "identifiers of real records that RIGOR's own tests and documents construct",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -588,7 +569,8 @@
         "tests/"
       ],
       "reason": "identifiers of real records that RIGOR's own tests and documents construct",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -598,7 +580,8 @@
         "tests/"
       ],
       "reason": "identifiers of real records that RIGOR's own tests and documents construct",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -612,7 +595,8 @@
         "tests/test_effect_journal_records_v2.py"
       ],
       "reason": "identifiers of real records that RIGOR's own tests and documents construct",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -624,7 +608,8 @@
         "tests/test_cra_pack.py"
       ],
       "reason": "the requirement numbers of the CRA's Annex I, Part II",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "internal-work-identifier",
@@ -636,7 +621,8 @@
         "tests/test_conformance.py"
       ],
       "reason": "the published check identifiers of the conformance addendum",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "vendor-or-model-identity",
@@ -649,7 +635,8 @@
         "mkdocs.yml"
       ],
       "reason": "the private boot files every published artefact excludes",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "vendor-or-model-identity",
@@ -662,7 +649,8 @@
         "mkdocs.yml"
       ],
       "reason": "the private boot files every published artefact excludes",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "vendor-or-model-identity",
@@ -676,7 +664,8 @@
         "tools/check_public_identity.py"
       ],
       "reason": "the private boot files every published artefact excludes",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "vendor-or-model-identity",
@@ -689,7 +678,8 @@
         "mkdocs.yml"
       ],
       "reason": "the private boot files every published artefact excludes",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "vendor-or-model-identity",
@@ -702,17 +692,129 @@
         "src/rigor_foundry/semantic_ratification_source.py"
       ],
       "reason": "the registered technical name of the transcript format RIGOR verifies",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "vendor-or-model-identity",
       "repository": "rigor-foundry",
-      "text": "Ope\u006eAI",
+      "text": "Ope\u006eAI Media Service",
       "paths": [
         "docs/assets/rigor_foundry_repo_header.png"
       ],
-      "reason": "the image's C2PA content credentials name the service that generated it, so the image stays machine-readably marked as generated",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "reason": "the image's C2PA content credentials name the service that generated it and the certificates that sign them, so the image stays machine-readably marked as generated; pending the owner's decision",
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "pending"
+    },
+    {
+      "rule": "vendor-or-model-identity",
+      "repository": "rigor-foundry",
+      "text": "Ope\u006eAI OpCo, LLC",
+      "paths": [
+        "docs/assets/rigor_foundry_repo_header.png"
+      ],
+      "reason": "the image's C2PA content credentials name the service that generated it and the certificates that sign them, so the image stays machine-readably marked as generated; pending the owner's decision",
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "pending"
+    },
+    {
+      "rule": "vendor-or-model-identity",
+      "repository": "rigor-foundry",
+      "text": "Ope\u006eAI TSA Issuing CA",
+      "paths": [
+        "docs/assets/rigor_foundry_repo_header.png"
+      ],
+      "reason": "the image's C2PA content credentials name the service that generated it and the certificates that sign them, so the image stays machine-readably marked as generated; pending the owner's decision",
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "pending"
+    },
+    {
+      "rule": "vendor-or-model-identity",
+      "repository": "rigor-foundry",
+      "text": "Ope\u006eAI TSA Root CA",
+      "paths": [
+        "docs/assets/rigor_foundry_repo_header.png"
+      ],
+      "reason": "the image's C2PA content credentials name the service that generated it and the certificates that sign them, so the image stays machine-readably marked as generated; pending the owner's decision",
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "pending"
+    },
+    {
+      "rule": "vendor-or-model-identity",
+      "repository": "rigor-foundry",
+      "text": "Ope\u006eAI TSA Leaf",
+      "paths": [
+        "docs/assets/rigor_foundry_repo_header.png"
+      ],
+      "reason": "the image's C2PA content credentials name the service that generated it and the certificates that sign them, so the image stays machine-readably marked as generated; pending the owner's decision",
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "pending"
+    },
+    {
+      "rule": "internal-work-identifier",
+      "repository": "rigor-foundry",
+      "text": "EH\u002d4",
+      "paths": [
+        "docs/assets/anulum_logo.png"
+      ],
+      "reason": "bytes of PNG image data that read as a token by chance, not text",
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
+    },
+    {
+      "rule": "internal-work-identifier",
+      "repository": "rigor-foundry",
+      "text": "IZ\u002d5",
+      "paths": [
+        "docs/assets/brand/anulum_aaa_transparent.png"
+      ],
+      "reason": "bytes of PNG image data that read as a token by chance, not text",
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
+    },
+    {
+      "rule": "internal-work-identifier",
+      "repository": "rigor-foundry",
+      "text": "ZJ\u002d4",
+      "paths": [
+        "docs/assets/brand/anulum_aaa_transparent.png"
+      ],
+      "reason": "bytes of PNG image data that read as a token by chance, not text",
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
+    },
+    {
+      "rule": "internal-work-identifier",
+      "repository": "rigor-foundry",
+      "text": "VC\u002d5",
+      "paths": [
+        "docs/assets/protoscience_logo.png"
+      ],
+      "reason": "bytes of PNG image data that read as a token by chance, not text",
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
+    },
+    {
+      "rule": "internal-work-identifier",
+      "repository": "rigor-foundry",
+      "text": "UX\u002d1",
+      "paths": [
+        "docs/assets/rigor_foundry_repo_header.png"
+      ],
+      "reason": "bytes of PNG image data that read as a token by chance, not text",
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
+    },
+    {
+      "rule": "internal-work-identifier",
+      "repository": "rigor-foundry",
+      "text": "VB\u002d1",
+      "paths": [
+        "tests/fixtures/sarif_import/codeql-2.27.2-actions-analysis-2237134604.sarif.gz"
+      ],
+      "reason": "bytes of gzip-compressed data that read as a token by chance, not text",
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "private-coordination-path",
@@ -743,7 +845,8 @@
         "tests/test_tier0_rules_f.py"
       ],
       "reason": "RIGOR is the coordination tool: it names the workspace layout it manages",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "private-coordination-path",
@@ -763,7 +866,8 @@
         "tests/test_project_registry_views.py"
       ],
       "reason": "RIGOR is the coordination tool: it names the workspace layout it manages",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     },
     {
       "rule": "private-coordination-path",
@@ -777,7 +881,8 @@
         "tests/test_group_workspace.py"
       ],
       "reason": "RIGOR is the coordination tool: it names the workspace layout it manages",
-      "review": "REVIEW_2026-12-17T051432Z"
+      "review": "REVIEW_2026-12-17T051432Z",
+      "state": "admitted"
     }
   ]
 }

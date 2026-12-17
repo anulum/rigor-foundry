@@ -12,9 +12,10 @@ The ``surfaces`` block of ``rigor.standards.v1`` records:
 - the visibility the snapshot gives, and that it is not authenticated host
   evidence;
 - for a public repository, every tracked file at the audited commit as a public
-  surface, their count, and every line RIGOR's committed policy refuses;
-- a ``planned`` or ``aligned`` claim that a public README lists in a table row,
-  as if it were done;
+  surface, their count, every line RIGOR's committed policy refuses, and every
+  line only an exception still pending a decision admits;
+- a ``planned`` or ``aligned`` claim that a public README lists in a row of a
+  GitHub Markdown table, with or without outer pipes, as if it were done;
 - for every promoted claim, on any surface and in a private repository too,
   whether it has test evidence: only when its evidence routes raised no reason
   at all, never on a caller's flag.
@@ -36,6 +37,8 @@ from .version import __version__
 
 README_SURFACES: Final = ("README.md", "PROFILE_README.md")
 _NOT_DONE: Final = frozenset({"planned", "aligned"})
+_DELIMITER_CELL: Final = re.compile(r"\s*:?-+:?\s*")
+_BLOCK_START: Final = re.compile(r"\s{0,3}(#|>|```|~~~)")
 
 
 @dataclass(frozen=True)
@@ -59,15 +62,39 @@ def _visibility(remote: RemoteFacts) -> str:
     return remote.visibility if known else "unknown"
 
 
+def _delimiter(line: str) -> bool:
+    """Return whether a line is a table's delimiter row, such as ``--- | :-:``."""
+    cells = line.strip().removeprefix("|").removesuffix("|").split("|")
+    return "|" in line and all(_DELIMITER_CELL.fullmatch(cell) for cell in cells)
+
+
+def _table_rows(text: str) -> list[tuple[int, str]]:
+    """Return every row of every GitHub Markdown table in a text, with its line number.
+
+    A table is a header row holding a pipe, then a delimiter row. Its rows run
+    until a blank line or the start of another block, so prose apart from a
+    table is never a row.
+    """
+    lines = text.splitlines()
+    rows: list[tuple[int, str]] = []
+    index = 0
+    while index + 1 < len(lines):
+        if "|" not in lines[index] or not _delimiter(lines[index + 1]):
+            index += 1
+            continue
+        rows.append((index + 1, lines[index]))
+        index += 2
+        while index < len(lines) and lines[index].strip() and not _BLOCK_START.match(lines[index]):
+            rows.append((index + 1, lines[index]))
+            index += 1
+    return rows
+
+
 def _advertised(tree: CommittedTree, claims: Sequence[SurfaceClaim]) -> list[dict[str, object]]:
     """Return every table row of a public README that lists a claim not yet done."""
     found: list[dict[str, object]] = []
     for path in README_SURFACES:
-        rows = [
-            (number, line)
-            for number, line in enumerate(tree.show(path).splitlines(), start=1)
-            if line.lstrip().startswith("|")
-        ]
+        rows = _table_rows(tree.show(path))
         for claim in sorted(claims, key=lambda item: item.standard_id):
             if claim.status not in _NOT_DONE:
                 continue
@@ -115,7 +142,8 @@ def evaluate_surfaces(
     dict[str, object]
         The policy's digest and RIGOR's version, the visibility and whether it is
         authenticated, the count of public surfaces enumerated, the policy's
-        findings, the advertised claims not yet done, each promoted claim's test
+        findings and the lines only a pending exception admits, the advertised
+        claims not yet done, each promoted claim's test
         evidence, ``complete`` and the reasons it is not.
 
     Raises
@@ -148,10 +176,19 @@ def evaluate_surfaces(
             "outputs, so none of them is checked or regenerated",
         )
     )
-    findings = surface_findings(policy, tree, repository) if public else ()
+    scanned = surface_findings(policy, tree, repository) if public else ()
+    findings = [item for item in scanned if not item.pending]
+    pending = [item for item in scanned if item.pending]
     if findings:
         reasons.append(
             _reason("surfaces-policy-findings", f"{len(findings)} public lines a rule refuses")
+        )
+    if pending:
+        reasons.append(
+            _reason(
+                "surfaces-exceptions-pending",
+                f"{len(pending)} public lines are admitted only by an exception pending a decision",
+            )
         )
     advertised = _advertised(tree, claims) if public else []
     if advertised:
@@ -185,6 +222,7 @@ def evaluate_surfaces(
         "visibility_authenticated": False,
         "enumerated": len(tree.files) if public else 0,
         "findings": [finding.to_dict() for finding in findings],
+        "pending_exceptions": [item.to_dict() for item in pending],
         "planned_claims": advertised,
         "r41": evidence,
         "complete": not reasons,

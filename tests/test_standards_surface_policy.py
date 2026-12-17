@@ -61,14 +61,16 @@ def _tree(tmp_path: Path, files: dict[str, bytes]) -> CommittedTree:
     return read_committed_tree(_runner(), "demo", repository.root, RepoKind.FLAGSHIP)
 
 
-def _found(tree: CommittedTree, repository: str = "demo") -> list[tuple[str, str, int]]:
-    """Return the packaged policy's findings as rule, path and line."""
-    findings = surface_findings(packaged_surface_policy(), tree, repository)
+def _found(
+    tree: CommittedTree, repository: str = "demo", policy: Any = None
+) -> list[tuple[str, str, int]]:
+    """Return a policy's findings, the packaged one unless given, as rule, path and line."""
+    findings = surface_findings(policy or packaged_surface_policy(), tree, repository)
     return [(finding.rule_id, finding.path, finding.line) for finding in findings]
 
 
 def _document(*exceptions: dict[str, Any], pattern: str = "a..b") -> dict[str, Any]:
-    """Return a policy of one rule, which reads binary files, with the given exceptions."""
+    """Return a policy of one rule with the given exceptions."""
     return {
         "schema_version": PUBLIC_SURFACE_POLICY_SCHEMA,
         "rules": [
@@ -77,22 +79,28 @@ def _document(*exceptions: dict[str, Any], pattern: str = "a..b") -> dict[str, A
                 "description": "A rule for one test.",
                 "pattern": pattern,
                 "ignore_case": False,
-                "binary": True,
             }
         ],
         "exceptions": list(exceptions),
     }
 
 
-def _exception(text: str, paths: list[str], repository: str = "*") -> dict[str, Any]:
-    """Return an exception of the test rule."""
+def _exception(
+    text: str,
+    paths: list[str],
+    repository: str = "*",
+    state: str = "admitted",
+    rule: str = "demo-rule",
+) -> dict[str, Any]:
+    """Return an exception, of the test rule unless another is named."""
     return {
-        "rule": "demo-rule",
+        "rule": rule,
         "repository": repository,
         "text": text,
         "paths": paths,
         "reason": "a test admits it",
         "review": REVIEW,
+        "state": state,
     }
 
 
@@ -120,10 +128,17 @@ def test_the_packaged_policy_is_the_pinned_one_and_a_changed_byte_is_refused() -
 
 
 def test_rigor_own_committed_tree_has_no_finding_and_its_exceptions_are_its_own() -> None:
-    """Find nothing on RIGOR itself, by any spelling of its name, and much under another name."""
+    """Find nothing on RIGOR itself, by any spelling of its name, and much under another name.
+
+    Only the image's content credentials stay visible, as lines a pending exception admits.
+    """
     tree = read_committed_tree(_runner(), "rigor-foundry", ROOT, RepoKind.FLAGSHIP)
-    assert _found(tree, "rigor-foundry") == []
-    assert _found(tree, "RIGOR-FOUNDRY") == []
+    for name in ("rigor-foundry", "RIGOR-FOUNDRY"):
+        scanned = surface_findings(packaged_surface_policy(), tree, name)
+        assert [item for item in scanned if not item.pending] == []
+        assert {item.path for item in scanned if item.pending} == {
+            "docs/assets/rigor_foundry_repo_header.png"
+        }
     elsewhere = _found(tree, "another-repository")
     assert {rule for rule, _path, _line in elsewhere} >= {
         "vendor-or-model-identity",
@@ -146,7 +161,27 @@ SESSION = str(uuid.UUID(int=0x1234_5678_9ABC_DEF0_1234_5678_9ABC_DEF0))
         (
             "self-asserted-conformance-badge",
             "![SLSA level 3]" + "(https://example.org/badge.svg)",
-            "![OSPS level 1 verified]" + "(https://www.bestpractices.dev/projects/1/badge)",
+            "![OpenSSF Best Practices]" + "(https://www.bestpractices.dev/projects/1/badge)",
+        ),
+        (
+            "self-asserted-conformance-badge",
+            "![status]" + "(https://img.shields.io/badge/ISO-27001-certified-green)",
+            "![status]" + "(https://img.shields.io/badge/tests-passing-green)",
+        ),
+        (
+            "self-asserted-conformance-badge",
+            "![ISO 27001 certified]" + "(./badge.svg)",
+            "![ISO 27001 certified] and (./badge.svg)",
+        ),
+        (
+            "self-asserted-conformance-badge",
+            "![PLD compliant]" + "(https://example.org/logo)",
+            "![PLD notes]" + "(https://example.org/logo)",
+        ),
+        (
+            "self-asserted-conformance-badge",
+            "![SLSA verified]" + "(https://www.bestpractices.dev/projects/unknown)",
+            "![SLSA notes]" + "(https://www.bestpractices.dev/projects/unknown)",
         ),
     ],
 )
@@ -161,44 +196,77 @@ def test_each_rule_refuses_its_positive_case_and_admits_its_negative(
     assert _found(tree) == [(rule, "positive.md", 1)]
 
 
-def test_a_rule_that_does_not_read_binary_files_skips_one_and_others_read_it(
-    tmp_path: Path,
-) -> None:
-    """Skip a file with a NUL for work identifiers, and still read it for vendor names."""
-    payload = b"\0header\nfixes AB" + b"C-12 by " + VENDOR.encode() + b"\n"
-    text = b"fixes AB" + b"C-12\n"
-    tree = _tree(tmp_path, {"image.bin": payload, "notes.md": text})
+def test_a_nul_never_hides_a_line(tmp_path: Path) -> None:
+    """Read a file with a NUL as every other, so a work identifier after it is found."""
+    tree = _tree(tmp_path, {"nul.md": b"hello\0\nTEAM" + b"-123\n"})
+    assert _found(tree) == [("internal-work-identifier", "nul.md", 2)]
+
+
+def test_a_prefix_exception_covers_only_the_token_it_begins(tmp_path: Path) -> None:
+    """Admit a licence and a standard by prefix, never a longer token or another match."""
+    files = {
+        "licence.md": b"licensed CC-BY" + b"-3.0 and ISO" + b"-9001\n",
+        "suffix.md": b"XISO" + b"-123\n",
+        "both.md": b"ISO" + b"-9001 and TEAM" + b"-12\n",
+    }
+    tree = _tree(tmp_path, files)
     assert _found(tree) == [
-        ("vendor-or-model-identity", "image.bin", 2),
-        ("internal-work-identifier", "notes.md", 1),
+        ("internal-work-identifier", "both.md", 1),
+        ("internal-work-identifier", "suffix.md", 1),
     ]
 
 
-def test_exceptions_are_blanked_longest_first(tmp_path: Path) -> None:
-    """Admit a licence whose shorter prefix alone would leave a work identifier behind."""
-    tree = _tree(tmp_path, {"LICENSE.md": b"licensed CC-BY" + b"-3.0\n"})
-    assert _found(tree) == []
+def test_a_badge_exception_admits_one_whole_badge_on_a_verifier_route(tmp_path: Path) -> None:
+    """Admit the numeric verifier badge it names, and refuse any other badge exception."""
+    badge = "![SLSA verified]" + "(https://www.bestpractices.dev/projects/123/badge)"
+    tree = _tree(tmp_path, {"badge.md": f"{badge}\n".encode()})
+    assert _found(tree) == [("self-asserted-conformance-badge", "badge.md", 1)]
+    document = json.loads(packaged_document())
+    rule = "self-asserted-conformance-badge"
+    document["exceptions"].append(_exception(badge, ["badge.md"], "demo", rule=rule))
+    assert _found(tree, policy=_policy(document)) == []
+    for text in (badge.replace("123/badge", "unknown"), "https://www.bestpractices.dev/projects/"):
+        refused = json.loads(packaged_document())
+        refused["exceptions"].append(_exception(text, ["badge.md"], "demo", rule=rule))
+        with pytest.raises(SurfacePolicyError, match="whole badge on a verifier"):
+            _policy(refused)
+
+
+def packaged_document() -> bytes:
+    """Return the packaged policy's bytes."""
+    return resources.files("rigor_foundry").joinpath(PUBLIC_SURFACE_POLICY_RESOURCE).read_bytes()
+
+
+def test_a_line_only_a_pending_exception_admits_is_reported_as_pending(tmp_path: Path) -> None:
+    """Mark a line a pending exception alone admits, and admit it once the exception is."""
+    tree = _tree(tmp_path, {"note.md": b"axyb\n"})
+    pending = surface_findings(
+        _policy(_document(_exception("ax", ["*"], state="pending"))), tree, "demo"
+    )
+    assert [(item.path, item.pending) for item in pending] == [("note.md", True)]
+    admitted = _policy(_document(_exception("ax", ["*"])))
+    assert surface_findings(admitted, tree, "demo") == ()
 
 
 def test_an_exception_covers_only_its_repository_and_its_paths(tmp_path: Path) -> None:
     """Scope one exception to a repository and to an exact path and a directory."""
     files = dict.fromkeys(("exact.md", "docs/a.md", "docs2/b.md", "other.md"), b"axyb\n")
     tree = _tree(tmp_path, files)
-    policy = _policy(_document(_exception("xy", ["exact.md", "docs/"], repository="demo")))
+    policy = _policy(_document(_exception("ax", ["exact.md", "docs/"], repository="demo")))
 
     def paths(repository: str) -> list[str]:
         return sorted(item.path for item in surface_findings(policy, tree, repository))
 
     assert paths("demo") == paths("DEMO") == ["docs2/b.md", "other.md"]
     assert paths("elsewhere") == sorted(files)
-    everywhere = _policy(_document(_exception("xy", ["*"])))
+    everywhere = _policy(_document(_exception("ax", ["*"])))
     assert surface_findings(everywhere, tree, "elsewhere") == ()
 
 
 def test_a_line_only_git_matches_is_never_excepted(tmp_path: Path) -> None:
     """Keep a finding when Python's engine does not see what Git's byte engine saw."""
     tree = _tree(tmp_path, {"accent.md": "aéb\n".encode(), "plain.md": b"axxb\n"})
-    policy = _policy(_document(_exception("é", ["*"]), _exception("xx", ["*"])))
+    policy = _policy(_document(_exception("aé", ["*"]), _exception("ax", ["*"])))
     found = surface_findings(policy, tree, "demo")
     assert [(item.path, item.line) for item in found] == [("accent.md", 1)]
     assert found[0].to_dict() == {"rule": "demo-rule", "path": "accent.md", "line": 1}
@@ -206,7 +274,7 @@ def test_a_line_only_git_matches_is_never_excepted(tmp_path: Path) -> None:
 
 def _with(path: tuple[object, ...], value: object) -> dict[str, Any]:
     """Return the one-rule document with the value at ``path`` replaced or deleted."""
-    document = _document(_exception("xy", ["*"]))
+    document = _document(_exception("ax", ["*"]))
     target: Any = document
     for key in path[:-1]:
         target = target[key]
@@ -236,8 +304,8 @@ _DELETE = object()
         (("rules", 0, "pattern"), "a(", "does not compile"),
         (("rules", 0, "pattern"), "a*", "empty line"),
         (("rules", 0, "ignore_case"), "no", "true or false"),
-        (("rules", 0, "binary"), 1, "true or false"),
-        (("rules", 0, "binary"), _DELETE, "exactly"),
+        (("rules", 0, "ignore_case"), _DELETE, "exactly"),
+        (("exceptions", 0, "state"), "maybe", "not admitted or pending"),
         (("exceptions", 0, "rule"), "unknown-rule", "unknown rule"),
         (("exceptions", 0, "repository"), "owner/name", "not \\* or a name"),
         (("exceptions", 0, "paths"), [], "non-empty list"),
