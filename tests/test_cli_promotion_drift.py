@@ -10,11 +10,13 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from absent_packages import command_without
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.campaign_identity import InferenceIdentity
@@ -320,10 +322,14 @@ def test_cli_promotion_rejects_ignored_inventory_drift(
 
 def test_cli_promotion_refuses_a_candidate_lost_with_the_native_parser(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A reviewed candidate that the current scan no longer reports is not promoted."""
+    """A reviewed candidate that the current scan no longer reports is not promoted.
+
+    The review is made where the native parser is installed; the apply runs
+    in a child interpreter whose site leaves the tree-sitter runtime and
+    grammars out, so its scan really cannot report the JavaScript candidate.
+    """
     pytest.importorskip("tree_sitter")
     repository = _repository(tmp_path / "parser-drift")
     repository.write_text("src/calculator.js", 'const result = eval("1 + 1");\n')
@@ -361,12 +367,20 @@ def test_cli_promotion_refuses_a_candidate_lost_with_the_native_parser(
     assert main(arguments) == 0
     capsys.readouterr()
 
-    def _parser_unavailable() -> tuple[object, ...]:
-        raise ImportError("tree-sitter is not installed")
-
-    monkeypatch.setattr("rigor_foundry.native_analysis._import_grammars", _parser_unavailable)
-    assert main([*arguments, "--apply"]) == 2
-    refused = capsys.readouterr()
-    assert refused.out == ""
-    assert "candidate is absent or changed in the current tracked tree" in refused.err
+    refused = subprocess.run(
+        command_without(
+            ("tree_sitter",),
+            tmp_path / "child",
+            "import sys\nfrom rigor_foundry.cli import main\nsys.exit(main(sys.argv[1:]))\n",
+            *arguments,
+            "--apply",
+        ),
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert refused.returncode == 2, refused.stderr
+    assert refused.stdout == ""
+    assert "candidate is absent or changed in the current tracked tree" in refused.stderr
     assert todo.read_bytes() == original

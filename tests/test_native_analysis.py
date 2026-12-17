@@ -9,9 +9,11 @@
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
+from absent_packages import command_without
 from repository_audit_git_repository import GitRepository
 
 pytest.importorskip("tree_sitter")
@@ -22,7 +24,6 @@ from rigor_foundry.models import AuditPolicy, Candidate
 from rigor_foundry.native_analysis import (
     _import_grammars,
     _line_evidence,
-    _load_routes,
     _match_c,
     _match_go,
     _match_javascript,
@@ -128,21 +129,47 @@ def test_flags_each_native_language_and_ignores_safe(tmp_path: Path) -> None:
     assert rust.evidence.startswith("file_sha256=")
 
 
-def test_degrades_gracefully_without_the_optional_extra(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A missing native extra yields no candidates rather than an error."""
+# Scans a repository's native code and reports whether the extra is importable.
+_SCAN_NATIVE = """
+import importlib.util
+import sys
+from pathlib import Path
 
-    def _raise() -> tuple[object, ...]:
-        raise ImportError("tree-sitter is not installed")
+from rigor_foundry.git_inventory import load_git_inventory
+from rigor_foundry.models import AuditPolicy
+from rigor_foundry.native_analysis import scan_native
 
-    monkeypatch.setattr("rigor_foundry.native_analysis._import_grammars", _raise)
-    assert _load_routes() is None
+candidates = scan_native(load_git_inventory(Path(sys.argv[1])), AuditPolicy.from_path(Path(sys.argv[2])))
+print(importlib.util.find_spec("tree_sitter") is None, len(candidates))
+"""
+
+
+def test_degrades_gracefully_without_the_optional_extra(tmp_path: Path) -> None:
+    """A missing native extra yields no candidates rather than an error.
+
+    The scan runs in a child interpreter whose site leaves the tree-sitter
+    runtime and grammars out, so the extra is really not installed there.
+    """
     repository = GitRepository.create(tmp_path / "repository")
     repository.write_text("src/app.js", _JS)
     policy_path = repository.write_policy()
     repository.commit()
-    assert _scan(repository, policy_path) == ()
+    assert _scan(repository, policy_path)
+    completed = subprocess.run(
+        command_without(
+            ("tree_sitter",),
+            tmp_path / "child",
+            _SCAN_NATIVE,
+            str(repository.root),
+            str(policy_path),
+        ),
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "True 0"
 
 
 def test_matchers_defensive_guards_and_evidence_edges(tmp_path: Path) -> None:
