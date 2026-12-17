@@ -418,7 +418,11 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
     states how RIGOR's conformance generator produced its six outputs: the source
     revision, the generator's module, version and code digest, and every declared
     input. The 13 metadata keys must all be present, none may be added, and
-    annotation lines are kept in numeric order.
+    annotation lines are kept in numeric order. A record of the addendum generator
+    (`rigor.standards.addendum-generation-record.v1`) is given the same way. It
+    holds the scanner document and the Git blob id of every committed file the
+    generator read, not the files' bytes. Its generator code digest covers the
+    generator's whole package-internal import closure.
     - Coverage is exact. Every tracked generated output has one producing record
       and every record output is inventoried. An output that is not listed is
       found by its bytes and by its rendered header.
@@ -427,7 +431,13 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
         README again reproduces it;
       - **bound:** its revision is the source, an ancestor, its repository is
         the audited one, and its README is the regular blob it names, with the
-        digest its metadata holds;
+        digest its metadata holds. An addendum record binds when its files are
+        exactly the ones its document declares, `pylock.toml` included when the
+        source revision has one. Each must be the regular blob it names at the
+        source revision, and the same blob at the audited commit, except
+        `README.md`, which the generator rewrites;
+      - **owner:** the audit holds no verified owner of the repository, so every
+        record's owner is unverified;
       - **authorised:** no audit input verifies the recorded lock, receipts or
         claims yet, so it is never true.
     - The `-sha256` pins pair one to one with the documents and are admitted only

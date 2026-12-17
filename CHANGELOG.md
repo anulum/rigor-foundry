@@ -7,6 +7,16 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rigor standards-audit` reads generation records of the addendum generator.
+  - A record holds the scanner document and the blob id of every committed file
+    the generator read. The audit reads the files from the source revision.
+  - It binds only when its files are exactly the ones the document declares, and
+    each is the same regular blob at the source revision and, except `README.md`,
+    at the audited commit.
+  - The generator's identity is the digest of its package-internal import closure.
+  - Every record now reports its generator, and its owner as unverified, because
+    the audit holds no verified owner of the repository.
+
 - The addendum generator reads one typed input declaration.
   - It takes the commit, the scanner document, and exactly the committed files the
     document declares: the fixed project files, `pylock.toml` when present, each

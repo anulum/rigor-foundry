@@ -12,7 +12,9 @@ repository and commit, every output a generator produced or a host publishes,
 with its kind and SHA-256. A generation record
 (``rigor.standards.generation-record.v1``) states how RIGOR's conformance
 generator produced its six outputs: the source revision, the generator's module,
-version and code digest, and every declared input.
+version and code digest, and every declared input. An addendum generation record
+(:mod:`rigor_foundry.standards_addendum_record`) states the same for the addendum
+generator, which derives those inputs from a scanner document and committed files.
 
 Each record is judged on three separate axes:
 
@@ -20,7 +22,10 @@ Each record is judged on three separate axes:
   and re-rendering the committed README reproduces it unchanged;
 - **binding:** the record's metadata names its source revision, an ancestor of
   the audited commit, and the audited repository, and its README input is the
-  regular blob it names, whose digest the metadata's file list holds;
+  regular blob it names, whose digest the metadata's file list holds; an addendum
+  record binds as :func:`~rigor_foundry.standards_addendum_record.addendum_binding`
+  states. The audit holds no verified owner of the repository, so a record's
+  owner is always unverified;
 - **authority:** the lock digest, the receipts and the claims equal what the
   audit verified. No audit input verifies them yet, so authority is never
   established and no output is accepted.
@@ -35,8 +40,9 @@ from __future__ import annotations
 import hashlib
 import os
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 from importlib import resources
 from typing import Final
 
@@ -48,6 +54,25 @@ from .conformance import (
     render_inputs,
 )
 from .jcs import load_json_document
+from .standards_addendum_record import (
+    ADDENDUM_GENERATOR_MODULE,
+    ADDENDUM_RECORD_SCHEMA,
+    AddendumRecord,
+    addendum_binding,
+    addendum_closure_sha256,
+    addendum_conformance_inputs,
+    parse_addendum_record,
+)
+from .standards_record_fields import (
+    COMMIT,
+    HEX64,
+    GenerationRecordError,
+    blob_id,
+    record_object,
+    record_text,
+    regular_blob_id,
+    tracked_blob_ids,
+)
 from .standards_surface_policy import named_path as _named
 from .tier0_repository import CommittedTree
 
@@ -58,8 +83,6 @@ KINDS: Final = ("tracked-generated", "staged-release-output", "external-page", "
 # No inventory or generation record has a pinned digest yet: a dry-run pin is diagnostic.
 PINNED_SURFACE_INVENTORY_SHA256: Final[str | None] = None
 PINNED_GENERATION_RECORD_SHA256S: Final[frozenset[str]] = frozenset()
-_HEX64: Final = re.compile(r"[0-9a-f]{64}")
-_COMMIT: Final = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _CLAIM_FIELDS: Final = frozenset({"name", "status", "evidence", "topic", "mapping", "detail"})
 # The header line the generator renders, with its source commit and lock digest.
 RENDERED_HEADER: Final = (
@@ -68,28 +91,10 @@ RENDERED_HEADER: Final = (
 )
 
 
-class GenerationRecordError(ValueError):
-    """An inventory, generation record or pin that is malformed or cannot be paired."""
-
-
 def generator_code_sha256() -> str:
     """Return the SHA-256 of the conformance generator's own module bytes, as packaged."""
     data = resources.files("rigor_foundry").joinpath("conformance.py").read_bytes()
     return hashlib.sha256(data).hexdigest()
-
-
-def _object(value: object, names: frozenset[str], what: str) -> Mapping[str, object]:
-    """Return an object with exactly the named members, or refuse it."""
-    if not isinstance(value, dict) or set(value) != names:
-        raise GenerationRecordError(f"{what} must be an object with exactly {sorted(names)}")
-    return value
-
-
-def _text(value: object, what: str, pattern: re.Pattern[str] | None = None) -> str:
-    """Return a non-empty string, matching ``pattern`` when one is given, or refuse it."""
-    if not isinstance(value, str) or not value or (pattern and not pattern.fullmatch(value)):
-        raise GenerationRecordError(f"{what} is malformed")
-    return value
 
 
 def _path(entry: Mapping[str, object], what: str) -> str:
@@ -97,8 +102,10 @@ def _path(entry: Mapping[str, object], what: str) -> str:
     if ("path" in entry) == ("path_bytes" in entry):
         raise GenerationRecordError(f"{what} must name exactly one of path and path_bytes")
     if "path" in entry:
-        return _text(entry["path"], f"{what} path")
-    hexadecimal = _text(entry["path_bytes"], f"{what} path_bytes", re.compile(r"(?:[0-9a-f]{2})+"))
+        return record_text(entry["path"], f"{what} path")
+    hexadecimal = record_text(
+        entry["path_bytes"], f"{what} path_bytes", re.compile(r"(?:[0-9a-f]{2})+")
+    )
     return os.fsdecode(bytes.fromhex(hexadecimal))
 
 
@@ -163,7 +170,7 @@ def parse_surface_inventory(data: bytes) -> SurfaceInventory:
     except ValueError as error:
         raise GenerationRecordError(str(error)) from error
     names = frozenset({"schema_version", "repository", "commit_sha", "entries"})
-    raw = _object(document, names, "the surface inventory")
+    raw = record_object(document, names, "the surface inventory")
     if raw["schema_version"] != SURFACE_INVENTORY_SCHEMA:
         raise GenerationRecordError(f"the inventory schema must be {SURFACE_INVENTORY_SCHEMA}")
     items = raw["entries"]
@@ -173,14 +180,14 @@ def parse_surface_inventory(data: bytes) -> SurfaceInventory:
     for item in items:
         if not isinstance(item, dict) or set(item) - {"path", "path_bytes"} != {"kind", "sha256"}:
             raise GenerationRecordError("each inventory entry holds a path, a kind and a sha256")
-        kind = _text(item["kind"], "an inventory kind")
+        kind = record_text(item["kind"], "an inventory kind")
         if kind not in KINDS:
             raise GenerationRecordError(f"inventory kind {kind!r} is not one of {list(KINDS)}")
         entries.append(
             InventoryEntry(
                 _path(item, "an inventory entry"),
                 kind,
-                _text(item["sha256"], "an inventory sha256", _HEX64),
+                record_text(item["sha256"], "an inventory sha256", HEX64),
             )
         )
     paths = [entry.path for entry in entries]
@@ -188,8 +195,8 @@ def parse_surface_inventory(data: bytes) -> SurfaceInventory:
         raise GenerationRecordError("the inventory lists one path twice")
     return SurfaceInventory(
         hashlib.sha256(data).hexdigest(),
-        _text(raw["repository"], "the inventory repository"),
-        _text(raw["commit_sha"], "the inventory commit", _COMMIT),
+        record_text(raw["repository"], "the inventory repository"),
+        record_text(raw["commit_sha"], "the inventory commit", COMMIT),
         tuple(entries),
     )
 
@@ -200,7 +207,7 @@ def _claims(value: object, what: str) -> tuple[Claim, ...]:
         raise GenerationRecordError(f"{what} must be a list")
     rows: list[Claim] = []
     for item in value:
-        raw = _object(item, _CLAIM_FIELDS, f"each of {what}")
+        raw = record_object(item, _CLAIM_FIELDS, f"each of {what}")
         fields = {name: raw[name] for name in _CLAIM_FIELDS}
         if not all(isinstance(field, str) for field in fields.values()):
             raise GenerationRecordError(f"{what} fields must be strings")
@@ -244,19 +251,19 @@ def parse_generation_record(data: bytes) -> GenerationRecord:
             "inputs",
         }
     )
-    raw = _object(document, names, "the generation record")
+    raw = record_object(document, names, "the generation record")
     if raw["schema_version"] != GENERATION_RECORD_SCHEMA:
         raise GenerationRecordError(f"the record schema must be {GENERATION_RECORD_SCHEMA}")
     outputs = raw["outputs"]
     if not isinstance(outputs, list) or sorted(str(item) for item in outputs) != sorted(OUTPUTS):
         raise GenerationRecordError(f"the record outputs must be exactly {sorted(OUTPUTS)}")
-    generator = _object(
+    generator = record_object(
         raw["generator"], frozenset({"module", "version", "code_sha256"}), "generator"
     )
-    inputs = _object(
+    inputs = record_object(
         raw["inputs"], frozenset({"metadata", "readme", "standards", "practices"}), "inputs"
     )
-    readme = _object(inputs["readme"], frozenset({"path", "blob_id"}), "the readme input")
+    readme = record_object(inputs["readme"], frozenset({"path", "blob_id"}), "the readme input")
     metadata = inputs["metadata"]
     if not isinstance(metadata, dict):
         raise GenerationRecordError("the metadata input must be an object")
@@ -266,18 +273,50 @@ def parse_generation_record(data: bytes) -> GenerationRecord:
         raise GenerationRecordError(str(error)) from error
     return GenerationRecord(
         sha256=hashlib.sha256(data).hexdigest(),
-        repository=_text(raw["repository"], "the record repository"),
-        inventory_sha256=_text(raw["inventory_sha256"], "the record inventory digest", _HEX64),
-        source_revision=_text(raw["source_revision"], "the source revision", _COMMIT),
-        generator_module=_text(generator["module"], "the generator module"),
-        generator_version=_text(generator["version"], "the generator version"),
-        generator_code_sha256=_text(generator["code_sha256"], "the generator code digest", _HEX64),
+        repository=record_text(raw["repository"], "the record repository"),
+        inventory_sha256=record_text(
+            raw["inventory_sha256"], "the record inventory digest", HEX64
+        ),
+        source_revision=record_text(raw["source_revision"], "the source revision", COMMIT),
+        generator_module=record_text(generator["module"], "the generator module"),
+        generator_version=record_text(generator["version"], "the generator version"),
+        generator_code_sha256=record_text(
+            generator["code_sha256"], "the generator code digest", HEX64
+        ),
         metadata=typed,
-        readme_path=_text(readme["path"], "the readme path"),
-        readme_blob_id=_text(readme["blob_id"], "the readme blob id", _COMMIT),
+        readme_path=record_text(readme["path"], "the readme path"),
+        readme_blob_id=record_text(readme["blob_id"], "the readme blob id", COMMIT),
         standards=_claims(inputs["standards"], "the standards input"),
         practices=_claims(inputs["practices"], "the practices input"),
     )
+
+
+def parse_record(data: bytes) -> GenerationRecord | AddendumRecord:
+    """Return a validated generation record of either generator, by its schema.
+
+    Parameters
+    ----------
+    data : bytes
+        The record's bytes.
+
+    Returns
+    -------
+    GenerationRecord | AddendumRecord
+        An addendum record when the schema is the addendum's, else a record of
+        the conformance generator.
+
+    Raises
+    ------
+    GenerationRecordError
+        When the bytes are not a valid record of either schema.
+    """
+    try:
+        document = load_json_document(data, label="generation record")
+    except ValueError as error:
+        raise GenerationRecordError(str(error)) from error
+    if isinstance(document, dict) and document.get("schema_version") == ADDENDUM_RECORD_SCHEMA:
+        return parse_addendum_record(data)
+    return parse_generation_record(data)
 
 
 def pair_records(records: Sequence[bytes], pins: Sequence[str]) -> tuple[tuple[bytes, bool], ...]:
@@ -350,7 +389,7 @@ def generation_pins(inputs: GenerationInputs | None) -> list[tuple[str, str | No
 
 def resolve_generation(
     inputs: GenerationInputs | None,
-) -> tuple[SurfaceInventory | None, list[GenerationRecord]]:
+) -> tuple[SurfaceInventory | None, list[GenerationRecord | AddendumRecord]]:
     """Return the parsed inventory and records, with their given pins checked and paired.
 
     Parameters
@@ -360,7 +399,7 @@ def resolve_generation(
 
     Returns
     -------
-    tuple[SurfaceInventory | None, list[GenerationRecord]]
+    tuple[SurfaceInventory | None, list[GenerationRecord | AddendumRecord]]
         The inventory, or ``None``, and every record. RIGOR pins none of them yet,
         so each is diagnostic only.
 
@@ -379,31 +418,7 @@ def resolve_generation(
             raise GenerationRecordError("the surface inventory does not have its given pin")
         inventory = listed
     paired = pair_records(inputs.records, inputs.record_sha256s)
-    return inventory, [parse_generation_record(data) for data, _named in paired]
-
-
-def _blob_id(data: bytes, length: int) -> str:
-    """Return Git's object id of a blob, in the hash its length names."""
-    header = f"blob {len(data)}\0".encode() + data
-    return (
-        hashlib.sha1(header, usedforsecurity=False) if length == 40 else hashlib.sha256(header)
-    ).hexdigest()
-
-
-def _regular(tree: CommittedTree, commit: str, path: str) -> bool:
-    """Return whether ``path`` is a regular file, executable or not, at ``commit``."""
-    completed = tree.runner.run(
-        tree.path,
-        "-c",
-        f"safe.directory={tree.path}",
-        "ls-tree",
-        "-z",
-        commit,
-        "--",
-        path,
-        check=False,
-    )
-    return completed.returncode == 0 and completed.stdout.startswith((b"100644 ", b"100755 "))
+    return inventory, [parse_record(data) for data, _named in paired]
 
 
 def _binding(tree: CommittedTree, record: GenerationRecord, repository: str) -> list[str]:
@@ -422,26 +437,34 @@ def _binding(tree: CommittedTree, record: GenerationRecord, repository: str) -> 
         problems.append("the readme input is not README.md")
         return problems
     readme = tree.blob_at(source, "README.md") if tree.contains_commit(source) else None
-    if readme is None or not _regular(tree, source, "README.md"):
+    if readme is None or regular_blob_id(tree, source, "README.md") is None:
         problems.append("README.md is not a regular file at the source revision")
         return problems
-    if _blob_id(readme, len(record.readme_blob_id)) != record.readme_blob_id:
+    if blob_id(readme, len(record.readme_blob_id)) != record.readme_blob_id:
         problems.append("the README blob id is not the one at the source revision")
     if hashlib.sha256(readme).hexdigest() != dict(record.metadata.files).get("README.md"):
         problems.append("the README digest is not the one the metadata's files hold")
     return problems
 
 
-def _replay(tree: CommittedTree, record: GenerationRecord) -> tuple[dict[str, bytes], list[str]]:
+def _conformance_inputs(tree: CommittedTree, record: GenerationRecord) -> ConformanceInputs:
+    """Return a conformance record's inputs, with its README read from the source revision."""
+    readme = tree.blob_at(record.source_revision, "README.md") or b""
+    return ConformanceInputs(record.metadata, readme, record.standards, record.practices)
+
+
+def _replay(
+    tree: CommittedTree, build: Callable[[], ConformanceInputs]
+) -> tuple[dict[str, bytes], list[str]]:
     """Return the regenerated outputs and every way they differ from the committed bytes.
 
-    The committed README is both an output and, rendered again, an input: it must
-    equal the regeneration from the source README, and rendering it again must
-    reproduce it unchanged.
+    ``build`` returns the record's conformance inputs, or raises ``ValueError`` when
+    the generator refuses them. The committed README is both an output and,
+    rendered again, an input: it must equal the regeneration from the source
+    README, and rendering it again must reproduce it unchanged.
     """
-    readme = tree.blob_at(record.source_revision, "README.md") or b""
-    inputs = ConformanceInputs(record.metadata, readme, record.standards, record.practices)
     try:
+        inputs = build()
         outputs = render_inputs(inputs)
         mismatches = [path for path in OUTPUTS if tree.blob(path) != outputs[path]]
         if not mismatches:
@@ -458,27 +481,6 @@ def _replay(tree: CommittedTree, record: GenerationRecord) -> tuple[dict[str, by
     return outputs, mismatches
 
 
-def _tracked_ids(tree: CommittedTree) -> dict[str, str]:
-    """Return every tracked regular file's blob id at the revision, by its lossless path."""
-    completed = tree.runner.run(
-        tree.path,
-        "-c",
-        f"safe.directory={tree.path}",
-        "ls-tree",
-        "-r",
-        "-z",
-        tree.revision,
-        check=False,
-    )
-    ids: dict[str, str] = {}
-    for item in completed.stdout.split(b"\0"):
-        meta, _tab, name = item.partition(b"\t")
-        fields = meta.split(b" ")
-        if len(fields) == 3 and fields[0] in (b"100644", b"100755"):
-            ids[os.fsdecode(name)] = fields[2].decode()
-    return ids
-
-
 def _reason(code: str, detail: str) -> dict[str, str]:
     """Return one coded reason."""
     return {"code": code, "detail": detail}
@@ -489,7 +491,7 @@ def evaluate_generated(
     *,
     repository: str,
     inventory: SurfaceInventory | None,
-    records: Sequence[GenerationRecord],
+    records: Sequence[GenerationRecord | AddendumRecord],
 ) -> tuple[dict[str, object], list[dict[str, str]]]:
     """Return the generated-surface part of the surfaces block, and its reasons.
 
@@ -501,8 +503,8 @@ def evaluate_generated(
         Its name, as the audit gives it.
     inventory : SurfaceInventory | None
         The supplied inventory, or ``None``.
-    records : Sequence[GenerationRecord]
-        Each supplied generation record.
+    records : Sequence[GenerationRecord | AddendumRecord]
+        Each supplied generation record, of either generator.
 
     Returns
     -------
@@ -559,6 +561,7 @@ def evaluate_generated(
     regenerated: set[bytes] = set()
     judged: list[dict[str, object]] = []
     code = generator_code_sha256()
+    closure = addendum_closure_sha256()
     for record in records:
         problems: list[str] = []
         if record.inventory_sha256 != listed.sha256:
@@ -570,25 +573,39 @@ def evaluate_generated(
                 coverage["wrong_kind"].append(_named(path))
             else:
                 coverage["extra_output"].append(_named(path))
-        same_generator = (record.generator_module, record.generator_code_sha256) == (
-            GENERATOR_MODULE,
-            code,
-        )
-        binding = _binding(tree, record, repository)
+        build: Callable[[], ConformanceInputs]
+        if isinstance(record, AddendumRecord):
+            name = "addendum"
+            same_generator = (record.generator_module, record.generator_closure_sha256) == (
+                ADDENDUM_GENERATOR_MODULE,
+                closure,
+            )
+            binding = addendum_binding(tree, record, repository)
+            build = partial(addendum_conformance_inputs, tree, record)
+        else:
+            name = "conformance"
+            same_generator = (record.generator_module, record.generator_code_sha256) == (
+                GENERATOR_MODULE,
+                code,
+            )
+            binding = _binding(tree, record, repository)
+            build = partial(_conformance_inputs, tree, record)
         mismatches: list[str] = []
         replayed = False
         if not same_generator:
-            problems.append("the record's generator is not this RIGOR's conformance module")
+            problems.append(f"the record's generator is not this RIGOR's {name} module")
         elif not binding:
-            outputs, mismatches = _replay(tree, record)
+            outputs, mismatches = _replay(tree, build)
             regenerated.update(outputs.values())
             replayed = not mismatches
         judged.append(
             {
                 "sha256": record.sha256,
+                "generator": record.generator_module,
                 "source_revision": record.source_revision,
                 "replayed": replayed,
                 "bound": not binding,
+                "owner": "unverified",
                 "authorised": False,
                 "problems": problems + binding,
                 "mismatches": mismatches,
@@ -601,8 +618,8 @@ def evaluate_generated(
             coverage["duplicate_producer"].append(_named(path))
     headed = {path for path, _number, _text in tree.matching_lines(RENDERED_HEADER)}
     length = len(tree.revision)
-    produced = {_blob_id(data, length) for data in regenerated}
-    for path, oid in sorted(_tracked_ids(tree).items()):
+    produced = {blob_id(data, length) for data in regenerated}
+    for path, oid in sorted(tracked_blob_ids(tree).items()):
         if path not in kinds and (path in headed or oid in produced):
             coverage["unlisted"].append(_named(path))
     for name, code_name in (
@@ -627,6 +644,12 @@ def evaluate_generated(
         )
         reasons.append(
             _reason(
+                "surfaces-output-owner-unverified",
+                "the audit holds no verified owner of the repository to match a record's",
+            )
+        )
+        reasons.append(
+            _reason(
                 "surfaces-output-authority-unverified",
                 "no audit input verifies the recorded lock, receipts or claims",
             )
@@ -642,6 +665,7 @@ __all__ = [
     "PINNED_SURFACE_INVENTORY_SHA256",
     "RENDERED_HEADER",
     "SURFACE_INVENTORY_SCHEMA",
+    "AddendumRecord",
     "GenerationInputs",
     "GenerationRecord",
     "GenerationRecordError",
@@ -652,6 +676,7 @@ __all__ = [
     "generator_code_sha256",
     "pair_records",
     "parse_generation_record",
+    "parse_record",
     "parse_surface_inventory",
     "resolve_generation",
 ]

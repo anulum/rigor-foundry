@@ -180,11 +180,13 @@ def test_committed_outputs_regenerate_exactly_but_are_never_authorised(release: 
     part, codes = release.judge()
     [record] = part["records"]
     assert (record["replayed"], record["bound"], record["authorised"]) == (True, True, False)
+    assert (record["generator"], record["owner"]) == (GENERATOR_MODULE, "unverified")
     assert (record["mismatches"], record["problems"]) == ([], [])
     assert all(not paths for paths in part["coverage"].values())
     assert codes == [
         "surfaces-inventory-unpinned",
         "surfaces-generation-records-unpinned",
+        "surfaces-output-owner-unverified",
         "surfaces-output-authority-unverified",
     ]
 

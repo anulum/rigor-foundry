@@ -1,0 +1,497 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — tests of addendum generation records, their binding and their replay
+"""Tests of addendum generation records against real repositories and the real generator."""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+from dataclasses import dataclass
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+import pytest
+from repository_audit_git_repository import GitRepository
+from test_oscal_export import _lock as two_control_lock
+
+from rigor_foundry.addendum_g import collect_addendum_inputs, generate_inputs, inspect_repository
+from rigor_foundry.conformance import OUTPUTS, digest
+from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.standards_addendum_record import (
+    ADDENDUM_GENERATOR_MODULE,
+    ADDENDUM_RECORD_SCHEMA,
+    AddendumRecord,
+    addendum_closure_sha256,
+    closure_sha256,
+    import_closure,
+    parse_addendum_record,
+)
+from rigor_foundry.standards_generation import (
+    GENERATION_RECORD_SCHEMA,
+    SURFACE_INVENTORY_SCHEMA,
+    GenerationInputs,
+    GenerationRecordError,
+    evaluate_generated,
+    parse_record,
+    resolve_generation,
+)
+from rigor_foundry.standards_record_fields import regular_blob_id, tree_entry
+from rigor_foundry.tier0_repository import CommittedTree, RepoKind, read_committed_tree
+
+WORKFLOW = b"name: Checks\non: push\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ok\n"
+WORKFLOW_PATH = ".github/workflows/ci.yml"
+FILES = {
+    "README.md": b'![badge](badge.svg)\n<p align="center">\n<a>\n<img src="protoscience_logo.svg">\n</a></p>\n',
+    "LICENSE": b"Apache",
+    "REUSE.toml": b'[[annotations]]\npath=["**"]\nSPDX-License-Identifier="Apache-2.0"\n',
+    "SECURITY.md": b"report",
+    "CONTRIBUTING.md": b'{"value":"99%"}',
+    WORKFLOW_PATH: WORKFLOW,
+    "pyproject.toml": b'[project]\nname="example"\nversion="1.0.0"\nlicense="Apache-2.0"\n',
+}
+# The modules the addendum generator's identity covers, as reviewed; a new import
+# into its closure must be reviewed here too.
+REVIEWED_CLOSURE = (
+    "adapter_profiles",
+    "adapter_workspace",
+    "addendum_g",
+    "audit_primitives",
+    "candidate_anchor",
+    "condition_language",
+    "conformance",
+    "cra_policy",
+    "effective_profile",
+    "effective_profile_serialisation",
+    "git_inventory",
+    "git_provenance",
+    "ignored_inventory",
+    "lockfile_digests",
+    "lockfile_json",
+    "lockfile_kinds",
+    "lockfile_manifest",
+    "lockfile_model",
+    "model_primitives",
+    "models",
+    "policy_models",
+    "project_profile",
+    "protocol_fields",
+    "render_output",
+    "rules",
+    "stable_reads",
+    "standard_pack",
+    "trust",
+    "trusted_executable",
+    "windows_abi",
+    "windows_directory_inventory",
+    "windows_file_io",
+    "windows_git",
+    "windows_handles",
+    "windows_ignored_inventory",
+    "windows_permissions",
+    "windows_process",
+    "workflow_yaml",
+)
+
+
+def _document(root: Path) -> dict[str, Any]:
+    """Return a two-control scanner document for the repository's current commit."""
+    meta = inspect_repository(root)
+    lock, _ = two_control_lock()
+    subject = {"revision": meta["revision"], "repository": "example/example"}
+    rows = [
+        {
+            "control": "core/app-security",
+            "category": "standard",
+            "name": "Example standard",
+            "topic": "example",
+            "status": "conformance-tested",
+            "path": "SECURITY.md",
+            "sha256": meta["files"]["SECURITY.md"],
+        },
+        {
+            "control": "core/numerics",
+            "category": "practice",
+            "name": "Checks",
+            "topic": "checks",
+            "status": "enforced in CI",
+            "path": "CONTRIBUTING.md",
+            "sha256": meta["files"]["CONTRIBUTING.md"],
+            "openssf": "tests",
+            "ssdf": "PW8.1",
+        },
+    ]
+    job = {
+        **subject,
+        "job": "check",
+        "workflow": WORKFLOW_PATH,
+        "workflow_sha256": digest(WORKFLOW),
+        "url": "https://github.com/example/example/actions/runs/1/job/2",
+        "conclusion": "success",
+    }
+    return {
+        "repository": "example/example",
+        "visibility": "public",
+        "date": "2026-12-12",
+        "receipts": [digest(b"receipt")],
+        "deployable_and_sellable": False,
+        "lock": lock.to_dict(),
+        "scan": {**subject, "lock_digest": lock.lock_digest, "claims": rows},
+        "ci": {row["control"]: job.copy() for row in rows},
+    }
+
+
+@dataclass
+class Addendum:
+    """A real repository with the addendum's committed outputs, inventory and record."""
+
+    repository: GitRepository
+    tree: CommittedTree
+    source: str
+    outputs: dict[str, bytes]
+    inventory: dict[str, Any]
+    record: dict[str, Any]
+
+    def recommit(self) -> None:
+        """Commit the work tree and move the tree and the inventory to the new commit."""
+        self.repository.commit()
+        self.reread()
+
+    def reread(self) -> None:
+        """Move the tree and the inventory to the repository's current commit."""
+        self.tree = read_committed_tree(
+            GitRunner(), "example", self.repository.root, RepoKind.FLAGSHIP
+        )
+        self.inventory["commit_sha"] = self.tree.revision
+
+    def blob(self, path: str) -> str:
+        """Return the blob id of ``path`` at the source revision."""
+        return self.repository.git_command("rev-parse", f"{self.source}:{path}").stdout.strip()
+
+    def record_bytes(self) -> bytes:
+        """Return the record's bytes, bound to the current inventory."""
+        record = copy.deepcopy(self.record)
+        inventory = json.dumps(self.inventory).encode()
+        record["inventory_sha256"] = hashlib.sha256(inventory).hexdigest()
+        return json.dumps(record).encode()
+
+    def judge(self) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
+        """Return the generated part, its one record and the reason codes."""
+        inventory, parsed = resolve_generation(
+            GenerationInputs(json.dumps(self.inventory).encode(), None, (self.record_bytes(),), ())
+        )
+        part, reasons = evaluate_generated(
+            self.tree, repository="example", inventory=inventory, records=parsed
+        )
+        decoded = json.loads(json.dumps(part))
+        return decoded, decoded["records"][0], [reason["code"] for reason in reasons]
+
+
+def _build(tmp_path: Path, extra: dict[str, bytes] | None = None) -> Addendum:
+    """Commit the inputs, then the addendum's outputs generated from them, and describe both."""
+    repository = GitRepository.create(tmp_path / "example")
+    (repository.root / ".gitignore").unlink()
+    for path, data in {**FILES, **(extra or {})}.items():
+        repository.write_bytes(path, data)
+    source = repository.commit()
+    inputs = collect_addendum_inputs(repository.root, _document(repository.root))
+    outputs = generate_inputs(inputs)
+    for path, data in outputs.items():
+        repository.write_bytes(path, data)
+    repository.commit()
+    tree = read_committed_tree(GitRunner(), "example", repository.root, RepoKind.FLAGSHIP)
+    inventory = {
+        "schema_version": SURFACE_INVENTORY_SCHEMA,
+        "repository": "example",
+        "commit_sha": tree.revision,
+        "entries": [
+            {"path": path, "kind": "tracked-generated", "sha256": digest(data)}
+            for path, data in sorted(outputs.items())
+        ],
+    }
+    built = Addendum(repository, tree, source, outputs, inventory, {})
+    built.record = {
+        "schema_version": ADDENDUM_RECORD_SCHEMA,
+        "repository": "example",
+        "inventory_sha256": "0" * 64,
+        "outputs": sorted(OUTPUTS),
+        "source_revision": source,
+        "generator": {
+            "module": ADDENDUM_GENERATOR_MODULE,
+            "version": "1.0.0",
+            "closure_sha256": addendum_closure_sha256(),
+        },
+        "inputs": {
+            "document": inputs.document,
+            "blobs": [
+                {"path": path, "blob_id": built.blob(path)} for path in sorted(inputs.blobs)
+            ],
+        },
+    }
+    return built
+
+
+@pytest.fixture
+def addendum(tmp_path: Path) -> Addendum:
+    """Return a repository whose committed addendum outputs regenerate exactly."""
+    return _build(tmp_path)
+
+
+def test_a_bound_addendum_record_replays_exactly_but_is_never_authorised(
+    addendum: Addendum,
+) -> None:
+    """Bind, replay and cover the addendum's outputs, and leave owner and authority unverified."""
+    part, record, codes = addendum.judge()
+    assert (record["replayed"], record["bound"], record["authorised"]) == (True, True, False)
+    assert (record["generator"], record["owner"]) == (ADDENDUM_GENERATOR_MODULE, "unverified")
+    assert (record["problems"], record["mismatches"]) == ([], [])
+    assert all(not paths for paths in part["coverage"].values())
+    assert codes == [
+        "surfaces-inventory-unpinned",
+        "surfaces-generation-records-unpinned",
+        "surfaces-output-owner-unverified",
+        "surfaces-output-authority-unverified",
+    ]
+    # The README is the one input the generator rewrites: the audited commit holds
+    # the output, not the source blob, and the record still binds.
+    assert addendum.tree.blob("README.md") == addendum.outputs["README.md"] != FILES["README.md"]
+
+
+def test_an_input_changed_after_the_source_revision_is_stale(addendum: Addendum) -> None:
+    """Refuse a record whose input file is no longer the same blob at the audited commit."""
+    addendum.repository.write_bytes("LICENSE", b"changed")
+    addendum.recommit()
+    _part, record, codes = addendum.judge()
+    assert record["problems"] == ["LICENSE changed after the source revision"]
+    assert (record["bound"], record["replayed"]) == (False, False)
+    assert "surfaces-regeneration-mismatch" in codes
+
+
+def test_the_recorded_files_are_exactly_the_declared_ones(addendum: Addendum) -> None:
+    """Report a declared file the record leaves out and a recorded file nothing declares."""
+    addendum.repository.write_bytes("extra.md", b"extra")
+    addendum.recommit()
+    blobs = addendum.record["inputs"]["blobs"]
+    blobs[:] = [entry for entry in blobs if entry["path"] != "CONTRIBUTING.md"]
+    blobs.append({"path": "extra.md", "blob_id": "1" * 40})
+    blobs.sort(key=lambda entry: entry["path"])
+    _part, record, _codes = addendum.judge()
+    assert record["problems"] == [
+        "the declared input CONTRIBUTING.md is not recorded",
+        "the recorded input extra.md is not declared",
+        "extra.md is not the recorded regular blob at the source revision",
+    ]
+
+
+def test_a_wrong_blob_id_is_not_bound(addendum: Addendum) -> None:
+    """Refuse a record that names another blob than the source revision holds."""
+    for entry in addendum.record["inputs"]["blobs"]:
+        if entry["path"] == "LICENSE":
+            entry["blob_id"] = addendum.blob("SECURITY.md")
+    _part, record, _codes = addendum.judge()
+    assert record["problems"] == [
+        "LICENSE is not the recorded regular blob at the source revision"
+    ]
+
+
+def test_a_pylock_at_the_source_revision_must_be_recorded(tmp_path: Path) -> None:
+    """Declare pylock.toml from the source revision, not from what the record holds."""
+    built = _build(tmp_path, {"pylock.toml": b'lock-version = "1.0"\n'})
+    assert any(entry["path"] == "pylock.toml" for entry in built.record["inputs"]["blobs"])
+    assert built.judge()[1]["problems"] == []
+    blobs = built.record["inputs"]["blobs"]
+    blobs[:] = [entry for entry in blobs if entry["path"] != "pylock.toml"]
+    assert built.judge()[1]["problems"] == ["the declared input pylock.toml is not recorded"]
+
+
+def test_a_pylock_that_is_not_a_regular_file_is_declared_and_refused(addendum: Addendum) -> None:
+    """Declare a symlinked pylock.toml at the source and refuse it as a recorded input."""
+    repository = addendum.repository
+    repository.symlink("pylock.toml", "LICENSE")
+    link = repository.commit()
+    assert tree_entry(addendum.tree, link, "pylock.toml") is not None
+    assert regular_blob_id(addendum.tree, link, "pylock.toml") is None
+    addendum.reread()
+    addendum.record["source_revision"] = link
+    blobs = addendum.record["inputs"]["blobs"]
+    link_id = repository.git_command("rev-parse", f"{link}:pylock.toml").stdout.strip()
+    blobs.append({"path": "pylock.toml", "blob_id": link_id})
+    blobs.sort(key=lambda entry: entry["path"])
+    _part, record, _codes = addendum.judge()
+    assert (
+        "pylock.toml is not the recorded regular blob at the source revision"
+        in (record["problems"])
+    )
+    assert "the declared input pylock.toml is not recorded" not in record["problems"]
+
+
+def test_a_source_that_is_not_a_held_ancestor_binds_nothing(addendum: Addendum) -> None:
+    """Refuse a record whose source revision the audited history does not hold."""
+    addendum.record["source_revision"] = "f" * 40
+    _part, record, _codes = addendum.judge()
+    assert record["problems"] == [
+        "the source revision is not a held ancestor of the audited commit"
+    ]
+    assert tree_entry(addendum.tree, "f" * 40, "README.md") is None
+
+
+def test_another_repository_is_not_bound(addendum: Addendum) -> None:
+    """Refuse a record or a document that names another repository."""
+    addendum.record["repository"] = "other"
+    addendum.record["inputs"]["document"]["repository"] = "example/other"
+    _part, record, _codes = addendum.judge()
+    assert record["problems"] == [
+        "the record repository is not the audited repository",
+        "the document repository is not the audited repository",
+    ]
+    addendum.record["repository"] = "example"
+    addendum.record["inputs"]["document"]["repository"] = 5
+    _part, record, _codes = addendum.judge()
+    assert record["problems"] == ["the document repository is not the audited repository"]
+
+
+def test_another_generator_closure_is_never_replayed(addendum: Addendum) -> None:
+    """Refuse to replay a record made by other code than this RIGOR's addendum closure."""
+    addendum.record["generator"]["closure_sha256"] = "0" * 64
+    _part, record, _codes = addendum.judge()
+    assert record["replayed"] is False
+    assert record["problems"] == ["the record's generator is not this RIGOR's addendum module"]
+
+
+def test_a_document_the_generator_refuses_is_a_mismatch(addendum: Addendum) -> None:
+    """Report the generator's own refusal of a bound record's document."""
+    addendum.record["inputs"]["document"]["scan"]["revision"] = "a" * 40
+    _part, record, codes = addendum.judge()
+    assert record["bound"] is True
+    [mismatch] = record["mismatches"]
+    assert mismatch.startswith("the generator refuses the recorded inputs: ")
+    assert mismatch.endswith(" stale scan")
+    assert "surfaces-regeneration-mismatch" in codes
+
+
+def test_the_record_dispatches_on_its_schema(addendum: Addendum) -> None:
+    """Parse an addendum record as one, a conformance record as one, and refuse malformed JSON."""
+    parsed = parse_record(addendum.record_bytes())
+    assert isinstance(parsed, AddendumRecord)
+    assert parsed.blobs[0] == (".github/workflows/ci.yml", addendum.blob(WORKFLOW_PATH))
+    other = copy.deepcopy(addendum.record)
+    other["schema_version"] = GENERATION_RECORD_SCHEMA
+    with pytest.raises(GenerationRecordError, match="must be an object with exactly"):
+        parse_record(json.dumps(other).encode())
+    with pytest.raises(GenerationRecordError):
+        parse_record(b"{")
+
+
+def _changed(record: dict[str, Any], path: tuple[str, ...], value: object) -> bytes:
+    """Return the record's bytes with the member at ``path`` replaced or, for ``...``, deleted."""
+    changed = copy.deepcopy(record)
+    target = changed
+    for name in path[:-1]:
+        target = target[name]
+    if value is ...:
+        del target[path[-1]]
+    else:
+        target[path[-1]] = value
+    return json.dumps(changed).encode()
+
+
+@pytest.mark.parametrize(
+    ("path", "value", "message"),
+    [
+        (("schema_version",), "rigor.other.v1", "the record schema must be"),
+        (("outputs",), ["README.md"], "the record outputs must be exactly"),
+        (("outputs",), "README.md", "the record outputs must be exactly"),
+        (("generator", "code_sha256"), "0" * 64, "generator must be an object"),
+        (("generator", "closure_sha256"), "0" * 63, "the generator closure digest is malformed"),
+        (("inputs", "metadata"), {}, "inputs must be an object"),
+        (("inputs", "document"), [], "the scanner document must be an object"),
+        (("inputs", "blobs"), {}, "the recorded input files must be a list"),
+        (("inputs", "blobs"), [{"path": "LICENSE"}], "each recorded input file must be"),
+        (("inputs", "blobs"), [{"path": 5, "blob_id": "1" * 40}], "a recorded input path is"),
+        (
+            ("inputs", "blobs"),
+            [{"path": ".git/config", "blob_id": "1" * 40}],
+            "a recorded input path is refused: private or relative path",
+        ),
+        (
+            ("inputs", "blobs"),
+            [{"path": "a b", "blob_id": "1" * 40}],
+            "a recorded input path is refused",
+        ),
+        (("inputs", "blobs"), [{"path": "LICENSE", "blob_id": "x"}], "a recorded blob id is"),
+        (
+            ("inputs", "blobs"),
+            [{"path": "b", "blob_id": "1" * 40}, {"path": "a", "blob_id": "1" * 40}],
+            "ascending path order",
+        ),
+        (
+            ("inputs", "blobs"),
+            [{"path": "a", "blob_id": "1" * 40}, {"path": "a", "blob_id": "2" * 40}],
+            "ascending path order",
+        ),
+        (("repository",), ..., "the addendum generation record must be an object"),
+    ],
+)
+def test_a_malformed_addendum_record_is_refused(
+    addendum: Addendum, path: tuple[str, ...], value: object, message: str
+) -> None:
+    """Refuse every malformed member at every depth, with its own reason."""
+    with pytest.raises(GenerationRecordError, match=message):
+        parse_addendum_record(_changed(addendum.record, path, value))
+
+
+def test_malformed_json_is_refused_as_a_record() -> None:
+    """Refuse bytes that are not one JSON document."""
+    with pytest.raises(GenerationRecordError):
+        parse_addendum_record(b"[1,")
+
+
+def test_the_closure_is_the_reviewed_one_and_its_digest_is_recomputed() -> None:
+    """Hold the addendum generator's closure to the reviewed modules and recompute its digest."""
+    package = resources.files("rigor_foundry")
+    sources = {
+        item.name.removesuffix(".py"): item.read_bytes()
+        for item in package.iterdir()
+        if item.name.endswith(".py")
+    }
+    assert import_closure(sources, "addendum_g") == REVIEWED_CLOSURE
+    lines = "".join(
+        f"{name}.py {hashlib.sha256(sources[name]).hexdigest()}\n" for name in REVIEWED_CLOSURE
+    )
+    assert addendum_closure_sha256() == hashlib.sha256(lines.encode()).hexdigest()
+    assert closure_sha256(sources, REVIEWED_CLOSURE) == addendum_closure_sha256()
+
+
+def test_the_closure_follows_relative_imports_through_cycles() -> None:
+    """Follow ``from .module import name`` transitively, once per module, and skip others."""
+    sources = {
+        "a": b"import os\nfrom os import path\nfrom .b import x\n",
+        "b": b"from .a import y\nfrom .c import z\n",
+        "c": b"def z() -> None:\n    from .a import y\n",
+        "unused": b"",
+    }
+    assert import_closure(sources, "a") == ("a", "b", "c")
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        (b"from . import b\n", "a imports the package in a form not followed"),
+        (b"from ..b import x\n", "a imports the package in a form not followed"),
+        (b"from rigor_foundry.b import x\n", "a imports the package in a form not followed"),
+        (b"from rigor_foundry import b\n", "a imports the package in a form not followed"),
+        (b"import rigor_foundry.b\n", "a imports the package in a form not followed"),
+        (b"import os, rigor_foundry\n", "a imports the package in a form not followed"),
+        (b"from .missing import x\n", "the package holds no module missing"),
+    ],
+)
+def test_the_closure_refuses_an_import_it_would_not_follow(source: bytes, message: str) -> None:
+    """Refuse a package import in any form the closure does not follow, or a missing module."""
+    with pytest.raises(ValueError, match=message):
+        import_closure({"a": source, "b": b""}, "a")

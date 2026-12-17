@@ -28,7 +28,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, Final
 
-from .conformance import PRACTICE, STANDARD, Claim, digest, encode, render
+from .conformance import (
+    PRACTICE,
+    STANDARD,
+    Claim,
+    ConformanceInputs,
+    ConformanceMetadata,
+    digest,
+    encode,
+    render_inputs,
+)
 from .effective_profile import EffectiveProfileLock
 from .git_provenance import GitRunner
 from .model_primitives import require_digest
@@ -78,8 +87,24 @@ def _git(root: Path, *args: str) -> bytes:
     return GitRunner().run(root, *args, timeout_seconds=30).stdout
 
 
-def _checked(path: str) -> str:
-    """Return a committed path the generator may read, or refuse a private or malformed one."""
+def input_path(path: str) -> str:
+    """Return a committed path the generator may read, or refuse a private or malformed one.
+
+    Parameters
+    ----------
+    path : str
+        A path from the root of the tree, ``/``-separated.
+
+    Returns
+    -------
+    str
+        The path.
+
+    Raises
+    ------
+    ValueError
+        When the path is malformed, relative, or has a private segment.
+    """
     _match(path, _PATH)
     if set(path.split("/")) & _PRIVATE:
         raise ValueError("private or relative path")
@@ -87,7 +112,7 @@ def _checked(path: str) -> str:
 
 
 def _read(root: Path, revision: str, path: str) -> bytes:
-    _checked(path)
+    input_path(path)
     if not _git(root, "ls-tree", revision, "--", path).startswith(
         (b"100644 blob ", b"100755 blob ")
     ):
@@ -97,7 +122,7 @@ def _read(root: Path, revision: str, path: str) -> bytes:
 
 def _blob(inputs: AddendumInputs, path: str) -> bytes:
     """Return a declared input's bytes, refusing a path the inputs do not hold."""
-    if _checked(path) not in inputs.blobs:
+    if input_path(path) not in inputs.blobs:
         raise ValueError("not a committed regular file")
     return inputs.blobs[path]
 
@@ -314,6 +339,28 @@ def generate_inputs(inputs: AddendumInputs) -> dict[str, bytes]:
         When the inputs hold a file the document does not declare, or the
         document, the files or the lock do not support the claims.
     """
+    return render_inputs(conformance_inputs(inputs))
+
+
+def conformance_inputs(inputs: AddendumInputs) -> ConformanceInputs:
+    """Return the conformance generator's inputs the addendum derives from its own.
+
+    Parameters
+    ----------
+    inputs : AddendumInputs
+        The commit, the scanner document and the declared committed files.
+
+    Returns
+    -------
+    ConformanceInputs
+        The metadata, the source README and the checked claim rows.
+
+    Raises
+    ------
+    ValueError
+        When the inputs hold a file the document does not declare, or the
+        document, the files or the lock do not support the claims.
+    """
     document = inputs.document
     declared = declared_paths(document, pylock="pylock.toml" in inputs.blobs)
     if set(inputs.blobs) - declared:
@@ -376,7 +423,12 @@ def generate_inputs(inputs: AddendumInputs) -> dict[str, bytes]:
         {c.name.casefold() for group in groups.values() for c in group}
     ) != len(rows):
         raise ValueError("VAL-30 inconsistent claims")
-    return render(meta, _blob(inputs, "README.md"), groups["standard"], groups["practice"])
+    return ConformanceInputs(
+        ConformanceMetadata.from_mapping(meta),
+        _blob(inputs, "README.md"),
+        tuple(groups["standard"]),
+        tuple(groups["practice"]),
+    )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
