@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from rigor_foundry.project_memory_primitives import (
@@ -64,6 +66,26 @@ def test_canonical_json_rejects_values_outside_the_ratified_subset(
     """Float, oversized integer, Unicode metadata and opaque objects fail closed."""
     with pytest.raises(ProjectMemoryInvalid, match=message):
         canonical_json_bytes(value)
+
+
+@pytest.mark.parametrize("code", [*range(0x80), 0xA0, 0x2028, 0xE9, 0x1F600])
+def test_canonical_json_accepts_exactly_printable_ascii(code: int) -> None:
+    """Space to tilde passes in values and keys; controls, DEL and all non-ASCII fail.
+
+    Parameters
+    ----------
+    code : int
+        One code point, every ASCII one and four beyond it.
+    """
+    text = f"a{chr(code)}z"
+    for value in ({"value": text}, {text: "value"}):
+        if 0x20 <= code <= 0x7E:
+            assert canonical_json_bytes(value) == json.dumps(value, separators=(",", ":")).encode(
+                "ascii"
+            )
+        else:
+            with pytest.raises(ProjectMemoryInvalid, match="printable ASCII"):
+                canonical_json_bytes(value)
 
 
 @pytest.mark.parametrize(

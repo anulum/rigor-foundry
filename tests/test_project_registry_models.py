@@ -337,6 +337,39 @@ def test_canonical_value_rejects_non_ascii_metadata() -> None:
         project_registry_canonical_json({"owner": "Šotek"})
 
 
+@pytest.mark.parametrize("code", range(0x80))
+def test_canonical_value_accepts_exactly_printable_ascii(code: int) -> None:
+    """Every ASCII code point from space to tilde passes, in values and in keys; no other does.
+
+    Parameters
+    ----------
+    code : int
+        One ASCII code point.
+    """
+    text = f"a{chr(code)}z"
+    for value in ({"owner": text}, {text: "owner"}):
+        if 0x20 <= code <= 0x7E:
+            assert json.loads(project_registry_canonical_json(value)) == value
+        else:
+            with pytest.raises(ProjectRegistryInvalid, match="printable ASCII"):
+                project_registry_canonical_json(value)
+
+
+@pytest.mark.parametrize("text", ["\u00a0", "\u2028", "\u00e9", "\U0001f600"])
+def test_canonical_value_rejects_printable_and_separator_characters_beyond_ascii(
+    text: str,
+) -> None:
+    """A no-break space, a line separator, an accented letter and an emoji all fail.
+
+    Parameters
+    ----------
+    text : str
+        One character outside ASCII.
+    """
+    with pytest.raises(ProjectRegistryInvalid, match="printable ASCII"):
+        project_registry_canonical_json({"owner": f"a{text}z"})
+
+
 @pytest.mark.parametrize(
     ("mutation", "match"),
     [

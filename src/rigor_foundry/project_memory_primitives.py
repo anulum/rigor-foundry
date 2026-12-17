@@ -88,7 +88,7 @@ def require_string(value: object, field: str, *, maximum: int) -> str:
         or not value
         or len(value) > maximum
         or not value.isascii()
-        or any(ord(character) < 0x20 or ord(character) > 0x7E for character in value)
+        or not value.isprintable()
     ):
         raise ProjectMemoryInvalid(f"{field} must be bounded printable ASCII")
     return value
