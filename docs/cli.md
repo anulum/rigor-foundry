@@ -390,13 +390,16 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
     authenticated host evidence. Without it the coverage is unknown.
   - **A public repository** has every tracked file at the commit as a public
     surface, and every file is read, binary or not. Each rule is a POSIX extended
-    expression that Git evaluates over the committed bytes. The rules cover agent vendor and model names, transcript
-    identifiers, private coordination paths, preview markers, internal work
-    identifiers and self-asserted conformance badges.
+    expression that Git evaluates over the committed bytes. The rules cover agent
+    vendor and model names, transcript identifiers, private coordination paths,
+    preview markers, internal work identifiers and self-asserted conformance
+    badges.
   - **Exceptions** are exact strings scoped to a repository and paths, each with
     its reason and the reading that admitted it.
-    - Each match is judged on its own. An exception covers a match only when an
-      occurrence of its text holds the match's first character.
+    - Each match is judged on its own. A literal exception covers a match only
+      when an occurrence of its text contains the whole match. An exception
+      marked as a namespace prefix, ending in `-`, needs only to hold the
+      match's first character.
     - An exception still pending a decision is reported, line by line, and keeps
       the block incomplete.
     - A badge exception must be one whole badge on a verifier's badge route.

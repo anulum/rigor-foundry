@@ -60,6 +60,8 @@ README = "\n".join(
         "  | BETA | aligned |",
         "| BETA-NEXT | aligned |",
         "| GAMMA | implements |",
+        "| one | Meets ALPHA. |",
+        "| two | Meets BETA.1 |",
         "",
         "ALPHA is planned, said in prose | with a pipe.",
         f"Written with {VENDOR}.",
@@ -133,13 +135,14 @@ def test_a_public_repository_is_scanned_whole_and_never_complete(tree: Committed
     assert (block["visibility"], block["visibility_authenticated"]) == ("public", False)
     assert block["enumerated"] == len(tree.files) == 1
     assert block["findings"] == [
-        {"rule": "vendor-or-model-identity", "path": "README.md", "line": 11}
+        {"rule": "vendor-or-model-identity", "path": "README.md", "line": 13}
     ]
     assert block["pending_exceptions"] == []
     assert block["planned_claims"] == [
         {"standard_id": "ALPHA", "status": "planned", "path": "README.md", "line": 5},
+        {"standard_id": "ALPHA", "status": "planned", "path": "README.md", "line": 9},
         {"standard_id": "BETA", "status": "aligned", "path": "README.md", "line": 6},
-        {"standard_id": "BETA", "status": "aligned", "path": "README.md", "line": 15},
+        {"standard_id": "BETA", "status": "aligned", "path": "README.md", "line": 17},
     ]
     assert block["r41"] == R41
     assert block["complete"] is False
@@ -224,7 +227,7 @@ def test_the_audit_reports_surfaces_and_never_eligibility(tree: CommittedTree) -
     surfaces = result["surfaces"]
     assert (surfaces["visibility"], surfaces["enumerated"]) == ("public", 1)
     assert surfaces["findings"] == [
-        {"rule": "vendor-or-model-identity", "path": "README.md", "line": 11}
+        {"rule": "vendor-or-model-identity", "path": "README.md", "line": 13}
     ]
     assert result["eligibility"]["eligible"] is False
     codes = [blocker["code"] for blocker in result["eligibility"]["blockers"]]

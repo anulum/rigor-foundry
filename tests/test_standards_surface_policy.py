@@ -91,8 +91,9 @@ def _exception(
     repository: str = "*",
     state: str = "admitted",
     rule: str = "demo-rule",
+    prefix: bool = False,
 ) -> dict[str, Any]:
-    """Return an exception, of the test rule unless another is named."""
+    """Return a literal exception, of the test rule unless another is named."""
     return {
         "rule": rule,
         "repository": repository,
@@ -101,6 +102,7 @@ def _exception(
         "reason": "a test admits it",
         "review": REVIEW,
         "state": state,
+        "prefix": prefix,
     }
 
 
@@ -183,6 +185,26 @@ SESSION = str(uuid.UUID(int=0x1234_5678_9ABC_DEF0_1234_5678_9ABC_DEF0))
             "![SLSA verified]" + "(https://www.bestpractices.dev/projects/unknown)",
             "![SLSA notes]" + "(https://www.bestpractices.dev/projects/unknown)",
         ),
+        (
+            "self-asserted-conformance-badge",
+            "![ISO27001 certified]" + "(./badge.svg)",
+            "![ISOLATED certified]" + "(./badge.svg)",
+        ),
+        (
+            "self-asserted-conformance-badge",
+            "![SOC-2 compliant]" + "(./badge.svg)",
+            "![SOCKET compliant]" + "(./badge.svg)",
+        ),
+        (
+            "self-asserted-conformance-badge",
+            "![SOC_2 report]" + "(https://example.org/compliant.svg)",
+            "![SOC_3 report]" + "(https://example.org/compliant.svg)",
+        ),
+        (
+            "self-asserted-conformance-badge",
+            "![status]" + "(https://img.shields.io/badge/ISO27001-certified-green)",
+            "![status]" + "(https://img.shields.io/badge/ISOLATION-certified-green)",
+        ),
     ],
 )
 def test_each_rule_refuses_its_positive_case_and_admits_its_negative(
@@ -216,6 +238,39 @@ def test_a_prefix_exception_covers_only_the_token_it_begins(tmp_path: Path) -> N
     ]
 
 
+LITERALS = [
+    ("docs/assets/anulum_logo.png", "EH"),
+    ("docs/assets/brand/anulum_aaa_transparent.png", "IZ"),
+    ("docs/assets/brand/anulum_aaa_transparent.png", "ZJ"),
+    ("docs/assets/protoscience_logo.png", "VC"),
+    ("docs/assets/rigor_foundry_repo_header.png", "UX"),
+    ("tests/fixtures/sarif_import/codeql-2.27.2-actions-analysis-2237134604.sarif.gz", "VB"),
+]
+DIGITS = {"EH": "4", "IZ": "5", "ZJ": "4", "VC": "5", "UX": "1", "VB": "1"}
+
+
+def test_a_literal_exception_never_covers_a_longer_token(tmp_path: Path) -> None:
+    """Admit each chance token at its own file, never the same token with a digit appended."""
+    files: dict[str, bytes] = {}
+    for path, letters in LITERALS:
+        token = f"{letters}-{DIGITS[letters]}"
+        files[path] = files.get(path, b"") + f"{token}\n{token}2\n".encode()
+    files["docs/assets/anulum_logo.png"] += b"TEAM" + b"-12\n"
+    tree = _tree(tmp_path, files)
+    expected = {
+        ("docs/assets/anulum_logo.png", 2),
+        ("docs/assets/anulum_logo.png", 3),
+        ("docs/assets/brand/anulum_aaa_transparent.png", 2),
+        ("docs/assets/brand/anulum_aaa_transparent.png", 4),
+        ("docs/assets/protoscience_logo.png", 2),
+        ("docs/assets/rigor_foundry_repo_header.png", 2),
+        (LITERALS[5][0], 2),
+    }
+    found = _found(tree, "rigor-foundry")
+    assert {(path, line) for _rule, path, line in found} == expected
+    assert {rule for rule, _path, _line in found} == {"internal-work-identifier"}
+
+
 def test_a_badge_exception_admits_one_whole_badge_on_a_verifier_route(tmp_path: Path) -> None:
     """Admit the numeric verifier badge it names, and refuse any other badge exception."""
     badge = "![SLSA verified]" + "(https://www.bestpractices.dev/projects/123/badge)"
@@ -241,10 +296,10 @@ def test_a_line_only_a_pending_exception_admits_is_reported_as_pending(tmp_path:
     """Mark a line a pending exception alone admits, and admit it once the exception is."""
     tree = _tree(tmp_path, {"note.md": b"axyb\n"})
     pending = surface_findings(
-        _policy(_document(_exception("ax", ["*"], state="pending"))), tree, "demo"
+        _policy(_document(_exception("axyb", ["*"], state="pending"))), tree, "demo"
     )
     assert [(item.path, item.pending) for item in pending] == [("note.md", True)]
-    admitted = _policy(_document(_exception("ax", ["*"])))
+    admitted = _policy(_document(_exception("axyb", ["*"])))
     assert surface_findings(admitted, tree, "demo") == ()
 
 
@@ -252,29 +307,43 @@ def test_an_exception_covers_only_its_repository_and_its_paths(tmp_path: Path) -
     """Scope one exception to a repository and to an exact path and a directory."""
     files = dict.fromkeys(("exact.md", "docs/a.md", "docs2/b.md", "other.md"), b"axyb\n")
     tree = _tree(tmp_path, files)
-    policy = _policy(_document(_exception("ax", ["exact.md", "docs/"], repository="demo")))
+    policy = _policy(_document(_exception("axyb", ["exact.md", "docs/"], repository="demo")))
 
     def paths(repository: str) -> list[str]:
         return sorted(item.path for item in surface_findings(policy, tree, repository))
 
     assert paths("demo") == paths("DEMO") == ["docs2/b.md", "other.md"]
     assert paths("elsewhere") == sorted(files)
-    everywhere = _policy(_document(_exception("ax", ["*"])))
+    everywhere = _policy(_document(_exception("axyb", ["*"])))
     assert surface_findings(everywhere, tree, "elsewhere") == ()
 
 
-def test_a_line_only_git_matches_is_never_excepted(tmp_path: Path) -> None:
-    """Keep a finding when Python's engine does not see what Git's byte engine saw."""
+def test_exceptions_and_lines_are_compared_as_committed_bytes(tmp_path: Path) -> None:
+    """Read a line as Git does, one character per byte, so an accent is two characters."""
     tree = _tree(tmp_path, {"accent.md": "aéb\n".encode(), "plain.md": b"axxb\n"})
-    policy = _policy(_document(_exception("aé", ["*"]), _exception("ax", ["*"])))
-    found = surface_findings(policy, tree, "demo")
+    found = surface_findings(_policy(_document(_exception("axxb", ["*"]))), tree, "demo")
     assert [(item.path, item.line) for item in found] == [("accent.md", 1)]
     assert found[0].to_dict() == {"rule": "demo-rule", "path": "accent.md", "line": 1}
+    both = _policy(_document(_exception("aéb", ["*"]), _exception("axxb", ["*"])))
+    assert surface_findings(both, tree, "demo") == ()
+
+
+def test_a_character_outside_ascii_never_joins_a_word(tmp_path: Path) -> None:
+    """Find a work identifier beside an accent, as Git does, though a covered match shares its line."""
+    team, sha = "TEAM" + "-123", "SHA" + "-256"
+    lines = {
+        "control.md": f"See {team} and {sha}.",
+        "before.md": f"See é{team} and {sha}.",
+        "after.md": f"See {team}é and {sha}.",
+        "alone.md": f"See é{team}.",
+    }
+    tree = _tree(tmp_path, {path: f"{line}\n".encode() for path, line in lines.items()})
+    assert sorted(path for _rule, path, _line in _found(tree)) == sorted(lines)
 
 
 def _with(path: tuple[object, ...], value: object) -> dict[str, Any]:
     """Return the one-rule document with the value at ``path`` replaced or deleted."""
-    document = _document(_exception("ax", ["*"]))
+    document = _document(_exception("axyb", ["*"]))
     target: Any = document
     for key in path[:-1]:
         target = target[key]
@@ -306,6 +375,8 @@ _DELETE = object()
         (("rules", 0, "ignore_case"), "no", "true or false"),
         (("rules", 0, "ignore_case"), _DELETE, "exactly"),
         (("exceptions", 0, "state"), "maybe", "not admitted or pending"),
+        (("exceptions", 0, "prefix"), "yes", "prefix is true only"),
+        (("exceptions", 0, "prefix"), True, "prefix is true only"),
         (("exceptions", 0, "rule"), "unknown-rule", "unknown rule"),
         (("exceptions", 0, "repository"), "owner/name", "not \\* or a name"),
         (("exceptions", 0, "paths"), [], "non-empty list"),

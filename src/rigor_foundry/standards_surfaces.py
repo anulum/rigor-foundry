@@ -99,7 +99,7 @@ def _advertised(tree: CommittedTree, claims: Sequence[SurfaceClaim]) -> list[dic
             if claim.status not in _NOT_DONE:
                 continue
             token = re.compile(
-                rf"(?<![A-Za-z0-9_.-]){re.escape(claim.standard_id)}(?![A-Za-z0-9_.-])"
+                rf"(?<![A-Za-z0-9_.-]){re.escape(claim.standard_id)}(?![A-Za-z0-9_-])(?!\.[A-Za-z0-9_])"
             )
             found += [
                 {
