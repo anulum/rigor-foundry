@@ -9,9 +9,10 @@
 
 A guard against a concurrent change can only be tested at the instant it
 checks. strace stops the child on leaving the chosen call (its injected
-``SIGSTOP`` arrives at syscall exit), the test makes a real filesystem change
-while the child is held, and ``SIGCONT`` lets the unchanged product code meet
-it. Nothing in the child is replaced; only the moment is chosen.
+``SIGSTOP`` arrives at syscall exit) and reports the stop in its own output;
+the test then makes a real filesystem change while the child is held, and
+``SIGCONT`` lets the unchanged product code meet it. Nothing in the child is
+replaced; only the moment is chosen.
 
 CI's Linux test lanes install a pinned strace and set ``RIGOR_REQUIRE_STRACE=1``,
 so a missing strace fails there. Elsewhere these tests are skipped.
@@ -24,6 +25,7 @@ import os
 import shutil
 import signal
 import subprocess  # nosec B404
+import tempfile
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -32,10 +34,10 @@ from pathlib import Path
 import pytest
 
 REQUIRE_ENVIRONMENT = "RIGOR_REQUIRE_STRACE"
-# A tracee is in "tracing stop" for an instant at every traced call; the
-# injected stop lasts until SIGCONT. These many consecutive reads, POLL apart,
-# tell the two apart.
-STABLE_READS = 5
+# strace's report of the injected group-stop. A tracee also passes through
+# "tracing stop" at every system call strace inspects, so the process state
+# alone cannot tell the held child from a busy one; this line can.
+HELD_MARKER = "--- stopped by SIGSTOP ---"
 POLL_SECONDS = 0.01
 
 
@@ -95,40 +97,15 @@ def tracing_state(pid: int) -> str | None:
     return status.split("\nState:", 1)[1].split()[0]
 
 
-def descendants(pid: int) -> list[int]:
-    """Return every live descendant of a process, depth first.
-
-    Parameters
-    ----------
-    pid : int
-        The ancestor.
-
-    Returns
-    -------
-    list[int]
-        The descendants' process ids.
-    """
-    found: list[int] = []
-    pending = [pid]
-    while pending:
-        current = pending.pop()
-        try:
-            children = Path(f"/proc/{current}/task/{current}/children").read_text(encoding="utf-8")
-        except OSError:
-            continue
-        for child in children.split():
-            found.append(int(child))
-            pending.append(int(child))
-    return found
-
-
-def await_stop(process: subprocess.Popen[str], deadline: float) -> int:
-    """Return the held tracee once it has stayed in tracing stop.
+def await_stop(process: subprocess.Popen[str], report: Path, deadline: float) -> int:
+    """Return the held tracee once strace reports its injected stop.
 
     Parameters
     ----------
     process : subprocess.Popen[str]
         The running strace.
+    report : Path
+        strace's output file, whose lines start with the tracee's process id.
     deadline : float
         The ``time.monotonic()`` instant after which waiting fails.
 
@@ -144,15 +121,12 @@ def await_stop(process: subprocess.Popen[str], deadline: float) -> int:
     TimeoutError
         No stop came before the deadline.
     """
-    streak: dict[int, int] = {}
     while time.monotonic() < deadline:
+        for line in report.read_text(encoding="utf-8").splitlines():
+            if line.endswith(HELD_MARKER):
+                return int(line.split()[0])
         if process.poll() is not None:
             raise RuntimeError("the child finished before it reached the chosen call")
-        stopped = [pid for pid in descendants(process.pid) if tracing_state(pid) == "t"]
-        streak = {pid: streak.get(pid, 0) + 1 for pid in stopped}
-        for pid, reads in streak.items():
-            if reads >= STABLE_READS:
-                return pid
         time.sleep(POLL_SECONDS)
     raise TimeoutError("the child never stopped at the chosen call")
 
@@ -186,12 +160,29 @@ def run_stopped(
         The child's exit status and output.
     """
     strace = strace_executable(os.environ if environment is None else environment)
+    with tempfile.TemporaryDirectory() as private:
+        report = Path(private) / "strace.out"
+        report.touch(mode=0o600)
+        return _run_reported(strace, report, command, rule, action, timeout, environment)
+
+
+def _run_reported(
+    strace: str,
+    report: Path,
+    command: Sequence[str],
+    rule: StopRule,
+    action: Callable[[], None],
+    timeout: float,
+    environment: Mapping[str, str] | None,
+) -> subprocess.CompletedProcess[str]:
     argv = [
         strace,
         "-f",
         "-qq",
         "-o",
-        os.devnull,
+        str(report),
+        "-e",
+        "signal=SIGSTOP",
         "-e",
         f"trace={rule.syscall}",
         "-P",
@@ -209,7 +200,8 @@ def run_stopped(
         start_new_session=True,
     )
     try:
-        held = await_stop(process, time.monotonic() + timeout)
+        held = await_stop(process, report, time.monotonic() + timeout)
+        assert tracing_state(held) == "t", "the reported child is not held"
         action()
         os.kill(held, signal.SIGCONT)
         stdout, stderr = process.communicate(timeout=timeout)

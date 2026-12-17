@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -17,7 +18,6 @@ import pytest
 from syscall_stop import (
     REQUIRE_ENVIRONMENT,
     StopRule,
-    descendants,
     run_stopped,
     strace_executable,
     tracing_state,
@@ -108,11 +108,9 @@ def test_strace_is_found_required_or_skipped(tmp_path: Path) -> None:
         strace_executable({"PATH": str(empty)})
 
 
-def test_a_finished_process_has_no_state_and_no_descendants() -> None:
-    """A reaped child's id reads as gone, not as a stopped tracee."""
-    finished = subprocess.run([sys.executable, "-c", "pass"], check=True, timeout=60)
-    assert finished.returncode == 0
+def test_a_finished_process_has_no_state_and_a_live_one_has_one() -> None:
+    """A reaped child's id reads as gone; a live process reports its state letter."""
     reaped = subprocess.Popen([sys.executable, "-c", "pass"])
     reaped.wait(timeout=60)
     assert tracing_state(reaped.pid) is None
-    assert descendants(reaped.pid) == []
+    assert tracing_state(os.getpid()) == "R"
