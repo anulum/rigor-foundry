@@ -233,6 +233,21 @@ def test_the_view_records_the_canonical_root(tmp_path: Path, runner: GitRunner) 
     assert tree.path == repository.root.resolve()
 
 
+def test_paths_that_differ_only_in_an_undecodable_byte_stay_apart(
+    tmp_path: Path, runner: GitRunner
+) -> None:
+    """Name each path losslessly, as the file list does, in changed files and matching lines."""
+    repository, first = _committed(tmp_path)
+    replacement, raw = "a\ufffd.md", "a\udcff.md"
+    repository.write_text(replacement, "match\n")
+    repository.write_bytes(raw, b"match\n")
+    repository.commit("add two near names")
+    tree = read_committed_tree(runner, "repo", repository.root, RepoKind.FLAGSHIP)
+    assert {replacement, raw} <= set(tree.files)
+    assert {replacement, raw} <= set(tree.changed_files(first))
+    assert {path for path, _number, _text in tree.matching_lines("match")} == {replacement, raw}
+
+
 def test_another_commit_is_read_only_when_the_repository_holds_it(
     tmp_path: Path, runner: GitRunner
 ) -> None:

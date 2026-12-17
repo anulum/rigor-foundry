@@ -328,6 +328,30 @@ def test_exceptions_and_lines_are_compared_as_committed_bytes(tmp_path: Path) ->
     assert surface_findings(both, tree, "demo") == ()
 
 
+def test_two_paths_that_differ_only_in_an_undecodable_byte_stay_apart(tmp_path: Path) -> None:
+    """Read each of two paths, a literal U+FFFD and a raw byte FF, under its own exact bytes."""
+    replacement, raw = "a\ufffd.md", "a\udcff.md"
+    tree = _tree(
+        tmp_path,
+        {
+            replacement: b"SHA" + b"-256 here\nTEAM" + b"-7 here\n",
+            raw: b"TEAM" + b"-123\n",
+        },
+    )
+    found = surface_findings(packaged_surface_policy(), tree, "demo")
+    assert sorted((item.path, item.line) for item in found) == [(raw, 1), (replacement, 2)]
+    reported = sorted(json.dumps(item.to_dict(), sort_keys=True) for item in found)
+    assert reported == [
+        json.dumps(
+            {"line": 1, "path_bytes": "61ff2e6d64", "rule": "internal-work-identifier"},
+            sort_keys=True,
+        ),
+        json.dumps(
+            {"line": 2, "path": replacement, "rule": "internal-work-identifier"}, sort_keys=True
+        ),
+    ]
+
+
 def test_a_character_outside_ascii_never_joins_a_word(tmp_path: Path) -> None:
     """Find a work identifier beside an accent, as Git does, though a covered match shares its line."""
     team, sha = "TEAM" + "-123", "SHA" + "-256"

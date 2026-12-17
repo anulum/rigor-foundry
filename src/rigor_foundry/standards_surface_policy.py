@@ -46,6 +46,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -148,7 +149,19 @@ class SurfaceFinding:
     pending: bool = False
 
     def to_dict(self) -> dict[str, object]:
-        """Return the finding, or the pending exception, as ``rigor.standards.v1`` shows it."""
+        """Return the finding, or the pending exception, as ``rigor.standards.v1`` shows it.
+
+        A path whose bytes are not UTF-8 is reported as the hexadecimal of its bytes, so
+        two paths never read alike.
+        """
+        try:
+            self.path.encode()
+        except UnicodeEncodeError:
+            return {
+                "rule": self.rule_id,
+                "path_bytes": os.fsencode(self.path).hex(),
+                "line": self.line,
+            }
         return {"rule": self.rule_id, "path": self.path, "line": self.line}
 
 

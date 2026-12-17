@@ -444,7 +444,7 @@ class CommittedTree:
         for meta, path in zip(fields[0::2], fields[1::2], strict=False):
             _old_mode, new_mode, _old, _new, status = meta.removeprefix(b":").split(b" ")
             if status in {b"A", b"M", b"T"} and new_mode in {b"100644", b"100755"}:
-                changed.append(path.decode("utf-8", errors="replace"))
+                changed.append(os.fsdecode(path))
         return tuple(sorted(changed))
 
     def matching_lines(
@@ -466,8 +466,8 @@ class CommittedTree:
         Returns
         -------
         tuple[tuple[str, int, str], ...]
-            The path, the line number counted from one, and the line's text, in
-            Git's order; an unborn head has none.
+            The path, named losslessly as ``files`` names it, the line number from
+            one, and the line's text, in Git's order; an unborn head has none.
 
         Raises
         ------
@@ -492,7 +492,7 @@ class CommittedTree:
             text_end = data.index(b"\n", number_end + 1)
             lines.append(
                 (
-                    data[position:path_end].removeprefix(prefix).decode("utf-8", errors="replace"),
+                    os.fsdecode(data[position:path_end].removeprefix(prefix)),
                     int(data[path_end + 1 : number_end]),
                     data[number_end + 1 : text_end].decode("utf-8", errors="replace"),
                 )

@@ -56,6 +56,15 @@ def _reason(code: str, detail: str) -> dict[str, str]:
     return {"code": code, "detail": detail}
 
 
+def _surrogate(path: str) -> bool:
+    """Return whether a path holds bytes that are not UTF-8, escaped as ``os.fsdecode`` does."""
+    try:
+        path.encode()
+    except UnicodeEncodeError:
+        return True
+    return False
+
+
 def _visibility(remote: RemoteFacts) -> str:
     """Return ``public`` or ``private`` as the snapshot gives it, else ``unknown``."""
     known = remote.present and remote.visibility in ("public", "private")
@@ -188,6 +197,15 @@ def evaluate_surfaces(
             _reason(
                 "surfaces-exceptions-pending",
                 f"{len(pending)} public lines are admitted only by an exception pending a decision",
+            )
+        )
+    undecodable = [path for path in tree.files if _surrogate(path)]
+    if public and undecodable:
+        reasons.append(
+            _reason(
+                "surfaces-path-not-utf8",
+                f"{len(undecodable)} tracked paths are not UTF-8; they are scanned under their "
+                "exact bytes but cannot be named in a report as text",
             )
         )
     advertised = _advertised(tree, claims) if public else []

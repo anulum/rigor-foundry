@@ -203,6 +203,22 @@ def test_a_pending_exception_keeps_the_block_incomplete_and_visible() -> None:
     ]
 
 
+def test_a_path_that_is_not_utf8_keeps_the_block_incomplete(tmp_path: Path) -> None:
+    """Say that a tracked path cannot be named as text, though its bytes are scanned."""
+    repository = GitRepository.create(tmp_path / "demo")
+    (repository.root / ".gitignore").unlink()
+    repository.write_bytes("a\udcff.md", b"plain\n")
+    repository.commit()
+    tree = read_committed_tree(_runner(), "demo", repository.root, RepoKind.FLAGSHIP)
+    public = _block(tree, PUBLIC, claims=())
+    assert _codes(public) == [
+        "surfaces-visibility-unauthenticated",
+        "surfaces-inventory-absent",
+        "surfaces-path-not-utf8",
+    ]
+    assert "surfaces-path-not-utf8" not in _codes(_block(tree, PRIVATE, claims=()))
+
+
 def _inputs(tree: CommittedTree, remote: RemoteFacts) -> StandardsInputs:
     """Return dry-run audit inputs over the test registry, with the snapshot's remote facts."""
     return StandardsInputs(

@@ -403,7 +403,9 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
     - An exception still pending a decision is reported, line by line, and keeps
       the block incomplete.
     - A badge exception must be one whole badge on a verifier's badge route.
-    - A finding reports the rule, path and line, never the text.
+    - A finding reports the rule, path and line, never the text. A path that is
+      not UTF-8 is read under its exact bytes, reported as their hexadecimal
+      (`path_bytes`), and keeps the block incomplete.
   - **A README table row** that lists a `planned` or `aligned` claim is a finding,
     in a GitHub table with or without outer pipes.
   - **Test evidence.** For every promoted claim, on any surface and in a private
