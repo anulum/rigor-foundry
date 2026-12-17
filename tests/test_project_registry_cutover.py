@@ -27,7 +27,6 @@ from test_project_registry_models import (
     registry,
 )
 
-import rigor_foundry.project_registry_cutover as cutover_module
 from rigor_foundry.project_registry_cutover import (
     ProjectRegistryConsumerUpdate,
     ProjectRegistryCutoverInvalid,
@@ -739,39 +738,3 @@ def test_lock_storage_failure_is_fail_closed(tmp_path: Path) -> None:
     (transactions / ".cutover.lock").mkdir()
     with pytest.raises(ProjectRegistryCutoverInvalid, match="lock or storage failed"):
         apply_project_registry_cutover(root, REGISTRY_PATH, transactions, cutover)
-
-
-def test_verification_failure_restores_successor_registry_and_consumers(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A post-write verification failure restores every exact predecessor byte."""
-    first = registry()
-    root, transactions = filesystem(tmp_path, first)
-    first_plan = plan(first)
-    apply_project_registry_cutover(root, REGISTRY_PATH, transactions, first_plan)
-    first_outputs = tuple(update.output for update in first_plan.updates)
-    changed_value = first.projects[0].to_dict()
-    changed_value["visibility"] = "public"
-    changed = ProjectRegistration.from_dict(changed_value, "project")
-    second = ProjectRegistry.build(
-        generated_at="2026-09-04T12:01:00.000000Z",
-        previous_registry_sha256=first.registry_sha256,
-        authority=authority(),
-        groups=first.groups,
-        projects=(changed,),
-        consumers=first.consumers,
-    )
-    second_plan = plan(second, previous_outputs=first_outputs)
-
-    def reject_verification(*_arguments: object) -> None:
-        """Inject post-write verification refusal to exercise exact predecessor rollback."""
-        raise ProjectRegistryCutoverInvalid("simulated verification failure")
-
-    monkeypatch.setattr(cutover_module, "_verify_live_state", reject_verification)
-    with pytest.raises(ProjectRegistryCutoverInvalid, match="prior state was restored"):
-        apply_project_registry_cutover(root, REGISTRY_PATH, transactions, second_plan)
-
-    assert (root / REGISTRY_PATH).read_bytes() == first.to_bytes()
-    for output in first_outputs:
-        assert (root / output.target_path).read_bytes() == output.to_bytes()

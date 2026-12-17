@@ -11,71 +11,148 @@ from __future__ import annotations
 
 import errno
 import json
+import os
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from syscall_stop import StopRule, run_stopped
 from test_project_registry_cutover import REGISTRY_PATH, filesystem, plan
 from test_project_registry_models import authority, registry
 
-import rigor_foundry.project_registry_cutover as cutover_module
-from rigor_foundry.internal_storage import atomic_replace_text, write_new_text
 from rigor_foundry.project_registry_cutover import (
     ProjectRegistryCutoverInvalid,
     apply_project_registry_cutover,
 )
 from rigor_foundry.project_registry_models import ProjectRegistration, ProjectRegistry
 
+# Runs one cutover, the first or its successor, and reports how it ended: the
+# refusal and its cause on two lines. The parent holds it under strace.
+_REPORTED_CUTOVER = """
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[3])
+from test_project_registry_cutover import REGISTRY_PATH, plan
+from test_project_registry_models import registry
+from test_project_registry_recovery import successor
+
+from rigor_foundry.project_registry_cutover import (
+    ProjectRegistryCutoverInvalid,
+    apply_project_registry_cutover,
+)
+
+first = registry()
+if sys.argv[4] == "successor":
+    outputs = tuple(update.output for update in plan(first).updates)
+    cutover = plan(successor(first), previous_outputs=outputs)
+else:
+    cutover = plan(first)
+try:
+    apply_project_registry_cutover(Path(sys.argv[1]), REGISTRY_PATH, Path(sys.argv[2]), cutover)
+    print("applied")
+except ProjectRegistryCutoverInvalid as exc:
+    print(exc)
+    print(exc.__cause__)
+"""
+
+
+def held_cutover(
+    root: Path,
+    transactions: Path,
+    rule: StopRule,
+    change: Callable[[], None],
+    which: str = "first",
+) -> tuple[str, str]:
+    """Run the real cutover held at ``rule``, make ``change``, and return its refusal and cause.
+
+    Parameters
+    ----------
+    root : Path
+        The monorepo root.
+    transactions : Path
+        The private transaction root.
+    rule : StopRule
+        Where the child is held.
+    change : Callable[[], None]
+        The real change made while it is held.
+    which : str
+        ``first`` for the initial cutover, ``successor`` for the next one.
+
+    Returns
+    -------
+    tuple[str, str]
+        The refusal's message and its cause's message.
+    """
+    completed = run_stopped(
+        [
+            sys.executable,
+            "-c",
+            _REPORTED_CUTOVER,
+            str(root),
+            str(transactions),
+            str(Path(__file__).parent),
+            which,
+        ],
+        rule,
+        change,
+    )
+    assert completed.returncode == 0, completed.stderr
+    refusal, cause = completed.stdout.splitlines()[-2:]
+    return refusal, cause
+
 
 @pytest.mark.parametrize(
     ("scenario", "match"),
     [
-        ("journal-absent", "journal is absent"),
-        ("journal-digest", "digest does not close"),
-        ("journal-shape", "journal is malformed"),
-        ("journal-state-write", "state cannot be updated"),
+        ("journal-absent", "transaction journal is absent"),
+        ("journal-digest", "transaction journal digest does not close"),
+        ("journal-shape", "transaction journal is malformed"),
+        ("journal-state-write", "transaction journal state cannot be updated"),
     ],
 )
-def test_cutover_rejects_snapshot_and_journal_storage_failures(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    scenario: str,
-    match: str,
+def test_cutover_rejects_a_journal_changed_before_its_state_update(
+    tmp_path: Path, scenario: str, match: str
 ) -> None:
-    """The public cutover reports every journal preparation failure."""
+    """A journal removed, rewritten or made unwritable before its state update stops the cutover.
+
+    The real cutover runs in a child held under strace on leaving the
+    transaction directory's first ``fsync``, which follows the journal's
+    write and precedes its state update. While it is held, the test checks
+    that the journal is the prepared one and changes it for real; the
+    unchanged cutover then meets the change.
+    """
     candidate = registry()
     root, transactions = filesystem(tmp_path, candidate)
-    cutover = plan(candidate)
-    original_write = write_new_text
-    original_replace = atomic_replace_text
+    directory = transactions / f"{candidate.generation_id}_{candidate.registry_sha256}"
+    journal = directory / "journal.json"
 
-    def injected_write(path: Path, text: str) -> None:
-        if path.name != "journal.json":
-            original_write(path, text)
-            return
+    def change_the_journal() -> None:
+        prepared = json.loads(journal.read_text(encoding="utf-8"))
+        assert prepared["state"] == "prepared"
         if scenario == "journal-absent":
-            return
-        if scenario == "journal-digest":
-            value = json.loads(text)
-            value["journal_sha256"] = "0" * 64
-            original_write(path, json.dumps(value, sort_keys=True, separators=(",", ":")))
-            return
-        if scenario == "journal-shape":
-            original_write(path, "[]")
-            return
-        original_write(path, text)
+            journal.unlink()
+        elif scenario == "journal-digest":
+            journal.write_text(
+                json.dumps({**prepared, "journal_sha256": "0" * 64}, sort_keys=True),
+                encoding="utf-8",
+            )
+        elif scenario == "journal-shape":
+            journal.write_text("[]", encoding="utf-8")
+        else:
+            directory.chmod(0o500)
 
-    def injected_replace(path: Path, text: str) -> None:
-        if scenario == "journal-state-write" and path.name == "journal.json":
-            raise OSError("injected journal state failure")
-        original_replace(path, text)
-
-    monkeypatch.setattr(cutover_module, "write_new_text", injected_write)
-    monkeypatch.setattr(cutover_module, "atomic_replace_text", injected_replace)
-
-    with pytest.raises(ProjectRegistryCutoverInvalid, match=match):
-        apply_project_registry_cutover(root, REGISTRY_PATH, transactions, cutover)
+    try:
+        refusal, _ = held_cutover(
+            root, transactions, StopRule("fsync", directory), change_the_journal
+        )
+    finally:
+        if directory.exists():
+            directory.chmod(0o700)
+    assert refusal == match
+    assert not (root / REGISTRY_PATH).exists()
 
 
 # Runs one cutover with the kernel's file-size limit below the first snapshot.
@@ -183,50 +260,75 @@ def test_cutover_rejects_registry_consumer_overlap(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("skipped_target", "match"),
+    ("changed_target", "match"),
     [("registry", "current registry"), ("consumer", "current consumer")],
 )
-def test_cutover_detects_atomic_write_that_did_not_change_target(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    skipped_target: str,
-    match: str,
+def test_cutover_detects_a_target_changed_after_its_write(
+    tmp_path: Path, changed_target: str, match: str
 ) -> None:
-    """Post-write verification catches a storage layer that reports a false success."""
+    """Post-write verification catches a target another writer removed after the cutover wrote it.
+
+    The real cutover is held on leaving the registry directory's sync, after
+    every target has been replaced and before the final verification; the test
+    removes the chosen new file for real, so that target is back to its prior
+    absence when the cutover verifies it, and the rollback removes the others.
+    """
     candidate = registry()
     root, transactions = filesystem(tmp_path, candidate)
     cutover = plan(candidate)
-    registry_target = root / REGISTRY_PATH
-    consumer_target = root / cutover.updates[0].output.target_path
-    original_replace = atomic_replace_text
+    target = (
+        root / REGISTRY_PATH
+        if changed_target == "registry"
+        else root / cutover.updates[0].output.target_path
+    )
 
-    def skip_one_target(path: Path, text: str) -> None:
-        selected = registry_target if skipped_target == "registry" else consumer_target
-        if path == selected:
-            return
-        original_replace(path, text)
+    def remove_the_new_target() -> None:
+        assert target.exists()
+        target.unlink()
 
-    monkeypatch.setattr(cutover_module, "atomic_replace_text", skip_one_target)
-    with pytest.raises(ProjectRegistryCutoverInvalid, match="prior state was restored") as caught:
-        apply_project_registry_cutover(root, REGISTRY_PATH, transactions, cutover)
-    assert match in str(caught.value.__cause__)
-
-
-def test_initial_verification_failure_removes_candidate_registry(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Rollback removes a newly written registry when final verification fails."""
-    candidate = registry()
-    root, transactions = filesystem(tmp_path, candidate)
-
-    def reject_verification(*_arguments: object) -> None:
-        raise ProjectRegistryCutoverInvalid("injected final verification failure")
-
-    monkeypatch.setattr(cutover_module, "_verify_live_state", reject_verification)
-    with pytest.raises(ProjectRegistryCutoverInvalid, match="prior state was restored"):
-        apply_project_registry_cutover(root, REGISTRY_PATH, transactions, plan(candidate))
+    refusal, cause = held_cutover(
+        root, transactions, StopRule("fsync", (root / REGISTRY_PATH).parent), remove_the_new_target
+    )
+    assert refusal == "registry cutover failed and prior state was restored"
+    assert match in cause
     assert not (root / REGISTRY_PATH).exists()
+    assert not any((root / update.output.target_path).exists() for update in cutover.updates)
+
+
+def test_successor_verification_failure_restores_every_prior_byte(tmp_path: Path) -> None:
+    """A successor consumer reverted by another writer restores every exact predecessor byte.
+
+    The first cutover is applied; the successor runs held on leaving the
+    registry directory's sync, after it has replaced every consumer and the
+    registry. The test writes the first consumer's predecessor bytes back, as a
+    concurrent reverting writer would, so the final verification fails and the
+    rollback must restore the predecessor registry and consumers.
+    """
+    first = registry()
+    root, transactions = filesystem(tmp_path, first)
+    first_plan = plan(first)
+    apply_project_registry_cutover(root, REGISTRY_PATH, transactions, first_plan)
+    first_outputs = tuple(update.output for update in first_plan.updates)
+    registry_target = root / REGISTRY_PATH
+    reverted = root / first_outputs[0].target_path
+
+    def revert_a_consumer() -> None:
+        assert registry_target.read_bytes() != first.to_bytes()
+        assert reverted.read_bytes() != first_outputs[0].to_bytes()
+        reverted.write_bytes(first_outputs[0].to_bytes())
+
+    refusal, cause = held_cutover(
+        root,
+        transactions,
+        StopRule("fsync", registry_target.parent),
+        revert_a_consumer,
+        "successor",
+    )
+    assert refusal == "registry cutover failed and prior state was restored"
+    assert "current consumer" in cause
+    assert registry_target.read_bytes() == first.to_bytes()
+    for output in first_outputs:
+        assert (root / output.target_path).read_bytes() == output.to_bytes()
 
 
 def test_invalid_prior_consumer_is_rejected_before_successor_snapshot(tmp_path: Path) -> None:
@@ -262,35 +364,38 @@ def test_invalid_prior_consumer_is_rejected_before_successor_snapshot(tmp_path: 
 
 @pytest.mark.parametrize("external_registry", [False, True])
 def test_cutover_surfaces_rollback_storage_failure(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    external_registry: bool,
+    tmp_path: Path, external_registry: bool
 ) -> None:
-    """A failed application never conceals failure to restore exact prior state."""
+    """A failed application never conceals failure to restore exact prior state.
+
+    The second consumer's directory refuses its write for real. The cutover is
+    held after the first consumer's write; the test then either makes that
+    consumer's directory read-only, so the rollback cannot remove it, or writes
+    the registry as an external owner, so the rollback cannot restore it.
+    """
     candidate = registry()
     root, transactions = filesystem(tmp_path, candidate)
     cutover = plan(candidate)
     first_target = root / cutover.updates[0].output.target_path
     second_target = root / cutover.updates[1].output.target_path
     registry_target = root / REGISTRY_PATH
-    original_atomic_replace = atomic_replace_text
-    original_unlink = Path.unlink
 
-    def fail_second_write(path: Path, text: str) -> None:
-        if path == second_target:
-            if external_registry:
-                original_atomic_replace(registry_target, "external-owner-write")
-            raise OSError("injected second consumer failure")
-        original_atomic_replace(path, text)
+    def interfere() -> None:
+        assert first_target.exists()
+        if external_registry:
+            # An owner-only file, like every registry the cutover itself writes.
+            descriptor = os.open(registry_target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                handle.write("external-owner-write")
+        else:
+            first_target.parent.chmod(0o500)
 
-    def fail_first_rollback(path: Path, missing_ok: bool = False) -> None:
-        """Fail the selected rollback unlink and delegate other actual unlink calls."""
-        if not external_registry and path == first_target:
-            raise OSError("injected rollback unlink failure")
-        original_unlink(path, missing_ok=missing_ok)
-
-    monkeypatch.setattr(cutover_module, "atomic_replace_text", fail_second_write)
-    monkeypatch.setattr(Path, "unlink", fail_first_rollback)
-
-    with pytest.raises(ProjectRegistryCutoverInvalid, match="exact rollback also failed"):
-        apply_project_registry_cutover(root, REGISTRY_PATH, transactions, cutover)
+    second_target.parent.chmod(0o500)
+    try:
+        refusal, _ = held_cutover(
+            root, transactions, StopRule("fsync", first_target.parent), interfere
+        )
+    finally:
+        second_target.parent.chmod(0o700)
+        first_target.parent.chmod(0o700)
+    assert "exact rollback also failed" in refusal
