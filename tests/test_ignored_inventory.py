@@ -38,7 +38,6 @@ from rigor_foundry.ignored_inventory import (
     parse_ignored_inventory,
 )
 from rigor_foundry.models import AuditPolicy, AuditReport
-from rigor_foundry.stable_reads import open_directory_no_follow
 
 _SENTINEL = "private-token-do-not-serialize"
 
@@ -853,12 +852,32 @@ def test_public_scan_fails_closed_on_ignored_parent_replacement(
     assert evidence.content_sha256 is None
 
 
-def test_public_scan_fails_closed_on_repository_root_replacement(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A real root replacement before post-collection binding aborts the scan."""
-    repository = GitRepository.create(tmp_path / "repository")
+# Scans the repository and reports the refusal, or that the scan completed.
+_SCAN_REPORTING_REFUSAL = """
+import sys
+from pathlib import Path
+
+import rigor_foundry
+
+try:
+    rigor_foundry.scan_repository(Path(sys.argv[1]))
+    print("scanned")
+except RuntimeError as exc:
+    print(exc)
+"""
+
+
+def test_public_scan_fails_closed_on_repository_root_replacement(tmp_path: Path) -> None:
+    """A real root replacement before post-collection binding aborts the scan.
+
+    The scan runs in a child under strace. Each no-follow open of the root
+    walks its components from ``/``, and the fifth walk is the root's
+    revalidation after collection; the child is held on leaving that walk's
+    open of the root's parent component, and the test moves the real root
+    aside and puts an empty directory in its place.
+    """
+    holder = tmp_path / "holder"
+    repository = GitRepository.create(holder / "repository")
     repository.write_policy(
         ignored_inventory=[_declaration("state", ".rigor/state.bin", "file-sha256")]
     )
@@ -866,27 +885,18 @@ def test_public_scan_fails_closed_on_repository_root_replacement(
     repository.commit()
     target = repository.write_bytes(".rigor/state.bin", b"authenticated-state")
     displaced = repository.root.with_name("repository-displaced")
-    root_opens = 0
-    replaced = False
 
-    def replace_root_before_revalidation(path: Path) -> int:
-        """Replace the actual repository root before its second directory read."""
-        nonlocal replaced, root_opens
-        root_opens += 1
-        if root_opens == 2:
-            repository.root.rename(displaced)
-            repository.root.mkdir()
-            replaced = True
-        return open_directory_no_follow(path)
+    def replace_root() -> None:
+        repository.root.rename(displaced)
+        repository.root.mkdir()
 
-    monkeypatch.setattr(
-        "rigor_foundry.ignored_inventory.open_directory_no_follow",
-        replace_root_before_revalidation,
+    completed = run_stopped(
+        [sys.executable, "-c", _SCAN_REPORTING_REFUSAL, str(repository.root)],
+        StopRule("openat", Path(holder.name), occurrence=5),
+        replace_root,
     )
-    with pytest.raises(RuntimeError, match="repository root changed"):
-        rigor_foundry.scan_repository(repository.root)
-    assert replaced
-    assert root_opens == 2
+    assert completed.returncode == 0, completed.stderr
+    assert "repository root changed" in completed.stdout.splitlines()[-1]
     assert displaced.joinpath(target.relative_to(repository.root)).read_bytes() == (
         b"authenticated-state"
     )

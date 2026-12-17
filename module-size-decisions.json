@@ -86,7 +86,7 @@
     },
     {
       "dependency_boundary": "Public ignored-inventory declarations, evidence, digest, scanner, policy, and real-Git test repository fixtures exercise descriptor and Git-ignore behavior. Monkeypatched filesystem primitives create deterministic replacement, mutation, hardlink, non-UTF-8, inaccessible, and resource-limit cases without reaching CRA rule semantics or external storage.",
-      "lines": 1036,
+      "lines": 1046,
       "path": "tests/test_ignored_inventory.py",
       "reassess_when": "The file exceeds 1150 lines, directory-manifest and single-file capture require independent fixture lifecycles, another operating-system implementation is added, or race-fixture construction becomes shared test support.",
       "responsibility": "Ignored-inventory protocol and real-filesystem integration test owner for strict parsing, canonical evidence, file and directory capture, no-follow path custody, hardlink and special-file rejection, bounded resources, and deterministic concurrent-mutation failure."
