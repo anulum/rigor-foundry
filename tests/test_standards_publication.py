@@ -44,7 +44,7 @@ def decision_document(**changes: Any) -> dict[str, Any]:
         "repository": "demo",
         "commit_sha": "a" * 40,
         "tier0_profile_sha256": "b" * 64,
-        "repository_profile_sha256": "2" * 64,
+        "repository_profile_digest": "2" * 64,
         "applicable_standards": ["sbom-core", "signed-releases"],
         "checker_rows": sorted(PRACTICE_ROWS),
         "applicability_signed_off": False,
@@ -232,7 +232,7 @@ def test_owner_and_triage_inventories_must_cover_every_blocker() -> None:
             decision_document(owner_decisions=[{"id": "", "subjects": [], "state": "open"}]),
             "id must be a non-empty string",
         ),
-        (decision_document(repository_profile_sha256="scope"), "lowercase SHA-256"),
+        (decision_document(repository_profile_digest="scope"), "lowercase SHA-256"),
         (
             decision_document(owner_decisions=[{"id": "o", "subjects": [], "state": []}]),
             "must be settled or open",

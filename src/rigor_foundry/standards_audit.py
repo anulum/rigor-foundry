@@ -59,6 +59,7 @@ from .standards_publication import (
     PublicationFacts,
     evaluate_publication,
     parse_publication_decision,
+    repository_profile_digest,
 )
 from .standards_registry import PINNED_REGISTRY_SHA256, RegistryPack, parse_registry
 from .standards_reviewer_roster import parse_reviewer_roster
@@ -447,14 +448,10 @@ def _publication(
         decision.repository,
         decision.commit_sha,
         decision.tier0_profile_sha256,
-        decision.repository_profile_sha256,
+        decision.repository_profile_digest,
     )
-    if subject != (
-        tier0.repository,
-        tier0.commit_sha,
-        tier0.profile_sha256,
-        inputs.profile_sha256,
-    ):
+    scope = repository_profile_digest(inputs.profile)
+    if subject != (tier0.repository, tier0.commit_sha, tier0.profile_sha256, scope):
         raise StandardsAuditError("the publication decision is for another subject or profile")
     if decision.decided > inputs.audited_at:
         raise StandardsAuditError("the publication decision was made after the audit")

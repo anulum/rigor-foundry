@@ -16,8 +16,9 @@ the ``n/a`` rows, the regulatory determination and the inventories of owner
 decisions and triage, every open item of which blocks on its own. The record
 is current only when its digest is pinned; it binds the exact repository,
 commit, Tier 0 profile, repository profile (the scope and the regulatory
-facts), applicable standards and practice rows, so it cannot be carried to
-another subject or scope.
+facts, by :func:`repository_profile_digest` of the parsed profile, which
+RIGOR computes itself), applicable standards and practice rows, so it cannot
+be carried to another subject or scope.
 
 Nothing here passes a control. The result is a ``publication`` block that is
 complete only when every requirement holds and the decision is pinned.
@@ -34,6 +35,8 @@ from typing import Final, cast
 
 from .jcs import load_json_document
 from .model_primitives import parse_utc_timestamp, require_utc_timestamp
+from .models import canonical_digest
+from .standards_applicability import RepositoryProfile
 
 PUBLICATION_DECISION_SCHEMA: Final = "rigor.standards.publication-decision.v1"
 PINNED_PUBLICATION_DECISION_SHA256: Final[str | None] = None
@@ -55,7 +58,7 @@ _FIELDS: Final = frozenset(
         "repository",
         "commit_sha",
         "tier0_profile_sha256",
-        "repository_profile_sha256",
+        "repository_profile_digest",
         "applicable_standards",
         "checker_rows",
         "applicability_signed_off",
@@ -68,6 +71,28 @@ _FIELDS: Final = frozenset(
         "supersedes",
     }
 )
+
+
+def repository_profile_digest(profile: RepositoryProfile | None) -> str | None:
+    """Return the canonical digest of a parsed repository profile, or ``None`` without one.
+
+    The digest covers every fact the audit reads from the profile, so a
+    decision bound to it is bound to the scope and regulatory facts the audit
+    actually used, whatever digest of the profile's bytes a caller reports.
+    """
+    if profile is None:
+        return None
+    return canonical_digest(
+        {
+            "repository": profile.repository,
+            "scope_domains": None
+            if profile.scope_domains is None
+            else list(profile.scope_domains),
+            "deployable_and_sellable": profile.deployable_and_sellable,
+            "include_watch": profile.include_watch,
+            "domain": profile.domain,
+        }
+    )
 
 
 @dataclass(frozen=True)
@@ -86,7 +111,7 @@ class PublicationDecision:
     repository: str
     commit_sha: str
     tier0_profile_sha256: str
-    repository_profile_sha256: str | None
+    repository_profile_digest: str | None
     applicable_standards: frozenset[str]
     checker_rows: frozenset[str]
     applicability_signed_off: bool
@@ -205,13 +230,13 @@ def parse_publication_decision(data: bytes) -> PublicationDecision:
     if not isinstance(signed, bool):
         raise ValueError("applicability_signed_off must be a boolean")
     supersedes = fields["supersedes"]
-    scope = fields["repository_profile_sha256"]
+    scope = fields["repository_profile_digest"]
     return PublicationDecision(
         repository=repository,
         commit_sha=commit,
         tier0_profile_sha256=_digest(fields["tier0_profile_sha256"], "tier0_profile_sha256"),
-        repository_profile_sha256=(
-            None if scope is None else _digest(scope, "repository_profile_sha256")
+        repository_profile_digest=(
+            None if scope is None else _digest(scope, "repository_profile_digest")
         ),
         applicable_standards=_names(fields["applicable_standards"], "applicable_standards"),
         checker_rows=_names(fields["checker_rows"], "checker_rows"),

@@ -322,7 +322,8 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   unknown applicability and a contradicted claim block. Decisions only the owner can
   make come from a publication decision (`--publication-decision`,
   `rigor.standards.publication-decision.v1`) for the exact repository, commit, Tier 0
-  profile, repository profile (its SHA-256 binds the scope and the regulatory facts),
+  profile, repository profile (`repository_profile_digest`, the RFC 8785 digest of
+  the profile's facts as RIGOR parsed them, whatever digest a caller reports),
   applicable standards and practice rows: applicability sign-off, each
   `n/a` row by name, the regulatory determination of a deployable and sellable
   repository (its text and the text's SHA-256) and inventories of owner decisions

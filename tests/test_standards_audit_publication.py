@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import cache
 from pathlib import Path
@@ -38,6 +39,7 @@ from rigor_foundry.standards_audit import (
     StandardsPublication,
     audit_standards,
 )
+from rigor_foundry.standards_publication import repository_profile_digest
 from rigor_foundry.tier0_repository import CommittedTree, RepoKind, read_committed_tree
 
 DATA = registry_bytes()
@@ -102,7 +104,9 @@ def _decision_bytes(tree: CommittedTree, **changes: Any) -> bytes:
         "repository": "demo",
         "commit_sha": tree.revision,
         "tier0_profile_sha256": TIER0_PROFILE_SHA256,
-        "repository_profile_sha256": "2" * 64,
+        "repository_profile_digest": repository_profile_digest(
+            parse_repository_profile(profile())
+        ),
         "applicable_standards": applicable,
         "na_rows_signed_off": [],
     }
@@ -152,8 +156,8 @@ def test_a_dry_run_pin_makes_the_decision_current(tree: CommittedTree) -> None:
         ({"commit_sha": "f" * 40}, "another subject or profile"),
         ({"repository": "other"}, "another subject or profile"),
         ({"tier0_profile_sha256": "e" * 64}, "another subject or profile"),
-        ({"repository_profile_sha256": "3" * 64}, "another subject or profile"),
-        ({"repository_profile_sha256": None}, "another subject or profile"),
+        ({"repository_profile_digest": "3" * 64}, "another subject or profile"),
+        ({"repository_profile_digest": None}, "another subject or profile"),
         (
             {"decided_at": (NOW + timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")},
             "made after the audit",
@@ -183,9 +187,7 @@ def test_a_decision_with_another_pin_or_a_pin_outside_a_dry_run_is_refused(
 def test_the_command_reads_the_decision_and_its_pin(tmp_path: Path, tree: CommittedTree) -> None:
     """Audit from the command line with a pinned dry-run decision and the clock read at entry."""
     profile_bytes = json.dumps(profile()).encode()
-    data = _decision_bytes(
-        tree, repository_profile_sha256=hashlib.sha256(profile_bytes).hexdigest()
-    )
+    data = _decision_bytes(tree)
     files = {
         "standards.json": DATA,
         "tier0-profile.json": TIER0_PROFILE_BYTES,
@@ -228,3 +230,38 @@ def test_the_command_reads_the_decision_and_its_pin(tmp_path: Path, tree: Commit
     result = json.loads(out.read_text(encoding="utf-8"))
     assert result["publication"]["decision_pinned"] is True
     assert datetime.fromisoformat(result["inputs"]["audited_at"]) >= started
+
+
+def test_the_decision_binds_the_profile_the_audit_reads_not_a_reported_digest(
+    tree: CommittedTree,
+) -> None:
+    """Refuse a changed scope under a stale reported digest, and a profile against a null binding."""
+    data = _decision_bytes(tree)
+    pinned = StandardsPublication(data, hashlib.sha256(data).hexdigest())
+    widened = parse_repository_profile(profile(scope_domains=["software-engineering", "new"]))
+    stale = replace(_inputs(tree, pinned), profile=widened)
+    with pytest.raises(StandardsAuditError, match="another subject or profile"):
+        audit_standards(stale)
+    unbound = _decision_bytes(tree, repository_profile_digest=None)
+    with pytest.raises(StandardsAuditError, match="another subject or profile"):
+        audit_standards(replace(_inputs(tree, StandardsPublication(unbound)), profile_sha256=None))
+    without = replace(_inputs(tree, StandardsPublication(unbound)), profile=None)
+    assert "decision-not-pinned" in _codes(_audit(without))
+
+
+def test_the_profile_digest_follows_every_fact_the_audit_reads() -> None:
+    """Give one digest per profile content, and none without a profile."""
+    base = parse_repository_profile(profile())
+    assert repository_profile_digest(None) is None
+    assert repository_profile_digest(base) == repository_profile_digest(
+        parse_repository_profile(profile())
+    )
+    for changed in (
+        profile(scope_domains=["software-engineering", "new"]),
+        profile(deployable_and_sellable=False),
+        profile(include_watch=False),
+        profile(domain="audio-wellness"),
+    ):
+        assert repository_profile_digest(
+            parse_repository_profile(changed)
+        ) != repository_profile_digest(base)
