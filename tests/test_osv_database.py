@@ -9,16 +9,18 @@
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import io
 import json
 import os
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
 import pytest
 
-import rigor_foundry.osv_database as osv_database
 from rigor_foundry.osv_database import (
     MAX_OSV_ARCHIVE_BYTES,
     MAX_OSV_UNCOMPRESSED_BYTES,
@@ -29,7 +31,6 @@ from rigor_foundry.osv_database import (
     OSVDatabaseUnavailable,
     materialise_osv_database,
 )
-from rigor_foundry.stable_reads import StableRegularRead
 
 
 def _archive(*, name: str = "OSV-TEST.json", payload: bytes | None = None) -> bytes:
@@ -273,35 +274,76 @@ def test_projection_rejects_malformed_empty_and_oversized_zip_data(tmp_path: Pat
         materialise_osv_database(_manifest(hostile), source, tmp_path / "expanded-output")
 
 
-def test_projection_handles_read_and_write_boundary_failures(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Read truncation and projection write errors fail without retaining output."""
+def test_projection_refuses_a_real_archive_over_its_byte_bound(tmp_path: Path) -> None:
+    """An archive one byte over its bound is refused before any projection is made.
+
+    The cached archive is extended in place to ``MAX_OSV_ARCHIVE_BYTES + 1``
+    bytes as a sparse file, so the real reader streams it without holding it
+    and reports that it exceeds the bound.
+    """
     payload = _archive()
-    manifest = _manifest(payload)
     source = _write_source(tmp_path, "PyPI", payload)
-    observed = StableRegularRead(
-        content_digest=hashlib.sha256(payload).hexdigest(),
-        byte_size=len(payload),
-        payload=None,
-        git_blob_id=None,
-    )
-    monkeypatch.setattr(
-        osv_database, "read_stable_regular_file_at", lambda *args, **kwargs: observed
-    )
+    with (source / "osv-scanner" / "PyPI" / "all.zip").open("r+b") as handle:
+        handle.truncate(MAX_OSV_ARCHIVE_BYTES + 1)
+    output = tmp_path / "oversized-output"
     with pytest.raises(OSVDatabaseInvalid, match="exceeds its byte bound"):
-        materialise_osv_database(manifest, source, tmp_path / "truncated-output")
+        materialise_osv_database(_manifest(payload), source, output)
+    assert not output.exists()
 
-    monkeypatch.undo()
+
+# Projects one verified snapshot with the kernel's file-size limit below the
+# archive, so the projection write fails with EFBIG; SIGXFSZ is ignored and the
+# limit is lifted again before the child reports.
+_PROJECT_UNDER_FILE_SIZE_LIMIT = """
+import resource
+import signal
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[3])
+from test_osv_database import _archive, _manifest
+
+from rigor_foundry.osv_database import materialise_osv_database
+
+signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+resource.setrlimit(resource.RLIMIT_FSIZE, (16, hard))
+try:
+    materialise_osv_database(_manifest(_archive()), Path(sys.argv[1]), Path(sys.argv[2]))
+    outcome = "projected"
+except OSError as exc:
+    outcome = f"{type(exc).__name__}|{exc.errno}"
+finally:
+    resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
+print(outcome)
+"""
+
+
+def test_projection_write_failure_removes_the_partial_projection(tmp_path: Path) -> None:
+    """A projection write the kernel refuses leaves no partial projection behind.
+
+    The projection runs in a child whose file-size limit (16 bytes) is below the
+    verified archive, so the real write fails with ``EFBIG`` after the
+    projection's directories exist, and the real cleanup removes them.
+    """
+    source = _write_source(tmp_path, "PyPI", _archive())
     output = tmp_path / "write-output"
-
-    def fail_write(_self: Path, _payload: bytes) -> int:
-        raise OSError("simulated write failure")
-
-    monkeypatch.setattr(Path, "write_bytes", fail_write)
-    with pytest.raises(OSError, match="simulated write failure"):
-        materialise_osv_database(manifest, source, output)
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            _PROJECT_UNDER_FILE_SIZE_LIMIT,
+            str(source),
+            str(output),
+            str(Path(__file__).parent),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == f"OSError|{errno.EFBIG}"
     assert not output.exists()
 
 
