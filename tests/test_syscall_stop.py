@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — the syscall stop harness against real children
+"""Show that the harness holds a real child exactly at its call, and fails closed otherwise."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from syscall_stop import (
+    REQUIRE_ENVIRONMENT,
+    StopRule,
+    descendants,
+    run_stopped,
+    strace_executable,
+    tracing_state,
+)
+
+# Writes a file, syncs its directory once, then reports whether a marker that
+# nothing in the child creates is present.
+_SYNC_THEN_LOOK = """
+import os
+import sys
+from pathlib import Path
+
+directory = Path(sys.argv[1])
+(directory / "data").write_text("x", encoding="utf-8")
+descriptor = os.open(directory, os.O_RDONLY)
+os.fsync(descriptor)
+os.close(descriptor)
+print("marker seen" if (directory / "marker").exists() else "marker missing")
+"""
+
+
+def test_a_held_child_meets_the_change_made_while_it_waits(tmp_path: Path) -> None:
+    """The change made while the child is held at its directory sync is what it then sees.
+
+    Run alone, the same child reports the marker missing; held at its first
+    directory ``fsync``, it reports the marker the test created meanwhile.
+    """
+    alone = subprocess.run(
+        [sys.executable, "-c", _SYNC_THEN_LOOK, str(tmp_path)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+    assert alone.stdout.splitlines()[-1] == "marker missing"
+    (tmp_path / "data").unlink()
+
+    def create_marker() -> None:
+        assert (tmp_path / "data").exists()
+        (tmp_path / "marker").write_text("", encoding="utf-8")
+
+    held = run_stopped(
+        [sys.executable, "-c", _SYNC_THEN_LOOK, str(tmp_path)],
+        StopRule("fsync", tmp_path),
+        create_marker,
+    )
+    assert held.returncode == 0, held.stderr
+    assert held.stdout.splitlines()[-1] == "marker seen"
+
+
+def test_a_child_that_never_reaches_the_call_is_reported(tmp_path: Path) -> None:
+    """A rule for a second sync the child never makes fails instead of waiting."""
+
+    def never_called() -> None:
+        raise AssertionError("no stop should have happened")
+
+    with pytest.raises(RuntimeError, match="finished before it reached the chosen call"):
+        run_stopped(
+            [sys.executable, "-c", _SYNC_THEN_LOOK, str(tmp_path)],
+            StopRule("fsync", tmp_path, occurrence=2),
+            never_called,
+        )
+
+
+def test_a_child_that_waits_without_the_call_times_out(tmp_path: Path) -> None:
+    """A child that never makes the call fails at the deadline and is ended."""
+
+    def never_called() -> None:
+        raise AssertionError("no stop should have happened")
+
+    with pytest.raises(TimeoutError, match="never stopped"):
+        run_stopped(
+            [sys.executable, "-c", "import time; time.sleep(60)"],
+            StopRule("fsync", tmp_path),
+            never_called,
+            timeout=1.0,
+        )
+
+
+def test_strace_is_found_required_or_skipped(tmp_path: Path) -> None:
+    """A real PATH without strace fails where strace is required and skips elsewhere."""
+    assert Path(strace_executable()).name == "strace"
+    empty = tmp_path / "empty-path"
+    empty.mkdir()
+    with pytest.raises(RuntimeError, match="required here"):
+        strace_executable({"PATH": str(empty), REQUIRE_ENVIRONMENT: "1"})
+    with pytest.raises(pytest.skip.Exception, match="not installed"):
+        strace_executable({"PATH": str(empty)})
+
+
+def test_a_finished_process_has_no_state_and_no_descendants() -> None:
+    """A reaped child's id reads as gone, not as a stopped tracee."""
+    finished = subprocess.run([sys.executable, "-c", "pass"], check=True, timeout=60)
+    assert finished.returncode == 0
+    reaped = subprocess.Popen([sys.executable, "-c", "pass"])
+    reaped.wait(timeout=60)
+    assert tracing_state(reaped.pid) is None
+    assert descendants(reaped.pid) == []

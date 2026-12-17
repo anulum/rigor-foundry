@@ -370,6 +370,9 @@ def test_ci_grants_user_namespaces_only_to_bubblewrap() -> None:
     assert workflow.count("python3 -m tools.install_bubblewrap") == 2
     assert workflow.count("e318903862396f96de3df57264e0158682b952fd3fb53ac23d876413e7b30f71") == 2
     assert "apt-get install" not in workflow
+    # The test shards install the pinned strace by its own verified installer only.
+    assert workflow.count("python3 -m tools.install_strace --destination-dir") == 1
+    assert workflow.count("python3 -m tools.install_strace --verify-installed") == 1
     assert workflow.count("--disable-userns --assert-userns-disabled") == 4
     assert workflow.count("/usr/bin/unshare --user -- /usr/bin/true") == 2
     assert workflow.count("--symlink usr/bin /bin --symlink usr/lib /lib") == 4

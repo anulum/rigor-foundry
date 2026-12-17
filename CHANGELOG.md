@@ -7,6 +7,16 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The test shards install a pinned strace, so tests can hold a real child at an
+  exact system call.
+  - `tools/install_strace.py` retains Ubuntu noble's `strace` 6.8-0ubuntu2 by size
+    and SHA-256 from Ubuntu Security, and `libunwind8` 1.6.2-3build1.1 only when
+    the image lacks it. Its `--verify-installed` mode checks the installed
+    executable's digest.
+  - `tests/syscall_stop.py` holds the child on leaving a chosen call, and lets the
+    test make a real change before the child continues.
+  - The `test` job sets `RIGOR_REQUIRE_STRACE=1`, and the CI workflow guard
+    requires both the variable and the install step.
 - CI plans each interpreter's test partitions once per run.
   - The plan uses the module durations that the last successful run on `main`
     recorded.

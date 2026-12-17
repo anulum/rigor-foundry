@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — the pinned strace installer against the real host and origin
+"""Verify the strace pins against the installed host, dpkg and Ubuntu's own pool."""
+
+from __future__ import annotations
+
+import dataclasses
+import errno
+import hashlib
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from syscall_stop import strace_executable
+
+from tools.install_strace import (
+    LIBUNWIND,
+    STRACE,
+    download,
+    installed_version,
+    main,
+    packages_to_retain,
+    retain,
+    verify_installed,
+    verify_package,
+)
+
+
+def test_the_host_runs_the_pinned_strace(capsys: pytest.CaptureFixture[str]) -> None:
+    """The installed strace is the pinned version and its executable the pinned bytes."""
+    strace_executable()
+    assert main(["--verify-installed"]) == 0
+    assert capsys.readouterr().out == f"verified installed strace {STRACE.version}\n"
+
+
+def test_dpkg_versions_and_the_closed_dependency_set() -> None:
+    """Real dpkg answers decide what is retained; only libunwind8 may come from a pin."""
+    found = {name: installed_version(name) for name in ("libc6", LIBUNWIND.name)}
+    assert found["libc6"] is not None and " " not in found["libc6"]
+    assert installed_version("rigor-foundry-no-such-package") is None
+    expected = (STRACE,) if found[LIBUNWIND.name] is not None else (LIBUNWIND, STRACE)
+    assert packages_to_retain(found) == expected
+    assert packages_to_retain({**found, LIBUNWIND.name: None}) == (LIBUNWIND, STRACE)
+    with pytest.raises(RuntimeError, match="missing and not pinned: libc6"):
+        packages_to_retain({**found, "libc6": None})
+
+
+def test_altered_packages_and_installations_are_refused() -> None:
+    """Wrong bytes, a wrong version and a wrong installed file all fail closed."""
+    with pytest.raises(ValueError, match="strace package size"):
+        verify_package(STRACE, b"untrusted package")
+    with pytest.raises(ValueError, match="strace package digest"):
+        verify_package(STRACE, bytes(STRACE.size))
+    with pytest.raises(RuntimeError, match="is not the pinned"):
+        verify_installed(STRACE, "0.0-0")
+    strace_executable()
+    other = dataclasses.replace(STRACE, installed_digest="0" * 64)
+    with pytest.raises(RuntimeError, match="does not match the pinned digest"):
+        verify_installed(other, STRACE.version)
+
+
+def test_the_pinned_packages_download_and_are_retained_from_ubuntu(
+    tmp_path: Path,
+) -> None:
+    """Both pinned packages come from Ubuntu Security with their exact bytes.
+
+    CI's install step makes the same downloads minutes earlier in the same job.
+    """
+    retained = retain(LIBUNWIND, download(LIBUNWIND), tmp_path / "packages")
+    assert retained.name == LIBUNWIND.file_name
+    assert hashlib.sha256(retained.read_bytes()).hexdigest() == LIBUNWIND.digest
+    assert oct(retained.stat().st_mode & 0o777) == "0o600"
+    assert main(["--destination-dir", str(tmp_path / "cli")]) == 0
+    strace_package = tmp_path / "cli" / STRACE.file_name
+    assert hashlib.sha256(strace_package.read_bytes()).hexdigest() == STRACE.digest
+
+
+# Retains the real strace package with the kernel's file-size limit below it, so
+# the write fails with EFBIG; the limit is lifted before the child reports.
+_RETAIN_UNDER_FILE_SIZE_LIMIT = """
+import resource
+import signal
+import sys
+from pathlib import Path
+
+from tools.install_strace import STRACE, download, retain
+
+payload = download(STRACE)
+signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+resource.setrlimit(resource.RLIMIT_FSIZE, (4096, hard))
+try:
+    retain(STRACE, payload, Path(sys.argv[1]))
+    outcome = "retained"
+except OSError as exc:
+    outcome = f"OSError|{exc.errno}"
+finally:
+    resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
+print(outcome)
+"""
+
+
+def test_a_refused_write_leaves_no_partial_package(tmp_path: Path) -> None:
+    """A package write the kernel refuses leaves neither the package nor its temporary file."""
+    completed = subprocess.run(
+        [sys.executable, "-c", _RETAIN_UNDER_FILE_SIZE_LIMIT, str(tmp_path)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+        cwd=Path(__file__).resolve().parents[1],
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == f"OSError|{errno.EFBIG}"
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_the_module_entry_point_verifies_the_host() -> None:
+    """Python -m tools.install_strace runs as a fresh process."""
+    strace_executable()
+    completed = subprocess.run(
+        [sys.executable, "-m", "tools.install_strace", "--verify-installed"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+        cwd=Path(__file__).resolve().parents[1],
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == f"verified installed strace {STRACE.version}"
+
+
+def test_the_cli_documents_both_modes(capsys: pytest.CaptureFixture[str]) -> None:
+    """The command requires exactly one of its two modes."""
+    with pytest.raises(SystemExit) as shown:
+        main(["--help"])
+    assert shown.value.code == 0
+    usage = capsys.readouterr().out
+    assert "--destination-dir" in usage and "--verify-installed" in usage
+    with pytest.raises(SystemExit) as refused:
+        main([])
+    assert refused.value.code == 2

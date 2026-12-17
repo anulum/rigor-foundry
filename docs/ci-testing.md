@@ -133,3 +133,24 @@ Linux jobs use such interpreters. uv's standalone CPython builds lack the
 constants, so on them those tests fail with `channel-unavailable` instead of
 being skipped. The package, its CLI and every other command still import and
 run there.
+
+## Pinned strace for race-point tests
+
+Some guards refuse a file that changes between their check and their use.
+
+**How the tests reach that window.** They run the real product in a child under
+strace, which holds the child on leaving one chosen system call.
+`tests/syscall_stop.py` waits until the child stays in tracing stop, makes a
+real filesystem change, and continues it with `SIGCONT`. Nothing in the child is
+replaced; only the moment is chosen.
+
+**How the test shards get strace.**
+- Each `test` shard installs strace from Ubuntu's own pool with
+  `tools/install_strace.py`: Ubuntu noble's `strace` 6.8-0ubuntu2, verified by
+  size and SHA-256. After `dpkg -i`, the step checks the installed executable's
+  digest.
+- Its dependency `libunwind8` is retained from a pin only when `dpkg-query`
+  finds it missing. Every other dependency must already be installed, so the
+  pinned set stays closed.
+- The job sets `RIGOR_REQUIRE_STRACE=1`. A shard without strace therefore fails,
+  where elsewhere these tests are skipped.

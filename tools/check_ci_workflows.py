@@ -223,12 +223,15 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
     check_editor_jobs(documents[CI_WORKFLOWS["vscode"]]["jobs"], root)
     check_native_jobs(test_jobs)
     execution = test_jobs["test"]
+    # The shards' race-point tests require the pinned strace the job installs.
     _require(
         execution["env"]
         == {
             "PYTHONPATH": "${{ github.workspace }}/src",
+            "RIGOR_REQUIRE_STRACE": "1",
         }
     )
+    _require([step.get("name") for step in execution["steps"]].count("Install pinned strace") == 1)
     _require(
         execution["strategy"]
         == {
