@@ -263,6 +263,27 @@ def _changed(index: int, **fields: Any) -> dict[str, Any]:
     return document
 
 
+def _changed_output(change: str) -> dict[str, Any]:
+    """Return the real gh record with one detail of the first run's JSON output changed."""
+    document: dict[str, Any] = json.loads(gh_record())
+    results = json.loads(document["verifications"][0]["output"])
+    result = results[0]["verificationResult"]
+    certificate = result["signature"]["certificate"]
+    subject = result["statement"]["subject"][0]
+    if change == "digest-list":
+        subject["digest"]["sha256"] = []
+    if change == "ref":
+        certificate["sourceRepositoryRef"] = "refs/tags/other"
+    if change == "signer-digest":
+        certificate["buildSignerDigest"] = "a" * 40
+    if change == "subject-name":
+        subject["name"] = "different.whl"
+    if change == "bundle":
+        results[0]["attestation"]["bundle"] = {}
+    document["verifications"][0]["output"] = json.dumps(results)
+    return document
+
+
 def _gh_cases() -> list[dict[str, Any]]:
     """Return every changed gh record that must not bind the release."""
     record = json.loads(gh_record())
@@ -285,6 +306,10 @@ def _gh_cases() -> list[dict[str, Any]]:
         _changed_command(0, command.index("--format") + 1, "table"),
         _changed_command(0, command.index("--signer-workflow") + 1, "pypa/build/x.yml"),
         _changed_command(1, command.index("--bundle") + 1, "other.jsonl"),
+        *(
+            _changed_output(change)
+            for change in ("digest-list", "ref", "signer-digest", "subject-name", "bundle")
+        ),
     ]
     return cases
 

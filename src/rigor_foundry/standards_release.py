@@ -148,25 +148,47 @@ def _dig(value: object, *keys: str) -> object:
     return value
 
 
-def _result_binds(result: object, artifact_sha256: str, signed: SignedProvenance) -> bool:
-    """Return whether one ``gh`` result shows this artifact and this bundle's certificate."""
+_CERTIFICATE_FIELDS: Final = {
+    "buildSignerURI": "signer_uri",
+    "buildSignerDigest": "signer_digest",
+    "buildConfigURI": "config_uri",
+    "buildConfigDigest": "config_digest",
+    "sourceRepositoryURI": "source_uri",
+    "sourceRepositoryDigest": "source_digest",
+    "sourceRepositoryRef": "source_ref",
+}
+"""Each certificate field ``gh`` reports, and the authenticated claim it must equal."""
+
+
+def _pairs(value: object) -> set[tuple[str, str]] | None:
+    """Return a statement's subjects as name and digest pairs, or ``None`` when malformed."""
+    if not isinstance(value, list):
+        return None
+    found: set[tuple[str, str]] = set()
+    for item in value:
+        name, digest = _dig(item, "name"), _dig(item, "digest", "sha256")
+        if not (isinstance(name, str) and isinstance(digest, str)):
+            return None
+        found.add((name, digest))
+    return found
+
+
+def _result_binds(result: object, signed: SignedProvenance, bundle: object) -> bool:
+    """Return whether one ``gh`` result reports exactly this authenticated bundle."""
     certificate = _dig(result, "verificationResult", "signature", "certificate")
-    subjects = _dig(result, "verificationResult", "statement", "subject")
-    digests = (
-        {_dig(item, "digest", "sha256") for item in subjects}
-        if isinstance(subjects, list)
-        else set()
-    )
+    subjects = _pairs(_dig(result, "verificationResult", "statement", "subject"))
     return (
-        _dig(certificate, "buildSignerURI") == signed.claims["signer_uri"]
-        and _dig(certificate, "buildConfigURI") == signed.claims["config_uri"]
-        and _dig(certificate, "sourceRepositoryDigest") == signed.claims["source_digest"]
-        and artifact_sha256 in digests
+        all(
+            _dig(certificate, key) == signed.claims[claim]
+            for key, claim in _CERTIFICATE_FIELDS.items()
+        )
+        and subjects == {(found.name, found.sha256) for found in signed.subjects}
+        and _dig(result, "attestation", "bundle") == bundle
     )
 
 
-def _output_binds(output: str, artifact_sha256: str, signed: SignedProvenance) -> bool:
-    """Return whether ``gh``'s JSON output reports a verification of this artifact and bundle."""
+def _output_binds(output: str, signed: SignedProvenance, bundle: object) -> bool:
+    """Return whether ``gh``'s JSON output reports this bundle and nothing else."""
     try:
         results = json.loads(output)
     except ValueError:
@@ -174,14 +196,14 @@ def _output_binds(output: str, artifact_sha256: str, signed: SignedProvenance) -
     return (
         isinstance(results, list)
         and bool(results)
-        and all(_result_binds(result, artifact_sha256, signed) for result in results)
+        and all(_result_binds(result, signed, bundle) for result in results)
     )
 
 
 def _verification_problem(
     item: GhVerification,
     github: str,
-    by_bundle: Mapping[str, SignedProvenance],
+    by_bundle: Mapping[str, tuple[SignedProvenance, object]],
     paths: dict[str, str],
 ) -> str:
     """Return why one sealed ``gh`` verification does not bind, or ``""`` when it does."""
@@ -196,9 +218,9 @@ def _verification_problem(
         or not set(flags) <= _GH_FLAGS
     ):
         return f"the command for {item.artifact} is not one unambiguous gh attestation verify"
-    signed = by_bundle.get(item.bundle_sha256)
-    if signed is None:
+    if item.bundle_sha256 not in by_bundle:
         return f"the verification of {item.artifact} names a bundle that was not supplied"
+    signed, bundle = by_bundle[item.bundle_sha256]
     signer = signed.claims["signer_uri"].removeprefix("https://github.com/").split("@", 1)[0]
     path = flags.get("--bundle", "")
     if (
@@ -212,7 +234,7 @@ def _verification_problem(
         or item.exit_status != 0
         or (item.artifact, item.artifact_sha256)
         not in {(found.name, found.sha256) for found in signed.subjects}
-        or not _output_binds(item.output, item.artifact_sha256, signed)
+        or not _output_binds(item.output, signed, bundle)
     ):
         return f"the verification of {item.artifact} is not bound to its bundle or did not succeed"
     return ""
@@ -222,7 +244,7 @@ def _gh_binds(
     record: GhVerificationRecord,
     packet: ReleaseVerification,
     github: str,
-    by_bundle: Mapping[str, SignedProvenance],
+    by_bundle: Mapping[str, tuple[SignedProvenance, object]],
 ) -> str:
     """Return why the sealed ``gh`` record does not bind the release, or ``""`` when it does."""
     if (record.sha256, record.repository, record.tag_name) != (
@@ -456,7 +478,9 @@ def evaluate_release(
             record.sha256,
             _pinned("the gh verification record", record.sha256, inputs.gh_record.sha256),
         ]
-        problem = _gh_binds(record, packet, entry.github, by_bundle)
+        raw = {hashlib.sha256(bundle).hexdigest(): bundle for bundle in inputs.bundles}
+        documents = {digest: (item, json.loads(raw[digest])) for digest, item in by_bundle.items()}
+        problem = _gh_binds(record, packet, entry.github, documents)
         if problem:
             reasons.append(_reason("release-gh-record-mismatch", problem))
     reasons.append(

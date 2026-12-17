@@ -375,11 +375,13 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   audited repository, and the source commit must be in the audited history. The
   block then reports the authenticated classification: `inline` when the
   certificate's signer is its caller, or the workflows' shape read at the source
-  commit (a reusable call by full SHA to `attest-build-provenance` with exactly
-  `id-token: write`, `attestations: write` and `contents: read` is the qualifying
-  pattern; other known combinations are reported as a variant awaiting an
-  equivalence decision; anything unknown is unclassified). No record has a pinned
-  digest yet, so the `-sha256` pins are admitted only in a dry run.
+  commit (a reusable call by full SHA, granted and running `attest-build-provenance`
+  with exactly `id-token: write`, `attestations: write` and `contents: read`, is the
+  qualifying pattern; whether an attesting callee really builds what it attests is
+  established only by a reviewed callee policy entry for its exact bytes; other
+  known combinations are reported as a variant awaiting an equivalence decision;
+  anything unknown is unclassified). No record has a pinned digest yet, so the
+  `-sha256` pins are admitted only in a dry run.
 - **The audit's instant.** The command reads the UTC clock once when it starts,
   records it as `audited_at`, and uses it for every time check, the header year
   included.

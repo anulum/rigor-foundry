@@ -11,8 +11,13 @@ This is the static half of the R02 release gate: what the committed caller
 workflow calls and what the callee does. It is kept apart from the verified
 signer of a bundle, which only the certificate can tell.
 
-A callee in another repository cannot be read here, so it is known only
-through the reviewed callee policy, whose entries are reviewed ``qualifying-pattern``
+Whether an attesting callee really builds what it attests cannot be read from
+its shell commands, so it is established only by a reviewed callee policy
+entry for the callee's exact bytes, whose action and permissions match what
+the callee shows; without one the callee is unqualified. The calling job must
+grant exactly the attest set or the extended set. A callee in another
+repository cannot be read here, so it is known only through the reviewed
+callee policy, whose entries are reviewed ``qualifying-pattern``
 callees, each bound to its repository, path, commit and the digest of its
 bytes.
 
@@ -32,13 +37,14 @@ The chosen call is classified along three dimensions:
   ``actions: read`` and ``artifact-metadata: write`` (``extended``).
 
 ``qualifying-pattern`` is the release policy's pattern: ``sha``,
-``attest-build-provenance`` and ``exact``. Any other combination of known
+``attest-build-provenance`` and ``exact``, granted exactly by the caller. Any other combination of known
 values is ``l3-variant-pending-equivalence``. A value outside the known ones,
 in any dimension, leaves the shape unclassified, even beside known ones.
 """
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -66,13 +72,14 @@ _ATTEST_ACTIONS: Final = {
 _EXACT: Final = {"id-token": "write", "attestations": "write", "contents": "read"}
 _EXTENDED: Final = _EXACT | {"actions": "read", "artifact-metadata": "write"}
 _SUBJECTS: Final = frozenset({"subject-path", "subject-digest", "subject-checksums"})
+_UNREVIEWED: Final = (
+    "the callee's build is not established by a reviewed callee policy entry for its exact bytes"
+)
 
 
-def _granted(grants: dict[str, str] | str) -> bool:
-    """Return whether a calling job grants nothing beyond the extended attest set."""
-    return isinstance(grants, dict) and all(
-        _EXTENDED.get(key) == value for key, value in grants.items()
-    )
+def _granted(grants: dict[str, str] | str) -> str:
+    """Return whether a calling job grants exactly the attest set, the extended set, or neither."""
+    return "exact" if grants == _EXACT else "extended" if grants == _EXTENDED else ""
 
 
 @dataclass(frozen=True)
@@ -253,10 +260,8 @@ def callee_shape(text: str) -> Callee:
         if "uses" in job:
             problems.append(f"job {name} calls another reusable workflow")
         steps = job.get("steps")
-        built = False
         for step in () if steps is None or steps.kind != "sequence" else steps.items:
             fields = step.mapping() if step.kind == "mapping" else {}
-            built = built or "run" in fields
             uses = fields.get("uses")
             if uses is None or uses.kind != "scalar":
                 continue
@@ -266,14 +271,17 @@ def callee_shape(text: str) -> Callee:
             action = _ATTEST_ACTIONS.get(target.split("@", 1)[0])
             if action is None:
                 continue
-            given = fields.get("with")
-            named = (
-                given is not None
-                and given.kind == "mapping"
-                and bool(_SUBJECTS & dict(given.pairs).keys())
+            given = (
+                dict(fields["with"].pairs)
+                if "with" in fields and fields["with"].kind == "mapping"
+                else {}
             )
-            if not (built and named):
-                problems.append(f"job {name} attests without a build step and a named subject")
+            named = any(
+                given[key].kind == "scalar" and given[key].text.strip()
+                for key in _SUBJECTS & given.keys()
+            )
+            if not named:
+                problems.append(f"job {name} attests without naming a non-empty subject")
             granted = _permissions(job.get("permissions"))
             kind = (
                 "exact" if granted == _EXACT else "extended" if granted == _EXTENDED else "other"
@@ -289,11 +297,19 @@ def _callee(
     call: Call, tree: CommittedTree, github: str, policy: CalleePolicy | None
 ) -> Callee | None:
     """Return a call's callee from the audited repository or the policy, or ``None``."""
-    if call.repository == github and tree.object_type(call.commit) == "commit":
-        return callee_shape(tree.show_at(call.commit, call.path))
     entry = (
         None if policy is None else policy.callees.get((call.repository, call.path, call.commit))
     )
+    if call.repository == github and tree.object_type(call.commit) == "commit":
+        text = tree.show_at(call.commit, call.path)
+        shape = callee_shape(text)
+        reviewed = entry is not None and (
+            entry.workflow_sha256,
+            entry.attest_action,
+            entry.permissions,
+        ) == (hashlib.sha256(text.encode("utf-8")).hexdigest(), shape.action, shape.permissions)
+        problem = () if reviewed or not shape.attests else (_UNREVIEWED,)
+        return Callee(shape.attests, shape.action, shape.permissions, shape.problems + problem)
     if entry is None:
         return None
     return Callee(True, entry.attest_action, entry.permissions, ())
@@ -351,11 +367,13 @@ def release_shape(
     call, callee = attesting[0]
     reasons = [_reason("release-callee-unqualified", problem) for problem in callee.problems]
     caller = _parse(text) or {}
-    if _writes(_permissions(caller.get("permissions"))) or not _granted(call.grants):
+    granted = _granted(call.grants)
+    if _writes(_permissions(caller.get("permissions"))) or not granted:
         reasons.append(
             _reason(
                 "release-caller-grants",
-                "the caller grants write at the top level or more than the attest set",
+                "the caller grants write at the top level, or the calling job does not grant "
+                "exactly the attest set or the extended set",
             )
         )
     if callee.permissions == "other":
@@ -364,9 +382,10 @@ def release_shape(
         )
     if reasons:
         return Shape(None, call, callee.action, callee.permissions, tuple(reasons))
-    section_2 = (call.form, callee.action, callee.permissions) == (
+    section_2 = (call.form, callee.action, callee.permissions, granted) == (
         "sha",
         "attest-build-provenance",
+        "exact",
         "exact",
     )
     return Shape(

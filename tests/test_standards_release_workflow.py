@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from functools import cache
 from pathlib import Path
@@ -55,10 +56,37 @@ def callee(
     )
 
 
-def caller(*targets: str) -> str:
-    """Return a release workflow whose jobs call each target."""
-    jobs = "".join(f"  job{index}:\n    uses: {target}\n" for index, target in enumerate(targets))
+def caller(*targets: str, grants: str = EXACT) -> str:
+    """Return a release workflow whose jobs call each target, each granting ``grants``."""
+    jobs = "".join(
+        f"  job{index}:\n    permissions:\n{grants}    uses: {target}\n"
+        for index, target in enumerate(targets)
+    )
     return "on:\n  push:\n    tags: ['v*']\njobs:\n" + jobs
+
+
+def review(
+    tree: CommittedTree,
+    path: str,
+    commit: str,
+    *,
+    action: str = "attest-build-provenance",
+    permissions: str = "exact",
+    text: str | None = None,
+) -> bytes:
+    """Return a reviewed callee policy for the workflow at ``path`` and ``commit``."""
+    body = tree.show_at(commit, path) if text is None else text
+    entry = {
+        "repository": "anulum/demo",
+        "path": path,
+        "commit": commit,
+        "workflow_sha256": hashlib.sha256(body.encode()).hexdigest(),
+        "attest_action": action,
+        "permissions": permissions,
+        "review": "REVIEW_example",
+    }
+    document = {"schema_version": "rigor.standards.callee-policy.v1", "callees": [entry]}
+    return json.dumps(document).encode()
 
 
 def _repository(tmp_path: Path, files: dict[str, str]) -> tuple[CommittedTree, str]:
@@ -105,7 +133,10 @@ def test_a_sha_call_to_an_exact_attest_build_provenance_callee_is_section_2(
     )
     source = repository.commit()
     tree = read_committed_tree(_runner(), "demo", repository.root, RepoKind.FLAGSHIP)
-    shape = _shape(tree, source)
+    unreviewed = _shape(tree, source)
+    assert unreviewed["classification"] is None
+    assert "release-callee-unqualified" in _codes(unreviewed)
+    shape = _shape(tree, source, review(tree, ".github/workflows/build.yml", first))
     assert shape["classification"] == SECTION_2
     assert shape["call"] == {
         "job": "job0",
@@ -137,7 +168,14 @@ def test_a_local_call_is_the_l3_variant_whatever_else_matches(
             ".github/workflows/release.yml": caller("./.github/workflows/build-release.yml"),
         },
     )
-    shape = _shape(tree, commit)
+    policy = review(
+        tree,
+        ".github/workflows/build-release.yml",
+        commit,
+        action=kinds[0],
+        permissions=kinds[1],
+    )
+    shape = _shape(tree, commit, policy)
     assert shape["classification"] == L3_VARIANT
     call = shape["call"]
     assert isinstance(call, dict)
@@ -262,11 +300,11 @@ def test_malformed_workflows_give_no_calls_and_no_attestation() -> None:
     ("text", "problem"),
     [
         (callee().replace("workflow_call", "push"), "not a reusable workflow"),
-        (callee().replace("      - run: python -m build\n", ""), "without a build step"),
         (
             callee().replace("        with:\n          subject-path: dist/*\n", ""),
-            "without a build step and a named subject",
+            "without naming a non-empty subject",
         ),
+        (callee().replace("dist/*", '""'), "without naming a non-empty subject"),
         (
             callee() + f"  nested:\n    uses: anulum/other/.github/workflows/x.yml@{PIN}\n",
             "calls another reusable workflow",
@@ -276,7 +314,7 @@ def test_malformed_workflows_give_no_calls_and_no_attestation() -> None:
 def test_an_unqualified_attesting_callee_is_never_classified(
     tmp_path: Path, text: str, problem: str
 ) -> None:
-    """Refuse an attesting callee that is not callable, builds nothing, names no subject or nests."""
+    """Refuse an attesting callee that is not callable, names no subject or nests, even reviewed."""
     tree, commit = _repository(
         tmp_path,
         {
@@ -309,20 +347,51 @@ def test_an_unresolved_call_beside_an_attesting_one_is_ambiguous(tmp_path: Path)
     "release",
     [
         "permissions:\n  contents: write\n" + caller("./.github/workflows/b.yml"),
-        caller("./.github/workflows/b.yml") + "    permissions:\n      packages: write\n",
+        caller("./.github/workflows/b.yml", grants=EXACT + "      packages: write\n"),
+        caller("./.github/workflows/b.yml", grants="      contents: read\n"),
     ],
 )
-def test_a_caller_granting_write_or_more_than_the_attest_set_is_refused(
+def test_a_caller_granting_write_or_not_exactly_the_attest_set_is_refused(
     tmp_path: Path, release: str
 ) -> None:
-    """Refuse top-level write in the caller, or a calling job granting beyond the attest set."""
+    """Refuse top-level write, extra grants, or a calling job that cannot let the callee attest."""
     tree, commit = _repository(
         tmp_path,
         {".github/workflows/b.yml": callee(), ".github/workflows/release.yml": release},
     )
-    shape = _shape(tree, commit)
+    shape = _shape(tree, commit, review(tree, ".github/workflows/b.yml", commit))
     assert shape["classification"] is None
     assert "release-caller-grants" in _codes(shape)
+
+
+def test_extended_grants_make_a_sha_call_the_variant(tmp_path: Path) -> None:
+    """Classify a qualifying callee called with the extended grants as the variant."""
+    repository = GitRepository.create(tmp_path / "demo")
+    repository.write_text(".github/workflows/build.yml", callee())
+    first = repository.commit()
+    target = f"anulum/demo/.github/workflows/build.yml@{first}"
+    repository.write_text(".github/workflows/release.yml", caller(target, grants=EXTENDED))
+    source = repository.commit()
+    tree = read_committed_tree(_runner(), "demo", repository.root, RepoKind.FLAGSHIP)
+    shape = _shape(tree, source, review(tree, ".github/workflows/build.yml", first))
+    assert shape["classification"] == L3_VARIANT
+
+
+def test_a_review_of_other_bytes_does_not_establish_the_build(tmp_path: Path) -> None:
+    """Refuse a callee whose reviewed policy entry names other bytes."""
+    tree, commit = _repository(
+        tmp_path,
+        {
+            ".github/workflows/b.yml": callee(),
+            ".github/workflows/release.yml": caller("./.github/workflows/b.yml"),
+        },
+    )
+    policy = review(tree, ".github/workflows/b.yml", commit, text=callee() + "# edited\n")
+    shape = _shape(tree, commit, policy)
+    assert shape["classification"] is None
+    reasons = shape["reasons"]
+    assert isinstance(reasons, list)
+    assert any("reviewed callee policy" in reason["detail"] for reason in reasons)
 
 
 def test_two_tags_on_one_commit_expect_different_signers() -> None:
