@@ -137,6 +137,55 @@ def trained_weights_status(view: Tier0View) -> Status:
     )
 
 
+def _visitor_budget(tree: ast.Module, view: Tier0View) -> bool:
+    """Recognise a committed budget and a pydoclint visitor used to collect findings."""
+    budget = "tools/docstring_budget.toml"
+    if budget not in view.committed.files or not any(
+        isinstance(node, ast.Constant) and node.value == budget for node in ast.walk(tree)
+    ):
+        return False
+    try:
+        ceilings = tomllib.loads(view.committed.show(budget)).get("ceilings")
+    except tomllib.TOMLDecodeError:
+        return False
+    if not isinstance(ceilings, dict) or not all(
+        re.fullmatch(r"DOC[0-9]+", code) and type(limit) is int and limit >= 0
+        for code, limit in ceilings.items()
+    ):
+        return False
+    for function in tree.body:
+        if not isinstance(function, ast.FunctionDef):
+            continue
+        factories: set[str] = set()
+        instances: set[str] = set()
+        visited: set[str] = set()
+        findings: set[str] = set()
+        for node in ast.walk(function):
+            match node:
+                case ast.Assign(
+                    targets=[ast.Name(id=name)],
+                    value=ast.Attribute(
+                        value=ast.Call(
+                            func=ast.Name(id="import_module"),
+                            args=[ast.Constant(value="pydoclint.visitor")],
+                        ),
+                        attr="Visitor",
+                    ),
+                ):
+                    factories.add(name)
+                case ast.Assign(
+                    targets=[ast.Name(id=name)], value=ast.Call(func=ast.Name(id=ctor))
+                ) if ctor in factories:
+                    instances.add(name)
+                case ast.Call(func=ast.Attribute(value=ast.Name(id=name), attr="visit"), args=[_]):
+                    visited.add(name)
+                case ast.Attribute(value=ast.Name(id=name), attr="violations", ctx=ast.Load()):
+                    findings.add(name)
+        if instances & visited & findings:
+            return True
+    return False
+
+
 def _runs_pydoclint(view: Tier0View) -> bool:
     """Recognise a direct CI invocation or a Python gate that runs pydoclint."""
     runs = workflow_run_blocks(view)
@@ -147,12 +196,18 @@ def _runs_pydoclint(view: Tier0View) -> bool:
     if any(direct.search(run) for run in runs):
         return True
     for path, source in view.tool_scripts.items():
-        if not any(run_invokes_python_script(run, path) for run in runs):
+        module = re.escape(path[:-3].replace("/", "."))
+        invocation = re.compile(
+            rf"(?m)^[ \t]*(?:uv run )?(?:[\w./-]+/)?python[0-9.]*[ \t]+-m[ \t]+{module}[ \t]*(?:#.*)?$"
+        )
+        if not any(invocation.search(run) or run_invokes_python_script(run, path) for run in runs):
             continue
         try:
             tree = ast.parse(source)
         except SyntaxError:
             continue
+        if _visitor_budget(tree, view):
+            return True
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call) or not node.args:
                 continue

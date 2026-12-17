@@ -387,3 +387,62 @@ def test_lean_is_required_whatever_the_kind(tmp_path: Path, lean_file: str) -> N
 def test_docstring_enforcement_reads_nothing_without_a_pyproject(tmp_path: Path) -> None:
     """Without ``pyproject.toml`` there is no docstring enforcement to read."""
     assert has_docstring_enforcement(_view(tmp_path / "plain", {"README.md": "# x\n"})) is False
+
+
+VISITOR_GATE = """
+from importlib import import_module
+BUDGET = "tools/docstring_budget.toml"
+
+def measure(tree):
+    checker = import_module("pydoclint.visitor").Visitor
+    visitor = checker()
+    visitor.visit(tree)
+    return visitor.violations
+"""
+CEILINGS = "[ceilings]\nDOC101 = 2\n"
+
+
+@pytest.mark.parametrize(
+    ("command", "source", "budget", "status"),
+    [
+        ("python -m tools.budget", VISITOR_GATE, CEILINGS, "y"),
+        ("python -m tools.budget", VISITOR_GATE, "[ceilings]", "y"),
+        ("python -m tools.budget --help", VISITOR_GATE, CEILINGS, "gap"),
+        ("python -m tools.budget_more", VISITOR_GATE, CEILINGS, "gap"),
+        ("python -m tools.budget || true", VISITOR_GATE, CEILINGS, "gap"),
+        (
+            "python -m tools.budget",
+            VISITOR_GATE.replace("visitor.visit(", "other.visit("),
+            CEILINGS,
+            "gap",
+        ),
+        (
+            "python -m tools.budget",
+            VISITOR_GATE.replace("visitor.violations", "[]"),
+            CEILINGS,
+            "gap",
+        ),
+        (
+            "python -m tools.budget",
+            VISITOR_GATE.replace("pydoclint.visitor", "other"),
+            CEILINGS,
+            "gap",
+        ),
+        ("python -m tools.budget", VISITOR_GATE, None, "gap"),
+        ("python -m tools.budget", VISITOR_GATE, "[ceilings", "gap"),
+        ("python -m tools.budget", VISITOR_GATE, "[ceilings]\nDOC101 = true", "gap"),
+        ("python -m tools.budget", VISITOR_GATE, "[ceilings]\nDOC101 = -1", "gap"),
+    ],
+)
+def test_docstring_visitor_in_committed_ci(
+    tmp_path: Path, command: str, source: str, budget: str | None, status: str
+) -> None:
+    """Require an invoked visitor collecting its own findings and a valid budget."""
+    files = {
+        "pyproject.toml": RUFF_OK,
+        "tools/budget.py": source,
+        ".github/workflows/ci.yml": WORKFLOW + f"      - run: {command}\n",
+    }
+    if budget is not None:
+        files["tools/docstring_budget.toml"] = budget
+    assert _row(_view(tmp_path / "visitor", files), "C23") == status

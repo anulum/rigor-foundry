@@ -259,6 +259,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Tier 0 C23 now checks for Ruff D with the NumPy convention and a
+  pydoclint CI step. The checker recognises direct commands, Python
+  wrappers and module-based visitor checks with recorded rule ceilings.
+  The marker describes committed configuration. Actual counts and
+  enforcement depend on the CI run.
+
 - The descriptive naming guard accepts the FIPS 204 ML-DSA class names
   (`MLDSA44`, `MLDSA65` and `MLDSA87` followed by the key kind) as standard
   identifiers. A planning code on the same line, or one that only resembles them,
