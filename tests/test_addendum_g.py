@@ -8,13 +8,23 @@
 """Exercise release staging against real Git objects."""
 
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 from test_oscal_export import _lock as two_control_lock
 
-from rigor_foundry.addendum_g import Row, generate, inspect_repository, main
+from rigor_foundry.addendum_g import (
+    AddendumInputs,
+    Row,
+    collect_addendum_inputs,
+    declared_paths,
+    generate,
+    generate_inputs,
+    inspect_repository,
+    main,
+)
 from rigor_foundry.conformance import STATEMENT, digest, encode
 
 README = (
@@ -373,3 +383,87 @@ def test_build_inputs_are_revision_bound(checkout: tuple[Path, Row]) -> None:
     files = json.loads(after[STATEMENT])["predicate"]["files"]
     assert files["pyproject.toml"] == digest(initial + b"\n")
     assert files["pylock.toml"] == digest(locked)
+
+
+def test_the_generator_reads_only_its_declared_inputs(
+    checkout: tuple[Path, Row], tmp_path: Path
+) -> None:
+    """Regenerate the same bytes from the collected inputs after the repository is gone."""
+    root, doc = checkout
+    expected = generate(root, doc)
+    inputs = collect_addendum_inputs(root, doc)
+    assert set(inputs.blobs) == declared_paths(doc, pylock=False)
+    moved = tmp_path / "moved-away"
+    shutil.move(root, moved)
+    shutil.rmtree(moved)
+    assert generate_inputs(inputs) == expected
+
+
+def test_an_undeclared_input_is_refused(checkout: tuple[Path, Row]) -> None:
+    """Refuse inputs that hold a file the document does not declare."""
+    root, doc = checkout
+    inputs = collect_addendum_inputs(root, doc)
+    extra = AddendumInputs(inputs.revision, inputs.document, {**inputs.blobs, "extra.md": b"x"})
+    with pytest.raises(ValueError, match="does not declare"):
+        generate_inputs(extra)
+
+
+def test_the_declaration_leaves_malformed_entries_to_the_generator() -> None:
+    """Name the fixed files, the proofs and the CI workflows, and skip what is malformed."""
+    fixed = {
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "README.md",
+        "REUSE.toml",
+        "SECURITY.md",
+        "pyproject.toml",
+    }
+    document = {
+        "scan": {
+            "claims": [
+                "not a row",
+                {"path": 5, "status": "measured", "control": "a"},
+                {"path": "proof.json", "status": "enforced in CI", "control": "b"},
+                {"path": "other.json", "status": "enforced in CI", "control": "c"},
+                {"path": "third.json", "status": "conformance-tested", "control": "d"},
+            ]
+        },
+        "ci": {
+            "b": {"workflow": ".github/workflows/ci.yml"},
+            "c": "not a job",
+            "d": {"workflow": 7},
+        },
+    }
+    assert declared_paths(document, pylock=True) == fixed | {
+        "pylock.toml",
+        "proof.json",
+        "other.json",
+        "third.json",
+        ".github/workflows/ci.yml",
+    }
+    assert declared_paths({"scan": [], "ci": []}, pylock=False) == fixed
+
+
+def test_a_pylock_that_is_not_a_regular_file_is_refused(checkout: tuple[Path, Row]) -> None:
+    """Refuse a commit whose pylock.toml is present but not a committed regular file."""
+    root, doc = checkout
+    (root / "pylock.toml").symlink_to("README.md")
+    subprocess.run(["git", "-C", str(root), "add", "pylock.toml"], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(root),
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.invalid",
+            "commit",
+            "-q",
+            "-m",
+            "test: link pylock",
+        ],
+        check=True,
+    )
+    with pytest.raises(ValueError, match="not a committed regular file"):
+        collect_addendum_inputs(root, doc)

@@ -7,6 +7,16 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The addendum generator reads one typed input declaration.
+  - It takes the commit, the scanner document, and exactly the committed files the
+    document declares: the fixed project files, `pylock.toml` when present, each
+    claim's proof, and the workflow of each CI claim.
+  - One collector reads them from Git. The generator itself opens no file and runs
+    no command, and it refuses a file the document does not declare.
+  - The surfaces block now finds a rendered generated header in a file with CRLF
+    line endings.
+  - RIGOR's own commit is named only when its checkout has no untracked file either.
+
 - `rigor standards-audit` checks generated surfaces.
   - It reads a surface inventory (`--surface-inventory`) and generation records of
     the conformance generator (`--generation-record`).

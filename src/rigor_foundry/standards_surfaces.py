@@ -85,15 +85,15 @@ def rigor_checkout_revision(root: Path, runner: GitRunner) -> tuple[str | None, 
     -------
     tuple[str | None, str]
         The checkout's ``HEAD`` and ``""``; or ``None`` with the reason when the
-        package does not come from a Git checkout or the checkout has uncommitted
-        changes to tracked files.
+        package does not come from a Git checkout, or the checkout has uncommitted
+        changes or files Git does not track or ignore.
     """
     if not (root / ".git").exists():
         return None, "RIGOR is not running from a Git checkout"
     safe = f"safe.directory={root}"
     head = runner.run(root, "-c", safe, "rev-parse", "--verify", "HEAD", check=False)
     status = runner.run(
-        root, "-c", safe, "status", "--porcelain", "--untracked-files=no", check=False
+        root, "-c", safe, "status", "--porcelain", "--untracked-files=normal", check=False
     )
     if head.returncode != 0 or status.returncode != 0 or status.stdout.strip():
         return None, "RIGOR's checkout has no commit or has uncommitted changes"

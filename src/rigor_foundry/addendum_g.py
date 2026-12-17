@@ -5,7 +5,14 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Addendum G repository evidence adapter
-"""Stage evidence-bound surfaces in a new private directory without publishing."""
+"""Stage evidence-bound surfaces in a new private directory without publishing.
+
+The generator reads one typed object, :class:`AddendumInputs`: the commit, the
+scanner document and exactly the committed files :func:`declared_paths` names for
+that document. :func:`collect_addendum_inputs` is the only reader of Git; the
+generator itself opens no file and runs no command, so a recorded set of inputs
+regenerates the same bytes.
+"""
 
 from __future__ import annotations
 
@@ -14,11 +21,12 @@ import json
 import re
 import sys
 import tomllib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, Final
 
 from .conformance import PRACTICE, STANDARD, Claim, digest, encode, render
 from .effective_profile import EffectiveProfileLock
@@ -27,6 +35,31 @@ from .model_primitives import require_digest
 from .workflow_yaml import parse_workflow_yaml
 
 Row = dict[str, Any]
+# The files every addendum reads, whatever the document says.
+_FIXED: Final = (
+    "CONTRIBUTING.md",
+    "LICENSE",
+    "README.md",
+    "REUSE.toml",
+    "SECURITY.md",
+    "pyproject.toml",
+)
+_CI_STATUSES: Final = frozenset({"enforced in CI", "conformance-tested"})
+_PATH: Final = r"[.a-zA-Z0-9_-]+(?:/[.a-zA-Z0-9_-]+)*"
+_PRIVATE: Final = frozenset({".", "..", "internal", ".git", ".coordination"})
+
+
+@dataclass(frozen=True)
+class AddendumInputs:
+    """Everything the addendum generator reads: its complete, typed input declaration.
+
+    ``blobs`` maps each committed regular file the generator may read, of those
+    :func:`declared_paths` names for ``document``, to its bytes at ``revision``.
+    """
+
+    revision: str
+    document: Row
+    blobs: Mapping[str, bytes]
 
 
 def _unique(pairs: list[tuple[str, object]]) -> Row:
@@ -45,15 +78,109 @@ def _git(root: Path, *args: str) -> bytes:
     return GitRunner().run(root, *args, timeout_seconds=30).stdout
 
 
-def _read(root: Path, revision: str, path: str) -> bytes:
-    _match(path, r"[.a-zA-Z0-9_-]+(?:/[.a-zA-Z0-9_-]+)*")
-    if set(path.split("/")) & {".", "..", "internal", ".git", ".coordination"}:
+def _checked(path: str) -> str:
+    """Return a committed path the generator may read, or refuse a private or malformed one."""
+    _match(path, _PATH)
+    if set(path.split("/")) & _PRIVATE:
         raise ValueError("private or relative path")
+    return path
+
+
+def _read(root: Path, revision: str, path: str) -> bytes:
+    _checked(path)
     if not _git(root, "ls-tree", revision, "--", path).startswith(
         (b"100644 blob ", b"100755 blob ")
     ):
         raise ValueError("not a committed regular file")
     return _git(root, "show", revision + ":" + path)
+
+
+def _blob(inputs: AddendumInputs, path: str) -> bytes:
+    """Return a declared input's bytes, refusing a path the inputs do not hold."""
+    if _checked(path) not in inputs.blobs:
+        raise ValueError("not a committed regular file")
+    return inputs.blobs[path]
+
+
+def declared_paths(document: Mapping[str, Any], *, pylock: bool) -> frozenset[str]:
+    """Return every committed file the generator reads for a document.
+
+    Parameters
+    ----------
+    document : Mapping[str, Any]
+        The scanner document; its claim proofs and the workflows of its CI claims
+        are read, besides the fixed files.
+    pylock : bool
+        Whether the commit holds ``pylock.toml``, which is then read too.
+
+    Returns
+    -------
+    frozenset[str]
+        The paths. Malformed entries are left out here; the generator refuses
+        them, in its own order, when it reads them.
+    """
+    paths = set(_FIXED) | ({"pylock.toml"} if pylock else set())
+    scan = document.get("scan")
+    jobs = document.get("ci")
+    rows = scan.get("claims") if isinstance(scan, dict) else None
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        if isinstance(row.get("path"), str):
+            paths.add(row["path"])
+        job = jobs.get(row.get("control")) if isinstance(jobs, dict) else None
+        workflow = job.get("workflow") if isinstance(job, dict) else None
+        if row.get("status") in _CI_STATUSES and isinstance(workflow, str):
+            paths.add(workflow)
+    return frozenset(paths)
+
+
+def _resolve(root: Path, revision: str | None) -> str:
+    """Return the commit to read, ``HEAD`` unless a full commit id is given."""
+    ref = "HEAD" if revision is None else _match(revision, r"[0-9a-f]{40}")
+    rev = _match(_git(root, "rev-parse", ref + "^{commit}").decode().strip(), r"[0-9a-f]{40}")
+    if revision is not None and revision != rev:
+        raise ValueError("expected a commit ID")
+    return rev
+
+
+def collect_addendum_inputs(
+    root: Path, document: Mapping[str, Any], *, revision: str | None = None
+) -> AddendumInputs:
+    """Read exactly the committed files the generator will read for a document.
+
+    Parameters
+    ----------
+    root : Path
+        The repository.
+    document : Mapping[str, Any]
+        The scanner document.
+    revision : str | None
+        A full commit id, or ``None`` for ``HEAD``.
+
+    Returns
+    -------
+    AddendumInputs
+        The commit, the document and every declared path that is a committed
+        regular file there. A path that is not is left out, and the generator
+        refuses it when it reads it.
+
+    Raises
+    ------
+    ValueError
+        When the revision is not a full commit id of the repository, or
+        ``pylock.toml`` is present but not a committed regular file.
+    """
+    rev = _resolve(root, revision)
+    pylock = bool(_git(root, "ls-tree", rev, "--", "pylock.toml"))
+    blobs: dict[str, bytes] = {}
+    for path in sorted(declared_paths(document, pylock=pylock)):
+        try:
+            blobs[path] = _read(root, rev, path)
+        except ValueError:
+            if path == "pylock.toml":
+                raise
+    return AddendumInputs(rev, dict(document), blobs)
 
 
 def _annotation_licenses(text: str, baseline: str) -> dict[str, str]:
@@ -82,27 +209,23 @@ def _project_key(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
-def inspect_repository(root: Path, *, revision: str | None = None) -> Row:
-    """Read the committed project metadata and document bytes without using the work tree."""
-    ref = "HEAD" if revision is None else _match(revision, r"[0-9a-f]{40}")
-    rev = _match(_git(root, "rev-parse", ref + "^{commit}").decode().strip(), r"[0-9a-f]{40}")
-    if revision is not None and revision != rev:
-        raise ValueError("expected a commit ID")
-    manifest = _read(root, rev, "pyproject.toml")
+def _metadata(inputs: AddendumInputs) -> Row:
+    """Return the committed project metadata from the declared inputs."""
+    manifest = _blob(inputs, "pyproject.toml")
     project = tomllib.loads(manifest.decode())["project"]
     files = {
-        name: digest(_read(root, rev, name))
+        name: digest(_blob(inputs, name))
         for name in ("README.md", "LICENSE", "SECURITY.md", "CONTRIBUTING.md")
     }
     files["pyproject.toml"] = digest(manifest)
-    if _git(root, "ls-tree", rev, "--", "pylock.toml"):
-        files["pylock.toml"] = digest(_read(root, rev, "pylock.toml"))
-    reuse = _read(root, rev, "REUSE.toml")
+    if "pylock.toml" in inputs.blobs:
+        files["pylock.toml"] = digest(inputs.blobs["pylock.toml"])
+    reuse = _blob(inputs, "REUSE.toml")
     files["REUSE.toml"] = digest(reuse)
     licenses = _annotation_licenses(reuse.decode(), project["license"])
     return {
         "annotations": licenses,
-        "revision": rev,
+        "revision": inputs.revision,
         "project": _match(project["name"], r"[A-Za-z0-9_.-]+"),
         "version": _match(project["version"], r"[A-Za-z0-9.+-]+"),
         "license": _match(project["license"], r"[a-zA-Z0-9._-]+"),
@@ -110,9 +233,14 @@ def inspect_repository(root: Path, *, revision: str | None = None) -> Row:
     }
 
 
-def _ci_link(root: Path, meta: Row, job: Row) -> str:
+def inspect_repository(root: Path, *, revision: str | None = None) -> Row:
+    """Read the committed project metadata and document bytes without using the work tree."""
+    return _metadata(collect_addendum_inputs(root, {}, revision=revision))
+
+
+def _ci_link(inputs: AddendumInputs, meta: Row, job: Row) -> str:
     path = _match(job["workflow"], r"\.github/workflows/[A-Za-z0-9_-]+\.ya?ml")
-    config = _read(root, meta["revision"], path)
+    config = _blob(inputs, path)
     jobs = parse_workflow_yaml(config.decode()).mapping()["jobs"].mapping()
     if (
         job["job"] not in jobs
@@ -130,19 +258,19 @@ def _ci_link(root: Path, meta: Row, job: Row) -> str:
     )
 
 
-def _claim(root: Path, meta: Row, row: Row, jobs: Row) -> Claim:
+def _claim(inputs: AddendumInputs, meta: Row, row: Row, jobs: Row) -> Claim:
     name = _match(row["name"], r"[A-Za-z0-9][A-Za-z0-9 .+()-]{0,95}")
     topic = _match(row["topic"], r"[a-z0-9][a-z0-9-]{0,49}")
     category, status = row["category"], row["status"]
     if status not in {"standard": STANDARD, "practice": PRACTICE}[category]:
         raise ValueError("VAL-30 unsupported status")
     path = row["path"]
-    proof = _read(root, meta["revision"], path)
+    proof = _blob(inputs, path)
     if digest(proof) != row["sha256"]:
         raise ValueError("VAL-30 missing source proof")
     link = path
     if status in ("enforced in CI", "conformance-tested"):
-        link = _ci_link(root, meta, jobs[row["control"]])
+        link = _ci_link(inputs, meta, jobs[row["control"]])
     detail = ""
     if status == "planned":
         detail = _match(row["stage"], r"development|pilot|production|release")
@@ -164,7 +292,33 @@ def _claim(root: Path, meta: Row, row: Row, jobs: Row) -> Claim:
 
 def generate(root: Path, document: Row, *, revision: str | None = None) -> dict[str, bytes]:
     """Validate a trusted scanner export against the lock, Git and exact CI result set."""
-    meta = inspect_repository(root, revision=revision)
+    return generate_inputs(collect_addendum_inputs(root, document, revision=revision))
+
+
+def generate_inputs(inputs: AddendumInputs) -> dict[str, bytes]:
+    """Return the addendum's outputs from one complete, typed input declaration.
+
+    Parameters
+    ----------
+    inputs : AddendumInputs
+        The commit, the scanner document and the declared committed files.
+
+    Returns
+    -------
+    dict[str, bytes]
+        The six conformance outputs.
+
+    Raises
+    ------
+    ValueError
+        When the inputs hold a file the document does not declare, or the
+        document, the files or the lock do not support the claims.
+    """
+    document = inputs.document
+    declared = declared_paths(document, pylock="pylock.toml" in inputs.blobs)
+    if set(inputs.blobs) - declared:
+        raise ValueError("the inputs hold a file the document does not declare")
+    meta = _metadata(inputs)
     repo = _match(document["repository"], r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
     if _project_key(repo.split("/")[1]) != _project_key(meta["project"]):
         raise ValueError("repository mismatch")
@@ -217,14 +371,12 @@ def generate(root: Path, document: Row, *, revision: str | None = None) -> dict[
             or control.missing_adapter_ids
         ):
             raise ValueError("VAL-30 incomplete control")
-        groups[row["category"]].append(_claim(root, meta, row, document["ci"]))
+        groups[row["category"]].append(_claim(inputs, meta, row, document["ci"]))
     if not all(groups.values()) or len(
         {c.name.casefold() for group in groups.values() for c in group}
     ) != len(rows):
         raise ValueError("VAL-30 inconsistent claims")
-    return render(
-        meta, _read(root, meta["revision"], "README.md"), groups["standard"], groups["practice"]
-    )
+    return render(meta, _blob(inputs, "README.md"), groups["standard"], groups["practice"])
 
 
 def main(argv: Sequence[str] | None = None) -> int:

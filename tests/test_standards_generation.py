@@ -357,7 +357,10 @@ def test_coverage_is_exact_and_found_without_headers(tmp_path: Path) -> None:
         + "b" * 64
         + "`.\n"
     )
-    built = _build(tmp_path, {"docs/old.md": header.encode()})
+    built = _build(
+        tmp_path,
+        {"docs/old.md": header.encode(), "docs/crlf.md": header.replace("\n", "\r\n").encode()},
+    )
     copy_path = "docs/copy.json"
     built.repository.write_bytes(copy_path, built.outputs["discoverability.json"])
     built.repository.commit()
@@ -383,6 +386,7 @@ def test_coverage_is_exact_and_found_without_headers(tmp_path: Path) -> None:
     assert coverage["unassessed"] == [{"path": "PRACTICES.md"}]
     assert coverage["unlisted"] == [
         {"path": "docs/copy.json"},
+        {"path": "docs/crlf.md"},
         {"path": "docs/old.md"},
         {"path": "software.jsonld"},
     ]
@@ -571,6 +575,9 @@ def test_the_rigor_checkout_is_named_only_when_clean(tmp_path: Path) -> None:
     repository.write_bytes("a.py", b"x = 1\n")
     head = repository.commit()
     assert rigor_checkout_revision(repository.root, _runner()) == (head, "")
+    repository.write_bytes("b.py", b"y = 1\n")
+    assert rigor_checkout_revision(repository.root, _runner())[0] is None
+    (repository.root / "b.py").unlink()
     repository.write_bytes("a.py", b"x = 2\n")
     commit, reason = rigor_checkout_revision(repository.root, _runner())
     assert (commit, reason) == (None, "RIGOR's checkout has no commit or has uncommitted changes")
