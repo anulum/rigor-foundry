@@ -21,8 +21,9 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Sequence
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
+from test_project_registry_cutover import REGISTRY_PATH
 from test_project_registry_models import authority, consumers, group, project
 
 from rigor_foundry.project_registry_cutover import (
@@ -45,7 +46,8 @@ from rigor_foundry.project_registry_views import (
 
 # Each payload stays under the 256 KiB consumer bound with its envelope.
 SELECTOR_PAYLOAD_BYTES = 250_000
-SELECTOR_DIRECTORY = "agentic-shared/memory/projects/registry"
+# Selectors sit beside the registry the cutover tests write.
+SELECTOR_DIRECTORY = PurePosixPath(REGISTRY_PATH).parent.as_posix()
 # The longest alias path a registry admits (its relative path bound).
 ALIAS_PATH_BYTES = 512
 
