@@ -15,19 +15,23 @@ the module imported, ``setattr``, ``delattr`` or ``object.__setattr__`` on such 
 name, or a write through ``globals()``, ``locals()`` or ``vars()``. These tests
 refuse each of those forms in every module of the package.
 
-A call can also change another module's objects, for example ``HANDLERS.append(fn)``
-or a registering decorator. So every call a module makes while it is imported,
-rooted in a name it imported from the package, must be on a reviewed list of calls
-that change no shared state. No class may have a creation hook
-(``__init_subclass__``, ``__set_name__`` or a ``metaclass``) that could register it.
+A call can also change another module's objects or the process's global state, for
+example ``HANDLERS.append(fn)``, a registering decorator, ``locale.setlocale`` or
+``warnings.filterwarnings``. So every call a module makes while it is imported,
+rooted in any name it imported, from the package or not, must be on a reviewed list
+of calls that change no shared state: an allow-list, because a deny-list misses what
+it does not name. No class may have a creation hook (``__init_subclass__``,
+``__set_name__`` or a ``metaclass``) that could register it.
 """
 
 from __future__ import annotations
 
 import ast
+import copy
 from collections.abc import Iterator
 from importlib import resources
 from importlib.resources.abc import Traversable
+from typing import TypeGuard
 
 import pytest
 
@@ -35,18 +39,43 @@ PACKAGE = "rigor_foundry"
 NAMESPACES = frozenset({"globals", "locals", "vars"})
 SETTERS = frozenset({"setattr", "delattr", "object.__setattr__", "object.__delattr__"})
 # Every call a package module makes while it is imported, rooted in a name it
-# imported from the package, with why it changes no shared state.
+# imported, with why it changes no shared state. Arguments are left out of the key.
 REVIEWED_IMPORT_TIME_CALLS = {
+    # Callees from the package itself.
     "DigestReading": "constructs a frozen dataclass",
     "DiscoveryLimits": "constructs a frozen dataclass that validates its fields",
     "PolicyReadBudget1.build": "classmethod that constructs a frozen, validated budget",
     "RuleGuidance": "constructs a frozen dataclass that validates its fields",
     "RuleGuidanceCase": "constructs a frozen dataclass",
     "YamlLimits": "constructs a frozen dataclass",
-    "main": "__main__.py runs the command line only when started as a program",
     "profile_by_name": "looks a built-in profile up in a constant table",
     "remote_row": "returns a new closure over its argument",
     "suffixes_with": "returns a new frozenset from a constant table",
+    # Callees from the standard library.
+    "Lock": "creates the module's own lock",
+    "MappingProxyType": "wraps a new mapping in a read-only view",
+    "OrderedDict": "creates the module's own mapping",
+    "Path": "constructs a path value",
+    "Path().resolve": "reads the package's own location; changes nothing",
+    "TypeVar": "declares a type variable",
+    "WeakKeyDictionary": "creates the module's own mapping",
+    "asdict": "copies a frozen dataclass into a new dictionary",
+    "cache": "wraps one function with its own cache",
+    "contextmanager": "wraps one generator function",
+    "ctypes.POINTER": "creates a pointer type, which only ctypes' own type cache keeps",
+    "ctypes.c_void_p": "constructs a null pointer value",
+    "dataclass": "turns one class into a dataclass",
+    "datetime": "constructs a date and time value",
+    "field": "declares one dataclass field",
+    "final": "marks one class or method final",
+    "overload": "records a signature that only typing.get_overloads reads",
+    "re.compile": "compiles a pattern, which only re's own cache keeps",
+    "re.escape": "returns an escaped string",
+    "sha256": "creates a hash object",
+    "sha256().digest": "returns a digest value",
+    "struct.Struct": "compiles a binary layout",
+    "timedelta": "constructs a duration value",
+    "uuid5": "derives a name-based identifier",
 }
 CREATION_HOOKS = frozenset({"__init_subclass__", "__set_name__"})
 
@@ -127,28 +156,29 @@ def _foreign_writes(source: bytes) -> list[str]:
     return found
 
 
-def _package_names(tree: ast.Module) -> set[str]:
-    """Return every name an import of the package itself binds in the module."""
-    names: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and (
-            node.level or (node.module or "").split(".")[0] == PACKAGE
-        ):
-            names.update(alias.asname or alias.name for alias in node.names)
-        elif isinstance(node, ast.Import):
-            names.update(
-                (alias.asname or alias.name).split(".")[0]
-                for alias in node.names
-                if alias.name.split(".")[0] == PACKAGE
-            )
-    return names
+class _Bare(ast.NodeTransformer):
+    """Drop the arguments of every call in an expression, keeping what is called."""
+
+    def visit_Call(self, node: ast.Call) -> ast.Call:
+        """Return the call with its callee kept and its arguments left out."""
+        self.generic_visit(node)
+        return ast.Call(func=node.func, args=[], keywords=[])
+
+
+def _main_guard(node: ast.AST) -> TypeGuard[ast.If]:
+    """Return whether ``node`` is an ``if __name__ == "__main__":`` block."""
+    return isinstance(node, ast.If) and ast.unparse(node.test) in (
+        "__name__ == '__main__'",
+        '__name__ == "__main__"',
+    )
 
 
 def _import_time(tree: ast.AST) -> Iterator[ast.AST]:
     """Yield every node evaluated when the module is imported.
 
-    Function and lambda bodies run later and are skipped; their decorators,
-    default values and annotations, and class bodies, run at import.
+    Function and lambda bodies run later, and the body of an
+    ``if __name__ == "__main__":`` block runs only for a program, so they are
+    skipped; decorators, default values, annotations and class bodies run at import.
     """
     pending: list[ast.AST] = [tree]
     while pending:
@@ -159,13 +189,17 @@ def _import_time(tree: ast.AST) -> Iterator[ast.AST]:
             children = [child for child in children if child not in node.body]
         elif isinstance(node, ast.Lambda):
             children = [node.args]
+        elif _main_guard(node):
+            children = [child for child in children if child not in node.body]
         pending.extend(children)
 
 
 def _import_time_calls(source: bytes) -> list[str]:
-    """Return each call made at import that is rooted in a name imported from the package.
+    """Return each call made at import that is rooted in a name the module imported.
 
-    A decorator applied by name is a call too.
+    A decorator applied by name is a call too. A callee is written without the
+    arguments of the calls inside it, so ``sha256(data).digest`` is
+    ``sha256().digest``.
 
     Parameters
     ----------
@@ -175,10 +209,10 @@ def _import_time_calls(source: bytes) -> list[str]:
     Returns
     -------
     list[str]
-        The callee of each such call, as written.
+        The callee of each such call, without arguments.
     """
     tree = ast.parse(source)
-    package = _package_names(tree)
+    imported = _imported_names(tree)
     calls: list[str] = []
     for node in _import_time(tree):
         callees = [node.func] if isinstance(node, ast.Call) else []
@@ -186,8 +220,8 @@ def _import_time_calls(source: bytes) -> list[str]:
             callees += [item for item in node.decorator_list if not isinstance(item, ast.Call)]
         for callee in callees:
             root = _root(callee)
-            if isinstance(root, ast.Name) and root.id in package:
-                calls.append(ast.unparse(callee))
+            if isinstance(root, ast.Name) and root.id in imported:
+                calls.append(ast.unparse(_Bare().visit(copy.deepcopy(callee))))
     return calls
 
 
@@ -207,8 +241,8 @@ def _creation_hooks(source: bytes) -> list[str]:
     return hooks
 
 
-def test_import_time_calls_into_the_package_are_exactly_the_reviewed_ones() -> None:
-    """Find only reviewed calls into the package at import, and every reviewed one in use."""
+def test_import_time_calls_are_exactly_the_reviewed_ones() -> None:
+    """Find only reviewed calls at import, and every reviewed one in use."""
     modules = _modules(resources.files(PACKAGE), "")
     found = {call for source in modules.values() for call in _import_time_calls(source)}
     assert found == set(REVIEWED_IMPORT_TIME_CALLS)
@@ -232,19 +266,35 @@ def test_import_time_calls_into_the_package_are_exactly_the_reviewed_ones() -> N
         (b"from . import x\nx.register(1)\n", ["x.register"]),
         (b"import rigor_foundry.x\nrigor_foundry.x.register(1)\n", ["rigor_foundry.x.register"]),
         (b"from rigor_foundry.x import make as build\nbuild()\n", ["build"]),
+        (b"import locale\nlocale.setlocale(locale.LC_ALL, '')\n", ["locale.setlocale"]),
+        (b"import warnings\nwarnings.filterwarnings('ignore')\n", ["warnings.filterwarnings"]),
+        (b"import sys\nsys.path.insert(0, 'x')\n", ["sys.path.insert"]),
+        (b"import os\nos.environ.update(A='1')\n", ["os.environ.update"]),
+        (
+            b"from hashlib import sha256\nX = sha256(b'a').digest()\n",
+            ["sha256", "sha256().digest"],
+        ),
+        (
+            b"import sys\nif __name__ == '__main__':\n    pass\nelse:\n    sys.exit(1)\n",
+            ["sys.exit"],
+        ),
     ],
 )
-def test_each_import_time_call_into_the_package_is_found(source: bytes, calls: list[str]) -> None:
-    """Report each call into the package that runs when the module is imported."""
-    assert _import_time_calls(source) == calls
+def test_each_import_time_call_is_found(source: bytes, calls: list[str]) -> None:
+    """Report each call rooted in an imported name that runs when the module is imported."""
+    assert sorted(_import_time_calls(source)) == calls
 
 
-def test_calls_that_run_later_or_leave_the_package_are_not_import_time_calls() -> None:
-    """Skip calls in function and lambda bodies, and calls rooted outside the package."""
+def test_calls_that_run_later_or_call_no_import_are_not_import_time_calls() -> None:
+    """Skip calls in function, lambda and main-guard bodies, and calls of local names."""
     source = (
-        b"import json\n"
+        b"import sys\n"
         b"from .x import HANDLERS, make\n"
-        b"TEXT = json.dumps({})\n"
+        b"def local():\n"
+        b"    return 1\n"
+        b"VALUE = local() + len(frozenset())\n"
+        b'if __name__ == "__main__":\n'
+        b"    sys.exit(make())\n"
         b"def f():\n"
         b"    HANDLERS.append(1)\n"
         b"async def g():\n"
