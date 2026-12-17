@@ -25,7 +25,7 @@ from typing import Final
 PINNED_PROFILE_REVISION: Final = "2026-12-10-v2"
 """Revision of the ratified profile this auditor is written against."""
 
-PINNED_PROFILE_SHA256: Final = "46c023fb128c6844e11ff0af16e9ce551c4dd336f6800cd620b7315cc6fe66bc"
+PINNED_PROFILE_SHA256: Final = "a7139210fea1acf1a5e4a31af1688f906d159f727b78f3e956c30f568b411c23"
 """SHA-256 of the exact profile bytes of :data:`PINNED_PROFILE_REVISION`."""
 
 STATUSES: Final = ("y", "gap", "pending", "n/a", "owner", "check", "target")

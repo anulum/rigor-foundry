@@ -7,7 +7,7 @@
 # RigorFoundry — Tier 0 v2 core rows over real committed repositories
 """Evaluate the 50 core rows over real committed repositories.
 
-The cases for C08, C11, C23 and C46-C48 are ported from the test suite of the
+The cases for C08, C11 and C46-C48 are ported from the test suite of the
 ecosystem's reviewed Tier 0 v2 checker; there they were written over hand-built
 repository records, here every view is built by
 :func:`rigor_foundry.tier0_view.build_view` from a repository committed with Git
@@ -53,15 +53,20 @@ CONFIG = (
     "# cargo audit cargo deny miri kani\n"
     "# clippy -D warnings cargo machete\n"
 )
+RUFF_OK = PROJECT + (
+    '[tool.ruff.lint]\nselect = ["E", "F", "D"]\nignore = ["D105"]\n'
+    '[tool.ruff.lint.pydocstyle]\nconvention = "numpy"\n'
+)
 COMPLETE = {
     "pyproject.toml": PROJECT
     + 'license = "AGPL-3.0-or-later"\nlicense-files = ["LICENSE"]\n'
-    + '[tool.pytest.ini_options]\nfilterwarnings = ["error"]\n',
+    + '[tool.pytest.ini_options]\nfilterwarnings = ["error"]\n'
+    + RUFF_OK.removeprefix(PROJECT),
     "Cargo.toml": '[package]\nname = "demo"\nrust-version = "1.80"\n[features]\nfast = []\n',
     "src/lib.rs": "#![forbid(unsafe_code)]\nuse std::sync::Mutex<u8>;\n",
     "src/demo/py.typed": "",
     "Makefile": CONFIG,
-    ".github/workflows/ci.yml": WORKFLOW,
+    ".github/workflows/ci.yml": WORKFLOW + "      - run: pydoclint src\n",
     "README.md": "[![codecov](https://codecov.io/gh/x/y)](https://codecov.io)\n",
     "fuzz/target.py": "import atheris\n",
     "benchmarks/bench.py": "def bench() -> None: ...\n",
@@ -175,37 +180,68 @@ def test_trained_weights_wait_for_a_project_table(tmp_path: Path) -> None:
     assert _row(_view(tmp_path / "tool-only", files), "C48") == "pending"
 
 
-RUFF_OK = PROJECT + '[tool.ruff.lint]\nselect = ["E", "F", "D"]\nignore = ["D105", "E501"]\n'
-RUFF_PUBLIC_IGNORED = (
-    PROJECT
-    + '[tool.ruff.lint]\nselect = ["E", "F", "D"]\nignore = ["D100", "D101", "D102", "D103"]\n'
+@pytest.mark.parametrize(
+    ("config", "command", "status"),
+    [
+        (PROJECT, "interrogate src", "gap"),
+        (RUFF_OK, "interrogate src", "gap"),
+        (RUFF_OK, "echo pydoclint src", "gap"),
+        (RUFF_OK, "echo ok # pydoclint src", "gap"),
+        (RUFF_OK, "pydoclint --version", "gap"),
+        (RUFF_OK, "pydoclint src || true", "gap"),
+        (RUFF_OK, "python -m pydoclint src", "y"),
+        (RUFF_OK.replace('"D"', '"ALL"'), "uv run pydoclint src", "y"),
+        (RUFF_OK.replace('"D"', f'"{MISSING_DOCSTRING_CATEGORY}"'), "pydoclint src", "gap"),
+        (RUFF_OK.replace("numpy", "google"), "pydoclint src", "gap"),
+        (RUFF_OK.replace("D105", "D10"), "pydoclint src", "gap"),
+        (RUFF_OK.replace("D105", MISSING_DOCSTRING_CATEGORY), "pydoclint src", "gap"),
+        (RUFF_OK.replace("D105", "D103"), "pydoclint src", "gap"),
+        (RUFF_OK + '[tool.ruff.lint.per-file-ignores]\n"src/*"=["D"]', "pydoclint src", "gap"),
+        (RUFF_OK + '[tool.ruff.lint.per-file-ignores]\n"tests/*"=["D"]', "pydoclint src", "y"),
+        (RUFF_OK + '[tool.ruff.lint.per-file-ignores]\n"x"=1', "pydoclint src", "gap"),
+        (RUFF_OK.replace("select =", "per-file-ignores ="), "pydoclint src", "gap"),
+        (RUFF_OK.replace('["D105"]', "1"), "pydoclint src", "gap"),
+        (PROJECT + "[tool\n", "pydoclint src", "gap"),
+        (PROJECT + '[tool]\nruff = "x"', "pydoclint src", "gap"),
+        (PROJECT + '[tool.ruff]\nlint = "x"', "pydoclint src", "gap"),
+    ],
 )
-RUFF_CATEGORY_IGNORED = (
-    PROJECT
-    + f'[tool.ruff.lint]\nselect = ["E", "F", "D"]\nignore = ["{MISSING_DOCSTRING_CATEGORY}"]\n'
-)
-RUFF_NO_D = PROJECT + '[tool.ruff.lint]\nselect = ["E", "F"]\n'
+def test_docstring_enforcement_requires_both_gates(
+    tmp_path: Path, config: str, command: str, status: str
+) -> None:
+    """Require NumPy Ruff D and a committed CI invocation for C23."""
+    files = {
+        "pyproject.toml": config,
+        ".github/workflows/ci.yml": WORKFLOW + f"      - run: {command}\n",
+    }
+    assert _row(_view(tmp_path / "docstrings", files), "C23") == status
 
 
 @pytest.mark.parametrize(
-    ("files", "status"),
+    ("script", "status"),
     [
-        ({"pyproject.toml": PROJECT, "Makefile": "interrogate src\n"}, "y"),
-        ({"pyproject.toml": RUFF_OK}, "y"),
-        ({"pyproject.toml": RUFF_PUBLIC_IGNORED}, "gap"),
-        ({"pyproject.toml": RUFF_CATEGORY_IGNORED}, "gap"),
-        ({"pyproject.toml": RUFF_NO_D}, "gap"),
-        ({"pyproject.toml": PROJECT + '[tool.ruff]\nextend-select = ["ALL"]\n'}, "y"),
-        ({"pyproject.toml": PROJECT + "[tool\n"}, "gap"),
-        ({"pyproject.toml": '[tool]\nruff = "x"\n' + PROJECT}, "gap"),
-        ({"pyproject.toml": PROJECT + '[tool.ruff]\nlint = "x"\nselect = ["D"]\n'}, "y"),
+        ('import subprocess\nsubprocess.run(["pydoclint", "src"], check=True)', "y"),
+        (
+            'import subprocess, sys\nsubprocess.check_call((sys.executable, "-m", "pydoclint", "src"))',
+            "y",
+        ),
+        ('import subprocess\nsubprocess.run(["echo", "pydoclint"])', "gap"),
+        ('import subprocess\nsubprocess.run("echo pydoclint")', "gap"),
+        ('subprocess.run(["echo", "-m", "pydoclint", "src"])', "gap"),
+        ('subprocess.run(["pydoclint", "--version"])', "gap"),
+        ('print("pydoclint")', "gap"),
+        ("invalid syntax", "gap"),
     ],
 )
-def test_docstring_enforcement_accepts_interrogate_or_ruff_without_public_rules_ignored(
-    tmp_path: Path, files: dict[str, str], status: str
-) -> None:
-    """Ported and extended: interrogate, or Ruff pydocstyle or ``ALL`` without public rules ignored."""
-    assert _row(_view(tmp_path / "docstrings", files), "C23") == status
+def test_docstring_review_script_must_run_in_ci(tmp_path: Path, script: str, status: str) -> None:
+    """Distinguish an invoked wrapper from an unused tool and comments."""
+    files = {
+        "pyproject.toml": RUFF_OK,
+        "tools/unused.py": 'subprocess.run(["pydoclint", "src"])',
+        "tools/gate.py": script,
+        ".github/workflows/ci.yml": WORKFLOW + "      - run: python tools/gate.py\n",
+    }
+    assert _row(_view(tmp_path / "wrapper", files), "C23") == status
 
 
 REAL_SCRIPT = "import griffe\ndef run():\n    return list(griffe.find_breaking_changes(a, b))\n"
@@ -349,5 +385,5 @@ def test_lean_is_required_whatever_the_kind(tmp_path: Path, lean_file: str) -> N
 
 
 def test_docstring_enforcement_reads_nothing_without_a_pyproject(tmp_path: Path) -> None:
-    """Without ``pyproject.toml`` or interrogate there is no docstring enforcement to read."""
+    """Without ``pyproject.toml`` there is no docstring enforcement to read."""
     assert has_docstring_enforcement(_view(tmp_path / "plain", {"README.md": "# x\n"})) is False

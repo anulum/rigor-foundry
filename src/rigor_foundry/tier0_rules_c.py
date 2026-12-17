@@ -8,7 +8,7 @@
 """The 50 core rows of the Tier 0 v2 profile, C01–C50.
 
 Ported from the ecosystem's reviewed Tier 0 v2 checker (its core rows and the
-C08, C11, C23 and C48 rules; sha256 ``78c962c9…``), marker for marker. A row
+C08, C11 and C48 rules), with the amended C23 docstring gate. A row
 reads the committed tree through a :class:`~rigor_foundry.tier0_view.Tier0View`
 and returns ``y``, ``gap``, ``check``, ``n/a``, ``owner`` or ``pending``. The
 module stays AGPL-3.0-or-later as one of RIGOR-FOUNDRY's hybrid modules, by the
@@ -40,7 +40,7 @@ TEST_PATH_RE = re.compile(r"(^|/)(tests?|fixtures?|testdata)/", re.IGNORECASE)
 PYDOCSTYLE = "D"
 MISSING_DOCSTRING_CATEGORY = f"{PYDOCSTYLE}1"
 PUBLIC_DOCSTRING_RULES = frozenset(
-    {PYDOCSTYLE, MISSING_DOCSTRING_CATEGORY, "D100", "D101", "D102", "D103"}
+    {"ALL", "D10", PYDOCSTYLE, MISSING_DOCSTRING_CATEGORY, "D100", "D101", "D102", "D103"}
 )
 
 
@@ -137,39 +137,93 @@ def trained_weights_status(view: Tier0View) -> Status:
     )
 
 
-def has_docstring_enforcement(view: Tier0View) -> bool:
-    """C23: ``interrogate``, or Ruff pydocstyle selected without ignoring ``D100``-``D103``.
-
-    Selecting the whole family, its missing-docstring category or ``ALL`` counts; ignoring
-    the family, that category or any of the four public-object rules does not.
-    """
-    if view.has(r"interrogate"):
+def _runs_pydoclint(view: Tier0View) -> bool:
+    """Recognise a direct CI invocation or a Python gate that runs pydoclint."""
+    runs = workflow_run_blocks(view)
+    direct = re.compile(
+        r"(?m)^[ \t]*(?:uv run )?(?:[\w./-]+/)?(?:python[0-9.]* -m )?pydoclint"
+        r"(?![^\n]*(?:--(?:help|version|exit-zero)\b|[|;&]))[ \t]+[^\s#]"
+    )
+    if any(direct.search(run) for run in runs):
         return True
-    if not view.pyproject.strip():
-        return False
+    for path, source in view.tool_scripts.items():
+        if not any(run_invokes_python_script(run, path) for run in runs):
+            continue
+        try:
+            tree = ast.parse(source)
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or not node.args:
+                continue
+            func = node.func
+            if not (
+                isinstance(func, ast.Attribute)
+                and isinstance(func.value, ast.Name)
+                and func.value.id == "subprocess"
+                and func.attr in {"run", "check_call", "check_output"}
+            ):
+                continue
+            argv = node.args[0]
+            if not isinstance(argv, ast.List | ast.Tuple):
+                continue
+            words = [arg.value if isinstance(arg, ast.Constant) else None for arg in argv.elts]
+            if any(flag in words for flag in ("--help", "--version", "--exit-zero")):
+                continue
+            if words[:1] == ["pydoclint"] and len(words) > 1:
+                return True
+            if len(words) > 3 and words[1:3] == ["-m", "pydoclint"]:
+                first = argv.elts[0]
+                if (
+                    isinstance(first, ast.Attribute)
+                    and isinstance(first.value, ast.Name)
+                    and first.value.id == "sys"
+                    and first.attr == "executable"
+                ) or (isinstance(words[0], str) and re.fullmatch(r"python[0-9.]*", words[0])):
+                    return True
+    return False
+
+
+def has_docstring_enforcement(view: Tier0View) -> bool:
+    """C23 requires NumPy Ruff D coverage and a committed pydoclint CI step."""
     try:
-        parsed = tomllib.loads(view.pyproject)
+        tool = tomllib.loads(view.pyproject).get("tool", {})
     except tomllib.TOMLDecodeError:
         return False
-    ruff = parsed.get("tool", {}).get("ruff", {})
-    if not isinstance(ruff, dict):
+    if not isinstance(tool, dict) or not isinstance(ruff := tool.get("ruff"), dict):
         return False
-    lint = ruff.get("lint", {})
-    sections = [s for s in (ruff, lint) if isinstance(s, dict)]
+    lint = ruff.get("lint", ruff)
+    if not isinstance(lint, dict):
+        return False
+    style = lint.get("pydocstyle")
+    if not isinstance(style, dict) or style.get("convention") != "numpy":
+        return False
     selected: set[str] = set()
     ignored: set[str] = set()
-    for sec in sections:
-        for key in ("select", "extend-select"):
-            vals = sec.get(key)
-            if isinstance(vals, list):
-                selected.update(str(v) for v in vals)
-        for key in ("ignore", "extend-ignore"):
-            vals = sec.get(key)
-            if isinstance(vals, list):
-                ignored.update(str(v) for v in vals)
-    if not ({PYDOCSTYLE, MISSING_DOCSTRING_CATEGORY, "ALL"} & selected):
-        return False
-    return not bool(PUBLIC_DOCSTRING_RULES & ignored)
+    for key, target in (
+        ("select", selected),
+        ("extend-select", selected),
+        ("ignore", ignored),
+        ("extend-ignore", ignored),
+    ):
+        values = lint.get(key, ruff.get(key, []))
+        if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
+            return False
+        target.update(values)
+    for key in ("per-file-ignores", "extend-per-file-ignores"):
+        overrides = lint.get(key, ruff.get(key, {}))
+        if not isinstance(overrides, dict):
+            return False
+        for pattern, rules in overrides.items():
+            if not isinstance(rules, list) or not all(isinstance(v, str) for v in rules):
+                return False
+            if not pattern.startswith(("tests/", "tools/", "docs/")):
+                ignored.update(rules)
+    return (
+        bool({PYDOCSTYLE, "ALL"} & selected)
+        and not (PUBLIC_DOCSTRING_RULES & ignored)
+        and _runs_pydoclint(view)
+    )
 
 
 def _c(
