@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import cast
@@ -24,7 +25,6 @@ from repository_audit_git_repository import GitRepository
 from syscall_stop import StopRule, run_stopped
 
 import rigor_foundry
-import rigor_foundry.ignored_inventory as ignored_inventory_module
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.git_inventory import load_git_inventory
 from rigor_foundry.git_provenance import GitRunner, GitTrustPolicy
@@ -530,10 +530,13 @@ def test_directory_digest_rejects_entry_inserted_during_manifest_read(tmp_path: 
 @pytest.mark.parametrize("blocked_name", ["state", "nested"])
 def test_directory_digest_reports_inaccessible_directory_open(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     blocked_name: str,
 ) -> None:
-    """An inaccessible declared or nested directory yields bounded unavailable evidence."""
+    """An inaccessible declared or nested directory yields bounded unavailable evidence.
+
+    The selected directory really grants no permissions while the scan runs, so
+    the kernel refuses to open it.
+    """
     repository = GitRepository.create(tmp_path / blocked_name)
     repository.write_policy(
         ignored_inventory=[_declaration("state", ".rigor/state", "directory-sha256")]
@@ -541,40 +544,14 @@ def test_directory_digest_reports_inaccessible_directory_open(
     repository.write_text("src/pkg/module.py", "VALUE = 1\n")
     repository.commit()
     (repository.root / ".rigor/state/nested").mkdir(parents=True)
-    expected_parent = (
-        repository.root / ".rigor" if blocked_name == "state" else repository.root / ".rigor/state"
-    ).stat()
-    real_open = os.open
-
-    def reject_selected_directory(
-        path: os.PathLike[str] | os.PathLike[bytes] | str | bytes,
-        flags: int,
-        mode: int = 0o777,
-        *,
-        dir_fd: int | None = None,
-    ) -> int:
-        """Refuse the selected actual directory without altering other open calls."""
-        if path == blocked_name and dir_fd is not None and flags & os.O_DIRECTORY:
-            observed_parent = os.fstat(dir_fd)
-            if (observed_parent.st_dev, observed_parent.st_ino) == (
-                expected_parent.st_dev,
-                expected_parent.st_ino,
-            ):
-                raise PermissionError("blocked by test filesystem boundary")
-        if dir_fd is None:
-            return real_open(path, flags, mode)
-        return real_open(path, flags, mode, dir_fd=dir_fd)
-
-    monkeypatch.setattr(os, "open", reject_selected_directory)
-    monkeypatch.setattr(
-        os,
-        "supports_dir_fd",
-        frozenset(
-            reject_selected_directory if function is real_open else function
-            for function in os.supports_dir_fd
-        ),
+    blocked = repository.root / (
+        ".rigor/state" if blocked_name == "state" else ".rigor/state/nested"
     )
-    evidence = rigor_foundry.scan_repository(repository.root).ignored_inventory_evidence[0]
+    blocked.chmod(0)
+    try:
+        evidence = rigor_foundry.scan_repository(repository.root).ignored_inventory_evidence[0]
+    finally:
+        blocked.chmod(0o700)
     assert evidence.status == "unavailable"
     assert evidence.reason == "inaccessible"
 
@@ -631,36 +608,53 @@ def test_directory_digest_rejects_stale_initial_directory_identity(tmp_path: Pat
     assert decoy.is_dir() and (state / "value").is_file()
 
 
+def _past_the_entry_limit(directory: Path) -> None:
+    """Fill a directory with one entry more than the real entry limit."""
+    for index in range(10_001):
+        (directory / f"entry-{index:05d}").write_bytes(b"")
+
+
+def _past_the_byte_limit(directory: Path) -> None:
+    """Write one sparse file one byte larger than the real byte limit."""
+    with (directory / "large").open("wb") as stream:
+        stream.truncate(128 * 1024 * 1024 + 1)
+
+
+def _past_the_depth_limit(directory: Path) -> None:
+    """Nest directories one level deeper than the real depth limit."""
+    deepest = directory
+    for _ in range(65):
+        deepest = deepest / "level"
+    deepest.mkdir(parents=True)
+
+
 @pytest.mark.parametrize(
-    ("limit_name", "limit_value", "relative_path"),
+    ("relative_path", "fill"),
     [
-        ("_DIRECTORY_MAX_ENTRIES", 1, ".rigor/entry-limit"),
-        ("_DIRECTORY_MAX_BYTES", 1, ".rigor/byte-limit"),
-        ("_DIRECTORY_MAX_DEPTH", 0, ".rigor/depth-limit"),
+        (".rigor/entry-limit", _past_the_entry_limit),
+        (".rigor/byte-limit", _past_the_byte_limit),
+        (".rigor/depth-limit", _past_the_depth_limit),
     ],
 )
 def test_directory_digest_fails_closed_at_each_resource_limit(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    limit_name: str,
-    limit_value: int,
     relative_path: str,
+    fill: Callable[[Path], None],
 ) -> None:
-    """Directory capture reports bounded unavailable evidence at every finite limit."""
-    repository = GitRepository.create(tmp_path / limit_name)
+    """Directory capture reports bounded unavailable evidence at every finite limit.
+
+    Each declared directory really holds one more entry, byte or level than the
+    reader's limit of 10,000 entries, 128 MiB or 64 levels.
+    """
+    repository = GitRepository.create(tmp_path / "repository")
     repository.write_policy(
         ignored_inventory=[_declaration("state", relative_path, "directory-sha256")]
     )
     repository.write_text("src/pkg/module.py", "VALUE = 1\n")
     repository.commit()
-    if limit_name == "_DIRECTORY_MAX_ENTRIES":
-        repository.write_text(f"{relative_path}/one", "")
-        repository.write_text(f"{relative_path}/two", "")
-    elif limit_name == "_DIRECTORY_MAX_BYTES":
-        repository.write_text(f"{relative_path}/two-bytes", "12")
-    else:
-        repository.write_text(f"{relative_path}/nested/value", "")
-    monkeypatch.setattr(ignored_inventory_module, limit_name, limit_value)
+    directory = repository.root / relative_path
+    directory.mkdir(parents=True)
+    fill(directory)
     evidence = rigor_foundry.scan_repository(repository.root).ignored_inventory_evidence[0]
     assert evidence.status == "unavailable"
     assert evidence.reason == "limit-exceeded"
