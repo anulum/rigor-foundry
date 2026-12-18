@@ -589,12 +589,15 @@ def _run_profile_adapter(
             launch = (*sandbox, "--", SANDBOX_TOOL, *command_arguments)
             descriptors: tuple[int, ...] = (launcher.descriptor, executable.descriptor)
             if second_output is not None:
-                launch, descriptors = second_output.wrap(launch, descriptors)
+                launch, descriptors = second_output.wrap(
+                    launch, descriptors, provenance.identity_digest
+                )
             process = stream_process(
                 launch,
                 environment=environment,
                 timeout_seconds=spec.timeout_seconds,
                 pass_fds=descriptors,
+                on_start=None if second_output is None else second_output.started,
             )
             _verify_adapter_executable(executable)
         finally:

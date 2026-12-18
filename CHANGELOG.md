@@ -18,7 +18,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - The `test` job sets `RIGOR_REQUIRE_STRACE=1`, and the CI workflow guard
     requires both the variable and the install step.
 - The `test` job sets `RIGOR_REQUIRE_FULL_SIZE_SARIF=1`, so the test that makes
-  Semgrep's real SARIF exceed the launcher's 32 MiB cap runs in CI. The CI workflow
+  Semgrep's real SARIF exceed the run's 32 MiB cap runs in CI. The CI workflow
   guard requires the variable.
 - CI plans each interpreter's test partitions once per run.
   - The plan uses the module durations that the last successful run on `main`
@@ -356,6 +356,21 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   joins the owner-mark override in `REUSE.toml`.
 
 ### Changed
+
+- An executed SARIF import no longer launches through util-linux `prlimit`.
+  - Bubblewrap reports its sandbox child on an info descriptor and waits on a block
+    descriptor. RigorFoundry confirms that child as Bubblewrap's own, the first
+    process of the new process namespace. It sets the child's soft and hard
+    file-size limits to the SARIF limit plus one byte, and only then lets the tool
+    start.
+  - A child that is not reported by the run's deadline, cannot be confirmed or
+    cannot take the bound is ended before the tool starts. Such a run is refused as
+    `bound-unconfirmed`.
+  - Binding records name the launch vector `rigor-foundry-bwrap-v2`, with the
+    attested Bubblewrap's identity and `cap_method: parent-prlimit`.
+  - Records with `rigor-foundry-prlimit-bwrap-v1`, written by earlier runs, still
+    verify by their own fields. A record that mixes the two versions is refused.
+  - The provisional `launcher_provenance` module and its schema are removed.
 
 - Tier 0 C23 now checks for Ruff D with the NumPy convention and a
   pydoclint CI step. The checker recognises direct commands, Python
@@ -753,8 +768,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `rigor import-sarif --execute semgrep-local-sarif-import-v1` runs an
   import-only Semgrep profile on the checkout's tracked content and imports its
   SARIF as `executed`. The run is the Semgrep JSON profile's run with one more
-  output, launched behind an attested `prlimit` that bounds every file the tool
-  writes to the SARIF limit plus one byte. A binding record ties the SARIF to
+  output, whose sandbox waits until every file the tool writes is bounded to the
+  SARIF limit plus one byte. A binding record ties the SARIF to
   that run; it requires the run to be complete and to have scanned the
   anchoring content, its output and version to be exact, and the SARIF and JSON
   findings to agree, and it names the bounded launch. It needs Linux memory files

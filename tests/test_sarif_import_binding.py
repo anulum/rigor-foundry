@@ -31,7 +31,6 @@ from rigor_foundry.adapter_profiles import (
 from rigor_foundry.adapter_runtime import process_output_digest, stream_process
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.git_inventory import GitInventory, load_git_inventory
-from rigor_foundry.launcher_provenance import PrlimitCompatibilityPolicy, PrlimitProvenance
 from rigor_foundry.rules import RULES_BY_ID, rule_pack_digest
 from rigor_foundry.sarif_import import import_executed_sarif, import_sarif
 from rigor_foundry.sarif_import_binding import (
@@ -45,7 +44,12 @@ from rigor_foundry.sarif_import_binding import (
     verify_executed_import,
 )
 from rigor_foundry.sarif_import_document import SarifImportRefused
-from rigor_foundry.sarif_import_execution import FILE_SIZE_CAP, LAUNCH_VECTOR_VERSION, ImportRun
+from rigor_foundry.sarif_import_execution import (
+    CAP_METHOD,
+    FILE_SIZE_CAP,
+    LAUNCH_VECTOR_VERSION,
+    ImportRun,
+)
 from rigor_foundry.sarif_import_profile import ImportProfile, import_profile_by_name
 from rigor_foundry.sarif_import_report import verify_import_report
 
@@ -54,15 +58,14 @@ FIXTURES = ROOT / "tests/fixtures/sarif_import"
 SARIF = (FIXTURES / "semgrep-1.186.0-producer-repository.sarif").read_bytes()
 STDOUT = (FIXTURES / "semgrep-1.186.0-sandboxed-json-stdout.json").read_bytes()
 PROFILE = import_profile_by_name("semgrep-local-sarif-import-v1")
-LAUNCHER = PrlimitProvenance(
-    policy=PrlimitCompatibilityPolicy(),
-    executable_digest="4" * 64,
-    semantic_version="2.39.3",
-    package_query_digest="5" * 64,
-    package_version="2.39.3-9ubuntu6.6",
-    package_architecture="amd64",
-    capability_digest="6" * 64,
-)
+# The identity digest of the attested Bubblewrap that the recorded run names.
+SANDBOX_IDENTITY = "4" * 64
+# The launch vector of the published runs before 2026-12-18, behind the prlimit launcher.
+LAUNCH_VECTOR_V1 = {
+    "version": "rigor-foundry-prlimit-bwrap-v1",
+    "launcher_identity": "5" * 64,
+    "file_size_cap": FILE_SIZE_CAP,
+}
 
 
 def _evidence(
@@ -93,7 +96,13 @@ def _evidence(
 def _run(inventory: GitInventory, **changes: Any) -> ImportRun:
     """Return the recorded real run of the import profile on the inventory's content."""
     run = ImportRun(
-        PROFILE, _evidence(), STDOUT, b"", SARIF, LAUNCHER, inventory.tracked_content_digest
+        PROFILE,
+        _evidence(),
+        STDOUT,
+        b"",
+        SARIF,
+        SANDBOX_IDENTITY,
+        inventory.tracked_content_digest,
     )
     return dataclasses.replace(run, **changes)
 
@@ -142,8 +151,9 @@ def test_the_real_sandboxed_run_imports_as_executed_and_its_binding_verifies(
     assert record["tracked_content_digest"] == inventory.tracked_content_digest
     assert record["launch_vector"] == {
         "version": LAUNCH_VECTOR_VERSION,
-        "launcher_identity": LAUNCHER.identity_digest,
+        "sandbox_identity": SANDBOX_IDENTITY,
         "file_size_cap": FILE_SIZE_CAP,
+        "cap_method": CAP_METHOD,
     }
     assert rule_pack_digest() == digest and dict(RULES_BY_ID) == registered
 
@@ -280,7 +290,10 @@ def test_agreeing_multisets_bind_and_the_evidence_count_must_match(
         ("launch_vector.version", "rigor-foundry-bwrap-v1", "not the bounded import launch"),
         ("launch_vector.file_size_cap", FILE_SIZE_CAP - 1, "not the bounded import launch"),
         ("launch_vector.file_size_cap", float(FILE_SIZE_CAP), "not the bounded import launch"),
-        ("launch_vector.launcher_identity", "A" * 64, "launcher identity is not a SHA-256"),
+        ("launch_vector.version", ["rigor-foundry-bwrap-v2"], "not the bounded import launch"),
+        ("launch_vector.version", "rigor-foundry-prlimit-bwrap-v1", "do not match the schema"),
+        ("launch_vector.cap_method", "child-prlimit", "not the bounded import launch"),
+        ("launch_vector.sandbox_identity", "A" * 64, "sandbox identity is not a SHA-256"),
         ("launch_vector.extra", True, "fields do not match the schema"),
     ],
 )
@@ -309,6 +322,42 @@ def test_a_changed_binding_record_is_refused(
         record[name] = value
     with pytest.raises(ValueError, match=message):
         verify_executed_binding(record)
+
+
+def _with_vector(record: dict[str, Any], vector: dict[str, object]) -> dict[str, Any]:
+    """Return the record with another launch vector, its binding digest computed again."""
+    changed = {**record, "launch_vector": vector}
+    changed["binding_digest"] = canonical_digest(
+        {key: item for key, item in changed.items() if key != "binding_digest"}
+    )
+    return changed
+
+
+def test_a_version_1_record_verifies_as_recorded_and_never_mixes_with_version_2(
+    inventory: GitInventory,
+) -> None:
+    """A published version 1 record verifies by its own fields; mixed fields are refused.
+
+    Parameters
+    ----------
+    inventory : GitInventory
+        The producer repository's inventory.
+    """
+    _, binding = import_executed_sarif(_run(inventory), inventory=inventory, head=inventory.head)
+    record = json.loads(binding.to_json())
+    historical = _with_vector(record, LAUNCH_VECTOR_V1)
+    assert verify_executed_binding(historical)["launch_vector"] == LAUNCH_VECTOR_V1
+    for vector, message in (
+        ({**LAUNCH_VECTOR_V1, "cap_method": CAP_METHOD}, "do not match the schema"),
+        ({**LAUNCH_VECTOR_V1, "launcher_identity": "A" * 64}, "launcher identity is not"),
+        ({**LAUNCH_VECTOR_V1, "file_size_cap": FILE_SIZE_CAP + 1}, "not the bounded import"),
+        (
+            {**record["launch_vector"], "launcher_identity": "5" * 64},
+            "do not match the schema",
+        ),
+    ):
+        with pytest.raises(ValueError, match=message):
+            verify_executed_binding(_with_vector(record, vector))
 
 
 def test_a_binding_whose_evidence_names_another_profile_is_refused(

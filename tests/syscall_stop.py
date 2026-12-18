@@ -328,7 +328,9 @@ def _run_reported(
         held = await_stop(process, report, time.monotonic() + timeout)
         assert tracing_state(held) == "t", "the reported child is not held"
         action(held)
-        os.kill(held, signal.SIGCONT)
+        # The command itself may have ended the held process while it was held.
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(held, signal.SIGCONT)
         finished = threading.Event()
         releaser = threading.Thread(target=release_later_stops, args=(report, finished))
         releaser.start()

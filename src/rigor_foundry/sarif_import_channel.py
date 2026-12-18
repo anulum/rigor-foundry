@@ -28,6 +28,8 @@ from typing import TYPE_CHECKING, Final, Protocol, final
 from .sarif_import_document import MAX_SARIF_BYTES, SarifImportRefused
 
 if TYPE_CHECKING:
+    import subprocess  # nosec B404
+
     from .adapter_profiles import AdapterProfileEvidence
 
 _NAME: Final = "rigor-second-output"
@@ -73,9 +75,12 @@ class SecondOutput(Protocol):
         """Return the run's arguments, with relative targets and the channel's path."""
 
     def wrap(
-        self, launch: tuple[str, ...], descriptors: tuple[int, ...]
+        self, launch: tuple[str, ...], descriptors: tuple[int, ...], sandbox_identity: str
     ) -> tuple[tuple[str, ...], tuple[int, ...]]:
-        """Return the launch vector behind its bound, and the descriptors it inherits."""
+        """Return the attested sandbox's launch vector and the descriptors it inherits."""
+
+    def started(self, process: subprocess.Popen[bytes], deadline: float) -> None:
+        """Bound the started sandbox before its tool runs, by the run's deadline."""
 
     def complete(self, evidence: AdapterProfileEvidence, stdout: bytes, stderr: bytes) -> None:
         """Receive the run's evidence and output once the run has ended."""

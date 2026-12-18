@@ -16,24 +16,26 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
 from repository_audit_git_repository import GitRepository
-from syscall_stop import StopRule, run_inspected
+from syscall_stop import StopRule, run_inspected, strace_executable
 from test_adapter_profiles import _write_osv_database
 
 from rigor_foundry.adapter_profiles import profile_by_name
 from rigor_foundry.adapter_runtime import SANDBOX_TOOL
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.git_inventory import load_git_inventory
-from rigor_foundry.launcher_provenance import _handle, inspect_prlimit
 from rigor_foundry.policy_models import AdapterSpec
+from rigor_foundry.sandbox_provenance import inspect_bubblewrap
 from rigor_foundry.sarif_import import import_executed_sarif
 from rigor_foundry.sarif_import_binding import verify_executed_binding
 from rigor_foundry.sarif_import_channel import SecondOutputChannel
 from rigor_foundry.sarif_import_document import MAX_SARIF_BYTES, SarifImportRefused
 from rigor_foundry.sarif_import_execution import (
+    CAP_METHOD,
     FILE_SIZE_CAP,
     LAUNCH_VECTOR_VERSION,
     SecondOutputRun,
@@ -53,6 +55,9 @@ RULES = (
 # Bubblewrap opens /proc only while it builds the sandbox, after its own exec and before the
 # tool runs; its version and help probes exit before that, so this holds the real launch.
 SANDBOX_SETUP = StopRule("openat", Path("/proc"))
+# The sandboxed tool opens its configuration only after the sandbox started it, so this
+# holds the tool itself, inside the sandbox, with the limits it really runs under.
+TOOL_CONFIGURATION = StopRule("openat", Path("/workspace/security/semgrep.yml"))
 # A descriptor named in an argument vector by path.
 FD_REFERENCE = re.compile(r"/(?:proc/self/fd|dev/fd)/(\d+)")
 # Runs one built-in profile adapter and prints whether it completed and its command digest.
@@ -101,6 +106,46 @@ print(run.evidence.status)
 """
 
 
+# Starts a real sandbox through the import run's start hook, optionally under a lower hard
+# file-size limit, with a tool that only writes a marker file; prints the refusal reason,
+# or "started". After a refusal it waits a second, so a tool that was let go would have
+# written its marker by the time the test looks.
+RUN_BOUNDED = """
+import resource
+import sys
+import time
+from rigor_foundry.adapter_runtime import stream_process
+from rigor_foundry.sarif_import_channel import SecondOutputChannel
+from rigor_foundry.sarif_import_document import SarifImportRefused
+from rigor_foundry.sarif_import_execution import SecondOutputRun
+from rigor_foundry.sarif_import_profile import import_profile_by_name
+
+marker, hard_limit, timeout, *sandbox = sys.argv[1:]
+if hard_limit:
+    resource.setrlimit(resource.RLIMIT_FSIZE, (int(hard_limit), int(hard_limit)))
+with SecondOutputChannel() as channel:
+    run = SecondOutputRun(import_profile_by_name("semgrep-local-sarif-import-v1"), channel)
+    launch, descriptors = run.wrap(
+        (*sandbox, "--", "/bin/sh", "-c", f"echo ran > {marker}"), (), "0" * 64
+    )
+    try:
+        stream_process(
+            launch,
+            environment={"PATH": "/usr/bin:/bin"},
+            timeout_seconds=int(timeout),
+            pass_fds=descriptors,
+            on_start=run.started,
+        )
+    except SarifImportRefused as refused:
+        run.close()
+        time.sleep(1)
+        print(refused.reason)
+    else:
+        run.close()
+        print("started")
+"""
+
+
 @dataclasses.dataclass(frozen=True)
 class Launch:
     """The held launcher's real argument vector, open descriptors and file-size limit."""
@@ -145,6 +190,51 @@ def _launch(pid: int) -> Launch:
     )
     soft, hard = line.split()[3:5]
     return Launch(arguments, descriptors, (soft, hard))
+
+
+def _held_tool(pid: int) -> tuple[Launch, tuple[str, ...]]:
+    """Read the held tool's launch, and the argument vector of the sandbox that started it."""
+    status = Path(f"/proc/{pid}/status").read_text(encoding="utf-8")
+    parent = next(line.split()[1] for line in status.splitlines() if line.startswith("PPid:"))
+    sandbox = Path(f"/proc/{parent}/cmdline").read_bytes().split(b"\0")[:-1]
+    return _launch(pid), tuple(os.fsdecode(part) for part in sandbox)
+
+
+def _await_end(pid: int) -> bool:
+    """Wait at most 30 seconds for the held process to be gone; return whether it is."""
+    deadline = time.monotonic() + 30
+    while Path(f"/proc/{pid}").exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return not Path(f"/proc/{pid}").exists()
+
+
+def _sandbox(root: Path) -> tuple[str, ...]:
+    """Return a real Bubblewrap launch whose tool can write only under ``root``."""
+    return (
+        inspect_bubblewrap().policy.executable_path,
+        "--die-with-parent",
+        "--new-session",
+        "--unshare-all",
+        "--ro-bind",
+        "/",
+        "/",
+        "--bind",
+        str(root),
+        str(root),
+    )
+
+
+def _run_bounded(marker: Path, hard_limit: str, timeout: int, *sandbox: str) -> str:
+    """Run the bounded start in a child and return the line it printed last."""
+    completed = subprocess.run(
+        [sys.executable, "-c", RUN_BOUNDED, str(marker), hard_limit, str(timeout), *sandbox],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    return completed.stdout.splitlines()[-1]
 
 
 def _spec(name: str, profile: str, configuration: str, target: str) -> AdapterSpec:
@@ -245,7 +335,10 @@ def test_the_three_built_in_profiles_keep_their_exact_launch(tmp_path: Path) -> 
         )
         assert launch.arguments[-len(expected) - 2 :] == ("--", SANDBOX_TOOL, *expected)
         assert launch.arguments[0].startswith("/proc/self/fd/")
-        assert not any(part.startswith(("--fsize", "--sarif-output")) for part in launch.arguments)
+        assert not any(
+            part.startswith(("--fsize", "--sarif-output", "--info-fd", "--block-fd"))
+            for part in launch.arguments
+        )
         assert launch.inherited == launch.named and len(launch.inherited) == 2
         executable = profile_by_name(spec.profile).executable
         assert command_digest == canonical_digest((executable, *expected))
@@ -254,10 +347,10 @@ def test_the_three_built_in_profiles_keep_their_exact_launch(tmp_path: Path) -> 
 def test_a_real_semgrep_run_writes_sarif_that_imports_as_executed(tmp_path: Path) -> None:
     """The bounded run's second output binds to its JSON and imports as executed.
 
-    The launch is checked in a child under strace, held when Bubblewrap opens /proc after
-    the attested launcher started it: its real argument vector, its four inherited
-    descriptors and the file-size limit the launcher set. The run whose records are
-    checked then happens in this process.
+    The launch is checked in a child under strace, held when the sandboxed tool opens its
+    configuration: the tool's real argument vector, its channel descriptor and the
+    file-size limit it runs under, and the argument vector of the Bubblewrap that started
+    it. The run whose records are checked then happens in this process.
 
     Parameters
     ----------
@@ -265,21 +358,21 @@ def test_a_real_semgrep_run_writes_sarif_that_imports_as_executed(tmp_path: Path
         Owned repository allocation.
     """
     repository = _semgrep_repository(tmp_path / "repository")
-    completed, launch = run_inspected(
+    completed, (tool, sandbox) = run_inspected(
         [sys.executable, "-c", RUN_IMPORT, str(repository.root)],
-        SANDBOX_SETUP,
-        _launch,
+        TOOL_CONFIGURATION,
+        _held_tool,
         timeout=180,
     )
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines()[-1] == "findings"
-    assert launch.arguments[0].startswith("/proc/self/fd/")
-    assert launch.arguments[-2] == "src"
-    assert launch.arguments[-1].startswith("--sarif-output=/dev/fd/")
-    assert launch.file_size_limit == (str(FILE_SIZE_CAP), str(FILE_SIZE_CAP))
-    assert len(launch.inherited) == 4
-    (launcher,) = launch.inherited - launch.named
-    assert launch.descriptors[launcher] == inspect_prlimit().policy.executable_path
+    assert tool.file_size_limit == (str(FILE_SIZE_CAP), str(FILE_SIZE_CAP))
+    assert tool.arguments[-2] == "src"
+    channel = int(tool.arguments[-1].removeprefix("--sarif-output=/dev/fd/"))
+    assert tool.descriptors[channel].startswith("/memfd:rigor-second-output")
+    assert sandbox[0].startswith("/proc/self/fd/")
+    assert (sandbox[1], sandbox[3]) == ("--info-fd", "--block-fd")
+    assert not any(part.startswith("--fsize") for part in sandbox)
     run = run_import_profile(
         repository.root,
         PROFILE,
@@ -302,7 +395,12 @@ def test_a_real_semgrep_run_writes_sarif_that_imports_as_executed(tmp_path: Path
     )
     record = verify_executed_binding(json.loads(binding.to_json()))
     assert record["consistent_findings"] == 1 and record["launch_vector"] == run.launch_vector
-    assert record["launch_vector"]["launcher_identity"] == inspect_prlimit().identity_digest
+    assert record["launch_vector"] == {
+        "version": LAUNCH_VECTOR_VERSION,
+        "sandbox_identity": inspect_bubblewrap().identity_digest,
+        "file_size_cap": FILE_SIZE_CAP,
+        "cap_method": CAP_METHOD,
+    }
     assert record["tracked_content_digest"] == inventory.tracked_content_digest
 
 
@@ -407,30 +505,151 @@ def test_an_incomplete_run_never_reads_its_second_output(tmp_path: Path) -> None
     assert refused.value.reason == "incomplete-evidence"
 
 
-def test_the_bound_is_soft_and_hard_one_byte_past_the_limit_through_the_attested_launcher() -> (
-    None
-):
-    """The wrapped vector starts with the descriptor-bound launcher and its exact bound."""
-    attested = inspect_prlimit()
+def test_the_wrapped_launch_reports_its_child_and_waits_for_the_bound() -> None:
+    """Bubblewrap gets its info and block descriptors, and the channel is passed on."""
     assert FILE_SIZE_CAP == MAX_SARIF_BYTES + 1
-    with (
-        _handle(Path(attested.policy.executable_path), attested.policy) as launcher,
-        SecondOutputChannel() as channel,
-    ):
-        run = SecondOutputRun(PROFILE, channel, launcher)
-        launch, descriptors = run.wrap(("/proc/self/fd/9", "--unshare-all"), (9, 10))
-        assert launch == (
-            launcher.execution_path,
-            f"--fsize={MAX_SARIF_BYTES + 1}:{MAX_SARIF_BYTES + 1}",
-            "--",
-            "/proc/self/fd/9",
-            "--unshare-all",
-        )
-        assert descriptors == (9, 10, launcher.descriptor, channel.descriptor)
-        assert (
-            run.command_arguments("/workspace/r.yaml", ("src",))[-1]
-            == f"--sarif-output={channel.path}"
-        )
+    with SecondOutputChannel() as channel:
+        run = SecondOutputRun(PROFILE, channel)
+        launch, descriptors = run.wrap(("/proc/self/fd/9", "--unshare-all"), (9, 10), "4" * 64)
+        try:
+            info, block = int(launch[2]), int(launch[4])
+            assert launch == (
+                "/proc/self/fd/9",
+                "--info-fd",
+                str(info),
+                "--block-fd",
+                str(block),
+                "--unshare-all",
+            )
+            assert descriptors == (9, 10, info, block, channel.descriptor)
+            assert run.sandbox_identity == "4" * 64
+            assert (
+                run.command_arguments("/workspace/r.yaml", ("src",))[-1]
+                == f"--sarif-output={channel.path}"
+            )
+        finally:
+            run.close()
+        run.close()
+
+
+def test_the_cap_is_set_before_the_sandbox_is_let_go(tmp_path: Path) -> None:
+    """The start hook sets the child's cap before it writes Bubblewrap's block descriptor.
+
+    The bounded start runs under strace, which records the real calls of the program
+    and its children. Among the program's own calls, the file-size limit on the sandbox
+    child precedes the one-byte write that lets Bubblewrap go on.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned trace and marker allocations.
+    """
+    trace = tmp_path / "trace"
+    marker = tmp_path / "marker"
+    completed = subprocess.run(
+        [
+            strace_executable(),
+            "-f",
+            "-qq",
+            "-o",
+            str(trace),
+            "-e",
+            "signal=none",
+            "-e",
+            "trace=prlimit64,write",
+            sys.executable,
+            "-c",
+            RUN_BOUNDED,
+            str(marker),
+            "",
+            "30",
+            *_sandbox(tmp_path),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "started"
+    calls = [line.split(" ", 1) for line in trace.read_text(encoding="utf-8").splitlines()]
+    program = calls[0][0]
+    own = [call for pid, call in calls if pid == program]
+    cap = next(
+        index
+        for index, call in enumerate(own)
+        if call.startswith("prlimit64(") and "RLIMIT_FSIZE" in call
+    )
+    release = next(
+        index
+        for index, call in enumerate(own)
+        if call.startswith("write(") and ', "\\n", 1' in call
+    )
+    assert f"rlim_cur={FILE_SIZE_CAP}, rlim_max={FILE_SIZE_CAP}" in own[cap]
+    assert cap < release
+
+
+def test_a_sandbox_that_fails_before_reporting_its_child_is_refused(tmp_path: Path) -> None:
+    """Bubblewrap refusing its options reports no child, so nothing is bounded or run.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned marker allocation.
+    """
+    marker = tmp_path / "marker"
+    sandbox = (inspect_bubblewrap().policy.executable_path, "--no-such-option")
+    assert _run_bounded(marker, "", 30, *sandbox) == "bound-unconfirmed"
+    assert not marker.exists()
+
+
+def test_a_child_that_cannot_take_the_bound_is_ended_before_its_tool_runs(
+    tmp_path: Path,
+) -> None:
+    """A hard limit below the cap cannot be raised, so the sandbox ends before the tool.
+
+    An unprivileged process cannot raise a hard limit, and the sandbox child inherits the
+    lower one from its caller, so setting the cap on it fails for real. The same sandbox
+    with the inherited limits runs its tool, which writes the marker.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned marker allocations.
+    """
+    started = tmp_path / "started"
+    assert _run_bounded(started, "", 30, *_sandbox(tmp_path)) == "started"
+    assert started.read_text(encoding="utf-8") == "ran\n"
+    marker = tmp_path / "marker"
+    lowered = str(FILE_SIZE_CAP - 1)
+    assert _run_bounded(marker, lowered, 30, *_sandbox(tmp_path)) == "bound-unconfirmed"
+    assert not marker.exists()
+
+
+def test_a_sandbox_that_does_not_report_its_child_by_the_deadline_is_ended(
+    tmp_path: Path,
+) -> None:
+    """A sandbox held before it reports its child is ended at the run's deadline.
+
+    Bubblewrap is held under strace when it opens /proc, before it creates the child, and
+    stays held until the run with a two-second deadline has ended it.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned marker allocation.
+    """
+    marker = tmp_path / "marker"
+    completed, ended = run_inspected(
+        [sys.executable, "-c", RUN_BOUNDED, str(marker), "", "2", *_sandbox(tmp_path)],
+        SANDBOX_SETUP,
+        _await_end,
+        timeout=60,
+    )
+    assert ended
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "bound-unconfirmed"
+    assert not marker.exists()
 
 
 def test_a_checkout_that_moves_between_inventory_and_run_is_refused(tmp_path: Path) -> None:

@@ -28,7 +28,7 @@ from .adapter_runtime import process_output_digest
 from .audit_primitives import canonical_digest, require_exact_fields, require_mapping
 from .render_output import json_document
 from .sarif_import_document import SarifImportRefused
-from .sarif_import_execution import FILE_SIZE_CAP, LAUNCH_VECTOR_VERSION, ImportRun
+from .sarif_import_execution import CAP_METHOD, FILE_SIZE_CAP, LAUNCH_VECTOR_VERSION, ImportRun
 from .sarif_import_producers import _VERSION
 from .sarif_import_profile import ImportProfile, import_profile_by_name
 from .sarif_import_report import ImportReport
@@ -55,7 +55,19 @@ _FIELDS: Final = frozenset(
         "binding_digest",
     }
 )
-_VECTOR_FIELDS: Final = frozenset({"version", "launcher_identity", "file_size_cap"})
+# Each launch vector version has its own exact fields and the field naming its attested
+# identity. Version 1 records name the prlimit launcher of the published runs before
+# 2026-12-18; they are verified as recorded, and new runs write version 2 only.
+_VECTOR_SHAPES: Final = {
+    "rigor-foundry-prlimit-bwrap-v1": (
+        frozenset({"version", "launcher_identity", "file_size_cap"}),
+        "launcher_identity",
+    ),
+    LAUNCH_VECTOR_VERSION: (
+        frozenset({"version", "sandbox_identity", "file_size_cap", "cap_method"}),
+        "sandbox_identity",
+    ),
+}
 _PROVENANCE_FIELDS: Final = frozenset({"provenance", "profile_evidence_digest", "report_digest"})
 _DIGEST: Final = re.compile(r"[0-9a-f]{64}")
 Finding = tuple[str, str, int]
@@ -345,11 +357,20 @@ def verify_executed_binding(value: object) -> dict[str, object]:
     _require_digest(data["tracked_content_digest"], "tracked content digest")
     _require_digest(data["import_content_sha256"], "import content digest")
     vector = require_mapping(data["launch_vector"], "launch vector")
-    require_exact_fields(vector, _VECTOR_FIELDS, "launch vector")
-    cap = vector["file_size_cap"]
-    if vector["version"] != LAUNCH_VECTOR_VERSION or type(cap) is not int or cap != FILE_SIZE_CAP:
+    version = vector.get("version")
+    shape = _VECTOR_SHAPES.get(version) if isinstance(version, str) else None
+    if shape is None:
         raise ValueError("the launch vector is not the bounded import launch")
-    _require_digest(vector["launcher_identity"], "launcher identity")
+    fields, identity = shape
+    require_exact_fields(vector, fields, "launch vector")
+    cap = vector["file_size_cap"]
+    if (
+        type(cap) is not int
+        or cap != FILE_SIZE_CAP
+        or vector.get("cap_method", CAP_METHOD) != CAP_METHOD
+    ):
+        raise ValueError("the launch vector is not the bounded import launch")
+    _require_digest(vector[identity], identity.replace("_", " "))
     body = {key: item for key, item in data.items() if key != "binding_digest"}
     if data["binding_digest"] != canonical_digest(body):
         raise ValueError("the binding digest does not match its fields")

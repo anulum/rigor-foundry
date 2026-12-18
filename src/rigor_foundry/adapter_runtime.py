@@ -16,6 +16,7 @@ import signal
 import subprocess  # nosec B404
 import sys
 import time
+from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -371,8 +372,14 @@ def stream_process(
     environment: dict[str, str],
     timeout_seconds: int,
     pass_fds: tuple[int, ...] = (),
+    on_start: Callable[[subprocess.Popen[bytes], float], None] | None = None,
 ) -> ProcessOutput:
-    """Execute one process with a streaming aggregate output hard cap."""
+    """Execute one process with a streaming aggregate output hard cap.
+
+    ``on_start`` receives the started process and the run's monotonic deadline before
+    any output is read. If it raises, the process tree is ended before the error
+    propagates, so whatever it was holding back never runs.
+    """
     process = subprocess.Popen(  # nosec B603
         command,
         env=environment,
@@ -385,13 +392,21 @@ def stream_process(
     if process.stdout is None or process.stderr is None:
         _terminate_process_tree(process)
         raise RuntimeError("native audit output pipes were not created")
+    deadline = time.monotonic() + timeout_seconds
+    if on_start is not None:
+        try:
+            on_start(process, deadline)
+        except BaseException:
+            _terminate_process_tree(process)
+            process.stdout.close()
+            process.stderr.close()
+            raise
     stream_digests = {"stdout": hashlib.sha256(), "stderr": hashlib.sha256()}
     stream_bytes = {"stdout": 0, "stderr": 0}
     stream_buffers = {"stdout": bytearray(), "stderr": bytearray()}
     selector = selectors.DefaultSelector()
     selector.register(process.stdout, selectors.EVENT_READ, "stdout")
     selector.register(process.stderr, selectors.EVENT_READ, "stderr")
-    deadline = time.monotonic() + timeout_seconds
     truncated = False
     timed_out = False
     try:

@@ -200,7 +200,14 @@ and the SARIF export stay byte-identical.
   That binding is refused whenever the run's SARIF and JSON findings disagree.
   That includes two findings of one rule on one line, which share one candidate
   identity; the `declared` import of the same file stays possible. Such a run is
-  bounded by an attested `prlimit` to files of at most 32 MiB plus one byte.
+  bounded to files of at most 32 MiB plus one byte. Bubblewrap reports its
+  sandbox child and waits. RigorFoundry confirms that child and sets its soft
+  and hard file-size limits, and only then lets the tool start. A child that is
+  not reported by the run's deadline, cannot be confirmed or cannot take the
+  bound is ended before the tool starts, and the run is refused as
+  `bound-unconfirmed`. The binding names that launch as
+  `rigor-foundry-bwrap-v2`, with the attested Bubblewrap's identity. Bindings of
+  earlier runs, named `rigor-foundry-prlimit-bwrap-v1`, still verify.
   The bound covers every file the tool writes, its own temporary files
   included, so a scan whose temporary files pass 32 MiB fails closed; its
   `declared` import stays possible.
