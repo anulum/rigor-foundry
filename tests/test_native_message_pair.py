@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 from typing import TypedDict, cast
 
 import pytest
+from syscall_stop import StopRule, run_stopped
 
 from rigor_foundry.native_message_pair import (
     NativeMessageSelector,
@@ -288,38 +290,53 @@ def test_intervening_tool_event_is_not_owner_message(tmp_path: Path) -> None:
     assert verify_native_message_pair(**kwargs)["promotable"] is False
 
 
-def test_growth_past_budget_during_read_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Keep the streaming limit even if a source grows after the first fstat."""
-    path, kwargs = _fixture(tmp_path)
-    original_stat = os.stat
-    initial_size = path.stat().st_size
-    kwargs["limits"] = NativeReadLimits(
-        total_bytes=initial_size + 1, line_bytes=400, intervening_lines=3
-    )
-    called = False
+# Builds the native fixture in the given directory, then verifies it under a limit one
+# byte above its size and prints the refusal, or that it verified.
+_VERIFY_UNDER_A_TIGHT_LIMIT = """
+import sys
+from pathlib import Path
 
-    def growing_stat(
-        pathname: str | bytes | os.PathLike[str] | os.PathLike[bytes] | int,
-        *,
-        dir_fd: int | None = None,
-        follow_symlinks: bool = True,
-    ) -> os.stat_result:
-        """Delegate real stat reads and append bytes at the first relative native-source read."""
-        nonlocal called
-        result = original_stat(pathname, dir_fd=dir_fd, follow_symlinks=follow_symlinks)
-        if pathname == FILENAME and dir_fd is not None and not called:
-            called = True
-            with path.open("ab") as stream:
-                stream.write(_line({"type": "event_msg", "payload": {"type": "extra"}}))
-        return result
+sys.path.insert(0, sys.argv[2])
+from test_native_message_pair import _fixture
 
-    monkeypatch.setattr(os, "stat", growing_stat)
-    monkeypatch.setattr(os, "supports_dir_fd", os.supports_dir_fd | {growing_stat})
-    monkeypatch.setattr(
-        os, "supports_follow_symlinks", os.supports_follow_symlinks | {growing_stat}
+from rigor_foundry.native_message_pair import NativeReadLimits, verify_native_message_pair
+
+path, kwargs = _fixture(Path(sys.argv[1]))
+kwargs["limits"] = NativeReadLimits(
+    total_bytes=path.stat().st_size + 1, line_bytes=400, intervening_lines=3
+)
+try:
+    verify_native_message_pair(**kwargs)
+    print("verified")
+except ValueError as exc:
+    print(exc)
+"""
+
+
+def test_growth_past_budget_during_read_is_refused(tmp_path: Path) -> None:
+    """Keep the streaming limit even if a source grows after the first fstat.
+
+    The verification runs in a child under strace, held on leaving its first
+    status check of the transcript's name relative to its directory; the test
+    appends a real line to the transcript before it is read.
+    """
+    root = tmp_path / "native"
+    root.mkdir()
+
+    def grow() -> None:
+        with (root / FILENAME).open("ab") as stream:
+            stream.write(_line({"type": "event_msg", "payload": {"type": "extra"}}))
+
+    completed = run_stopped(
+        [
+            sys.executable,
+            "-c",
+            _VERIFY_UNDER_A_TIGHT_LIMIT,
+            str(root),
+            str(Path(__file__).resolve().parent),
+        ],
+        StopRule("newfstatat", Path(FILENAME)),
+        grow,
     )
-    with pytest.raises(ValueError, match="native transcript exceeds byte limit"):
-        verify_native_message_pair(**kwargs)
-    assert called
+    assert completed.returncode == 0, completed.stderr
+    assert "native transcript exceeds byte limit" in completed.stdout.splitlines()[-1]
