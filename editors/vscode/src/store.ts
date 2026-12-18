@@ -65,12 +65,17 @@ export class EvidenceStore {
   private report: LoadedReport | undefined;
   /** Current cross-bound review ledger, cleared when a report loads. */
   private reviews: LoadedReviews | undefined;
-  /** Opaque identity changed by successful loads and observed filesystem invalidation. */
+  /** Opaque identity changed only when a successful load chooses new evidence. */
   private selection = Symbol();
-  /** Selection identities associated with issued snapshots without extending the public view. */
-  private readonly snapshotSelections = new WeakMap<EvidenceSnapshot, symbol>();
-  /** Exact selection whose private byte pair last passed the canonical CLI. */
-  private validatedSelection: symbol | undefined;
+  /**
+   * Opaque validation epoch changed by every successful load and observed filesystem event.
+   * Every selection change is also an epoch change.
+   */
+  private epoch = Symbol();
+  /** Epochs associated with issued snapshots without extending the public view. */
+  private readonly snapshotEpochs = new WeakMap<EvidenceSnapshot, symbol>();
+  /** Exact epoch whose private byte pair last passed the canonical CLI. */
+  private validatedEpoch: symbol | undefined;
 
   /**
    * Return a new read-only projection of the currently loaded evidence.
@@ -85,9 +90,9 @@ export class EvidenceStore {
       ),
       reportPath: this.report?.path,
       reviewPath: this.reviews?.path,
-      canonicallyValidated: this.validatedSelection === this.selection,
+      canonicallyValidated: this.validatedEpoch === this.epoch,
     };
-    this.snapshotSelections.set(snapshot, this.selection);
+    this.snapshotEpochs.set(snapshot, this.epoch);
     return snapshot;
   }
 
@@ -118,7 +123,7 @@ export class EvidenceStore {
       contentSha256: evidence.contentSha256,
     };
     this.reviews = undefined;
-    this.clearCanonicalValidation();
+    this.select();
     return report;
   }
 
@@ -149,7 +154,7 @@ export class EvidenceStore {
       throw new EvidenceRefusal("evidence selection changed while loading the review ledger");
     }
     this.reviews = { value: document, path: file, contentSha256: evidence.contentSha256 };
-    this.clearCanonicalValidation();
+    this.select();
     return document;
   }
 
@@ -168,9 +173,11 @@ export class EvidenceStore {
     maximumBytes: number,
     timeoutMilliseconds: number,
   ): Promise<CommandResult> {
-    const selection = this.snapshotSelections.get(snapshot);
+    const epoch = this.snapshotEpochs.get(snapshot);
+    // The epoch changes with every new selection and every observed file event, so a load
+    // or a change on disk during validation both stop a validated status.
     const assertSelected = (): void => {
-      if (selection !== this.selection) {
+      if (epoch !== this.epoch) {
         throw new EvidenceRefusal("evidence selection changed during canonical validation");
       }
     };
@@ -180,7 +187,7 @@ export class EvidenceStore {
     if (report === undefined || reviews === undefined) {
       throw new EvidenceRefusal("load both the report and review ledger before validation");
     }
-    this.validatedSelection = undefined;
+    this.validatedEpoch = undefined;
     const readPair = async (): Promise<readonly [Buffer, Buffer]> => {
       const reportInput = await readBoundedJsonWithDigest(report.root, report.path, maximumBytes);
       const reviewInput = await readBoundedJsonWithDigest(report.root, reviews.path, maximumBytes);
@@ -224,13 +231,23 @@ export class EvidenceStore {
     }
     await readPair();
     assertSelected();
-    this.validatedSelection = selection;
+    this.validatedEpoch = epoch;
     return result;
   }
 
-  /** Invalidate validation and any pending completion after observed evidence changes. */
+  /**
+   * Invalidate validation and any pending completion after observed evidence changes.
+   * A review ledger load in flight keeps its selection: its result is bound by its own
+   * digest and read again at validation.
+   */
   public clearCanonicalValidation(): void {
-    this.validatedSelection = undefined;
+    this.validatedEpoch = undefined;
+    this.epoch = Symbol();
+  }
+
+  /** Record that a successful load chose new evidence, which also invalidates validation. */
+  private select(): void {
     this.selection = Symbol();
+    this.clearCanonicalValidation();
   }
 }

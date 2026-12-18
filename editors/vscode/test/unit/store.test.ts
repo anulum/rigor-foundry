@@ -67,6 +67,49 @@ async function run(): Promise<void> {
       assert.equal(store.snapshot().canonicallyValidated, true);
     });
 
+    await test("a file event during a ledger read clears validation without refusing the read", async () => {
+      const store = new EvidenceStore();
+      await store.loadReport(root, reportPath, maximumBytes);
+      await store.loadReviews(root, reviewPath, maximumBytes);
+      await store.validateReviews(store.snapshot(), cli, maximumBytes, 60_000);
+      assert.equal(store.snapshot().canonicallyValidated, true);
+      const loading = store.loadReviews(root, reviewPath, maximumBytes);
+      // The read is awaiting the filesystem; the watcher's invalidation runs now.
+      store.clearCanonicalValidation();
+      await loading;
+      assert.equal(store.snapshot().reviewPath, reviewPath);
+      assert.equal(store.snapshot().canonicallyValidated, false);
+      await store.validateReviews(store.snapshot(), cli, maximumBytes, 60_000);
+      assert.equal(store.snapshot().canonicallyValidated, true);
+    });
+
+    await test("a file event during canonical validation refuses the validated status", async () => {
+      const store = new EvidenceStore();
+      await store.loadReport(root, reportPath, maximumBytes);
+      await store.loadReviews(root, reviewPath, maximumBytes);
+      const validating = store.validateReviews(store.snapshot(), cli, maximumBytes, 60_000);
+      // Validation is awaiting its first read of the pair; the watcher's invalidation runs now.
+      store.clearCanonicalValidation();
+      await assert.rejects(validating, /selection changed during canonical validation/u);
+      assert.equal(store.snapshot().canonicallyValidated, false);
+    });
+
+    await test("a report loaded during a ledger read never receives the older ledger", async () => {
+      const store = new EvidenceStore();
+      await store.loadReport(root, reportPath, maximumBytes);
+      // The two reads finish in either order; in both, the newer report keeps no ledger.
+      const [ledger, report] = await Promise.allSettled([
+        store.loadReviews(root, reviewPath, maximumBytes),
+        store.loadReport(root, reportPath, maximumBytes),
+      ]);
+      assert.equal(report.status, "fulfilled");
+      if (ledger.status === "rejected") {
+        assert.match(String(ledger.reason), /selection changed while loading/u);
+      }
+      assert.equal(store.snapshot().reviewPath, undefined);
+      assert.equal(store.snapshot().canonicallyValidated, false);
+    });
+
     for (const file of [reportPath, reviewPath]) {
       await test(`refuses changed loaded bytes before validating ${path.basename(file)}`, async () => {
         const original = await readFile(file);
