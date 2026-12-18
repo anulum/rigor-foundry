@@ -286,6 +286,7 @@ def ubuntu_origin(directory: Path, answer: str) -> Iterator[tuple[dict[str, str]
         directory, dns_names=("security.ubuntu.com", "redirect.invalid")
     )
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(certificate, key)
     requests: Counter[str] = Counter()
 
@@ -304,7 +305,7 @@ def ubuntu_origin(directory: Path, answer: str) -> Iterator[tuple[dict[str, str]
                 self.end_headers()
             elif answer == "redirect" and host == "security.ubuntu.com":
                 self.send_response(302)
-                self.send_header("Location", "https://redirect.invalid" + self.path)
+                self.send_header("Location", "https://redirect.invalid/redirected.deb")
                 self.send_header("Content-Length", "0")
                 self.end_headers()
             elif answer == "size":
