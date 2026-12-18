@@ -41,10 +41,14 @@ async function portFile(context: TestContext, contents: string): Promise<string>
 
 /**
  * Hold a file under an exclusive Windows sharing lock until standard input closes.
+ * @param context - Test whose end stops the holder, so a failed assertion never leaves it.
  * @param file - File to lock.
  * @returns The PowerShell process, after it reports that it holds the lock.
  */
-async function holdLocked(file: string): Promise<ChildProcessWithoutNullStreams> {
+async function holdLocked(
+  context: TestContext,
+  file: string,
+): Promise<ChildProcessWithoutNullStreams> {
   const systemRoot = process.env["SystemRoot"];
   assert.ok(systemRoot && path.win32.isAbsolute(systemRoot));
   const powershell = path.join(systemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe");
@@ -56,7 +60,9 @@ async function holdLocked(file: string): Promise<ChildProcessWithoutNullStreams>
       "-Command",
       [
         "$ErrorActionPreference = 'Stop'",
-        "$handle = [System.IO.File]::Open($env:RIGOR_LOCKED_FILE, 'Open', 'Read', 'None')",
+        // A writer's handle, as the editor's own: Windows lets Node read past a
+        // FileShare.None handle that was opened only for reading.
+        "$handle = [System.IO.File]::Open($env:RIGOR_LOCKED_FILE, 'Open', 'ReadWrite', 'None')",
         "[Console]::Out.WriteLine('locked')",
         "[Console]::Out.Flush()",
         "[void][Console]::In.ReadLine()",
@@ -65,7 +71,12 @@ async function holdLocked(file: string): Promise<ChildProcessWithoutNullStreams>
     ],
     { env: { ...process.env, RIGOR_LOCKED_FILE: file }, stdio: ["pipe", "pipe", "pipe"] },
   );
-  const [first] = (await once(holder.stdout, "data")) as [Buffer];
+  context.after(() => {
+    holder.kill();
+  });
+  const [first] = (await once(holder.stdout, "data", {
+    signal: AbortSignal.timeout(30_000),
+  })) as [Buffer];
   assert.equal(first.toString("utf8").trim(), "locked");
   return holder;
 }
@@ -97,11 +108,16 @@ void test(
   { skip: process.platform !== "win32" },
   async (context) => {
     const file = await portFile(context, "43211\n/devtools/browser/owned\n");
-    const holder = await holdLocked(file);
-    await assert.rejects(readFile(file, "utf8"), { code: "EBUSY" });
-    const port = readWorkbenchPort(file, AbortSignal.timeout(30_000));
-    await delay(300);
-    await release(holder);
+    const holder = await holdLocked(context, file);
+    let port: Promise<number> | undefined;
+    try {
+      await assert.rejects(readFile(file, "utf8"), { code: "EBUSY" });
+      port = readWorkbenchPort(file, AbortSignal.timeout(30_000));
+      await delay(300);
+    } finally {
+      // Released before the test's own cleanup, which cannot remove a held file.
+      await release(holder);
+    }
     assert.equal(await port, 43211);
   },
 );
@@ -111,7 +127,7 @@ void test(
   { skip: process.platform !== "win32" },
   async (context) => {
     const file = await portFile(context, "43212\n");
-    const holder = await holdLocked(file);
+    const holder = await holdLocked(context, file);
     try {
       await assert.rejects(readWorkbenchPort(file, AbortSignal.timeout(500)), {
         name: "AbortError",
