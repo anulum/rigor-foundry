@@ -10,8 +10,8 @@
 The run is the built-in JSON profile run, with one more argument and one more inherited
 descriptor. Bubblewrap starts the sandbox and waits on a block descriptor; this process reads
 the sandbox child's process id from Bubblewrap's info descriptor, confirms it is that child,
-sets its soft and hard file-size limits one byte above the whole-file SARIF limit, reads them
-back, and only then lets the tool start. The tool's own writes, temporary files included, are
+sets its soft and hard file-size limits one byte above the whole-file SARIF limit, and only
+then lets the tool start. The tool's own writes, temporary files included, are
 bounded while it runs, so an over-large output fails the run instead of being cut. A child
 that cannot be confirmed and capped is ended before it starts the tool. The SARIF is read
 only when the JSON evidence is complete, and the evidence is returned only with it.
@@ -80,8 +80,11 @@ def _sandbox_child(info: bytes, bubblewrap: int) -> int:
         raise _unconfirmed("the sandbox info names no live sandbox child") from exc
     fields = dict(line.split(":", 1) for line in status.splitlines() if ":" in line)
     # The info descriptor's only writer is the attested Bubblewrap this run started, which
-    # names its own child, the first process of the namespace it reports. Nothing the run
-    # can arrange makes those disagree, so this refusal stays untested (CEO §8 note).
+    # names its own child, the first process of the namespace it reports. The one real
+    # event this guards is outside the run: something kills the blocked child, and its
+    # process id is reused before the status read. Only this check then stops the cap from
+    # landing on a stranger. Nothing the run can arrange produces that, so this refusal
+    # stays untested (CEO §8 note, f636 ruling on unit 1).
     if (
         fields.get("PPid", "").split() != [str(bubblewrap)]
         or fields.get("NSpid", "").split() != [str(child), "1"]
