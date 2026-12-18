@@ -109,3 +109,31 @@ void test(
     assert.equal(recovered.stderr.length, 0);
   },
 );
+
+void test(
+  "falls through a missing PATH directory to the next directory that holds the executable",
+  { skip: process.platform !== "win32" },
+  async (context) => {
+    const { runWindowsCommand } = await import("../../src/windowsProcess.js");
+    const root = await mkdtemp(path.join(tmpdir(), "rigor-native-path-"));
+    context.after(async () => {
+      await rm(root, { recursive: true, force: true });
+    });
+    // A real PATH whose first directory does not exist; Windows keeps the case-insensitive
+    // variable once, so every other spelling of PATH is dropped first.
+    const environment = {
+      ...Object.fromEntries(
+        Object.entries(process.env).filter(([key]) => key.toUpperCase() !== "PATH"),
+      ),
+      PATH: `${path.join(root, "missing")};${path.dirname(process.execPath)}`,
+    };
+    const result = await runWindowsCommand("node", ["-e", "process.stdout.write('ok')"], {
+      cwd: root,
+      environment,
+      timeoutMilliseconds: 10_000,
+      maximumOutputBytes: 8192,
+    });
+    assert.equal(result.code, 0);
+    assert.equal(result.stdout.toString("utf8"), "ok");
+  },
+);

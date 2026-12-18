@@ -582,22 +582,6 @@ void test("a job that empties after one polling interval settles", async () => {
   assert.equal(queries, 2);
 });
 
-void test("a missing first PATH candidate falls through to the next one", async () => {
-  const looked: string[] = [];
-  set("stat", (file) => {
-    looked.push(file);
-    return looked.length === 1
-      ? Promise.reject(Object.assign(new Error("missing"), { code: "ENOENT" }))
-      : Promise.resolve({ isFile: () => true });
-  });
-  const result = await supervisor.runWindowsCommand("tool", [], {
-    ...options,
-    environment: { PATH: "C:\\missing;C:\\tools" },
-  });
-  assert.equal(result.code, 0);
-  assert.deepEqual(looked, ["C:\\missing\\tool.exe", "C:\\tools\\tool.exe"]);
-});
-
 void test("a command whose input write completes in full succeeds", async () => {
   const result = await supervisor.runWindowsCommand("C:\\tools\\tool.exe", [], {
     ...options,
