@@ -2358,7 +2358,8 @@ and archive members as adversarial input.</p>
   resolution, argv-only invocation, a credential-free environment, a
   no-network read-only bubblewrap sandbox, mandatory timeouts, process-tree
   termination, disabled nested user namespaces, and a streaming aggregate
-  output hard cap. Bubblewrap must satisfy a versioned compatibility policy;
+  output hard cap. Only the descriptors a launch passes on purpose reach the
+  sandbox, and standard input is <code>/dev/null</code>. Bubblewrap must satisfy a versioned compatibility policy;
   evidence records its semantic version, executable digest, dpkg-reported
   package association/version/architecture/status, package-query executable
   digest, required-option surface, and policy identity, then verifies the same

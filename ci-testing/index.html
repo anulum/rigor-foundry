@@ -2076,6 +2076,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#pinned-strace-for-race-point-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pinned strace for race-point tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#full-size-sarif-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full-size SARIF run
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2202,6 +2224,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#pinned-strace-for-race-point-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pinned strace for race-point tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#full-size-sarif-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full-size SARIF run
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2234,17 +2278,31 @@ RigorFoundry — Interpreter test partitions and coverage
 
 <h1 id="interpreter-tests-and-coverage">Interpreter tests and coverage<a class="headerlink" href="#interpreter-tests-and-coverage" title="Permanent link">&para;</a></h1>
 <p>Each advertised Python interpreter runs the complete pytest collection in eight
-deterministic partitions. The final collection, after ordinary collection hooks,
-is the sole membership source. A longest-first schedule assigns whole modules
-to the least loaded partition using <code>.github/test-timings.json</code>. Item order,
-parameters and fixture context stay with the original pytest items. New modules
-receive the median across all valid historical module durations; removed modules are never collected
-from timing hints. The explicit
-<code>item-round-robin-v1</code> strategy permits a no-profile cold start; the CI-declared
-<code>module-lpt-v1</code> strategy requires its profile. Missing, empty, malformed, linked
-or unreadable expected profiles fail the run. Every
-partition installs the original hash-locked test, native and security tools and
-the separate documentation renderer.</p>
+partitions. Before any partition starts, one <code>shard-plan</code> job writes one plan per
+interpreter (<code>rigor.test-shard-plan.v1</code>), and every partition of that interpreter
+reads it; no partition chooses its own modules.</p>
+<ul>
+<li><strong>Discovery.</strong> The plan job finds the modules without importing them: every
+  <code>tests/**/test_*.py</code>, minus the separately required primary modules and the
+  conftest's literal <code>collect_ignore</code> names, which are the rules collection
+  applies here.</li>
+<li><strong>Durations.</strong> It restores each interpreter's newest timing record
+  (<code>rigor.test-timings.v2</code>) from the Actions cache and validates it as on save.
+  The record is checked against its cache key, and the plan binds the record's
+  digest and key.</li>
+<li><strong>Fallback.</strong> An interpreter whose record the cache evicted uses the newest
+  record of another interpreter, and the job says which.</li>
+<li><strong>Assignment.</strong> Whole modules go longest first to the least loaded partition.
+  A module with no record counts at the median, and a recorded module that no
+  longer exists drops out. With no usable record, the plan is an even split by
+  path, announced as a notice.</li>
+<li><strong>Matrix.</strong> The plan job proves that the test job's matrix runs exactly the
+  planned interpreters and partitions.</li>
+<li><strong>Growth.</strong> It warns when a partition is projected past 12 minutes (the job's
+  limit is 20), with the partition count that would fit and any module that
+  alone passes the target.</li>
+</ul>
+<p>The durations are scheduling advice, never an allowlist.</p>
 <p>The workflow invokes <code>python -m tools.run_test_shard --index 0 --count 8</code> for
 each index from zero through seven. This launcher requires the GitHub repository,
 run, attempt and head identity. It refuses existing output at <code>.rigor-test-shard</code>
@@ -2265,21 +2323,26 @@ sys.monitoring core does not support those contexts; its
 means that attribution may be incomplete. Keep subprocess branch measurement
 and separate ordinary/primary databases enabled. A successful test process
 with incomplete context attribution does not qualify that attribution.</p>
-<p>All partitions and consumers use the same versioned timing snapshot from their
-checkout. Its normalized content is bound into the source identity and retained
-observations in schema version 2; the launcher and union reject a different
-profile, strategy, algorithm version or legacy receipt. Costs use positive
-integer microseconds (nearest-even rounding, minimum one), doubled internally
-to represent even-sized medians exactly. Duration ties use module path order;
-load ties use the lowest shard index. Timing hints
-cannot remove tests or become coverage evidence. The initial snapshot aggregates
-all four Python 3.12 JUnit shards from workflow run <code>40844337454</code> at revision
-<code>1ba6c7893ef43102ca391aa7f621f7f19895c620</code>, containing 6,473 tests across
-374 modules. Durations are advisory seconds including setup and teardown.
-Refresh the snapshot from a complete successful collection and review the diff;
-independently restored mutable caches must never choose partition membership.
-Eight partitions reduce predicted per-job test work, but hosted runtime, queue
-delay and runner-minute changes require measurement after publication.</p>
+<p>Each partition reads its interpreter's plan from <code>.rigor-test-shard-plan/</code>. Its
+observations (schema version 4) name the plan's SHA-256. A collected module the
+plan does not name stops the partition before any test runs. The receipt (schema
+version 3) also records the partition's wall time.</p>
+<p>The union reads the same plan and refuses observations that name another plan,
+or a selection other than the plan's. A planned module that collects nothing on
+one interpreter, for example after a module-level <code>importorskip</code>, is reported as
+a notice, not refused. Native file runs read no plan; their observations say so.</p>
+<p>The plan artifact belongs to the run, not to an attempt. That alone does not let
+a failed-job-only rerun finish: each partition's evidence is named per attempt,
+and the union reads the current attempt only, so rerun the whole workflow. After
+a successful push
+to <code>main</code> only, a <code>shard-timings</code> job turns each interpreter's retained JUnit
+cases, selections and receipts into that interpreter's next timing record. It
+saves the record under a run-and-attempt key; pull requests read records but
+never write them. Each JUnit class is given to the one module whose dotted path
+it starts with, so a test class generated at import time is counted with its
+module. The job reports each partition's wall time beside the sum of its test
+times. The gap is import and collection time, which test times miss. A record
+that does not add up fails the job visibly.</p>
 <p>Each interpreter's union job downloads only artifacts from the same run attempt.
 <code>python -m tools.combine_test_shards --directory test-shards --count 8</code> requires
 exactly <code>shard-0</code> through <code>shard-7</code>, validates every input and refuses missing,
@@ -2324,6 +2387,29 @@ Linux jobs use such interpreters. uv's standalone CPython builds lack the
 constants, so on them those tests fail with <code>channel-unavailable</code> instead of
 being skipped. The package, its CLI and every other command still import and
 run there.</p>
+<h2 id="pinned-strace-for-race-point-tests">Pinned strace for race-point tests<a class="headerlink" href="#pinned-strace-for-race-point-tests" title="Permanent link">&para;</a></h2>
+<p>Some guards refuse a file that changes between their check and their use.</p>
+<p><strong>How the tests reach that window.</strong> They run the real product in a child under
+strace, which holds the child on leaving one chosen system call.
+<code>tests/syscall_stop.py</code> waits until the child stays in tracing stop, makes a
+real filesystem change, and continues it with <code>SIGCONT</code>. Nothing in the child is
+replaced; only the moment is chosen.</p>
+<p><strong>How the test shards get strace.</strong>
+- Each <code>test</code> shard installs strace from Ubuntu's own pool with
+  <code>tools/install_strace.py</code>: Ubuntu noble's <code>strace</code> 6.8-0ubuntu2, verified by
+  size and SHA-256. After <code>dpkg -i</code>, the step checks the installed executable's
+  digest.
+- Its dependency <code>libunwind8</code> is retained from a pin only when <code>dpkg-query</code>
+  finds it missing. Every other dependency must already be installed, so the
+  pinned set stays closed.
+- The job sets <code>RIGOR_REQUIRE_STRACE=1</code>. A shard without strace therefore fails,
+  where elsewhere these tests are skipped.</p>
+<h2 id="full-size-sarif-run">Full-size SARIF run<a class="headerlink" href="#full-size-sarif-run" title="Permanent link">&para;</a></h2>
+<p>The import profile's launcher caps every file the tool writes just above the
+32 MiB SARIF limit. One test makes Semgrep's real SARIF larger than that cap and
+checks that the run fails instead of binding a cut report. It takes tens of
+seconds, so it runs only where <code>RIGOR_REQUIRE_FULL_SIZE_SARIF=1</code> is set. The
+<code>test</code> job sets it, and the CI workflow guard refuses the job without it.</p>
 
 
 

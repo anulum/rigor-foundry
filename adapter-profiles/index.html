@@ -2374,9 +2374,9 @@ those other domains are required.</p>
 <p>One further profile, <code>semgrep-local-sarif-import-v1</code>, is <strong>import-only</strong>. It is not
 one of the built-in profiles above, and <code>native_audits</code> cannot name it. It runs
 the unchanged Semgrep JSON profile command with relative targets and one more
-argument that writes SARIF to an inherited memory file, launched behind the
-attested util-linux <code>prlimit</code> with soft and hard file-size limits one byte above
-the 32 MiB SARIF limit. The three profiles above never use that launcher. The
+argument that writes SARIF to an inherited memory file. Its sandbox waits until
+RigorFoundry has set the sandbox child's soft and hard file-size limits one byte
+above the 32 MiB SARIF limit. The three profiles above start without that wait. The
 JSON run stays the execution authority, and its evidence appears only inside the
 binding record
 that ties the SARIF to that run; see
@@ -2466,6 +2466,13 @@ uses UID/GID 65534, clears the environment, provides a private tmpfs, disables
 telemetry and Semgrep metrics/version checks, and binds the system CA bundle's
 content digest. Version output and the executable bytes are recorded and the
 retained descriptor is revalidated after the scan.</p>
+<p>Bubblewrap runs from a descriptor that only the starting function holds,
+through that process's own <code>/proc/&lt;pid&gt;/fd</code> link, so neither Bubblewrap nor the
+tool inherits that descriptor. Only the descriptors a launch passes on purpose
+reach the sandbox: the tool's descriptor for its read-only mount and, for the
+SARIF import, its channel and Bubblewrap's info and block pipes. Standard input
+is <code>/dev/null</code>. If the child may not open that link, the launch is refused as
+<code>SandboxLaunchRefused</code>, and no other path is tried.</p>
 <p>Semgrep runs local configuration only:</p>
 <pre><code class="language-text">semgrep scan --config CONFIG --json --error --metrics off
   --disable-version-check --no-rewrite-rule-ids TARGET...
@@ -2560,6 +2567,11 @@ source-checkout/CI tools, not part of the local-only runtime wheel. PyPI adopter
 must provision the exact analyser through an independently verified deployment
 step. Other platforms need an independently pinned installer before this
 profile can be claimed available.</p>
+<p>The Trivy pins are the repository's by default. <code>--pins FILE</code> reads them
+instead from a JSON object of at most 4 KiB that names exactly
+<code>checksum_sha256</code>, <code>archive_sha256</code> and <code>binary_sha256</code> as lower-case SHA-256
+digests. The download hosts, bounds and checks stay the same, so a pin file
+changes which bytes are accepted, never where they come from.</p>
 <p>The fixed contracts follow the upstream
 <a href="https://semgrep.dev/docs/category/local-and-cli-scans">Semgrep local/CLI scan guidance</a>,
 <a href="https://trivy.dev/docs/latest/guide/target/filesystem/">Trivy filesystem target</a>,
@@ -2571,8 +2583,7 @@ interfaces. Installer pins refer to the immutable
 and <a href="https://github.com/google/osv-scanner/releases/tag/v2.4.0">OSV-Scanner 2.4.0 release</a>,
 not to moving latest-release URLs.</p>
 <p>Trivy 0.76.1's official Go 1.27.3 binaries include the certificate distrust
-mitigation for CVE-2026-111943. The measurements below retain the older versions
-that actually produced them.</p>
+mitigation for CVE-2026-111943.</p>
 <h2 id="measured-performance">Measured performance<a class="headerlink" href="#measured-performance" title="Permanent link">&para;</a></h2>
 <p><code>benchmarks/adapter_profiles.py</code> measures all three real tools through the same
 descriptor-bound Bubblewrap execution path against a committed seven-file
@@ -2581,8 +2592,8 @@ machine-readable JSON including
 host, Python and tool versions plus minimum, median, and maximum wall time.</p>
 <pre><code class="language-bash">.venv/bin/python benchmarks/adapter_profiles.py --iterations 3
 </code></pre>
-<p>On 2026-07-19, one bounded integration run per profile on a non-isolated Linux 6.17 x86-64
-workstation (12 logical CPUs, CPython 3.12.3) measured:</p>
+<p>On 2026-12-18, three bounded integration runs per profile on a non-isolated
+Linux 7.0 x86-64 workstation (12 logical CPUs, CPython 3.12.3) measured:</p>
 <table>
 <thead>
 <tr>
@@ -2595,21 +2606,21 @@ workstation (12 logical CPUs, CPython 3.12.3) measured:</p>
 <tbody>
 <tr>
 <td>OSV-Scanner 2.4.0</td>
-<td style="text-align: right;">2315.169 ms</td>
-<td style="text-align: right;">2315.169 ms</td>
-<td style="text-align: right;">2315.169 ms</td>
+<td style="text-align: right;">1204.8 ms</td>
+<td style="text-align: right;">1219.7 ms</td>
+<td style="text-align: right;">1265.5 ms</td>
 </tr>
 <tr>
-<td>Semgrep 1.170.0</td>
-<td style="text-align: right;">8804.784 ms</td>
-<td style="text-align: right;">8804.784 ms</td>
-<td style="text-align: right;">8804.784 ms</td>
+<td>Semgrep 1.184.0</td>
+<td style="text-align: right;">3370.8 ms</td>
+<td style="text-align: right;">3394.6 ms</td>
+<td style="text-align: right;">3397.0 ms</td>
 </tr>
 <tr>
-<td>Trivy 0.72.0</td>
-<td style="text-align: right;">3270.411 ms</td>
-<td style="text-align: right;">3270.411 ms</td>
-<td style="text-align: right;">3270.411 ms</td>
+<td>Trivy 0.76.1</td>
+<td style="text-align: right;">1819.0 ms</td>
+<td style="text-align: right;">1821.2 ms</td>
+<td style="text-align: right;">1838.1 ms</td>
 </tr>
 </tbody>
 </table>

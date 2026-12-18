@@ -1139,6 +1139,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tier-0-v2-repository-audit-provisional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tier 0 v2 repository audit (provisional)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#standards-audit-provisional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Standards audit (provisional)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#plan-admission-attestation-provisional" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2539,6 +2561,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tier-0-v2-repository-audit-provisional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tier 0 v2 repository audit (provisional)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#standards-audit-provisional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Standards audit (provisional)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#plan-admission-attestation-provisional" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2844,6 +2888,328 @@ deadline semantics, payload partitions, exit codes, and legal-claims boundary.
 See <a href="../cra-rules/">CRA readiness rules and StandardPack</a> for policy activation,
 rule verification, pack signing, campaign integration, and the enforcement
 prohibition.</p>
+<h2 id="tier-0-v2-repository-audit-provisional">Tier 0 v2 repository audit (provisional)<a class="headerlink" href="#tier-0-v2-repository-audit-provisional" title="Permanent link">&para;</a></h2>
+<pre><code class="language-bash">rigor tier0-audit --profile enterprise_repository_tier0_profile.json \
+  --repository path/to/repository --kind flagship \
+  --snapshot mirror-snapshot.json --decision-record OWNER_DECISION_x.md \
+  --evidence-root path/to/evidence --out tier0.json
+</code></pre>
+<p>The provisional <code>tier0-audit</code> command audits one repository against the ratified
+Tier 0 v2 profile and emits a <code>rigor.tier0.v1</code> result. The result has one cell per
+profile row (all 133), the status counts, and the digests of the inputs it used.</p>
+<ul>
+<li><strong>The profile</strong> is read from the path given and refused unless its SHA-256 is the
+  pinned digest. <code>--profile-sha256</code> names another digest for another revision.</li>
+<li><strong>The repository</strong> is read at <code>--revision</code>, or at <code>HEAD</code> when that is omitted.
+  Its own <code>v*</code> tags decide whether it is released.</li>
+<li><strong>The GitHub mirror's settings and the PyPI state</strong> come from a captured
+  <code>rigor.tier0.snapshot.v1</code> file (<code>--snapshot</code>). The command makes no network
+  call. Without a snapshot there is no mirror and no publication, so the
+  publication rows stay <code>pending</code>.</li>
+<li><strong>Owner decision records</strong> (<code>--decision-record</code>, repeatable) are hashed. Their
+  digests are the decisions the AGPL baseline row accepts.</li>
+<li><strong>The evidence folder</strong> (<code>--evidence-root</code>) is searched for sealed SLSA
+  verification packets. Release row R02 is <code>y</code> only when one of them verifies the
+  repository's signer workflow.</li>
+<li><strong>An allowed-signers file</strong> (<code>--allowed-signers</code>) is the SSH allowed-signers list
+  against which the signed-head row reads the audited commit's signature. Without
+  it, Git uses whatever the repository's or the host's configuration names, so the
+  result can differ between hosts; with it, the result depends only on the file,
+  whose digest is recorded.</li>
+</ul>
+<p>The result is printed, or written to a new file with <code>--out</code>. The command exits 0
+once the audit is complete, whatever the cells say.</p>
+<p><code>--sarif-out</code> writes the result as SARIF 2.1.0 as well. A <code>gap</code> becomes an error,
+a <code>check</code> a warning and an <code>owner</code> row a note; other statuses are not findings.
+Each profile row is a rule <code>tier0/&lt;row&gt;</code>.</p>
+<ul>
+<li><strong>Profile text.</strong> The profile is licensed separately, so by default a rule
+  carries only the row id, a generic title and a link to this page.
+  <code>--sarif-profile-text</code> copies the row's practice and marker text into the rules
+  and names beside them the licence that the profile's REUSE <code>.license</code> file
+  declares. Without that file the option is refused.</li>
+<li><strong>Anchors.</strong> When the audited revision commits the exact profile given, each
+  finding points at its row's line in that file. Its
+  <code>primaryLocationLineHash</code> comes from the rule and the path only, so an alert
+  keeps its identity across commits.</li>
+<li><strong>Code scanning.</strong> <code>--code-scanning-sarif-out</code> writes only the anchored
+  findings, because code scanning needs a location. Findings without an anchor
+  stay in the <code>--sarif-out</code> artefact.</li>
+</ul>
+<h2 id="standards-audit-provisional">Standards audit (provisional)<a class="headerlink" href="#standards-audit-provisional" title="Permanent link">&para;</a></h2>
+<pre><code class="language-bash">rigor standards-audit --profile enterprise_repository_tier0_profile.json \
+  --repository path/to/repository --snapshot mirror-snapshot.json \
+  --registry standards.json \
+  --pack uwg-now-core.json --pack uwg-adopt-engineering.json \
+  --pack uwg-domain-regulatory.json --pack uwg-watch-horizon.json \
+  --repository-profile repository-profile.json --trust-store packs-trust.json \
+  --standards-profile-path standards/profile.json \
+  --practice-mapping openssf-mapping.json --out standards.json.result
+</code></pre>
+<p>The provisional <code>standards-audit</code> command audits one repository commit against
+the StandardPacks that ORDINANTIA compiles from its standards registry. It emits a
+<code>rigor.standards.v1</code> result for the commit and names every input by its digest.
+It computes the commit's <code>rigor.tier0.v1</code> result in the same run, with the same
+inputs as <code>tier0-audit</code> (<code>--profile</code>, <code>--repository</code>, <code>--revision</code>, <code>--snapshot</code>,
+<code>--decision-record</code>, <code>--evidence-root</code>, <code>--allowed-signers</code> and the Git trust
+options), and embeds it, so the Tier 0 cells it relies on are its own.</p>
+<ul>
+<li><strong>The registry</strong> is read from <code>--registry</code> and refused unless its SHA-256 is the
+  pinned digest. <code>--registry-sha256</code> names another, which is admitted only in a dry
+  run, so a substituted registry cannot shrink a production audit. RIGOR
+  recomputes from the registry what each pack must contain: the source digest and
+  the exact controls.</li>
+<li><strong>Each pack</strong> (<code>--pack</code>, repeatable) is admitted only if it parses, matches the
+  recomputed source digest and controls exactly, and carries the baseline licence
+  or a licence that names an owner decision whose record is supplied
+  (<code>--owner-decision</code>, repeatable). Its signature must verify against the keys of
+  <code>--trust-store</code>; without that file every pack is refused. A refused pack is
+  listed with every reason.</li>
+<li><strong>Applicability</strong> comes from the standard's class and scope domain in the
+  registry, the control's condition, and the repository profile
+  (<code>--repository-profile</code>, schema <code>rigor.standards.repository-profile.v1</code>: scope
+  domains, whether the repository is deployable and sellable, whether watched
+  standards are included, and its domain). A fact the decision needs and the
+  profile does not give makes the control's applicability <code>unknown</code>, never
+  "does not apply".</li>
+<li>
+<p><strong>Coverage.</strong> Every control of the registry appears in the result, whether or
+  not its pack was supplied, so a missing pack cannot shrink the audit.</p>
+</li>
+<li>
+<p><strong>Claims.</strong> The standards the repository claims come from a standards profile:
+  <code>--standards-profile-path</code> reads it from the audited commit, which binds the
+  claims to it; <code>--standards-profile</code> reads a file, whose claims stay unbound.
+  For each promoted claim (<code>implements</code>, <code>conformance-tested</code>, <code>certified</code>) RIGOR
+  checks the evidence: the Tier 0 rows the standard needs must be cited and be <code>y</code>
+  in its own Tier 0 result; each named artefact must be a regular file at the
+  commit with the stated SHA-256, read as raw bytes; the evidence digest must be
+  that artefact's, or the RFC 8785 digest of <code>{"artifacts": [...]}</code> in the given
+  order; one evidence digest may not serve two claims without distinct artefacts.
+  A framework standard needs a practice mapping (<code>--practice-mapping</code>, schema
+  <code>rigor.practice-mapping.v1</code>, provisional) for the same standard and repository,
+  and OpenSSF a valid badge level.</p>
+</li>
+<li><strong>The evidence map.</strong> Which Tier 0 rows each standard's checker evidence must
+  cite, which standards are frameworks needing a practice mapping, and which badge
+  levels a standard admits come from an evidence map maintained outside RIGOR
+  (<code>--evidence-map</code>, schema <code>rigor.standards-evidence-map.v1</code>), refused unless its
+  SHA-256 is the pinned one; <code>--evidence-map-sha256</code> names another, admitted only in
+  a dry run. Without a map those checks stay open.</li>
+<li><strong>Routes.</strong> A claim whose evidence is a digest without artefacts stays open
+  whatever rows it also cites. Artefacts on the checker route are checked at the
+  commit, but RIGOR does not yet tie a row's evidence files to the standard, so the
+  claim stays open on that association.</li>
+<li><strong>Gap or check.</strong> A bound claim that RIGOR can show to be false is <code>gap</code>, and so
+  is the verdict. Evidence it cannot verify yet stays <code>check</code>: a tool report or
+  test digest without a resolver, a CI link, a mapping or badge without
+  authentication, a cited row that is not <code>y</code>, or an unbound profile, which every
+  claim of an unbound profile says. Every reason carries a code.</li>
+<li><strong>Evidence contracts.</strong> A signed assessment of a control
+  (<code>--control-assessment</code>, repeatable, schema
+  <code>rigor.standards.control-assessment.v1</code>) is held to the control's evidence
+  contract, and a promoted claim without one stays open. The assessment names its
+  subject (repository, full commit, control and the digests of the control and of
+  its contract), the assessor, <code>assessed_at</code>, the decision, its evidence
+  references and reviewer attestations; reviewers sign everything else, with the
+  subject the audit expects, so an approval cannot move to another commit. Steps,
+  in order, stopping at the first that fails: the subject is the audited one; the
+  decision is <code>pass</code> or <code>fail</code>; it takes effect no earlier than the commit; the
+  reviewer roster (<code>--reviewer-roster</code>, <code>rigor.standards.reviewer-roster.v1</code>), the
+  review trust policy (<code>--review-trust-policy</code>, an offline trust policy with key
+  lifecycles) and the adapter locks (<code>--adapter-locks</code>,
+  <code>rigor.standards.adapter-locks.v1</code>) are supplied; every evidence item binds a
+  locked adapter; the evidence is fresh and covers every required adapter and type
+  at <code>assessed_at</code>; enough independent reviewers signed; evidence, reviews and keys
+  are still valid at the audit's own clock, read once when the command starts and
+  recorded as <code>audited_at</code>; every evidence item is a regular file of the commit
+  with its digest and size; and the roster, trust policy and locks are each pinned.
+  <code>assessed_at</code> is the effective-from instant the reviewers signed, not an
+  authenticated time.</li>
+<li><strong>Independent reviewers.</strong> A review counts when it was signed after the latest
+  observation it endorses and no later than <code>assessed_at</code>, holds both at
+  <code>assessed_at</code> and at <code>audited_at</code> (verified, unexpired, its key active then and
+  when it was signed), with a key the roster gives the reviewer's person, and that
+  person did not make the commit: neither the assessor, the author or committer,
+  anyone named by a <code>Seat:</code>, <code>Co-authored-by:</code>, <code>Signed-off-by:</code> or
+  <code>Authored by &lt;names&gt; (&lt;email&gt;)</code> line, nor any signer of the commit, found by the
+  SSH key in its signature. The names a commit records are its author's own
+  assertion, so an unsigned commit, or a signer the roster cannot name, leaves no
+  reviewer independent. One review counts per person, whatever aliases they use,
+  chosen only among reviews valid at both instants; the result records the
+  reviewers at <code>assessed_at</code> and those counted at both. A verified,
+  current and committed <code>fail</code> makes a promoted claim false, and a <code>gap</code> when the
+  claims are bound; a contract that holds stays <code>check</code>.</li>
+<li><strong>Publication.</strong> The result's <code>publication</code> block says whether the standards may
+  be published, and every coded reason they may not. RIGOR computes it and reads no
+  claim of it: the practice rows (exactly F01–F38 except F33, P01–P14, C01–C50,
+  R01–R25, T01–T07) come from its own Tier 0 result and must each be <code>y</code> or <code>n/a</code>
+  (<code>owner</code> is an unsettled owner cell, <code>gap</code>, <code>check</code>, <code>pending</code> and <code>target</code> are
+  incomplete); every applicable standard needs a promoted claim (an unsigned one is
+  counted as pending sign-off, a signed <code>planned</code> or an <code>aligned</code> one still blocks);
+  unknown applicability and a contradicted claim block. Decisions only the owner can
+  make come from a publication decision (<code>--publication-decision</code>,
+  <code>rigor.standards.publication-decision.v1</code>) for the exact repository, commit, Tier
+  0 profile, repository profile (<code>repository_profile_digest</code>, the RFC 8785 digest of
+  the profile's facts as RIGOR parsed them, whatever digest a caller reports),
+  applicable standards and practice rows: applicability sign-off, each <code>n/a</code> row by
+  name, the regulatory determination of a deployable and sellable repository (its
+  text and the text's SHA-256) and inventories of owner decisions and triage that
+  must cover every owner row, blocking row and contradiction. Covered but open items
+  still block, and every open item blocks on its own. The decision is current only
+  when pinned; it has no pinned digest yet, so <code>--publication-decision-sha256</code> is
+  admitted only in a dry run, and a decision made after the audit's instant refuses
+  the audit.</li>
+<li><strong>Header years.</strong> The result's <code>headers</code> block holds the copyright years of the
+  commit's headers to the pinned Tier 0 profile's <code>spdx_header_year_policy</code>, against
+  a base. No tag selects the base: only a release-base record (<code>--release-base</code>,
+  <code>rigor.standards.release-base.v1</code>: repository, release, the commit it peels to and
+  the tip it was selected for) or a pull-request base record (<code>--pr-base</code>,
+  <code>rigor.standards.pr-base.v1</code>: repository, number, exact head and base). One of
+  them at most; it must name this repository and commit, and its base must be a
+  commit object (an annotated tag's own id is refused), held, and a strict ancestor,
+  read from the commit objects alone (local grafts make it unverifiable, and the
+  commit-graph cache is not used). Changed files are those added, modified or
+  changed in type since the base, with renames off, so a moved or copied file is an
+  added one. The year is the UTC year of <code>audited_at</code>. Every committed file is read
+  as text, whatever attributes say. Within its first 20 lines a header carries <code>©
+  Concepts 1996–&lt;year&gt;</code> and <code>© Code 2020–&lt;year&gt;</code> (a <code>.license</code> sidecar may carry
+  <code>SPDX-FileCopyrightText: 1996-&lt;year&gt; … (concepts)</code> and <code>2020-&lt;year&gt; … (code)</code>)
+  with one end year; a changed file and the sidecar of a changed file need the
+  current year, any other file 2026 or later. A single year, another start year,
+  mixed or future years, half a pair and a stale year are each a coded finding; a
+  changed file without header lines is listed in <code>without_header</code>, for the
+  repository's own header policy. Only the years are read; the holder, the dash and
+  the rest of the line are the header form's concern. Without an admitted base the
+  block is unassessed. The records have no pinned digest yet, so
+  <code>--release-base-sha256</code> and <code>--pr-base-sha256</code> are admitted only in a dry run; an
+  unpinned record only diagnoses.</li>
+<li><strong>Release gate.</strong> The result's <code>release</code> block reports whether a released
+  repository's designated release is verified for SLSA provenance. It never
+  completes yet: every step runs and reports, and <code>complete</code> stays false with
+  <code>release-positive-path-unproven</code> until a real release of the qualifying pattern
+  has been read through it. The inputs are a release scope record
+  (<code>--release-scope</code>, <code>rigor.standards.release-scope.v1</code>: each repository
+  <code>released</code>, with its latest applicable release as of the capture, or <code>unknown</code>), a
+  verification packet (<code>--release-verification</code>), an independently captured assets
+  record (<code>--release-assets</code>), the Sigstore bundles (<code>--release-bundle</code>,
+  repeatable), a Sigstore trusted root (<code>--sigstore-root</code>), the sealed <code>gh
+  attestation verify</code> record (<code>--gh-verification-record</code>) and, for a reusable
+  workflow in another repository, a reviewed callee policy (<code>--callee-policy</code>).
+  Releases are named by their Git tag. Each bundle is verified in process under the
+  root for the release's repository, source commit and tag; no <code>gh</code> process runs and
+  no recorded output is trusted. The signed subjects must be exactly the
+  distributions, the tag object must be the release's annotated tag held by the
+  audited repository, and the source commit must be in the audited history. The
+  block then reports the authenticated classification: <code>inline</code> when the
+  certificate's signer is its caller, or the workflows' shape read at the source
+  commit (a reusable call by full SHA, granted and running <code>attest-build-provenance</code>
+  with exactly <code>id-token: write</code>, <code>attestations: write</code> and <code>contents: read</code>, is the
+  qualifying pattern; whether an attesting callee really builds what it attests is
+  established only by a reviewed callee policy entry for its exact committed
+  bytes, and a workflow whose bytes are not valid UTF-8 is never classified; other
+  known combinations are reported as a variant awaiting an equivalence decision;
+  anything unknown is unclassified). No record has a pinned digest yet, so the
+  <code>-sha256</code> pins are admitted only in a dry run.</li>
+<li><strong>The <code>surfaces</code> block.</strong> It reports what an audited commit shows publicly, under
+  RIGOR's own committed public-surface policy, whose SHA-256 the block records with
+  RIGOR's version:</li>
+<li><strong>Visibility</strong> comes from the Tier 0 snapshot (<code>--snapshot</code>), which is not
+    authenticated host evidence. Without it the coverage is unknown.</li>
+<li><strong>A public repository</strong> has every tracked file at the commit as a public
+    surface, and every file is read, binary or not. Each rule is a POSIX extended
+    expression that Git evaluates over the committed bytes. The rules cover agent
+    vendor and model names, transcript identifiers, private coordination paths,
+    preview markers, internal work identifiers and self-asserted conformance
+    badges.</li>
+<li><strong>Exceptions</strong> are exact strings scoped to a repository and paths, each with
+    its reason and the reading that admitted it.<ul>
+<li>Each match is judged on its own. A literal exception covers a match only
+  when an occurrence of its text contains the whole match. An exception
+  marked as a namespace prefix, ending in <code>-</code>, needs only to hold the
+  match's first character.</li>
+<li>An exception still pending a decision is reported, line by line, and keeps
+  the block incomplete.</li>
+<li>A badge exception must be one whole badge on a verifier's badge route.</li>
+<li>A finding reports the rule, path and line, never the text. A path that is
+  not UTF-8 is read under its exact bytes, reported as their hexadecimal
+  (<code>path_bytes</code>), and keeps the block incomplete.</li>
+</ul>
+</li>
+<li><strong>A README table row</strong> that lists a <code>planned</code> or <code>aligned</code> claim is a finding,
+    in a GitHub table with or without outer pipes.</li>
+<li><strong>Test evidence.</strong> For every promoted claim, on any surface and in a private
+    repository too, the block reports whether the claim has test evidence. It has
+    it only when its evidence routes raise no reason at all.</li>
+<li><strong>Generated outputs.</strong> <code>--surface-inventory</code>
+    (<code>rigor.standards.surface-inventory.v1</code>) lists every expected output with its
+    path, kind and SHA-256 for the audited repository and commit.
+    <code>--generation-record</code> (<code>rigor.standards.generation-record.v1</code>, repeatable)
+    states how RIGOR's conformance generator produced its six outputs: the source
+    revision, the generator's module, version and code digest, and every declared
+    input. The 13 metadata keys must all be present, none may be added, and
+    annotation lines are kept in numeric order. A record of the addendum generator
+    (<code>rigor.standards.addendum-generation-record.v1</code>) is given the same way. It
+    holds the scanner document and the Git blob id of every committed file the
+    generator read, not the files' bytes. Its generator code digest covers the
+    generator's whole package-internal import closure.<ul>
+<li>Coverage is exact. Every tracked generated output has one producing record
+  and every record output is inventoried. An output that is not listed is
+  found by its bytes and by its rendered header.</li>
+<li>Each record is judged three ways:</li>
+<li><strong>replayed:</strong> regeneration gives the committed bytes, and rendering the
+    README again reproduces it;</li>
+<li><strong>bound:</strong> its revision is the source, an ancestor, its repository is
+    the audited one, and its README is the regular blob it names, with the
+    digest its metadata holds. An addendum record binds when its files are
+    exactly the ones its document declares, <code>pylock.toml</code> included when the
+    source revision has one. Each must be the regular blob it names at the
+    source revision, and the same blob at the audited commit, except
+    <code>README.md</code>, which the generator rewrites;</li>
+<li><strong>owner:</strong> the audit holds no verified owner of the repository, so every
+    record's owner is unverified;</li>
+<li><strong>authorised:</strong> no audit input verifies the recorded lock, receipts or
+    claims yet, so it is never true.</li>
+<li>The <code>-sha256</code> pins pair one to one with the documents and are admitted only
+  in a dry run, because RIGOR pins no inventory or record yet.</li>
+</ul>
+</li>
+<li><strong>RIGOR's own commit.</strong> The block also records RIGOR's commit, when it runs
+    from a clean Git checkout.</li>
+<li><strong>Never complete yet.</strong> No supplied inventory or record is pinned, and no
+    record's authority is verified, so the block is never complete.</li>
+<li><strong>The <code>eligibility</code> block.</strong> It is recomputed after every gate and lists every
+  blocker with its gate and code, so no blocker hides another. The blockers are:</li>
+<li>a dry run;</li>
+<li>an open Tier 0 row;</li>
+<li>an incomplete publication, headers, release or surfaces block;</li>
+<li>an unknown release scope, or a historical assessment;</li>
+<li>unknown surface coverage;</li>
+<li>a control whose applicability is unknown, that nobody claims, that is a gap,
+    or that has not passed;</li>
+<li>the absent pack-signing authority.</li>
+</ul>
+<p>The last means it is never eligible yet.
+- <strong>The audit's instant.</strong> The command reads the UTC clock once when it starts,
+  records it as <code>audited_at</code>, and uses it for every time check, the header year
+  included.
+- <strong>Pins.</strong> Outside a dry run the Tier 0 profile, the registry and the evidence map
+  must be the pinned ones; the refusal names every input that is not. The roster,
+  review trust policy and adapter locks have no pinned digest yet: supplied without
+  one they are evaluated but only diagnose, and <code>--reviewer-roster-sha256</code>,
+  <code>--review-trust-policy-digest</code> and <code>--adapter-locks-sha256</code> are admitted only in a
+  dry run. The Tier 0 result must name the audited tree's repository, commit and
+  kind, and its digest is recorded.</p>
+<p>No control passes yet. A verified signature shows integrity, not authority, and
+signing StandardPacks needs an explicit pack-signing binding that the delegation
+authority has not issued. A control is therefore at most <code>check</code>, with the
+reasons that apply to it, unless a claim is shown false.</p>
+<p>Packs marked as dry runs, by any SemVer prerelease version or a dry-run source
+URI, are refused unless <code>--dry-run</code> is given. A dry-run result carries
+<code>"dry_run": true</code> and binds nothing: whatever its verdict, a consumer must refuse
+it for production use.</p>
+<p>The result is printed, or written to a new file with <code>--out</code>. The command exits 0
+once the audit is complete.</p>
 <h2 id="plan-admission-attestation-provisional">Plan admission attestation (provisional)<a class="headerlink" href="#plan-admission-attestation-provisional" title="Permanent link">&para;</a></h2>
 <pre><code class="language-bash">rigor plan-admission --changeset changeset.json --findings findings.json \
   --profile-lock-sha256 &lt;active profile lock&gt; --pack &lt;pack id&gt;=&lt;pack sha256&gt; \
