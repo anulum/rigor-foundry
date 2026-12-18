@@ -112,7 +112,12 @@ def installed_version(package: str) -> str | None:
         The installed version, or None when dpkg has no installed package.
     """
     completed = subprocess.run(  # nosec B603
-        ["dpkg-query", "--showformat=${db:Status-Status} ${Version}\\n", "--show", package],
+        [
+            "/usr/bin/dpkg-query",
+            "--showformat=${db:Status-Status} ${Version}\\n",
+            "--show",
+            package,
+        ],
         check=False,
         capture_output=True,
         shell=False,

@@ -348,7 +348,9 @@ def test_the_command_writes_sarif_anchored_on_a_committed_profile(
     )
     assert len(json.loads(full.read_text(encoding="utf-8"))["runs"][0]["results"]) == len(scanned)
     outside_profile = _write(tmp_path / "profile.json", pretty)
+    # REUSE-IgnoreStart
     _write(tmp_path / "profile.json.license", b"# SPDX-License-Identifier: LicenseRef-Profile\n")
+    # REUSE-IgnoreEnd
     full_out, scanning_out = tmp_path / "full-out.sarif", tmp_path / "scanning-out.sarif"
     outside = [*base, "--profile", str(outside_profile), "--sarif-profile-text"]
     assert (
@@ -423,7 +425,9 @@ def test_profile_text_needs_the_profiles_licence_file(
     assert "needs the profile's licence file" in refused.err and refused.out == ""
     _write(tmp_path / "profile.json.license", b"Copyright only\n")
     assert main([*arguments, "--sarif-out", str(tmp_path / "b.sarif")]) == 2
+    # REUSE-IgnoreStart
     assert "names no SPDX-License-Identifier" in capsys.readouterr().err
+    # REUSE-IgnoreEnd
 
 
 def test_the_command_records_the_allowed_signers_file(

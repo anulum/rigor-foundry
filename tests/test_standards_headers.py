@@ -46,11 +46,14 @@ def header(end: int, *, concepts: str = "1996", code: str = "2020") -> str:
 
 def sidecar(end: int) -> str:
     """Return a ``.license`` sidecar whose provenance lines end in ``end``."""
+    # The sidecar's tags are test data, not this file's licence.
+    # REUSE-IgnoreStart
     return (
         "# SPDX-License-Identifier: Apache-2.0\n"
         f"SPDX-FileCopyrightText: 1996-{end} Owner <owner@example.invalid> (concepts)\n"
         f"SPDX-FileCopyrightText: 2020-{end} Owner <owner@example.invalid> (code)\n"
     )
+    # REUSE-IgnoreEnd
 
 
 def _codes(lines: str, *, changed: bool, year: int = 2026) -> list[str]:

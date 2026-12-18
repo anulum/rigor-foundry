@@ -32,7 +32,10 @@ MAX_SNAPSHOT_BYTES: Final = 1024 * 1024
 MAX_DECISION_BYTES: Final = 1024 * 1024
 
 
+# The pattern and the refusal below name the tag; REUSE must not read them as this file's licence.
+# REUSE-IgnoreStart
 _LICENCE_LINE: Final = re.compile(r"^#?\s*SPDX-License-Identifier:\s*(\S.*?)\s*$", re.MULTILINE)
+# REUSE-IgnoreEnd
 
 
 def _profile_licence(profile: Path) -> str:
@@ -43,7 +46,9 @@ def _profile_licence(profile: Path) -> str:
     text = read_import_file(sidecar, maximum_bytes=MAX_DECISION_BYTES, label="profile licence")[0]
     match = _LICENCE_LINE.search(text.decode("utf-8", errors="replace"))
     if match is None:
+        # REUSE-IgnoreStart
         raise Tier0AuditError(f"{sidecar} names no SPDX-License-Identifier")
+        # REUSE-IgnoreEnd
     return match.group(1)
 
 
