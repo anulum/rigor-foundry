@@ -19,7 +19,6 @@ import pytest
 from test_native_source_pin import _pin
 
 from rigor_foundry.native_source_host import HostNativeSourceState, HostNativeSourceVerifier
-from rigor_foundry.native_source_pin import NativeSourcePin
 
 
 def _captures(kwargs: Mapping[str, object]) -> dict[str, bytes]:
@@ -31,48 +30,34 @@ def _captures(kwargs: Mapping[str, object]) -> dict[str, bytes]:
     return {"question_capture": question, "reply_capture": reply}
 
 
-def test_host_holds_selection_through_native_read(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Source bytes are checked while the host-selected snapshot is held."""
-    pin, kwargs, _ = _pin(tmp_path)
-    active = False
+def test_host_holds_selection_through_native_read(tmp_path: Path) -> None:
+    """Source bytes are checked while the host-selected snapshot is held.
+
+    The host state puts the real native source file in place when it is
+    entered and takes it away when it exits, so the verification succeeds
+    only if the pin reads the file while the state is held.
+    """
+    pin, kwargs, path = _pin(tmp_path)
+    away = path.with_name(f"{path.name}.away")
+    path.rename(away)
     entered = 0
-    original = NativeSourcePin.verify_with_host_pin
-
-    def checked_read(
-        self: NativeSourcePin,
-        *,
-        expected_pin_digest: str,
-        question_capture: bytes,
-        reply_capture: bytes,
-    ) -> dict[str, object]:
-        assert active
-        return original(
-            self,
-            expected_pin_digest=expected_pin_digest,
-            question_capture=question_capture,
-            reply_capture=reply_capture,
-        )
-
-    monkeypatch.setattr(NativeSourcePin, "verify_with_host_pin", checked_read)
 
     @contextmanager
     def state() -> Iterator[HostNativeSourceState]:
-        nonlocal active, entered
+        nonlocal entered
         entered += 1
-        active = True
+        away.rename(path)
         try:
             yield HostNativeSourceState(pin, pin.pin_digest, frozenset())
         finally:
-            active = False
+            path.rename(away)
 
     verifier = HostNativeSourceVerifier(state)
     result = verifier.verify(**_captures(kwargs))
     assert result["assertion_class"] == "host-pinned-native-integrity-only"
     assert result["promotable"] is False
     assert entered == 1
-    assert not active
+    assert away.exists() and not path.exists()
 
 
 @pytest.mark.parametrize(
