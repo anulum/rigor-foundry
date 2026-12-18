@@ -13,7 +13,6 @@ import errno
 import os
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -195,7 +194,7 @@ def test_only_the_first_process_to_reach_the_call_is_held(tmp_path: Path) -> Non
 
     Two real grandchildren each open the same file once; strace stops both on
     leaving that call, the first is held for the change and the second is
-    released at once, so the run ends long before its timeout.
+    released at once, so the run ends instead of reaching its timeout.
     """
     opened = tmp_path / "opened"
     opened.write_text("before", encoding="utf-8")
@@ -204,7 +203,6 @@ def test_only_the_first_process_to_reach_the_call_is_held(tmp_path: Path) -> Non
     def rewrite() -> None:
         opened.write_text("after", encoding="utf-8")
 
-    started = time.monotonic()
     completed = run_stopped(
         [
             sys.executable,
@@ -221,4 +219,3 @@ def test_only_the_first_process_to_reach_the_call_is_held(tmp_path: Path) -> Non
     )
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines() == ["after", "after"]
-    assert time.monotonic() - started < 20

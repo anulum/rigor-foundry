@@ -46,6 +46,10 @@ def site_without(prefixes: Sequence[str], destination: Path) -> Path:
     destination.mkdir()
     for directory in site.getsitepackages():
         root = Path(directory)
+        # A Debian or Ubuntu system Python, and a virtual environment made from
+        # one, also names dist-packages directories that do not exist; a
+        # standalone build or CI's setup-python lists only its own
+        # site-packages, so this skip runs only under the former.
         if not root.is_dir():
             continue
         for entry in sorted(root.iterdir()):
