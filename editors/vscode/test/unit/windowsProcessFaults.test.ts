@@ -354,6 +354,7 @@ void test("a non-missing executable lookup failure is rethrown unchanged", async
   );
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a non-Error native write failure.
 void test("a non-Error native write failure becomes the input refusal after the loop", async () => {
   set("write", (_bytes, _count, callback) => {
     setImmediate(() => {
@@ -365,6 +366,7 @@ void test("a non-Error native write failure becomes the input refusal after the 
   assert.equal((failure.cause as AggregateError).errors.length, 1);
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a second completion of one overlapped write.
 void test("a second completion of one native write loses handle ownership", async () => {
   set("write", (bytes, count, callback) => {
     setImmediate(() => {
@@ -377,6 +379,7 @@ void test("a second completion of one native write loses handle ownership", asyn
   assert.equal(failure.message, "native handle ownership was lost");
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a failed attribute-list release.
 void test("a successful command whose final release fails reports a cleanup failure", async () => {
   set("deleteAttributes", () => {
     throw new Error("attribute list release failed");
@@ -387,12 +390,14 @@ void test("a successful command whose final release fails reports a cleanup fail
   assert.ok((failure.cause as AggregateError).errors.length > 0);
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a created process image that differs.
 void test("a created process with a different image is refused", async () => {
   set("processImage", () => "\\\\?\\C:\\tools\\other.exe");
   const failure = await refusal();
   assert.equal(failure.message, "created native image differs from the retained executable");
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a failed reply write.
 void test("a failed reply write is retained as the input refusal", async () => {
   let writes = 0;
   set("write", (bytes, count, callback) => {
@@ -416,6 +421,7 @@ void test("a failed reply write is retained as the input refusal", async () => {
   assert.equal(failure.message, "native worker input was not written completely");
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects an executable identity change during execution.
 void test("an executable that changes during execution is refused", async () => {
   let queries = 0;
   set("imageIdentity", () => {
@@ -426,6 +432,7 @@ void test("an executable that changes during execution is refused", async () => 
   assert.equal(failure.message, "native executable identity changed during execution");
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a leader the job never received.
 void test("an unassigned running leader is terminated directly", async () => {
   let terminated = false;
   set("assignJob", () => {
@@ -443,6 +450,7 @@ void test("an unassigned running leader is terminated directly", async () => {
   assert.equal(failure.settled, true);
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a refused job termination.
 void test("a refused job termination falls back to leader termination", async () => {
   let jobTerminations = 0;
   let terminated = false;
@@ -482,6 +490,7 @@ void test("a refused job termination falls back to leader termination", async ()
   assert.equal(terminated, true);
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a leader that never settles.
 void test("a leader that never settles is reported unconfirmed", async () => {
   set("assignJob", () => 0);
   set("waitForObject", () => timeout);
@@ -491,6 +500,7 @@ void test("a leader that never settles is reported unconfirmed", async () => {
   assert.ok(reasons.includes("native leader termination is unconfirmed"));
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a failed job accounting query.
 void test("a failed job accounting query is reported", async () => {
   set("queryJobInformation", () => 0);
   const failure = await refusal();
@@ -498,6 +508,7 @@ void test("a failed job accounting query is reported", async () => {
   assert.equal(failure.settled, false);
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a job that never empties.
 void test("a job that never empties is reported unconfirmed when the limit passes mid-loop", async () => {
   set("activeProcesses", () => 1);
   set("tick", () => 1500);
@@ -506,6 +517,7 @@ void test("a job that never empties is reported unconfirmed when the limit passe
   assert.ok(reasons.includes("owned native job settlement is unconfirmed"));
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a native wait that throws during cleanup.
 void test("a native wait that throws during cleanup is retained", async () => {
   let waits = 0;
   set("assignJob", () => 0);
@@ -548,6 +560,7 @@ void test("an input write that never completes retains its resources until it do
   assert.ok(closed.length > 0, "retained resources are released after the write completes");
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a non-Error executable lookup failure.
 void test("a non-Error executable lookup failure is rethrown unchanged", async () => {
   const failure = { reason: "not an Error" };
   // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the injected fault is a non-Error

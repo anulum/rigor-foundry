@@ -279,6 +279,7 @@ function messages(error: unknown): string[] {
   return found;
 }
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects stderr diagnostics beside a successful read.
 void test("worker diagnostics on a successful read are refused", async () => {
   set("read", () => ({ code: 0, stdout: frame({ kind: "read" }), stderr: Buffer.from("noise") }));
   await assert.rejects(controller.readWindowsEvidence("C:\\work", "a.txt", 4), {
@@ -286,6 +287,7 @@ void test("worker diagnostics on a successful read are refused", async () => {
   });
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects trailing bytes after a read response.
 void test("a read response with trailing bytes is refused", async () => {
   set("read", () => ({
     code: 0,
@@ -297,6 +299,7 @@ void test("a read response with trailing bytes is refused", async () => {
   });
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a read payload above the requested ceiling.
 void test("a read payload above the requested ceiling is refused", async () => {
   await assert.rejects(controller.readWindowsEvidence("C:\\work", "a.txt", 1), {
     message: "native evidence worker exceeded the requested byte ceiling",
@@ -400,6 +403,7 @@ for (const [title, change, expected] of [
   });
 }
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a receipt split across output chunks.
 void test("a receipt split across chunks is assembled before it is judged", async () => {
   set("chunks", (receipt) => [receipt.subarray(0, 3), receipt.subarray(3)]);
   const result = await controller.validateWindowsPair(
@@ -412,12 +416,14 @@ void test("a receipt split across chunks is assembled before it is judged", asyn
   assert.deepEqual(result, { stdout: "ok", stderr: "" });
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a worker result without a preparation receipt.
 void test("a worker that never prepares the pair is refused", async () => {
   set("chunks", () => []);
   const refusal = await validation();
   assert.ok(messages(refusal).includes("native validation returned no complete prepared pair"));
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects an inner failure without a settlement receipt.
 void test("an inner failure without a settlement receipt is refused after cleanup", async () => {
   set("result", () =>
     frame({ kind: "result", executionFailure: {}, stdoutBytes: 0, code: 1 }, Buffer.alloc(0)),
@@ -427,6 +433,7 @@ void test("an inner failure without a settlement receipt is refused after cleanu
   assert.equal(refusal.message, "native CLI settlement receipt is absent");
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects an unconfirmed inner settlement.
 void test("an unconfirmed inner settlement retains the input guards", async () => {
   set("result", () =>
     frame(
@@ -439,6 +446,7 @@ void test("an unconfirmed inner settlement retains the input guards", async () =
   assert.match(refusal.message, /settlement is unconfirmed; independent input guards retained/u);
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects an unsettled worker runner.
 void test("an unsettled worker runner retains the input guards", async () => {
   set("validate", () =>
     Promise.reject(
@@ -454,6 +462,7 @@ void test("an unsettled worker runner retains the input guards", async () => {
   assert.match(refusal.message, /settlement is unconfirmed/u);
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects an unconfirmed cleanup.
 void test("a cleanup that is not confirmed retains the owned resources", async () => {
   set("cleanup", () => ({ code: 0, stdout: frame({ kind: "other" }), stderr: Buffer.alloc(0) }));
   const refusal = await validation();
@@ -462,6 +471,7 @@ void test("a cleanup that is not confirmed retains the owned resources", async (
   assert.match(refusal.message, /cleanup was not confirmed/u);
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a stdout length beyond the returned payload.
 void test("a stdout length beyond the returned payload is refused", async () => {
   set("result", () =>
     frame({ kind: "result", executionFailure: null, stdoutBytes: 9, code: 0 }, Buffer.from("ok")),
@@ -471,6 +481,7 @@ void test("a stdout length beyond the returned payload is refused", async () => 
   assert.equal(refusal.message, "native CLI stream receipt length is invalid");
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a settled inner CLI failure with encoded streams.
 void test("a settled inner CLI failure is reported with its decoded streams", async () => {
   set("result", () =>
     frame(

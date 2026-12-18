@@ -293,6 +293,7 @@ function cleanupRequest(): Buffer {
 
 test.beforeEach(reset);
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a read guard that returns other bytes.
 void test("a read guard that returns other bytes refuses the validation", async () => {
   set("read", () => Buffer.from("tampered"));
   const outcome = await run(validateRequest());
@@ -303,6 +304,7 @@ void test("a read guard that returns other bytes refuses the validation", async 
   );
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a non-Error runner failure.
 void test("a non-Error runner failure is reported as a generic native CLI failure", async () => {
   // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the injected fault is a non-Error
   set("run", () => Promise.reject("refused"));
@@ -318,6 +320,7 @@ void test("a non-Error runner failure is reported as a generic native CLI failur
   });
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects two guard release failures.
 void test("two guard release failures during cleanup are reported together", async () => {
   set("closeFile", (leaf) => {
     throw new Error(`release of ${leaf} failed`);
@@ -329,6 +332,7 @@ void test("two guard release failures during cleanup are reported together", asy
   assert.match(outcome.diagnostic, /release of reviews\.json failed/u);
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a non-Error standard input failure.
 void test("a non-Error failure of standard input is reported as a worker failure", async () => {
   set("inputFailure", "input refused");
   const outcome = await run(cleanupRequest());
@@ -336,6 +340,7 @@ void test("a non-Error failure of standard input is reported as a worker failure
   assert.equal(outcome.diagnostic, "native worker failed\n");
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects an Error runner failure.
 void test("an Error runner failure keeps its own message as the diagnostic", async () => {
   set("run", () => Promise.reject(new Error("spawn refused")));
   const outcome = await run(validateRequest(), frame({ kind: "ack" }));
