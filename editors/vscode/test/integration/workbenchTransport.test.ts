@@ -13,7 +13,7 @@
  */
 
 import assert from "node:assert/strict";
-import { appendFile, mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import type { TestContext } from "node:test";
@@ -21,7 +21,8 @@ import { setInterval as interval, setTimeout as delay } from "node:timers/promis
 import { inspect } from "node:util";
 import type { CommandResult } from "../../src/cli.js";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
-import { isWorkbenchTarget, workbenchPort } from "../support/workbenchProtocol.js";
+import { readWorkbenchPort } from "../support/devToolsActivePort.js";
+import { isWorkbenchTarget } from "../support/workbenchProtocol.js";
 import { connectNativeUi, connectWorkbench } from "../support/workbenchTransport.js";
 import type { NativeUiConnection } from "../support/workbenchTransport.js";
 
@@ -104,7 +105,10 @@ async function launchWorkbench(context: TestContext, deadline: number): Promise<
   const discoveryDeadline = AbortSignal.timeout(10_000);
   for await (const directory of interval(50, profile, { signal: discoveryDeadline })) {
     if (!(await readdir(directory)).includes("DevToolsActivePort")) continue;
-    const port = workbenchPort(await readFile(path.join(profile, "DevToolsActivePort"), "utf8"));
+    const port = await readWorkbenchPort(
+      path.join(profile, "DevToolsActivePort"),
+      discoveryDeadline,
+    );
     const response = await fetch(`http://127.0.0.1:${String(port)}/json/list`, {
       signal: discoveryDeadline,
     });

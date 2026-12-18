@@ -13,15 +13,15 @@
  */
 
 import assert from "node:assert/strict";
-import { appendFile, readFile } from "node:fs/promises";
+import { appendFile } from "node:fs/promises";
 import path from "node:path";
 import {
   dispatchWorkbenchReply,
   requireWorkbenchAddress,
   workbenchAddress,
-  workbenchPort,
   workbenchResult,
 } from "./workbenchProtocol.js";
+import { readWorkbenchPort } from "./devToolsActivePort.js";
 
 /** A connection to the actual renderer of an independently owned workbench. */
 export interface NativeUiConnection {
@@ -127,7 +127,10 @@ export async function connectWorkbench(
  */
 export async function connectNativeUi(fixture: string): Promise<NativeUiConnection> {
   const profile = path.join(path.dirname(fixture), "user-data");
-  const port = workbenchPort(await readFile(path.join(profile, "DevToolsActivePort"), "utf8"));
+  const port = await readWorkbenchPort(
+    path.join(profile, "DevToolsActivePort"),
+    AbortSignal.timeout(10_000),
+  );
   const response = await fetch(`http://127.0.0.1:${String(port)}/json/list`, {
     signal: AbortSignal.timeout(10_000),
   });
