@@ -166,9 +166,10 @@ def test_the_cap_is_set_before_the_sandbox_is_let_go(tmp_path: Path) -> None:
     assert completed.stdout.splitlines()[-1] == "started"
     lines = trace.read_text(encoding="utf-8").splitlines()
     # The program prints its own process id first, so its calls are found by that id
-    # rather than by the trace's first line.
+    # rather than by the trace's first line. strace pads the id column to a fixed width,
+    # so the id and the call are split on any run of spaces.
     program = completed.stdout.splitlines()[0]
-    own = [line.split(" ", 1)[1] for line in lines if line.split(" ", 1)[0] == program]
+    own = [fields[1] for fields in (line.split(None, 1) for line in lines) if fields[0] == program]
     caps = [
         index
         for index, call in enumerate(own)
