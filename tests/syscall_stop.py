@@ -33,6 +33,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypeVar
 
 import pytest
 
@@ -42,6 +43,7 @@ REQUIRE_ENVIRONMENT = "RIGOR_REQUIRE_STRACE"
 # alone cannot tell the held child from a busy one; this line can.
 HELD_MARKER = "--- stopped by SIGSTOP ---"
 POLL_SECONDS = 0.01
+Observed = TypeVar("Observed")
 
 
 @dataclass(frozen=True)
@@ -230,11 +232,63 @@ def run_stopped(
     subprocess.CompletedProcess[str]
         The child's exit status and output.
     """
+    completed, _ = run_inspected(
+        command,
+        rule,
+        lambda _held: action(),
+        timeout=timeout,
+        environment=environment,
+    )
+    return completed
+
+
+def run_inspected(
+    command: Sequence[str],
+    rule: StopRule,
+    inspect: Callable[[int], Observed],
+    *,
+    timeout: float = 60.0,
+    environment: Mapping[str, str] | None = None,
+) -> tuple[subprocess.CompletedProcess[str], Observed]:
+    """Run a command under strace, read or change things while it is held, and let it finish.
+
+    ``inspect`` receives the held process's id, so it can read that process's
+    real state under ``/proc/<pid>`` (its argument vector, open descriptors or
+    resource limits) as well as change the filesystem.
+
+    Parameters
+    ----------
+    command : Sequence[str]
+        The real child command.
+    rule : StopRule
+        Where the child is held.
+    inspect : Callable[[int], Observed]
+        Called once with the held process's id while it is held.
+    timeout : float
+        Seconds for the stop and, separately, for the rest of the run.
+    environment : Mapping[str, str] | None
+        The child's environment; the test process's when None.
+
+    Returns
+    -------
+    tuple[subprocess.CompletedProcess[str], Observed]
+        The child's exit status and output, and what ``inspect`` returned.
+    """
+    observed: list[Observed] = []
     strace = strace_executable(os.environ if environment is None else environment)
     with tempfile.TemporaryDirectory() as private:
         report = Path(private) / "strace.out"
         report.touch(mode=0o600)
-        return _run_reported(strace, report, command, rule, action, timeout, environment)
+        completed = _run_reported(
+            strace,
+            report,
+            command,
+            rule,
+            lambda held: observed.append(inspect(held)),
+            timeout,
+            environment,
+        )
+    return completed, observed[0]
 
 
 def _run_reported(
@@ -242,7 +296,7 @@ def _run_reported(
     report: Path,
     command: Sequence[str],
     rule: StopRule,
-    action: Callable[[], None],
+    action: Callable[[int], None],
     timeout: float,
     environment: Mapping[str, str] | None,
 ) -> subprocess.CompletedProcess[str]:
@@ -273,7 +327,7 @@ def _run_reported(
     try:
         held = await_stop(process, report, time.monotonic() + timeout)
         assert tracing_state(held) == "t", "the reported child is not held"
-        action()
+        action(held)
         os.kill(held, signal.SIGCONT)
         finished = threading.Event()
         releaser = threading.Thread(target=release_later_stops, args=(report, finished))

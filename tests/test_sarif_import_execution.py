@@ -11,17 +11,20 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import os
+import re
+import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import pytest
 from repository_audit_git_repository import GitRepository
+from syscall_stop import StopRule, run_inspected
 from test_adapter_profiles import _write_osv_database
 
-from rigor_foundry import adapters, sarif_import_execution
+from rigor_foundry import sarif_import_execution
 from rigor_foundry.adapter_profiles import profile_by_name
-from rigor_foundry.adapter_runtime import SANDBOX_TOOL, ProcessOutput, stream_process
+from rigor_foundry.adapter_runtime import SANDBOX_TOOL
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.git_inventory import load_git_inventory
 from rigor_foundry.launcher_provenance import PrlimitProvenance, _handle, inspect_prlimit
@@ -47,20 +50,101 @@ RULES = (
     "    message: Dynamic evaluation of an expression argument.\n"
     "    pattern: eval($X)\n"
 )
-Calls = list[tuple[tuple[str, ...], tuple[int, ...]]]
+# Bubblewrap opens /proc only while it builds the sandbox, after its own exec and before the
+# tool runs; its version and help probes exit before that, so this holds the real launch.
+SANDBOX_SETUP = StopRule("openat", Path("/proc"))
+# A descriptor named in an argument vector by path.
+FD_REFERENCE = re.compile(r"/(?:proc/self/fd|dev/fd)/(\d+)")
+# Runs one built-in profile adapter and prints whether it completed and its command digest.
+RUN_PROFILE = """
+import sys
+from pathlib import Path
+
+from rigor_foundry import adapters
+from rigor_foundry.policy_models import AdapterSpec
+
+spec = AdapterSpec.from_dict(
+    {
+        "name": sys.argv[2],
+        "profile": sys.argv[3],
+        "configuration_path": sys.argv[4],
+        "target_paths": [sys.argv[5]],
+        "timeout_seconds": 120,
+        "scope": "full",
+        "working_directory": ".",
+        "required": True,
+    },
+    0,
+)
+result = adapters.run_adapter(Path(sys.argv[1]), spec, trusted=True)
+print(result.complete, result.command_digest)
+"""
+# Runs the Semgrep import profile on the checkout's current content and prints its status.
+RUN_IMPORT = """
+import sys
+from pathlib import Path
+
+from rigor_foundry.git_inventory import load_git_inventory
+from rigor_foundry.sarif_import_execution import run_import_profile
+from rigor_foundry.sarif_import_profile import import_profile_by_name
+
+root = Path(sys.argv[1])
+run = run_import_profile(
+    root,
+    import_profile_by_name("semgrep-local-sarif-import-v1"),
+    configuration_path="security/semgrep.yml",
+    target_paths=("src",),
+    timeout_seconds=120,
+    expected_tracked_content_digest=load_git_inventory(root).tracked_content_digest,
+)
+print(run.evidence.status)
+"""
 
 
-def _record(monkeypatch: pytest.MonkeyPatch) -> Calls:
-    """Record every sandboxed launch and its inherited descriptors, then run it for real."""
-    calls: Calls = []
-    real: Callable[..., ProcessOutput] = stream_process
+@dataclasses.dataclass(frozen=True)
+class Launch:
+    """The held launcher's real argument vector, open descriptors and file-size limit."""
 
-    def recording(command: tuple[str, ...], **options: Any) -> ProcessOutput:
-        calls.append((command, tuple(options["pass_fds"])))
-        return real(command, **options)
+    arguments: tuple[str, ...]
+    descriptors: dict[int, str]
+    file_size_limit: tuple[str, str]
 
-    monkeypatch.setattr(adapters, "stream_process", recording)
-    return calls
+    @property
+    def inherited(self) -> set[int]:
+        """Return the descriptors beyond the standard three and the held call's own /proc."""
+        return {
+            number
+            for number, target in self.descriptors.items()
+            if number > 2 and target != "/proc"
+        }
+
+    @property
+    def named(self) -> set[int]:
+        """Return the descriptors the argument vector names, by path or after --ro-bind-fd."""
+        named = {int(found) for part in self.arguments for found in FD_REFERENCE.findall(part)}
+        return named | {
+            int(self.arguments[index + 1])
+            for index, part in enumerate(self.arguments[:-1])
+            if part == "--ro-bind-fd"
+        }
+
+
+def _launch(pid: int) -> Launch:
+    """Read the held process's argument vector, descriptors and file-size limit from /proc."""
+    process = Path(f"/proc/{pid}")
+    arguments = tuple(
+        os.fsdecode(part) for part in (process / "cmdline").read_bytes().split(b"\0")[:-1]
+    )
+    descriptors = {
+        int(name): os.readlink(process / "fd" / name) for name in os.listdir(process / "fd")
+    }
+    line = next(
+        entry
+        for entry in (process / "limits").read_text(encoding="utf-8").splitlines()
+        if entry.startswith("Max file size")
+    )
+    soft, hard = line.split()[3:5]
+    return Launch(arguments, descriptors, (soft, hard))
 
 
 def _spec(name: str, profile: str, configuration: str, target: str) -> AdapterSpec:
@@ -97,31 +181,17 @@ def _digest(repository: GitRepository) -> str:
     return load_git_inventory(repository.root).tracked_content_digest
 
 
-def _assert_unchanged_launch(calls: Calls, spec: AdapterSpec) -> tuple[str, ...]:
-    """Return the built-in arguments after checking the one audit launch is exactly its vector."""
-    assert spec.profile is not None and spec.configuration_path is not None
-    expected = profile_by_name(spec.profile).command_arguments(
-        f"/workspace/{spec.configuration_path}",
-        tuple(f"/workspace/{target}" for target in spec.target_paths),
-    )
-    ((command, descriptors),) = calls
-    assert command[-len(expected) - 2 :] == ("--", SANDBOX_TOOL, *expected)
-    assert command[0].startswith("/proc/self/fd/") and len(descriptors) == 2
-    assert not any(part.startswith(("--fsize", "--sarif-output")) for part in command)
-    return expected
-
-
-def test_the_three_built_in_profiles_keep_their_exact_launch(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_three_built_in_profiles_keep_their_exact_launch(tmp_path: Path) -> None:
     """Without a second output, Semgrep, Trivy and OSV launch exactly as before the hook.
+
+    Each adapter runs in a child under strace, held when Bubblewrap opens /proc to build
+    the sandbox; the held launcher's real argument vector and open descriptors are read
+    from /proc.
 
     Parameters
     ----------
     tmp_path : Path
         Owned repository allocations.
-    monkeypatch : pytest.MonkeyPatch
-        Records each real launch and sets the offline OSV cache.
     """
     semgrep = _semgrep_repository(tmp_path / "semgrep")
     trivy = GitRepository.create(tmp_path / "trivy")
@@ -132,7 +202,10 @@ def test_the_three_built_in_profiles_keep_their_exact_launch(
     osv.write_text("requirements.txt", "urllib3==1.26.0\n")
     _write_osv_database(osv, tmp_path / "osv-cache", "different-package")
     osv.commit()
-    monkeypatch.setenv("OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY", str(tmp_path / "osv-cache"))
+    environment = {
+        **os.environ,
+        "OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY": str(tmp_path / "osv-cache"),
+    }
     for repository, spec in (
         (semgrep, _spec("semgrep", "semgrep-local-json-v1", "security/semgrep.yml", "src")),
         (trivy, _spec("trivy", "trivy-repository-json-v1", "security/trivy.yaml", "infra")),
@@ -146,28 +219,67 @@ def test_the_three_built_in_profiles_keep_their_exact_launch(
             ),
         ),
     ):
-        calls = _record(monkeypatch)
-        result = adapters.run_adapter(repository.root, spec, trusted=True)
-        assert result.profile_evidence is not None and result.complete, spec.name
-        expected = _assert_unchanged_launch(calls, spec)
-        executable = profile_by_name(spec.profile or "").executable
-        assert result.command_digest == canonical_digest((executable, *expected))
+        assert spec.profile is not None and spec.configuration_path is not None
+        completed, launch = run_inspected(
+            [
+                sys.executable,
+                "-c",
+                RUN_PROFILE,
+                str(repository.root),
+                spec.name,
+                spec.profile,
+                spec.configuration_path,
+                spec.target_paths[0],
+            ],
+            SANDBOX_SETUP,
+            _launch,
+            timeout=180,
+            environment=environment,
+        )
+        assert completed.returncode == 0, completed.stderr
+        complete, command_digest = completed.stdout.splitlines()[-1].split()
+        assert complete == "True", spec.name
+        expected = profile_by_name(spec.profile).command_arguments(
+            f"/workspace/{spec.configuration_path}",
+            tuple(f"/workspace/{target}" for target in spec.target_paths),
+        )
+        assert launch.arguments[-len(expected) - 2 :] == ("--", SANDBOX_TOOL, *expected)
+        assert launch.arguments[0].startswith("/proc/self/fd/")
+        assert not any(part.startswith(("--fsize", "--sarif-output")) for part in launch.arguments)
+        assert launch.inherited == launch.named and len(launch.inherited) == 2
+        executable = profile_by_name(spec.profile).executable
+        assert command_digest == canonical_digest((executable, *expected))
 
 
-def test_a_real_semgrep_run_writes_sarif_that_imports_as_executed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_real_semgrep_run_writes_sarif_that_imports_as_executed(tmp_path: Path) -> None:
     """The bounded run's second output binds to its JSON and imports as executed.
+
+    The launch is checked in a child under strace, held when Bubblewrap opens /proc after
+    the attested launcher started it: its real argument vector, its four inherited
+    descriptors and the file-size limit the launcher set. The run whose records are
+    checked then happens in this process.
 
     Parameters
     ----------
     tmp_path : Path
         Owned repository allocation.
-    monkeypatch : pytest.MonkeyPatch
-        Records the real launch.
     """
     repository = _semgrep_repository(tmp_path / "repository")
-    calls = _record(monkeypatch)
+    completed, launch = run_inspected(
+        [sys.executable, "-c", RUN_IMPORT, str(repository.root)],
+        SANDBOX_SETUP,
+        _launch,
+        timeout=180,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "findings"
+    assert launch.arguments[0].startswith("/proc/self/fd/")
+    assert launch.arguments[-2] == "src"
+    assert launch.arguments[-1].startswith("--sarif-output=/dev/fd/")
+    assert launch.file_size_limit == (str(FILE_SIZE_CAP), str(FILE_SIZE_CAP))
+    assert len(launch.inherited) == 4
+    (launcher,) = launch.inherited - launch.named
+    assert launch.descriptors[launcher] == inspect_prlimit().policy.executable_path
     run = run_import_profile(
         repository.root,
         PROFILE,
@@ -176,11 +288,6 @@ def test_a_real_semgrep_run_writes_sarif_that_imports_as_executed(
         timeout_seconds=120,
         expected_tracked_content_digest=_digest(repository),
     )
-    ((command, descriptors),) = calls
-    assert command[1:3] == (f"--fsize={FILE_SIZE_CAP}:{FILE_SIZE_CAP}", "--")
-    assert command[0].startswith("/proc/self/fd/") and command[3].startswith("/proc/self/fd/")
-    assert len(descriptors) == 4 and command[-2] == "src"
-    assert command[-1].startswith("--sarif-output=/dev/fd/")
     assert (
         run.evidence.status == "findings" and run.launch_vector["version"] == LAUNCH_VECTOR_VERSION
     )

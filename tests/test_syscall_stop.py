@@ -20,6 +20,7 @@ from syscall_stop import (
     REQUIRE_ENVIRONMENT,
     StopRule,
     path_status_call,
+    run_inspected,
     run_stopped,
     run_with_error,
     run_with_result,
@@ -219,3 +220,21 @@ def test_only_the_first_process_to_reach_the_call_is_held(tmp_path: Path) -> Non
     )
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines() == ["after", "after"]
+
+
+def test_the_held_process_can_be_read_while_it_waits(tmp_path: Path) -> None:
+    """``run_inspected`` hands over the held process, whose real state is readable."""
+    held_at = tmp_path / "synced"
+    held_at.mkdir()
+    completed, argument_vector = run_inspected(
+        [
+            sys.executable,
+            "-c",
+            "import os, sys; os.fsync(os.open(sys.argv[1], os.O_RDONLY))",
+            str(held_at),
+        ],
+        StopRule("fsync", held_at),
+        lambda pid: Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")[:-1],
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert argument_vector[-1] == os.fsencode(held_at)
