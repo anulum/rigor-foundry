@@ -19,6 +19,7 @@ from typing import ParamSpec, TypeVar
 
 import pytest
 from repository_audit_git_repository import GitRepository
+from syscall_stop import StopRule, run_stopped
 
 from rigor_foundry import ignored_inventory, scan_repository
 from rigor_foundry.ignored_inventory import IgnoredCapture, IgnoredInventoryEvidence
@@ -113,42 +114,60 @@ def _restore_path(path: Path, displaced: Path) -> Iterator[Callable[[], None]]:
         displaced.rename(path)
 
 
+# Scans the repository and reports its first ignored-inventory evidence in full.
+_SCAN_EVIDENCE = """
+import sys
+from pathlib import Path
+
+from rigor_foundry import scan_repository
+
+evidence = scan_repository(Path(sys.argv[1])).ignored_inventory_evidence[0]
+print(f"{evidence.status}|{evidence.reason}|{evidence.byte_size}|{evidence.content_sha256}")
+"""
+
+
+def _scan_held(observation: _Observation, rule: StopRule, change: Callable[[], None]) -> str:
+    """Scan in a child held at ``rule``, make ``change``, and return the evidence line."""
+    completed = run_stopped(
+        [sys.executable, "-c", _SCAN_EVIDENCE, str(observation.repository.root)],
+        rule,
+        change,
+    )
+    assert completed.returncode == 0, completed.stderr
+    return completed.stdout.splitlines()[-1]
+
+
 @pytest.mark.parametrize("phase", ["before-open", "after-open", "metadata-change"])
-def test_presence_refuses_changes_to_bound_input(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, phase: str
-) -> None:
-    """Exercise a disappearing directory or identity change during presence capture."""
+def test_presence_refuses_changes_to_bound_input(tmp_path: Path, phase: str) -> None:
+    """Exercise a disappearing directory or identity change during presence capture.
+
+    The scan runs in a child under strace, held on leaving the first status check of
+    the input's name (before it is opened) or the first fstat of its opened
+    descriptor; the test then moves the real directory away or moves its
+    modification time on by two seconds.
+    """
     observation = _observation(tmp_path / "repository", "presence", directory=True)
     path = observation.path
     healthy = observation.scan()
-    original = ignored_inventory._observe_present
     metadata = path.stat()
+    displaced = tmp_path / "displaced"
+    if phase == "after-open":
+        rule = StopRule("fstat", path)
+    else:
+        rule = StopRule("newfstatat", Path(path.name))
 
-    def observe(
-        parent: int,
-        name: str,
-        declaration: ignored_inventory.IgnoredInventoryDeclaration,
-        expected: tuple[int, int, int, int, int, int, int],
-    ) -> IgnoredInventoryEvidence:
-        """Apply the chosen fixture change after the expected identity is available."""
-        if phase == "before-open":
-            move()
-        elif phase == "after-open":
-            patch.setattr(os, "fstat", _after(os.fstat, move))
-        else:
+    def change() -> None:
+        if phase == "metadata-change":
             os.utime(path, ns=(metadata.st_atime_ns, metadata.st_mtime_ns + 2_000_000_000))
-        return original(parent, name, declaration, expected)
+        else:
+            path.rename(displaced)
 
+    line = _scan_held(observation, rule, change)
     if phase == "metadata-change":
-        with monkeypatch.context() as patch:
-            patch.setattr(ignored_inventory, "_observe_present", observe)
-            _assert_refused(observation.scan(), "changed-while-read")
         os.utime(path, ns=(metadata.st_atime_ns, metadata.st_mtime_ns))
     else:
-        with _restore_path(path, tmp_path / "displaced") as move, monkeypatch.context() as patch:
-            patch.setattr(ignored_inventory, "_observe_present", observe)
-            _assert_refused(observation.scan(), "changed-while-read")
-
+        displaced.rename(path)
+    assert line == "unavailable|changed-while-read|None|None"
     _assert_recovered(observation, healthy)
 
 
