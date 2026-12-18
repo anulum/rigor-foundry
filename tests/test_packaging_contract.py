@@ -196,7 +196,7 @@ def test_build_backend_and_base_image_are_immutable() -> None:
     assert len(bases) == 2
     assert all("@sha256:" in base for base in bases)
     assert "snapshot.debian.org/archive/debian/20261029T000000Z" in dockerfile
-    assert "snapshot.debian.org/archive/debian-security/20261208T173612Z" in dockerfile
+    assert "snapshot.debian.org/archive/debian-security/20261215T210359Z" in dockerfile
     assert "USER rigor" in dockerfile
     assert "COPY requirements/bootstrap.txt requirements/bootstrap.txt" in dockerfile
     assert "COPY --chmod=0644 requirements/runtime.txt /tmp/runtime.txt" in dockerfile

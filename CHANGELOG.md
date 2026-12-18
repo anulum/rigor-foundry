@@ -443,6 +443,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) expired on 2026-12-11. The owner
   renewed them on 2026-12-14 until 2026-12-21: TypeDoc 0.28.20 is still the
   newest release and no patched minimatch 10 exists.
+- The container's Debian security feed moves from the 2026-12-08 snapshot to
+  the 2026-12-15 snapshot (20261215T210359Z), the first one that carries
+  shadow 1:4.17.5-0+deb13u1. It fixes CVE-2026-150246 in login.defs and
+  passwd, which the image scan reported as HIGH on 2026-12-18.
 - The container's Debian security feed moves from the 2026-12-04 snapshot to
   the 2026-12-08 snapshot (20261208T173612Z), the first one that carries
   glibc 2.41-12+deb13u6. It fixes CVE-2026-136270 in libc6 and libc-bin,
