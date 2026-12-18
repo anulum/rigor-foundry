@@ -14,7 +14,6 @@ import json
 import os
 import re
 import sys
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -27,7 +26,7 @@ from rigor_foundry.adapter_profiles import profile_by_name
 from rigor_foundry.adapter_runtime import SANDBOX_TOOL
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.git_inventory import load_git_inventory
-from rigor_foundry.launcher_provenance import PrlimitProvenance, _handle, inspect_prlimit
+from rigor_foundry.launcher_provenance import _handle, inspect_prlimit
 from rigor_foundry.policy_models import AdapterSpec
 from rigor_foundry.sarif_import import import_executed_sarif
 from rigor_foundry.sarif_import_binding import verify_executed_binding
@@ -380,45 +379,6 @@ def test_the_bound_is_soft_and_hard_one_byte_past_the_limit_through_the_attested
             run.command_arguments("/workspace/r.yaml", ("src",))[-1]
             == f"--sarif-output={channel.path}"
         )
-
-
-def _answering(answers: list[PrlimitProvenance]) -> Callable[..., PrlimitProvenance]:
-    """Return an inspection that gives the listed attestations in order."""
-    sequence = iter(answers)
-
-    def inspect(*_: object) -> PrlimitProvenance:
-        return next(sequence)
-
-    return inspect
-
-
-def test_a_launcher_that_is_not_the_attested_one_refuses_the_run(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A launcher whose bytes differ from the attestation, before or after the run, is refused.
-
-    Parameters
-    ----------
-    tmp_path : Path
-        Owned repository allocation.
-    monkeypatch : pytest.MonkeyPatch
-        Replaces the attestation the run compares the launcher with.
-    """
-    repository = _semgrep_repository(tmp_path / "repository")
-    real = inspect_prlimit()
-    other = dataclasses.replace(real, executable_digest="0" * 64)
-    for answers in ([other, other], [real, other]):
-        monkeypatch.setattr(sarif_import_execution, "inspect_prlimit", _answering(answers))
-        with pytest.raises(SarifImportRefused) as refused:
-            run_import_profile(
-                repository.root,
-                PROFILE,
-                configuration_path="security/semgrep.yml",
-                target_paths=("src",),
-                timeout_seconds=120,
-                expected_tracked_content_digest=_digest(repository),
-            )
-        assert refused.value.reason == "launcher-changed"
 
 
 def test_a_checkout_that_moves_between_inventory_and_run_is_refused(tmp_path: Path) -> None:

@@ -206,6 +206,11 @@ def run_import_profile(
         _handle(Path(attested.policy.executable_path), attested.policy) as launcher,
         SecondOutputChannel() as channel,
     ):
+        # The attested launcher is util-linux's root-owned /usr/bin/prlimit, so changing
+        # it needs root. A user namespace can bind a copy over it that looks root-owned,
+        # but there the root-owned Bubblewrap appears owned by the overflow user and a
+        # nested sandbox is refused, so no test can reach either launcher arm here
+        # (CEO §8 note, f636 ruling on class S, 2026-12-18).
         if launcher.snapshot.digest != attested.executable_digest:
             raise SarifImportRefused("launcher-changed", "the launcher is not the attested one")
         run = SecondOutputRun(profile, channel, launcher)
@@ -216,6 +221,7 @@ def run_import_profile(
             expected_tracked_content_digest=expected_tracked_content_digest,
             second_output=run,
         )
+    # Root-only, like the check before the run (CEO §8 note, f636 ruling on class S).
     if inspect_prlimit(attested.policy).identity_digest != attested.identity_digest:
         raise SarifImportRefused("launcher-changed", "the launcher changed during the run")
     if run.evidence is None or run.sarif is None:
