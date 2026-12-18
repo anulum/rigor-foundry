@@ -477,17 +477,17 @@ def stream_process(
                     break
             if truncated:
                 break
-        if process.poll() is None:
-            remaining_time = deadline - time.monotonic()
-            if remaining_time <= 0:
+        if not (timed_out or truncated):
+            # Bubblewrap holds the standard streams until it exits, so both reach end of
+            # file only as it exits, and what remains is reaping it. A wait that outlasts
+            # the deadline would need a Bubblewrap that closes them and keeps running,
+            # which the attested one never does, so this arm stays untested (CEO §8 note,
+            # f636 reading of the descriptor fix, 2026-12-18).
+            try:
+                process.wait(timeout=max(deadline - time.monotonic(), 0))
+            except subprocess.TimeoutExpired:
                 timed_out = True
                 _terminate_process_tree(process)
-            else:
-                try:
-                    process.wait(timeout=remaining_time)
-                except subprocess.TimeoutExpired:
-                    timed_out = True
-                    _terminate_process_tree(process)
     finally:
         selector.close()
         process.stdout.close()

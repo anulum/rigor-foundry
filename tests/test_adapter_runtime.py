@@ -13,8 +13,10 @@ import ast
 import hashlib
 import json
 import os
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -108,7 +110,9 @@ def test_runtime_hashes_and_streams_real_bounded_process_output(tmp_path: Path) 
     assert timed_out.returncode == 124
     assert timed_out.timed_out
 
-    closed_output_timeout = stream_process(
+    # Bubblewrap holds the standard streams until it exits, so a command that closes
+    # its own and keeps running still ends at the deadline inside the read loop.
+    silent_timeout = stream_process(
         (
             *SANDBOX,
             sys.executable,
@@ -119,8 +123,8 @@ def test_runtime_hashes_and_streams_real_bounded_process_output(tmp_path: Path) 
         environment={"PATH": "/usr/bin:/bin"},
         timeout_seconds=1,
     )
-    assert closed_output_timeout.returncode == 124
-    assert closed_output_timeout.timed_out
+    assert silent_timeout.returncode == 124
+    assert silent_timeout.timed_out
 
     with pytest.raises(ValueError, match="cannot hash"):
         file_digest(tmp_path / "missing")
@@ -162,6 +166,67 @@ print(json.dumps({
     "listings": listings,
 }))
 """
+
+
+# Streams a sandboxed loop that beats into a file until it is stopped; when interrupted,
+# waits a second and prints whether the beats went on.
+RUN_INTERRUPTED = """
+import signal
+import sys
+import time
+from pathlib import Path
+from rigor_foundry.adapter_runtime import stream_process
+from rigor_foundry.sandbox_provenance import inspect_bubblewrap
+
+signal.signal(signal.SIGINT, signal.default_int_handler)
+root = Path(sys.argv[1])
+loop = f"touch {root}/ready; while :; do echo beat >> {root}/beats; sleep 0.1; done"
+try:
+    stream_process(
+        ("--die-with-parent", "--new-session", "--unshare-all", "--ro-bind", "/", "/",
+         "--bind", str(root), str(root), "--", "/bin/sh", "-c", loop),
+        sandbox=inspect_bubblewrap(),
+        environment={"PATH": "/usr/bin:/bin"},
+        timeout_seconds=60,
+    )
+except KeyboardInterrupt:
+    size = (root / "beats").stat().st_size
+    time.sleep(1)
+    print("interrupted", "running" if (root / "beats").stat().st_size > size else "stopped")
+"""
+
+
+def test_an_interrupted_stream_ends_the_sandbox_before_it_propagates(tmp_path: Path) -> None:
+    """An exception inside the read loop ends Bubblewrap's tree on its way out.
+
+    A child streams a sandboxed loop that writes a beat every tenth of a second. Once the
+    loop runs, the child gets a real SIGINT while it waits on the output; after the
+    KeyboardInterrupt, it is still alive a second later, and the beats have stopped.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned allocation the sandbox may write to.
+    """
+    child = subprocess.Popen(
+        [sys.executable, "-c", RUN_INTERRUPTED, str(tmp_path)],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    try:
+        deadline = time.monotonic() + 30
+        while not (tmp_path / "beats").exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert (tmp_path / "beats").exists()
+        child.send_signal(signal.SIGINT)
+        stdout, stderr = child.communicate(timeout=60)
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.communicate()
+    assert child.returncode == 0, stderr
+    assert stdout.decode().splitlines()[-1] == "interrupted stopped"
 
 
 def test_only_passed_descriptors_reach_the_sandboxed_command() -> None:
