@@ -127,6 +127,14 @@ telemetry and Semgrep metrics/version checks, and binds the system CA bundle's
 content digest. Version output and the executable bytes are recorded and the
 retained descriptor is revalidated after the scan.
 
+Bubblewrap runs from a descriptor that only the starting function holds,
+through that process's own `/proc/<pid>/fd` link, so neither Bubblewrap nor the
+tool inherits that descriptor. Only the descriptors a launch passes on purpose
+reach the sandbox: the tool's descriptor for its read-only mount and, for the
+SARIF import, its channel and Bubblewrap's info and block pipes. Standard input
+is `/dev/null`. If the child may not open that link, the launch is refused as
+`SandboxLaunchRefused`, and no other path is tried.
+
 Semgrep runs local configuration only:
 
 ```text
@@ -229,8 +237,7 @@ and [OSV-Scanner 2.4.0 release](https://github.com/google/osv-scanner/releases/t
 not to moving latest-release URLs.
 
 Trivy 0.76.1's official Go 1.27.3 binaries include the certificate distrust
-mitigation for CVE-2026-111943. The measurements below retain the older versions
-that actually produced them.
+mitigation for CVE-2026-111943.
 
 ## Measured performance
 
@@ -244,14 +251,14 @@ host, Python and tool versions plus minimum, median, and maximum wall time.
 .venv/bin/python benchmarks/adapter_profiles.py --iterations 3
 ```
 
-On 2026-07-19, one bounded integration run per profile on a non-isolated Linux 6.17 x86-64
-workstation (12 logical CPUs, CPython 3.12.3) measured:
+On 2026-12-18, three bounded integration runs per profile on a non-isolated
+Linux 7.0 x86-64 workstation (12 logical CPUs, CPython 3.12.3) measured:
 
 | Profile/tool | Minimum | Median | Maximum |
 | --- | ---: | ---: | ---: |
-| OSV-Scanner 2.4.0 | 2315.169 ms | 2315.169 ms | 2315.169 ms |
-| Semgrep 1.170.0 | 8804.784 ms | 8804.784 ms | 8804.784 ms |
-| Trivy 0.72.0 | 3270.411 ms | 3270.411 ms | 3270.411 ms |
+| OSV-Scanner 2.4.0 | 1204.8 ms | 1219.7 ms | 1265.5 ms |
+| Semgrep 1.184.0 | 3370.8 ms | 3394.6 ms | 3397.0 ms |
+| Trivy 0.76.1 | 1819.0 ms | 1821.2 ms | 1838.1 ms |
 
 Results are non-isolated workstation observations, not throughput guarantees.
 External analyser startup dominates this orchestration boundary. There is no

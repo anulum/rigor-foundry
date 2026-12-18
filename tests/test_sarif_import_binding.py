@@ -13,7 +13,6 @@ import copy
 import dataclasses
 import hashlib
 import json
-import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -32,6 +31,7 @@ from rigor_foundry.adapter_runtime import process_output_digest, stream_process
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.git_inventory import GitInventory, load_git_inventory
 from rigor_foundry.rules import RULES_BY_ID, rule_pack_digest
+from rigor_foundry.sandbox_provenance import inspect_bubblewrap
 from rigor_foundry.sarif_import import import_executed_sarif, import_sarif
 from rigor_foundry.sarif_import_binding import (
     BINDING_SCHEMA,
@@ -405,7 +405,10 @@ def test_one_digest_formula_serves_the_runtime_and_the_binding() -> None:
     """A real process's recorded output digest equals the binding's recomputation of it."""
     code = "import sys; sys.stdout.write('out'); sys.stderr.write('err')"
     process = stream_process(
-        (sys.executable, "-c", code), environment=dict(os.environ), timeout_seconds=30
+        ("--die-with-parent", "--ro-bind", "/", "/", "--", sys.executable, "-c", code),
+        sandbox=inspect_bubblewrap(),
+        environment={"PATH": "/usr/bin:/bin"},
+        timeout_seconds=30,
     )
     assert (process.stdout, process.stderr) == (b"out", b"err")
     assert process.output_digest == complete_output_digest(process.stdout, process.stderr)

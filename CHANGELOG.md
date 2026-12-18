@@ -424,6 +424,17 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+- The sandboxed tool of every built-in profile and of the executed SARIF import
+  no longer inherits the descriptor Bubblewrap was run from, nor the caller's
+  standard input.
+  - `stream_process` opens the attested Bubblewrap itself and runs it through
+    that process's `/proc/<pid>/fd` link. It closes the descriptor once the exec
+    is done.
+  - Only the descriptors passed on purpose reach the sandbox, and standard input
+    is `/dev/null`.
+  - A link the child may not open is refused as `SandboxLaunchRefused`, with no
+    fallback to another path.
+
 - The VS Code extension's development lock takes semver 7.8.6. Version 7.8.5
   is affected by GHSA-rfgr-cjwv-66j6, a regular-expression denial of service
   in range parsing, which the npm audit gate refused on 2026-12-16 because no

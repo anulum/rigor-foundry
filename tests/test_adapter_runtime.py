@@ -9,8 +9,11 @@
 
 from __future__ import annotations
 
+import ast
 import hashlib
+import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -27,6 +30,7 @@ from rigor_foundry.adapter_runtime import (
     stream_process,
     working_directory,
 )
+from rigor_foundry.sandbox_provenance import inspect_bubblewrap
 
 
 def test_child_environment_binds_the_python_prefix_library() -> None:
@@ -56,14 +60,25 @@ def test_runtime_resolves_only_contained_executables_and_directories(tmp_path: P
         working_directory(repository.root, "../outside")
 
 
+# A minimal real sandbox in which this interpreter runs.
+SANDBOX = ("--die-with-parent", "--new-session", "--unshare-all", "--ro-bind", "/", "/", "--")
+
+
 def test_runtime_hashes_and_streams_real_bounded_process_output(tmp_path: Path) -> None:
     """File and process evidence derives from real bytes under the aggregate cap."""
+    bubblewrap = inspect_bubblewrap()
     payload = tmp_path / "payload.bin"
     payload.write_bytes(b"runtime-evidence")
     assert file_digest(payload) == hashlib.sha256(b"runtime-evidence").hexdigest()
 
     successful = stream_process(
-        (sys.executable, "-c", "import sys;sys.stdout.write('out');sys.stderr.write('err')"),
+        (
+            *SANDBOX,
+            sys.executable,
+            "-c",
+            "import sys;sys.stdout.write('out');sys.stderr.write('err')",
+        ),
+        sandbox=bubblewrap,
         environment={"PATH": "/usr/bin:/bin"},
         timeout_seconds=2,
     )
@@ -75,7 +90,8 @@ def test_runtime_hashes_and_streams_real_bounded_process_output(tmp_path: Path) 
     assert not successful.timed_out
 
     truncated = stream_process(
-        (sys.executable, "-c", f"print('x' * {OUTPUT_LIMIT + 1})"),
+        (*SANDBOX, sys.executable, "-c", f"print('x' * {OUTPUT_LIMIT + 1})"),
+        sandbox=bubblewrap,
         environment={"PATH": "/usr/bin:/bin"},
         timeout_seconds=2,
     )
@@ -84,7 +100,8 @@ def test_runtime_hashes_and_streams_real_bounded_process_output(tmp_path: Path) 
     assert truncated.truncated
 
     timed_out = stream_process(
-        (sys.executable, "-c", "import time;time.sleep(5)"),
+        (*SANDBOX, sys.executable, "-c", "import time;time.sleep(5)"),
+        sandbox=bubblewrap,
         environment={"PATH": "/usr/bin:/bin"},
         timeout_seconds=1,
     )
@@ -93,10 +110,12 @@ def test_runtime_hashes_and_streams_real_bounded_process_output(tmp_path: Path) 
 
     closed_output_timeout = stream_process(
         (
+            *SANDBOX,
             sys.executable,
             "-c",
             "import os,time;os.close(1);os.close(2);time.sleep(5)",
         ),
+        sandbox=bubblewrap,
         environment={"PATH": "/usr/bin:/bin"},
         timeout_seconds=1,
     )
@@ -107,26 +126,91 @@ def test_runtime_hashes_and_streams_real_bounded_process_output(tmp_path: Path) 
         file_digest(tmp_path / "missing")
 
 
+# Holds an inheritable pipe of its own, then lists the descriptors of a command in a real
+# sandbox, once with nothing passed and once with one pipe end passed; prints the stray's
+# target, the passed descriptor and its target, and both listings as one JSON document.
+# Its own standard input is whatever the test gives it.
+RUN_LISTINGS = """
+import json
+import os
+import sys
+from rigor_foundry.adapter_runtime import stream_process
+from rigor_foundry.sandbox_provenance import inspect_bubblewrap
+
+listing = (
+    "import os\\n"
+    "with os.scandir('/proc/self/fd') as entries:\\n"
+    "    print(dict((entry.name, os.readlink(entry.path)) for entry in entries))\\n"
+)
+sandbox = ("--die-with-parent", "--new-session", "--unshare-all", "--ro-bind", "/", "/", "--")
+stray, _ = os.pipe()
+os.set_inheritable(stray, True)
+passed, _ = os.pipe()
+listings = [
+    stream_process(
+        (*sandbox, sys.executable, "-c", listing),
+        sandbox=inspect_bubblewrap(),
+        environment={"PATH": "/usr/bin:/bin"},
+        timeout_seconds=30,
+        pass_fds=pass_fds,
+    ).stdout.decode()
+    for pass_fds in ((), (passed,))
+]
+print(json.dumps({
+    "stray": os.readlink(f"/proc/self/fd/{stray}"),
+    "passed": [str(passed), os.readlink(f"/proc/self/fd/{passed}")],
+    "listings": listings,
+}))
+"""
+
+
+def test_only_passed_descriptors_reach_the_sandboxed_command() -> None:
+    """A caller's own inheritable pipe and its standard input never reach the command.
+
+    A child whose standard input is a pipe holds an inheritable pipe of its own and lists
+    a sandboxed command's descriptors, once with nothing passed and once with one pipe end
+    passed. The command's standard input is /dev/null both times, the passed end arrives
+    under its own number, and nothing else does but the listing's own directory.
+    """
+    completed = subprocess.run(
+        [sys.executable, "-c", RUN_LISTINGS],
+        input=b"",
+        capture_output=True,
+        timeout=120,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    report = json.loads(completed.stdout.decode().splitlines()[-1])
+    passed, passed_target = report["passed"]
+    for text, expected in zip(report["listings"], ({}, {passed: passed_target}), strict=True):
+        listing = ast.literal_eval(text)
+        assert listing["0"] == "/dev/null"
+        assert all(listing[number].startswith("pipe:[") for number in ("1", "2"))
+        extra = {number: target for number, target in listing.items() if int(number) > 2}
+        # The listing's own open directory is the one descriptor the command added.
+        (own,) = (number for number, target in extra.items() if target.endswith("/fd"))
+        del extra[own]
+        assert extra == expected
+        assert report["stray"] not in listing.values()
+
+
 def test_runtime_builds_a_real_descriptor_bound_sandbox_contract(tmp_path: Path) -> None:
     """The extracted owner produces an executable real Bubblewrap contract."""
     repository = GitRepository.create(tmp_path / "repository")
     repository.write_text("control.py", "print('bounded')\n")
     repository.commit()
-    command, environment, provenance, digest, launcher = sandbox_contract(
+    command, environment, provenance, digest = sandbox_contract(
         repository.root,
         Path(sys.executable),
         repository.root,
     )
-    try:
-        assert command[0] == launcher.execution_path
-        assert "--unshare-all" in command
-        assert str(repository.root) in command
-        assert environment == {"LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "PATH": "/usr/bin:/bin"}
-        assert provenance.executable_path == "/usr/bin/bwrap"
-        assert len(digest) == 64
-        assert os.fstat(launcher.descriptor).st_size > 0
-    finally:
-        launcher.close()
+    assert command[0] == "--die-with-parent"
+    assert not any(part.startswith(("/proc/", "/dev/fd/")) for part in command)
+    assert "--unshare-all" in command
+    assert str(repository.root) in command
+    assert environment == {"LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "PATH": "/usr/bin:/bin"}
+    assert provenance.executable_path == "/usr/bin/bwrap"
+    assert len(digest) == 64
 
 
 def test_runtime_binds_and_validates_profile_environment(tmp_path: Path) -> None:
@@ -134,25 +218,21 @@ def test_runtime_binds_and_validates_profile_environment(tmp_path: Path) -> None
     repository = GitRepository.create(tmp_path / "repository")
     repository.write_text("control.py", "print('bounded')\n")
     repository.commit()
-    command, _environment, _provenance, first_digest, launcher = sandbox_contract(
+    command, _environment, _provenance, first_digest = sandbox_contract(
         repository.root,
         Path(sys.executable),
         repository.root,
         extra_environment={"OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY": "/workspace/db"},
     )
-    try:
-        position = command.index("OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY")
-        assert command[position - 1] == "--setenv"
-        assert command[position + 1] == "/workspace/db"
-    finally:
-        launcher.close()
-    _command, _environment, _provenance, changed_digest, launcher = sandbox_contract(
+    position = command.index("OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY")
+    assert command[position - 1] == "--setenv"
+    assert command[position + 1] == "/workspace/db"
+    _command, _environment, _provenance, changed_digest = sandbox_contract(
         repository.root,
         Path(sys.executable),
         repository.root,
         extra_environment={"OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY": "/workspace/changed"},
     )
-    launcher.close()
     assert changed_digest != first_digest
 
     for additions in (
@@ -179,7 +259,7 @@ def test_runtime_builds_profile_mount_contract_and_closes_on_invalid_cwd(
     repository.commit()
     descriptor = os.open(sys.executable, os.O_RDONLY)
     try:
-        command, _environment, _provenance, digest, launcher = sandbox_contract(
+        command, _environment, _provenance, digest = sandbox_contract(
             repository.root,
             Path(sys.executable),
             repository.root,
@@ -188,12 +268,9 @@ def test_runtime_builds_profile_mount_contract_and_closes_on_invalid_cwd(
             executable_digest=file_digest(Path(sys.executable)),
             executable_descriptor=descriptor,
         )
-        try:
-            assert "--ro-bind-fd" in command
-            assert "/workspace" in command
-            assert len(digest) == 64
-        finally:
-            launcher.close()
+        assert "--ro-bind-fd" in command
+        assert "/workspace" in command
+        assert len(digest) == 64
         with pytest.raises(ValueError):
             sandbox_contract(
                 repository.root,

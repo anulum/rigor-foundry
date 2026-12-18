@@ -144,7 +144,7 @@ class SecondOutputRun:
         Parameters
         ----------
         launch : tuple[str, ...]
-            The unchanged Bubblewrap launch vector.
+            The unchanged Bubblewrap arguments.
         descriptors : tuple[int, ...]
             The descriptors that launch inherits.
         sandbox_identity : str
@@ -153,7 +153,7 @@ class SecondOutputRun:
         Returns
         -------
         tuple[tuple[str, ...], tuple[int, ...]]
-            The launch vector with Bubblewrap's info and block descriptors, and the
+            The arguments led by Bubblewrap's info and block descriptors, and the
             descriptors it inherits.
         """
         self.sandbox_identity = sandbox_identity
@@ -167,7 +167,7 @@ class SecondOutputRun:
         }
         options = ("--info-fd", str(info_write), "--block-fd", str(block_read))
         return (
-            (launch[0], *options, *launch[1:]),
+            (*options, *launch),
             (*descriptors, info_write, block_read, self.channel.descriptor),
         )
 

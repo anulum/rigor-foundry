@@ -23,7 +23,7 @@ from pathlib import Path
 
 from .models import canonical_digest
 from .sandbox_provenance import BubblewrapProvenance, inspect_bubblewrap
-from .trusted_executable import TrustedExecutable, open_trusted_executable
+from .trusted_executable import open_trusted_executable
 
 OUTPUT_LIMIT = 65_536
 READ_SIZE = 8_192
@@ -162,9 +162,12 @@ def sandbox_contract(
     dict[str, str],
     BubblewrapProvenance,
     str,
-    TrustedExecutable,
 ]:
-    """Build a fixed bubblewrap contract and its canonical identity digest."""
+    """Build a fixed bubblewrap contract and its canonical identity digest.
+
+    The contract is Bubblewrap's arguments without its own path: ``stream_process`` opens
+    the attested executable itself and runs it with these arguments.
+    """
     if not BWRAP.is_file() or not os.access(BWRAP, os.X_OK):
         raise RuntimeError("native audits require /usr/bin/bwrap for read-only isolation")
     provenance = inspect_bubblewrap()
@@ -184,117 +187,100 @@ def sandbox_contract(
         "PATH": f"{Path(sys.prefix) / 'bin'}:/usr/bin:/bin",
         **additions,
     }
-    policy = provenance.policy
-    launcher = open_trusted_executable(
-        BWRAP,
-        required_owner_uid=policy.required_owner_uid,
-        forbidden_mode_bits=policy.forbidden_mode_bits,
-        require_single_link=policy.require_single_link,
-    )
-    try:
-        if launcher.snapshot.digest != provenance.executable_digest:
-            raise RuntimeError("Bubblewrap executable changed after provenance inspection")
-        arguments: list[str] = [
-            launcher.execution_path,
-            "--die-with-parent",
-            "--new-session",
-            "--unshare-all",
-            "--unshare-user",
-            "--disable-userns",
-            "--assert-userns-disabled",
-            "--uid",
-            "65534",
-            "--gid",
-            "65534",
-            "--ro-bind",
-            "/usr",
-            "/usr",
-            "--symlink",
-            "usr/bin",
-            "/bin",
-            "--symlink",
-            "usr/lib",
-            "/lib",
-            "--symlink",
-            "usr/lib64",
-            "/lib64",
-            "--proc",
-            "/proc",
-            "--dev",
-            "/dev",
-            "--tmpfs",
-            SANDBOX_TMP,
-            *_mount_parent_arguments(
-                (*mounts, repository) if destination == repository else mounts
-            ),
-        ]
-        for mount in mounts:
-            arguments.extend(("--ro-bind", str(mount), str(mount)))
-        if destination != repository:
-            arguments.extend(("--dir", str(destination)))
-        arguments.extend(("--ro-bind", str(repository), str(destination)))
-        if executable_descriptor is not None:
-            arguments.extend(
-                ("--dir", "/run", "--ro-bind-fd", str(executable_descriptor), SANDBOX_TOOL)
-            )
-        sandbox_cwd = destination / cwd.relative_to(repository)
-        arguments.extend(("--chdir", str(sandbox_cwd), "--clearenv"))
-        for key, value in sorted(child_environment.items()):
-            arguments.extend(("--setenv", key, value))
-        sandbox_body = {
-            "version": SANDBOX_VERSION,
-            "bubblewrap_provenance_identity": provenance.identity_digest,
-            "bubblewrap_policy_digest": provenance.policy_digest,
-            "bubblewrap_arguments_digest": canonical_digest(
-                [
-                    "<tracked-workspace>"
-                    if repository_identity is not None and item == str(repository)
-                    else "<adapter-fd>"
-                    if executable_descriptor is not None
-                    and index > 0
-                    and arguments[index - 1] == "--ro-bind-fd"
-                    else item
-                    for index, item in enumerate(arguments[1:], start=1)
-                ]
-            ),
-            "mounts_digest": canonical_digest(
-                [
-                    {
-                        "path": str(item),
-                        "content_digest": file_digest(item) if item.is_file() else None,
-                    }
-                    for item in mounts
-                ]
-                + [
-                    {
-                        "destination": str(destination),
-                        "identity": repository_identity or str(repository),
-                    }
-                ]
-            ),
-            "working_directory_digest": canonical_digest(str(sandbox_cwd)),
-            "executable_digest": executable_digest or file_digest(executable),
-            "environment_digest": canonical_digest(child_environment),
-            "network": "unshared",
-            "repository": "read-only",
-            "uid": 65534,
-            "gid": 65534,
-        }
-        launcher_environment = {
-            "LANG": "C.UTF-8",
-            "LC_ALL": "C.UTF-8",
-            "PATH": "/usr/bin:/bin",
-        }
-        return (
-            tuple(arguments),
-            launcher_environment,
-            provenance,
-            canonical_digest(sandbox_body),
-            launcher,
+    arguments: list[str] = [
+        "--die-with-parent",
+        "--new-session",
+        "--unshare-all",
+        "--unshare-user",
+        "--disable-userns",
+        "--assert-userns-disabled",
+        "--uid",
+        "65534",
+        "--gid",
+        "65534",
+        "--ro-bind",
+        "/usr",
+        "/usr",
+        "--symlink",
+        "usr/bin",
+        "/bin",
+        "--symlink",
+        "usr/lib",
+        "/lib",
+        "--symlink",
+        "usr/lib64",
+        "/lib64",
+        "--proc",
+        "/proc",
+        "--dev",
+        "/dev",
+        "--tmpfs",
+        SANDBOX_TMP,
+        *_mount_parent_arguments((*mounts, repository) if destination == repository else mounts),
+    ]
+    for mount in mounts:
+        arguments.extend(("--ro-bind", str(mount), str(mount)))
+    if destination != repository:
+        arguments.extend(("--dir", str(destination)))
+    arguments.extend(("--ro-bind", str(repository), str(destination)))
+    if executable_descriptor is not None:
+        arguments.extend(
+            ("--dir", "/run", "--ro-bind-fd", str(executable_descriptor), SANDBOX_TOOL)
         )
-    except Exception:
-        launcher.close()
-        raise
+    sandbox_cwd = destination / cwd.relative_to(repository)
+    arguments.extend(("--chdir", str(sandbox_cwd), "--clearenv"))
+    for key, value in sorted(child_environment.items()):
+        arguments.extend(("--setenv", key, value))
+    sandbox_body = {
+        "version": SANDBOX_VERSION,
+        "bubblewrap_provenance_identity": provenance.identity_digest,
+        "bubblewrap_policy_digest": provenance.policy_digest,
+        "bubblewrap_arguments_digest": canonical_digest(
+            [
+                "<tracked-workspace>"
+                if repository_identity is not None and item == str(repository)
+                else "<adapter-fd>"
+                if executable_descriptor is not None
+                and index > 0
+                and arguments[index - 1] == "--ro-bind-fd"
+                else item
+                for index, item in enumerate(arguments)
+            ]
+        ),
+        "mounts_digest": canonical_digest(
+            [
+                {
+                    "path": str(item),
+                    "content_digest": file_digest(item) if item.is_file() else None,
+                }
+                for item in mounts
+            ]
+            + [
+                {
+                    "destination": str(destination),
+                    "identity": repository_identity or str(repository),
+                }
+            ]
+        ),
+        "working_directory_digest": canonical_digest(str(sandbox_cwd)),
+        "executable_digest": executable_digest or file_digest(executable),
+        "environment_digest": canonical_digest(child_environment),
+        "network": "unshared",
+        "repository": "read-only",
+        "uid": 65534,
+        "gid": 65534,
+    }
+    launcher_environment = {
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+        "PATH": "/usr/bin:/bin",
+    }
+    return (
+        tuple(arguments),
+        launcher_environment,
+        provenance,
+        canonical_digest(sandbox_body),
+    )
 
 
 def _terminate_process_tree(process: subprocess.Popen[bytes]) -> None:
@@ -366,29 +352,86 @@ def process_output_digest(
     )
 
 
+class SandboxLaunchRefused(RuntimeError):
+    """The attested Bubblewrap could not be run through this process's descriptor."""
+
+
 def stream_process(
-    command: tuple[str, ...],
+    arguments: tuple[str, ...],
     *,
+    sandbox: BubblewrapProvenance,
     environment: dict[str, str],
     timeout_seconds: int,
     pass_fds: tuple[int, ...] = (),
     on_start: Callable[[subprocess.Popen[bytes], float], None] | None = None,
 ) -> ProcessOutput:
-    """Execute one process with a streaming aggregate output hard cap.
+    """Run the attested Bubblewrap with ``arguments`` under a streaming output hard cap.
 
-    ``on_start`` receives the started process and the run's monotonic deadline before
-    any output is read. If it raises, the process tree is ended before the error
-    propagates, so whatever it was holding back never runs.
+    Parameters
+    ----------
+    arguments : tuple[str, ...]
+        Bubblewrap's arguments, without its own path.
+    sandbox : BubblewrapProvenance
+        The attested Bubblewrap to run.
+    environment : dict[str, str]
+        Bubblewrap's environment.
+    timeout_seconds : int
+        The run's timeout.
+    pass_fds : tuple[int, ...]
+        The only descriptors, beyond the standard three, that Bubblewrap inherits.
+    on_start : Callable[[subprocess.Popen[bytes], float], None] | None
+        Receives the started process and the run's monotonic deadline before any output
+        is read. If it raises, the process tree is ended before the error propagates, so
+        whatever it was holding back never runs.
+
+    Returns
+    -------
+    ProcessOutput
+        The bounded output and the exit status.
+
+    Raises
+    ------
+    SandboxLaunchRefused
+        If Bubblewrap cannot be run through this process's descriptor.
+    RuntimeError
+        If the executable is no longer the attested one.
     """
-    process = subprocess.Popen(  # nosec B603
-        command,
-        env=environment,
-        shell=False,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        start_new_session=True,
-        pass_fds=pass_fds,
+    policy = sandbox.policy
+    launcher = open_trusted_executable(
+        Path(sandbox.executable_path),
+        required_owner_uid=policy.required_owner_uid,
+        forbidden_mode_bits=policy.forbidden_mode_bits,
+        require_single_link=policy.require_single_link,
     )
+    try:
+        # Changing the root-owned attested Bubblewrap needs root; inside a user namespace
+        # it appears owned by the overflow user and inspection refuses it first, so no
+        # test reaches this arm (CEO §8 note, f636 ruling on class S).
+        if launcher.snapshot.digest != sandbox.executable_digest:
+            raise RuntimeError("Bubblewrap executable changed after provenance inspection")
+        # The descriptor is opened, named and closed in this function alone, and never
+        # passed on. The child runs Bubblewrap through this process's own link to it,
+        # named just before Popen, which returns only after the exec while the
+        # descriptor is still open here; close_fds keeps it, and every descriptor not
+        # in pass_fds, out of Bubblewrap and the tool (f636 ruling on unit 2).
+        command = (f"/proc/{os.getpid()}/fd/{launcher.descriptor}", *arguments)
+        try:
+            process = subprocess.Popen(  # nosec B603
+                command,
+                env=environment,
+                shell=False,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                start_new_session=True,
+                pass_fds=pass_fds,
+            )
+        except OSError as exc:
+            raise SandboxLaunchRefused(
+                "Bubblewrap could not be run through this process's descriptor"
+            ) from exc
+    finally:
+        launcher.close()
     if process.stdout is None or process.stderr is None:
         _terminate_process_tree(process)
         raise RuntimeError("native audit output pipes were not created")

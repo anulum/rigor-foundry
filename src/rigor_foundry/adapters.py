@@ -475,7 +475,7 @@ def _run_profile_adapter(
                 f"/workspace/{workspace.configuration_path}", workspace.target_paths
             )
         )
-        sandbox, environment, provenance, sandbox_digest, launcher = sandbox_contract(
+        sandbox, environment, provenance, sandbox_digest = sandbox_contract(
             workspace.root,
             executable_path,
             workspace.root,
@@ -587,13 +587,14 @@ def _run_profile_adapter(
                 )
                 _verify_adapter_executable(executable)
             launch = (*sandbox, "--", SANDBOX_TOOL, *command_arguments)
-            descriptors: tuple[int, ...] = (launcher.descriptor, executable.descriptor)
+            descriptors: tuple[int, ...] = (executable.descriptor,)
             if second_output is not None:
                 launch, descriptors = second_output.wrap(
                     launch, descriptors, provenance.identity_digest
                 )
             process = stream_process(
                 launch,
+                sandbox=provenance,
                 environment=environment,
                 timeout_seconds=spec.timeout_seconds,
                 pass_fds=descriptors,
@@ -601,7 +602,6 @@ def _run_profile_adapter(
             )
             _verify_adapter_executable(executable)
         finally:
-            launcher.close()
             executable.close()
         observed_after = inspect_bubblewrap(provenance.policy)
         if observed_after.identity_digest != provenance.identity_digest:
@@ -698,20 +698,17 @@ def run_adapter(
     executable = resolved_executable(repository, spec.command[0])
     command = (str(executable), *spec.command[1:])
     cwd = working_directory(repository, spec.working_directory)
-    sandbox, environment, sandbox_provenance, sandbox_digest, launcher = sandbox_contract(
+    sandbox, environment, sandbox_provenance, sandbox_digest = sandbox_contract(
         repository,
         executable,
         cwd,
     )
-    try:
-        process = stream_process(
-            (*sandbox, "--", *command),
-            environment=environment,
-            timeout_seconds=spec.timeout_seconds,
-            pass_fds=(launcher.descriptor,),
-        )
-    finally:
-        launcher.close()
+    process = stream_process(
+        (*sandbox, "--", *command),
+        sandbox=sandbox_provenance,
+        environment=environment,
+        timeout_seconds=spec.timeout_seconds,
+    )
     observed_after = inspect_bubblewrap(sandbox_provenance.policy)
     if observed_after.identity_digest != sandbox_provenance.identity_digest:
         raise RuntimeError("Bubblewrap provenance changed during native audit execution")
