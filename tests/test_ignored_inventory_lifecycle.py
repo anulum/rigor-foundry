@@ -181,9 +181,15 @@ def test_presence_refuses_changes_to_bound_input(tmp_path: Path, phase: str) -> 
     ],
 )
 def test_directory_refuses_disappearing_descendant(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, phase: str, expectation: str
+    tmp_path: Path, phase: str, expectation: str
 ) -> None:
-    """Verify several disappearance boundaries using a real directory digest scan."""
+    """Verify several disappearance boundaries using a real directory digest scan.
+
+    The scan runs in a child under strace, held on leaving the call that ends each
+    boundary, and the test then moves the real entry away: the end of the first
+    listing, the status check of the nested directory or of the file, or the last
+    fstat of the nested directory after its own read.
+    """
     observation = _observation(tmp_path / "repository", "directory-sha256", directory=True)
     child = observation.path / "nested"
     target = observation.path / "reading.txt"
@@ -193,50 +199,20 @@ def test_directory_refuses_disappearing_descendant(
     else:
         target.write_text("measured value\n", encoding="utf-8")
     healthy = observation.scan()
-    original = ignored_inventory._directory_entries
+    rules = {
+        "before-entry-stat": StopRule("getdents64", observation.path, occurrence=2),
+        "before-child-open": StopRule("newfstatat", Path(child.name)),
+        "after-child-read": StopRule("fstat", child, occurrence=5),
+        "before-content-read": StopRule("newfstatat", Path(target.name)),
+    }
+    displaced = tmp_path / "displaced"
 
-    with _restore_path(target, tmp_path / "displaced") as move, monkeypatch.context() as patch:
-        if phase == "after-child-read":
-            patch.setattr(ignored_inventory, "_directory_entries", _after(original, move))
-        else:
+    def move() -> None:
+        target.rename(displaced)
 
-            def entries(
-                descriptor: int, *, prefix: bytes, depth: int, counters: list[int]
-            ) -> list[dict[str, object]]:
-                """Move the selected entry between real directory and file operations."""
-                with patch.context() as scheduling:
-                    if phase == "before-entry-stat":
-                        scheduling.setattr(os, "listdir", _after(os.listdir, move))
-                    elif phase == "before-child-open":
-                        scheduling.setattr(os, "stat", _after(os.stat, move))
-                    else:
-
-                        def read(
-                            parent: int,
-                            name: str,
-                            relative: str,
-                            *,
-                            buffer_limit: int,
-                            maximum_bytes: int,
-                            require_single_link: bool,
-                        ) -> StableRegularRead:
-                            """Attempt the genuine read after moving the listed file."""
-                            move()
-                            return read_stable_regular_file_at(
-                                parent,
-                                name,
-                                relative,
-                                buffer_limit=buffer_limit,
-                                maximum_bytes=maximum_bytes,
-                                require_single_link=require_single_link,
-                            )
-
-                        scheduling.setattr(ignored_inventory, "read_stable_regular_file_at", read)
-                    return original(descriptor, prefix=prefix, depth=depth, counters=counters)
-
-            patch.setattr(ignored_inventory, "_directory_entries", entries)
-        _assert_refused(observation.scan(), expectation)
-
+    line = _scan_held(observation, rules[phase], move)
+    displaced.rename(target)
+    assert line == f"unavailable|{expectation}|None|None"
     _assert_recovered(observation, healthy)
 
 
