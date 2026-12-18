@@ -185,13 +185,13 @@ def scan_repository(
 
     Parameters
     ----------
-    root:
+    root : Path
         Repository root or contained path used for worktree discovery.
-    policy_path:
+    policy_path : Path | None, default=None
         Optional tracked repository-relative audit policy.
-    git_trust_policy:
+    git_trust_policy : GitTrustPolicy | None, default=None
         Optional runtime Git executable trust contract.
-    revision:
+    revision : str | None, default=None
         Optional full commit object ID to scan in an isolated historical checkout.
 
     Returns

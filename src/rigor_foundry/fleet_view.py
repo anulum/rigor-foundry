@@ -131,9 +131,9 @@ def fleet_view(claims: tuple[ExecutionClaim, ...], instant: datetime) -> FleetVi
 
     Parameters
     ----------
-    claims:
+    claims : tuple[ExecutionClaim, ...]
         Every known claim across repositories and campaigns.
-    instant:
+    instant : datetime
         Timezone-aware UTC evaluation instant.
 
     Returns

@@ -283,31 +283,31 @@ class ReleaseQuorumCertificate:
 
         Parameters
         ----------
-        candidate:
+        candidate : ReleaseCandidateAnchor
             Exact frozen release-candidate object.
-        execution:
+        execution : CrossRepositoryExecution
             Historical-tree replay of the representative frozen campaign; its
             resolution must be ``succeeded`` and its temporary workspaces must
             have been removed.
-        campaign:
+        campaign : AuditCampaign
             Attestation campaign whose ``expected_runs`` and
             ``required_model_witnesses`` set the quorum floor.
         observed_runs, observed_model_witnesses:
             Independent runs and distinct model witnesses actually recorded.
-        reviewer_attestations:
+        reviewer_attestations : tuple[ReviewerAttestation, ...]
             Candidate detached reviewer signatures; only trusted, current
             ``pass`` signatures over ``reviewer_assessment_digest`` count.
-        reviewer_assessment_digest:
+        reviewer_assessment_digest : str
             Exact assessment body the independent reviewers signed.
-        required_reviewers:
+        required_reviewers : int
             Minimum count of unique trusted reviewer keys.
-        trust_store:
+        trust_store : VerificationTrustStore
             Offline trust store that validates each reviewer signature.
-        instant:
+        instant : datetime
             Timezone-aware evaluation time for reviewer currency.
-        artefacts:
+        artefacts : ReleaseArtefacts
             Published wheel, source distribution, and SBOM identities.
-        surface:
+        surface : ReleaseSurfaceReferences
             Signing, provenance, and documentation references.
 
         Returns

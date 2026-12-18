@@ -131,13 +131,13 @@ def _oscal_document(
 
     Parameters
     ----------
-    lock:
+    lock : EffectiveProfileLock
         Effective profile lock whose controls the assessments cover.
-    assessments:
+    assessments : tuple[ControlAssessment, ...]
         Per-control assessments to export as candidate observations.
-    template:
+    template : ComplianceMapTemplate
         Compliance evidence-map template naming the external standard.
-    generated_at:
+    generated_at : str
         UTC timestamp used for deterministic metadata and collection times.
 
     Returns
@@ -209,13 +209,13 @@ def report_oscal(
 
     Parameters
     ----------
-    lock:
+    lock : EffectiveProfileLock
         Effective profile lock whose controls the assessments cover.
-    assessments:
+    assessments : tuple[ControlAssessment, ...]
         Per-control assessments to export as candidate observations.
-    template:
+    template : ComplianceMapTemplate
         Compliance evidence-map template naming the external standard.
-    generated_at:
+    generated_at : str
         UTC timestamp used for deterministic metadata and collection times.
 
     Returns

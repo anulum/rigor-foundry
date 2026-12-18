@@ -709,15 +709,15 @@ class GitRunner:
 
         Parameters
         ----------
-        cwd:
+        cwd : Path
             Existing working directory for the Git command.
-        *arguments:
+        *arguments : str
             Fixed Git arguments.
-        check:
+        check : bool, default=True
             Raise when Git returns a non-zero exit status.
-        timeout_seconds:
+        timeout_seconds : int, default=_COMMAND_TIMEOUT_SECONDS
             Positive hard wall-clock deadline for the child process.
-        output_limit:
+        output_limit : int, default=_COMMAND_OUTPUT_LIMIT
             Positive aggregate standard-output/error byte ceiling, checked while
             reading. Defaults to eight MiB; larger inventories require an explicit
             caller budget. Exceeding the limit refuses rather than truncates.

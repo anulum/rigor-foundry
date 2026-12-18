@@ -451,9 +451,9 @@ def scan_test_authenticity(
 
     Parameters
     ----------
-    inventory:
+    inventory : GitInventory
         Exact Git-tracked repository inventory.
-    policy:
+    policy : AuditPolicy
         Repository-local roots and package configuration.
 
     Returns

@@ -186,18 +186,18 @@ def observe_directory_file_inputs(
 
     Parameters
     ----------
-    root:
+    root : Path
         Exact absolute physical directory selected by the enclosing source owner.
         Missing roots and unsafe parents refuse; they never become empty results.
-    budget:
+    budget : PolicyReadBudget1
         Explicit entry/depth, per-file/link, per-listing and transaction ceilings.
         Transaction bytes count both complete file/link passes and every UTF-8
         name returned by their opening and closing directory enumerations.
 
-    maximum_total_bytes:
+    maximum_total_bytes : int | None, default=None
         Optional nonnegative remaining enclosing transaction allowance. It can
         only tighten the original budget; zero still permits a truly empty root.
-    maximum_entries:
+    maximum_entries : int | None, default=None
         Optional nonnegative remaining enclosing entry allowance. It only
         tightens the original source/reference ceilings and counts directories.
 

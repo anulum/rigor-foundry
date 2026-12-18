@@ -415,7 +415,7 @@ def add_cra_commands(subparsers: argparse._SubParsersAction[argparse.ArgumentPar
 
     Parameters
     ----------
-    subparsers:
+    subparsers : argparse._SubParsersAction[argparse.ArgumentParser]
         Main RIGOR-FOUNDRY argparse subparser collection.
 
     """

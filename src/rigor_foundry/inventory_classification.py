@@ -84,9 +84,9 @@ class InventoryFileClassifier:
 
         Parameters
         ----------
-        rows:
+        rows : tuple[RepositoryFileRow, ...]
             Ordered immutable actual file observations, retaining unknown kinds.
-        root_id:
+        root_id : str
             Exact declared root that owns these root-relative paths.
 
         Returns
@@ -128,13 +128,13 @@ def classify_inventory_file_rows(
 
     Parameters
     ----------
-    rows:
+    rows : tuple[RepositoryFileRow, ...]
         Ordered immutable file observations, including explicit unknown kinds.
-    root_id:
+    root_id : str
         Exact declared root that owns these root-relative paths.
-    domain:
+    domain : InventoryDomain1
         Complete configured declaration; no row or root filter is inferred.
-    budget:
+    budget : PolicyReadBudget1
         Explicit original row, rule and root ceilings, supplying no authority.
 
     Returns
@@ -157,13 +157,13 @@ def classify_repository_file_inputs(
 
     Parameters
     ----------
-    inputs:
+    inputs : RepositoryFileInputs
         Complete baseline/current file observations. No new filesystem read occurs.
-    root_id:
+    root_id : str
         Exact declared root whose rules apply to these inline rows.
-    domain:
+    domain : InventoryDomain1
         Complete configured declaration, revalidated before selecting its rules.
-    budget:
+    budget : PolicyReadBudget1
         Explicit row, rule and root ceilings. These supply no access authority.
 
     Returns

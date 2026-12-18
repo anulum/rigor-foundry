@@ -200,7 +200,7 @@ def selects_pull_request_code(text: str) -> bool:
 
     Parameters
     ----------
-    text
+    text : str
         Complete checkout ref or repository input, including literal text.
 
     Returns

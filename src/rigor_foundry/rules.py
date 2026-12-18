@@ -543,9 +543,9 @@ def rule_pack_digest(
 
     Parameters
     ----------
-    rules:
+    rules : tuple[RuleDefinition, ...], default=RULES
         Ordered rule definitions whose complete metadata enters the identity.
-    version:
+    version : str, default=RULE_PACK_VERSION
         Rule-pack version bound into the identity envelope.
     """
     validated_version = _rule_pack_version(version, "rule_pack_version")
@@ -565,7 +565,7 @@ def validate_rule_registry(
 
     Parameters
     ----------
-    rules:
+    rules : tuple[RuleDefinition, ...], default=RULES
         Registry to validate. The built-in registry is used by default.
     """
     errors: list[str] = []

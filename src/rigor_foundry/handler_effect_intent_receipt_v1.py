@@ -131,7 +131,7 @@ class HandlerEffectIntentReceiptV1:
 
         Parameters
         ----------
-        payload
+        payload : bytes
             Exact canonical UTF-8 JSON receipt, bounded to 65,536 bytes.
 
         Returns
@@ -161,13 +161,13 @@ class HandlerEffectIntentReceiptV1:
 
         Parameters
         ----------
-        record
+        record : EffectJournalRecordV2
             Exact effect-intent record with its original frame, head and sequence.
-        journal_identity
+        journal_identity : tuple[int, int]
             Full kernel device/inode pair encoded as canonical unsigned decimals.
         handler_operation_digest, effect_context_digest
             Exact header and effect-context digests supplied by the operation owner.
-        ready_nonce
+        ready_nonce : bytes
             Original 32-byte nonce for the handler exchange.
 
         Returns
@@ -235,7 +235,7 @@ class HandlerEffectIntentReceiptV1:
         ----------
         handler_operation_digest, effect_context_digest
             Operation owner's independently retained current header/context identities.
-        ready_nonce
+        ready_nonce : bytes
             Exact original 32-byte nonce for this handler exchange.
 
         Returns
@@ -275,7 +275,7 @@ class HandlerEffectIntentReceiptV1:
         ----------
         permit_id, part_index
             Current canonical permit UUID and nonnegative bounded part index.
-        pre_state_digest
+        pre_state_digest : str
             Independently retained current pre-state SHA-256.
 
         Returns

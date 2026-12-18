@@ -21,9 +21,9 @@ def render_target_v2(target_ref: object, target_kind: str) -> str:
 
     Parameters
     ----------
-    target_ref
+    target_ref : object
         Closed extracted target mapping with exact form and value.
-    target_kind
+    target_kind : str
         Consumer's target classification; compute hosts require host endpoints.
 
     Returns

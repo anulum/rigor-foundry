@@ -387,19 +387,19 @@ def evaluate_enforcement(
 
     Parameters
     ----------
-    report:
+    report : AuditReport
         Integrity-verified current repository report.
-    reviews:
+    reviews : tuple[ReviewRecord, ...]
         Candidate decisions bound to ``report``.
-    mode:
+    mode : EnforcementMode
         ``observe`` records evidence, ``ratchet`` rejects new unreviewed debt,
         and ``zero`` additionally rejects reviewed valid debt.
-    adapter_results:
+    adapter_results : tuple[AdapterResult, ...], default=()
         Repository-native audit results for the same scope.
-    maturity:
+    maturity : RuleMaturityReport | None, default=None
         Optional rule-maturity report. Ratchet and zero modes require it;
         probationary rules remain visible but do not influence the verdict.
-    now:
+    now : datetime | None, default=None
         Optional UTC decision time for deterministic verification.
 
     Returns

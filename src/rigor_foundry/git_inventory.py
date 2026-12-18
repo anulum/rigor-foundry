@@ -543,11 +543,11 @@ def load_git_inventory(
 
     Parameters
     ----------
-    path:
+    path : Path
         Repository root or any path inside its Git worktree.
-    git_trust_policy:
+    git_trust_policy : GitTrustPolicy | None, default=None
         Optional operator trust contract used to create one runner.
-    git_runner:
+    git_runner : GitRunner | None, default=None
         Optional existing runner. Supplying both runner and policy is invalid.
 
     Returns

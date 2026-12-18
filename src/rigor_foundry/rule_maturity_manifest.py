@@ -51,7 +51,7 @@ def evaluate_rule_maturity_manifest(path: Path) -> RuleMaturityReport:
 
     Parameters
     ----------
-    path:
+    path : Path
         UTF-8 JSON case manifest owned by the invoking operator.
     """
     try:

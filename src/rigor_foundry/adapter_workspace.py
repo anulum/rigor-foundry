@@ -168,11 +168,11 @@ def verify_profile_inputs(
 
     Parameters
     ----------
-    inventory
+    inventory : GitInventory
         Git inventory supplying the exact expected file and blob identities.
-    configuration
+    configuration : str
         Canonical repository-relative configuration path.
-    targets
+    targets : tuple[str, ...]
         Canonical repository-relative target paths.
     """
     selected, _, _ = _select_profile_inputs(inventory, configuration, targets)

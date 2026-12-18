@@ -211,17 +211,17 @@ def observe_configured_inventory_inputs(
 
     Parameters
     ----------
-    baselines:
+    baselines : tuple[InventoryGitBaseline, ...]
         Sorted exact baseline set for every and only declared Git root.
-    monorepo_root:
+    monorepo_root : Path
         Already-authorised canonical physical host root, selected outside requests.
     domain_source, registry_source, contract_source:
         Actual borrowed retained selections, shared with the single-root observer.
-    implementation:
+    implementation : OwnerImplementationSnapshot
         Prior complete package/interpreter observation checked before and after.
-    runner:
+    runner : GitRunner
         Actual Git runner under the enclosing host's executable trust policy.
-    budget:
+    budget : PolicyReadBudget1
         Unchanged combined file/Git capture bytes, current topology entries and
         path-owner references. Separate code/source reads each retain their own
         original budget; enclosing whole-host resource guards remain required.

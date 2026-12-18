@@ -348,9 +348,9 @@ def scan_godfiles(
 
     Parameters
     ----------
-    inventory:
+    inventory : GitInventory
         Exact Git-tracked repository inventory.
-    policy:
+    policy : AuditPolicy
         Repository-local thresholds and registry paths.
 
     Returns

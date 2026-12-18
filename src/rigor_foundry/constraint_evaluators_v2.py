@@ -177,9 +177,9 @@ def evaluate_rate_v2(ctx: RateContextV2, params: Mapping[str, object]) -> Evalua
 
     Parameters
     ----------
-    ctx
+    ctx : RateContextV2
         Host-selected UTC clock, pending class/target and complete journal window.
-    params
+    params : Mapping[str, object]
         Closed rate fields validated with the canonical semantics parser's rules.
 
     Returns
@@ -225,9 +225,9 @@ def evaluate_window_v2(ctx: WindowContextV2, params: Mapping[str, object]) -> Ev
 
     Parameters
     ----------
-    ctx
+    ctx : WindowContextV2
         Fresh timezone-aware UTC host clock.
-    params
+    params : Mapping[str, object]
         Canonical ordered ranges with valid clock text, calendar-ordered weekdays and no overlap.
 
     Returns
@@ -262,9 +262,9 @@ def evaluate_route_v2(ctx: RouteContextV2, params: Mapping[str, object]) -> Eval
 
     Parameters
     ----------
-    ctx
+    ctx : RouteContextV2
         Host-extracted provider, account, privacy class and finite cost upper bound.
-    params
+    params : Mapping[str, object]
         Canonical route fields and decimal ceiling under the semantics parser's rules.
 
     Returns
@@ -312,9 +312,9 @@ def evaluate_precondition_v2(
 
     Parameters
     ----------
-    ctx
+    ctx : PreconditionContextV2
         Host-computed result, exact evidence digest and declared custody classification.
-    params
+    params : Mapping[str, object]
         Closed single condition field naming one canonical supported check.
 
     Returns
@@ -354,11 +354,11 @@ def evaluate_builtin_constraint_v2(
 
     Parameters
     ----------
-    subject
+    subject : str
         Rate, window, route or precondition; no dynamic evaluator identifier.
-    ctx
+    ctx : EvaluatorContextV2
         Matching installed host context. A cross-subject context refuses.
-    params
+    params : Mapping[str, object]
         Closed canonical parameters checked by the corresponding evaluator.
 
     Returns

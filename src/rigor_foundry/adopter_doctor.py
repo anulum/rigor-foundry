@@ -105,11 +105,11 @@ def diagnose_adopter(
 
     Parameters
     ----------
-    root
+    root : Path
         Audit checkout or a path inside its worktree.
-    policy_path
+    policy_path : Path | None
         Optional explicit tracked policy path relative to the repository.
-    git_trust_policy
+    git_trust_policy : GitTrustPolicy
         The same executable trust constraints used by the audit CLI.
 
     Returns

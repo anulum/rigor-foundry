@@ -76,13 +76,13 @@ def scan_journal_tail_v21(
 
     Parameters
     ----------
-    descriptor
+    descriptor : int
         Actual descriptor retained by the caller's selected recovery lease.
-    size
+    size : int
         Sampled bounded file length; concurrent truncation refuses.
-    selected_head
+    selected_head : bytes
         Exact 32-byte head that must occur in the verified complete prefix.
-    identity
+    identity : EffectJournalFileIdentityV2
         Path/device/inode identity sampled by the actual store owner.
 
     Returns
@@ -115,7 +115,7 @@ def scan_journal_tail_v21(
 
         Parameters
         ----------
-        tail
+        tail : JournalTailCandidateV21 | None
             Retained final damage candidate, or none for a complete chain.
 
         Returns

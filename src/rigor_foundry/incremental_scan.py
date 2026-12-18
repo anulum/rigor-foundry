@@ -23,7 +23,7 @@ def require_git_revision(reference: str) -> str:
 
     Parameters
     ----------
-    reference:
+    reference : str
         Caller-supplied ``--changed-since`` revision.
 
     Raises

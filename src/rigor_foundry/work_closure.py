@@ -46,7 +46,7 @@ class WorkClosure:
 
         Parameters
         ----------
-        record:
+        record : WorkRecord
             Work record containing exactly one independently verified closure.
 
         Returns

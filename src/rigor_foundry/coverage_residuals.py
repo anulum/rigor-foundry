@@ -387,11 +387,11 @@ def coverage_residual_errors(
 
     Parameters
     ----------
-    root:
+    root : Path
         Repository root whose source and tests are authoritative.
-    manifest_path:
+    manifest_path : Path, default=DEFAULT_COVERAGE_RESIDUAL_MANIFEST
         Repository-relative manifest location.
-    today:
+    today : date | None, default=None
         Optional deterministic date for validator tests.
     """
     errors: list[str] = []

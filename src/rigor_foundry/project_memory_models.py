@@ -324,11 +324,11 @@ def project_memory_profile_parents(
 
     Parameters
     ----------
-    profile:
+    profile : DeploymentProfile
         Complete immutable profile, revalidated before path interpretation.
-    group_id:
+    group_id : str
         Exact declared group identifier.
-    project_id:
+    project_id : str
         Portable project identifier under the group's member root.
 
     Returns
@@ -506,7 +506,7 @@ class ProjectMemoryManifest:
 
         Parameters
         ----------
-        payload:
+        payload : bytes
             Exact canonical JSON bytes, at most64KiB, with no trailing newline.
 
         Returns

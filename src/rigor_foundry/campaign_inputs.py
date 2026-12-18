@@ -50,11 +50,11 @@ def campaign_input_divergence(
 
     Parameters
     ----------
-    campaign:
+    campaign : AuditCampaign
         Frozen campaign input contract.
-    report:
+    report : AuditReport
         Candidate report presented as one campaign run.
-    toolchain:
+    toolchain : ToolchainIdentity
         Runtime identity recorded by the run attestation.
 
     Returns

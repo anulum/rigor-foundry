@@ -154,7 +154,7 @@ def canonical_journal_json_v2(value: object) -> bytes:
 
     Parameters
     ----------
-    value
+    value : object
         Restricted JSON value with lowercase identifier keys and safe integers.
 
     Returns
@@ -223,7 +223,7 @@ def parse_effect_target_ref_v2(value: object) -> tuple[str, str]:
 
     Parameters
     ----------
-    value
+    value : object
         Mapping with exactly ``form`` and ``value`` for a supported target.
 
     Returns
@@ -424,11 +424,11 @@ def parse_effect_journal_frame_v2(
 
     Parameters
     ----------
-    frame
+    frame : bytes
         Original length-prefixed canonical JSON followed by its chain head.
-    previous_head
+    previous_head : bytes
         Independently retained 32-byte preceding chain head.
-    expected_seq
+    expected_seq : int
         Positive integer position expected by the scanning caller.
 
     Returns
@@ -497,15 +497,15 @@ def build_effect_journal_frame_v2(
 
     Parameters
     ----------
-    kind
+    kind : str
         Closed event kind.
-    body
+    body : dict[str, object]
         Complete kind-specific fields supplied by the calling owner.
-    host_time
+    host_time : str
         Canonical UTC timestamp supplied by the calling owner.
-    previous_head
+    previous_head : bytes
         Independently retained 32-byte preceding chain head.
-    seq
+    seq : int
         Positive integer position for the new frame.
 
     Returns

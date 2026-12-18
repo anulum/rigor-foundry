@@ -208,15 +208,15 @@ def observe_repository_file_inputs(
 
     Parameters
     ----------
-    root:
+    root : Path
         Exact canonical worktree root selected by the enclosing source owner.
-    baseline_head:
+    baseline_head : str
         Full explicit baseline commit, independent of the current HEAD.
-    runner:
+    runner : GitRunner
         Actual Git runner already selected under the host's trust policy.
-    budget:
+    budget : PolicyReadBudget1
         Explicit byte, depth and unique path ceilings, granting no source access.
-    maximum_paths:
+    maximum_paths : int | None, default=None
         Optional nonnegative remaining enclosing path allowance. This may only
         tighten the source/reference ceilings; zero permits an actual empty tree.
 

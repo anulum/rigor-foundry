@@ -221,7 +221,7 @@ class EffectJournalLeaseV2:
         ----------
         kind, body
             Event kind and exact host-derived fields accepted by the frame grammar.
-        host_time
+        host_time : str
             Canonical UTC timestamp supplied by the installed transaction owner.
 
         Returns
@@ -341,7 +341,7 @@ class EffectJournalLeaseV2:
             Actual registered identity and exact current handler part binding.
         handler_operation_digest, effect_context_digest
             Operation owner's exact header and retained effect context digests.
-        ready_nonce
+        ready_nonce : bytes
             Original 32-byte nonce bound to the current handler exchange.
 
         Returns
@@ -403,7 +403,7 @@ class EffectJournalRecoveryLeaseV2:
 
         Parameters
         ----------
-        path
+        path : Path
             Actual selected journal path checked without following a symlink.
 
         Returns
@@ -502,9 +502,9 @@ class EffectJournalStoreV2:
 
         Parameters
         ----------
-        selected_head_digest
+        selected_head_digest : str
             Independently selected head that must occur exactly once in the complete chain.
-        max_bytes
+        max_bytes : int
             Selected positive file budget, at least the header length.
 
         Yields

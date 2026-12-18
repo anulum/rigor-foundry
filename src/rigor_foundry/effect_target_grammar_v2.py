@@ -23,7 +23,7 @@ def require_remote_target_v2(name: str) -> None:
 
     Parameters
     ----------
-    name
+    name : str
         Exact URI identity; validation neither normalises it nor retrieves it.
 
     Raises

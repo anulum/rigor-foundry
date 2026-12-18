@@ -329,9 +329,9 @@ def scan_native(
 
     Parameters
     ----------
-    inventory:
+    inventory : GitInventory
         Read-only tracked-content inventory of the repository.
-    policy:
+    policy : AuditPolicy
         Repository audit policy (accepted for signature parity; every tracked file
         in a supported language is in scope).
 

@@ -79,9 +79,9 @@ def audit_domain_coverage(
 
     Parameters
     ----------
-    policy:
+    policy : AuditPolicy
         Repository audit policy.
-    attempted_adapters:
+    attempted_adapters : frozenset[str] | None, default=None
         Optional exact adapter-name set attempted by one run. If omitted,
         configured required adapters are treated as available controls.
 

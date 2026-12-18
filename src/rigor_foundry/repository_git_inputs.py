@@ -111,14 +111,14 @@ def observe_repository_git_inputs(
 
     Parameters
     ----------
-    root:
+    root : Path
         Canonical absolute Git worktree root selected by the owning host. The
         caller must already hold source-access permission and snapshot guards.
-    baseline_head:
+    baseline_head : str
         Full explicit commit identity; an unborn or missing baseline refuses.
-    runner:
+    runner : GitRunner
         Actual installed Git runner selected under the host's trust policy.
-    budget:
+    budget : PolicyReadBudget1
         Explicit per-command output and row ceilings. These grant no authority.
 
     Returns

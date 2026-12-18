@@ -247,17 +247,17 @@ def run_trusted_command(
 
     Parameters
     ----------
-    executable:
+    executable : TrustedExecutable
         Live executable handle selected by the owning caller.
-    arguments:
+    arguments : tuple[str, ...]
         Fixed arguments passed without shell interpretation.
-    environment:
+    environment : dict[str, str]
         Complete child environment, without ambient environment inheritance.
-    timeout_seconds:
+    timeout_seconds : int
         Positive wall-clock bound shared by output reads and process settlement.
-    output_limit:
+    output_limit : int
         Positive aggregate ceiling for standard output and standard error bytes.
-    cwd:
+    cwd : Path | None, default=None
         Explicit child working directory, or the caller's directory when omitted.
     """
     if timeout_seconds < 1 or output_limit < 1:

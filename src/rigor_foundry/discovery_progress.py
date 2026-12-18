@@ -259,19 +259,19 @@ def replay_discovery_progress(
 
     Parameters
     ----------
-    root:
+    root : Path
         Absolute no-symlink directory containing flat input captures.
-    base_name:
+    base_name : str
         Base JSON containing records and receipt descriptors. Other record
         metadata is opaque and immutable; private adapters own its interpretation.
-    transaction_names:
+    transaction_names : tuple[str, ...]
         Ordered transaction filenames, never directory discovery or latest lookup.
-    base_sha256:
+    base_sha256 : str
         Trusted canonical digest of the complete base envelope, including declared
         metadata fields; not permission to promote it.
-    limits:
+    limits : ProgressLimits
         Explicit byte and object ceilings for this read-only replay.
-    base_metadata_fields:
+    base_metadata_fields : tuple[str, ...], default=()
         Exact additional envelope fields in an existing base snapshot. Their
         bytes remain bound by the base pin, but they are not mutable progress.
         This permits reuse of a retained snapshot without copying its records.

@@ -140,20 +140,20 @@ class RuleMaturityPolicy:
 
         Parameters
         ----------
-        minimum_adjudicated_reviews:
+        minimum_adjudicated_reviews : int
             Minimum completed candidate reviews required for each rule.
-        minimum_distinct_repositories:
+        minimum_distinct_repositories : int
             Minimum declared repository identities represented by the reviews.
-        minimum_distinct_reviewers:
+        minimum_distinct_reviewers : int
             Minimum reviewer identities represented by the reviews.
-        minimum_positive_reviews:
+        minimum_positive_reviews : int
             Minimum ``valid`` or ``accepted-boundary`` decisions.
-        maximum_false_positive_basis_points:
+        maximum_false_positive_basis_points : int
             Greatest allowed proportion of ``invalid`` decisions, in basis
             points from zero through ten thousand.
-        maximum_median_effort_seconds:
+        maximum_median_effort_seconds : int
             Greatest allowed conservative integer median review effort.
-        maximum_p90_effort_seconds:
+        maximum_p90_effort_seconds : int
             Greatest allowed nearest-rank 90th-percentile review effort.
         """
         fields = cls._validated_fields(
@@ -281,17 +281,17 @@ class RuleReviewEvidence:
 
         Parameters
         ----------
-        report:
+        report : AuditReport
             Integrity-verified report containing the reviewed candidate.
-        review:
+        review : ReviewRecord
             Complete evidence decision bound to ``report``.
-        repository_id:
+        repository_id : str
             Operator-declared portable repository identity. This declaration
             is recorded but is not authenticated by this schema.
-        reviewer_effort_seconds:
+        reviewer_effort_seconds : int
             Measured active review effort. The measurement method remains an
             evidence-collection responsibility outside this record.
-        effort_evidence:
+        effort_evidence : tuple[str, ...]
             Non-empty references to the timer, work record, or other retained
             source supporting the measured duration.
         """

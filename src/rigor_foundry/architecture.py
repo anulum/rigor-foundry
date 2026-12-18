@@ -411,9 +411,9 @@ def scan_architecture(
 
     Parameters
     ----------
-    inventory:
+    inventory : GitInventory
         Exact Git-tracked repository inventory.
-    policy:
+    policy : AuditPolicy
         Repository-local source roots and package configuration.
 
     Returns

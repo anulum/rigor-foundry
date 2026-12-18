@@ -35,12 +35,12 @@ def evaluate_selected_stage_b_results_v3(
 
     Parameters
     ----------
-    extraction
+    extraction : SelectedDispatchExtractionV2
         Complete selected classification, independently derived by its consumer.
         Direct instances establish no selected-extractor provenance.
     semantics, semantics_proof
         Same retained verified selected sources as the deriving operation owner.
-    context_for
+    context_for : Callable[[str, str], EvaluatorContextV2]
         Installed host constraint-context source, never a request field.
 
     Returns
@@ -87,7 +87,7 @@ def evaluate_selected_stage_b_results_v3(
             ----------
             clause_digest, subject
                 Current applicable clause and fixed constraint subject.
-            installed
+            installed : Callable[[str, str], EvaluatorContextV2], default=installed_context
                 Part-bound installed reader captured for this iteration.
 
             Returns

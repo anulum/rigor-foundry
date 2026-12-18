@@ -60,19 +60,19 @@ def observe_classified_git_root(
 
     Parameters
     ----------
-    root_id:
+    root_id : str
         Exact Git-root identity within the complete retained domain declaration.
-    baseline_head:
+    baseline_head : str
         Explicit full commit identity for the selected Git root.
-    monorepo_root:
+    monorepo_root : Path
         Already-authorised canonical host root selected outside request data.
     domain_source, registry_source, contract_source:
         Actual borrowed source leases selected by trusted host composition.
-    implementation:
+    implementation : OwnerImplementationSnapshot
         Prior complete installed-package/interpreter observation.
-    runner:
+    runner : GitRunner
         Actual Git runner selected under the host's executable trust policy.
-    budget:
+    budget : PolicyReadBudget1
         Explicit ceilings for each owning source read and file-input transaction.
         Enclosing whole-host resource and source-access guards remain separate.
 

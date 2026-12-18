@@ -218,9 +218,9 @@ def scan_data_privacy(
 
     Parameters
     ----------
-    inventory:
+    inventory : GitInventory
         Read-only tracked-content inventory of the repository.
-    policy:
+    policy : AuditPolicy
         Repository audit policy (accepted for signature parity; every tracked
         Python file is in scope).
 

@@ -49,13 +49,13 @@ def validate_promotion_campaign(
 
     Parameters
     ----------
-    campaign_path:
+    campaign_path : Path
         Canonical ignored campaign manifest.
-    comparison_path:
+    comparison_path : Path
         Immutable comparison stored below that campaign.
-    report:
+    report : AuditReport
         Exact report containing the selected candidate.
-    review:
+    review : ReviewRecord
         Exact reviewed decision selected for promotion.
 
     Returns

@@ -168,7 +168,7 @@ def validate_prepared_payload(payload: PreparedPayload) -> None:
 
     Parameters
     ----------
-    payload:
+    payload : PreparedPayload
         Prepared payload pair crossing a persistence boundary.
 
     Raises
@@ -194,13 +194,13 @@ def prepare_stage_payload(
 
     Parameters
     ----------
-    registration:
+    registration : ProductRegistration
         Current operator-declared product registration.
-    event:
+    event : SecurityEventRevision
         Current verified event revision.
-    stage:
+    stage : Stage
         Requested reporting stage.
-    generated_at:
+    generated_at : str
         Exact whole-second UTC generation time already chosen by the operator.
 
     Returns
@@ -254,15 +254,15 @@ def prepare_user_notice(
 
     Parameters
     ----------
-    registration:
+    registration : ProductRegistration
         Current product registration.
-    event:
+    event : SecurityEventRevision
         Current event revision.
-    audience:
+    audience : Literal['impacted', 'all']
         Operator-declared intended audience.
-    machine_readable:
+    machine_readable : bool
         Whether the operator intends machine-readable distribution.
-    generated_at:
+    generated_at : str
         Exact whole-second UTC generation time.
 
     Returns

@@ -139,7 +139,7 @@ def extract_selected_dispatch_request_v2(
 
     Parameters
     ----------
-    request
+    request : DispatchRequest
         Actual actions, adapter, route and immutable invocation bytes.
     selected_chain, chain_proof, selected_semantics, semantics_proof
         State from the same retained host selection and its verified consumers.

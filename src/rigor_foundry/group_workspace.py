@@ -31,16 +31,16 @@ def allocate_group_workspace(
 
     Parameters
     ----------
-    monorepo_root:
+    monorepo_root : Path
         Absolute canonical root with no symlink components.
-    registry_path:
+    registry_path : str
         Monorepo-relative registry with complete consumer closure.
-    project_id:
+    project_id : str
         Exact active or architecture-only project in an active owning group.
-    session_id:
+    session_id : str
         Single ASCII component of 1–128 letters, digits, hyphens or underscores,
         starting with a letter or digit. Caller records the actual seat binding.
-    expected_registry_sha256:
+    expected_registry_sha256 : str
         Exact registry digest pinned by the operator.
 
     Returns

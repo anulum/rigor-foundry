@@ -281,9 +281,9 @@ def assert_claim_isolation(claims: tuple[ExecutionClaim, ...], instant: datetime
 
     Parameters
     ----------
-    claims:
+    claims : tuple[ExecutionClaim, ...]
         Every known claim, across repositories.
-    instant:
+    instant : datetime
         Timezone-aware UTC evaluation instant.
 
     Raises
@@ -337,11 +337,11 @@ def admit_claim(
 
     Parameters
     ----------
-    active:
+    active : tuple[ExecutionClaim, ...]
         Currently tracked claims.
-    candidate:
+    candidate : ExecutionClaim
         The new claim to admit.
-    instant:
+    instant : datetime
         Timezone-aware UTC evaluation instant.
 
     Returns

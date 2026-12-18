@@ -43,11 +43,11 @@ def evaluate_stage_b_part_v2(
     ----------
     selected, proof
         Matching semantics and proof retained inside the actual verified host context.
-    part_index
+    part_index : int
         Nonnegative index assigned by actual request extraction.
     effect_class, target_kind, target_ref
         Independently extracted action classification and canonical target mapping.
-    context_for
+    context_for : Callable[[str, str], EvaluatorContextV2]
         Installed reader of fresh contexts for applicable fixed constraints.
 
     Returns
@@ -120,7 +120,7 @@ def evaluate_stage_b_part_v2(
             ----------
             selector, exclusion
                 Concrete expanded target/exclusion and its grammar role.
-            checked_subject
+            checked_subject : str, default=subject
                 Current clause subject captured before the next loop iteration.
 
             Returns

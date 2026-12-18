@@ -99,9 +99,9 @@ def bounded_candidate_evidence(label: str, values: tuple[str, ...]) -> str:
 
     Parameters
     ----------
-    label:
+    label : str
         Short description of the values.
-    values:
+    values : tuple[str, ...]
         Deterministically ordered values represented by the evidence.
 
     Returns

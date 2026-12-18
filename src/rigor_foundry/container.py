@@ -195,9 +195,9 @@ def scan_container(
 
     Parameters
     ----------
-    inventory:
+    inventory : GitInventory
         Read-only tracked-content inventory of the repository.
-    policy:
+    policy : AuditPolicy
         Repository audit policy (accepted for signature parity; every tracked
         Dockerfile is in scope).
 

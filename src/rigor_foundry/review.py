@@ -29,7 +29,7 @@ def review_templates(report: AuditReport) -> tuple[ReviewRecord, ...]:
 
     Parameters
     ----------
-    report:
+    report : AuditReport
         Integrity-verified repository audit report.
 
     Returns
@@ -103,9 +103,9 @@ def review_errors(report: AuditReport, review: ReviewRecord) -> tuple[str, ...]:
 
     Parameters
     ----------
-    report:
+    report : AuditReport
         Integrity-verified candidate report.
-    review:
+    review : ReviewRecord
         Evidence decision to validate.
 
     Returns
@@ -167,9 +167,9 @@ def render_todo_entry(report: AuditReport, review: ReviewRecord) -> str:
 
     Parameters
     ----------
-    report:
+    report : AuditReport
         Integrity-verified candidate report.
-    review:
+    review : ReviewRecord
         Completed review whose decision must be ``valid``.
 
     Returns
@@ -242,17 +242,17 @@ def append_todo_entry(
 
     Parameters
     ----------
-    repository_root:
+    repository_root : Path
         Resolved Git worktree root.
-    todo_path:
+    todo_path : Path
         Existing canonical TODO path below ``repository_root``.
-    entry:
+    entry : str
         Validated Markdown entry.
-    candidate_id:
+    candidate_id : str
         Stable identifier used for duplicate prevention.
-    git_trust_policy:
+    git_trust_policy : GitTrustPolicy | None, default=None
         Optional runtime trust contract for the ignored-path check.
-    expected_git_provenance:
+    expected_git_provenance : GitExecutableProvenance | None, default=None
         Optional executable identity that the ignored-path check must reproduce.
 
     Raises

@@ -74,19 +74,19 @@ def capture_inventory_baseline(
 
     Parameters
     ----------
-    baseline_id:
+    baseline_id : str
         Explicit identity for the resulting earlier-source record.
-    baselines:
+    baselines : tuple[InventoryGitBaseline, ...]
         Exact full commit for every and only declared Git root.
-    monorepo_root:
+    monorepo_root : Path
         Already authorised physical root selected by enclosing host composition.
     domain_source, registry_source, contract_source:
         Actual held original configuration selections, not supplied parser data.
-    implementation:
+    implementation : OwnerImplementationSnapshot
         Prior complete package/interpreter observation used by the collector.
-    runner:
+    runner : GitRunner
         Actual trusted Git runner under the enclosing host's policy.
-    budget:
+    budget : PolicyReadBudget1
         Explicit unchanged capture and retained-data allocation ceilings.
 
     Returns
@@ -157,10 +157,10 @@ def observe_repository_state(
 
     Parameters
     ----------
-    root_id:
+    root_id : str
         Declared Git root whose commit/tree fields identify this state. Choosing
         it never filters other roots, their index stages, files or topology.
-    baseline_source:
+    baseline_source : RetainedContextSource
         Actual independently selected retained earlier baseline source.
     monorepo_root, domain_source, registry_source, contract_source:
         Already authorised host root and original borrowed source selections.

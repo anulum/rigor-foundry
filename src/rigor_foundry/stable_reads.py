@@ -226,7 +226,7 @@ def require_no_follow_descriptor_traversal(message: str) -> None:
 
     Parameters
     ----------
-    message:
+    message : str
         Refusal text that names the caller's own unavailable operation.
 
     Raises

@@ -68,7 +68,7 @@ class StageBResultV2:
 
         Parameters
         ----------
-        value
+        value : object
             Closed result mapping with exact admit outcome, target, source digests
             and sorted unique admitting/constraint clause identities.
 

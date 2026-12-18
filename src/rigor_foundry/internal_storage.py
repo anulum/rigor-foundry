@@ -70,13 +70,13 @@ def resolve_ignored_path(
 
     Parameters
     ----------
-    repository_root:
+    repository_root : Path
         Existing Git worktree root.
-    relative:
+    relative : Path
         Repository-relative internal path.
-    label:
+    label : str
         Human-readable record type used in validation errors.
-    git_trust_policy:
+    git_trust_policy : GitTrustPolicy | None, default=None
         Optional runtime trust contract shared by tracked and ignored checks.
 
     Returns

@@ -48,7 +48,7 @@ def match_clause_selector_v2(
 
     Parameters
     ----------
-    selector
+    selector : str
         Concrete path, repository, glob, remote, endpoint or host selector.
         Registry templates must be expanded before matching.
     subject, exclusion
@@ -58,7 +58,7 @@ def match_clause_selector_v2(
         Extracted effect class and selected project identity.
     target_kind, target_form, target_value
         Sealed adapter classification and actual independently extracted target.
-    target_table
+    target_table : EffectTargetTableV2
         Exact selected canonical table of permitted class/kind/form triples.
 
     Returns

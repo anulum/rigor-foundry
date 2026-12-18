@@ -163,11 +163,11 @@ def observe_python_architecture(
 
     Parameters
     ----------
-    file
+    file : TrackedFile
         Exact current tracked file, with worktree content already verified.
-    module
+    module : str
         Current module name derived from its path and the resolved policy.
-    policy_digest
+    policy_digest : str
         Identity of the complete policy governing this observation.
 
     Returns

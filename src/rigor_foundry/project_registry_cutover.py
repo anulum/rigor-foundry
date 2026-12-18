@@ -479,13 +479,13 @@ def apply_project_registry_cutover(
 
     Parameters
     ----------
-    monorepo_root:
+    monorepo_root : Path
         Canonical existing monorepo root that bounds every target.
-    registry_path:
+    registry_path : str
         Monorepo-relative canonical registry file, replaced after consumers.
-    transaction_root:
+    transaction_root : Path
         Existing owner-only directory retaining the transaction snapshot.
-    plan:
+    plan : ProjectRegistryCutoverPlan
         Candidate generation and an exact update for every declared consumer.
 
     Returns

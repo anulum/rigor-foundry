@@ -121,7 +121,7 @@ def suffixes_with(capability: Literal["scope", "responsibility", "polyglot"]) ->
 
     Parameters
     ----------
-    capability:
+    capability : Literal['scope', 'responsibility', 'polyglot']
         Supported projection name.
 
     Returns

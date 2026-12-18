@@ -64,13 +64,13 @@ def evaluate_selected_constraint_v2(
     ----------
     subject, effect_class
         Supported constraint subject and actual extracted action class.
-    ctx
+    ctx : EvaluatorContextV2
         Installed host evidence context for that subject, never request data.
-    params
+    params : Mapping[str, object]
         Selected clause's canonical closed evaluator parameters.
-    authority_requirement
+    authority_requirement : EffectClassAuthorityRequirementV2 | None
         Exact selected per-effect requirement, mandatory for preconditions.
-    selected_authority_requirement_digest
+    selected_authority_requirement_digest : str | None
         Expected digest bound by the verified selected semantics proof.
 
     Returns

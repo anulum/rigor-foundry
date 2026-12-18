@@ -83,13 +83,13 @@ def prepare_project_memory_activation_content(
         Existing validated registry and memory models, defensively reparsed.
     bootstrap_manifest, bootstrap_index:
         Exact original scaffold bytes retained for later snapshot preservation.
-    record_contents:
+    record_contents : Mapping[str, bytes]
         Every selected record's immutable Markdown, keyed by content_path.
-    max_content_bytes:
+    max_content_bytes : int
         Positive exact integer bounding supplied bytes and the returned content
         inventory, counting every prior and candidate artifact occurrence.
         Auxiliary snapshot, journal and temporary write budgets are separate.
-    schema_version:
+    schema_version : str, default='project-memory-activation-plan-binding.v1'
         Explicit existing activation binding version; no inferred v1/v2 upgrade.
 
     Returns

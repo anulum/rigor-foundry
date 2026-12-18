@@ -203,9 +203,9 @@ def scan_documentation(
 
     Parameters
     ----------
-    inventory:
+    inventory : GitInventory
         Read-only tracked-content inventory of the repository.
-    policy:
+    policy : AuditPolicy
         Repository policy defining exact production source roots.
 
     Returns

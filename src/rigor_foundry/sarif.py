@@ -263,9 +263,9 @@ def _sarif_document(
 
     Parameters
     ----------
-    report:
+    report : AuditReport
         Integrity-verified repository audit report.
-    reviews:
+    reviews : tuple[ReviewRecord, ...], default=()
         Optional evidence decisions for candidates in ``report``.
 
     Returns
@@ -364,11 +364,11 @@ def report_sarif(
 
     Parameters
     ----------
-    report:
+    report : AuditReport
         Integrity-verified repository audit report.
-    reviews:
+    reviews : tuple[ReviewRecord, ...], default=()
         Optional evidence decisions for candidates in ``report``.
-    profile:
+    profile : str | None, default=None
         ``None`` for the complete canonical export, or ``"github-code-scanning"`` for the
         GitHub consumer profile that keeps only reviewed ``valid`` results.
 

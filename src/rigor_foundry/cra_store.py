@@ -293,9 +293,9 @@ class CraRepository:
 
         Parameters
         ----------
-        repository_root:
+        repository_root : Path
             Existing Git worktree root.
-        registration:
+        registration : ProductRegistration
             Initial operator-declared product registration.
 
         Returns
@@ -337,7 +337,7 @@ class CraRepository:
 
         Parameters
         ----------
-        repository_root:
+        repository_root : Path
             Existing Git worktree root.
 
         Returns
@@ -737,7 +737,7 @@ class CraRepository:
 
         Parameters
         ----------
-        revisions:
+        revisions : tuple[SecurityEventRevision, ...]
             Strictly parsed event revisions from one event namespace.
 
         Returns

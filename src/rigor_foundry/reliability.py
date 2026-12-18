@@ -152,9 +152,9 @@ def scan_reliability(
 
     Parameters
     ----------
-    inventory:
+    inventory : GitInventory
         Read-only tracked-content inventory of the repository.
-    policy:
+    policy : AuditPolicy
         Repository audit policy (accepted for signature parity; every tracked
         Python file is in scope).
 

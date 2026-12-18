@@ -167,11 +167,11 @@ def write_project_memory_record(
 
     Parameters
     ----------
-    repository_root:
+    repository_root : Path
         Exact Git worktree root containing the ignored private store.
-    record:
+    record : ProjectMemoryRecord
         Validated metadata whose path, length and digest bind ``content``.
-    content:
+    content : bytes
         Already-admitted UTF-8 Markdown bytes. This function does not classify
         secrets or establish factual truth.
 
@@ -332,9 +332,9 @@ def commit_project_memory_generation(
 
     Parameters
     ----------
-    repository_root:
+    repository_root : Path
         Exact Git worktree root containing the ignored private store.
-    manifest:
+    manifest : ProjectMemoryManifest
         Candidate generation built by :class:`ProjectMemoryManifest`.
 
     Returns
@@ -402,7 +402,7 @@ def load_project_memory_generation(repository_root: Path) -> ProjectMemoryManife
 
     Parameters
     ----------
-    repository_root:
+    repository_root : Path
         Exact Git worktree root containing the ignored private store.
 
     Returns
@@ -448,15 +448,15 @@ def read_project_memory_record(
 
     Parameters
     ----------
-    repository_root:
+    repository_root : Path
         Exact Git worktree root containing the ignored private store.
-    expected_project_id:
+    expected_project_id : str
         Project identity required in the verified manifest.
-    expected_manifest_sha256:
+    expected_manifest_sha256 : str
         Exact current manifest digest; no implicit latest-generation selection.
-    record_id:
+    record_id : str
         Current manifest member to read, never a caller-selected filesystem path.
-    checked_at:
+    checked_at : str
         Explicit canonical UTC timestamp used for generation and expiry checks.
 
     Returns
@@ -514,7 +514,7 @@ def verify_project_memory_history(repository_root: Path) -> tuple[str, ...]:
 
     Parameters
     ----------
-    repository_root:
+    repository_root : Path
         Exact Git worktree root containing the ignored private store.
 
     Returns

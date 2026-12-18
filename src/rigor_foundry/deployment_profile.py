@@ -66,7 +66,7 @@ class DeploymentProfile:
 
         Parameters
         ----------
-        payload:
+        payload : bytes
             At most 65536 bytes of exact canonical JSON with no trailing newline.
 
         Returns
@@ -219,11 +219,11 @@ class DeploymentProfile:
 
         Parameters
         ----------
-        expected_sha256:
+        expected_sha256 : str
             Profile digest pinned by the caller, not an authority token.
-        group_id:
+        group_id : str
             Exact group declared in this profile.
-        project_id:
+        project_id : str
             Portable project identifier appended to the declared member root.
 
         Returns

@@ -55,19 +55,19 @@ def validate_project_memory_activation_plan(
 
     Parameters
     ----------
-    previous:
+    previous : ProjectRegistry
         Validated predecessor registry supplied by the caller.
-    previous_outputs:
+    previous_outputs : tuple[ProjectRegistryConsumerOutput, ...]
         Every predecessor consumer, including unchanged global payloads.
-    cutover:
+    cutover : ProjectRegistryCutoverPlan
         Candidate registry and exact expected/candidate consumer digests.
-    memory:
+    memory : ProjectMemoryManifest
         Initial manifest, with no predecessor or unseen supersession.
-    bootstrap_manifest:
+    bootstrap_manifest : bytes
         Original empty bootstrap bytes to preserve, not a reconstructed copy.
-    bootstrap_index:
+    bootstrap_index : bytes
         Original bounded UTF-8 bootstrap index bytes to preserve.
-    schema_version:
+    schema_version : str, default=PROJECT_MEMORY_ACTIVATION_BINDING_SCHEMA_VERSION
         Explicit project-memory-activation-plan-binding.v1 (legacy default) or
         project-memory-activation-plan-binding.v2. V2 requires identical profiles
         in both registries and memory; selecting it does not grant write authority.

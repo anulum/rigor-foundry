@@ -19,7 +19,7 @@ def collect_test_functions(
 
     Parameters
     ----------
-    tree:
+    tree : ast.Module
         Parsed Python module from one repository test owner.
 
     Returns

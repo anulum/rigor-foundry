@@ -11,17 +11,19 @@
 # only fall, and a fall lowers its ceiling in the same change; a rule with no
 # findings left loses its entry.
 #
-# These are the starting counts of 2026-12-18 (1,120 findings in 242 modules),
-# recorded when the gate was added for Tier 0 v2 row C23. Later changes lower
-# them rule by rule, fixing each docstring to its signature, never the reverse.
+# The starting counts of 2026-12-18 were 1,120 findings in 242 modules, recorded
+# when the gate was added for Tier 0 v2 row C23. Later changes lower them rule by
+# rule, fixing each docstring to its signature, never the reverse. The same day,
+# typing 309 bare parameter entries from their signatures lowered DOC105 from 151
+# to 52, DOC109 from 128 to 10 and DOC110 from 128 to 29 (804 findings left).
 
 [ceilings]
 DOC101 = 81
 DOC103 = 81
 DOC104 = 1
-DOC105 = 151
-DOC109 = 128
-DOC110 = 128
+DOC105 = 52
+DOC109 = 10
+DOC110 = 29
 DOC201 = 19
 DOC203 = 54
 DOC301 = 22

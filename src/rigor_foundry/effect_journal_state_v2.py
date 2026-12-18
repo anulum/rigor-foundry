@@ -107,9 +107,9 @@ class EffectJournalStateV2:
 
         Parameters
         ----------
-        effect_class
+        effect_class : str
             Known extracted class; open target blocks apply across effect classes.
-        target_ref
+        target_ref : object
             Canonical target mapping from actual extraction.
 
         Returns
@@ -205,9 +205,9 @@ def replay_effect_journal_v2(
 
     Parameters
     ----------
-    snapshot
+    snapshot : EffectJournalSnapshotV2
         Actual selected file snapshot with complete frame bytes and prefix proof.
-    honoured_closure_digests
+    honoured_closure_digests : frozenset[str]
         Exact closures from a separately verified anchor chain; recorded closure
         bytes alone cannot unblock targets.
 

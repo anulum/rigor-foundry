@@ -59,7 +59,7 @@ def redact_secrets(text: str) -> tuple[str, int]:
 
     Parameters
     ----------
-    text:
+    text : str
         Free-text draft content that may embed repository secrets.
 
     Returns
@@ -240,15 +240,15 @@ def draft_assisted_review(
 
     Parameters
     ----------
-    report:
+    report : AuditReport
         Integrity-verified repository audit report.
-    candidate:
+    candidate : Candidate
         Candidate from ``report`` to draft a review for.
-    identity:
+    identity : InferenceIdentity
         Provider, model, and operator identity producing the draft.
-    title:
+    title : str
         Proposed draft title; redacted before storage.
-    rationale:
+    rationale : str
         Proposed draft rationale; redacted before storage.
 
     Returns

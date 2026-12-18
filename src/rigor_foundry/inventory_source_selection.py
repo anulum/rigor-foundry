@@ -30,7 +30,7 @@ def read_inventory_domain_selection(
     ----------
     domain_source, registry_source, contract_source:
         Borrowed actual source leases; this function reads each original source.
-    implementation:
+    implementation : OwnerImplementationSnapshot
         Complete code/interpreter observation verified by the enclosing owner.
 
     Returns

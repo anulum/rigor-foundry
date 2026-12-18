@@ -88,7 +88,7 @@ def report_markdown(report: AuditReport) -> str:
 
     Parameters
     ----------
-    report:
+    report : AuditReport
         Integrity-verified audit report.
 
     Returns
@@ -705,7 +705,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv:
+    argv : Sequence[str] | None, default=None
         Optional arguments excluding the executable name.
 
     Returns

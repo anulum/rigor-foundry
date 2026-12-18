@@ -107,7 +107,7 @@
       "source_path": "src/rigor_foundry/trusted_executable.py",
       "symbol": "run_trusted_command",
       "guard": "trusted executable output pipes were not created",
-      "source_digest": "963409cb2ade937715c54acc73b7e15e1649f7cdf1f86128b7200f363a97bde9",
+      "source_digest": "7c13081578dd0c6635c1a46d39121d0b2383b07acfc1d87512102d7c29a8d493",
       "owner": "runtime-security",
       "rationale": "subprocess.PIPE makes both streams non-null under the supported Python contract; monkeypatching Popen to return an invalid process shape would not exercise the real descriptor-pinned command boundary",
       "public_verification": [

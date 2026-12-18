@@ -277,7 +277,7 @@ def direct_dependents(node: DigestNode) -> tuple[DigestNode, ...]:
 
     Parameters
     ----------
-    node:
+    node : DigestNode
         Upstream identity to query.
 
     Returns
@@ -297,7 +297,7 @@ def transitive_dependents(node: DigestNode) -> tuple[DigestNode, ...]:
 
     Parameters
     ----------
-    node:
+    node : DigestNode
         Upstream identity to query.
 
     Returns
@@ -339,9 +339,9 @@ def validate_digest_dependency_graph(
 
     Parameters
     ----------
-    nodes:
+    nodes : tuple[DigestNodeSpec, ...], default=DIGEST_NODES
         Versioned identity nodes to validate.
-    dependencies:
+    dependencies : tuple[DigestDependency, ...], default=DIGEST_DEPENDENCIES
         Direct identity bindings to validate.
 
     Returns
