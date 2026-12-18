@@ -9,18 +9,26 @@
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import errno
 import hashlib
 import os
 import socket
+import ssl
+import struct
 import subprocess
 import sys
 import threading
+import time
+from collections import Counter
+from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
 from syscall_stop import strace_executable
+from tls_origin import issue_certificate
 
 from tools.install_strace import (
     LIBUNWIND,
@@ -175,6 +183,34 @@ print(outcome)
 """
 
 
+def _download_through(
+    environment: dict[str, str],
+) -> tuple[subprocess.CompletedProcess[str], float]:
+    """Run the real download in a child that uses the given proxy settings.
+
+    Parameters
+    ----------
+    environment : dict[str, str]
+        The child's environment.
+
+    Returns
+    -------
+    tuple[subprocess.CompletedProcess[str], float]
+        The finished child and its wall-clock seconds.
+    """
+    started = time.monotonic()
+    completed = subprocess.run(
+        [sys.executable, "-c", _DOWNLOAD_THROUGH_THE_PROXY],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+        cwd=Path(__file__).resolve().parents[1],
+        env=environment,
+    )
+    return completed, time.monotonic() - started
+
+
 def test_transport_failures_are_tried_three_times_then_reported() -> None:
     """A proxy that drops every connection is tried exactly three times, then reported.
 
@@ -210,22 +246,233 @@ def test_transport_failures_are_tried_three_times_then_reported() -> None:
             "no_proxy": "",
         }
         try:
-            completed = subprocess.run(
-                [sys.executable, "-c", _DOWNLOAD_THROUGH_THE_PROXY],
-                capture_output=True,
-                text=True,
-                timeout=120,
-                check=False,
-                cwd=Path(__file__).resolve().parents[1],
-                env=environment,
-            )
+            completed, _ = _download_through(environment)
         finally:
             stop.set()
             worker.join()
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines()[-1] == "cannot retrieve pinned strace package|URLError"
     assert len(attempts) == 3
-    assert completed.stderr.count("retrying the strace download after a transport failure") == 2
+    assert completed.stderr.count(_RETRY_LINE) == 2
+
+
+_RETRY_LINE = "retrying the strace download after a transport failure"
+
+
+@contextlib.contextmanager
+def ubuntu_origin(directory: Path, answer: str) -> Iterator[tuple[dict[str, str], Counter[str]]]:
+    """Answer for security.ubuntu.com over real TLS, through a real CONNECT proxy.
+
+    The proxy tunnels every CONNECT to a local origin presenting a throwaway
+    certificate for security.ubuntu.com and redirect.invalid, which only the child
+    trusts, through ``SSL_CERT_FILE``. The installer's URL, host and TLS checks stay
+    unchanged.
+
+    Parameters
+    ----------
+    directory : Path
+        Owned directory for the certificate.
+    answer : str
+        ``reset`` (start the body, then reset the connection), ``cut`` (start the
+        body, then close the connection), ``503``, ``404``, ``redirect`` (to
+        redirect.invalid) or ``size`` (a wrong Content-Length).
+
+    Yields
+    ------
+    tuple[dict[str, str], Counter[str]]
+        The child's environment, and the requests the origin received, by host.
+    """
+    certificate, key = issue_certificate(
+        directory, dns_names=("security.ubuntu.com", "redirect.invalid")
+    )
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(certificate, key)
+    requests: Counter[str] = Counter()
+
+    class Origin(BaseHTTPRequestHandler):
+        """Answer one request inside the tunnel as the test asks."""
+
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self) -> None:
+            """Count the request by host, then answer it."""
+            host = self.headers["Host"]
+            requests[host] += 1
+            if answer in ("503", "404"):
+                self.send_response(int(answer))
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            elif answer == "redirect" and host == "security.ubuntu.com":
+                self.send_response(302)
+                self.send_header("Location", "https://redirect.invalid" + self.path)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            elif answer == "size":
+                self.send_response(200)
+                self.send_header("Content-Length", "5")
+                self.end_headers()
+                self.wfile.write(b"short")
+            elif answer == "redirect":
+                # The redirect's target answers; the installer refuses it by its host.
+                self.send_response(200)
+                self.send_header("Content-Length", str(STRACE.size))
+                self.end_headers()
+                self.close_connection = True
+            else:
+                self.send_response(200)
+                self.send_header("Content-Length", str(STRACE.size))
+                self.end_headers()
+                self.wfile.write(bytes(4096))
+                self.wfile.flush()
+                if answer == "cut":
+                    self.close_connection = True
+                    return
+                # The client reads the head and starts on the body before the reset: a
+                # reset that arrived first would discard the unread head on Linux.
+                time.sleep(0.5)
+                # A zero linger turns the close into a TCP reset in the middle of the body.
+                self.connection.setsockopt(
+                    socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0)
+                )
+                self.close_connection = True
+
+        def log_message(self, format: str, *args: object) -> None:
+            """Keep the origin's request lines out of the test output.
+
+            Parameters
+            ----------
+            format : str
+                The message format the base class passes.
+            *args : object
+                Its arguments.
+            """
+
+    class Proxy(BaseHTTPRequestHandler):
+        """Tunnel each CONNECT to the local origin."""
+
+        def do_CONNECT(self) -> None:
+            """Accept the tunnel, then serve the origin over TLS inside it."""
+            self.send_response(200, "Connection established")
+            self.end_headers()
+            self.wfile.flush()
+            with context.wrap_socket(self.connection, server_side=True) as tunnel:
+                Origin(tunnel, self.client_address, self.server)
+
+        def log_message(self, format: str, *args: object) -> None:
+            """Keep the proxy's request lines out of the test output.
+
+            Parameters
+            ----------
+            format : str
+                The message format the base class passes.
+            *args : object
+                Its arguments.
+            """
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Proxy)
+    server.daemon_threads = True
+    worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
+    worker.start()
+    proxy = f"http://127.0.0.1:{server.server_port}"
+    environment = {
+        **os.environ,
+        "HTTPS_PROXY": proxy,
+        "https_proxy": proxy,
+        "NO_PROXY": "",
+        "no_proxy": "",
+        "SSL_CERT_FILE": str(certificate),
+    }
+    try:
+        yield environment, requests
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join()
+
+
+@pytest.mark.parametrize(
+    ("answer", "causes"),
+    [
+        # Python 3.13 and later raise the reset; 3.12's TLS layer reads it as the end of
+        # the stream, which the size check turns into ConnectionError.
+        ("reset", ("ConnectionResetError", "ConnectionError")),
+        ("cut", ("ConnectionError",)),
+    ],
+)
+def test_a_body_that_breaks_off_is_retried_with_its_waits(
+    tmp_path: Path, answer: str, causes: tuple[str, ...]
+) -> None:
+    """A body reset or cut short is retried twice, two seconds apart, then final.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned directory for the certificate.
+    answer : str
+        How the body breaks off.
+    causes : tuple[str, ...]
+        The transport errors the installer may report.
+    """
+    with ubuntu_origin(tmp_path, answer) as (environment, requests):
+        completed, elapsed = _download_through(environment)
+    assert completed.returncode == 0, completed.stderr
+    outcome, cause = completed.stdout.splitlines()[-1].split("|")
+    assert outcome == "cannot retrieve pinned strace package"
+    assert cause in causes, cause
+    assert requests == Counter({"security.ubuntu.com": 3})
+    assert completed.stderr.count(_RETRY_LINE) == 2
+    # Two waits of two seconds lie between the three attempts.
+    assert elapsed >= 4.0
+
+
+@pytest.mark.parametrize(("answer", "attempts"), [("503", 3), ("404", 1)])
+def test_a_server_error_is_retried_and_a_client_error_is_final(
+    tmp_path: Path, answer: str, attempts: int
+) -> None:
+    """A 503 gets three attempts; a 404 is refused after the first.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned directory for the certificate.
+    answer : str
+        The status the origin answers.
+    attempts : int
+        The attempts the installer must make.
+    """
+    with ubuntu_origin(tmp_path, answer) as (environment, requests):
+        completed, _ = _download_through(environment)
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "cannot retrieve pinned strace package|HTTPError"
+    assert requests == Counter({"security.ubuntu.com": attempts})
+    assert completed.stderr.count(_RETRY_LINE) == attempts - 1
+
+
+@pytest.mark.parametrize(
+    ("answer", "refusal"),
+    [
+        ("redirect", "strace package redirected outside Ubuntu Security"),
+        ("size", "strace package declared size does not match the pin"),
+    ],
+)
+def test_a_redirect_or_a_wrong_size_is_final(tmp_path: Path, answer: str, refusal: str) -> None:
+    """An origin that redirects elsewhere or declares another size is refused at once.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned directory for the certificate.
+    answer : str
+        How the origin misbehaves.
+    refusal : str
+        The installer's refusal.
+    """
+    with ubuntu_origin(tmp_path, answer) as (environment, requests):
+        completed, _ = _download_through(environment)
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == f"{refusal}|NoneType"
+    assert requests["security.ubuntu.com"] == 1
+    assert _RETRY_LINE not in completed.stderr
 
 
 def test_the_module_entry_point_verifies_the_host() -> None:

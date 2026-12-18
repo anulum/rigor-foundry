@@ -183,31 +183,37 @@ def _fetch(pin: PackagePin) -> bytes:
     ------
     RuntimeError
         The package is redirected elsewhere, or its declared size is not the pin's.
+    ConnectionError
+        The transfer ended before the pinned size, which is tried again.
     """
     request = urllib.request.Request(  # nosec B310
         pin.url, headers={"User-Agent": "rigor-foundry-strace-installer/1"}
     )
     with urllib.request.urlopen(request, timeout=30) as response:  # nosec B310
         final = urlparse(response.geturl())
-        # Only a man-in-the-middle of the TLS origin reaches this refusal and
-        # the size refusal below; no real origin misbehaves on demand, so
-        # they stay untested defensive checks, as in install_bubblewrap
-        # (CEO §8 note, f636 reading of 59a13bb, 2026-12-17).
         if final.scheme != "https" or final.hostname != _ORIGIN:
             raise RuntimeError(f"{pin.name} package redirected outside Ubuntu Security")
         declared = response.headers.get("Content-Length")
         # Compared as text, so a malformed length is the same final refusal as a wrong one.
         if declared is not None and declared.strip() != str(pin.size):
             raise RuntimeError(f"{pin.name} package declared size does not match the pin")
-        return cast(bytes, response.read(pin.size + 1))
+        payload = cast(bytes, response.read(pin.size + 1))
+    # A body that ends early is a transfer cut short, also where the TLS layer reads a
+    # reset as the end of the stream (Python 3.12), so it is a transport failure.
+    if len(payload) < pin.size:
+        raise ConnectionError(
+            f"{pin.name} package transfer ended after {len(payload)} of {pin.size} bytes"
+        )
+    return payload
 
 
 def download(pin: PackagePin) -> bytes:
     """Retrieve the exact package from the Ubuntu Security origin.
 
-    A connection that is refused, reset or timed out, and a server error from the
-    origin, are tried again up to three attempts in all, with one line on standard
-    error per retry. A client error, a redirect, a size or a digest refusal is final.
+    A connection that is refused, reset or timed out, a transfer that ends early, and
+    a server error from the origin are tried again up to three attempts in all, with
+    one line on standard error per retry. A client error, a redirect, a size or a
+    digest refusal is final.
 
     Parameters
     ----------
@@ -229,10 +235,7 @@ def download(pin: PackagePin) -> bytes:
         try:
             payload = _fetch(pin)
         except urllib.error.HTTPError as exc:
-            # HTTPError is a URLError, so it is told apart first. Only the real
-            # Ubuntu Security origin answers with an HTTP status; a local proxy
-            # cannot, so this arm stays untested (CEO §8 note, f636 ruling on the
-            # strace installer retry, 2026-12-18).
+            # HTTPError is a URLError, so it is told apart first.
             if exc.code < 500 or attempt == _ATTEMPTS:
                 raise RuntimeError(f"cannot retrieve pinned {pin.name} package") from exc
         except (OSError, urllib.error.URLError) as exc:
