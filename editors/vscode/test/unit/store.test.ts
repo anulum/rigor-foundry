@@ -15,6 +15,7 @@
 import assert from "node:assert/strict";
 import { copyFile, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { inspect } from "node:util";
 import { editorRuntimeEnvironment } from "../../scripts/editor-runtime-environment.mjs";
 import test from "node:test";
 import { EvidenceStore } from "../../src/store.js";
@@ -103,9 +104,9 @@ async function run(): Promise<void> {
         store.loadReport(root, reportPath, maximumBytes),
       ]);
       assert.equal(report.status, "fulfilled");
-      if (ledger.status === "rejected") {
-        assert.match(String(ledger.reason), /selection changed while loading/u);
-      }
+      // No branch on the order, so every run covers the same lines: either the ledger read
+      // finished first, or it was refused for the newer selection.
+      assert.match(inspect(ledger), /status: 'fulfilled'|selection changed while loading/u);
       assert.equal(store.snapshot().reviewPath, undefined);
       assert.equal(store.snapshot().canonicallyValidated, false);
     });
