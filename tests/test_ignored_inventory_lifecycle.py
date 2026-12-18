@@ -19,7 +19,7 @@ from typing import ParamSpec, TypeVar
 
 import pytest
 from repository_audit_git_repository import GitRepository
-from syscall_stop import StopRule, run_stopped
+from syscall_stop import StopRule, run_stopped, run_with_error
 
 from rigor_foundry import ignored_inventory, scan_repository
 from rigor_foundry.ignored_inventory import IgnoredCapture, IgnoredInventoryEvidence
@@ -217,68 +217,47 @@ def test_directory_refuses_disappearing_descendant(
 
 
 @pytest.mark.parametrize(
-    ("occurrence", "reason"), [(1, "inaccessible"), (2, "changed-while-read")]
+    ("occurrence", "reason"), [(1, "inaccessible"), (4, "changed-while-read")]
 )
 def test_directory_refuses_native_descriptor_exhaustion(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, occurrence: int, reason: str
+    tmp_path: Path, occurrence: int, reason: str
 ) -> None:
-    """Restore the current process's limit immediately after the genuine failed listdir."""
-    import resource
+    """A listing whose descriptor duplicate fails as at exhaustion is refused.
 
+    The scan runs in a child under strace whose first or second listing of the input
+    directory has its ``fcntl(F_DUPFD_CLOEXEC)`` return EMFILE in the kernel's place;
+    each listing makes three fcntl calls on the directory, so the second listing's
+    duplicate is the fourth.
+    """
     observation = _observation(tmp_path / "repository", "directory-sha256", directory=True)
     healthy = observation.scan()
-    listdir = os.listdir
-    original = ignored_inventory._directory_entries
-    limit = resource.getrlimit(resource.RLIMIT_NOFILE)
-    calls = 0
-
-    def list_directory(descriptor: int) -> list[str]:
-        """Exhaust descriptor allocation for one call only."""
-        nonlocal calls
-        calls += 1
-        if calls != occurrence:
-            return listdir(descriptor)
-        resource.setrlimit(resource.RLIMIT_NOFILE, (0, limit[1]))
-        try:
-            return listdir(descriptor)
-        finally:
-            resource.setrlimit(resource.RLIMIT_NOFILE, limit)
-
-    def entries(
-        descriptor: int, *, prefix: bytes, depth: int, counters: list[int]
-    ) -> list[dict[str, object]]:
-        """Limit the scheduling to the scanner's actual directory walk."""
-        with monkeypatch.context() as patch:
-            patch.setattr(os, "listdir", list_directory)
-            return original(descriptor, prefix=prefix, depth=depth, counters=counters)
-
-    with monkeypatch.context() as patch:
-        patch.setattr(ignored_inventory, "_directory_entries", entries)
-        _assert_refused(observation.scan(), reason)
-    assert resource.getrlimit(resource.RLIMIT_NOFILE) == limit
+    completed = run_with_error(
+        [sys.executable, "-c", _SCAN_EVIDENCE, str(observation.repository.root)],
+        StopRule("fcntl", observation.path, occurrence=occurrence),
+        "EMFILE",
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == f"unavailable|{reason}|None|None"
     _assert_recovered(observation, healthy)
 
 
-def test_directory_refuses_metadata_change_after_listing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Change a directory timestamp after the complete real directory read."""
+def test_directory_refuses_metadata_change_after_listing(tmp_path: Path) -> None:
+    """Change a directory timestamp after the complete real directory read.
+
+    The scan runs in a child under strace, held on leaving the fifth fstat of the
+    input directory, the snapshot at the end of its read and just before the final
+    check of its name; the test moves the real modification time on by two seconds.
+    """
     observation = _observation(tmp_path / "repository", "directory-sha256", directory=True)
     healthy = observation.scan()
     metadata = observation.path.stat()
 
     def change() -> None:
-        """Advance the owned directory timestamp before pathname revalidation."""
         os.utime(observation.path, ns=(metadata.st_atime_ns, metadata.st_mtime_ns + 2_000_000_000))
 
-    with monkeypatch.context() as patch:
-        patch.setattr(
-            ignored_inventory,
-            "_directory_entries",
-            _after(ignored_inventory._directory_entries, change),
-        )
-        _assert_refused(observation.scan(), "changed-while-read")
-
+    line = _scan_held(observation, StopRule("fstat", observation.path, occurrence=5), change)
+    os.utime(observation.path, ns=(metadata.st_atime_ns, metadata.st_mtime_ns))
+    assert line == "unavailable|changed-while-read|None|None"
     _assert_recovered(observation, healthy)
 
 
