@@ -16,6 +16,7 @@ import os
 import socket
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -174,34 +175,57 @@ print(outcome)
 """
 
 
-def test_a_refused_connection_is_reported_as_unretrievable() -> None:
-    """A real refused connection to the configured proxy is reported, not retried or hidden.
+def test_transport_failures_are_tried_three_times_then_reported() -> None:
+    """A proxy that drops every connection is tried exactly three times, then reported.
 
-    The proxy is a loopback port that was bound and closed again, so the
-    connection is really refused before any byte of the package arrives.
+    The proxy is a real loopback listener that accepts each connection and closes it
+    before answering, so every attempt fails in transport; it counts the attempts, and
+    the child reports one retry line per attempt that is tried again.
     """
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    proxy = f"http://127.0.0.1:{port}"
-    environment = {
-        **os.environ,
-        "HTTPS_PROXY": proxy,
-        "https_proxy": proxy,
-        "NO_PROXY": "",
-        "no_proxy": "",
-    }
-    completed = subprocess.run(
-        [sys.executable, "-c", _DOWNLOAD_THROUGH_THE_PROXY],
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-        cwd=Path(__file__).resolve().parents[1],
-        env=environment,
-    )
+    attempts: list[int] = []
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        listener.settimeout(0.1)
+        proxy = f"http://127.0.0.1:{listener.getsockname()[1]}"
+        stop = threading.Event()
+
+        def drop() -> None:
+            """Accept and close every connection until the child has finished."""
+            while not stop.is_set():
+                try:
+                    connection, _ = listener.accept()
+                except TimeoutError:
+                    continue
+                attempts.append(1)
+                connection.close()
+
+        worker = threading.Thread(target=drop)
+        worker.start()
+        environment = {
+            **os.environ,
+            "HTTPS_PROXY": proxy,
+            "https_proxy": proxy,
+            "NO_PROXY": "",
+            "no_proxy": "",
+        }
+        try:
+            completed = subprocess.run(
+                [sys.executable, "-c", _DOWNLOAD_THROUGH_THE_PROXY],
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
+                cwd=Path(__file__).resolve().parents[1],
+                env=environment,
+            )
+        finally:
+            stop.set()
+            worker.join()
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines()[-1] == "cannot retrieve pinned strace package|URLError"
+    assert len(attempts) == 3
+    assert completed.stderr.count("retrying the strace download after a transport failure") == 2
 
 
 def test_the_module_entry_point_verifies_the_host() -> None:

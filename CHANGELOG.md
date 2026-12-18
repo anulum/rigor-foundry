@@ -25,7 +25,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - `tools/install_strace.py` retains Ubuntu noble's `strace` 6.8-0ubuntu2 by size
     and SHA-256 from Ubuntu Security, and `libunwind8` 1.6.2-3build1.1 only when
     the image lacks it. Its `--verify-installed` mode checks the installed
-    executable's digest.
+    executable's digest. A fetch is tried up to three times when the
+    connection is refused, reset or timed out, or when the origin returns a
+    server error, with one line per retry. A client error, a redirect, or a
+    size or digest refusal is final.
   - `tests/syscall_stop.py` holds the child on leaving a chosen call, and lets the
     test make a real change before the child continues.
   - The `test` job sets `RIGOR_REQUIRE_STRACE=1`, and the CI workflow guard
