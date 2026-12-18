@@ -11,28 +11,18 @@ from __future__ import annotations
 
 import os
 import sys
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ParamSpec, TypeVar
 
 import pytest
 from repository_audit_git_repository import GitRepository
 from syscall_stop import StopRule, run_stopped, run_with_error
 
-from rigor_foundry import ignored_inventory, scan_repository
+from rigor_foundry import scan_repository
 from rigor_foundry.ignored_inventory import IgnoredCapture, IgnoredInventoryEvidence
-from rigor_foundry.stable_reads import (
-    StableRegularRead,
-    open_directory_no_follow,
-    read_stable_regular_file_at,
-)
 
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="requires Linux descriptor I/O")
-
-_P = ParamSpec("_P")
-_T = TypeVar("_T")
 
 
 @dataclass(frozen=True)
@@ -79,39 +69,6 @@ def _assert_refused(evidence: IgnoredInventoryEvidence, reason: str) -> None:
     """Require the actual refusal reason and absence of byte or digest evidence."""
     assert (evidence.status, evidence.reason) == ("unavailable", reason)
     assert evidence.byte_size is None and evidence.content_sha256 is None
-
-
-def _after(
-    function: Callable[_P, _T], change: Callable[[], None], *, occurrence: int = 1
-) -> Callable[_P, _T]:
-    """Schedule one fixture change after an otherwise unmodified real call."""
-    calls = 0
-
-    def invoke(*args: _P.args, **kwargs: _P.kwargs) -> _T:
-        """Return the original call result after applying the scheduled change."""
-        nonlocal calls
-        result = function(*args, **kwargs)
-        calls += 1
-        if calls == occurrence:
-            change()
-        return result
-
-    return invoke
-
-
-@contextmanager
-def _restore_path(path: Path, displaced: Path) -> Iterator[Callable[[], None]]:
-    """Provide a reversible move for a disposable filesystem entry."""
-
-    def move() -> None:
-        """Move the entry out of reach of the original observed pathname."""
-        path.rename(displaced)
-
-    try:
-        yield move
-    finally:
-        assert displaced.exists()
-        displaced.rename(path)
 
 
 # Scans the repository and reports its first ignored-inventory evidence in full.
@@ -261,115 +218,117 @@ def test_directory_refuses_metadata_change_after_listing(tmp_path: Path) -> None
     _assert_recovered(observation, healthy)
 
 
+# Scans the repository and reports its first evidence, or the scan's refusal.
+_SCAN_OR_REFUSAL = """
+import sys
+from pathlib import Path
+
+from rigor_foundry import scan_repository
+
+try:
+    evidence = scan_repository(Path(sys.argv[1])).ignored_inventory_evidence[0]
+    print(f"{evidence.status}|{evidence.reason}|{evidence.byte_size}|{evidence.content_sha256}")
+except RuntimeError as exc:
+    print(f"refused|{exc}")
+"""
+
+
+def _scan_or_refusal_held(
+    observation: _Observation, rule: StopRule, change: Callable[[], None]
+) -> str:
+    """Scan in a child held at ``rule``, make ``change``, and return its last line."""
+    completed = run_stopped(
+        [sys.executable, "-c", _SCAN_OR_REFUSAL, str(observation.repository.root)],
+        rule,
+        change,
+    )
+    assert completed.returncode == 0, completed.stderr
+    return completed.stdout.splitlines()[-1]
+
+
 @pytest.mark.parametrize("change", ["parent-move", "file-type"])
-def test_file_refuses_parent_move_or_type_change(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str
-) -> None:
-    """Check parent and regular-entry binding after real filesystem changes."""
+def test_file_refuses_parent_move_or_type_change(tmp_path: Path, change: str) -> None:
+    """Check parent and regular-entry binding after real filesystem changes.
+
+    The scan runs in a child under strace. For a parent move it is held on leaving
+    the stable read's final status check of the file, and the real ``.rigor``
+    directory moves away; for a type change it is held on leaving the first status
+    check of the file, and the real file is replaced by a directory before it is
+    read.
+    """
     capture: IgnoredCapture = "file-sha256" if change == "parent-move" else "presence"
     observation = _observation(tmp_path / "repository", capture, directory=False)
     healthy = observation.scan()
     target = (
         observation.repository.root / ".rigor" if change == "parent-move" else observation.path
     )
+    displaced = tmp_path / "displaced"
+    name = Path(observation.path.name)
 
-    with _restore_path(target, tmp_path / "displaced") as move, monkeypatch.context() as patch:
-        if change == "parent-move":
-            patch.setattr(
-                ignored_inventory,
-                "read_stable_regular_file_at",
-                _after(read_stable_regular_file_at, move),
-            )
-            with pytest.raises(
-                RuntimeError, match="repository root changed during ignored inventory"
-            ):
-                observation.scan()
-        else:
+    def move() -> None:
+        target.rename(displaced)
+        if change == "file-type":
+            target.mkdir()
 
-            def read(
-                parent: int,
-                name: str,
-                relative: str,
-                *,
-                buffer_limit: int,
-                require_single_link: bool,
-            ) -> StableRegularRead:
-                """Replace the original regular file and attempt the real stable read."""
-                move()
-                target.mkdir()
-                try:
-                    return read_stable_regular_file_at(
-                        parent,
-                        name,
-                        relative,
-                        buffer_limit=buffer_limit,
-                        require_single_link=require_single_link,
-                    )
-                finally:
-                    target.rmdir()
-
-            patch.setattr(ignored_inventory, "read_stable_regular_file_at", read)
-            _assert_refused(observation.scan(), "changed-while-read")
-
+    rule = StopRule("newfstatat", name, occurrence=3 if change == "parent-move" else 1)
+    line = _scan_or_refusal_held(observation, rule, move)
+    if change == "file-type":
+        target.rmdir()
+    displaced.rename(target)
+    if change == "parent-move":
+        assert line.startswith("refused|repository root changed during ignored inventory")
+    else:
+        assert line == "unavailable|changed-while-read|None|None"
     _assert_recovered(observation, healthy)
 
 
 @pytest.mark.skipif(
     sys.platform != "linux" or os.geteuid() == 0, reason="requires unprivileged Linux"
 )
-def test_file_refuses_loss_of_parent_search_access(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Make the owned directory unsearchable after its descriptor opens."""
+def test_file_refuses_loss_of_parent_search_access(tmp_path: Path) -> None:
+    """Make the owned directory unsearchable after its descriptor opens.
+
+    The scan runs in a child under strace, held on leaving the collector's open of
+    the input's parent directory (the second open of that name in the scan); the
+    test then really revokes every permission on that directory.
+    """
     observation = _observation(tmp_path / "repository", "file-sha256", directory=False)
     healthy = observation.scan()
     parent = observation.path.parent
     mode = parent.stat().st_mode
-    original = ignored_inventory._collect_one
 
     def deny_search() -> None:
-        """Temporarily revoke search access to the scanner's bound parent."""
         parent.chmod(0)
 
-    def collect(
-        root_descriptor: int, declaration: ignored_inventory.IgnoredInventoryDeclaration
-    ) -> IgnoredInventoryEvidence:
-        """Hold the real permission change just for ignored evidence collection."""
-        with monkeypatch.context() as patch:
-            patch.setattr(os, "open", _after(os.open, deny_search, occurrence=2))
-            try:
-                return original(root_descriptor, declaration)
-            finally:
-                parent.chmod(mode)
-
-    with monkeypatch.context() as patch:
-        patch.setattr(ignored_inventory, "_collect_one", collect)
-        _assert_refused(observation.scan(), "inaccessible")
-
+    try:
+        line = _scan_or_refusal_held(
+            observation, StopRule("openat", Path(parent.name), occurrence=2), deny_search
+        )
+    finally:
+        parent.chmod(mode)
+    assert line == "unavailable|inaccessible|None|None"
     _assert_recovered(observation, healthy)
 
 
-def test_displaced_repository_root_refuses_scan(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Revalidate the original root pathname after an owned repository moves."""
+def test_displaced_repository_root_refuses_scan(tmp_path: Path) -> None:
+    """Revalidate the original root pathname after an owned repository moves.
+
+    The scan runs in a child under strace. Each no-follow open of the root walks its
+    components from ``/``, and the fifth walk is the revalidation after collection;
+    the child is held on leaving that walk's open of the root's parent component,
+    and the test moves the real repository away.
+    """
     observation = _observation(tmp_path / "repository", "file-sha256", directory=False)
     healthy = observation.scan()
     root = observation.repository.root
+    displaced = tmp_path / "displaced"
 
-    with _restore_path(root, tmp_path / "displaced") as move, monkeypatch.context() as patch:
-        opens = 0
+    def move() -> None:
+        root.rename(displaced)
 
-        def open_root(path: Path) -> int:
-            """Move the root just before its final native reopen."""
-            nonlocal opens
-            opens += 1
-            if opens == 2:
-                move()
-            return open_directory_no_follow(path)
-
-        patch.setattr(ignored_inventory, "open_directory_no_follow", open_root)
-        with pytest.raises(RuntimeError, match="repository root changed during ignored inventory"):
-            observation.scan()
-
+    line = _scan_or_refusal_held(
+        observation, StopRule("openat", Path(root.parent.name), occurrence=5), move
+    )
+    displaced.rename(root)
+    assert line.startswith("refused|repository root changed during ignored inventory")
     _assert_recovered(observation, healthy)
