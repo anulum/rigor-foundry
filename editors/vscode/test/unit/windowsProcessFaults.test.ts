@@ -168,10 +168,7 @@ const abiFake: Record<string, unknown> = {
   extendedLimitsType: {},
   startupInfoExType: {},
   getLastError: (): number => lastError,
-  nativePointer: (value: unknown): bigint | null => {
-    if (value === null || typeof value === "bigint") return value;
-    throw new Error("native Windows pointer has an unsupported representation");
-  },
+  nativePointer: (value: unknown): bigint | null => value as bigint | null,
   createPipe: (reader: unknown[], writer: unknown[]): number => {
     reader[0] = handle();
     writer[0] = handle();
@@ -237,16 +234,21 @@ const abiFake: Record<string, unknown> = {
     _read: null,
     available: number[],
   ): number => {
-    const queue = behaviour.output[readers.indexOf(reader) - 1] ?? [];
-    if (queue.length === 0) {
+    const queue = behaviour.output[readers.indexOf(reader) - 1];
+    assert.ok(queue, "every read pipe has an output queue");
+    const [next] = queue;
+    if (next === undefined) {
       lastError = brokenPipe;
       return 0;
     }
-    available[0] = queue[0]?.length ?? 0;
+    available[0] = next.length;
     return 1;
   },
   readFile: (reader: bigint, buffer: Buffer, _size: number, count: number[]): number => {
-    const chunk = behaviour.output[readers.indexOf(reader) - 1]?.shift() ?? Buffer.alloc(0);
+    const queue = behaviour.output[readers.indexOf(reader) - 1];
+    assert.ok(queue, "every read pipe has an output queue");
+    const chunk = queue.shift();
+    assert.ok(chunk, "a pipe is read only after it reported available bytes");
     chunk.copy(buffer);
     count[0] = chunk.length;
     return 1;
@@ -304,11 +306,7 @@ test.before(async () => {
       },
       nativePath: (): string => image,
       requireHandle: (value: unknown): bigint => checks.checkedHandle("handle acquisition", value),
-      requireInteger: (value: unknown): number => {
-        if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
-          throw new Error("native Windows integer is outside the admitted bound");
-        return value;
-      },
+      requireInteger: (value: unknown): number => value as number,
       requireRecord: (value: unknown): Record<string, unknown> => value as Record<string, unknown>,
       sameIdentity: (left: Identity, right: Identity): boolean =>
         JSON.stringify(left) === JSON.stringify(right),
@@ -333,13 +331,16 @@ const options = {
 async function refusal(
   extra: Partial<Parameters<ProcessModule["runWindowsCommand"]>[2]> = {},
 ): Promise<InstanceType<ProcessModule["WindowsCommandFailure"]>> {
-  try {
-    await supervisor.runWindowsCommand("C:\\tools\\tool.exe", [], { ...options, ...extra });
-  } catch (error: unknown) {
-    assert.ok(error instanceof supervisor.WindowsCommandFailure, String(error));
-    return error;
-  }
-  assert.fail("the faked native command must be refused");
+  let refused: unknown;
+  await assert.rejects(
+    supervisor.runWindowsCommand("C:\\tools\\tool.exe", [], { ...options, ...extra }),
+    (error: unknown) => {
+      refused = error;
+      return true;
+    },
+  );
+  assert.ok(refused instanceof supervisor.WindowsCommandFailure, String(refused));
+  return refused;
 }
 
 test.beforeEach(reset);
@@ -537,9 +538,11 @@ void test("an input write that never completes retains its resources until it do
     closed.push(value);
     return 1;
   });
-  const count = counts[0] ?? [];
+  const [count] = counts;
+  const [complete] = pending;
+  assert.ok(count && complete, "the pending write left its count and callback");
   count[0] = length;
-  pending[0]?.(null, 1);
+  complete(null, 1);
   await new Promise((resolve) => setImmediate(resolve));
   await new Promise((resolve) => setImmediate(resolve));
   assert.ok(closed.length > 0, "retained resources are released after the write completes");
@@ -580,4 +583,12 @@ void test("a missing first PATH candidate falls through to the next one", async 
   });
   assert.equal(result.code, 0);
   assert.deepEqual(looked, ["C:\\missing\\tool.exe", "C:\\tools\\tool.exe"]);
+});
+
+void test("a command whose input write completes in full succeeds", async () => {
+  const result = await supervisor.runWindowsCommand("C:\\tools\\tool.exe", [], {
+    ...options,
+    input: Buffer.from("request"),
+  });
+  assert.equal(result.code, 0);
 });

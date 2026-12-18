@@ -85,10 +85,21 @@ function set<K extends keyof Behaviour>(key: K, value: Behaviour[K]): void {
 let input = Buffer.alloc(0);
 let offset = 0;
 
+/**
+ * Return the exact bytes of one pair file.
+ * @param leaf - File leaf name.
+ * @returns The file's bytes.
+ */
+function content(leaf: string): Buffer {
+  const bytes = contents[leaf];
+  assert.ok(bytes, `the pair has no file ${leaf}`);
+  return bytes;
+}
+
 /** Restore one correct host. */
 function reset(): void {
   const fresh: Behaviour = {
-    read: (leaf) => contents[leaf] ?? Buffer.alloc(0),
+    read: (leaf) => content(leaf),
     closeFile: () => undefined,
     run: () => Promise.resolve({ code: 0, stdout: Buffer.from("ok"), stderr: Buffer.alloc(0) }),
     inputFailure: undefined,
@@ -107,7 +118,7 @@ function file(leaf: string): Record<string, unknown> {
     write: (): void => undefined,
     permissions: (): void => undefined,
     read: () => behaviour.read(leaf),
-    identity: () => identity(leaf === "report.json" ? 3n : 4n, contents[leaf]?.length ?? 0),
+    identity: () => identity(leaf === "report.json" ? 3n : 4n, content(leaf).length),
     discard: (): void => undefined,
     close: (): void => {
       behaviour.closeFile(leaf);
@@ -187,24 +198,36 @@ async function run(...frames: Buffer[]): Promise<Outcome> {
   offset = 0;
   const written: Buffer[] = [];
   let diagnostic = "";
-  const fromWorker = (): boolean => new Error().stack?.includes("windowsWorker.js") ?? false;
+  const fromWorker = (): boolean => String(new Error().stack).includes("windowsWorker.js");
   const originalOut = process.stdout.write.bind(process.stdout);
   const originalErr = process.stderr.write.bind(process.stderr);
+  // One replacement serves both streams: it keeps what the worker writes and passes every
+  // other write, such as the test runner's own output, to the original stream.
+  const capture =
+    (
+      original: (chunk: Buffer | string, callback?: () => void) => boolean,
+      keep: (chunk: Buffer | string) => void,
+    ) =>
+    (chunk: Buffer | string, callback?: () => void): boolean => {
+      if (!fromWorker()) return original(chunk, callback);
+      keep(chunk);
+      callback?.();
+      return true;
+    };
   const stdout = mock.method(
     process.stdout,
     "write",
-    (chunk: Buffer, callback?: () => void): boolean => {
-      if (!fromWorker()) return originalOut(chunk, callback);
+    capture(originalOut, (chunk) => {
       written.push(Buffer.from(chunk));
-      callback?.();
-      return true;
-    },
+    }),
   );
-  const stderr = mock.method(process.stderr, "write", (chunk: Buffer | string): boolean => {
-    if (!fromWorker()) return originalErr(chunk);
-    diagnostic += String(chunk);
-    return true;
-  });
+  const stderr = mock.method(
+    process.stderr,
+    "write",
+    capture(originalErr, (chunk) => {
+      diagnostic += String(chunk);
+    }),
+  );
   process.exitCode = undefined;
   try {
     // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- re-run the entry point
@@ -221,7 +244,7 @@ async function run(...frames: Buffer[]): Promise<Outcome> {
   const decoded: Record<string, unknown>[] = [];
   for (let start = 0; start < all.length;) {
     const parsed = parseFrame(all.subarray(start));
-    if (parsed === undefined) break;
+    assert.ok(parsed, "the worker writes only complete frames");
     decoded.push(parsed.value.header);
     start += parsed.consumed;
   }
@@ -262,8 +285,8 @@ function cleanupRequest(): Buffer {
     directory: identityRecord(identity(2n)),
     files: ["report.json", "reviews.json"].map((leaf, index) => ({
       name: leaf,
-      identity: identityRecord(identity(index === 0 ? 3n : 4n, contents[leaf]?.length ?? 0)),
-      sha256: digest(contents[leaf] ?? Buffer.alloc(0)),
+      identity: identityRecord(identity(index === 0 ? 3n : 4n, content(leaf).length)),
+      sha256: digest(content(leaf)),
     })),
   });
 }
@@ -329,4 +352,14 @@ void test("a cleanup whose guards all release reports the pair cleaned", async (
   const outcome = await run(cleanupRequest());
   assert.equal(outcome.exitCode, undefined, outcome.diagnostic);
   assert.deepEqual(outcome.frames, [{ kind: "cleaned", payloadBytes: 0 }]);
+});
+
+void test("a validation whose guards read the exact pair runs the CLI and reports its result", async () => {
+  const outcome = await run(validateRequest(), frame({ kind: "ack" }));
+  assert.equal(outcome.exitCode, undefined, outcome.diagnostic);
+  const result = outcome.frames.at(-1);
+  assert.ok(result);
+  assert.equal(result["kind"], "result");
+  assert.equal(result["executionFailure"], null);
+  assert.equal(result["code"], 0);
 });

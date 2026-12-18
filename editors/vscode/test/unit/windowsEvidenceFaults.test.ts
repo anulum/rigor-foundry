@@ -170,8 +170,9 @@ function reset(): void {
             state.replied = true;
           });
       } catch (error: unknown) {
+        assert.ok(error instanceof Error, "the controller refuses a receipt with an Error");
         throw new FakeCommandFailure(
-          error instanceof Error ? error.message : "refused",
+          error.message,
           { code: 1, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) },
           true,
         );
@@ -203,7 +204,10 @@ mock.module(pathToFileURL(path.join(source, "windowsProcess.js")).href, {
   namedExports: {
     WindowsCommandFailure: FakeCommandFailure,
     runWindowsCommand: async (_executable: string, _args: string[], options: RunOptions) => {
-      const request = parseFrame(options.input ?? Buffer.alloc(0))?.value.header["kind"];
+      assert.ok(options.input, "every evidence request carries its frame");
+      const parsed = parseFrame(options.input);
+      assert.ok(parsed, "every evidence request is one complete frame");
+      const request = parsed.value.header["kind"];
       if (request === "validate") return behaviour.validate(options);
       if (request === "cleanup") return behaviour.cleanup();
       return behaviour.read();
@@ -247,18 +251,15 @@ test.beforeEach(reset);
  * @returns The controller's refusal.
  */
 async function validation(): Promise<unknown> {
-  try {
-    await controller.validateWindowsPair(
-      "C:\\tools\\rigor.exe",
-      "C:\\work",
-      report,
-      reviews,
-      1000,
-    );
-  } catch (error: unknown) {
-    return error;
-  }
-  assert.fail("the faked validation must be refused");
+  let refused: unknown;
+  await assert.rejects(
+    controller.validateWindowsPair("C:\\tools\\rigor.exe", "C:\\work", report, reviews, 1000),
+    (error: unknown) => {
+      refused = error;
+      return true;
+    },
+  );
+  return refused;
 }
 
 /**
