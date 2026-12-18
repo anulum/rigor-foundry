@@ -29,6 +29,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     connection is refused, reset or timed out, when the body ends before the
     pinned size, or when the origin returns a server error, with one line per
     retry. A client error, a redirect, or a size or digest refusal is final.
+  - The editor host action downloads the pinned VS Code archive in its own step,
+    under the same policy. Each attempt is a whole new transfer. A transport
+    failure or an HTTP 5xx is tried up to three times, and an HTTP 4xx or a
+    digest mismatch is final. `tests/test_install_editor_host.py` runs the Linux
+    and Windows step scripts against a real local TLS origin. The `test` job
+    sets `RIGOR_REQUIRE_PWSH=1`.
   - `tests/syscall_stop.py` holds the child on leaving a chosen call, and lets the
     test make a real change before the child continues.
   - The `test` job sets `RIGOR_REQUIRE_STRACE=1`, and the CI workflow guard

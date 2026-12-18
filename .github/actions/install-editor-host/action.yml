@@ -15,20 +15,58 @@ inputs:
   archive-sha256:
     description: Exact archive SHA-256 from the versioned host profile.
     required: true
+  download-timeout-seconds:
+    description: Time limit of one download attempt; three attempts are made at most.
+    required: false
+    default: "120"
+  download-retry-seconds:
+    description: Wait before a download attempt is tried again.
+    required: false
+    default: "5"
 runs:
   using: composite
   steps:
-    - name: Install exact Linux archive
+    - name: Download exact Linux archive
       if: runner.os == 'Linux'
       shell: bash
       env:
         RF_ARCHIVE_URL: ${{ inputs.archive-url }}
         RF_ARCHIVE_SHA256: ${{ inputs.archive-sha256 }}
+        RF_DOWNLOAD_TIMEOUT_SECONDS: ${{ inputs.download-timeout-seconds }}
+        RF_DOWNLOAD_RETRY_SECONDS: ${{ inputs.download-retry-seconds }}
       run: |
         set -euo pipefail
-        curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 300 \
-          --output "$RUNNER_TEMP/editor-host.tar.gz" "$RF_ARCHIVE_URL"
-        printf '%s  %s\n' "$RF_ARCHIVE_SHA256" "$RUNNER_TEMP/editor-host.tar.gz" | sha256sum --check --strict
+        archive="$RUNNER_TEMP/editor-host.tar.gz"
+        # Each attempt is a whole new transfer into a removed file, never a resume, so the
+        # digest check covers one complete transfer. A transport failure (resolve, connect,
+        # partial body, timeout, TLS handshake, empty reply, receive) or an HTTP 5xx is
+        # tried again, three attempts at most; an HTTP 4xx and every other failure are
+        # final. HTTP/1.1 keeps the transport failures to the ones the tests produce.
+        attempt=1
+        while :; do
+          rm -f -- "$archive"
+          status=0
+          code=$(curl --proto '=https' --tlsv1.2 --http1.1 --fail --location --connect-timeout 10 \
+            --max-time "$RF_DOWNLOAD_TIMEOUT_SECONDS" --write-out '%{http_code}' \
+            --output "$archive" "$RF_ARCHIVE_URL") || status=$?
+          [ "$status" -ne 0 ] || break
+          case "$status" in
+            6 | 7 | 18 | 28 | 35 | 52 | 56) ;;
+            22) case "$code" in 5??) ;; *) exit "$status" ;; esac ;;
+            *) exit "$status" ;;
+          esac
+          [ "$attempt" -lt 3 ] || exit "$status"
+          printf 'editor host download attempt %s of 3 failed (curl exit %s, HTTP %s); retrying in %s s\n' \
+            "$attempt" "$status" "$code" "$RF_DOWNLOAD_RETRY_SECONDS" >&2
+          sleep "$RF_DOWNLOAD_RETRY_SECONDS"
+          attempt=$((attempt + 1))
+        done
+        printf '%s  %s\n' "$RF_ARCHIVE_SHA256" "$archive" | sha256sum --check --strict
+    - name: Install exact Linux archive
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        set -euo pipefail
         sudo install -d -m 0755 -o root -g root /opt/rigor-editor-host
         sudo tar -xzf "$RUNNER_TEMP/editor-host.tar.gz" -C /opt/rigor-editor-host \
           --strip-components=1 --no-same-owner
@@ -49,18 +87,55 @@ runs:
         test "$(/usr/bin/cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
         test "$(/usr/bin/stat --format=%U:%a /opt/rigor-editor-host/code)" = root:755
         printf 'VSCODE_EXECUTABLE=%s\n' /opt/rigor-editor-host/code >> "$GITHUB_ENV"
-    - name: Install exact Windows archive
+    - name: Download exact Windows archive
       if: runner.os == 'Windows'
       shell: pwsh
       env:
         RF_ARCHIVE_URL: ${{ inputs.archive-url }}
         RF_ARCHIVE_SHA256: ${{ inputs.archive-sha256 }}
+        RF_DOWNLOAD_TIMEOUT_SECONDS: ${{ inputs.download-timeout-seconds }}
+        RF_DOWNLOAD_RETRY_SECONDS: ${{ inputs.download-retry-seconds }}
       run: |
         $archive = Join-Path $env:RUNNER_TEMP "editor-host.zip"
-        Invoke-WebRequest -Uri $env:RF_ARCHIVE_URL -OutFile $archive -TimeoutSec 300
+        # The same policy as the Linux download: a whole new transfer each attempt; an
+        # HTTP 5xx, a transport failure or a timeout is tried again, three attempts at
+        # most; an HTTP 4xx and every other failure are final.
+        for ($attempt = 1; ; $attempt++) {
+          Remove-Item -LiteralPath $archive -Force -ErrorAction Ignore
+          try {
+            Invoke-WebRequest -Uri $env:RF_ARCHIVE_URL -OutFile $archive -TimeoutSec ([int]$env:RF_DOWNLOAD_TIMEOUT_SECONDS)
+            break
+          } catch {
+            $failure = $_.Exception
+            # A body cut short or reset while it is written to the file arrives wrapped.
+            if ($failure -is [System.AggregateException]) { $failure = $failure.InnerException }
+            $reason = $null
+            if ($failure -is [Microsoft.PowerShell.Commands.HttpResponseException]) {
+              $status = [int]$failure.Response.StatusCode
+              if ($status -ge 500) { $reason = "HTTP $status" }
+            } elseif ($failure -is [System.OperationCanceledException]) {
+              $reason = "timeout"
+            } elseif ($failure -is [System.Net.Http.HttpRequestException] -or $failure -is [System.IO.IOException]) {
+              $reason = "transport: $($failure.Message)"
+            } elseif ($failure -is [System.Net.Sockets.SocketException]) {
+              # A reset at once on accept can surface as the bare socket error (2 of 8 local
+              # resets); no origin produces it on demand, so this arm stays untested (CEO §8
+              # note, f636 ruling on the editor host download retry, 2026-12-18).
+              $reason = "transport: $($failure.Message)"
+            }
+            if ($null -eq $reason -or $attempt -eq 3) { throw }
+          }
+          [Console]::Error.WriteLine("editor host download attempt $attempt of 3 failed ($reason); retrying in $env:RF_DOWNLOAD_RETRY_SECONDS s")
+          Start-Sleep -Seconds ([int]$env:RF_DOWNLOAD_RETRY_SECONDS)
+        }
         if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:RF_ARCHIVE_SHA256) {
           throw "Editor host archive digest differs"
         }
+    - name: Install exact Windows archive
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $archive = Join-Path $env:RUNNER_TEMP "editor-host.zip"
         $destination = Join-Path $env:RUNNER_TEMP "editor-host"
         Expand-Archive -LiteralPath $archive -DestinationPath $destination
         "VSCODE_EXECUTABLE=$destination/Code.exe" | Out-File -LiteralPath $env:GITHUB_ENV -Encoding utf8 -Append

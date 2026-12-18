@@ -155,6 +155,27 @@ replaced; only the moment is chosen.
 - The job sets `RIGOR_REQUIRE_STRACE=1`. A shard without strace therefore fails,
   where elsewhere these tests are skipped.
 
+## Editor host download
+
+The `install-editor-host` action downloads the pinned VS Code archive in its own
+step, then checks its SHA-256 before anything is installed.
+
+- Each attempt is a whole new transfer into a removed file, never a resume.
+- A transport failure or an HTTP 5xx is tried again, three attempts at most,
+  with one line on standard error per retry. On Linux these are curl exits 6, 7,
+  18, 28, 35, 52 and 56, over HTTP/1.1. On Windows they are PowerShell's
+  transport, socket, timeout and wrapped input/output errors.
+- An HTTP 4xx, a digest mismatch and every other failure are final.
+- One attempt may take `download-timeout-seconds` (default 120). The retry waits
+  `download-retry-seconds` (default 5).
+
+`tests/test_install_editor_host.py` runs both committed step scripts, under bash
+and under pwsh. A loopback HTTPS origin with a throwaway certificate cuts,
+resets, empties and stalls real transfers, and answers 503 and 404. Other cases
+reset the TLS handshake, refuse the connection or fail to resolve. The `test`
+job sets `RIGOR_REQUIRE_PWSH=1`, so a runner without pwsh fails these tests
+instead of skipping them.
+
 ## Full-size SARIF run
 
 The import profile's launcher caps every file the tool writes just above the

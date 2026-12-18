@@ -240,6 +240,7 @@ jobs:
     env:
       PYTHONPATH: ${{ github.workspace }}/src
       RIGOR_REQUIRE_FULL_SIZE_SARIF: '1'
+      RIGOR_REQUIRE_PWSH: '1'
       RIGOR_REQUIRE_STRACE: '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 20

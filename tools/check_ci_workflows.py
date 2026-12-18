@@ -230,13 +230,15 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
     check_editor_jobs(documents[CI_WORKFLOWS["vscode"]]["jobs"], root)
     check_native_jobs(test_jobs)
     execution = test_jobs["test"]
-    # The shards' race-point tests require the pinned strace the job installs, and
-    # the full-size SARIF test runs only where the job requires it.
+    # The shards' race-point tests require the pinned strace the job installs, the
+    # editor host download tests require the runner's pwsh, and the full-size SARIF
+    # test runs only where the job requires it.
     _require(
         execution["env"]
         == {
             "PYTHONPATH": "${{ github.workspace }}/src",
             "RIGOR_REQUIRE_FULL_SIZE_SARIF": "1",
+            "RIGOR_REQUIRE_PWSH": "1",
             "RIGOR_REQUIRE_STRACE": "1",
         }
     )
