@@ -17,8 +17,8 @@
         "a supported Python runtime permits null PIPE streams",
         "the adapter process transport changes"
       ],
-      "reviewed_on": "2026-11-24",
-      "review_by": "2026-12-18"
+      "reviewed_on": "2026-12-18",
+      "review_by": "2027-01-17"
     },
     {
       "residual_id": "CR-ADAPTER-PROFILE-PROVENANCE-RACE",
@@ -78,8 +78,8 @@
         "a public staged bootstrap transaction boundary is introduced",
         "adopters accept bootstrap creating an atomic ledger reservation"
       ],
-      "reviewed_on": "2026-11-23",
-      "review_by": "2026-12-23"
+      "reviewed_on": "2026-12-18",
+      "review_by": "2027-01-17"
     },
     {
       "residual_id": "CR-TRUSTED-DESCRIPTOR-ROOT",
@@ -98,8 +98,8 @@
         "a supported runner that passes _open_parent lacks both descriptor roots",
         "descriptor execution support or its operating-system contract changes"
       ],
-      "reviewed_on": "2026-11-22",
-      "review_by": "2026-12-22"
+      "reviewed_on": "2026-12-18",
+      "review_by": "2027-01-17"
     },
     {
       "residual_id": "CR-TRUSTED-PIPE-INVARIANT",
@@ -118,8 +118,8 @@
         "a supported Python runtime permits null PIPE streams",
         "trusted command process transport changes"
       ],
-      "reviewed_on": "2026-11-22",
-      "review_by": "2026-12-22"
+      "reviewed_on": "2026-12-18",
+      "review_by": "2027-01-17"
     },
     {
       "residual_id": "CR-WORKFLOW-EXPRESSION-QUOTE-INVARIANT",
@@ -138,8 +138,8 @@
         "a supported public expression input reaches the lexer fallback",
         "expression extraction or tokenisation changes"
       ],
-      "reviewed_on": "2026-11-22",
-      "review_by": "2026-12-22",
+      "reviewed_on": "2026-12-18",
+      "review_by": "2027-01-17",
       "source_digest": "164b6e7d05600dfbc5d4b410a6c602325fa412d385d4d6cae3397655148f948a"
     },
     {
@@ -160,8 +160,8 @@
         "a supported public YAML input reaches the unexpected-event fallback",
         "workflow document or collection event consumption changes"
       ],
-      "reviewed_on": "2026-11-22",
-      "review_by": "2026-12-22",
+      "reviewed_on": "2026-12-18",
+      "review_by": "2027-01-17",
       "source_digest": "5dee70347ec007d4e01e3365847c927f572ae9f31602eec8c41b438ae79c2933"
     }
   ],
