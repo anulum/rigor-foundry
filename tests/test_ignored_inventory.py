@@ -21,8 +21,9 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from mount_namespace import bind_over, in_mount_namespace
 from repository_audit_git_repository import GitRepository
-from syscall_stop import StopRule, run_stopped
+from syscall_stop import StopRule, run_inspected, run_stopped
 
 import rigor_foundry
 from rigor_foundry.audit_primitives import canonical_digest
@@ -749,6 +750,92 @@ def test_public_scan_rejects_a_special_entry_raced_to_a_hard_link(tmp_path: Path
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines()[-1] == "unavailable|changed-while-read|None"
     assert os.stat(target).st_nlink == 2
+
+
+def _scan_in_mount_namespace(root: Path, rule: StopRule, source: Path, target: Path) -> str:
+    """Scan in a child of its own mount namespace, bind ``source`` over ``target`` at ``rule``."""
+    completed, _ = run_inspected(
+        in_mount_namespace([sys.executable, "-c", _SCAN_FIRST_EVIDENCE_WITH_SIZE, str(root)]),
+        rule,
+        lambda pid: bind_over(pid, source, target),
+    )
+    assert completed.returncode == 0, completed.stderr
+    return completed.stdout.splitlines()[-1]
+
+
+def test_nested_directory_covered_by_a_mount_is_refused(tmp_path: Path) -> None:
+    """A mount over a nested directory after its read changes only its own identity.
+
+    The scan runs in its own mount namespace under strace, held on leaving the fifth
+    fstat of the nested directory; the test binds another real directory over it.
+    The parent's entries and times do not change, so only the nested directory's own
+    recheck can refuse it.
+    """
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_policy(
+        ignored_inventory=[_declaration("state", ".rigor/state", "directory-sha256")]
+    )
+    repository.write_text("src/pkg/module.py", "VALUE = 1\n")
+    repository.commit()
+    nested = repository.root / ".rigor/state/nested"
+    repository.write_text(".rigor/state/nested/value", "content")
+    other = tmp_path / "other"
+    other.mkdir()
+    line = _scan_in_mount_namespace(
+        repository.root, StopRule("fstat", nested, occurrence=5), other, nested
+    )
+    assert line == "unavailable|changed-while-read|None"
+
+
+def test_declared_directory_covered_by_a_mount_before_its_open_is_refused(
+    tmp_path: Path,
+) -> None:
+    """A mount over the declared directory between its check and its open is refused.
+
+    The scan runs in its own mount namespace under strace, held on leaving the first
+    status check of the declared name; the test binds another real tree over it, so
+    the open and the final check see that tree while the parent stays unchanged.
+    """
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_policy(
+        ignored_inventory=[_declaration("state", ".rigor/state", "directory-sha256")]
+    )
+    repository.write_text("src/pkg/module.py", "VALUE = 1\n")
+    repository.commit()
+    state = repository.root / ".rigor/state"
+    state.mkdir(parents=True)
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "value").write_text("other tree", encoding="utf-8")
+    line = _scan_in_mount_namespace(
+        repository.root, StopRule("newfstatat", Path(state.name)), other, state
+    )
+    assert line == "unavailable|changed-while-read|None"
+
+
+def test_special_entry_covered_by_a_multiply_linked_file_is_refused(tmp_path: Path) -> None:
+    """A multiply linked file mounted over a special entry is refused by its link count.
+
+    The scan runs in its own mount namespace under strace, held on leaving the first
+    status check of a FIFO; the test binds a real file with two names over it, so the
+    presence reader opens a multiply linked regular file while the parent is unchanged.
+    """
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_policy(
+        ignored_inventory=[_declaration("state", ".rigor/state.bin", "presence")]
+    )
+    repository.write_text("src/pkg/module.py", "VALUE = 1\n")
+    repository.commit()
+    target = repository.root / ".rigor/state.bin"
+    target.parent.mkdir()
+    os.mkfifo(target)
+    linked = tmp_path / "linked.bin"
+    linked.write_bytes(b"linked")
+    os.link(linked, tmp_path / "second-name.bin")
+    line = _scan_in_mount_namespace(
+        repository.root, StopRule("newfstatat", Path(target.name)), linked, target
+    )
+    assert line == "unavailable|multiple-links|None"
 
 
 def test_public_scan_fails_closed_on_ignored_parent_replacement(tmp_path: Path) -> None:
