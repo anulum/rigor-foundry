@@ -10,10 +10,12 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 from typing import cast
 
 import pytest
+from absent_packages import command_without
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.cli import main
@@ -144,22 +146,52 @@ def test_doctor_checks_required_adapter_resolution_and_tracked_inputs(
     assert not repo.git_command("status", "--porcelain").stdout
 
 
-def test_doctor_detects_actual_missing_or_stale_distribution_metadata(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Read real distribution metadata files under an isolated Python search path."""
-    command = ["doctor", "--root", str(tmp_path)]
-    with monkeypatch.context() as search:
-        search.setattr("sys.path", [str(tmp_path)])
-        assert main(command) == 1
-        assert "Install" in str(_rows(capsys)["package"]["detail"])
-        member = tmp_path / "rigor_foundry-0.0.0.dist-info"
-        member.mkdir()
-        (member / "METADATA").write_text("Name: rigor-foundry\nVersion: 0.0.0\n", encoding="utf-8")
-        assert main(command) == 1
-        assert "Reinstall" in str(_rows(capsys)["package"]["detail"])
-        (member / "METADATA").write_text(
-            f"Name: rigor-foundry\nVersion: {__version__}\n", encoding="utf-8"
+# Runs the doctor with the given metadata directory last on the path, as its root.
+_DOCTOR_WITH_METADATA = """
+import sys
+
+sys.path.append(sys.argv[1])
+from rigor_foundry.cli import main
+
+sys.exit(main(["doctor", "--root", sys.argv[1]]))
+"""
+
+
+def test_doctor_detects_actual_missing_or_stale_distribution_metadata(tmp_path: Path) -> None:
+    """Read real distribution metadata files where no installed one is visible.
+
+    The doctor runs in a child interpreter whose site leaves out every installed
+    ``rigor_foundry`` entry, its distribution metadata included; the package itself
+    comes from a link, and only the test's own metadata directory is on the path.
+    """
+    runs = 0
+
+    def package_detail() -> str:
+        nonlocal runs
+        runs += 1
+        completed = subprocess.run(
+            command_without(
+                ("rigor_foundry",),
+                tmp_path.parent / f"{tmp_path.name}-child-{runs}",
+                _DOCTOR_WITH_METADATA,
+                str(tmp_path),
+            ),
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
         )
-        assert main(command) == 1
-        assert "Reinstall" in str(_rows(capsys)["package"]["detail"])
+        assert completed.returncode == 1, completed.stderr
+        assert not completed.stderr
+        records = cast(list[dict[str, object]], json.loads(completed.stdout)["checks"])
+        return str({str(record["check"]): record for record in records}["package"]["detail"])
+
+    assert "Install" in package_detail()
+    member = tmp_path / "rigor_foundry-0.0.0.dist-info"
+    member.mkdir()
+    (member / "METADATA").write_text("Name: rigor-foundry\nVersion: 0.0.0\n", encoding="utf-8")
+    assert "Reinstall" in package_detail()
+    (member / "METADATA").write_text(
+        f"Name: rigor-foundry\nVersion: {__version__}\n", encoding="utf-8"
+    )
+    assert "Reinstall" in package_detail()
