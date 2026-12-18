@@ -166,7 +166,7 @@ def test_doctor_detects_actual_missing_or_stale_distribution_metadata(tmp_path: 
     """
     runs = 0
 
-    def package_detail() -> str:
+    def package_row() -> dict[str, object]:
         nonlocal runs
         runs += 1
         completed = subprocess.run(
@@ -184,14 +184,29 @@ def test_doctor_detects_actual_missing_or_stale_distribution_metadata(tmp_path: 
         assert completed.returncode == 1, completed.stderr
         assert not completed.stderr
         records = cast(list[dict[str, object]], json.loads(completed.stdout)["checks"])
-        return str({str(record["check"]): record for record in records}["package"]["detail"])
+        return {str(record["check"]): record for record in records}["package"]
 
-    assert "Install" in package_detail()
+    missing = package_row()
+    assert (missing["status"], missing["required"]) == ("unavailable", True)
+    assert "Install" in str(missing["detail"])
     member = tmp_path / "rigor_foundry-0.0.0.dist-info"
     member.mkdir()
     (member / "METADATA").write_text("Name: rigor-foundry\nVersion: 0.0.0\n", encoding="utf-8")
-    assert "Reinstall" in package_detail()
+    stale = package_row()
+    assert (stale["status"], stale["required"]) == ("unavailable", True)
+    assert "Reinstall" in str(stale["detail"])
     (member / "METADATA").write_text(
         f"Name: rigor-foundry\nVersion: {__version__}\n", encoding="utf-8"
     )
-    assert "Reinstall" in package_detail()
+    without_entry_point = package_row()
+    assert (without_entry_point["status"], without_entry_point["required"]) == (
+        "unavailable",
+        True,
+    )
+    assert "Reinstall" in str(without_entry_point["detail"])
+    (member / "entry_points.txt").write_text(
+        "[console_scripts]\nrigor = rigor_foundry.cli:main\n", encoding="utf-8"
+    )
+    healthy = package_row()
+    assert (healthy["status"], healthy["required"]) == ("ready", True)
+    assert healthy["detail"] == f"RigorFoundry {__version__}"
