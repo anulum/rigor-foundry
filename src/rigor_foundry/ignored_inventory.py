@@ -371,6 +371,12 @@ def _observe_present(
         after = os.fstat(descriptor)
         path_after = os.stat(name, dir_fd=parent, follow_symlinks=False)
     except OSError:
+        # The arm itself is tested: a name removed after the first fstat reaches it,
+        # and without it the error would escape. Its reason does not surface in that
+        # test, because every removal or permission change of the name also changes
+        # the parent, and finish() then reports the evidence as changed while read.
+        # "inaccessible" surfaces only for an error that changes no namespace, such
+        # as EIO (CEO §8 note, f636 ruling on 373-374, 2026-12-18).
         return _unavailable(declaration, "inaccessible")
     finally:
         os.close(descriptor)
