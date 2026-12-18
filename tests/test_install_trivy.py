@@ -12,6 +12,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import io
+import json
 import os
 import resource
 import signal
@@ -31,6 +32,7 @@ from trivy_installer_support import (
     release_responses,
     release_transport,
     tls_contexts,
+    write_pin_file,
 )
 
 from tools import install_trivy
@@ -110,12 +112,12 @@ def https_contexts(
 
 
 @pytest.fixture
-def release(monkeypatch: pytest.MonkeyPatch) -> ReleasePayloads:
+def release() -> ReleasePayloads:
     """Pin a real system executable as non-vendor transport and installation data."""
     binary = Path("/usr/bin/true").read_bytes()
     member = tarfile.TarInfo("trivy")
     member.size = len(binary)
-    return pin_release(monkeypatch, archive_payload([(member, binary)]), binary)
+    return pin_release(archive_payload([(member, binary)]), binary)
 
 
 def test_public_cli_installs_and_atomically_refreshes_verified_bytes(
@@ -128,10 +130,11 @@ def test_public_cli_installs_and_atomically_refreshes_verified_bytes(
     """Both first installation and replacement preserve byte identity and owner-only mode."""
     destination = tmp_path / "bin" / "trivy"
     with release_transport(https_contexts, release_responses(release), monkeypatch) as requests:
-        assert main(["--destination", str(destination)]) == 0
+        pins = write_pin_file(tmp_path / "pins.json", release.pins)
+        assert main(["--destination", str(destination), "--pins", str(pins)]) == 0
         assert destination.read_bytes() == release.binary
         destination.write_bytes(b"superseded executable")
-        assert install_trivy.install_trivy(destination) == destination.absolute()
+        assert install_trivy.install_trivy(destination, release.pins) == destination.absolute()
     assert len(requests) == 4
     assert destination.read_bytes() == release.binary
     assert stat.S_IMODE(destination.stat().st_mode) == 0o700
@@ -165,7 +168,7 @@ def test_existing_temporary_objects_survive_exclusive_create_failure(
         release_transport(https_contexts, release_responses(release), monkeypatch),
         pytest.raises(FileExistsError),
     ):
-        install_trivy.install_trivy(destination)
+        install_trivy.install_trivy(destination, release.pins)
     assert temporary.lstat() == before
     assert destination.read_bytes() == b"previous verified executable"
     assert sentinel.read_bytes() == b"unrelated work"
@@ -192,7 +195,7 @@ def test_failed_atomic_replace_removes_only_new_temporary_file(
         release_transport(https_contexts, release_responses(release), monkeypatch),
         pytest.raises(IsADirectoryError),
     ):
-        install_trivy.install_trivy(destination)
+        install_trivy.install_trivy(destination, release.pins)
     assert sentinel.read_bytes() == b"existing directory contents"
     assert not (tmp_path / ".trivy.verified-new").exists()
 
@@ -212,7 +215,7 @@ def test_real_write_limit_failure_preserves_previous_executable(
         try:
             resource.setrlimit(resource.RLIMIT_FSIZE, (0, limits[1]))
             with pytest.raises(OSError, match="File too large"):
-                install_trivy.install_trivy(destination)
+                install_trivy.install_trivy(destination, release.pins)
         finally:
             resource.setrlimit(resource.RLIMIT_FSIZE, limits)
             signal.signal(signal.SIGXFSZ, previous_signal)
@@ -251,7 +254,7 @@ def test_public_install_rejects_invalid_http_responses_before_writing(
         release_transport(https_contexts, responses, monkeypatch),
         pytest.raises(RuntimeError, match=error),
     ):
-        install_trivy.install_trivy(destination)
+        install_trivy.install_trivy(destination, release.pins)
     assert not destination.exists()
     assert not (tmp_path / ".trivy.verified-new").exists()
 
@@ -261,7 +264,7 @@ def test_public_release_verification_rejects_corruption_or_unbound_archive(
     monkeypatch: pytest.MonkeyPatch, release: ReleasePayloads, mutation: str
 ) -> None:
     """Digest identities, document encoding and unique archive binding are separate checks."""
-    checksums, archive = release.checksums, release.archive
+    checksums, archive, pins = release.checksums, release.archive, release.pins
     if mutation == "document":
         checksums += b"corrupted"
         error = "document digest"
@@ -270,10 +273,10 @@ def test_public_release_verification_rejects_corruption_or_unbound_archive(
         error = "archive digest"
     else:
         checksums = b"\xff" if mutation == "encoding" else b"unbound archive\n"
-        pin_release(monkeypatch, archive, release.binary, checksums=checksums)
+        pins = pin_release(archive, release.binary, checksums=checksums).pins
         error = "not UTF-8" if mutation == "encoding" else "does not bind"
     with pytest.raises(ValueError, match=error):
-        verify_release_payloads(checksums, archive)
+        verify_release_payloads(checksums, archive, pins)
 
 
 @pytest.mark.parametrize(
@@ -321,12 +324,49 @@ def test_public_install_rejects_invalid_archive_before_writing(
         error = "archive is invalid"
     elif kind == "binary":
         error = "binary digest"
-    release = pin_release(monkeypatch, archive, binary + b"expected different binary")
+    release = pin_release(archive, binary + b"expected different binary")
     destination = tmp_path / "trivy"
     with (
         release_transport(https_contexts, release_responses(release), monkeypatch),
         pytest.raises(ValueError, match=error),
     ):
-        install_trivy.install_trivy(destination)
+        install_trivy.install_trivy(destination, release.pins)
     assert not destination.exists()
     assert not (tmp_path / ".trivy.verified-new").exists()
+
+
+def test_a_pin_file_names_exactly_three_digests(tmp_path: Path) -> None:
+    """A pin file is read only when it is small JSON naming the three SHA-256 digests."""
+    digest = "a" * 64
+    valid = tmp_path / "valid.json"
+    valid.write_text(
+        json.dumps(
+            {"checksum_sha256": digest, "archive_sha256": "b" * 64, "binary_sha256": "c" * 64}
+        ),
+        encoding="utf-8",
+    )
+    assert install_trivy.TrivyPins.from_file(valid) == install_trivy.TrivyPins(
+        digest, "b" * 64, "c" * 64
+    )
+    cases = {
+        "large.json": (b" " * 4097, "byte bound"),
+        "text.json": (b"not json", "not JSON"),
+        "binary.json": (b"\xff", "not JSON"),
+        "list.json": (b"[]", "exactly the three"),
+        "missing.json": (json.dumps({"checksum_sha256": digest}).encode(), "exactly the three"),
+        "upper.json": (
+            json.dumps(
+                {
+                    "checksum_sha256": digest.upper(),
+                    "archive_sha256": digest,
+                    "binary_sha256": digest,
+                }
+            ).encode(),
+            "exactly the three",
+        ),
+    }
+    for name, (payload, error) in cases.items():
+        path = tmp_path / name
+        path.write_bytes(payload)
+        with pytest.raises(ValueError, match=error):
+            install_trivy.TrivyPins.from_file(path)

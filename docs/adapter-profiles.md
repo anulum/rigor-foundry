@@ -211,6 +211,12 @@ must provision the exact analyser through an independently verified deployment
 step. Other platforms need an independently pinned installer before this
 profile can be claimed available.
 
+The Trivy pins are the repository's by default. `--pins FILE` reads them
+instead from a JSON object of at most 4 KiB that names exactly
+`checksum_sha256`, `archive_sha256` and `binary_sha256` as lower-case SHA-256
+digests. The download hosts, bounds and checks stay the same, so a pin file
+changes which bytes are accepted, never where they come from.
+
 The fixed contracts follow the upstream
 [Semgrep local/CLI scan guidance](https://semgrep.dev/docs/category/local-and-cli-scans),
 [Trivy filesystem target](https://trivy.dev/docs/latest/guide/target/filesystem/),

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import ssl
 import subprocess
 import tarfile
@@ -29,11 +30,12 @@ from tools import install_trivy
 
 @dataclass(frozen=True)
 class ReleasePayloads:
-    """Controlled release bytes for transport and atomic-installation contracts."""
+    """Controlled release bytes, and the pins that name them, for installer contracts."""
 
     checksums: bytes
     archive: bytes
     binary: bytes
+    pins: install_trivy.TrivyPins
 
 
 @dataclass(frozen=True)
@@ -55,22 +57,36 @@ def archive_payload(entries: list[tuple[tarfile.TarInfo, bytes]]) -> bytes:
 
 
 def pin_release(
-    monkeypatch: pytest.MonkeyPatch,
     archive: bytes,
     binary: bytes,
     *,
     checksums: bytes | None = None,
 ) -> ReleasePayloads:
-    """Configure public digest constants for explicitly non-vendor protocol data."""
+    """Pin explicitly non-vendor protocol data as the installer's input."""
     archive_digest = hashlib.sha256(archive).hexdigest()
     if checksums is None:
         checksums = f"{archive_digest}  {install_trivy.TRIVY_ARCHIVE_NAME}\n".encode()
-    monkeypatch.setattr(install_trivy, "TRIVY_ARCHIVE_DIGEST", archive_digest)
-    monkeypatch.setattr(install_trivy, "TRIVY_BINARY_DIGEST", hashlib.sha256(binary).hexdigest())
-    monkeypatch.setattr(
-        install_trivy, "TRIVY_CHECKSUM_DIGEST", hashlib.sha256(checksums).hexdigest()
+    pins = install_trivy.TrivyPins(
+        checksum_digest=hashlib.sha256(checksums).hexdigest(),
+        archive_digest=archive_digest,
+        binary_digest=hashlib.sha256(binary).hexdigest(),
     )
-    return ReleasePayloads(checksums, archive, binary)
+    return ReleasePayloads(checksums, archive, binary, pins)
+
+
+def write_pin_file(path: Path, pins: install_trivy.TrivyPins) -> Path:
+    """Write ``pins`` as the installer's command-line pin file."""
+    path.write_text(
+        json.dumps(
+            {
+                "checksum_sha256": pins.checksum_digest,
+                "archive_sha256": pins.archive_digest,
+                "binary_sha256": pins.binary_digest,
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
 
 
 def tls_contexts(directory: Path) -> tuple[ssl.SSLContext, ssl.SSLContext]:

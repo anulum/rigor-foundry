@@ -12,14 +12,17 @@ from __future__ import annotations
 import argparse
 import hashlib
 import io
+import json
 import os
+import re
 import stat
 import sys
 import tarfile
 import urllib.error
 import urllib.request
+from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Final, cast
 from urllib.parse import urlparse
 
 TRIVY_VERSION = "0.76.1"
@@ -32,6 +35,71 @@ _BASE_URL = f"https://github.com/aquasecurity/trivy/releases/download/v{TRIVY_VE
 _MAX_CHECKSUM_BYTES = 16 * 1024
 _MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 _ALLOWED_DOWNLOAD_HOSTS = frozenset({"github.com", "release-assets.githubusercontent.com"})
+
+
+_MAX_PIN_FILE_BYTES = 4096
+_DIGEST = re.compile(r"[0-9a-f]{64}")
+
+
+@dataclass(frozen=True)
+class TrivyPins:
+    """The SHA-256 digests a Trivy release must match.
+
+    Parameters
+    ----------
+    checksum_digest : str
+        The release's checksum document.
+    archive_digest : str
+        The Linux x86-64 archive the document binds.
+    binary_digest : str
+        The ``trivy`` executable inside that archive.
+    """
+
+    checksum_digest: str
+    archive_digest: str
+    binary_digest: str
+
+    @classmethod
+    def from_file(cls, path: Path) -> TrivyPins:
+        """Read pins from a JSON object that names exactly the three digests.
+
+        Parameters
+        ----------
+        path : Path
+            A file of at most 4 KiB holding ``checksum_sha256``, ``archive_sha256``
+            and ``binary_sha256`` as lower-case SHA-256 hex digests.
+
+        Returns
+        -------
+        TrivyPins
+            The pins the file names.
+
+        Raises
+        ------
+        ValueError
+            The file is too large, not JSON, or does not name exactly the three digests.
+        """
+        payload = path.read_bytes()
+        if len(payload) > _MAX_PIN_FILE_BYTES:
+            raise ValueError("Trivy pin file exceeds its byte bound")
+        try:
+            data = json.loads(payload)
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Trivy pin file is not JSON") from exc
+        names = ("checksum_sha256", "archive_sha256", "binary_sha256")
+        if (
+            not isinstance(data, dict)
+            or set(data) != set(names)
+            or not all(
+                isinstance(data[name], str) and _DIGEST.fullmatch(data[name]) for name in names
+            )
+        ):
+            raise ValueError("Trivy pin file must name exactly the three SHA-256 digests")
+        return cls(data["checksum_sha256"], data["archive_sha256"], data["binary_sha256"])
+
+
+# The release this repository installs.
+PINNED_RELEASE: Final = TrivyPins(TRIVY_CHECKSUM_DIGEST, TRIVY_ARCHIVE_DIGEST, TRIVY_BINARY_DIGEST)
 
 
 def _sha256(payload: bytes) -> str:
@@ -61,22 +129,24 @@ def _download(url: str, maximum_bytes: int) -> bytes:
     return payload
 
 
-def verify_release_payloads(checksums: bytes, archive: bytes) -> None:
+def verify_release_payloads(
+    checksums: bytes, archive: bytes, pins: TrivyPins = PINNED_RELEASE
+) -> None:
     """Verify the pinned checksum document and Linux archive identities."""
-    if _sha256(checksums) != TRIVY_CHECKSUM_DIGEST:
+    if _sha256(checksums) != pins.checksum_digest:
         raise ValueError("Trivy checksum document digest does not match the release pin")
-    if _sha256(archive) != TRIVY_ARCHIVE_DIGEST:
+    if _sha256(archive) != pins.archive_digest:
         raise ValueError("Trivy archive digest does not match the release pin")
     try:
         lines = checksums.decode("utf-8").splitlines()
     except UnicodeDecodeError as exc:
         raise ValueError("Trivy checksum document is not UTF-8") from exc
     matches = [line.split() for line in lines if line.endswith(f"  {TRIVY_ARCHIVE_NAME}")]
-    if matches != [[TRIVY_ARCHIVE_DIGEST, TRIVY_ARCHIVE_NAME]]:
+    if matches != [[pins.archive_digest, TRIVY_ARCHIVE_NAME]]:
         raise ValueError("Trivy checksum document does not bind the pinned archive")
 
 
-def _binary_from_archive(archive: bytes) -> bytes:
+def _binary_from_archive(archive: bytes, pins: TrivyPins) -> bytes:
     """Return the sole regular ``trivy`` binary from a verified tar archive."""
     try:
         with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as bundle:
@@ -93,18 +163,20 @@ def _binary_from_archive(archive: bytes) -> bytes:
                 binary = handle.read(member.size)
     except (OSError, tarfile.TarError) as exc:
         raise ValueError("Trivy release archive is invalid") from exc
-    if _sha256(binary) != TRIVY_BINARY_DIGEST:
+    if _sha256(binary) != pins.binary_digest:
         raise ValueError("Trivy archive binary digest does not match the release pin")
     return binary
 
 
-def install_trivy(destination: Path) -> Path:
+def install_trivy(destination: Path, pins: TrivyPins = PINNED_RELEASE) -> Path:
     """Download, verify, and atomically install the pinned Trivy executable.
 
     Parameters
     ----------
     destination : Path
         Managed executable path; an existing temporary file is preserved.
+    pins : TrivyPins
+        The digests the release must match; the repository's pins by default.
 
     Returns
     -------
@@ -124,8 +196,8 @@ def install_trivy(destination: Path) -> Path:
     archive_url = f"{_BASE_URL}/{TRIVY_ARCHIVE_NAME}"
     checksums = _download(checksum_url, _MAX_CHECKSUM_BYTES)
     archive = _download(archive_url, _MAX_ARCHIVE_BYTES)
-    verify_release_payloads(checksums, archive)
-    binary = _binary_from_archive(archive)
+    verify_release_payloads(checksums, archive, pins)
+    binary = _binary_from_archive(archive, pins)
     destination = destination.absolute()
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_name(f".{destination.name}.verified-new")
@@ -163,8 +235,14 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=Path(sys.prefix) / "bin" / "trivy",
     )
+    parser.add_argument(
+        "--pins",
+        type=Path,
+        help="JSON file naming checksum_sha256, archive_sha256 and binary_sha256",
+    )
     args = parser.parse_args(argv)
-    installed = install_trivy(args.destination)
+    pins = PINNED_RELEASE if args.pins is None else TrivyPins.from_file(args.pins)
+    installed = install_trivy(args.destination, pins)
     print(f"installed Trivy {TRIVY_VERSION} at {installed}")
     return 0
 
