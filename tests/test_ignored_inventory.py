@@ -441,60 +441,6 @@ def test_directory_digest_canonically_hashes_non_utf8_entry_names(tmp_path: Path
     assert evidence.content_sha256 == canonical_digest(manifest)
 
 
-def test_directory_digest_rejects_nested_directory_replacement(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Replacing a nested directory after its read produces unavailable evidence."""
-    repository = GitRepository.create(tmp_path / "repository")
-    repository.write_policy(
-        ignored_inventory=[_declaration("state", ".rigor/state", "directory-sha256")]
-    )
-    repository.write_text("src/pkg/module.py", "VALUE = 1\n")
-    repository.commit()
-    nested = repository.root / ".rigor/state/nested"
-    repository.write_text(".rigor/state/nested/value", "content")
-    displaced = nested.with_name("nested-displaced")
-    real_stat = os.stat
-    nested_stats = 0
-
-    def replace_after_nested_read(
-        path: os.PathLike[str] | str | bytes | int,
-        *,
-        dir_fd: int | None = None,
-        follow_symlinks: bool = True,
-    ) -> os.stat_result:
-        nonlocal nested_stats
-        if path == "nested" and dir_fd is not None and not follow_symlinks:
-            nested_stats += 1
-            if nested_stats == 2:
-                nested.rename(displaced)
-                nested.mkdir()
-        return real_stat(path, dir_fd=dir_fd, follow_symlinks=follow_symlinks)
-
-    monkeypatch.setattr(os, "stat", replace_after_nested_read)
-    monkeypatch.setattr(
-        os,
-        "supports_dir_fd",
-        frozenset(
-            replace_after_nested_read if function is real_stat else function
-            for function in os.supports_dir_fd
-        ),
-    )
-    monkeypatch.setattr(
-        os,
-        "supports_follow_symlinks",
-        frozenset(
-            replace_after_nested_read if function is real_stat else function
-            for function in os.supports_follow_symlinks
-        ),
-    )
-    evidence = rigor_foundry.scan_repository(repository.root).ignored_inventory_evidence[0]
-    assert nested_stats == 2
-    assert evidence.status == "unavailable"
-    assert evidence.reason == "changed-while-read"
-
-
 # Scans the repository and reports its first ignored-inventory evidence.
 _SCAN_FIRST_EVIDENCE = """
 import sys
@@ -505,6 +451,50 @@ import rigor_foundry
 evidence = rigor_foundry.scan_repository(Path(sys.argv[1])).ignored_inventory_evidence[0]
 print(f"{evidence.status}|{evidence.reason}")
 """
+
+
+# Scans the repository and reports its first ignored-inventory evidence with its size.
+_SCAN_FIRST_EVIDENCE_WITH_SIZE = """
+import sys
+from pathlib import Path
+
+import rigor_foundry
+
+evidence = rigor_foundry.scan_repository(Path(sys.argv[1])).ignored_inventory_evidence[0]
+print(f"{evidence.status}|{evidence.reason}|{evidence.byte_size}")
+"""
+
+
+def test_directory_digest_rejects_nested_directory_replacement(tmp_path: Path) -> None:
+    """Replacing a nested directory after its read produces unavailable evidence.
+
+    The scan runs in a child under strace, held on leaving its fifth ``fstat`` of
+    the nested directory, the snapshot after its entries were read and just before
+    the final check of its name; the test moves the real directory aside and puts
+    an empty one in its place.
+    """
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_policy(
+        ignored_inventory=[_declaration("state", ".rigor/state", "directory-sha256")]
+    )
+    repository.write_text("src/pkg/module.py", "VALUE = 1\n")
+    repository.commit()
+    nested = repository.root / ".rigor/state/nested"
+    repository.write_text(".rigor/state/nested/value", "content")
+    displaced = nested.with_name("nested-displaced")
+
+    def replace_nested() -> None:
+        nested.rename(displaced)
+        nested.mkdir()
+
+    completed = run_stopped(
+        [sys.executable, "-c", _SCAN_FIRST_EVIDENCE, str(repository.root)],
+        StopRule("fstat", nested, occurrence=5),
+        replace_nested,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "unavailable|changed-while-read"
+    assert (displaced / "value").read_text(encoding="utf-8") == "content"
 
 
 def test_directory_digest_rejects_entry_inserted_during_manifest_read(tmp_path: Path) -> None:
@@ -607,11 +597,13 @@ def test_presence_capture_reports_missing_platform_primitive(
     assert evidence.reason == "platform-unavailable"
 
 
-def test_directory_digest_rejects_stale_initial_directory_identity(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A stale pre-open directory identity cannot authenticate another tree."""
+def test_directory_digest_rejects_stale_initial_directory_identity(tmp_path: Path) -> None:
+    """A stale pre-open directory identity cannot authenticate another tree.
+
+    The scan runs in a child under strace, held on leaving its first status check
+    of the declared name, which then names a decoy directory; the test moves the
+    decoy away and renames another real directory to that name before the open.
+    """
     repository = GitRepository.create(tmp_path / "repository")
     repository.write_policy(
         ignored_inventory=[_declaration("state", ".rigor/state", "directory-sha256")]
@@ -619,51 +611,24 @@ def test_directory_digest_rejects_stale_initial_directory_identity(
     repository.write_text("src/pkg/module.py", "VALUE = 1\n")
     repository.commit()
     state = repository.root / ".rigor/state"
-    decoy = repository.root / ".rigor/decoy"
+    other = repository.root / ".rigor/other"
     state.mkdir(parents=True)
-    decoy.mkdir()
-    parent_identity = state.parent.stat()
-    real_stat = os.stat
-    intercepted = False
+    other.mkdir()
+    (other / "value").write_text("other tree", encoding="utf-8")
+    decoy = repository.root / ".rigor/decoy"
 
-    def stale_initial_directory_stat(
-        path: os.PathLike[str] | str | bytes | int,
-        *,
-        dir_fd: int | None = None,
-        follow_symlinks: bool = True,
-    ) -> os.stat_result:
-        nonlocal intercepted
-        if path == "state" and dir_fd is not None and not follow_symlinks and not intercepted:
-            parent = os.fstat(dir_fd)
-            if (parent.st_dev, parent.st_ino) == (
-                parent_identity.st_dev,
-                parent_identity.st_ino,
-            ):
-                intercepted = True
-                return real_stat(decoy, follow_symlinks=False)
-        return real_stat(path, dir_fd=dir_fd, follow_symlinks=follow_symlinks)
+    def swap_in_another_tree() -> None:
+        state.rename(decoy)
+        other.rename(state)
 
-    monkeypatch.setattr(os, "stat", stale_initial_directory_stat)
-    monkeypatch.setattr(
-        os,
-        "supports_dir_fd",
-        frozenset(
-            stale_initial_directory_stat if function is real_stat else function
-            for function in os.supports_dir_fd
-        ),
+    completed = run_stopped(
+        [sys.executable, "-c", _SCAN_FIRST_EVIDENCE, str(repository.root)],
+        StopRule("newfstatat", Path("state")),
+        swap_in_another_tree,
     )
-    monkeypatch.setattr(
-        os,
-        "supports_follow_symlinks",
-        frozenset(
-            stale_initial_directory_stat if function is real_stat else function
-            for function in os.supports_follow_symlinks
-        ),
-    )
-    evidence = rigor_foundry.scan_repository(repository.root).ignored_inventory_evidence[0]
-    assert intercepted
-    assert evidence.status == "unavailable"
-    assert evidence.reason == "changed-while-read"
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "unavailable|changed-while-read"
+    assert decoy.is_dir() and (state / "value").is_file()
 
 
 @pytest.mark.parametrize(
@@ -725,11 +690,14 @@ def test_public_scan_rejects_ignored_hardlink_metadata_oracle(
     assert evidence.content_sha256 is None
 
 
-def test_public_scan_rejects_raced_ignored_hardlink_metadata_oracle(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A final-entry race to a hard link cannot expose aliased metadata."""
+def test_public_scan_rejects_raced_ignored_hardlink_metadata_oracle(tmp_path: Path) -> None:
+    """A final-entry race to a hard link cannot expose aliased metadata.
+
+    The scan runs in a child under strace, held on leaving its first status check
+    of the declared file, which then has one link; the test gives the same file a
+    second, real name outside the repository, so the entry the scan opens is an
+    alias without any change of identity, and its metadata stays unreported.
+    """
     repository = GitRepository.create(tmp_path / "repository")
     repository.write_policy(
         ignored_inventory=[_declaration("state", ".rigor/state.bin", "presence")]
@@ -738,56 +706,64 @@ def test_public_scan_rejects_raced_ignored_hardlink_metadata_oracle(
     repository.commit()
     target = repository.root / ".rigor/state.bin"
     target.parent.mkdir()
+    target.write_bytes(b"inside")
+    outside = tmp_path / "outside-alias.bin"
+
+    def alias_the_entry() -> None:
+        os.link(target, outside)
+
+    completed = run_stopped(
+        [sys.executable, "-c", _SCAN_FIRST_EVIDENCE_WITH_SIZE, str(repository.root)],
+        StopRule("newfstatat", Path(target.name)),
+        alias_the_entry,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "unavailable|multiple-links|None"
+    assert os.stat(target).st_nlink == 2
+
+
+def test_public_scan_rejects_a_special_entry_raced_to_a_hard_link(tmp_path: Path) -> None:
+    """A special entry replaced by a hard-linked file is refused without its metadata.
+
+    The scan runs in a child under strace, held on leaving its first status check
+    of the declared name, which then names a FIFO; the test replaces that name with
+    a real hard link to a file outside the repository. The presence reader meets a
+    multiply linked file, and the changed parent then voids the evidence.
+    """
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_policy(
+        ignored_inventory=[_declaration("state", ".rigor/state.bin", "presence")]
+    )
+    repository.write_text("src/pkg/module.py", "VALUE = 1\n")
+    repository.commit()
+    target = repository.root / ".rigor/state.bin"
+    target.parent.mkdir()
+    os.mkfifo(target)
     outside = tmp_path / "outside-secret.bin"
     outside.write_bytes(b"outside-secret")
-    os.link(outside, target)
-    initial = repository.root / ".rigor/initial-state"
-    os.mkfifo(initial)
-    real_stat = os.stat
-    intercepted = False
+    alias = repository.root / ".rigor/alias.bin"
+    os.link(outside, alias)
 
-    def stale_initial_stat(
-        path: os.PathLike[str] | str | bytes | int,
-        *,
-        dir_fd: int | None = None,
-        follow_symlinks: bool = True,
-    ) -> os.stat_result:
-        nonlocal intercepted
-        if path == target.name and dir_fd is not None and not follow_symlinks and not intercepted:
-            intercepted = True
-            return real_stat(initial, follow_symlinks=False)
-        return real_stat(path, dir_fd=dir_fd, follow_symlinks=follow_symlinks)
+    def race_to_the_hard_link() -> None:
+        os.replace(alias, target)
 
-    monkeypatch.setattr(os, "stat", stale_initial_stat)
-    monkeypatch.setattr(
-        os,
-        "supports_dir_fd",
-        frozenset(
-            stale_initial_stat if function is real_stat else function
-            for function in os.supports_dir_fd
-        ),
+    completed = run_stopped(
+        [sys.executable, "-c", _SCAN_FIRST_EVIDENCE_WITH_SIZE, str(repository.root)],
+        StopRule("newfstatat", Path(target.name)),
+        race_to_the_hard_link,
     )
-    monkeypatch.setattr(
-        os,
-        "supports_follow_symlinks",
-        frozenset(
-            stale_initial_stat if function is real_stat else function
-            for function in os.supports_follow_symlinks
-        ),
-    )
-    evidence = rigor_foundry.scan_repository(repository.root).ignored_inventory_evidence[0]
-    assert intercepted
-    assert evidence.status == "unavailable"
-    assert evidence.reason == "multiple-links"
-    assert evidence.byte_size is None
-    assert evidence.content_sha256 is None
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "unavailable|changed-while-read|None"
+    assert os.stat(target).st_nlink == 2
 
 
-def test_public_scan_fails_closed_on_ignored_parent_replacement(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A real parent replacement before revalidation invalidates its evidence."""
+def test_public_scan_fails_closed_on_ignored_parent_replacement(tmp_path: Path) -> None:
+    """A real parent replacement before revalidation invalidates its evidence.
+
+    The scan runs in a child under strace, held on leaving its third status check
+    of the file, after which only the parent's revalidation remains; the test
+    moves the real parent aside and puts an empty directory in its place.
+    """
     repository = GitRepository.create(tmp_path / "repository")
     repository.write_policy(
         ignored_inventory=[_declaration("state", ".rigor/runtime/state.bin", "file-sha256")]
@@ -800,56 +776,19 @@ def test_public_scan_fails_closed_on_ignored_parent_replacement(
     )
     parent = target.parent
     displaced = parent.with_name("runtime-displaced")
-    real_stat = os.stat
-    target_stats = 0
-    replaced = False
 
-    def replace_parent_before_revalidation(
-        path: os.PathLike[str] | str | bytes | int,
-        *,
-        dir_fd: int | None = None,
-        follow_symlinks: bool = True,
-    ) -> os.stat_result:
-        nonlocal replaced, target_stats
-        if path == target.name and dir_fd is not None and not follow_symlinks:
-            target_stats += 1
-        if (
-            path == parent.name
-            and dir_fd is not None
-            and not follow_symlinks
-            and target_stats == 3
-            and not replaced
-        ):
-            parent.rename(displaced)
-            parent.mkdir()
-            replaced = True
-        return real_stat(path, dir_fd=dir_fd, follow_symlinks=follow_symlinks)
+    def replace_parent() -> None:
+        parent.rename(displaced)
+        parent.mkdir()
 
-    monkeypatch.setattr(os, "stat", replace_parent_before_revalidation)
-    monkeypatch.setattr(
-        os,
-        "supports_dir_fd",
-        frozenset(
-            replace_parent_before_revalidation if function is real_stat else function
-            for function in os.supports_dir_fd
-        ),
+    completed = run_stopped(
+        [sys.executable, "-c", _SCAN_FIRST_EVIDENCE_WITH_SIZE, str(repository.root)],
+        StopRule("newfstatat", Path(target.name), occurrence=3),
+        replace_parent,
     )
-    monkeypatch.setattr(
-        os,
-        "supports_follow_symlinks",
-        frozenset(
-            replace_parent_before_revalidation if function is real_stat else function
-            for function in os.supports_follow_symlinks
-        ),
-    )
-    evidence = rigor_foundry.scan_repository(repository.root).ignored_inventory_evidence[0]
-    assert replaced
-    assert target_stats == 3
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "unavailable|changed-while-read|None"
     assert displaced.joinpath(target.name).read_bytes() == b"authenticated-state"
-    assert evidence.status == "unavailable"
-    assert evidence.reason == "changed-while-read"
-    assert evidence.byte_size is None
-    assert evidence.content_sha256 is None
 
 
 # Scans the repository and reports the refusal, or that the scan completed.
