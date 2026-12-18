@@ -2088,6 +2088,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#editor-host-download" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Editor host download
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#full-size-sarif-run" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2229,6 +2240,17 @@
     <span class="md-ellipsis">
       
         Pinned strace for race-point tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#editor-host-download" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Editor host download
       
     </span>
   </a>
@@ -2404,6 +2426,25 @@ replaced; only the moment is chosen.</p>
   pinned set stays closed.
 - The job sets <code>RIGOR_REQUIRE_STRACE=1</code>. A shard without strace therefore fails,
   where elsewhere these tests are skipped.</p>
+<h2 id="editor-host-download">Editor host download<a class="headerlink" href="#editor-host-download" title="Permanent link">&para;</a></h2>
+<p>The <code>install-editor-host</code> action downloads the pinned VS Code archive in its own
+step, then checks its SHA-256 before anything is installed.</p>
+<ul>
+<li>Each attempt is a whole new transfer into a removed file, never a resume.</li>
+<li>A transport failure or an HTTP 5xx is tried again, three attempts at most,
+  with one line on standard error per retry. On Linux these are curl exits 6, 7,
+  18, 28, 35, 52 and 56, over HTTP/1.1. On Windows they are PowerShell's
+  transport, socket, timeout and wrapped input/output errors.</li>
+<li>An HTTP 4xx, a digest mismatch and every other failure are final.</li>
+<li>One attempt may take <code>download-timeout-seconds</code> (default 120). The retry waits
+  <code>download-retry-seconds</code> (default 5).</li>
+</ul>
+<p><code>tests/test_install_editor_host.py</code> runs both committed step scripts, under bash
+and under pwsh. A loopback HTTPS origin with a throwaway certificate cuts,
+resets, empties and stalls real transfers, and answers 503 and 404. Other cases
+reset the TLS handshake, refuse the connection or fail to resolve. The <code>test</code>
+job sets <code>RIGOR_REQUIRE_PWSH=1</code>, so a runner without pwsh fails these tests
+instead of skipping them.</p>
 <h2 id="full-size-sarif-run">Full-size SARIF run<a class="headerlink" href="#full-size-sarif-run" title="Permanent link">&para;</a></h2>
 <p>The import profile's launcher caps every file the tool writes just above the
 32 MiB SARIF limit. One test makes Semgrep's real SARIF larger than that cap and
