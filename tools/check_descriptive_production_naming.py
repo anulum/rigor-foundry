@@ -79,6 +79,10 @@ _PLANNING_PATTERNS = (
 # FIPS 204 names its ML-DSA parameter sets 44, 65 and 87; the class names that carry
 # them are standard identifiers, not planning codes.
 _STANDARD_ALGORITHM_NAMES = re.compile(r"(?<![A-Za-z0-9])MLDSA(?:44|65|87)(?=[A-Z])")
+# An OpenSSH Ed25519 public key, as in the committed allowed signers: its base64 can
+# spell a planning-code shape by chance, so only an exact key encoding is set aside.
+_SSH_ED25519_KEY = re.compile(r"(?<![A-Za-z0-9+/=])ssh-ed25519 (?P<key>[A-Za-z0-9+/]+={0,2})")
+_SSH_ED25519_HEADER = b"\x00\x00\x00\x0bssh-ed25519\x00\x00\x00\x20"
 
 
 def _is_private(path: Path) -> bool:
@@ -171,7 +175,7 @@ def _content_errors(
     if path.suffix == ".svg":
         text = _SVG_PATH_DATA.sub(' d=""', text)
     for line_number, raw_line in enumerate(text.splitlines(), start=1):
-        line = _STANDARD_ALGORITHM_NAMES.sub("MLDSA", raw_line)
+        line = _STANDARD_ALGORITHM_NAMES.sub("MLDSA", _without_ssh_public_keys(raw_line))
         for label, pattern in _PLANNING_PATTERNS:
             if pattern.search(line):
                 errors.append(f"{path.as_posix()}:{line_number}: {label} is public")
@@ -190,6 +194,32 @@ def _content_errors(
     if path.suffix == ".py":
         errors.extend(_python_prose_errors(path, text))
     return errors
+
+
+def _without_ssh_public_keys(line: str) -> str:
+    """Exclude exact OpenSSH Ed25519 public keys while retaining the rest of the line.
+
+    Parameters
+    ----------
+    line : str
+        One line of project-authored text.
+
+    Returns
+    -------
+    str
+        The line with each exact key encoding removed after its ``ssh-ed25519`` type.
+    """
+
+    def blank(match: re.Match[str]) -> str:
+        try:
+            blob = base64.b64decode(match.group("key"), validate=True)
+        except ValueError:
+            return match.group(0)
+        if len(blob) != len(_SSH_ED25519_HEADER) + 32 or not blob.startswith(_SSH_ED25519_HEADER):
+            return match.group(0)
+        return "ssh-ed25519 "
+
+    return _SSH_ED25519_KEY.sub(blank, line)
 
 
 def _without_integrity_digest(text: str) -> str:

@@ -9,12 +9,16 @@
 
 from __future__ import annotations
 
+import base64
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from tools._repository import ROOT
 from tools.check_descriptive_production_naming import descriptive_naming_errors
@@ -109,6 +113,51 @@ def test_real_guard_accepts_standard_ml_dsa_class_names_but_not_codes_beside_the
     assert descriptive_naming_errors(root) == [
         "src/hybrid_keys.py:1: coded camel-case identifier is public"
     ]
+
+
+def _planning_shaped_ed25519_key() -> bytes:
+    """Return a real Ed25519 public key whose OpenSSH base64 spells a coded identifier.
+
+    Returns
+    -------
+    bytes
+        The OpenSSH wire encoding of the first such key from fixed private seeds.
+    """
+    shaped = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]+[AGEMCDRP][0-9]{1,2}[A-Z][A-Za-z0-9]*")
+    for seed in range(256):
+        key = Ed25519PrivateKey.from_private_bytes(bytes([seed]) * 32).public_key()
+        line = key.public_bytes(Encoding.OpenSSH, PublicFormat.OpenSSH).decode("ascii")
+        blob = base64.b64decode(line.split(" ")[1])
+        if shaped.search(line.split(" ")[1]):
+            return blob
+    raise AssertionError("no fixed seed gives a planning-shaped key")
+
+
+def test_real_guard_sets_aside_exact_ssh_keys_but_not_codes_or_lookalikes(
+    tmp_path: Path,
+) -> None:
+    """An exact Ed25519 key passes; a planted code or a key-shaped lookalike does not.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned worktree.
+    """
+    root = _repository(tmp_path)
+    blob = _planning_shaped_ed25519_key()
+    key = base64.b64encode(blob).decode("ascii")
+    _write(root, ".github/allowed_signers", f'SIGNER namespaces="git" ssh-ed25519 {key}\n')
+    assert descriptive_naming_errors(root) == []
+
+    planted = "Release" + "D" + "12" + "Store"
+    _write(root, ".github/allowed_signers", f'{planted} namespaces="git" ssh-ed25519 {key}\n')
+    finding = [".github/allowed_signers:1: coded camel-case identifier is public"]
+    assert descriptive_naming_errors(root) == finding
+    longer = base64.b64encode(blob + b"\x00\x00\x00").decode("ascii")
+    other_type = base64.b64encode(blob[:4] + b"ssh-ed25518" + blob[15:]).decode("ascii")
+    for lookalike in (longer, other_type, key[:8] + "=" + key[8:]):
+        _write(root, ".github/allowed_signers", f"SIGNER ssh-ed25519 {lookalike}\n")
+        assert descriptive_naming_errors(root) == finding, lookalike
 
 
 def test_real_guard_rejects_codes_in_paths_identifiers_runtime_text_and_docs(

@@ -35,6 +35,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     digest mismatch is final. `tests/test_install_editor_host.py` runs the Linux
     and Windows step scripts against a real local TLS origin. The `test` job
     sets `RIGOR_REQUIRE_PWSH=1`.
+  - `.github/allowed_signers` lists the commit signers that verify the history:
+    the owner's workstation key until the switch on 2026-12-18, then the shared
+    RIGOR-FOUNDRY key Synapse issued. The descriptive naming guard sets aside an
+    exact OpenSSH Ed25519 public key, whose base64 can spell a code shape.
   - `tests/syscall_stop.py` holds the child on leaving a chosen call, and lets the
     test make a real change before the child continues.
   - The `test` job sets `RIGOR_REQUIRE_STRACE=1`, and the CI workflow guard
