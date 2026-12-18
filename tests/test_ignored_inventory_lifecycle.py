@@ -9,7 +9,9 @@
 
 from __future__ import annotations
 
+import itertools
 import os
+import resource
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -17,7 +19,7 @@ from pathlib import Path
 
 import pytest
 from repository_audit_git_repository import GitRepository
-from syscall_stop import StopRule, run_stopped, run_with_error
+from syscall_stop import StopRule, run_inspected, run_stopped
 
 from rigor_foundry import scan_repository
 from rigor_foundry.ignored_inventory import IgnoredCapture, IgnoredInventoryEvidence
@@ -173,26 +175,60 @@ def test_directory_refuses_disappearing_descendant(
     _assert_recovered(observation, healthy)
 
 
-@pytest.mark.parametrize(
-    ("occurrence", "reason"), [(1, "inaccessible"), (4, "changed-while-read")]
-)
-def test_directory_refuses_native_descriptor_exhaustion(
-    tmp_path: Path, occurrence: int, reason: str
-) -> None:
-    """A listing whose descriptor duplicate fails as at exhaustion is refused.
+def _exhaust_descriptors(pid: int) -> int:
+    """Lower the held process's soft descriptor limit to its lowest free number.
 
-    The scan runs in a child under strace whose first or second listing of the input
-    directory has its ``fcntl(F_DUPFD_CLOEXEC)`` return EMFILE in the kernel's place;
-    each listing makes three fcntl calls on the directory, so the second listing's
-    duplicate is the fourth.
+    Parameters
+    ----------
+    pid : int
+        The held process.
+
+    Returns
+    -------
+    int
+        The new soft limit, the number its next descriptor would have taken.
+    """
+    held = {int(name) for name in os.listdir(f"/proc/{pid}/fd")}
+    lowest = next(number for number in itertools.count() if number not in held)
+    _, hard = resource.prlimit(pid, resource.RLIMIT_NOFILE)
+    resource.prlimit(pid, resource.RLIMIT_NOFILE, (lowest, hard))
+    return lowest
+
+
+@pytest.mark.parametrize(
+    ("call", "occurrence", "reason"),
+    [("fstat", 2, "inaccessible"), ("close", 1, "changed-while-read")],
+)
+def test_directory_refuses_real_descriptor_exhaustion(
+    tmp_path: Path, call: str, occurrence: int, reason: str
+) -> None:
+    """A listing whose descriptor duplicate meets a really exhausted table is refused.
+
+    The scan runs in a child under strace, held on leaving the input directory's second
+    fstat, just before the first listing duplicates the directory's descriptor, or on
+    leaving the first listing's close, just before the second listing does. While it is
+    held, its soft descriptor limit is lowered to the lowest number it has free, so the
+    kernel itself refuses that duplicate with EMFILE.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned repository allocation.
+    call : str
+        The call the child is held on leaving.
+    occurrence : int
+        Which of that call's uses on the input directory holds the child.
+    reason : str
+        The refusal the listing must report.
     """
     observation = _observation(tmp_path / "repository", "directory-sha256", directory=True)
     healthy = observation.scan()
-    completed = run_with_error(
+    completed, lowest = run_inspected(
         [sys.executable, "-c", _SCAN_EVIDENCE, str(observation.repository.root)],
-        StopRule("fcntl", observation.path, occurrence=occurrence),
-        "EMFILE",
+        StopRule(call, observation.path, occurrence=occurrence),
+        _exhaust_descriptors,
     )
+    assert lowest > 2
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines()[-1] == f"unavailable|{reason}|None|None"
     _assert_recovered(observation, healthy)
