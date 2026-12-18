@@ -67,33 +67,61 @@ def test_altered_packages_and_installations_are_refused() -> None:
         verify_installed(other, STRACE.version)
 
 
+@pytest.fixture(scope="session")
+def cli_packages(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Retain the pinned packages once per session through the real command line.
+
+    Every test that needs the real strace package reads it from here, so the session
+    fetches it from Ubuntu Security once; CI's install step makes the same download
+    minutes earlier in the same job.
+
+    Parameters
+    ----------
+    tmp_path_factory : pytest.TempPathFactory
+        Session-scoped temporary directories.
+
+    Returns
+    -------
+    Path
+        The directory the command line retained the packages in.
+    """
+    directory = tmp_path_factory.mktemp("strace-packages") / "cli"
+    assert main(["--destination-dir", str(directory)]) == 0
+    return directory
+
+
 def test_the_pinned_packages_download_and_are_retained_from_ubuntu(
-    tmp_path: Path,
+    tmp_path: Path, cli_packages: Path
 ) -> None:
     """Both pinned packages come from Ubuntu Security with their exact bytes.
 
-    CI's install step makes the same downloads minutes earlier in the same job.
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned retention directory.
+    cli_packages : Path
+        The packages the command line retained this session.
     """
     retained = retain(LIBUNWIND, download(LIBUNWIND), tmp_path / "packages")
     assert retained.name == LIBUNWIND.file_name
     assert hashlib.sha256(retained.read_bytes()).hexdigest() == LIBUNWIND.digest
     assert oct(retained.stat().st_mode & 0o777) == "0o600"
-    assert main(["--destination-dir", str(tmp_path / "cli")]) == 0
-    strace_package = tmp_path / "cli" / STRACE.file_name
+    strace_package = cli_packages / STRACE.file_name
     assert hashlib.sha256(strace_package.read_bytes()).hexdigest() == STRACE.digest
 
 
-# Retains the real strace package with the kernel's file-size limit below it, so
-# the write fails with EFBIG; the limit is lifted before the child reports.
+# Retains the real strace package, handed over as a file, with the kernel's file-size
+# limit below it, so the write fails with EFBIG; the limit is lifted before the child
+# reports.
 _RETAIN_UNDER_FILE_SIZE_LIMIT = """
 import resource
 import signal
 import sys
 from pathlib import Path
 
-from tools.install_strace import STRACE, download, retain
+from tools.install_strace import STRACE, retain
 
-payload = download(STRACE)
+payload = Path(sys.argv[2]).read_bytes()
 signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
 soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
 resource.setrlimit(resource.RLIMIT_FSIZE, (4096, hard))
@@ -108,10 +136,19 @@ print(outcome)
 """
 
 
-def test_a_refused_write_leaves_no_partial_package(tmp_path: Path) -> None:
-    """A package write the kernel refuses leaves neither the package nor its temporary file."""
+def test_a_refused_write_leaves_no_partial_package(tmp_path: Path, cli_packages: Path) -> None:
+    """A package write the kernel refuses leaves neither the package nor its temporary file.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned retention directory, which must stay empty.
+    cli_packages : Path
+        The real strace package retained this session.
+    """
+    package = cli_packages / STRACE.file_name
     completed = subprocess.run(
-        [sys.executable, "-c", _RETAIN_UNDER_FILE_SIZE_LIMIT, str(tmp_path)],
+        [sys.executable, "-c", _RETAIN_UNDER_FILE_SIZE_LIMIT, str(tmp_path), str(package)],
         capture_output=True,
         text=True,
         timeout=120,
