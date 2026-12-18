@@ -117,7 +117,7 @@ def test_a_current_pair_holds_whether_or_not_the_file_changed() -> None:
 def test_each_way_a_header_fails_has_its_own_code(
     text: str, changed: bool, codes: list[str]
 ) -> None:
-    """Refuse a stale, future, incomplete, single, mis-started or mixed header."""
+    """Refuse a stale, future, incomplete, single, wrongly started or mixed header."""
     assert _codes(text, changed=changed) == codes
 
 

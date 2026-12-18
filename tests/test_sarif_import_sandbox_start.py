@@ -21,9 +21,11 @@ from rigor_foundry.sarif_import_execution import FILE_SIZE_CAP
 
 # Starts a real sandbox through the import run's start hook, optionally under a lower hard
 # file-size limit, with a tool that only writes a marker file; prints the refusal reason,
-# or "started". After a refusal it waits a second, so a tool that was let go would have
-# written its marker by the time the test looks.
+# or "started", after printing its own process id first. After a refusal it waits a
+# second, so a tool that was let go would have written its marker by the time the test
+# looks.
 RUN_BOUNDED = """
+import os
 import resource
 import sys
 import time
@@ -34,6 +36,7 @@ from rigor_foundry.sarif_import_execution import SecondOutputRun
 from rigor_foundry.sarif_import_profile import import_profile_by_name
 from rigor_foundry.sandbox_provenance import inspect_bubblewrap
 
+print(os.getpid(), flush=True)
 marker, hard_limit, timeout, *sandbox = sys.argv[1:]
 if hard_limit:
     resource.setrlimit(resource.RLIMIT_FSIZE, (int(hard_limit), int(hard_limit)))
@@ -161,21 +164,24 @@ def test_the_cap_is_set_before_the_sandbox_is_let_go(tmp_path: Path) -> None:
     )
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines()[-1] == "started"
-    calls = [line.split(" ", 1) for line in trace.read_text(encoding="utf-8").splitlines()]
-    program = calls[0][0]
-    own = [call for pid, call in calls if pid == program]
-    cap = next(
+    lines = trace.read_text(encoding="utf-8").splitlines()
+    # The program prints its own process id first, so its calls are found by that id
+    # rather than by the trace's first line.
+    program = completed.stdout.splitlines()[0]
+    own = [line.split(" ", 1)[1] for line in lines if line.split(" ", 1)[0] == program]
+    caps = [
         index
         for index, call in enumerate(own)
         if call.startswith("prlimit64(") and "RLIMIT_FSIZE" in call
-    )
-    release = next(
+    ]
+    releases = [
         index
         for index, call in enumerate(own)
         if call.startswith("write(") and ', "\\n", 1' in call
-    )
-    assert f"rlim_cur={FILE_SIZE_CAP}, rlim_max={FILE_SIZE_CAP}" in own[cap]
-    assert cap < release
+    ]
+    assert len(caps) == 1 and len(releases) == 1, "\n".join([program, *lines[:60]])
+    assert f"rlim_cur={FILE_SIZE_CAP}, rlim_max={FILE_SIZE_CAP}" in own[caps[0]]
+    assert caps[0] < releases[0]
 
 
 def test_a_refused_descriptor_link_is_a_typed_refusal() -> None:

@@ -13,6 +13,8 @@
 extend-ignore-re = [
   "chage --lastday",
   '"/fo"',
+  # The word stem in the AI-disclosure statement pattern of tier0_rules_r.
+  'declar\\w\*',
 ]
 
 [default.extend-words]
@@ -23,3 +25,5 @@ intoto = "intoto"
 unparseable = "unparseable"
 uncatalogued = "uncatalogued"
 "Šotek" = "Šotek"
+# A two-letter prefix of the brand mark identifiers the standards-surface policy pins (IZ-5).
+IZ = "IZ"

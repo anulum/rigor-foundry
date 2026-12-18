@@ -17,7 +17,7 @@ from mount_namespace import bind_over, in_mount_namespace
 from syscall_stop import StopRule, run_inspected
 
 
-def test_a_bind_mount_at_a_hold_changes_only_the_childs_view(tmp_path: Path) -> None:
+def test_a_bind_mount_at_a_hold_changes_only_the_child_view(tmp_path: Path) -> None:
     """The child reads the mounted content; the test still reads the original."""
     shown = tmp_path / "shown"
     shown.mkdir()
