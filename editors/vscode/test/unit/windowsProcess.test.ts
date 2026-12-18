@@ -74,10 +74,14 @@ void test(
       "fs.writeFileSync(process.argv[1],String(process.pid));",
       "fs.closeSync(0);process.exit(0);",
     ].join("\n");
+    // The fixture exits on its own while the runner ends it, which can cut V8's coverage
+    // file at exit; it runs no counted code, so it does not inherit NODE_V8_COVERAGE.
+    const environment = { ...process.env };
+    delete environment["NODE_V8_COVERAGE"];
     await assert.rejects(
       runWindowsCommand(process.execPath, ["-e", program, identity], {
         cwd: root,
-        environment: { ...process.env },
+        environment,
         timeoutMilliseconds: 10_000,
         maximumOutputBytes: 8192,
         input: Buffer.alloc(1_048_577, 97),

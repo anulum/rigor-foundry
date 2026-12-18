@@ -130,6 +130,10 @@ async function run(): Promise<void> {
   });
 
   await test("enforces one combined stdout and stderr ceiling", async () => {
+    // The fixture exits on its own while the runner ends it, which can cut V8's coverage
+    // file at exit; it runs no counted code, so it does not inherit NODE_V8_COVERAGE.
+    const environment = { ...process.env };
+    delete environment["NODE_V8_COVERAGE"];
     await assert.rejects(
       runCli(
         process.execPath,
@@ -138,6 +142,7 @@ async function run(): Promise<void> {
           cwd: process.cwd(),
           timeoutMilliseconds: 5000,
           maximumOutputBytes: 9,
+          environment,
         },
       ),
       /CLI output exceeded 9 bytes/u,
@@ -176,6 +181,8 @@ async function run(): Promise<void> {
       );
       const pid = Number(await readFile(identity, "utf8"));
       assert.ok(Number.isSafeInteger(pid) && pid > 0);
+      // Names the ended child, so a cut coverage-<pid>-*.json file names this test.
+      context.diagnostic(`ended node child pid ${String(pid)}`);
       assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
     });
   }
@@ -241,6 +248,8 @@ async function run(): Promise<void> {
     );
     const pid = Number(await readFile(identity, "utf8"));
     assert.ok(Number.isSafeInteger(pid) && pid > 0);
+    // Names the ended child, so a cut coverage-<pid>-*.json file names this test.
+    context.diagnostic(`ended node child pid ${String(pid)}`);
     assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
   });
 }
