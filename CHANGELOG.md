@@ -7,6 +7,19 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A pydoclint docstring consistency budget covers Tier 0 v2 row C23.
+  - `[tool.pydoclint]` sets the NumPy style, skips short docstrings, and checks
+    argument defaults.
+  - `tools/check_docstring_budget.py` runs pydoclint's visitor over
+    `src/rigor_foundry` and compares the findings per rule with the ceilings in
+    `tools/docstring_budget.toml`.
+  - A count above its ceiling fails. So does a count below it until the ceiling
+    is lowered, and a rule with no findings left must lose its entry.
+  - The starting ceilings are the 1,120 findings of 2026-12-18.
+  - The gate runs as a pinned step of the quality workflow and as a pre-commit
+    hook. The CI workflow guard refuses removing or weakening the step.
+  - pydoclint 0.12.0 joins the hash-locked CI requirements.
+
 - The test shards install a pinned strace, so tests can hold a real child at an
   exact system call.
   - `tools/install_strace.py` retains Ubuntu noble's `strace` 6.8-0ubuntu2 by size

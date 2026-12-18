@@ -68,6 +68,12 @@ python -m pytest tests/test_context_source_resolution.py tests/test_context_sour
 """,
 }
 
+# Tier 0 v2 row C23: pydoclint holds the package's docstrings to the recorded budget.
+DOCSTRING_BUDGET_STEP = {
+    "name": "Docstring consistency budget (pydoclint)",
+    "run": "python -m tools.check_docstring_budget",
+}
+
 MAX_WORKFLOW_LINES = 1_000
 MAX_WORKFLOW_BYTES = 100 * 1_024
 MAX_COORDINATOR_LINES = 200
@@ -219,6 +225,7 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
     quality_steps = documents[CI_WORKFLOWS["quality"]]["jobs"]["quality"]["steps"]
     _require(quality_steps.count(WORKFLOW_VALIDATION_STEP) == 1)
     _require(quality_steps.count(CONTEXT_SOURCE_VALIDATION_STEP) == 1)
+    _require(quality_steps.count(DOCSTRING_BUDGET_STEP) == 1)
     test_jobs = documents[CI_WORKFLOWS["test"]]["jobs"]
     check_editor_jobs(documents[CI_WORKFLOWS["vscode"]]["jobs"], root)
     check_native_jobs(test_jobs)

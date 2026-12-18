@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — recorded pydoclint ceilings
+#
+# The number of pydoclint findings per rule over src/rigor_foundry, measured with
+# the options in [tool.pydoclint] by tools/check_docstring_budget.py. A count may
+# only fall, and a fall lowers its ceiling in the same change; a rule with no
+# findings left loses its entry.
+#
+# These are the starting counts of 2026-12-18 (1,120 findings in 242 modules),
+# recorded when the gate was added for Tier 0 v2 row C23. Later changes lower
+# them rule by rule, fixing each docstring to its signature, never the reverse.
+
+[ceilings]
+DOC101 = 81
+DOC103 = 81
+DOC104 = 1
+DOC105 = 151
+DOC109 = 128
+DOC110 = 128
+DOC201 = 19
+DOC203 = 54
+DOC301 = 22
+DOC501 = 28
+DOC502 = 101
+DOC503 = 121
+DOC601 = 97
+DOC602 = 3
+DOC603 = 100
+DOC604 = 1
+DOC605 = 4

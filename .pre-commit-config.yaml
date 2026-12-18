@@ -57,6 +57,12 @@ repos:
         entry: .venv/bin/python -m ruff format --check
         language: system
         types_or: [python, pyi]
+      - id: docstring-budget
+        name: pydoclint docstring budget
+        entry: .venv/bin/python -m tools.check_docstring_budget
+        language: system
+        pass_filenames: false
+        files: ^(src/rigor_foundry/.*\.py|pyproject\.toml|tools/(check_docstring_budget\.py|docstring_budget\.toml))$
       - id: memory-test-documentation
         name: memory preparation test documentation
         entry: >-

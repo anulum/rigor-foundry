@@ -149,6 +149,14 @@ known-first-party = ["rigor_foundry"]
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"
 
+# pydoclint checks that each NumPy docstring agrees with its signature;
+# tools/check_docstring_budget.py holds its findings to tools/docstring_budget.toml.
+[tool.pydoclint]
+style = "numpy"
+skip-checking-short-docstrings = true
+# Defaulted arguments are documented as "type, default=value", and checked.
+check-arg-defaults = true
+
 [tool.mypy]
 strict = true
 python_version = "3.11"

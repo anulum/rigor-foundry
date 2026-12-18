@@ -62,6 +62,12 @@ profiles.
 ## Quality contract
 
 - Public Python symbols use complete typing and NumPy-convention docstrings.
+- pydoclint checks that each docstring in `src/rigor_foundry` agrees with its
+  signature, with the options in `[tool.pydoclint]`.
+  `python -m tools.check_docstring_budget` holds its findings per rule to the
+  ceilings in `tools/docstring_budget.toml`, in CI and as a pre-commit hook.
+  A count may only fall. When a change lowers one, lower its ceiling in the
+  same change, and fix the docstring to the signature, never the reverse.
 - Strict MyPy and Ruff must report zero errors on touched scope.
 - Editor TypeScript and JavaScript use typed ESLint, both strict TypeScript
   compiler projects, Prettier and validated TypeDoc. Every maintained editor

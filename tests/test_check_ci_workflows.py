@@ -301,6 +301,38 @@ def test_context_source_coverage_cannot_be_removed_or_weakened(
     assert ci_workflow_errors(root)
 
 
+@pytest.mark.parametrize("change", ["missing", "duplicate", "conditional", "allowed-failure"])
+def test_the_docstring_budget_step_cannot_be_removed_or_weakened(
+    tmp_path: Path, change: str
+) -> None:
+    """The actual quality workflow must keep the unconditional docstring budget gate.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Copied actual workflow repository.
+    change : str
+        Removal, duplication or weakening of the C23 budget step.
+    """
+    root = copy_workflow_repository(tmp_path)
+    path = root / CI_WORKFLOWS["quality"]
+    document = read_workflow(path)
+    steps = document["jobs"]["quality"]["steps"]
+    step = next(
+        step for step in steps if step.get("name") == "Docstring consistency budget (pydoclint)"
+    )
+    if change == "missing":
+        steps.remove(step)
+    elif change == "duplicate":
+        steps.append(dict(step))
+    elif change == "conditional":
+        step["if"] = "${{ success() }}"
+    else:
+        step["continue-on-error"] = True
+    write_workflow(path, document)
+    assert ci_workflow_errors(root)
+
+
 @pytest.mark.parametrize(
     ("workflow", "field", "value"),
     [
