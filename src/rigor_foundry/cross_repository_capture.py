@@ -195,6 +195,10 @@ def _canonical_repository_root(path: Path) -> Path:
         raise ValueError("capture repository root must not traverse symbolic links")
     if not resolved.is_dir():
         raise ValueError("capture repository root must be a directory")
+    try:
+        str(resolved).encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError("capture repository root must be a UTF-8 path") from exc
     return resolved
 
 
@@ -212,10 +216,17 @@ def _run_git(runner: GitRunner, root: Path, *arguments: str, check: bool = True)
 
 def _decode_field(value: bytes, field: str) -> str:
     """Decode one non-empty Git-controlled UTF-8 field."""
+    # Real Git prints UTF-8 for every field read here: the requested root is a
+    # UTF-8 path that traverses no symbolic link, so the top level Git prints is
+    # that root, and the other fields are object names or the format name. The
+    # arm refuses anything else (CEO §8 note, f636 ruling on C8, 2026-12-17).
     try:
         decoded = value.decode("utf-8").removesuffix("\n")
     except UnicodeDecodeError as exc:
         raise RuntimeError(f"Git returned non-UTF-8 {field}") from exc
+    # Git 2.25 and later exit 128 rather than print an empty top level; the arm
+    # guards an older Git, which --git-min-version can still admit below its
+    # 2.35.2 default (CEO §8 note, f636 ruling on C8, 2026-12-17).
     if not decoded:
         raise RuntimeError(f"Git returned empty {field}")
     return decoded
@@ -263,6 +274,9 @@ def _assert_repository_root(root: Path, runner: GitRunner) -> str:
         _run_git(runner, root, "rev-parse", "--show-object-format"),
         "object format",
     )
+    # Git knows only sha1 and sha256 and exits 128 on any other configured
+    # format; the arm refuses a format a later Git may add (CEO §8 note, f636
+    # ruling on C8, 2026-12-17).
     if object_format not in {"sha1", "sha256"}:
         raise RuntimeError(f"Git repository uses unsupported object format: {object_format}")
     return object_format

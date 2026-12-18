@@ -11,12 +11,13 @@ from __future__ import annotations
 
 import os
 import subprocess
-from collections.abc import Callable
+import sys
 from pathlib import Path
 from typing import cast
 
 import pytest
 from repository_audit_git_repository import GitRepository
+from syscall_stop import StopRule, run_stopped, strace_executable
 
 from rigor_foundry.cross_repository_campaign import InterRepositoryEdge
 from rigor_foundry.cross_repository_capture import (
@@ -25,7 +26,7 @@ from rigor_foundry.cross_repository_capture import (
     RepositoryCaptureRequest,
     capture_cross_repository_campaign,
 )
-from rigor_foundry.git_provenance import GitRunner, GitTrustPolicy
+from rigor_foundry.git_provenance import GitTrustPolicy
 
 FROZEN_AT = "2026-07-20T14:00:00Z"
 POLICY_DIGEST = "a" * 64
@@ -382,115 +383,145 @@ def test_capture_preserves_trailing_space_in_real_repository_root(tmp_path: Path
     assert result.campaign.snapshots[0].head_commit == head
 
 
-def test_capture_fault_boundaries_fail_closed_through_public_api(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Controlled Git faults and a real concurrent edit cannot yield a capture."""
+# Builds one capture request for the root and commit given and captures it.
+_CAPTURE = """
+import sys
+from pathlib import Path
+
+from rigor_foundry.cross_repository_capture import (
+    RepositoryCaptureRequest,
+    capture_cross_repository_campaign,
+)
+
+request = RepositoryCaptureRequest.build(
+    repository_id="repo",
+    repository_root=Path(sys.argv[1]),
+    requested_commit=sys.argv[2],
+    policy_digest=sys.argv[3],
+    rule_pack_version="rigor-foundry/0.1.1",
+    rule_pack_digest=sys.argv[4],
+    adapter_lock_digest=sys.argv[5],
+    toolchain_digest=sys.argv[6],
+)
+try:
+    capture_cross_repository_campaign(
+        campaign_id="concurrent-change", frozen_at=sys.argv[7], requests=(request,)
+    )
+    print("captured")
+except RuntimeError as exc:
+    print(exc)
+"""
+
+
+def test_a_non_utf8_root_is_refused_before_any_git_process(tmp_path: Path) -> None:
+    """A real repository under a non-UTF-8 name is refused as a request, typed.
+
+    The request is built in a child under strace that records every program
+    the child starts; the refusal is a ValueError, and no Git program ran.
+    """
+    root = tmp_path / os.fsdecode(b"\xff")
+    root.mkdir()
+    record = tmp_path / "programs"
+    build = (
+        "import sys\n"
+        "from pathlib import Path\n"
+        "from rigor_foundry.cross_repository_capture import RepositoryCaptureRequest\n"
+        "try:\n"
+        "    RepositoryCaptureRequest.build(repository_id='repo', repository_root=Path(sys.argv[1]),"
+        " requested_commit='0' * 40, policy_digest=sys.argv[2],"
+        " rule_pack_version='rigor-foundry/0.1.1', rule_pack_digest=sys.argv[3],"
+        " adapter_lock_digest=sys.argv[4], toolchain_digest=sys.argv[5])\n"
+        "except ValueError as exc:\n"
+        "    print(exc)\n"
+    )
+    completed = subprocess.run(
+        [
+            strace_executable(),
+            "-f",
+            "-qq",
+            "-e",
+            "trace=execve",
+            "-o",
+            str(record),
+            sys.executable,
+            "-c",
+            build,
+            os.fsencode(root),
+            POLICY_DIGEST,
+            RULE_PACK_DIGEST,
+            ADAPTER_LOCK_DIGEST,
+            TOOLCHAIN_DIGEST,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "capture repository root must be a UTF-8 path"
+    started = [
+        line.split("(", 1)[1].split(",", 1)[0]
+        for line in record.read_text(encoding="utf-8", errors="replace").splitlines()
+    ]
+    assert started
+    assert not [program for program in started if program.endswith('/git"')]
+
+
+def test_git_that_cannot_read_the_requested_commit_fails_the_capture(tmp_path: Path) -> None:
+    """A real corrupt object of the requested commit cannot be read as unavailable.
+
+    An older commit is requested and its loose object is overwritten with
+    bytes that are not a zlib stream; Git exits 128 rather than 0 or 1.
+    """
     repository = GitRepository.create(tmp_path / "repository")
+    repository.git_command("config", "gc.auto", "0")
     repository.write_text("src/module.py", "VALUE = 1\n")
-    head = repository.commit()
-    capture_request = request(repository, "repo", head)
-    original_run = GitRunner.run
-
-    def injected_output(
-        payload: bytes, selected_argument: str
-    ) -> Callable[..., subprocess.CompletedProcess[bytes]]:
-        """Return a Git callback that replaces one selected command's output."""
-
-        def run(
-            runner: GitRunner,
-            cwd: Path,
-            *arguments: str,
-            check: bool = True,
-            timeout_seconds: int = 30,
-        ) -> subprocess.CompletedProcess[bytes]:
-            if selected_argument in arguments:
-                return subprocess.CompletedProcess(arguments, 0, payload, b"")
-            return original_run(
-                runner,
-                cwd,
-                *arguments,
-                check=check,
-                timeout_seconds=timeout_seconds,
-            )
-
-        return run
-
-    monkeypatch.setattr(GitRunner, "run", injected_output(b"\xff\n", "--show-toplevel"))
-    with pytest.raises(RuntimeError, match="non-UTF-8 repository root"):
-        capture_cross_repository_campaign(
-            campaign_id="non-utf8",
-            frozen_at=FROZEN_AT,
-            requests=(capture_request,),
-        )
-    monkeypatch.setattr(GitRunner, "run", injected_output(b"\n", "--show-toplevel"))
-    with pytest.raises(RuntimeError, match="empty repository root"):
-        capture_cross_repository_campaign(
-            campaign_id="empty-root",
-            frozen_at=FROZEN_AT,
-            requests=(capture_request,),
-        )
-    monkeypatch.setattr(GitRunner, "run", injected_output(b"sha512\n", "--show-object-format"))
-    with pytest.raises(RuntimeError, match="unsupported object format"):
-        capture_cross_repository_campaign(
-            campaign_id="unsupported-format",
-            frozen_at=FROZEN_AT,
-            requests=(capture_request,),
-        )
-
-    def fail_object_verification(
-        runner: GitRunner,
-        cwd: Path,
-        *arguments: str,
-        check: bool = True,
-        timeout_seconds: int = 30,
-    ) -> subprocess.CompletedProcess[bytes]:
-        if "--quiet" in arguments:
-            return subprocess.CompletedProcess(arguments, 2, b"", b"object database failure")
-        return original_run(
-            runner,
-            cwd,
-            *arguments,
-            check=check,
-            timeout_seconds=timeout_seconds,
-        )
-
-    monkeypatch.setattr(GitRunner, "run", fail_object_verification)
+    first = repository.commit()
+    repository.write_text("src/module.py", "VALUE = 2\n")
+    repository.commit()
+    loose = repository.root / ".git/objects" / first[:2] / first[2:]
+    loose.chmod(0o600)
+    loose.write_bytes(b"not a zlib stream")
     with pytest.raises(RuntimeError, match="could not verify"):
         capture_cross_repository_campaign(
             campaign_id="object-failure",
             frozen_at=FROZEN_AT,
-            requests=(capture_request,),
+            requests=(request(repository, "repo", first),),
         )
 
-    status_reads = 0
 
-    def edit_between_state_reads(
-        runner: GitRunner,
-        cwd: Path,
-        *arguments: str,
-        check: bool = True,
-        timeout_seconds: int = 30,
-    ) -> subprocess.CompletedProcess[bytes]:
-        nonlocal status_reads
-        if "status" in arguments:
-            status_reads += 1
-            if status_reads == 2:
-                repository.write_text("src/module.py", "VALUE = 2\n")
-        return original_run(
-            runner,
-            cwd,
-            *arguments,
-            check=check,
-            timeout_seconds=timeout_seconds,
-        )
+def test_a_tracked_edit_between_the_state_reads_fails_the_capture(tmp_path: Path) -> None:
+    """A real concurrent edit cannot yield a capture.
 
-    monkeypatch.setattr(GitRunner, "run", edit_between_state_reads)
-    with pytest.raises(RuntimeError, match="state changed"):
-        capture_cross_repository_campaign(
-            campaign_id="concurrent-change",
-            frozen_at=FROZEN_AT,
-            requests=(capture_request,),
-        )
-    assert status_reads == 2
+    The capture runs in a child under strace, held when a Git child opens
+    the requested older commit's object, which happens only between the two
+    reads of the repository state; the test edits a tracked file.
+    """
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.git_command("config", "gc.auto", "0")
+    repository.write_text("src/module.py", "VALUE = 1\n")
+    first = repository.commit()
+    repository.write_text("src/module.py", "VALUE = 2\n")
+    repository.commit()
+
+    def edit_tracked_file() -> None:
+        repository.write_text("src/module.py", "VALUE = 3\n")
+
+    completed = run_stopped(
+        [
+            sys.executable,
+            "-c",
+            _CAPTURE,
+            str(repository.root),
+            first,
+            POLICY_DIGEST,
+            RULE_PACK_DIGEST,
+            ADAPTER_LOCK_DIGEST,
+            TOOLCHAIN_DIGEST,
+            FROZEN_AT,
+        ],
+        StopRule("openat", Path(".git/objects") / first[:2] / first[2:]),
+        edit_tracked_file,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert "state changed" in completed.stdout.splitlines()[-1]
