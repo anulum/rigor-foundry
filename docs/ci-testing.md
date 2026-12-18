@@ -154,3 +154,11 @@ replaced; only the moment is chosen.
   pinned set stays closed.
 - The job sets `RIGOR_REQUIRE_STRACE=1`. A shard without strace therefore fails,
   where elsewhere these tests are skipped.
+
+## Full-size SARIF run
+
+The import profile's launcher caps every file the tool writes just above the
+32 MiB SARIF limit. One test makes Semgrep's real SARIF larger than that cap and
+checks that the run fails instead of binding a cut report. It takes tens of
+seconds, so it runs only where `RIGOR_REQUIRE_FULL_SIZE_SARIF=1` is set. The
+`test` job sets it, and the CI workflow guard refuses the job without it.

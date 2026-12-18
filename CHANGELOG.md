@@ -17,6 +17,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     test make a real change before the child continues.
   - The `test` job sets `RIGOR_REQUIRE_STRACE=1`, and the CI workflow guard
     requires both the variable and the install step.
+- The `test` job sets `RIGOR_REQUIRE_FULL_SIZE_SARIF=1`, so the test that makes
+  Semgrep's real SARIF exceed the launcher's 32 MiB cap runs in CI. The CI workflow
+  guard requires the variable.
 - CI plans each interpreter's test partitions once per run.
   - The plan uses the module durations that the last successful run on `main`
     recorded.

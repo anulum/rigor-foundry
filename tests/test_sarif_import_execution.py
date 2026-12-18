@@ -13,6 +13,8 @@ import dataclasses
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -21,7 +23,6 @@ from repository_audit_git_repository import GitRepository
 from syscall_stop import StopRule, run_inspected
 from test_adapter_profiles import _write_osv_database
 
-from rigor_foundry import sarif_import_execution
 from rigor_foundry.adapter_profiles import profile_by_name
 from rigor_foundry.adapter_runtime import SANDBOX_TOOL
 from rigor_foundry.audit_primitives import canonical_digest
@@ -305,27 +306,78 @@ def test_a_real_semgrep_run_writes_sarif_that_imports_as_executed(tmp_path: Path
     assert record["tracked_content_digest"] == inventory.tracked_content_digest
 
 
-def test_a_cap_below_the_output_size_fails_the_run_instead_of_cutting_it(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """At a 600-byte cap the tool's own write fails, so nothing is bound.
+# Set by CI's test job: the full-size run writes more than 32 MiB through Semgrep.
+FULL_SIZE_FLAG = "RIGOR_REQUIRE_FULL_SIZE_SARIF"
+
+
+def _full_size_rules(count: int, message_length: int) -> str:
+    """Return Semgrep rules that match nothing but carry long messages.
+
+    Semgrep's SARIF lists every rule with its message, while its JSON lists only
+    findings, so the second output grows past the cap while the first stays small.
+    """
+    rules = "".join(
+        f"  - id: rigor-full-size-{index:05d}\n"
+        "    languages: [python]\n"
+        "    severity: ERROR\n"
+        f"    message: {'m' * message_length}\n"
+        f"    pattern: rigor_never_called_{index}($X)\n"
+        for index in range(count)
+    )
+    return f"rules:\n{rules}"
+
+
+def test_a_cap_below_the_output_size_fails_the_run_instead_of_cutting_it(tmp_path: Path) -> None:
+    """A second output past the real file-size cap fails the tool's write, so nothing is bound.
+
+    The rules make Semgrep's SARIF larger than the cap the launcher sets. The same
+    scan, run here without the launcher, writes a SARIF file larger than
+    FILE_SIZE_CAP; under the attested launcher the write past the cap fails and the
+    run is incomplete. The run takes tens of seconds, so it runs where the
+    environment requires it, as CI's test job does.
 
     Parameters
     ----------
     tmp_path : Path
         Owned repository allocation.
-    monkeypatch : pytest.MonkeyPatch
-        Lowers the file-size cap for this run.
     """
-    repository = _semgrep_repository(tmp_path / "repository")
-    monkeypatch.setattr(sarif_import_execution, "FILE_SIZE_CAP", 600)
+    if os.environ.get(FULL_SIZE_FLAG) != "1":
+        pytest.skip(f"the full-size SARIF run is required where {FULL_SIZE_FLAG}=1")
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_text("security/semgrep.yml", _full_size_rules(700, 20_000))
+    repository.write_text("src/app/core.py", "VALUE = 1\n")
+    repository.commit()
+    semgrep = shutil.which("semgrep")
+    assert semgrep is not None
+    uncapped = tmp_path / "uncapped.sarif"
+    measured = subprocess.run(
+        [
+            semgrep,
+            "scan",
+            "--config",
+            "security/semgrep.yml",
+            "--metrics",
+            "off",
+            "--disable-version-check",
+            "--json",
+            f"--sarif-output={uncapped}",
+            "src",
+        ],
+        cwd=repository.root,
+        capture_output=True,
+        timeout=600,
+        check=False,
+    )
+    assert measured.returncode == 0, measured.stderr[-2000:]
+    assert uncapped.stat().st_size > FILE_SIZE_CAP
+    assert len(measured.stdout) < 1024 * 1024
     with pytest.raises(SarifImportRefused) as refused:
         run_import_profile(
             repository.root,
             PROFILE,
             configuration_path="security/semgrep.yml",
             target_paths=("src",),
-            timeout_seconds=120,
+            timeout_seconds=600,
             expected_tracked_content_digest=_digest(repository),
         )
     assert refused.value.reason == "incomplete-evidence"
