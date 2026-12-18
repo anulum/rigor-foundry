@@ -13,6 +13,7 @@ import errno
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -187,3 +188,37 @@ def test_a_supplied_result_replaces_one_real_read(tmp_path: Path) -> None:
     )
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines()[-1] == "0 7"
+
+
+def test_only_the_first_process_to_reach_the_call_is_held(tmp_path: Path) -> None:
+    """A second process that reaches the same call continues without the test.
+
+    Two real grandchildren each open the same file once; strace stops both on
+    leaving that call, the first is held for the change and the second is
+    released at once, so the run ends long before its timeout.
+    """
+    opened = tmp_path / "opened"
+    opened.write_text("before", encoding="utf-8")
+    reader = "import sys; print(open(sys.argv[1], encoding='utf-8').read())"
+
+    def rewrite() -> None:
+        opened.write_text("after", encoding="utf-8")
+
+    started = time.monotonic()
+    completed = run_stopped(
+        [
+            sys.executable,
+            "-c",
+            "import subprocess, sys\n"
+            "for _ in range(2):\n"
+            "    subprocess.run([sys.executable, '-c', sys.argv[1], sys.argv[2]], check=True)\n",
+            reader,
+            str(opened),
+        ],
+        StopRule("openat", opened),
+        rewrite,
+        timeout=30,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines() == ["after", "after"]
+    assert time.monotonic() - started < 20

@@ -28,6 +28,7 @@ import signal
 import subprocess  # nosec B404
 import sys
 import tempfile
+import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -174,6 +175,33 @@ def await_stop(process: subprocess.Popen[str], report: Path, deadline: float) ->
     raise TimeoutError("the child never stopped at the chosen call")
 
 
+def release_later_stops(report: Path, finished: threading.Event) -> None:
+    """Continue every injected stop after the first until the run is finished.
+
+    strace counts a rule's calls in each process separately, so every process
+    that reaches the chosen call is stopped; only the first is held for the
+    test's change, and each later one continues as soon as strace reports it.
+
+    Parameters
+    ----------
+    report : Path
+        strace's output file.
+    finished : threading.Event
+        Set once the traced command has ended.
+    """
+    released = 1
+    while not finished.wait(POLL_SECONDS):
+        stops = [
+            line
+            for line in report.read_text(encoding="utf-8").splitlines()
+            if line.endswith(HELD_MARKER)
+        ]
+        for line in stops[released:]:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(int(line.split()[0]), signal.SIGCONT)
+        released = max(released, len(stops))
+
+
 def run_stopped(
     command: Sequence[str],
     rule: StopRule,
@@ -247,7 +275,14 @@ def _run_reported(
         assert tracing_state(held) == "t", "the reported child is not held"
         action()
         os.kill(held, signal.SIGCONT)
-        stdout, stderr = process.communicate(timeout=timeout)
+        finished = threading.Event()
+        releaser = threading.Thread(target=release_later_stops, args=(report, finished))
+        releaser.start()
+        try:
+            stdout, stderr = process.communicate(timeout=timeout)
+        finally:
+            finished.set()
+            releaser.join()
     except BaseException:
         # strace and every tracee share the new session's process group, which
         # is already gone when the child finished on its own.
