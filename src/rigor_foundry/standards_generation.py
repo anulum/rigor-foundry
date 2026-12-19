@@ -437,10 +437,11 @@ def _binding(tree: CommittedTree, record: GenerationRecord, repository: str) -> 
         problems.append("the readme input is not README.md")
         return problems
     readme = tree.blob_at(source, "README.md") if tree.contains_commit(source) else None
-    if readme is None or regular_blob_id(tree, source, "README.md") is None:
+    actual_blob = regular_blob_id(tree, source, "README.md") if readme is not None else None
+    if readme is None or actual_blob is None:
         problems.append("README.md is not a regular file at the source revision")
         return problems
-    if blob_id(readme, len(record.readme_blob_id)) != record.readme_blob_id:
+    if actual_blob != record.readme_blob_id:
         problems.append("the README blob id is not the one at the source revision")
     if hashlib.sha256(readme).hexdigest() != dict(record.metadata.files).get("README.md"):
         problems.append("the README digest is not the one the metadata's files hold")
@@ -564,15 +565,7 @@ def evaluate_generated(
     closure = addendum_closure_sha256()
     for record in records:
         problems: list[str] = []
-        if record.inventory_sha256 != listed.sha256:
-            problems.append("the record names another inventory")
-        for path in OUTPUTS:
-            if path in tracked:
-                producers[path] += 1
-            elif path in kinds:
-                coverage["wrong_kind"].append(_named(path))
-            else:
-                coverage["extra_output"].append(_named(path))
+        # Version labels are descriptive. Replay uses the module and its code or closure digest.
         build: Callable[[], ConformanceInputs]
         if isinstance(record, AddendumRecord):
             name = "addendum"
@@ -590,6 +583,16 @@ def evaluate_generated(
             )
             binding = _binding(tree, record, repository)
             build = partial(_conformance_inputs, tree, record)
+        if record.inventory_sha256 != listed.sha256:
+            binding.append("the record names another inventory")
+        else:
+            for path in OUTPUTS:
+                if path in tracked:
+                    producers[path] += 1
+                elif path in kinds:
+                    coverage["wrong_kind"].append(_named(path))
+                else:
+                    coverage["extra_output"].append(_named(path))
         mismatches: list[str] = []
         replayed = False
         if not same_generator:

@@ -308,12 +308,34 @@ def test_another_generator_is_never_replayed(release: Release) -> None:
     )
 
 
+def test_readme_requires_the_source_repository_object_format(
+    release: Release, tmp_path: Path
+) -> None:
+    """Equal README bytes from another Git object format cannot identify the source blob."""
+    other = GitRepository.create(tmp_path / "other", object_format="sha256")
+    other.write_bytes("README.md", README)
+    other.commit()
+    alternate = other.git_command("rev-parse", "HEAD:README.md").stdout.strip()
+    record = json.loads(release.record_bytes())
+    assert len(alternate) == 64 and len(record["inputs"]["readme"]["blob_id"]) == 40
+    record["inputs"]["readme"]["blob_id"] = alternate
+    part, _ = release.judge(json.dumps(record).encode())
+    result = part["records"][0]
+    assert not result["bound"] and not result["replayed"]
+    assert "the README blob id is not the one at the source revision" in result["problems"]
+
+
 def test_a_record_of_another_inventory_is_reported(release: Release) -> None:
     """Report a record bound to another inventory than the one supplied."""
     record = copy.deepcopy(release.record)
     record["inventory_sha256"] = "1" * 64
     part, codes = release.judge(json.dumps(record).encode())
     assert part["records"][0]["problems"] == ["the record names another inventory"]
+    assert not part["records"][0]["bound"] and not part["records"][0]["replayed"]
+    assert len(part["coverage"]["missing_record"]) == len(OUTPUTS)
+    mixed, _ = release.judge(release.record_bytes(), json.dumps(record).encode())
+    assert not mixed["coverage"]["duplicate_producer"]
+    assert not mixed["coverage"]["missing_record"]
     assert "surfaces-regeneration-mismatch" in codes
 
 
