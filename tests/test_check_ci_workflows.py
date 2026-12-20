@@ -302,25 +302,35 @@ def test_context_source_coverage_cannot_be_removed_or_weakened(
 
 
 @pytest.mark.parametrize("change", ["missing", "duplicate", "conditional", "allowed-failure"])
-def test_the_docstring_budget_step_cannot_be_removed_or_weakened(
-    tmp_path: Path, change: str
+@pytest.mark.parametrize(
+    ("workflow", "name"),
+    [
+        ("quality", "Docstring consistency budget (pydoclint)"),
+        ("quality", "Security Insights schema (pinned CUE)"),
+        ("test", "Fetch the pinned Security Insights schema"),
+    ],
+)
+def test_the_tier0_gate_steps_cannot_be_removed_or_weakened(
+    tmp_path: Path, workflow: str, name: str, change: str
 ) -> None:
-    """The actual quality workflow must keep the unconditional docstring budget gate.
+    """The C23 budget, the F28 schema vet and the shards' F28 schema fetch stay unconditional.
 
     Parameters
     ----------
     tmp_path : Path
         Copied actual workflow repository.
+    workflow : str
+        The workflow, and job of the same name, that holds the step.
+    name : str
+        The step's name.
     change : str
-        Removal, duplication or weakening of the C23 budget step.
+        Removal, duplication or weakening of the step.
     """
     root = copy_workflow_repository(tmp_path)
-    path = root / CI_WORKFLOWS["quality"]
+    path = root / CI_WORKFLOWS[workflow]
     document = read_workflow(path)
-    steps = document["jobs"]["quality"]["steps"]
-    step = next(
-        step for step in steps if step.get("name") == "Docstring consistency budget (pydoclint)"
-    )
+    steps = document["jobs"][workflow]["steps"]
+    step = next(step for step in steps if step.get("name") == name)
     if change == "missing":
         steps.remove(step)
     elif change == "duplicate":

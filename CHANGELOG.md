@@ -7,6 +7,23 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `SECURITY-INSIGHTS.yml` (OpenSSF Security Insights 2.2.0) covers Tier 0 v2 row F28,
+  with every value resting on a file in the repository.
+  - The licence is pyproject's, every contact is MAINTAINERS.md's entry, the
+    reporting channel is SECURITY.md's, each tool names the workflow step or
+    configuration that runs it, with integration flags taken from that workflow's
+    triggers, and every repository URL names a tracked file.
+    `tests/test_security_insights.py` holds each of these, and keeps both dates
+    no later than the checked-out commit's date in UTC.
+  - `tools/check_security_insights.py` vets the document with
+    `cue vet -d '#SecurityInsights'` against `spec/schema.cue` of
+    ossf/security-insights-spec at commit 701ac2a0 (tag v2.2.0), held to its
+    SHA-256. `tools/install_cue.py` installs CUE 0.18.1 after archive and binary
+    digest checks.
+  - The quality workflow runs the check as a pinned step. The test shards install
+    CUE and fetch the pinned schema, so the schema tests run in CI. The CI workflow
+    guard refuses removing or weakening either step.
+
 - A pydoclint docstring consistency budget covers Tier 0 v2 row C23.
   - `[tool.pydoclint]` sets the NumPy style, skips short docstrings, and checks
     argument defaults.

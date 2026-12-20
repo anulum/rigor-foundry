@@ -28,6 +28,7 @@ from tools.ci_workflows import (
     PYTHON_VERSIONS,
     REQUIRED_JOB,
     SARIF_SCHEMA_STEP,
+    SECURITY_INSIGHTS_SCHEMA_STEP,
     SHARD_COUNT,
     SHARD_PLAN_JOB,
     SHARD_STEP,
@@ -72,6 +73,22 @@ python -m pytest tests/test_context_source_resolution.py tests/test_context_sour
 DOCSTRING_BUDGET_STEP = {
     "name": "Docstring consistency budget (pydoclint)",
     "run": "python -m tools.check_docstring_budget",
+}
+
+# Tier 0 v2 row F28: SECURITY-INSIGHTS.yml is vetted against the pinned v2.2.0 CUE schema,
+# naming the root definition, by the pinned CUE executable.
+SECURITY_INSIGHTS_STEP = {
+    "name": "Security Insights schema (pinned CUE)",
+    "run": (
+        "set -euo pipefail\n"
+        'python3 -m tools.install_cue --destination "$RUNNER_TEMP/cue"\n'
+        'schema="$RUNNER_TEMP/security-insights-2.2.0.cue"\n'
+        "curl --proto '=https' --tlsv1.2 --fail --location --output \"$schema\" "
+        '"$(python3 -m tools.check_security_insights url)"\n'
+        "printf '%s  %s\\n' \"$(python3 -m tools.check_security_insights sha256)\" "
+        '"$schema" | sha256sum --check --strict\n'
+        'python3 -m tools.check_security_insights check --cue "$RUNNER_TEMP/cue" --schema "$schema"\n'
+    ),
 }
 
 MAX_WORKFLOW_LINES = 1_000
@@ -226,6 +243,7 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
     _require(quality_steps.count(WORKFLOW_VALIDATION_STEP) == 1)
     _require(quality_steps.count(CONTEXT_SOURCE_VALIDATION_STEP) == 1)
     _require(quality_steps.count(DOCSTRING_BUDGET_STEP) == 1)
+    _require(quality_steps.count(SECURITY_INSIGHTS_STEP) == 1)
     test_jobs = documents[CI_WORKFLOWS["test"]]["jobs"]
     check_editor_jobs(documents[CI_WORKFLOWS["vscode"]]["jobs"], root)
     check_native_jobs(test_jobs)
@@ -252,7 +270,14 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
     )
     _require(execution["steps"][:1] == [HARDEN_RUNNER_STEP])
     _require(
-        execution["steps"][-4:] == [SARIF_SCHEMA_STEP, PLAN_DOWNLOAD, SHARD_STEP, SHARD_UPLOAD]
+        execution["steps"][-5:]
+        == [
+            SECURITY_INSIGHTS_SCHEMA_STEP,
+            SARIF_SCHEMA_STEP,
+            PLAN_DOWNLOAD,
+            SHARD_STEP,
+            SHARD_UPLOAD,
+        ]
     )
     _require(test_jobs["shard-plan"] == SHARD_PLAN_JOB)
     _require(test_jobs["shard-timings"] == SHARD_TIMINGS_JOB)

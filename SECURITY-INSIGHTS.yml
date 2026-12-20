@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — OpenSSF Security Insights 2.2.0
+#
+# Every value rests on a file in this repository, and tests/test_security_insights.py
+# holds it to that file: the licence to pyproject.toml, the contacts to MAINTAINERS.md
+# and SECURITY.md, each tool to the workflow step or configuration that runs it, and
+# each repository URL to an existing file. CI validates the document against the
+# pinned v2.2.0 CUE schema (tools/check_security_insights.py).
+# last-reviewed is refreshed at each release cut and whenever this file changes.
+header:
+  schema-version: 2.2.0
+  last-updated: '2026-12-20'
+  last-reviewed: '2026-12-20'
+  url: https://github.com/anulum/rigor-foundry/blob/main/SECURITY-INSIGHTS.yml
+  comment: Security Insights for RigorFoundry, maintained in the repository it describes.
+project:
+  name: rigor-foundry
+  homepage: https://github.com/anulum/rigor-foundry
+  administrators:
+    - name: Miroslav Šotek
+      primary: true
+      email: protoscience@anulum.li
+  repositories:
+    - name: rigor-foundry
+      comment: The source of the RigorFoundry package, its CLI and its editor extension.
+      url: https://github.com/anulum/rigor-foundry
+  vulnerability-reporting:
+    reports-accepted: true
+    bug-bounty-available: false
+    contact:
+      name: Miroslav Šotek
+      primary: true
+      email: protoscience@anulum.li
+    policy: https://github.com/anulum/rigor-foundry/blob/main/SECURITY.md
+    comment: Report privately by email or through GitHub's private advisory form; never in a public issue.
+  documentation:
+    detailed-guide: https://anulum.github.io/rigor-foundry/
+    code-of-conduct: https://github.com/anulum/rigor-foundry/blob/main/CODE_OF_CONDUCT.md
+    support-policy: https://github.com/anulum/rigor-foundry/blob/main/SUPPORT.md
+repository:
+  status: active
+  url: https://github.com/anulum/rigor-foundry
+  # CONTRIBUTING.md asks for pull requests.
+  accepts-change-request: true
+  # Dependabot opens update requests (.github/dependabot.yml); seats take over their content on main.
+  accepts-automated-change-request: true
+  core-team:
+    - name: Miroslav Šotek
+      primary: true
+      email: protoscience@anulum.li
+  license:
+    url: https://github.com/anulum/rigor-foundry/blob/main/LICENSE
+    expression: Apache-2.0 AND AGPL-3.0-or-later
+  documentation:
+    contributing-guide: https://github.com/anulum/rigor-foundry/blob/main/CONTRIBUTING.md
+    governance: https://github.com/anulum/rigor-foundry/blob/main/GOVERNANCE.md
+    security-policy: https://github.com/anulum/rigor-foundry/blob/main/SECURITY.md
+  release:
+    automated-pipeline: true
+    distribution-points:
+      - uri: https://pypi.org/project/rigor-foundry/
+        comment: Python package index.
+    changelog: https://github.com/anulum/rigor-foundry/blob/main/CHANGELOG.md
+    license:
+      url: https://github.com/anulum/rigor-foundry/blob/main/LICENSE
+      expression: Apache-2.0 AND AGPL-3.0-or-later
+  security:
+    assessments:
+      self:
+        comment: The threat model names RigorFoundry's assets, adversaries, boundaries and controls.
+        evidence: https://github.com/anulum/rigor-foundry/blob/main/docs/THREAT_MODEL.md
+    # Integration flags follow each workflow's triggers: ci for push, pull_request or
+    # schedule; adhoc for workflow_dispatch; release for the release workflow.
+    tools:
+      - name: CodeQL
+        type: SAST
+        rulesets: [default]
+        integration: {adhoc: true, ci: true, release: false}
+        results: {}
+        comment: .github/workflows/codeql.yml
+      - name: OpenSSF Scorecard
+        type: other
+        rulesets: [default]
+        integration: {adhoc: false, ci: true, release: false}
+        results: {}
+        comment: .github/workflows/scorecard.yml
+      - name: Bandit
+        type: SAST
+        rulesets: [default]
+        integration: {adhoc: true, ci: true, release: false}
+        results: {}
+        comment: .github/workflows/security.yml and ci-quality.yml
+      - name: Semgrep
+        type: SAST
+        rulesets: [.semgrep.yml]
+        integration: {adhoc: true, ci: true, release: false}
+        results: {}
+        comment: .github/workflows/security.yml
+      - name: pip-audit
+        type: SCA
+        rulesets: [default]
+        integration: {adhoc: true, ci: true, release: false}
+        results: {}
+        comment: .github/workflows/security.yml, every hash-locked requirements file
+      - name: Trivy
+        type: container
+        rulesets: [default]
+        integration: {adhoc: true, ci: true, release: false}
+        results: {}
+        comment: .github/workflows/docker.yml, the built image
+      - name: Atheris
+        type: fuzzing
+        rulesets: [default]
+        integration: {adhoc: true, ci: true, release: false}
+        results: {}
+        comment: .github/workflows/fuzz.yml
+      - name: Dependabot
+        type: SCA
+        rulesets: [default]
+        integration: {adhoc: false, ci: false, release: false}
+        results: {}
+        comment: .github/dependabot.yml, weekly for pip, GitHub Actions and Docker; no workflow step

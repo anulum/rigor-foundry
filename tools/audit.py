@@ -95,8 +95,9 @@ ADOPTER_LICENCE_FILES = frozenset({"src/rigor_foundry/conformance.py", "tests/te
 # tests, the packaging contract that holds the published expression, and the Tier 0
 # foundation tests, whose fixtures declare other repositories' licences, may name
 # the identifier. So may the StandardPack admission, whose licence policy admits
-# that identifier as the packs' baseline licence. Both terms stay forbidden
-# everywhere else.
+# that identifier as the packs' baseline licence. SECURITY-INSIGHTS.yml declares
+# the published expression like codemeta.json and CITATION.cff. Both terms stay
+# forbidden everywhere else.
 COMMERCIAL_LICENCE_TERM = "".join(("Commercial ", "license available"))
 LICENCE_IDENTIFIER_FILES = frozenset(
     {
@@ -106,6 +107,7 @@ LICENCE_IDENTIFIER_FILES = frozenset(
         "NOTICE",
         "README.md",
         "REUSE.toml",
+        "SECURITY-INSIGHTS.yml",
         "codemeta.json",
         "pyproject.toml",
         "src/rigor_foundry/standards_admission.py",

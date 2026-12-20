@@ -155,6 +155,24 @@ replaced; only the moment is chosen.
 - The job sets `RIGOR_REQUIRE_STRACE=1`. A shard without strace therefore fails,
   where elsewhere these tests are skipped.
 
+## Security Insights schema
+
+`SECURITY-INSIGHTS.yml` is checked twice.
+- **Quality workflow.** The step "Security Insights schema (pinned CUE)" installs
+  CUE 0.18.1 with `tools/install_cue.py`, fetches the v2.2.0 `schema.cue` by its
+  exact commit URL and checks its SHA-256, then runs
+  `python3 -m tools.check_security_insights check`. That runs
+  `cue vet -d '#SecurityInsights'`: the schema holds only definitions, so vetting
+  without the root definition would accept almost any document.
+- **Test shards.** They install the same CUE, fetch the same schema into
+  `RIGOR_SECURITY_INSIGHTS_SCHEMA_PATH`, and run `tests/test_security_insights.py`.
+  The tests check the document against the schema and against the repository
+  files its values rest on.
+
+Locally, run `python -m tools.install_cue`, fetch the schema with
+`python -m tools.check_security_insights url` and `sha256`, and set
+`RIGOR_SECURITY_INSIGHTS_SCHEMA_PATH` to the verified copy.
+
 ## Editor host download
 
 The `install-editor-host` action downloads the pinned VS Code archive in its own

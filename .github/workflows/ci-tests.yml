@@ -301,10 +301,18 @@ jobs:
         python -m tools.check_semgrep_isolation
         python -m tools.install_buildx --destination "$pythonLocation/bin/docker-buildx"
         python -m tools.install_typos
+        python -m tools.install_cue
         python -m tools.install_trivy
         python -m tools.install_osv_scanner
     - *id003
     - *id004
+    - name: Fetch the pinned Security Insights schema
+      shell: bash
+      run: |
+        set -euo pipefail
+        schema="$RUNNER_TEMP/security-insights-2.2.0.cue"
+        curl --proto '=https' --tlsv1.2 --fail --location --output "$schema" "$(python -m tools.check_security_insights url)"
+        printf '%s  %s\n' "$(python -m tools.check_security_insights sha256)" "$schema" | sha256sum --check --strict
     - name: Fetch the pinned SARIF schema
       shell: bash
       run: |
@@ -320,6 +328,7 @@ jobs:
       env:
         RIGOR_DOCUMENTATION_PYTHON: ${{ runner.temp }}/rigor-docs-venv/bin/python
         RIGOR_SARIF_SCHEMA_PATH: ${{ runner.temp }}/sarif-schema-2.1.0.json
+        RIGOR_SECURITY_INSIGHTS_SCHEMA_PATH: ${{ runner.temp }}/security-insights-2.2.0.cue
         RIGOR_NATIVE_PRIMARY_EVIDENCE_DIR: ${{ runner.temp }}/rigor-native-primary
         RIGOR_NATIVE_WINDOWS_EVIDENCE_DIR: ${{ runner.temp }}/rigor-native-windows
       run: python -m tools.run_test_shard --index ${{ matrix.shard }} --count 8
