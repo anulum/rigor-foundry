@@ -86,3 +86,36 @@ def test_main_still_refuses_a_policy_failure(
     assert main([str(path)]) == 1
     assert "subject must use a supported Conventional Commits prefix" in capsys.readouterr().out
     assert main([]) == 2
+
+
+def test_work_item_trailers_use_one_ordered_closing_paragraph() -> None:
+    """Require item references before the optional stamp, seat and final attribution."""
+    item = "Work-Item: ABC-42"
+    shard = "Work-Item: DEF-1/test-2"
+    stamp = "Hooks-Verified: pre-commit sha256:0123456789abcdef"
+    seat = "Seat: 01a268f6"
+
+    def check(*trailers: str) -> list[str]:
+        return commit_message_errors("fix(core): verify scope\n\n" + "\n".join(trailers) + "\n")
+
+    assert not check(item, seat, AUTHORSHIP)
+    assert not check(item, shard, stamp, seat, AUTHORSHIP)
+    assert not check(stamp, seat, AUTHORSHIP)
+    assert not check(item + "  ", seat, AUTHORSHIP, "")
+    for wrong in (
+        (seat, item, AUTHORSHIP),
+        (item, AUTHORSHIP, seat),
+        (item, seat, stamp, AUTHORSHIP),
+        (item, "", seat, AUTHORSHIP),
+        (item, stamp, stamp, seat, AUTHORSHIP),
+        (item, seat, AUTHORSHIP, "trailing text"),
+        (item,),
+        (item, AUTHORSHIP),
+        (stamp, item, seat, AUTHORSHIP),
+        ("Hooks-Verified: invalid", seat, AUTHORSHIP),
+        ("work-item: ABC-42", seat, AUTHORSHIP),
+        ("Work-Item: ABC-0", seat, AUTHORSHIP),
+        ("Work-Item: ABC-1/path/nested", seat, AUTHORSHIP),
+        (item, "Seat: invalid seat", seat, AUTHORSHIP),
+    ):
+        assert check(*wrong), wrong

@@ -37,6 +37,31 @@ FORBIDDEN_IDENTITIES = re.compile(
 )
 
 
+WORK_PREFIX = re.compile(r"^\s*(?:work-item|hooks-verified)\s*:", re.IGNORECASE)
+WORK_ITEM = re.compile(r"Work-Item: [A-Z]{2,8}-[1-9][0-9]*(?:/[A-Za-z0-9._-]+)?")
+HOOK_STAMP = re.compile(r"Hooks-Verified: pre-commit sha256:[0-9a-f]{16}")
+
+
+def _valid_work_trailers(message: str) -> bool:
+    """Check the closing order only when a work reference or hook stamp is present."""
+    lines = [line.rstrip() for line in message.rstrip().splitlines()]
+    start = next((i for i, line in enumerate(lines) if WORK_PREFIX.match(line)), None)
+    if start is None:
+        return True
+    if any(re.match(r"^\s*seat\s*:", line, re.IGNORECASE) for line in lines[:start]):
+        return False
+    end = start
+    while end < len(lines) and WORK_ITEM.fullmatch(lines[end]):
+        end += 1
+    if end < len(lines) and HOOK_STAMP.fullmatch(lines[end]):
+        end += 1
+    return (
+        end == len(lines) - 2
+        and SEAT.fullmatch(lines[end]) is not None
+        and lines[-1] == AUTHORSHIP
+    )
+
+
 def commit_message_errors(message: str) -> list[str]:
     """Return policy failures for one proposed commit message."""
     errors: list[str] = []
@@ -48,6 +73,10 @@ def commit_message_errors(message: str) -> list[str]:
     if LEGACY_COAUTHOR.search(message):
         errors.append("legacy Co-Authored-By trailers are forbidden")
 
+    if not _valid_work_trailers(message):
+        errors.append(
+            "expected consecutive Work-Item lines, optional Hooks-Verified, Seat and authorship"
+        )
     seats = SEAT.findall(message)
     authorship_count = sum(line.strip() == AUTHORSHIP for line in message.splitlines())
     if authorship_count or seats:
