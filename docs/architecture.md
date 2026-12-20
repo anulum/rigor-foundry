@@ -262,6 +262,14 @@ the digests it will assess in `witness_policies.v1.json`, a canonical, sorted
 list that is empty today and pinned by digest in the module. Only the owner
 adds an entry, in its own reviewed change.
 
+Payloads are either the rehearsal format (`uwg.witness.draft1`) or the anchor
+format (`uwg.anchor.v1`). A journal name is 1 to 128 bytes of printable ASCII
+without spaces, compared exactly. Epochs and positions are exact integers from
+1 to 2^53 − 1, an interval is never empty, and the leaf is
+`uwg.event.v1.jcs-sha256`. Every result names the payload schema it assessed,
+or none when the payloads did not parse to one schema. A verdict on rehearsal
+payloads is never one on anchors.
+
 The caller gives the following, each from an independent source:
 
 - the canonical prior and offered payloads;
@@ -286,3 +294,25 @@ Otherwise the verdict is the first of these that applies:
 
 Approvals are compared with their scope only. Their signatures are not
 verified, and every result reports `structural-unverified`.
+
+The first anchor after a genesis has its own verdict, in
+`rigor_foundry.witness_policy_genesis`, and a genesis is never a transition
+prior. The production genesis is a closed, policy-free object (`uwg.genesis.v1`:
+journal, epoch, leaf). An owner-held configuration (`uwg.genesis-config.v1`)
+binds its digest to the initial policy and to the reviewed list's digest.
+
+The verdict is `UNASSESSED` for any of the following:
+- a missing, malformed or non-canonical genesis or configuration;
+- a draft genesis;
+- a configuration that disagrees with the genesis or with the independent list
+  pin;
+- an unlisted or mismatched initial profile;
+- a rehearsal payload;
+- any supplied approval.
+
+Otherwise:
+- `WRONG_PRIOR` when the anchor does not cite the genesis digest, changes journal
+  or epoch, or does not start at position 1;
+- `NO_TRANSITION` (`genesis-policy-change`) for any other policy, which no
+  approval cures;
+- otherwise, structurally, `UNCHANGED`.

@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 
 from rigor_foundry import witness_policy as policy
+from rigor_foundry import witness_policy_inputs as inputs
 from rigor_foundry.jcs import canonical_json_bytes, jcs_sha256
 
 PROFILES = [
@@ -60,6 +61,8 @@ DIGESTS = [jcs_sha256(profile) for profile in PROFILES]
 REGISTRY = canonical_json_bytes(sorted(DIGESTS))
 PIN = hashlib.sha256(REGISTRY).hexdigest()
 ZERO = "0" * 64
+OWN = {"witness_policy.py", "witness_policy_inputs.py", "witness_policy_genesis.py"}
+ANCHOR = "uwg.anchor.v1"
 
 
 def payload(policy_digest: str, previous_digest: str, **change: object) -> bytes:
@@ -146,8 +149,8 @@ def test_profiles_match_the_vectors() -> None:
     assert tuple(DIGESTS) == VECTOR_DIGESTS
     assert len(set(DIGESTS)) == 20
     for profile in PROFILES:
-        parsed = policy.parse_witness_profile(canonical_json_bytes(profile))
-        assert {axis: getattr(parsed, axis) for axis in policy.AXES} == profile
+        parsed = inputs.parse_witness_profile(canonical_json_bytes(profile))
+        assert {axis: getattr(parsed, axis) for axis in inputs.AXES} == profile
 
 
 def test_matrix_reproduces_the_0802_split() -> None:
@@ -187,10 +190,10 @@ def test_matrix_reproduces_the_0802_split() -> None:
 
 def test_packaged_registry_is_empty_and_pinned() -> None:
     """Hold the committed list to its canonical bytes and pinned digest."""
-    data = resources.files("rigor_foundry").joinpath(policy.WITNESS_POLICIES_RESOURCE).read_bytes()
+    data = resources.files("rigor_foundry").joinpath(inputs.WITNESS_POLICIES_RESOURCE).read_bytes()
     assert data == canonical_json_bytes([]) + b"\n"
-    assert hashlib.sha256(data[:-1]).hexdigest() == policy.WITNESS_POLICIES_SHA256
-    assert policy.packaged_witness_registry() == frozenset()
+    assert hashlib.sha256(data[:-1]).hexdigest() == inputs.WITNESS_POLICIES_SHA256
+    assert inputs.packaged_witness_registry() == frozenset()
 
 
 @pytest.mark.parametrize(
@@ -210,18 +213,18 @@ def test_packaged_registry_is_empty_and_pinned() -> None:
 )
 def test_registry_refusals(data: bytes, pin: str, code: str) -> None:
     """Refuse a malformed or unmatched pin and any list that is not canonical digests."""
-    with pytest.raises(policy.WitnessPolicyError) as raised:
-        policy.load_witness_registry(data, pin)
+    with pytest.raises(inputs.WitnessPolicyError) as raised:
+        inputs.load_witness_registry(data, pin)
     assert raised.value.code == code
 
 
 def test_registry_order_and_newline() -> None:
     """Accept one final newline, refuse unsorted or repeated digests."""
-    assert policy.load_witness_registry(REGISTRY + b"\n", PIN) == frozenset(DIGESTS)
+    assert inputs.load_witness_registry(REGISTRY + b"\n", PIN) == frozenset(DIGESTS)
     for items in (sorted(DIGESTS, reverse=True), [DIGESTS[0], DIGESTS[0]]):
         data = canonical_json_bytes(items)
-        with pytest.raises(policy.WitnessPolicyError, match="registry-malformed"):
-            policy.load_witness_registry(data, hashlib.sha256(data).hexdigest())
+        with pytest.raises(inputs.WitnessPolicyError, match="registry-malformed"):
+            inputs.load_witness_registry(data, hashlib.sha256(data).hexdigest())
 
 
 @pytest.mark.parametrize(
@@ -239,15 +242,15 @@ def test_registry_order_and_newline() -> None:
 def test_profile_refusals(data: object, code: str) -> None:
     """Refuse non-bytes, repeated names, other spellings, members and values."""
     offered: Any = data
-    with pytest.raises(policy.WitnessPolicyError) as raised:
-        policy.parse_witness_profile(offered)
+    with pytest.raises(inputs.WitnessPolicyError) as raised:
+        inputs.parse_witness_profile(offered)
     assert raised.value.code == code
 
 
 def test_separate_local_only_parses_for_the_evidence_checks() -> None:
     """Leave the separate placement without host proof to the evidence checks."""
     data = canonical_json_bytes({**PROFILES[0], "placement": "separate"})
-    assert policy.parse_witness_profile(data).placement == "separate"
+    assert inputs.parse_witness_profile(data).placement == "separate"
 
 
 @pytest.mark.parametrize(
@@ -359,12 +362,61 @@ def test_owner_approval_must_name_the_exact_losses() -> None:
 
 
 def test_nothing_in_rigor_calls_the_verifier() -> None:
-    """Keep the verifier disabled: no other source module imports it."""
+    """Keep the verifiers disabled: no source module beyond their own three imports them."""
     package = Path(policy.__file__).parent
     users = [
         path.name
         for path in sorted(package.rglob("*.py"))
-        if path.name != "witness_policy.py"
-        and "witness_policy" in path.read_text(encoding="utf-8")
+        if path.name not in OWN and "witness_policy" in path.read_text(encoding="utf-8")
     ]
     assert users == []
+
+
+def anchor_case(old: int, new: int) -> policy.WitnessTransitionInputs:
+    """Return complete inputs for one ordered pair of anchor payloads."""
+    prior = payload(DIGESTS[old], "3" * 64, schema=ANCHOR)
+    approval = canonical_json_bytes(owner(old, new, prior)) if oracle(old, new) else None
+    return replace(
+        case(old, new),
+        prior=prior,
+        offered=payload(DIGESTS[new], hashlib.sha256(prior).hexdigest(), schema=ANCHOR),
+        transition=canonical_json_bytes(scope(old, new, prior)),
+        owner_approval=approval,
+    )
+
+
+def test_anchor_pairs_reproduce_the_split_with_their_label() -> None:
+    """Assess all 400 anchor pairs and label every verdict with the anchor schema."""
+    counts: Counter[str] = Counter()
+    for old, new in product(range(20), repeat=2):
+        result = policy.assess_witness_transition(anchor_case(old, new))
+        assert result.schema == ANCHOR
+        counts[result.verdict] += 1
+    assert counts == {"UNCHANGED": 20, "UPGRADE": 106, "REDUCED_ASSURANCE": 274}
+
+
+def test_rehearsal_label_on_every_verdict_path() -> None:
+    """Label each verdict on rehearsal payloads as rehearsal, never as an anchor."""
+    down = case(19, 0)
+    paths = {
+        "UNCHANGED": case(3, 3),
+        "UPGRADE": case(0, 19),
+        "REDUCED_ASSURANCE": down,
+        "DOWNGRADE_BLOCKED": replace(down, owner_approval=None),
+        "NO_TRANSITION": replace(down, transition=None),
+        "WRONG_PRIOR": replace(down, offered=payload(DIGESTS[0], ZERO)),
+        "UNASSESSED": replace(down, active_policy_sha256=None),
+    }
+    for expected, offered in paths.items():
+        result = policy.assess_witness_transition(offered)
+        assert (result.verdict, result.schema) == (expected, "uwg.witness.draft1")
+
+
+def test_label_is_absent_without_one_parsed_schema() -> None:
+    """Report no schema for mixed schemas or a payload that did not parse."""
+    base = case(0, 1)
+    anchor = payload(DIGESTS[1], hashlib.sha256(base.prior).hexdigest(), schema=ANCHOR)
+    mixed = policy.assess_witness_transition(replace(base, offered=anchor))
+    assert (mixed.verdict, mixed.reasons, mixed.schema) == ("UNASSESSED", ("schema-mixed",), None)
+    broken = policy.assess_witness_transition(replace(base, prior=b"{}"))
+    assert (broken.verdict, broken.schema) == ("UNASSESSED", None)

@@ -13,6 +13,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   any loss on any axis needing an exact owner approval of reduced assurance.
   Approvals are compared with their scope only; nothing calls the verifier, and
   no verdict adopts a policy.
+- The witness policy verifier reads anchor payloads (`uwg.anchor.v1`) beside
+  rehearsal ones and labels every result with the schema it assessed. Journal
+  names, epochs, positions and the leaf are bounded, and an empty interval is
+  refused. The first anchor after a genesis has its own structural verdict
+  against an owner-held genesis configuration. The verifier is now three
+  modules: inputs, transitions and the first boundary.
 - The ORDINANTIA receipt's inputs are held against evidence.
   - `--ordinantia-profile` supplies ORDINANTIA's repository profile. Its digest
     must be the receipt's profile lock, it must name the audited repository, and
