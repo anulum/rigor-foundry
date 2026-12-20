@@ -7,6 +7,19 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rigor standards audit` reports a signed ORDINANTIA regeneration receipt given
+  with `--ordinantia-receipt` (and, in a dry run, `--ordinantia-receipt-sha256`),
+  next to the surface inventory it covers.
+  - The receipt must be in the frozen `rigor.standards.ordinantia-regeneration.v1`
+    shape. Its signature is authenticated against the review trust policy, the
+    reviewer roster and RIGOR's receipt signer roster. Its payload is held
+    against the audited commit, the source history, the inventory, the
+    repository, the outputs' bytes and their generation headers.
+  - `surfaces.generated.receipt` carries the result. The signer roster and the
+    reviewed generator list committed in RIGOR are empty, and no input is held
+    against independent evidence yet. So no receipt is accepted, and
+    ORDINANTIA exports stay unassessed: the receipt is diagnostic.
+
 - `SECURITY-INSIGHTS.yml` (OpenSSF Security Insights 2.2.0) covers Tier 0 v2 row F28,
   with every value resting on a file in the repository.
   - The licence is pyproject's, every contact is MAINTAINERS.md's entry, the

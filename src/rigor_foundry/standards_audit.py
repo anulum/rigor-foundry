@@ -77,6 +77,7 @@ from .standards_publication import (
     parse_publication_decision,
     repository_profile_digest,
 )
+from .standards_receipt_report import ReceiptAuthority
 from .standards_registry import PINNED_REGISTRY_SHA256, RegistryPack, parse_registry
 from .standards_release import ReleaseInputs, evaluate_release, release_pins
 from .standards_reviewer_roster import parse_reviewer_roster
@@ -182,6 +183,15 @@ class StandardsInputs:
     release: ReleaseInputs | None = None
     remote: RemoteFacts = field(default_factory=RemoteFacts)
     generation: GenerationInputs | None = None
+
+
+def _receipt_authority(inputs: StandardsInputs) -> ReceiptAuthority:
+    """Return the trust policy, reviewer roster and instant a receipt's signer is held to."""
+    assessed = inputs.assessments
+    if assessed is None:
+        return ReceiptAuthority(None, None, inputs.audited_at)
+    roster = None if assessed.roster_data is None else parse_reviewer_roster(assessed.roster_data)
+    return ReceiptAuthority(assessed.trust_policy, roster, inputs.audited_at)
 
 
 _Claim = tuple[list[Finding], bool, bool, str]
@@ -631,6 +641,7 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
         ],
         policy=packaged_surface_policy(),
         generation=inputs.generation,
+        receipt_authority=_receipt_authority(inputs),
     )
     blocks = {"publication": publication, "headers": headers, "release": release}
     blocks["surfaces"] = surfaces

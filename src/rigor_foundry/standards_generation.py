@@ -355,12 +355,14 @@ def pair_records(records: Sequence[bytes], pins: Sequence[str]) -> tuple[tuple[b
 
 @dataclass(frozen=True)
 class GenerationInputs:
-    """The supplied inventory and generation records, with the pins given for them."""
+    """The supplied inventory, generation records and ORDINANTIA receipt, with their given pins."""
 
     inventory: bytes | None = None
     inventory_sha256: str | None = None
     records: tuple[bytes, ...] = ()
     record_sha256s: tuple[str, ...] = ()
+    receipt: bytes | None = None
+    receipt_sha256: str | None = None
 
 
 def generation_pins(inputs: GenerationInputs | None) -> list[tuple[str, str | None, str | None]]:
@@ -375,7 +377,7 @@ def generation_pins(inputs: GenerationInputs | None) -> list[tuple[str, str | No
     -------
     list[tuple[str, str | None, str | None]]
         The input's name, the pin given for it and the pin RIGOR holds. No record
-        is pinned yet, so any given pin differs from RIGOR's.
+        or receipt is pinned yet, so any given pin differs from RIGOR's.
     """
     if inputs is None:
         return []
@@ -384,6 +386,8 @@ def generation_pins(inputs: GenerationInputs | None) -> list[tuple[str, str | No
         pins.append(
             ("the surface inventory", inputs.inventory_sha256, PINNED_SURFACE_INVENTORY_SHA256)
         )
+    if inputs.receipt is not None:
+        pins.append(("the ORDINANTIA receipt", inputs.receipt_sha256, None))
     return pins + [("a generation record", pin, None) for pin in inputs.record_sha256s]
 
 

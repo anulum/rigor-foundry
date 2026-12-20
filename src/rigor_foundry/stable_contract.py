@@ -105,6 +105,8 @@ PROVISIONAL_CLI_COMMANDS: Mapping[str, CliCommandContract] = MappingProxyType(
             "--git-trust-root",
             "--kind",
             "--name",
+            "--ordinantia-receipt",
+            "--ordinantia-receipt-sha256",
             "--out",
             "--owner-decision",
             "--pack",

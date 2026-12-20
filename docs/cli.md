@@ -447,6 +447,31 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
         claims yet, so it is never true.
     - The `-sha256` pins pair one to one with the documents and are admitted only
       in a dry run, because RIGOR pins no inventory or record yet.
+    - **An ORDINANTIA receipt.** `--ordinantia-receipt` takes a signed
+      `rigor.standards.ordinantia-regeneration.v1` receipt and needs
+      `--surface-inventory`. `--ordinantia-receipt-sha256` must be its digest and,
+      like the other pins, is admitted only in a dry run.
+      - A receipt not in the frozen shape refuses the run. This covers a closed
+        object, every member present (nullable ones as an explicit null), I-JSON,
+        sorted unique lists and a recomputed generator closure.
+      - Its signature is authenticated against the review trust policy and
+        reviewer roster given for the control assessments, and against the
+        receipt signer roster committed in RIGOR. That roster enrols no signer,
+        and without a trust policy the authority is missing.
+      - Its payload is held against the audited commit, the source revision (a
+        held ancestor), the supplied inventory and the repository's name. The
+        capture may not precede the audited commit. The covered outputs must be
+        exactly the inventory's `ordinantia-export` entries with their digests
+        and their bytes, and each must carry the generation headers of its kind.
+        The generator must be an entry of RIGOR's reviewed generator list, which
+        is empty, so every generator is unassessed.
+      - `surfaces.generated.receipt` reports the receipt's digest, whether a pin
+        was given, the signature problems, the refusals, the generator's
+        assessment, the owner's status (unverified), the inputs' status and
+        `accepted`. No input is held against independent evidence yet, so
+        `accepted` is false and every `ordinantia-export` output stays
+        unassessed. The receipt is diagnostic until a receipt pin, a signer and
+        a generator are committed in RIGOR.
   - **RIGOR's own commit.** The block also records RIGOR's commit, when it runs
     from a clean Git checkout.
   - **Never complete yet.** No supplied inventory or record is pinned, and no

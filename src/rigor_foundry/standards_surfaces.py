@@ -37,6 +37,7 @@ from typing import Final
 
 from .git_provenance import GitRunner
 from .standards_generation import GenerationInputs, evaluate_generated, resolve_generation
+from .standards_receipt_report import ReceiptAuthority, evaluate_receipt
 from .standards_surface_policy import SurfacePolicy, surface_findings
 from .tier0_repository import CommittedTree, RemoteFacts
 from .version import __version__
@@ -166,6 +167,7 @@ def evaluate_surfaces(
     claims: Sequence[SurfaceClaim],
     policy: SurfacePolicy,
     generation: GenerationInputs | None = None,
+    receipt_authority: ReceiptAuthority | None = None,
 ) -> dict[str, object]:
     """Return the ``surfaces`` block of one audited commit.
 
@@ -182,7 +184,11 @@ def evaluate_surfaces(
     policy : SurfacePolicy
         The committed public-surface policy.
     generation : GenerationInputs | None
-        The supplied surface inventory and generation records, with their pins.
+        The supplied surface inventory, generation records and ORDINANTIA receipt,
+        with their pins.
+    receipt_authority : ReceiptAuthority | None
+        The audit's trust policy, reviewer roster and instant, which a supplied
+        receipt needs.
 
     Returns
     -------
@@ -198,8 +204,11 @@ def evaluate_surfaces(
     RepositoryError
         When Git fails to search the committed tree.
     GenerationRecordError
-        When a supplied inventory or generation record is malformed, does not have
-        its given pin, or its pins cannot be paired one to one.
+        When a supplied inventory, generation record or receipt does not have its
+        given pin, a document is malformed, its pins cannot be paired one to one,
+        or a receipt comes without an inventory or the audit's authority.
+    ReceiptPayloadError
+        When a supplied receipt is not in the frozen shape.
     """
     visibility = _visibility(remote)
     public = visibility == "public"
@@ -224,6 +233,12 @@ def evaluate_surfaces(
         tree, repository=repository, inventory=inventory, records=records
     )
     reasons += generated_reasons
+    receipt, receipt_reasons = evaluate_receipt(
+        generation, tree, repository=repository, inventory=inventory, authority=receipt_authority
+    )
+    if receipt is not None:
+        generated["receipt"] = receipt
+    reasons += receipt_reasons
     scanned = surface_findings(policy, tree, repository) if public else ()
     findings = [item for item in scanned if not item.pending]
     pending = [item for item in scanned if item.pending]

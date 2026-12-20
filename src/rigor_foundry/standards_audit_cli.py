@@ -222,7 +222,7 @@ def _release(args: argparse.Namespace) -> ReleaseInputs:
 
 
 def _generation(args: argparse.Namespace) -> GenerationInputs:
-    """Return the surface inventory and generation records with their pins."""
+    """Return the surface inventory, generation records and ORDINANTIA receipt with their pins."""
     if args.surface_inventory is None and args.surface_inventory_sha256 is not None:
         raise ValueError("--surface-inventory-sha256 names no --surface-inventory")
     inventory = (
@@ -236,8 +236,22 @@ def _generation(args: argparse.Namespace) -> GenerationInputs:
         read_import_file(path, maximum_bytes=MAX_DOCUMENT_BYTES, label="generation record")[0]
         for path in args.generation_record
     )
+    if args.ordinantia_receipt is None and args.ordinantia_receipt_sha256 is not None:
+        raise ValueError("--ordinantia-receipt-sha256 names no --ordinantia-receipt")
+    receipt = (
+        None
+        if args.ordinantia_receipt is None
+        else read_import_file(
+            args.ordinantia_receipt, maximum_bytes=MAX_DOCUMENT_BYTES, label="ORDINANTIA receipt"
+        )[0]
+    )
     return GenerationInputs(
-        inventory, args.surface_inventory_sha256, records, tuple(args.generation_record_sha256)
+        inventory,
+        args.surface_inventory_sha256,
+        records,
+        tuple(args.generation_record_sha256),
+        receipt,
+        args.ordinantia_receipt_sha256,
     )
 
 
@@ -407,6 +421,12 @@ def add_standards_audit_command(
         default=[],
         help="The SHA-256 of one supplied generation record; each pin names exactly one.",
     )
+    parser.add_argument(
+        "--ordinantia-receipt",
+        type=Path,
+        help="A signed ORDINANTIA regeneration receipt; diagnostic until RIGOR pins one.",
+    )
+    parser.add_argument("--ordinantia-receipt-sha256")
     parser.add_argument(
         "--dry-run",
         action="store_true",
