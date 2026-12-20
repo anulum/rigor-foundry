@@ -131,3 +131,12 @@ def test_work_paragraph_requires_a_separator_from_subject_or_body() -> None:
             assert not commit_message_errors(f"{prefix}\n\n{block}")
             assert not commit_message_errors(f"{prefix}\n \t\n{block}")
     assert not commit_message_errors(f"{subject}\nSeat: 01a268f6\n{AUTHORSHIP}\n")
+
+
+def test_seat_in_body_before_valid_work_block_is_refused() -> None:
+    """A case variant in the body must not escape the trailer order check."""
+    subject = "fix(core): verify scope"
+    block = f"Work-Item: ABC-42\nSeat: 01a268f6\n{AUTHORSHIP}\n"
+    assert not commit_message_errors(f"{subject}\n\nDetails.\n\n{block}")
+    for line in ("seat: other", "  SeAt: other"):
+        assert commit_message_errors(f"{subject}\n\n{line}\n\n{block}")
