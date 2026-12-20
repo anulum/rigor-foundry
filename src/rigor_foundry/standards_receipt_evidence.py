@@ -193,7 +193,7 @@ def _source_inputs(
     invocation : ReceiptInvocation
         The parsed invocation.
     decisions : frozenset[str]
-        The audit's verified owner decision digests.
+        The SHA-256 digests of the owner decision documents given to the audit run.
 
     Returns
     -------
@@ -290,7 +290,7 @@ def input_verdicts(
     public_inventory : bytes | None
         The supplied P12 public inventory.
     decisions : frozenset[str]
-        The audit's verified owner decision digests.
+        The SHA-256 digests of the owner decision documents given to the audit run.
 
     Returns
     -------

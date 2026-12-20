@@ -57,7 +57,7 @@ class ReceiptAuthority:
     audited_at : datetime
         The audit's single instant.
     decision_digests : frozenset[str]
-        The audit's verified owner decision digests.
+        The SHA-256 digests of the owner decision documents given to the audit run.
     signers : ReceiptSignerRoster | None, default=None
         The receipt signer roster; ``None`` means the one committed in RIGOR, which
         the audit always uses.
