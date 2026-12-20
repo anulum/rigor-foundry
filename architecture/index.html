@@ -484,6 +484,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#offline-witness-policy-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Offline witness policy boundary
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2312,6 +2323,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#offline-witness-policy-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Offline witness policy boundary
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2543,6 +2565,44 @@ bounded record files, revalidates schema and campaign relations, reconstructs
 the comparison, and admits only a report and review that participated in that
 exact comparison. Diagnostic campaigns, same-family repetition, and exact-model
 aliasing cannot authorise promotion.</p>
+<h2 id="offline-witness-policy-boundary">Offline witness policy boundary<a class="headerlink" href="#offline-witness-policy-boundary" title="Permanent link">&para;</a></h2>
+<p><code>rigor_foundry.witness_policy</code> holds RIGOR's side of the offline witness
+policy rules. It is disabled: nothing in RIGOR calls it, and no verdict adopts,
+persists or authorises a policy.</p>
+<p>A profile makes four choices, each with an increasing order:</p>
+<ul>
+<li>placement: <code>local</code> before <code>separate</code>;</li>
+<li>host proof: <code>local_only</code> before <code>owner_enrolled</code> before <code>attested</code>;</li>
+<li>custody of the service key: <code>software</code> before <code>hardware</code>;</li>
+<li>custody of the witness key: <code>software</code> before <code>hardware</code>.</li>
+</ul>
+<p>A policy digest is the SHA-256 of a profile's RFC 8785 bytes. RIGOR keeps
+the digests it will assess in <code>witness_policies.v1.json</code>, a canonical, sorted
+list that is empty today and pinned by digest in the module. Only the owner
+adds an entry, in its own reviewed change.</p>
+<p>The caller gives the following, each from an independent source:</p>
+<ul>
+<li>the canonical prior and offered payloads;</li>
+<li>the active policy digest from the last accepted boundary;</li>
+<li>both profiles;</li>
+<li>the reviewed list and its pin.</li>
+</ul>
+<p>The verdict is <code>UNASSESSED</code> when any input is missing, non-canonical, stale,
+mismatched or unlisted. A genesis prior is also <code>UNASSESSED</code>.</p>
+<p>Otherwise the verdict is the first of these that applies:</p>
+<ul>
+<li><code>WRONG_PRIOR</code> when the offered payload does not cite the prior's digest, or
+  changes journal or epoch;</li>
+<li><code>UNCHANGED</code> when the policy is the same;</li>
+<li><code>NO_TRANSITION</code> unless the transition approval is exactly the canonical scope
+  (journal, epoch, prior digest, old and new policy and list pin);</li>
+<li><code>UPGRADE</code> when no axis loses;</li>
+<li><code>DOWNGRADE_BLOCKED</code> unless the owner approval of reduced assurance is that
+  scope plus the exact sorted losses;</li>
+<li>otherwise <code>REDUCED_ASSURANCE</code>.</li>
+</ul>
+<p>Approvals are compared with their scope only. Their signatures are not
+verified, and every result reports <code>structural-unverified</code>.</p>
 
 
 
