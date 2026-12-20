@@ -293,6 +293,13 @@ def assess_receipt_payload(
         reasons.append(
             _reason("receipt-repository-mismatch", "the receipt names another repository")
         )
+    if (
+        inventory.repository.casefold() != repository.casefold()
+        or inventory.commit_sha != tree.revision
+    ):
+        reasons.append(
+            _reason("receipt-inventory-other-subject", "the inventory is for another subject")
+        )
     if subject.inventory_sha256 != inventory.sha256:
         reasons.append(
             _reason("receipt-inventory-mismatch", "the receipt covers another inventory")

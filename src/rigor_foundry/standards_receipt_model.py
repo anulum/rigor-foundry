@@ -131,3 +131,48 @@ class ReceiptPayload:
     generator: ReceiptGenerator
     invocations: tuple[ReceiptInvocation, ...]
     captured_at: datetime
+
+
+@dataclass(frozen=True)
+class ReceiptInputs:
+    """A supplied receipt and the evidence its inputs are held against, with given pins.
+
+    Attributes
+    ----------
+    receipt : bytes
+        The signed receipt.
+    receipt_sha256 : str | None, default=None
+        The pin given for the receipt.
+    profile : bytes | None, default=None
+        ORDINANTIA's repository profile, whose digest is the receipt's profile lock.
+    profile_sha256 : str | None, default=None
+        The pin given for the profile.
+    public_inventory : bytes | None, default=None
+        The P12 public repository inventory.
+    public_inventory_sha256 : str | None, default=None
+        The pin given for the public inventory.
+    """
+
+    receipt: bytes
+    receipt_sha256: str | None = None
+    profile: bytes | None = None
+    profile_sha256: str | None = None
+    public_inventory: bytes | None = None
+    public_inventory_sha256: str | None = None
+
+    def pins(self) -> list[tuple[str, str | None, str | None]]:
+        """Return each supplied document's given pin with RIGOR's, which is none.
+
+        Returns
+        -------
+        list[tuple[str, str | None, str | None]]
+            The document's name, the pin given for it and RIGOR's pin.
+        """
+        pins: list[tuple[str, str | None, str | None]] = [
+            ("the ORDINANTIA receipt", self.receipt_sha256, None)
+        ]
+        if self.profile is not None:
+            pins.append(("the ORDINANTIA profile", self.profile_sha256, None))
+        if self.public_inventory is not None:
+            pins.append(("the public inventory", self.public_inventory_sha256, None))
+        return pins

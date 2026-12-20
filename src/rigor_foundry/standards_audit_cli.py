@@ -39,6 +39,7 @@ from .standards_contract import (
 )
 from .standards_generation import GenerationInputs
 from .standards_publication import PINNED_PUBLICATION_DECISION_SHA256
+from .standards_receipt_model import ReceiptInputs
 from .standards_registry import PINNED_REGISTRY_SHA256
 from .standards_release import PINNED_SIGSTORE_ROOT_SHA256, PinnedInput, ReleaseInputs
 from .standards_release_records import (
@@ -236,22 +237,81 @@ def _generation(args: argparse.Namespace) -> GenerationInputs:
         read_import_file(path, maximum_bytes=MAX_DOCUMENT_BYTES, label="generation record")[0]
         for path in args.generation_record
     )
-    if args.ordinantia_receipt is None and args.ordinantia_receipt_sha256 is not None:
-        raise ValueError("--ordinantia-receipt-sha256 names no --ordinantia-receipt")
-    receipt = (
-        None
-        if args.ordinantia_receipt is None
-        else read_import_file(
-            args.ordinantia_receipt, maximum_bytes=MAX_DOCUMENT_BYTES, label="ORDINANTIA receipt"
-        )[0]
-    )
     return GenerationInputs(
         inventory,
         args.surface_inventory_sha256,
         records,
         tuple(args.generation_record_sha256),
+        _receipt(args),
+    )
+
+
+def _optional(args: argparse.Namespace, option: str, label: str) -> bytes | None:
+    """Read one optional receipt document, refusing a pin given without it.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        The parsed command line.
+    option : str
+        The option's attribute name; its pin is ``{option}_sha256``.
+    label : str
+        The document's name for the import bounds.
+
+    Returns
+    -------
+    bytes | None
+        The document's bytes, or ``None`` when it is not given.
+
+    Raises
+    ------
+    ValueError
+        When a pin is given without its document.
+    """
+    path = getattr(args, option)
+    if path is None and getattr(args, f"{option}_sha256") is not None:
+        flag = option.replace("_", "-")
+        raise ValueError(f"--{flag}-sha256 names no --{flag}")
+    if path is None:
+        return None
+    data: bytes = read_import_file(path, maximum_bytes=MAX_DOCUMENT_BYTES, label=label)[0]
+    return data
+
+
+def _receipt(args: argparse.Namespace) -> ReceiptInputs | None:
+    """Return the ORDINANTIA receipt and the evidence for its inputs, with their pins.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        The parsed command line.
+
+    Returns
+    -------
+    ReceiptInputs | None
+        The receipt with its profile and public inventory, or ``None`` without one.
+
+    Raises
+    ------
+    ValueError
+        When a pin is given without its document, or evidence without a receipt.
+    """
+    receipt = _optional(args, "ordinantia_receipt", "ORDINANTIA receipt")
+    profile = _optional(args, "ordinantia_profile", "ORDINANTIA profile")
+    public = _optional(args, "public_inventory", "public inventory")
+    if receipt is None:
+        if profile is not None or public is not None:
+            raise ValueError(
+                "--ordinantia-profile and --public-inventory need --ordinantia-receipt"
+            )
+        return None
+    return ReceiptInputs(
         receipt,
         args.ordinantia_receipt_sha256,
+        profile,
+        args.ordinantia_profile_sha256,
+        public,
+        args.public_inventory_sha256,
     )
 
 
@@ -427,6 +487,18 @@ def add_standards_audit_command(
         help="A signed ORDINANTIA regeneration receipt; diagnostic until RIGOR pins one.",
     )
     parser.add_argument("--ordinantia-receipt-sha256")
+    parser.add_argument(
+        "--ordinantia-profile",
+        type=Path,
+        help="ORDINANTIA's repository profile, the evidence for a receipt's profile lock.",
+    )
+    parser.add_argument("--ordinantia-profile-sha256")
+    parser.add_argument(
+        "--public-inventory",
+        type=Path,
+        help="The P12 public repository inventory, the evidence for a receipt's count.",
+    )
+    parser.add_argument("--public-inventory-sha256")
     parser.add_argument(
         "--dry-run",
         action="store_true",

@@ -465,13 +465,39 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
         and their bytes, and each must carry the generation headers of its kind.
         The generator must be an entry of RIGOR's reviewed generator list, which
         is empty, so every generator is unassessed.
+      - **Evidence for its inputs.**
+        - `--ordinantia-profile` takes ORDINANTIA's repository profile, the
+          document whose RFC 8785 digest is the receipt's profile lock. It must be
+          a strict I-JSON object. Its `repository` must name the audited
+          repository, either by the bare name or by the receipt's `owner/name`,
+          ignoring case, and its `production_k2_release_attested` must be exactly
+          `false`. RIGOR does not interpret its other members, but the digest
+          binds them.
+        - `--public-inventory` takes the P12 public repository inventory. It must
+          be the receipt's bytes, the RFC 8785 form of a sorted array of unique
+          bare names, as many as the receipt's count.
+        - Their `-sha256` pins are admitted only in a dry run. Neither document
+          may be given without a receipt.
+      - **Each input is `verified`, `mismatch` or `unverified`.**
+        - The lock is held against the profile. The existing text, README and
+          `REUSE.toml` inputs are held against the regular blobs at the source
+          revision; a null input means the file is absent there. The decision
+          digests must be among the audit's owner decisions.
+        - A mismatch is a refusal. Missing evidence leaves an input unverified.
+        - The P12 profile locks, the ecosystem aggregate and the standards URL
+          have no independent evidence yet and stay unverified. So no P12 receipt
+          is accepted.
+      - **Acceptance.** A receipt is accepted only with no signature problem, no
+        refusal, an assessed generator and every input verified. Only then do the
+        `ordinantia-export` outputs it lists move from `unassessed` to
+        `receipt_covered`.
       - `surfaces.generated.receipt` reports the receipt's digest, whether a pin
         was given, the signature problems, the refusals, the generator's
-        assessment, the owner's status (unverified), the inputs' status and
-        `accepted`. No input is held against independent evidence yet, so
-        `accepted` is false and every `ordinantia-export` output stays
-        unassessed. The receipt is diagnostic until a receipt pin, a signer and
-        a generator are committed in RIGOR.
+        assessment, the owner's status, every input's verdict and `accepted`.
+      - The receipt signer roster and the reviewed generator list committed in
+        RIGOR are empty, so the audit accepts no receipt yet. The receipt is
+        diagnostic until a receipt pin, a signer and a generator are committed in
+        RIGOR.
   - **RIGOR's own commit.** The block also records RIGOR's commit, when it runs
     from a clean Git checkout.
   - **Never complete yet.** No supplied inventory or record is pinned, and no

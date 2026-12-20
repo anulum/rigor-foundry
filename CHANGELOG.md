@@ -7,6 +7,21 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The ORDINANTIA receipt's inputs are held against evidence.
+  - `--ordinantia-profile` supplies ORDINANTIA's repository profile. Its digest
+    must be the receipt's profile lock, it must name the audited repository, and
+    it must state its K2 release attestation as exactly false.
+  - `--public-inventory` supplies the P12 inventory: canonical, sorted, unique,
+    and as many names as the receipt's count. Its pins are dry-run only.
+  - Source blobs are read at the receipt's source revision, and decisions must be
+    the audit's own. Every input is reported `verified`, `mismatch` or
+    `unverified`.
+  - A receipt over another subject's inventory is refused.
+  - A receipt with no problem, refusal or unverified input and an assessed
+    generator is accepted, and only its own exports move to `receipt_covered`.
+    The committed signer roster and generator list are empty, so none is
+    accepted yet.
+
 - `rigor standards audit` reports a signed ORDINANTIA regeneration receipt given
   with `--ordinantia-receipt` (and, in a dry run, `--ordinantia-receipt-sha256`),
   next to the surface inventory it covers.

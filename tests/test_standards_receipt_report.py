@@ -12,151 +12,45 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
-from repository_audit_git_repository import GitRepository
-from signing_fixtures import public_key_hex, sign_message
-from standards_contract_support import roster, timeline, trust_policy
-from standards_support import (
-    TIER0_PROFILE_BYTES,
-    TIER0_PROFILE_SHA256,
-    compile_pack,
-    registry_bytes,
+from receipt_report_support import (
+    OUTPUT,
+    REVIEWER,
+    SIGNER,
+    Signed,
+    audit_command,
+    build_signed,
+    trusting_authority,
 )
+from standards_contract_support import roster, timeline, trust_policy
 
 from rigor_foundry.cli import main
-from rigor_foundry.git_provenance import GitRunner
-from rigor_foundry.jcs import canonical_json_bytes, jcs_sha256
 from rigor_foundry.standards_generation import (
-    SURFACE_INVENTORY_SCHEMA,
     GenerationInputs,
     generation_pins,
 )
-from rigor_foundry.standards_receipt_model import PAYLOAD_SCHEMA, ReceiptPayloadError
+from rigor_foundry.standards_receipt_model import (
+    ReceiptInputs,
+    ReceiptPayloadError,
+)
 from rigor_foundry.standards_receipt_report import ReceiptAuthority, evaluate_receipt
-from rigor_foundry.standards_receipt_signers import RECEIPT_SIGNATURE_DOMAIN
 from rigor_foundry.standards_record_fields import GenerationRecordError
 from rigor_foundry.standards_reviewer_roster import parse_reviewer_roster
 from rigor_foundry.standards_surface_policy import packaged_surface_policy
 from rigor_foundry.standards_surfaces import evaluate_surfaces
 from rigor_foundry.tier0_repository import (
-    CommittedTree,
     RemoteFacts,
-    RepoKind,
-    read_committed_tree,
 )
-
-SIGNER = "ordinantia-signer"
-REVIEWER = "reviewer-key"
-LOCK = "1" * 64
-OUTPUT = "PUBLIC-AGENTS.md"
-CLOSURE = [{"module": "ordinantia.generators", "sha256": "4" * 64}]
-ASSETS = [{"path": "src/ordinantia/data/standards.json", "sha256": "5" * 64}]
-
-
-@dataclass
-class Signed:
-    """A real repository with one ORDINANTIA output, its inventory and a signed receipt."""
-
-    tree: CommittedTree
-    inventory: bytes
-    receipt: bytes
-
-
-def _build(tmp_path: Path) -> Signed:
-    """Commit one ORDINANTIA output and describe it with an inventory and a signed receipt.
-
-    Parameters
-    ----------
-    tmp_path : Path
-        Where the repository goes.
-
-    Returns
-    -------
-    Signed
-        The tree at the output's commit, the inventory bytes and the receipt bytes.
-    """
-    repository = GitRepository.create(tmp_path / "example")
-    repository.write_text("README.md", "# Example\n")
-    source = repository.commit()
-    text = f"<!-- uwg-generated: effective_profile_lock=sha256:{LOCK} -->\n# Agents\n"
-    repository.write_text(OUTPUT, text)
-    repository.commit()
-    tree = read_committed_tree(GitRunner(), "example", repository.root, RepoKind.FLAGSHIP)
-    digest = hashlib.sha256(text.encode()).hexdigest()
-    inventory = json.dumps(
-        {
-            "schema_version": SURFACE_INVENTORY_SCHEMA,
-            "repository": "example",
-            "commit_sha": tree.revision,
-            "entries": [{"path": OUTPUT, "kind": "ordinantia-export", "sha256": digest}],
-        }
-    ).encode()
-    captured = tree.commit_record().committed_at.astimezone(UTC)
-    payload: dict[str, Any] = {
-        "schema_version": PAYLOAD_SCHEMA,
-        "subject": {
-            "repository": "anulum/example",
-            "audited_commit": tree.revision,
-            "source_revision": source,
-            "inventory_sha256": hashlib.sha256(inventory).hexdigest(),
-        },
-        "generator": {
-            "name": "ordinantia",
-            "version": "0.9.0",
-            "revision": "6" * 40,
-            "closure": CLOSURE,
-            "assets": ASSETS,
-            "closure_sha256": jcs_sha256({"assets": ASSETS, "closure": CLOSURE}),
-        },
-        "invocations": [
-            {
-                "entry_point": "generate_public_agents_md",
-                "mode": "public",
-                "output": {"path": OUTPUT, "kind": "ordinantia-export", "sha256": digest},
-                "inputs": {
-                    "effective_profile_lock_sha256": LOCK,
-                    "ecosystem_aggregate_sha256": None,
-                },
-            }
-        ],
-        "captured_at": captured.strftime("%Y-%m-%dT%H:%M:%SZ"),
-    }
-    signature = {
-        "key_id": SIGNER,
-        "public_key_hex": public_key_hex(SIGNER),
-        "signature_hex": sign_message(SIGNER, RECEIPT_SIGNATURE_DOMAIN, jcs_sha256(payload)),
-    }
-    receipt = canonical_json_bytes({"payload": payload, "signature": signature})
-    return Signed(tree, inventory, receipt)
 
 
 @pytest.fixture
 def signed(tmp_path: Path) -> Signed:
     """Return a repository with one ORDINANTIA output and its signed receipt."""
-    return _build(tmp_path)
-
-
-def _authority() -> ReceiptAuthority:
-    """Return a test trust policy that holds the signer, a reviewer roster and an instant.
-
-    Returns
-    -------
-    ReceiptAuthority
-        Authority whose signer is trusted by the policy but enrolled in no packaged
-        roster, so it never authorises a receipt.
-    """
-    times = timeline()
-    reviewers = parse_reviewer_roster(roster(("alice", ["alice@example.org"], [REVIEWER])))
-    return ReceiptAuthority(
-        trust_policy(times, SIGNER, REVIEWER),
-        reviewers,
-        datetime.now(UTC) + timedelta(minutes=1),
-    )
+    return build_signed(tmp_path)
 
 
 def _surfaces(
@@ -184,8 +78,10 @@ def _surfaces(
         repository="example",
         claims=[],
         policy=packaged_surface_policy(),
-        generation=GenerationInputs(signed.inventory, None, (), (), signed.receipt, pin),
-        receipt_authority=authority or _authority(),
+        generation=GenerationInputs(
+            signed.inventory, None, (), (), ReceiptInputs(signed.receipt, pin)
+        ),
+        receipt_authority=authority or trusting_authority(),
     )
     loaded: dict[str, Any] = json.loads(json.dumps(block))
     return loaded
@@ -202,21 +98,34 @@ def test_a_signed_receipt_is_reported_but_never_accepted(signed: Signed) -> None
         "reasons": [
             {
                 "code": "receipt-inputs-unverified",
-                "detail": "no input is held against independent evidence yet",
+                "detail": "1 input not held against independent evidence",
             }
         ],
         "generator": "unassessed",
         "owner": "owner-unverified",
-        "inputs": "unverified",
+        "inputs": [
+            {
+                "path": OUTPUT,
+                "member": "effective_profile_lock_sha256",
+                "verdict": "unverified",
+                "detail": "no ORDINANTIA profile is supplied",
+            },
+            {
+                "path": OUTPUT,
+                "member": "ecosystem_aggregate_sha256",
+                "verdict": "verified",
+                "detail": "no aggregate is stated",
+            },
+        ],
         "accepted": False,
     }
     codes = [reason["code"] for reason in block["reasons"]]
-    assert "surfaces-receipt-unpinned" in codes
+    assert "surfaces-receipt-pin-not-committed" in codes
     assert "surfaces-receipt-not-accepted" in codes
     detail = next(
         r["detail"] for r in block["reasons"] if r["code"] == "surfaces-receipt-not-accepted"
     )
-    assert detail == "the ORDINANTIA receipt has 1 signature problems and 1 refusals"
+    assert detail == "the ORDINANTIA receipt has 1 signature problem and 1 refusal"
     assert block["generated"]["coverage"]["unassessed"] == [{"path": OUTPUT}]
     assert block["complete"] is False
 
@@ -229,19 +138,20 @@ def test_the_assessment_refusals_are_carried_into_the_report(signed: Signed) -> 
         repository="other",
         claims=[],
         policy=packaged_surface_policy(),
-        generation=GenerationInputs(signed.inventory, None, (), (), signed.receipt, None),
-        receipt_authority=_authority(),
+        generation=GenerationInputs(signed.inventory, None, (), (), ReceiptInputs(signed.receipt)),
+        receipt_authority=trusting_authority(),
     )
     loaded: dict[str, Any] = json.loads(json.dumps(block))
     reasons = loaded["generated"]["receipt"]["reasons"]
     assert [reason["code"] for reason in reasons] == [
         "receipt-repository-mismatch",
+        "receipt-inventory-other-subject",
         "receipt-inputs-unverified",
     ]
     detail = next(
         r["detail"] for r in loaded["reasons"] if r["code"] == "surfaces-receipt-not-accepted"
     )
-    assert detail == "the ORDINANTIA receipt has 1 signature problems and 2 refusals"
+    assert detail == "the ORDINANTIA receipt has 1 signature problem and 3 refusals"
 
 
 def test_a_capture_after_the_audit_instant_is_refused_by_the_signature_check(
@@ -251,14 +161,16 @@ def test_a_capture_after_the_audit_instant_is_refused_by_the_signature_check(
     times = timeline()
     reviewers = parse_reviewer_roster(roster(("alice", ["alice@example.org"], [REVIEWER])))
     earlier = signed.tree.commit_record().committed_at - timedelta(minutes=1)
-    authority = ReceiptAuthority(trust_policy(times, SIGNER, REVIEWER), reviewers, earlier)
+    authority = ReceiptAuthority(
+        trust_policy(times, SIGNER, REVIEWER), reviewers, earlier, frozenset()
+    )
     receipt = _surfaces(signed, authority=authority)["generated"]["receipt"]
     assert receipt["signature_problems"] == ["receipt-captured-in-future"]
 
 
 def test_without_a_trust_policy_the_authority_is_missing(signed: Signed) -> None:
     """An audit with no review trust policy cannot authenticate any signer."""
-    authority = ReceiptAuthority(None, None, datetime.now(UTC) + timedelta(minutes=1))
+    authority = ReceiptAuthority(None, None, datetime.now(UTC) + timedelta(minutes=1), frozenset())
     receipt = _surfaces(signed, authority=authority)["generated"]["receipt"]
     assert receipt["signature_problems"] == ["receipt-authority-missing"]
 
@@ -273,7 +185,7 @@ def test_a_matching_pin_is_recorded_and_another_refuses_the_run(signed: Signed) 
 
 def test_a_receipt_needs_an_inventory_and_the_audit_authority(signed: Signed) -> None:
     """A receipt alone, or one evaluated without authority, refuses the run."""
-    alone = GenerationInputs(None, None, (), (), signed.receipt, None)
+    alone = GenerationInputs(None, None, (), (), ReceiptInputs(signed.receipt))
     with pytest.raises(GenerationRecordError, match="needs a surface inventory"):
         evaluate_surfaces(
             signed.tree,
@@ -282,9 +194,9 @@ def test_a_receipt_needs_an_inventory_and_the_audit_authority(signed: Signed) ->
             claims=[],
             policy=packaged_surface_policy(),
             generation=alone,
-            receipt_authority=_authority(),
+            receipt_authority=trusting_authority(),
         )
-    inputs = GenerationInputs(signed.inventory, None, (), (), signed.receipt, None)
+    inputs = GenerationInputs(signed.inventory, None, (), (), ReceiptInputs(signed.receipt))
     with pytest.raises(GenerationRecordError, match="needs the audit's authority"):
         evaluate_surfaces(
             signed.tree,
@@ -307,9 +219,10 @@ def test_a_malformed_receipt_refuses_the_run(signed: Signed) -> None:
 
 def test_no_receipt_adds_no_report_and_no_reason(signed: Signed) -> None:
     """Without a receipt the generated surfaces and their reasons are as before."""
-    assert evaluate_receipt(
+    empty = evaluate_receipt(
         None, signed.tree, repository="example", inventory=None, authority=None
-    ) == (None, [])
+    )
+    assert (empty.report, empty.reasons, empty.covered) == (None, (), ())
     block = evaluate_surfaces(
         signed.tree,
         remote=RemoteFacts(),
@@ -325,63 +238,17 @@ def test_no_receipt_adds_no_report_and_no_reason(signed: Signed) -> None:
 
 def test_the_receipt_pin_enters_the_dry_run_rule() -> None:
     """A supplied receipt contributes its given pin against RIGOR's, which is none."""
-    pins = generation_pins(GenerationInputs(b"{}", None, (), (), b"{}", "a" * 64))
+    supplied = ReceiptInputs(b"{}", "a" * 64, b"{}", "b" * 64, b"[]", "c" * 64)
+    pins = generation_pins(GenerationInputs(b"{}", None, (), (), supplied))
     assert ("the ORDINANTIA receipt", "a" * 64, None) in pins
+    assert ("the ORDINANTIA profile", "b" * 64, None) in pins
+    assert ("the public inventory", "c" * 64, None) in pins
+    bare = generation_pins(GenerationInputs(b"{}", None, (), (), ReceiptInputs(b"{}")))
+    assert [pin[0] for pin in bare] == ["the surface inventory", "the ORDINANTIA receipt"]
     assert not [
         pin
         for pin in generation_pins(GenerationInputs(b"{}"))
         if pin[0] == "the ORDINANTIA receipt"
-    ]
-
-
-def _command(tmp_path: Path, signed: Signed, *extra: str) -> list[str]:
-    """Return a standards-audit command over the test registry for the signed tree.
-
-    Parameters
-    ----------
-    tmp_path : Path
-        Where the command's input files are written.
-    signed : Signed
-        The repository, inventory and receipt.
-    *extra : str
-        Further arguments.
-
-    Returns
-    -------
-    list[str]
-        The command line.
-    """
-    files = {
-        "standards.json": registry_bytes(),
-        "tier0-profile.json": TIER0_PROFILE_BYTES,
-        "core.json": json.dumps(compile_pack("core")).encode(),
-        "domain.json": json.dumps(compile_pack("domain")).encode(),
-        "inventory.json": signed.inventory,
-        "receipt.json": signed.receipt,
-    }
-    for name, content in files.items():
-        (tmp_path / name).write_bytes(content)
-    return [
-        "standards-audit",
-        "--profile",
-        str(tmp_path / "tier0-profile.json"),
-        "--profile-sha256",
-        TIER0_PROFILE_SHA256,
-        "--repository",
-        str(signed.tree.path),
-        "--name",
-        "example",
-        "--registry",
-        str(tmp_path / "standards.json"),
-        "--registry-sha256",
-        hashlib.sha256(registry_bytes()).hexdigest(),
-        "--pack",
-        str(tmp_path / "core.json"),
-        "--pack",
-        str(tmp_path / "domain.json"),
-        "--surface-inventory",
-        str(tmp_path / "inventory.json"),
-        *extra,
     ]
 
 
@@ -393,7 +260,7 @@ def test_the_command_reports_a_supplied_receipt(tmp_path: Path, signed: Signed) 
     """
     out = tmp_path / "result.json"
     receipt_path = str(tmp_path / "receipt.json")
-    command = _command(
+    command = audit_command(
         tmp_path, signed, "--ordinantia-receipt", receipt_path, "--dry-run", "--out", str(out)
     )
     assert main(command) == 0
@@ -411,12 +278,12 @@ def test_the_command_admits_a_receipt_pin_only_in_a_dry_run(
     receipt = str(tmp_path / "receipt.json")
     digest = hashlib.sha256(signed.receipt).hexdigest()
     pin = ("--ordinantia-receipt-sha256", digest)
-    assert main(_command(tmp_path, signed, *pin, "--dry-run")) == 2
+    assert main(audit_command(tmp_path, signed, *pin, "--dry-run")) == 2
     assert "names no --ordinantia-receipt" in capsys.readouterr().err
-    assert main(_command(tmp_path, signed, "--ordinantia-receipt", receipt, *pin)) == 2
+    assert main(audit_command(tmp_path, signed, "--ordinantia-receipt", receipt, *pin)) == 2
     assert "admitted only in a dry run" in capsys.readouterr().err
     out = tmp_path / "dry.json"
-    command = _command(
+    command = audit_command(
         tmp_path, signed, "--ordinantia-receipt", receipt, *pin, "--dry-run", "--out", str(out)
     )
     assert main(command) == 0
@@ -434,7 +301,7 @@ def test_the_command_holds_the_signer_to_the_assessment_authority(
     (tmp_path / "roster.json").write_bytes(roster_bytes)
     (tmp_path / "policy.json").write_text(json.dumps(policy.to_dict()), encoding="utf-8")
     out = tmp_path / "result.json"
-    command = _command(
+    command = audit_command(
         tmp_path,
         signed,
         "--ordinantia-receipt",

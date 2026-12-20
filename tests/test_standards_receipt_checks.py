@@ -364,6 +364,19 @@ def test_a_receipt_over_another_inventory_is_refused(tmp_path: Path) -> None:
     assert receipt.codes(bind=False) == ["receipt-inventory-mismatch"]
 
 
+def test_an_inventory_for_another_subject_is_refused(tmp_path: Path) -> None:
+    """The inventory must be for the audited repository and commit."""
+    receipt = _build(tmp_path)
+    receipt.inventory["repository"] = "other"
+    assert receipt.codes() == ["receipt-inventory-other-subject"]
+    receipt = _build(tmp_path / "commit")
+    receipt.inventory["commit_sha"] = receipt.source
+    assert receipt.codes() == ["receipt-inventory-other-subject"]
+    receipt = _build(tmp_path / "case")
+    receipt.inventory["repository"] = "EXAMPLE"
+    assert receipt.codes() == []
+
+
 def test_listed_outputs_must_be_covered_and_covered_outputs_listed(tmp_path: Path) -> None:
     """Missing and unlisted outputs are each reported; other inventory kinds are ignored."""
     receipt = _build(tmp_path)

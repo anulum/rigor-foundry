@@ -33,7 +33,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import Final, cast
 
 from .git_provenance import GitRunner
 from .standards_generation import GenerationInputs, evaluate_generated, resolve_generation
@@ -233,12 +233,25 @@ def evaluate_surfaces(
         tree, repository=repository, inventory=inventory, records=records
     )
     reasons += generated_reasons
-    receipt, receipt_reasons = evaluate_receipt(
+    receipt = evaluate_receipt(
         generation, tree, repository=repository, inventory=inventory, authority=receipt_authority
     )
-    if receipt is not None:
-        generated["receipt"] = receipt
-    reasons += receipt_reasons
+    if receipt.report is not None:
+        generated["receipt"] = receipt.report
+    if receipt.covered:
+        coverage = cast(dict[str, list[dict[str, str]]], generated["coverage"])
+        covered = set(receipt.covered)
+        coverage["receipt_covered"] = [i for i in coverage["unassessed"] if i["path"] in covered]
+        coverage["unassessed"] = [i for i in coverage["unassessed"] if i["path"] not in covered]
+        remaining = len(coverage["unassessed"])
+        reasons = [
+            _reason(item["code"], f"{remaining} paths")
+            if item["code"] == "surfaces-output-unassessed"
+            else item
+            for item in reasons
+            if item["code"] != "surfaces-output-unassessed" or remaining
+        ]
+    reasons += receipt.reasons
     scanned = surface_findings(policy, tree, repository) if public else ()
     findings = [item for item in scanned if not item.pending]
     pending = [item for item in scanned if item.pending]

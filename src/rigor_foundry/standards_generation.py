@@ -63,6 +63,7 @@ from .standards_addendum_record import (
     addendum_conformance_inputs,
     parse_addendum_record,
 )
+from .standards_receipt_model import ReceiptInputs
 from .standards_record_fields import (
     COMMIT,
     HEX64,
@@ -361,8 +362,7 @@ class GenerationInputs:
     inventory_sha256: str | None = None
     records: tuple[bytes, ...] = ()
     record_sha256s: tuple[str, ...] = ()
-    receipt: bytes | None = None
-    receipt_sha256: str | None = None
+    receipt: ReceiptInputs | None = None
 
 
 def generation_pins(inputs: GenerationInputs | None) -> list[tuple[str, str | None, str | None]]:
@@ -387,7 +387,7 @@ def generation_pins(inputs: GenerationInputs | None) -> list[tuple[str, str | No
             ("the surface inventory", inputs.inventory_sha256, PINNED_SURFACE_INVENTORY_SHA256)
         )
     if inputs.receipt is not None:
-        pins.append(("the ORDINANTIA receipt", inputs.receipt_sha256, None))
+        pins += inputs.receipt.pins()
     return pins + [("a generation record", pin, None) for pin in inputs.record_sha256s]
 
 

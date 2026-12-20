@@ -189,9 +189,11 @@ def _receipt_authority(inputs: StandardsInputs) -> ReceiptAuthority:
     """Return the trust policy, reviewer roster and instant a receipt's signer is held to."""
     assessed = inputs.assessments
     if assessed is None:
-        return ReceiptAuthority(None, None, inputs.audited_at)
+        return ReceiptAuthority(None, None, inputs.audited_at, inputs.decision_digests)
     roster = None if assessed.roster_data is None else parse_reviewer_roster(assessed.roster_data)
-    return ReceiptAuthority(assessed.trust_policy, roster, inputs.audited_at)
+    return ReceiptAuthority(
+        assessed.trust_policy, roster, inputs.audited_at, inputs.decision_digests
+    )
 
 
 _Claim = tuple[list[Finding], bool, bool, str]
