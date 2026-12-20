@@ -3154,13 +3154,18 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.</p>
     generator read, not the files' bytes. Its generator code digest covers the
     generator's whole package-internal import closure.<ul>
 <li>Coverage is exact. Every tracked generated output has one producing record
-  and every record output is inventoried. An output that is not listed is
-  found by its bytes and by its rendered header.</li>
+  and every record output is inventoried. Only a bound record produces: a
+  record that names another inventory or fails any binding check is still
+  judged and reported, but counts as no producer. An output that is not
+  listed is found by its bytes and by its rendered header.</li>
+<li>The generator's version is descriptive. Replay and binding use its module
+  and its code or closure digest, never the version label.</li>
 <li>Each record is judged three ways:</li>
 <li><strong>replayed:</strong> regeneration gives the committed bytes, and rendering the
     README again reproduces it;</li>
-<li><strong>bound:</strong> its revision is the source, an ancestor, its repository is
-    the audited one, and its README is the regular blob it names, with the
+<li><strong>bound:</strong> it names the supplied inventory, its revision is the source,
+    an ancestor, its repository is the audited one, and its README is the
+    regular blob it names in the source tree's own object format, with the
     digest its metadata holds. An addendum record binds when its files are
     exactly the ones its document declares, <code>pylock.toml</code> included when the
     source revision has one. Each must be the regular blob it names at the
