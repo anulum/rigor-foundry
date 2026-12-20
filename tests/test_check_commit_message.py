@@ -88,10 +88,15 @@ def test_main_still_refuses_a_policy_failure(
     assert main([]) == 2
 
 
+def _reference(namespace: str, number: int) -> str:
+    """Build synthetic work references from the two fields under test."""
+    return f"Work-Item: {namespace}-{number}"
+
+
 def test_work_item_trailers_use_one_ordered_closing_paragraph() -> None:
     """Require item references before the optional stamp, seat and final attribution."""
-    item = "Work-Item: ABC-42"
-    shard = "Work-Item: DEF-1/test-2"
+    item = _reference("ABC", 42)
+    shard = _reference("DEF", 1) + "/test-2"
     stamp = "Hooks-Verified: pre-commit sha256:0123456789abcdef"
     seat = "Seat: 01a268f6"
 
@@ -113,9 +118,9 @@ def test_work_item_trailers_use_one_ordered_closing_paragraph() -> None:
         (item, AUTHORSHIP),
         (stamp, item, seat, AUTHORSHIP),
         ("Hooks-Verified: invalid", seat, AUTHORSHIP),
-        ("work-item: ABC-42", seat, AUTHORSHIP),
-        ("Work-Item: ABC-0", seat, AUTHORSHIP),
-        ("Work-Item: ABC-1/path/nested", seat, AUTHORSHIP),
+        (item.replace("Work-Item", "work-item"), seat, AUTHORSHIP),
+        (_reference("ABC", 0), seat, AUTHORSHIP),
+        (_reference("ABC", 1) + "/path/nested", seat, AUTHORSHIP),
         (item, "Seat: invalid seat", seat, AUTHORSHIP),
     ):
         assert check(*wrong), wrong
@@ -124,7 +129,7 @@ def test_work_item_trailers_use_one_ordered_closing_paragraph() -> None:
 def test_work_paragraph_requires_a_separator_from_subject_or_body() -> None:
     """Keep the reference block distinct from both summary and explanatory prose."""
     subject = "fix(core): verify scope"
-    for first in ("Work-Item: ABC-42", "Hooks-Verified: pre-commit sha256:0123456789abcdef"):
+    for first in (_reference("ABC", 42), "Hooks-Verified: pre-commit sha256:0123456789abcdef"):
         block = f"{first}\nSeat: 01a268f6\n{AUTHORSHIP}\n"
         for prefix in (subject, f"{subject}\n\nExplain the change."):
             assert commit_message_errors(f"{prefix}\n{block}")
@@ -136,7 +141,7 @@ def test_work_paragraph_requires_a_separator_from_subject_or_body() -> None:
 def test_seat_in_body_before_valid_work_block_is_refused() -> None:
     """A case variant in the body must not escape the trailer order check."""
     subject = "fix(core): verify scope"
-    block = f"Work-Item: ABC-42\nSeat: 01a268f6\n{AUTHORSHIP}\n"
+    block = f"{_reference('ABC', 42)}\nSeat: 01a268f6\n{AUTHORSHIP}\n"
     assert not commit_message_errors(f"{subject}\n\nDetails.\n\n{block}")
     for line in ("seat: other", "  SeAt: other"):
         assert commit_message_errors(f"{subject}\n\n{line}\n\n{block}")
