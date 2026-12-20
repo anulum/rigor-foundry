@@ -2580,6 +2580,13 @@ persists or authorises a policy.</p>
 the digests it will assess in <code>witness_policies.v1.json</code>, a canonical, sorted
 list that is empty today and pinned by digest in the module. Only the owner
 adds an entry, in its own reviewed change.</p>
+<p>Payloads are either the rehearsal format (<code>uwg.witness.draft1</code>) or the anchor
+format (<code>uwg.anchor.v1</code>). A journal name is 1 to 128 bytes of printable ASCII
+without spaces, compared exactly. Epochs and positions are exact integers from
+1 to 2^53 − 1, an interval is never empty, and the leaf is
+<code>uwg.event.v1.jcs-sha256</code>. Every result names the payload schema it assessed,
+or none when the payloads did not parse to one schema. A verdict on rehearsal
+payloads is never one on anchors.</p>
 <p>The caller gives the following, each from an independent source:</p>
 <ul>
 <li>the canonical prior and offered payloads;</li>
@@ -2603,6 +2610,25 @@ mismatched or unlisted. A genesis prior is also <code>UNASSESSED</code>.</p>
 </ul>
 <p>Approvals are compared with their scope only. Their signatures are not
 verified, and every result reports <code>structural-unverified</code>.</p>
+<p>The first anchor after a genesis has its own verdict, in
+<code>rigor_foundry.witness_policy_genesis</code>, and a genesis is never a transition
+prior. The production genesis is a closed, policy-free object (<code>uwg.genesis.v1</code>:
+journal, epoch, leaf). An owner-held configuration (<code>uwg.genesis-config.v1</code>)
+binds its digest to the initial policy and to the reviewed list's digest.</p>
+<p>The verdict is <code>UNASSESSED</code> for any of the following:
+- a missing, malformed or non-canonical genesis or configuration;
+- a draft genesis;
+- a configuration that disagrees with the genesis or with the independent list
+  pin;
+- an unlisted or mismatched initial profile;
+- a rehearsal payload;
+- any supplied approval.</p>
+<p>Otherwise:
+- <code>WRONG_PRIOR</code> when the anchor does not cite the genesis digest, changes journal
+  or epoch, or does not start at position 1;
+- <code>NO_TRANSITION</code> (<code>genesis-policy-change</code>) for any other policy, which no
+  approval cures;
+- otherwise, structurally, <code>UNCHANGED</code>.</p>
 
 
 
