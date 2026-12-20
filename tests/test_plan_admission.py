@@ -18,7 +18,7 @@ import base64
 import hashlib
 import json
 from collections.abc import Callable, Mapping, MutableMapping
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from cryptography.exceptions import InvalidSignature
@@ -324,8 +324,16 @@ def test_malformed_claims_are_refused(build: Callable[[], AdmissionClaim], messa
         build()
 
 
-@pytest.mark.parametrize("epoch", [0, -1, True])
-def test_a_gate_key_needs_a_positive_integer_epoch(epoch: int) -> None:
-    """A key bundle names epochs from 1; a boolean is not an epoch."""
-    with pytest.raises(ValueError, match="epoch must be an integer of at least 1"):
-        GateKey(Ed25519PrivateKey.generate(), MLDSA65PrivateKey.generate(), epoch)
+@pytest.mark.parametrize("epoch", [0, -1, True, 1.0, 1.5, "2", 2**53])
+def test_a_gate_key_needs_an_exact_integer_epoch_in_range(epoch: object) -> None:
+    """A key bundle names epochs from 1 to 2**53 - 1; a boolean, float or text is none."""
+    offered: Any = epoch
+    with pytest.raises(ValueError, match=r"epoch must be an integer from 1 to 2\*\*53 - 1"):
+        GateKey(Ed25519PrivateKey.generate(), MLDSA65PrivateKey.generate(), offered)
+
+
+def test_the_largest_gate_key_epoch_names_its_stem() -> None:
+    """The largest I-JSON epoch is carried exactly by the bundle and its stem."""
+    key = GateKey(Ed25519PrivateKey.generate(), MLDSA65PrivateKey.generate(), 2**53 - 1)
+    assert key.bundle()["epoch"] == 2**53 - 1
+    assert key.stem().startswith(f"gotm:key:rigor_gate:e{2**53 - 1}:")

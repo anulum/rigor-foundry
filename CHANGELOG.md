@@ -371,6 +371,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The `rigor_gate` key epoch is an exact integer from 1 to 2^53 − 1. Before, a
+  float such as `1.0` was accepted and written into the bundle and its stem,
+  and `2**53` was accepted at construction and failed only when the bundle was
+  canonicalised. Core and ORDINANTIA refuse both, so `plan-admission` now
+  refuses them at once.
 - The repository audit admits the hybrid licence's terms where the licence is
   declared. The modules `REUSE.toml` declares AGPL-3.0-or-later carry that
   identifier and the commercial-licence line of their header. The licence

@@ -43,7 +43,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
-from .jcs import canonical_json_bytes, jcs_sha256
+from .jcs import MAX_SAFE_INTEGER, canonical_json_bytes, jcs_sha256
 from .model_primitives import require_digest, require_identifier, require_semantic_version
 from .trust import ed25519_signature_message
 
@@ -104,7 +104,8 @@ class GateKey:
     ml_dsa_65 : MLDSA65PrivateKey
         The post-quantum half of the pair.
     epoch : int
-        The key epoch the bundle and its stem name, at least 1.
+        The key epoch the bundle and its stem name: an exact integer from 1 to
+        2**53 - 1, the range Core and ORDINANTIA decode.
     """
 
     ed25519: Ed25519PrivateKey
@@ -113,8 +114,8 @@ class GateKey:
 
     def __post_init__(self) -> None:
         """Refuse an epoch that a key bundle cannot carry."""
-        if isinstance(self.epoch, bool) or self.epoch < 1:
-            raise ValueError("gate key epoch must be an integer of at least 1")
+        if type(self.epoch) is not int or not 1 <= self.epoch <= MAX_SAFE_INTEGER:
+            raise ValueError("gate key epoch must be an integer from 1 to 2**53 - 1")
 
     def bundle(self) -> dict[str, object]:
         """Return the public ``gotm-key-bundle.v1`` of this pair."""

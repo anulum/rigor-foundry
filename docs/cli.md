@@ -575,6 +575,7 @@ The command refuses:
 - a key file that grants group or other permissions, is encrypted or holds another
   kind of key;
 - a change set whose profile lock differs from `--profile-lock-sha256`;
+- a `--key-epoch` outside 1 to 2^53 − 1, the range Core and ORDINANTIA decode;
 - an existing output file.
 
 Emission grants nothing. The verifier resolves the signer's key bundle from its own

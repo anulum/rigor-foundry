@@ -181,7 +181,11 @@ def test_documents_of_the_wrong_kind_are_refused(
     ("extra", "message"),
     [
         (("--pack", f"pack={'f' * 64}"), "standard pack 'pack' is named twice"),
-        (("--key-epoch", "0"), "gate key epoch must be an integer of at least 1"),
+        (("--key-epoch", "0"), "gate key epoch must be an integer from 1 to 2**53 - 1"),
+        (
+            ("--key-epoch", "9007199254740992"),
+            "gate key epoch must be an integer from 1 to 2**53 - 1",
+        ),
         (
             ("--issued-at", "9999-12-31T23:59:59Z"),
             "the validity window ends after the last representable time",
@@ -195,7 +199,7 @@ def test_inconsistent_requests_are_refused(
     extra: tuple[str, ...],
     message: str,
 ) -> None:
-    """A repeated pack, a zero epoch, an unrepresentable window or a profile drift."""
+    """A repeated pack, an epoch out of range, an unrepresentable window or a profile drift."""
     assert main(operator.argv(*extra)) == 2
     assert message in capsys.readouterr().err
     assert not operator.out.exists()
