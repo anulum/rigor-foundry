@@ -7,6 +7,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A disabled offline witness policy verifier, `rigor_foundry.witness_policy`.
+  It parses the four-axis profiles and keeps a reviewed list of profile digests,
+  empty and pinned. It reports one verdict for an offered policy boundary, with
+  any loss on any axis needing an exact owner approval of reduced assurance.
+  Approvals are compared with their scope only; nothing calls the verifier, and
+  no verdict adopts a policy.
 - The ORDINANTIA receipt's inputs are held against evidence.
   - `--ordinantia-profile` supplies ORDINANTIA's repository profile. Its digest
     must be the receipt's profile lock, it must name the audited repository, and

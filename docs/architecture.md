@@ -243,3 +243,46 @@ bounded record files, revalidates schema and campaign relations, reconstructs
 the comparison, and admits only a report and review that participated in that
 exact comparison. Diagnostic campaigns, same-family repetition, and exact-model
 aliasing cannot authorise promotion.
+
+## Offline witness policy boundary
+
+`rigor_foundry.witness_policy` holds RIGOR's side of the offline witness
+policy rules. It is disabled: nothing in RIGOR calls it, and no verdict adopts,
+persists or authorises a policy.
+
+A profile makes four choices, each with an increasing order:
+
+- placement: `local` before `separate`;
+- host proof: `local_only` before `owner_enrolled` before `attested`;
+- custody of the service key: `software` before `hardware`;
+- custody of the witness key: `software` before `hardware`.
+
+A policy digest is the SHA-256 of a profile's RFC 8785 bytes. RIGOR keeps
+the digests it will assess in `witness_policies.v1.json`, a canonical, sorted
+list that is empty today and pinned by digest in the module. Only the owner
+adds an entry, in its own reviewed change.
+
+The caller gives the following, each from an independent source:
+
+- the canonical prior and offered payloads;
+- the active policy digest from the last accepted boundary;
+- both profiles;
+- the reviewed list and its pin.
+
+The verdict is `UNASSESSED` when any input is missing, non-canonical, stale,
+mismatched or unlisted. A genesis prior is also `UNASSESSED`.
+
+Otherwise the verdict is the first of these that applies:
+
+- `WRONG_PRIOR` when the offered payload does not cite the prior's digest, or
+  changes journal or epoch;
+- `UNCHANGED` when the policy is the same;
+- `NO_TRANSITION` unless the transition approval is exactly the canonical scope
+  (journal, epoch, prior digest, old and new policy and list pin);
+- `UPGRADE` when no axis loses;
+- `DOWNGRADE_BLOCKED` unless the owner approval of reduced assurance is that
+  scope plus the exact sorted losses;
+- otherwise `REDUCED_ASSURANCE`.
+
+Approvals are compared with their scope only. Their signatures are not
+verified, and every result reports `structural-unverified`.
