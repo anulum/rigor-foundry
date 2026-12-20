@@ -42,6 +42,7 @@ path = [
     "rigor-foundry-policy.json",
     "src/rigor_foundry/cwe_mapping.json",
     "src/rigor_foundry/public_surface_policy.json",
+    "src/rigor_foundry/ordinantia_receipt_signers.json",
     "tests/fixtures/sarif/*",
     "tests/fixtures/audit-report-1.3/*",
     "tests/fixtures/work-record-1.0/*",
