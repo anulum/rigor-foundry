@@ -2088,6 +2088,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#security-insights-schema" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security Insights schema
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#editor-host-download" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2240,6 +2251,17 @@
     <span class="md-ellipsis">
       
         Pinned strace for race-point tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-insights-schema" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security Insights schema
       
     </span>
   </a>
@@ -2426,6 +2448,21 @@ replaced; only the moment is chosen.</p>
   pinned set stays closed.
 - The job sets <code>RIGOR_REQUIRE_STRACE=1</code>. A shard without strace therefore fails,
   where elsewhere these tests are skipped.</p>
+<h2 id="security-insights-schema">Security Insights schema<a class="headerlink" href="#security-insights-schema" title="Permanent link">&para;</a></h2>
+<p><code>SECURITY-INSIGHTS.yml</code> is checked twice.
+- <strong>Quality workflow.</strong> The step "Security Insights schema (pinned CUE)" installs
+  CUE 0.18.1 with <code>tools/install_cue.py</code>, fetches the v2.2.0 <code>schema.cue</code> by its
+  exact commit URL and checks its SHA-256, then runs
+  <code>python3 -m tools.check_security_insights check</code>. That runs
+  <code>cue vet -d '#SecurityInsights'</code>: the schema holds only definitions, so vetting
+  without the root definition would accept almost any document.
+- <strong>Test shards.</strong> They install the same CUE, fetch the same schema into
+  <code>RIGOR_SECURITY_INSIGHTS_SCHEMA_PATH</code>, and run <code>tests/test_security_insights.py</code>.
+  The tests check the document against the schema and against the repository
+  files its values rest on.</p>
+<p>Locally, run <code>python -m tools.install_cue</code>, fetch the schema with
+<code>python -m tools.check_security_insights url</code> and <code>sha256</code>, and set
+<code>RIGOR_SECURITY_INSIGHTS_SCHEMA_PATH</code> to the verified copy.</p>
 <h2 id="editor-host-download">Editor host download<a class="headerlink" href="#editor-host-download" title="Permanent link">&para;</a></h2>
 <p>The <code>install-editor-host</code> action downloads the pinned VS Code archive in its own
 step, then checks its SHA-256 before anything is installed.</p>
