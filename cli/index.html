@@ -3300,6 +3300,7 @@ SHA-256 is the value of the change set's <code>plan_admission_attestation_sha256
 - a key file that grants group or other permissions, is encrypted or holds another
   kind of key;
 - a change set whose profile lock differs from <code>--profile-lock-sha256</code>;
+- a <code>--key-epoch</code> outside 1 to 2^53 − 1, the range Core and ORDINANTIA decode;
 - an existing output file.</p>
 <p>Emission grants nothing. The verifier resolves the signer's key bundle from its own
 trust records and checks namespace approvals separately. The keys are never
