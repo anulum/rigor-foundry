@@ -48,6 +48,8 @@ def _valid_work_trailers(message: str) -> bool:
     start = next((i for i, line in enumerate(lines) if WORK_PREFIX.match(line)), None)
     if start is None:
         return True
+    if start < 2 or lines[start - 1]:
+        return False
     if any(re.match(r"^\s*seat\s*:", line, re.IGNORECASE) for line in lines[:start]):
         return False
     end = start
@@ -75,7 +77,7 @@ def commit_message_errors(message: str) -> list[str]:
 
     if not _valid_work_trailers(message):
         errors.append(
-            "expected consecutive Work-Item lines, optional Hooks-Verified, Seat and authorship"
+            "expected a blank line followed by consecutive Work-Item lines, optional Hooks-Verified, Seat and authorship"
         )
     seats = SEAT.findall(message)
     authorship_count = sum(line.strip() == AUTHORSHIP for line in message.splitlines())

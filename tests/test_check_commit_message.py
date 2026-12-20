@@ -119,3 +119,15 @@ def test_work_item_trailers_use_one_ordered_closing_paragraph() -> None:
         (item, "Seat: invalid seat", seat, AUTHORSHIP),
     ):
         assert check(*wrong), wrong
+
+
+def test_work_paragraph_requires_a_separator_from_subject_or_body() -> None:
+    """Keep the reference block distinct from both summary and explanatory prose."""
+    subject = "fix(core): verify scope"
+    for first in ("Work-Item: ABC-42", "Hooks-Verified: pre-commit sha256:0123456789abcdef"):
+        block = f"{first}\nSeat: 01a268f6\n{AUTHORSHIP}\n"
+        for prefix in (subject, f"{subject}\n\nExplain the change."):
+            assert commit_message_errors(f"{prefix}\n{block}")
+            assert not commit_message_errors(f"{prefix}\n\n{block}")
+            assert not commit_message_errors(f"{prefix}\n \t\n{block}")
+    assert not commit_message_errors(f"{subject}\nSeat: 01a268f6\n{AUTHORSHIP}\n")
