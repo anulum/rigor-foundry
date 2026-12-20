@@ -585,7 +585,8 @@ def evaluate_generated(
             build = partial(_conformance_inputs, tree, record)
         if record.inventory_sha256 != listed.sha256:
             binding.append("the record names another inventory")
-        else:
+        # Only a bound record produces outputs; an unbound one is still judged and reported.
+        if not binding:
             for path in OUTPUTS:
                 if path in tracked:
                     producers[path] += 1

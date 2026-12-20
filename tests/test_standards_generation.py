@@ -339,6 +339,37 @@ def test_a_record_of_another_inventory_is_reported(release: Release) -> None:
     assert "surfaces-regeneration-mismatch" in codes
 
 
+def test_a_record_that_fails_any_binding_check_produces_no_output(release: Release) -> None:
+    """A record unbound by its README, not only by its inventory, counts as no producer."""
+    record = json.loads(release.record_bytes())
+    record["inputs"]["readme"]["blob_id"] = "0" * 40
+    alone, codes = release.judge(json.dumps(record).encode())
+    assert not alone["records"][0]["bound"] and not alone["records"][0]["replayed"]
+    assert (
+        "the README blob id is not the one at the source revision"
+        in (alone["records"][0]["problems"])
+    )
+    assert len(alone["coverage"]["missing_record"]) == len(OUTPUTS)
+    assert "surfaces-output-record-missing" in codes
+    mixed, _ = release.judge(release.record_bytes(), json.dumps(record).encode())
+    assert not mixed["coverage"]["duplicate_producer"]
+    assert not mixed["coverage"]["missing_record"]
+
+
+def test_a_generator_version_label_changes_no_judgement(release: Release) -> None:
+    """The generator version is descriptive: another label leaves every judgement as it was."""
+    record = json.loads(release.record_bytes())
+    record["generator"]["version"] = "9999.0.0"
+    relabelled, relabelled_codes = release.judge(json.dumps(record).encode())
+    original, codes = release.judge(release.record_bytes())
+    assert [
+        {k: v for k, v in item.items() if k != "sha256"} for item in relabelled["records"]
+    ] == [{k: v for k, v in item.items() if k != "sha256"} for item in original["records"]]
+    assert relabelled["records"][0]["sha256"] != original["records"][0]["sha256"]
+    assert relabelled["coverage"] == original["coverage"]
+    assert relabelled_codes == codes
+
+
 def test_recorded_inputs_the_generator_refuses_are_never_replayed(tmp_path: Path) -> None:
     """Report a bound source README the generator cannot render, as the generator refuses it."""
     built = _build(tmp_path)
@@ -398,8 +429,9 @@ def test_coverage_is_exact_and_found_without_headers(tmp_path: Path) -> None:
     entries.append({"path": "README.md.bak", "kind": "tracked-generated", "sha256": "0" * 64})
     built.inventory["entries"] = entries
     first = built.record_bytes()
+    # A second bound record (a descriptive version label differs) produces every output again.
     second_record = json.loads(first)
-    second_record["inputs"]["metadata"]["revision"] = "a" * 40
+    second_record["generator"]["version"] = "9999.0.0"
     part, codes = built.judge(first, json.dumps(second_record).encode())
     coverage = part["coverage"]
     assert coverage["missing"] == [{"path": "gone.md"}, {"path": "README.md.bak"}]
@@ -414,7 +446,7 @@ def test_coverage_is_exact_and_found_without_headers(tmp_path: Path) -> None:
         {"path": "docs/old.md"},
         {"path": "software.jsonld"},
     ]
-    assert part["records"][1]["bound"] is False
+    assert part["records"][1]["bound"] is True
     for code in (
         "surfaces-output-missing",
         "surfaces-output-record-missing",
