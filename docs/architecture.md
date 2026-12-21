@@ -339,8 +339,8 @@ that applies:
 - `VERIFIER_NOT_INDEPENDENT` when one principal, process instance, key
   component or envelope served both roles.
 - `HOST_PROOF_MISSING` when a separate placement has local-only host proof or
-  one host, or a claimed enrolment or attestation lacks evidence for every
-  host.
+  one host, or a claimed enrolment or attestation does not name exactly the
+  hosts the two computations used.
 - `HARDWARE_UNPROVEN` when a key in claimed hardware custody lacks a record
   bound to its exact bytes, or a record names a key in software custody.
 - Otherwise `EVIDENCE_CONSISTENT`.

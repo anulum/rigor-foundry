@@ -532,7 +532,8 @@ def _hosts(
     -------
     tuple[str, ...]
         ``separate-local-only``, ``separate-same-host``, ``host-proof-absent`` and
-        ``host-proof-uncovered``, as they apply.
+        ``host-proof-uncovered``, as they apply. A proof must name exactly the hosts
+        the two computations used: a missing or an extra host leaves it uncovered.
     """
     separate = profile.placement == "separate"
     proven = profile.host_proof in _HOST_PROOFS
@@ -568,8 +569,9 @@ def _custody(
     -------
     tuple[str, ...]
         ``<role>-<algorithm>-unproven`` for each component in claimed hardware custody
-        without a record bound to its exact bytes, and ``hardware-unbound`` for a record
-        of a role in software custody or of another key.
+        without a record bound to its exact bytes (a record bound to another key leaves
+        the component unproven), and ``hardware-unbound`` for a record of a role in
+        software custody.
     """
     custody = {SERVICE_ROLE: profile.service_key, WITNESS_ROLE: profile.witness_key}
     bound = {(item.role, item.algorithm): item.key_sha256 for item in records}
