@@ -726,12 +726,23 @@ class GitRunner:
         hooks = Path(self.provenance.trusted_root) / ".rigor-foundry-disabled-hooks"
         if hooks.exists() or hooks.is_symlink():
             raise RuntimeError("reserved disabled-hooks path exists inside Git trust root")
+        signer = Path(self.provenance.trusted_root) / ".rigor-foundry-disabled-signer"
+        if signer.exists() or signer.is_symlink():
+            raise RuntimeError("reserved disabled-signer path exists inside Git trust root")
         hooks_path = str(hooks)
+        # Signature programs named by the repository's configuration never run; a
+        # caller that verifies signatures names a trusted program after these.
         guarded_arguments = (
             "-c",
             "core.fsmonitor=false",
             "-c",
             f"core.hooksPath={hooks_path}",
+            "-c",
+            f"gpg.program={signer}",
+            "-c",
+            f"gpg.ssh.program={signer}",
+            "-c",
+            f"gpg.x509.program={signer}",
             *arguments,
         )
         return self._execute(
@@ -741,6 +752,29 @@ class GitRunner:
             timeout_seconds=timeout_seconds,
             output_limit=output_limit,
         )
+
+    def trusted_program(self, name: str) -> Path | None:
+        """Return the executable ``name`` below the trusted roots, validated as Git is.
+
+        Parameters
+        ----------
+        name : str
+            The program's file name, such as ``ssh-keygen``.
+
+        Returns
+        -------
+        Path | None
+            The first validated match in root order, or ``None`` when no root holds a
+            regular executable of that name.
+        """
+        for value in self.policy.trusted_roots:
+            root = Path(value)
+            if (root / name).exists() or (root / name).is_symlink():
+                try:
+                    return self._validate_path(root, Path(name))[0]
+                except RuntimeError:
+                    return None
+        return None
 
     @staticmethod
     def _reject_protected_config_overrides(arguments: tuple[str, ...]) -> None:

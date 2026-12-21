@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 from repository_audit_git_repository import GitRepository
 
-from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.git_provenance import GitRunner, GitTrustPolicy
 from rigor_foundry.tier0_repository import (
     RemoteFacts,
     RepoKind,
@@ -147,8 +147,8 @@ def test_f07_accepts_default_codeql_setup_from_the_mirror(tmp_path: Path) -> Non
     assert evaluate_foundation_rows(_view(tmp_path / "plain", files))["F07"] == "gap"
 
 
-def test_f20_needs_required_signatures_and_a_signed_head(tmp_path: Path) -> None:
-    """F20 holds only when the mirror requires signatures and the head carries one."""
+def test_f20_needs_required_signatures_and_a_pinned_trusted_signature(tmp_path: Path) -> None:
+    """F20 holds only with required signatures and a ``G`` signature against a pinned list."""
     repository = _committed(tmp_path / "signed", {"README.md": "# x\n"})
     key = tmp_path / "key"
     repository.git_command("config", "gpg.format", "ssh")
@@ -167,8 +167,13 @@ def test_f20_needs_required_signatures_and_a_signed_head(tmp_path: Path) -> None
     committed = read_committed_tree(_runner(), "signed", repository.root, RepoKind.FLAGSHIP)
     signatures = RemoteFacts(present=True, signatures=True)
     assert committed.signature_status() == "G"
-    assert dict(F_ROWS)["F20"](build_view(committed, Tier0Snapshot(remote=signatures))) == "y"
-    assert dict(F_ROWS)["F20"](build_view(committed, Tier0Snapshot())) == "gap"
+    # The repository's own configuration verifies it, but an unpinned list depends on the host.
+    assert dict(F_ROWS)["F20"](build_view(committed, Tier0Snapshot(remote=signatures))) == "gap"
+    pinned = Tier0Snapshot(remote=signatures, allowed_signers=allowed)
+    assert dict(F_ROWS)["F20"](build_view(committed, pinned)) == "y"
+    assert (
+        dict(F_ROWS)["F20"](build_view(committed, Tier0Snapshot(allowed_signers=allowed))) == "gap"
+    )
 
 
 def test_f20_reads_no_signature_on_an_unborn_head(tmp_path: Path) -> None:
@@ -306,3 +311,96 @@ def test_f20_verifies_against_the_snapshots_allowed_signers(tmp_path: Path) -> N
     )
     assert committed.signature_status(allowed) == "G"
     assert dict(F_ROWS)["F20"](build_view(committed, pinned)) == "y"
+    repository.git_command("config", "log.showSignature", "true")
+    shown = read_committed_tree(_runner(), "pinned", repository.root, RepoKind.FLAGSHIP)
+    assert shown.signature_status(allowed) == "G"
+    assert dict(F_ROWS)["F20"](build_view(shown, pinned)) == "y"
+
+
+def test_f20_refuses_a_signature_the_pinned_list_does_not_trust(tmp_path: Path) -> None:
+    """An empty list, a list naming another key and an unsigned head are all gaps."""
+    repository = _committed(tmp_path / "untrusted", {"README.md": "# x\n"})
+    key, other = tmp_path / "key", tmp_path / "other"
+    for path in (key, other):
+        subprocess.run(
+            ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "fixture", "-f", str(path)],
+            check=True,
+            capture_output=True,
+        )
+    repository.git_command("config", "gpg.format", "ssh")
+    repository.git_command("config", "user.signingkey", str(key))
+    repository.write_text("NOTES.md", "signed\n")
+    repository.git_command("add", "NOTES.md")
+    repository.git_command("commit", "-q", "-S", "-m", "docs: signed head")
+    empty = tmp_path / "empty"
+    empty.write_text("")
+    foreign = tmp_path / "foreign"
+    foreign.write_text(f"fixture@example.invalid {other.with_suffix('.pub').read_text()}")
+    committed = read_committed_tree(_runner(), "untrusted", repository.root, RepoKind.FLAGSHIP)
+    signatures = RemoteFacts(present=True, signatures=True)
+    for allowed in (empty, foreign):
+        assert committed.signature_status(allowed) == "U"
+        snapshot = Tier0Snapshot(remote=signatures, allowed_signers=allowed)
+        assert dict(F_ROWS)["F20"](build_view(committed, snapshot)) == "gap"
+    unsigned = _committed(tmp_path / "unsigned", {"README.md": "# x\n"})
+    plain = read_committed_tree(_runner(), "unsigned", unsigned.root, RepoKind.FLAGSHIP)
+    assert plain.signature_status(foreign) == "N"
+    snapshot = Tier0Snapshot(remote=signatures, allowed_signers=foreign)
+    assert dict(F_ROWS)["F20"](build_view(plain, snapshot)) == "gap"
+
+
+def _verifier(path: Path, marker: Path) -> Path:
+    """Write a fake signature verifier that marks its run and claims a good signature."""
+    path.write_text(
+        "#!/bin/sh\n"
+        f"touch '{marker}'\n"
+        "echo 'Good \"git\" signature for fixture@example.invalid with ED25519 key SHA256:x'\n"
+        "exit 0\n",
+        encoding="utf-8",
+    )
+    path.chmod(0o755)
+    return path
+
+
+def test_f20_never_runs_a_verifier_the_audited_repository_names(tmp_path: Path) -> None:
+    """A repository-configured verifier neither runs nor turns an untrusted key into ``G``."""
+    repository = _committed(tmp_path / "forged", {"README.md": "# x\n"})
+    key, other = tmp_path / "key", tmp_path / "other"
+    for path in (key, other):
+        subprocess.run(
+            ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "fixture", "-f", str(path)],
+            check=True,
+            capture_output=True,
+        )
+    repository.git_command("config", "gpg.format", "ssh")
+    repository.git_command("config", "user.signingkey", str(key))
+    repository.write_text("NOTES.md", "signed\n")
+    repository.git_command("add", "NOTES.md")
+    repository.git_command("commit", "-q", "-S", "-m", "docs: signed head")
+    marker = tmp_path / "verifier-ran"
+    fake = _verifier(tmp_path / "fake-verifier", marker)
+    for key_name in ("gpg.ssh.program", "gpg.program", "gpg.x509.program"):
+        repository.git_command("config", key_name, str(fake))
+    foreign = tmp_path / "foreign"
+    foreign.write_text(f"fixture@example.invalid {other.with_suffix('.pub').read_text()}")
+    committed = read_committed_tree(_runner(), "forged", repository.root, RepoKind.FLAGSHIP)
+    assert committed.signature_status(foreign) == "U"
+    snapshot = Tier0Snapshot(
+        remote=RemoteFacts(present=True, signatures=True), allowed_signers=foreign
+    )
+    assert dict(F_ROWS)["F20"](build_view(committed, snapshot)) == "gap"
+    assert not marker.exists()
+
+
+def test_f20_reports_no_status_without_a_trusted_ssh_keygen(tmp_path: Path) -> None:
+    """Without ``ssh-keygen`` below the trusted roots, no signature status is reported."""
+    repository = _committed(tmp_path / "signed", {"README.md": "# x\n"})
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    git = tools / "git"
+    git.write_text('#!/bin/sh\nexec /usr/bin/git "$@"\n', encoding="utf-8")
+    git.chmod(0o755)
+    runner = GitRunner(GitTrustPolicy(trusted_roots=(str(tools),)))
+    assert runner.trusted_program("ssh-keygen") is None
+    committed = read_committed_tree(runner, "signed", repository.root, RepoKind.FLAGSHIP)
+    assert committed.signature_status() == ""

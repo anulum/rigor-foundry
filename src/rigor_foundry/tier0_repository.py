@@ -536,22 +536,24 @@ class CommittedTree:
         Returns
         -------
         str
-            The one-letter status Git reports, or ``""`` for an unborn head or when Git
-            cannot report it.
+            The one-letter status Git reports, or ``""`` for an unborn head, when no
+            trusted ``ssh-keygen`` is found, or when Git cannot report it. SSH
+            signatures are checked only by the trusted ``ssh-keygen``; a program the
+            repository's configuration names never runs.
         """
-        if self.unborn_head:
+        program = self.runner.trusted_program("ssh-keygen")
+        if self.unborn_head or program is None:
             return ""
-        pinned = (
-            ("-c", f"gpg.ssh.allowedSignersFile={allowed_signers}")
-            if allowed_signers is not None
-            else ()
-        )
+        pinned: tuple[str, ...] = ("-c", f"gpg.ssh.program={program}")
+        if allowed_signers is not None:
+            pinned += ("-c", f"gpg.ssh.allowedSignersFile={allowed_signers}")
         code, data = _run(
             self.runner,
             self.path,
             *pinned,
             "log",
             "-1",
+            "--no-show-signature",
             "--format=%G?",
             self.revision,
             check=False,

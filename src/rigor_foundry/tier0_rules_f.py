@@ -9,7 +9,8 @@
 
 Ported from the ecosystem's reviewed Tier 0 v2 checker (its rows, ``docker``,
 ``agpl_baseline_status``, ``declared_editions``, ``has_reuse_lint`` and the F19 hook
-rules; sha256 ``78c962c9…``), marker for marker. Two inputs replace the checker's own I/O: the signature status of F20 comes
+rules; sha256 ``78c962c9…``), marker for marker, except F20, which requires a trusted
+signature (see :func:`signed_head`). Two inputs replace the checker's own I/O: the signature status of F20 comes
 from :meth:`rigor_foundry.tier0_repository.CommittedTree.signature_status`, and the
 approved owner-decision digests of F32 come from the captured
 :class:`rigor_foundry.tier0_repository.Tier0Snapshot`. The module stays
@@ -166,11 +167,33 @@ def declared_editions(view: Tier0View) -> bool:
 
 
 def signed_head(view: Tier0View) -> bool:
-    """F20: the mirror requires signatures and the audited commit carries a signature."""
+    """F20: the mirror requires signatures and a trusted key signed the audited commit.
+
+    Trusted means Git reports ``G`` for the commit against the snapshot's pinned
+    allowed-signers file. Without a pinned file the status would depend on the
+    auditing host's Git configuration, so the row is a gap. Every other status is a
+    gap too: no signature, a status Git cannot report, an unknown or untrusted key
+    (an empty list or one naming another key gives ``U``), an expired or revoked key,
+    a bad signature and one that cannot be checked. This deliberately diverges from
+    the reference checker, which accepted any status but none: ACAACS ruling of
+    2026-12-21.
+
+    Parameters
+    ----------
+    view : Tier0View
+        The committed tree and the captured remote facts.
+
+    Returns
+    -------
+    bool
+        Whether the mirror requires signatures and the head's signature is ``G``.
+    """
+    allowed = view.snapshot.allowed_signers
     return (
         view.remote.signatures
         and bool(view.revision)
-        and view.committed.signature_status(view.snapshot.allowed_signers) not in ("", "N")
+        and allowed is not None
+        and view.committed.signature_status(allowed) == "G"
     )
 
 

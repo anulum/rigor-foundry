@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -478,3 +479,80 @@ def test_runner_rejects_boolean_timeout(tmp_path: Path) -> None:
     runner = GitRunner()
     with pytest.raises(ValueError, match="timeout must be positive"):
         runner.run(tmp_path, "--version", timeout_seconds=True)
+
+
+def _signed_object(root: Path, armour: str) -> str:
+    """Write a commit whose signature header carries ``armour``, so Git asks a verifier."""
+    head = subprocess.run(
+        ["git", "-C", str(root), "cat-file", "commit", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    header, _, message = head.partition("\n\n")
+    kept = [line for line in header.splitlines() if not line.startswith(("gpgsig", " "))]
+    signature = f"gpgsig -----BEGIN {armour}-----\n \n c2lnbmF0dXJl\n -----END {armour}-----"
+    body = "\n".join([*kept, signature]) + "\n\n" + message
+    written = subprocess.run(
+        ["git", "-C", str(root), "hash-object", "-t", "commit", "-w", "--stdin"],
+        check=True,
+        capture_output=True,
+        text=True,
+        input=body,
+    )
+    return written.stdout.strip()
+
+
+def test_runner_never_runs_signature_programs_the_repository_names(tmp_path: Path) -> None:
+    """No repository-named OpenPGP, SSH or X.509 verifier runs, even under showSignature."""
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_text("README.md", "# x\n")
+    repository.commit()
+    key = tmp_path / "key"
+    subprocess.run(
+        ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "fixture", "-f", str(key)],
+        check=True,
+        capture_output=True,
+    )
+    repository.git_command("config", "gpg.format", "ssh")
+    repository.git_command("config", "user.signingkey", str(key))
+    repository.write_text("NOTES.md", "signed\n")
+    repository.git_command("add", "NOTES.md")
+    repository.git_command("commit", "-q", "-S", "-m", "docs: signed head")
+    commits = [
+        repository.git_command("rev-parse", "HEAD").stdout.strip(),
+        _signed_object(repository.root, "PGP SIGNATURE"),
+        _signed_object(repository.root, "SIGNED MESSAGE"),
+    ]
+    marker = tmp_path / "verifier-ran"
+    fake = tmp_path / "fake-verifier"
+    fake.write_text(f"#!/bin/sh\ntouch '{marker}'\nexit 0\n", encoding="utf-8")
+    fake.chmod(0o755)
+    allowed = tmp_path / "allowed"
+    allowed.write_text(f"fixture@example.invalid {key.with_suffix('.pub').read_text()}")
+    repository.git_command("config", "gpg.ssh.allowedSignersFile", str(allowed))
+    repository.git_command("config", "log.showSignature", "true")
+    for key_name in ("gpg.program", "gpg.ssh.program", "gpg.x509.program"):
+        repository.git_command("config", key_name, str(fake))
+    for commit in commits:
+        GitRunner().run(repository.root, "log", "-1", "--format=%G?", commit, check=False)
+        assert not marker.exists(), commit
+
+    reserved_root = tmp_path / "reserved-signer"
+    _git_script(reserved_root / "git", "2.43.0")
+    reserved_runner = GitRunner(_policy(reserved_root))
+    (reserved_root / ".rigor-foundry-disabled-signer").mkdir()
+    with pytest.raises(RuntimeError, match="reserved disabled-signer"):
+        reserved_runner.run(tmp_path, "status", check=False)
+
+
+def test_trusted_program_is_found_only_as_a_validated_executable(tmp_path: Path) -> None:
+    """A trusted program comes from the trusted roots; a missing or symlinked one is none."""
+    default = GitRunner()
+    found = default.trusted_program("ssh-keygen")
+    assert found is not None and found.name == "ssh-keygen"
+    assert default.trusted_program("rigor-foundry-no-such-program") is None
+    root = tmp_path / "tools"
+    _git_script(root / "git", "2.43.0")
+    (root / "ssh-keygen").symlink_to(found)
+    assert GitRunner(_policy(root)).trusted_program("ssh-keygen") is None

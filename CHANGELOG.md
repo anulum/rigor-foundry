@@ -377,6 +377,16 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Tier 0 v2 row F20 (signed commits) requires a trusted signature. It holds
+  only when the mirror requires signatures and Git reports `G` for the audited
+  commit against the snapshot's pinned allowed-signers file. Before, any status
+  except a missing signature passed, including an unknown key (`U`, as for an
+  empty list), a bad signature (`B`) and one that could not be checked (`E`).
+  Without a pinned file the row is a gap, so it never depends on the auditing
+  host's Git configuration. This deliberately diverges from the reference
+  checker the F rows are ported from. Its offline table is unchanged, because
+  F20 needs the remote signature requirement, which the offline table does not
+  capture.
 - The `rigor_gate` key epoch is an exact integer from 1 to 2^53 − 1. Before, a
   float such as `1.0` was accepted and written into the bundle and its stem,
   and `2**53` was accepted at construction and failed only when the bundle was
@@ -512,6 +522,15 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+- An audited repository's own Git configuration can no longer run a program
+  during an audit. Every Git command RIGOR runs pins `gpg.program`,
+  `gpg.ssh.program` and `gpg.x509.program` to a reserved path that does not
+  exist, as it already pins the hooks path and the file-system monitor. Before,
+  a repository that named its own signature verifier ran it whenever Git
+  checked a signature, for instance for F20 or under `log.showSignature`, and
+  that verifier could report any signature as good. The F20 signature status
+  now uses the `ssh-keygen` found below the trusted Git roots. Without one, the
+  status is unreported and F20 is a gap.
 - The owner renewed the two npm audit waivers for TypeDoc's minimatch 10.2.6
   copy (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) on 2026-12-21 until
   2026-12-28. TypeDoc 0.28.20 is still the newest release, minimatch has no
