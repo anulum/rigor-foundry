@@ -529,6 +529,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+- The VS Code extension's development lock takes parse5 8.1.1 and the entities
+  9.0.0 it requires. parse5 8.0.1 is affected by GHSA-wp8c-jm64-5g84, a denial
+  of service through incorrect low-surrogate pairing, which the npm audit gate
+  refused on 2026-12-21 because no waiver covers it. The fix is the patched
+  release, not a waiver.
 - An audited repository's own Git configuration can no longer run a program
   during an audit. Every Git command RIGOR runs pins `gpg.program`,
   `gpg.ssh.program` and `gpg.x509.program` to a reserved path that does not
