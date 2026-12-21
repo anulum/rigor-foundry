@@ -7,6 +7,13 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A disabled evidence verdict for offline witness anchors,
+  `rigor_foundry.witness_policy_evidence`. It holds the verifier-supplied
+  identities of the service and witness computations to the anchor's policy.
+  It refuses a shared principal, process instance, key component or envelope,
+  a missing host proof and unproven hardware custody. One host with separate
+  accounts and software keys is consistent. Every result is labelled
+  `verifier-supplied` and grants nothing by itself.
 - A disabled offline witness policy verifier, `rigor_foundry.witness_policy`.
   It parses the four-axis profiles and keeps a reviewed list of profile digests,
   empty and pinned. It reports one verdict for an offered policy boundary, with

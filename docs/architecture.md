@@ -316,3 +316,34 @@ Otherwise:
 - `NO_TRANSITION` (`genesis-policy-change`) for any other policy, which no
   approval cures;
 - otherwise, structurally, `UNCHANGED`.
+
+`rigor_foundry.witness_policy_evidence` assesses whether the evidence behind
+one anchor shows two independent computations. A trusted verifier supplies
+it, and every result says `verifier-supplied`: this module cannot tell
+verified identities from fabricated ones and grants nothing by itself.
+
+For each computation, the evidence names:
+- a principal: a user identifier on an enrolled host;
+- a process instance: boot identifier, process identifier and start time;
+- implementation and build pins.
+
+For each role (`uwg_service`, `uwg_witness`), it names the verified stem and
+raw Ed25519 and ML-DSA-65 public components, the certificates, the scopes and
+the envelope digest.
+
+The profile must be the anchor's policy. The verdict is the first of these
+that applies:
+- `UNASSESSED` when any of that is missing or malformed, when the two roles'
+  scope sets differ, or when a local placement spans two hosts. Equal scope
+  sets are a cross-check only; the required set is the verifier's.
+- `VERIFIER_NOT_INDEPENDENT` when one principal, process instance, key
+  component or envelope served both roles.
+- `HOST_PROOF_MISSING` when a separate placement has local-only host proof or
+  one host, or a claimed enrolment or attestation lacks evidence for every
+  host.
+- `HARDWARE_UNPROVEN` when a key in claimed hardware custody lacks a record
+  bound to its exact bytes, or a record names a key in software custody.
+- Otherwise `EVIDENCE_CONSISTENT`.
+
+One host with separate accounts and software keys reaches
+`EVIDENCE_CONSISTENT`. Different accounts never imply different hosts.

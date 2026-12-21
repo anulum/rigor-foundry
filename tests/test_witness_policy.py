@@ -61,7 +61,12 @@ DIGESTS = [jcs_sha256(profile) for profile in PROFILES]
 REGISTRY = canonical_json_bytes(sorted(DIGESTS))
 PIN = hashlib.sha256(REGISTRY).hexdigest()
 ZERO = "0" * 64
-OWN = {"witness_policy.py", "witness_policy_inputs.py", "witness_policy_genesis.py"}
+OWN = {
+    "witness_policy.py",
+    "witness_policy_inputs.py",
+    "witness_policy_genesis.py",
+    "witness_policy_evidence.py",
+}
 ANCHOR = "uwg.anchor.v1"
 
 
