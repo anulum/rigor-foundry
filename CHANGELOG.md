@@ -512,6 +512,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+- The owner renewed the two npm audit waivers for TypeDoc's minimatch 10.2.6
+  copy (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) on 2026-12-21 until
+  2026-12-28. TypeDoc 0.28.20 is still the newest release, minimatch has no
+  patched 10.x release, and the upstream fix (TypeStrong/typedoc#3177) is open
+  and unreleased.
 - The sandboxed tool of every built-in profile and of the executed SARIF import
   no longer inherits the descriptor Bubblewrap was run from, nor the caller's
   standard input.

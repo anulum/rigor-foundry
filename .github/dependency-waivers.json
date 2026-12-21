@@ -4,24 +4,24 @@
     {
       "advisory": "GHSA-c859-jr93-m5j4",
       "ecosystem": "npm",
-      "expires": "2026-12-21",
-      "granted": "2026-12-14",
+      "expires": "2026-12-28",
+      "granted": "2026-12-21",
       "lock": "editors/vscode/package-lock.json",
       "node": "node_modules/minimatch",
       "package": "minimatch",
-      "reason": "TypeDoc 0.28.20, the newest release, calls minimatch's matchOne, which minimatch 11 made private (TypeStrong/typedoc#3150), and no patched minimatch 10 release exists. Only the development documentation build uses this copy; the extension package does not contain it.",
+      "reason": "TypeDoc 0.28.20, still the newest release on 2026-12-21, calls minimatch's matchOne, which minimatch 11 made private (TypeStrong/typedoc#3150); the upstream fix TypeStrong/typedoc#3177 is open and unreleased, and no patched minimatch 10 release exists. Only the development documentation build uses this copy; the extension package does not contain it.",
       "required_by": "node_modules/typedoc",
       "version": "10.2.6"
     },
     {
       "advisory": "GHSA-g3hv-75wg-m249",
       "ecosystem": "npm",
-      "expires": "2026-12-21",
-      "granted": "2026-12-14",
+      "expires": "2026-12-28",
+      "granted": "2026-12-21",
       "lock": "editors/vscode/package-lock.json",
       "node": "node_modules/minimatch",
       "package": "minimatch",
-      "reason": "TypeDoc 0.28.20, the newest release, calls minimatch's matchOne, which minimatch 11 made private (TypeStrong/typedoc#3150), and no patched minimatch 10 release exists. Only the development documentation build uses this copy; the extension package does not contain it.",
+      "reason": "TypeDoc 0.28.20, still the newest release on 2026-12-21, calls minimatch's matchOne, which minimatch 11 made private (TypeStrong/typedoc#3150); the upstream fix TypeStrong/typedoc#3177 is open and unreleased, and no patched minimatch 10 release exists. Only the development documentation build uses this copy; the extension package does not contain it.",
       "required_by": "node_modules/typedoc",
       "version": "10.2.6"
     }
