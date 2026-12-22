@@ -210,6 +210,12 @@ rigor residuals-check --root .
 run the same validator. Residuals never count as covered lines and do not lower
 the aggregate branch-coverage threshold.
 
+The audit also requires `.venv` to be a physical directory. It accepts one exact
+relative link, `GROUP_ENVIRONMENT_LINK` in `tools/audit.py`: the environment that a
+project group's checkouts share, and only from a checkout inside the group's
+`repositories` directory. The target must be a real directory that the auditing user
+owns and that neither its group nor others can write.
+
 Repository guard CLIs print only fixed pass/fail status. Precise diagnostic
 strings remain available to trusted in-process callers, while validation
 exceptions also fail closed without a traceback. Neither enters shared logs,

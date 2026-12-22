@@ -396,6 +396,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The repository audit accepts one exact `.venv` link, to the environment that a
+  project group's checkouts share. The checkout must be in the group's `repositories`
+  directory, and the target must be a real directory of the auditing user that neither
+  its group nor others can write. Every other link stays refused. Git now ignores a
+  `.venv` link as it ignores the directory.
 - Tier 0 v2 row F20 (signed commits) requires a trusted signature. It holds
   only when the mirror requires signatures and Git reports `G` for the audited
   commit against the snapshot's pinned allowed-signers file. Before, any status

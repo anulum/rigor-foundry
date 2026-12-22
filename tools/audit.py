@@ -12,9 +12,11 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import stat
 from pathlib import Path
 
 from rigor_foundry.coverage_residuals import coverage_residual_errors
+from rigor_foundry.group_workspace import GROUP_WORKSPACE
 from tools._repository import ROOT, read_text, redacted_guard_exit_code, run, visible_files
 from tools.check_action_pins import action_pin_errors
 from tools.check_data_boundary import data_boundary_errors
@@ -125,6 +127,46 @@ FORBIDDEN_QUALITY_LABELS = tuple(
 )
 
 
+# The one link a checkout may use for ``.venv``: the environment its project group
+# shares, in the workspace beside the group's ``repositories`` directory.
+GROUP_ENVIRONMENT_LINK = f"../../{GROUP_WORKSPACE}/.venv"
+
+
+def group_environment_linked(root: Path, uid: int) -> bool:
+    """Report whether a linked ``.venv`` is the project group's own environment.
+
+    Parameters
+    ----------
+    root : Path
+        The worktree, whose ``.venv`` is a symbolic link.
+    uid : int
+        The account that must own the environment.
+
+    Returns
+    -------
+    bool
+        True only for the exact relative link from a checkout in ``repositories``,
+        resolving without another link to a directory that ``uid`` owns and that
+        neither its group nor others can write.
+    """
+    link = root / ".venv"
+    checkout = root.resolve()
+    target = checkout.parent.parent / GROUP_WORKSPACE / ".venv"
+    if os.readlink(link) != GROUP_ENVIRONMENT_LINK or checkout.parent.name != "repositories":
+        return False
+    try:
+        status = os.lstat(target)
+    except OSError:
+        return False
+    # A directory first: Python before 3.13 raises RuntimeError on resolving a link loop.
+    return (
+        stat.S_ISDIR(status.st_mode)
+        and link.resolve() == target
+        and status.st_uid == uid
+        and not status.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+    )
+
+
 def audit_errors(root: Path = ROOT, *, strict_authoring: bool = False) -> list[str]:
     """Return repository conformance failures.
 
@@ -185,7 +227,7 @@ def audit_errors(root: Path = ROOT, *, strict_authoring: bool = False) -> list[s
             errors.append(f"strict authoring requires origin {EXPECTED_ORIGIN!r}")
 
     virtualenv = root / ".venv"
-    if virtualenv.is_symlink():
+    if virtualenv.is_symlink() and not group_environment_linked(root, os.geteuid()):
         errors.append(".venv must be a physical directory, not a symlink")
     if strict_authoring:
         branch = run("git", "branch", "--show-current", cwd=root)

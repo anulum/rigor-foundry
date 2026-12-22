@@ -18,6 +18,9 @@ from pathlib import Path
 from .project_registry_cutover import load_project_registry_state
 from .stable_reads import open_directory_no_follow
 
+# The directory beside a project group's repositories that holds its private workspace.
+GROUP_WORKSPACE = "agentic_group_workspace"
+
 
 def allocate_group_workspace(
     monorepo_root: Path,
@@ -82,7 +85,7 @@ def allocate_group_workspace(
     ]
     if len(groups) != 1:
         raise ValueError("workspace owning group is not active")
-    container = monorepo_root / groups[0].root_path / "agentic_group_workspace"
+    container = monorepo_root / groups[0].root_path / GROUP_WORKSPACE
     destination = container / project_id / session_id
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
     with ExitStack() as stack:

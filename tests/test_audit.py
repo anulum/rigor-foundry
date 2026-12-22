@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -19,6 +20,7 @@ from pathlib import Path
 import pytest
 from repository_audit_git_repository import GitRepository
 
+from rigor_foundry.group_workspace import GROUP_WORKSPACE
 from tools._repository import (
     ROOT,
     RepositoryError,
@@ -27,7 +29,13 @@ from tools._repository import (
     run,
     visible_files,
 )
-from tools.audit import ADOPTER_LICENCE_FILES, EXPECTED_ORIGIN, audit_errors
+from tools.audit import (
+    ADOPTER_LICENCE_FILES,
+    EXPECTED_ORIGIN,
+    GROUP_ENVIRONMENT_LINK,
+    audit_errors,
+    group_environment_linked,
+)
 from tools.check_action_pins import action_pin_errors
 from tools.check_data_boundary import data_boundary_errors
 from tools.check_dependency_waivers import dependency_waiver_errors
@@ -49,6 +57,121 @@ def _snapshot_visible_repository(destination: Path) -> GitRepository:
             shutil.copy2(source, target)
     repository.git_command("remote", "add", "origin", EXPECTED_ORIGIN)
     return repository
+
+
+def _group_checkout(group: Path, *, place: str = "repositories") -> tuple[Path, Path]:
+    """Lay out one group's shared environment and a checkout whose ``.venv`` links to it.
+
+    Parameters
+    ----------
+    group : Path
+        The group directory to create.
+    place : str
+        The directory that holds the checkout.
+
+    Returns
+    -------
+    tuple[Path, Path]
+        The checkout and the shared environment.
+    """
+    environment = group / GROUP_WORKSPACE / ".venv"
+    environment.mkdir(parents=True)
+    environment.chmod(0o755)
+    checkout = group / place / "rigor-foundry"
+    checkout.mkdir(parents=True)
+    (checkout / ".venv").symlink_to(GROUP_ENVIRONMENT_LINK)
+    return checkout, environment
+
+
+def test_only_the_exact_group_link_is_an_accepted_environment(tmp_path: Path) -> None:
+    """Another text, place, kind, owner or mode of the linked environment is refused.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds one group layout for each case.
+    """
+    uid = os.geteuid()
+    checkout, environment = _group_checkout(tmp_path / "exact")
+    assert group_environment_linked(checkout, uid)
+    assert not group_environment_linked(checkout, uid + 1)
+    reached = tmp_path / "reached"
+    reached.symlink_to(checkout)
+    assert group_environment_linked(reached, uid)
+    for mode in (0o775, 0o757):
+        environment.chmod(mode)
+        assert not group_environment_linked(checkout, uid)
+    environment.chmod(0o700)
+    assert group_environment_linked(checkout, uid)
+
+    elsewhere, _ = _group_checkout(tmp_path / "elsewhere", place="scratch")
+    assert not group_environment_linked(elsewhere, uid)
+
+    other = checkout.parent / "other"
+    other.mkdir(mode=0o755)
+    hop = checkout.parent / "hop"
+    hop.symlink_to(f"../{GROUP_WORKSPACE}/.venv")
+    for text in ("../other", "../hop", str(environment), GROUP_ENVIRONMENT_LINK + "/"):
+        (checkout / ".venv").unlink()
+        (checkout / ".venv").symlink_to(text)
+        assert (checkout / ".venv").is_dir()
+        assert not group_environment_linked(checkout, uid)
+
+
+def test_a_group_link_that_reaches_no_plain_directory_is_refused(tmp_path: Path) -> None:
+    """A missing target, a file, a link loop and a further link are not the environment.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds one group layout for each case.
+    """
+    uid = os.geteuid()
+    checkout, environment = _group_checkout(tmp_path / "group")
+    environment.rmdir()
+    assert not group_environment_linked(checkout, uid)
+    environment.write_text("", encoding="utf-8")
+    environment.chmod(0o600)
+    assert not group_environment_linked(checkout, uid)
+    environment.unlink()
+    environment.symlink_to(".venv")
+    assert not group_environment_linked(checkout, uid)
+    environment.unlink()
+    real = tmp_path / "real"
+    real.mkdir(mode=0o755)
+    environment.symlink_to(real)
+    assert (checkout / ".venv").is_dir()
+    assert not group_environment_linked(checkout, uid)
+
+    moved, _ = _group_checkout(tmp_path / "moved")
+    workspace = tmp_path / "moved" / GROUP_WORKSPACE
+    workspace.rename(tmp_path / "workspace")
+    workspace.symlink_to(tmp_path / "workspace")
+    assert (moved / ".venv").is_dir()
+    assert not group_environment_linked(moved, uid)
+
+
+def test_the_audit_accepts_the_group_link_and_refuses_another(tmp_path: Path) -> None:
+    """The composed audit applies the rule, and its strict checks follow the link.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the group layout with a snapshot of this repository.
+    """
+    checkout, _ = _group_checkout(tmp_path / "group")
+    link = checkout / ".venv"
+    link.unlink()
+    checkout.rmdir()
+    root = _snapshot_visible_repository(checkout).root
+    link.symlink_to(GROUP_ENVIRONMENT_LINK)
+    assert [error for error in audit_errors(root, strict_authoring=True) if ".venv" in error] == []
+    link.unlink()
+    link.symlink_to("/proc/self")
+    assert [error for error in audit_errors(root, strict_authoring=True) if ".venv" in error] == [
+        ".venv must be a physical directory, not a symlink",
+        ".venv must reside on the same filesystem as the worktree",
+    ]
 
 
 def test_repository_passes_portable_conformance_audit() -> None:
