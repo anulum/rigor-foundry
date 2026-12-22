@@ -34,10 +34,11 @@ LibYAML extension also requires the LibYAML development headers and library.
 Maintainers review dependency alerts and available versions weekly. Python
 updates use an owner-controlled batch because the automated updater removes
 lock-generation provenance. Regenerate affected hash locks with the pinned
-`pip-tools` on Python 3.11, retain their generation commands and mandatory
-metadata, and align shared versions across build, CI, runtime, security and test
-inputs. The source-build bootstrap also constrains shared versions to the CI
-lock; regenerate it after a CI lock update with `make lock-bootstrap`.
+`pip-tools` on Python 3.11, or the Semgrep lock with `uv`. Retain their
+generation commands and mandatory metadata, and align shared versions across
+build, CI, runtime, security and test inputs. The source-build bootstrap also
+constrains shared versions to the CI lock; regenerate it after a CI lock update
+with `make lock-bootstrap`.
 The security lock follows the same Python 3.11 generation contract;
 its exact command is in [Security-tool lock maintenance](docs/security.md#security-tool-lock-maintenance).
 Record upstream compatibility bounds when a newer release cannot be installed.

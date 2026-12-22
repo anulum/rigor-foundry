@@ -521,7 +521,7 @@ def test_missing_isolated_semgrep_lock_cannot_be_read(audit_root: Path) -> None:
         Independent Git worktree containing the actual locks and workflows.
     """
     (audit_root / SEMGREP_LOCK).unlink()
-    assert "cannot read the isolated Semgrep lock and the audited locks" in (
+    assert "cannot read the isolated Semgrep lock and the other locks" in (
         dependency_audit_errors(audit_root)
     )
 
@@ -585,19 +585,17 @@ def test_isolated_lock_pins_exactly_one_semgrep(audit_root: Path, count: int) ->
 
 
 @pytest.mark.parametrize("lock", PYTHON_LOCKS)
-def test_audited_locks_cannot_install_semgrep(audit_root: Path, lock: str) -> None:
-    """Semgrep cannot return to any audited profile beside its isolated lock.
+def test_other_locks_cannot_install_semgrep(audit_root: Path, lock: str) -> None:
+    """Semgrep cannot return to any profile beside its isolated lock.
 
     Parameters
     ----------
     audit_root : Path
         Independent Git worktree containing the actual locks and workflows.
     lock : str
-        Audited Python lock that gains a Semgrep pin.
+        Another Python lock that gains a Semgrep pin.
     """
     path = audit_root / lock
     pin = "semgrep==1.0.0 \\\n    --hash=sha256:" + "0" * 64 + "\n"
     path.write_text(path.read_text(encoding="utf-8") + pin, encoding="utf-8")
-    assert "an audited dependency lock must not install Semgrep" in (
-        dependency_audit_errors(audit_root)
-    )
+    assert "only the isolated lock may install Semgrep" in dependency_audit_errors(audit_root)

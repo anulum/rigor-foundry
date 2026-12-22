@@ -51,7 +51,7 @@ jobs:
           python -m pip install --require-hashes --no-build-isolation -r requirements/security.txt -r requirements/test.txt
           python -m venv "$pythonLocation/rigor-semgrep-venv"
           "$pythonLocation/rigor-semgrep-venv/bin/python" -m pip install --require-hashes -r requirements/bootstrap.txt
-          "$pythonLocation/rigor-semgrep-venv/bin/python" -m pip install --require-hashes --no-build-isolation -r requirements/semgrep.txt
+          "$pythonLocation/rigor-semgrep-venv/bin/python" -m pip install --no-deps --require-hashes --no-build-isolation -r requirements/semgrep.txt
           install -m 0755 "$pythonLocation/rigor-semgrep-venv/bin/semgrep" "$pythonLocation/rigor-semgrep-venv/bin/pysemgrep" "$pythonLocation/bin/"
       - name: Keep Semgrep out of the audited interpreter
         shell: bash
@@ -91,6 +91,9 @@ jobs:
       - name: Runtime dependency audit
         shell: bash
         run: python -m pip_audit -r requirements/runtime.txt --require-hashes --disable-pip --strict
+      - name: Isolated Semgrep dependency audit
+        shell: bash
+        run: python -m pip_audit -r requirements/semgrep.txt --require-hashes --disable-pip --strict
       - name: Test dependency audit
         shell: bash
         run: python -m pip_audit -r requirements/test.txt --require-hashes --disable-pip --strict
@@ -104,7 +107,7 @@ jobs:
           --ulimit stack=8388608:8388608 --user "$(id -u):$(id -g)" --env HOME=/tmp
           --env SEMGREP_SEND_METRICS=off --env SEMGREP_ENABLE_VERSION_CHECK=0
           --volume "$PWD:/src:ro" --workdir /src
-          docker.io/semgrep/semgrep:1.184.0@sha256:cc1b68266f267878b39739373ea9985b9a78e5d64497dd875c8de100b22695ed
+          docker.io/semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
           semgrep scan --error --metrics off --config .semgrep.yml src tools
 
   npm-audit:

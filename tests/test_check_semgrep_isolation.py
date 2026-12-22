@@ -108,6 +108,17 @@ def test_running_interpreter_defaults_and_public_entry_point(
     assert result.stdout == status
 
 
+def test_the_lock_installs_every_repaired_version() -> None:
+    """Each override names one exact version, and the isolated lock pins that version."""
+    source = (ROOT / "requirements/semgrep-overrides.in").read_text(encoding="utf-8")
+    overrides = [line for line in source.splitlines() if line and not line.startswith("#")]
+    assert overrides
+    lock = (ROOT / "requirements/semgrep.txt").read_text(encoding="utf-8")
+    for override in overrides:
+        assert re.fullmatch(r"[a-z0-9-]+==[0-9]+(?:\.[0-9]+)+", override), override
+        assert f"\n{override} \\\n" in lock, override
+
+
 _ADVISORY_ROW = re.compile(
     r"  \| (GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}) \| ([a-z0-9-]+) \| ([0-9.]+) \| ([0-9.]+) \| "
     r"([0-9]{4}-[0-9]{2}-[0-9]{2}) \|"
@@ -123,13 +134,13 @@ def _recorded_advisories(text: str) -> list[tuple[str, ...]]:
     return [row.groups() for row in rows if row is not None]
 
 
-def test_every_recorded_semgrep_advisory_is_still_pinned_and_still_in_review() -> None:
-    """The documented Semgrep-only advisories match the isolated lock and none is past review.
+def test_every_recorded_image_advisory_is_repaired_in_the_lock_and_still_in_review() -> None:
+    """The advisories of the scan image are absent from the lock and none is past review.
 
-    The list is the named record of what the isolated lock leaves outside the dependency
-    audit. A malformed row, a row whose package the lock no longer pins at its version, a
-    Semgrep version that is no longer the lock's, or a review-by date in the past, fails
-    until the record is reviewed.
+    The list is the named record of what only the scan image still carries. A malformed row,
+    a row whose version the audited lock pins, a package the lock does not know, a Semgrep
+    version that is no longer the lock's, or a review-by date in the past, fails until the
+    record is reviewed. Another guard holds the image to the lock's Semgrep version.
     """
     rows = _recorded_advisories((ROOT / "docs/security.md").read_text(encoding="utf-8"))
     assert rows
@@ -139,7 +150,8 @@ def test_every_recorded_semgrep_advisory_is_still_pinned_and_still_in_review() -
     pins = dict(re.findall(r"^([a-z0-9-]+)==([^ \\\n]+)", lock, re.MULTILINE))
     today = datetime.datetime.now(datetime.UTC).date()
     for advisory, package, version, semgrep, review_by in rows:
-        assert pins.get(package) == version, advisory
+        assert package in pins, advisory
+        assert pins[package] != version, advisory
         assert pins.get("semgrep") == semgrep, advisory
         assert datetime.date.fromisoformat(review_by) >= today, advisory
 

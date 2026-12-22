@@ -549,6 +549,17 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+- The isolated Semgrep lock has no known advisory any more, and the Security
+  workflow audits it like every other lock.
+  - Semgrep moves to 1.189.0 in the lock and in the policy-scan image, which
+    ends the OpenTelemetry advisories. `requirements/semgrep-overrides.in` puts
+    mcp 1.30.0 and wcmatch 13.0.1 in place of the affected versions that
+    Semgrep asks for, so the lock installs with `--no-deps`.
+  - The official image still carries mcp 1.29.0 and wcmatch 8.5.2.
+    `docs/security.md` names their seven advisories, among them the new
+    GHSA-5fhc-4v76-7q52, with a review by 2027-01-22.
+  - `make lock` makes this lock with `uv`, as pip-tools cannot replace a version
+    that a package demands.
 - The VS Code extension's development lock takes parse5 8.1.1 and the entities
   9.0.0 it requires. parse5 8.0.1 is affected by GHSA-wp8c-jm64-5g84, a denial
   of service through incorrect low-surrogate pairing, which the npm audit gate
@@ -708,11 +719,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   override set, so no other package can resolve an unpatched copy.
 
 - Run Semgrep outside the audited dependency profiles: the repository policy scan
-  uses the official digest-pinned Semgrep 1.184.0 image without network access,
-  and the scanner tests use a separate hash-locked environment. Semgrep pins
-  dependencies with unresolved advisories, so its lock is the one committed
-  lock outside the dependency audit; a guard keeps the image and the lock on
-  one version and keeps Semgrep out of the audited interpreter.
+  uses the official digest-pinned image without network access, and the scanner
+  tests use a separate hash-locked environment. Semgrep pins dependencies with
+  published advisories. A guard keeps the image and the lock on one version and
+  keeps Semgrep out of the audited interpreter.
 
 ### Added
 

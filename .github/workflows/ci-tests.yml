@@ -296,7 +296,7 @@ jobs:
         python -m pip install --no-build-isolation --no-deps .
         python -m venv "$pythonLocation/rigor-semgrep-venv"
         "$pythonLocation/rigor-semgrep-venv/bin/python" -m pip install --require-hashes -r requirements/bootstrap.txt
-        "$pythonLocation/rigor-semgrep-venv/bin/python" -m pip install --require-hashes --no-build-isolation -r requirements/semgrep.txt
+        "$pythonLocation/rigor-semgrep-venv/bin/python" -m pip install --no-deps --require-hashes --no-build-isolation -r requirements/semgrep.txt
         install -m 0755 "$pythonLocation/rigor-semgrep-venv/bin/semgrep" "$pythonLocation/rigor-semgrep-venv/bin/pysemgrep" "$pythonLocation/bin/"
         python -m tools.check_semgrep_isolation
         python -m tools.install_buildx --destination "$pythonLocation/bin/docker-buildx"

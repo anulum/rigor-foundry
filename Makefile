@@ -8,6 +8,7 @@
 
 PYTHON ?= .venv/bin/python
 LOCK_PYTHON ?= $(PYTHON)
+UV ?= uv
 NPM ?= npm
 EDITOR_DIR ?= editors/vscode
 
@@ -46,7 +47,7 @@ lock:
 	$(LOCK_PYTHON) -m piptools compile --allow-unsafe --generate-hashes --strip-extras --upgrade --constraint requirements/ci.txt --output-file requirements/runtime.txt requirements/runtime.in
 	$(LOCK_PYTHON) -m piptools compile --allow-unsafe --generate-hashes --strip-extras --upgrade --constraint requirements/ci.txt --constraint requirements/runtime.txt --output-file requirements/provenance.txt requirements/provenance.in
 	$(LOCK_PYTHON) -m piptools compile --allow-unsafe --generate-hashes --strip-extras --upgrade --constraint requirements/ci.txt --output-file requirements/security.txt requirements/security.in
-	$(LOCK_PYTHON) -m piptools compile --allow-unsafe --generate-hashes --strip-extras --upgrade --constraint requirements/ci.txt --output-file requirements/semgrep.txt requirements/semgrep.in
+	$(UV) pip compile requirements/semgrep.in --override requirements/semgrep-overrides.in --generate-hashes --python-version 3.11.5 --exclude-newer "7 days" --upgrade --output-file requirements/semgrep.txt
 	$(LOCK_PYTHON) -m piptools compile --allow-unsafe --generate-hashes --strip-extras --upgrade --constraint requirements/ci.txt --output-file requirements/test.txt requirements/test.in
 	$(LOCK_PYTHON) -m piptools compile --allow-unsafe --generate-hashes --strip-extras --upgrade --constraint requirements/ci.txt --output-file requirements/native.txt requirements/native.in
 	$(MAKE) lock-bootstrap

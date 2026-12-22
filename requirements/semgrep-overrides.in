@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — Repaired versions inside the isolated Semgrep lock
+
+# Semgrep 1.189.0 asks for mcp==1.29.0 and wcmatch~=8.3. Both have published
+# advisories, and both are repaired in the releases below. The lock is compiled
+# with them, so it installs with --no-deps. Remove a line as soon as Semgrep
+# itself accepts a repaired release.
+mcp==1.30.0
+wcmatch==13.0.1

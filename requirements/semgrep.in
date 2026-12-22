@@ -6,4 +6,4 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Isolated Semgrep scanner lock inputs
 
-semgrep==1.184.0
+semgrep==1.189.0

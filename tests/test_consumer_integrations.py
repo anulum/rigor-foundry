@@ -133,7 +133,9 @@ def test_ci_test_matrix_installs_every_verified_native_fixture() -> None:
         'install -m 0755 "$pythonLocation/rigor-semgrep-venv/bin/semgrep" '
         '"$pythonLocation/rigor-semgrep-venv/bin/pysemgrep" "$pythonLocation/bin/"'
     )
-    assert "-r requirements/semgrep.txt" in test_job
+    assert (
+        "--no-deps --require-hashes --no-build-isolation -r requirements/semgrep.txt" in test_job
+    )
     assert copy in test_job
     assert test_job.index(copy) < test_job.index("python -m tools.check_semgrep_isolation")
     assert test_job.index("python -m tools.check_semgrep_isolation") < test_job.index(

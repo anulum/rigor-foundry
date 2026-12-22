@@ -35,10 +35,10 @@ PYTHON_LOCKS = tuple(
     )
 )
 NODE_LOCK = "editors/vscode/package-lock.json"
-# The owner's 2026-11-23 decision keeps this one lock outside the advisory audit: Semgrep pins
-# advisory-affected dependencies that no compatible release resolves. The lock installs only
-# into a separate environment, and the repository policy scan runs from the digest-pinned
-# image of the same version.
+# The owner's 2026-11-23 decision keeps Semgrep and the packages only it needs out of every
+# other lock. This lock installs only into a separate environment, and the repository policy
+# scan runs from the digest-pinned image of the same version. Its two repaired versions come
+# from requirements/semgrep-overrides.in, so it is audited like every other lock.
 SEMGREP_LOCK = "requirements/semgrep.txt"
 SEMGREP_IMAGE = re.compile(
     r"docker\.io/semgrep/semgrep:(?P<version>[0-9]+\.[0-9]+\.[0-9]+)"
@@ -46,7 +46,9 @@ SEMGREP_IMAGE = re.compile(
 )
 SEMGREP_PIN = re.compile(r"^semgrep==(?P<version>[0-9]+\.[0-9]+\.[0-9]+) \\$", re.MULTILINE)
 AUDIT_FLAGS = "--require-hashes --disable-pip --strict"
-PYTHON_COMMANDS = tuple(f"python -m pip_audit -r {path} {AUDIT_FLAGS}" for path in PYTHON_LOCKS)
+PYTHON_COMMANDS = tuple(
+    f"python -m pip_audit -r {path} {AUDIT_FLAGS}" for path in (*PYTHON_LOCKS, SEMGREP_LOCK)
+)
 # The npm audit runs unfiltered; the gate fails on every finding that no expiring development
 # waiver in .github/dependency-waivers.json covers (see tools/check_dependency_waivers.py).
 NODE_COMMAND = (
@@ -122,29 +124,29 @@ def semgrep_isolation_errors(root: Path, workflow: str) -> list[str]:
     Parameters
     ----------
     root:
-        Actual Git worktree containing the isolated lock and every audited Python lock.
+        Actual Git worktree containing the isolated lock and every other Python lock.
     workflow:
         Security workflow text, which names the digest-pinned policy-scan image.
 
     Returns
     -------
     list[str]
-        Findings for a lock without exactly one Semgrep pin, an audited lock that
+        Findings for a lock without exactly one Semgrep pin, another lock that
         installs Semgrep, an image reference without a digest or used more than once,
         or an image version that differs from the isolated lock.
     """
     try:
         lock = (root / SEMGREP_LOCK).read_text(encoding="utf-8")
-        audited = [(root / path).read_text(encoding="utf-8") for path in PYTHON_LOCKS]
+        others = [(root / path).read_text(encoding="utf-8") for path in PYTHON_LOCKS]
     except (OSError, UnicodeError):
-        return ["cannot read the isolated Semgrep lock and the audited locks"]
+        return ["cannot read the isolated Semgrep lock and the other locks"]
     errors: list[str] = []
     pins = SEMGREP_PIN.findall(lock)
     images = SEMGREP_IMAGE.findall(workflow)
     if len(pins) != 1:
         errors.append("isolated Semgrep lock must pin exactly one Semgrep version")
-    if any(SEMGREP_PIN.search(text) for text in audited):
-        errors.append("an audited dependency lock must not install Semgrep")
+    if any(SEMGREP_PIN.search(text) for text in others):
+        errors.append("only the isolated lock may install Semgrep")
     if len(images) != 1 or workflow.count("semgrep/semgrep") != 1:
         errors.append("security workflow must name one digest-pinned Semgrep image once")
     elif len(pins) == 1 and images[0] != pins[0]:
