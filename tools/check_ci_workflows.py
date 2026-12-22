@@ -24,6 +24,7 @@ from tools.ci_native_workflows import (
 )
 from tools.ci_workflows import (
     CI_WORKFLOWS,
+    LINT_EXECUTABLES_STEP,
     PLAN_DOWNLOAD,
     PYTHON_VERSIONS,
     REQUIRED_JOB,
@@ -34,6 +35,7 @@ from tools.ci_workflows import (
     SHARD_STEP,
     SHARD_TIMINGS_JOB,
     SHARD_UPLOAD,
+    SHELL_AND_CONTAINER_STEP,
     UNION_DOWNLOAD,
     UNION_STEP,
     ci_jobs,
@@ -244,6 +246,7 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
     _require(quality_steps.count(CONTEXT_SOURCE_VALIDATION_STEP) == 1)
     _require(quality_steps.count(DOCSTRING_BUDGET_STEP) == 1)
     _require(quality_steps.count(SECURITY_INSIGHTS_STEP) == 1)
+    _require(quality_steps.count(SHELL_AND_CONTAINER_STEP) == 1)
     test_jobs = documents[CI_WORKFLOWS["test"]]["jobs"]
     check_editor_jobs(documents[CI_WORKFLOWS["vscode"]]["jobs"], root)
     check_native_jobs(test_jobs)
@@ -270,8 +273,9 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
     )
     _require(execution["steps"][:1] == [HARDEN_RUNNER_STEP])
     _require(
-        execution["steps"][-5:]
+        execution["steps"][-6:]
         == [
+            LINT_EXECUTABLES_STEP,
             SECURITY_INSIGHTS_SCHEMA_STEP,
             SARIF_SCHEMA_STEP,
             PLAN_DOWNLOAD,

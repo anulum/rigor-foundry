@@ -77,6 +77,28 @@ SECURITY_INSIGHTS_SCHEMA_STEP = {
     "shell": "bash",
     "run": 'set -euo pipefail\nschema="$RUNNER_TEMP/security-insights-2.2.0.cue"\ncurl --proto \'=https\' --tlsv1.2 --fail --location --output "$schema" "$(python -m tools.check_security_insights url)"\nprintf \'%s  %s\\n\' "$(python -m tools.check_security_insights sha256)" "$schema" | sha256sum --check --strict\n',
 }
+# Tier 0 v2 rows F22 and F23: the pinned linters, installed beside the interpreter. The
+# quality job runs them over the repository; the shards test them over real defects.
+LINT_EXECUTABLES_COMMAND = (
+    "set -euo pipefail\n"
+    "for name in shellcheck hadolint; do\n"
+    "  curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 120 "
+    '--retry 3 --output "$RUNNER_TEMP/$name.download" '
+    '"$(python -m tools.lint_executables url "$name")"\n'
+    '  python -m tools.lint_executables install "$name" '
+    '--download "$RUNNER_TEMP/$name.download"\n'
+    "done\n"
+)
+LINT_EXECUTABLES_STEP = {
+    "name": "Install the pinned ShellCheck and Hadolint",
+    "shell": "bash",
+    "run": LINT_EXECUTABLES_COMMAND,
+}
+SHELL_AND_CONTAINER_STEP = {
+    "name": "Shell scripts and container definitions (pinned ShellCheck and Hadolint)",
+    "shell": "bash",
+    "run": LINT_EXECUTABLES_COMMAND + "python -m tools.check_shell_and_containers\n",
+}
 SHARD_STEP = {
     "name": "Run exhaustive CI-owned suite",
     "env": {

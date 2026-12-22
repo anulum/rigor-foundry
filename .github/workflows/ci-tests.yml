@@ -306,6 +306,14 @@ jobs:
         python -m tools.install_osv_scanner
     - *id003
     - *id004
+    - name: Install the pinned ShellCheck and Hadolint
+      shell: bash
+      run: |
+        set -euo pipefail
+        for name in shellcheck hadolint; do
+          curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 120 --retry 3 --output "$RUNNER_TEMP/$name.download" "$(python -m tools.lint_executables url "$name")"
+          python -m tools.lint_executables install "$name" --download "$RUNNER_TEMP/$name.download"
+        done
     - name: Fetch the pinned Security Insights schema
       shell: bash
       run: |

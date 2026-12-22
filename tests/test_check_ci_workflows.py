@@ -308,12 +308,17 @@ def test_context_source_coverage_cannot_be_removed_or_weakened(
         ("quality", "Docstring consistency budget (pydoclint)"),
         ("quality", "Security Insights schema (pinned CUE)"),
         ("test", "Fetch the pinned Security Insights schema"),
+        (
+            "quality",
+            "Shell scripts and container definitions (pinned ShellCheck and Hadolint)",
+        ),
+        ("test", "Install the pinned ShellCheck and Hadolint"),
     ],
 )
 def test_the_tier0_gate_steps_cannot_be_removed_or_weakened(
     tmp_path: Path, workflow: str, name: str, change: str
 ) -> None:
-    """The C23 budget, the F28 schema vet and the shards' F28 schema fetch stay unconditional.
+    """The Tier 0 rows C23, F22, F23 and F28 keep their steps, unconditional and once each.
 
     Parameters
     ----------

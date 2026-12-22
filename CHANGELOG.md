@@ -7,6 +7,18 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `python -m tools.check_shell_and_containers` (`make lint-shell`) covers Tier 0 v2
+  rows F22 and F23 with ShellCheck 0.12.0 and Hadolint 2.17.0.
+  - It reads every shell script, the shell steps of composite actions and every
+    container definition, at every severity.
+  - Configuration files, option variables and Hadolint's inline ignore comments
+    cannot lower it. An inline ShellCheck directive, an action step in an unknown
+    shell and an empty inventory fail.
+  - `tools/lint_executables.py` pins both executables by digest. The quality
+    workflow and the test shards install them, and the workflow guard keeps both
+    steps.
+  - The image now installs an exact Git version, runs as the numeric account 10001
+    and has an exec-form health check.
 - A disabled evidence verdict for offline witness anchors,
   `rigor_foundry.witness_policy_evidence`. It holds the verifier-supplied
   identities of the service and witness computations to the anchor's policy.
