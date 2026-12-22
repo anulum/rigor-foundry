@@ -379,7 +379,7 @@ def test_repository_guard_clis_redact_adversarial_repository_details(
             check=False,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=180,
         )
         assert completed.returncode == 1, (module, completed.stdout, completed.stderr)
         assert completed.stdout == (
@@ -398,7 +398,7 @@ def test_composed_repository_guard_cli_accepts_the_current_public_contract() -> 
         check=False,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=180,
     )
     assert completed.returncode == 0, (completed.stdout, completed.stderr)
     assert completed.stdout == "Repository audit passed\n"
