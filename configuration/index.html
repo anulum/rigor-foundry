@@ -2534,6 +2534,11 @@ production internals, and direct use of the private preflight runner.</p>
 <p><code>python -m tools.audit</code>, <code>make audit</code>, local preflight, and the CI quality job
 run the same validator. Residuals never count as covered lines and do not lower
 the aggregate branch-coverage threshold.</p>
+<p>The audit also requires <code>.venv</code> to be a physical directory. It accepts one exact
+relative link, <code>GROUP_ENVIRONMENT_LINK</code> in <code>tools/audit.py</code>: the environment that a
+project group's checkouts share, and only from a checkout inside the group's
+<code>repositories</code> directory. The target must be a real directory that the auditing user
+owns and that neither its group nor others can write.</p>
 <p>Repository guard CLIs print only fixed pass/fail status. Precise diagnostic
 strings remain available to trusted in-process callers, while validation
 exceptions also fail closed without a traceback. Neither enters shared logs,

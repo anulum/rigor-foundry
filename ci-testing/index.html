@@ -2088,6 +2088,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#shell-scripts-and-container-definitions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shell scripts and container definitions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#security-insights-schema" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2251,6 +2262,17 @@
     <span class="md-ellipsis">
       
         Pinned strace for race-point tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#shell-scripts-and-container-definitions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shell scripts and container definitions
       
     </span>
   </a>
@@ -2448,6 +2470,34 @@ replaced; only the moment is chosen.</p>
   pinned set stays closed.
 - The job sets <code>RIGOR_REQUIRE_STRACE=1</code>. A shard without strace therefore fails,
   where elsewhere these tests are skipped.</p>
+<h2 id="shell-scripts-and-container-definitions">Shell scripts and container definitions<a class="headerlink" href="#shell-scripts-and-container-definitions" title="Permanent link">&para;</a></h2>
+<p><code>python -m tools.check_shell_and_containers</code> (or <code>make lint-shell</code>) runs the pinned
+ShellCheck 0.12.0 and Hadolint 2.17.0 over the repository.</p>
+<ul>
+<li>ShellCheck reads every shell script, found by its suffix or its interpreter line,
+  and the <code>sh</code>, <code>bash</code>, <code>dash</code> and <code>ksh</code> steps of the composite actions, also when
+  <code>shell</code> is a template such as <code>bash -e {0}</code>. Actionlint already covers the workflow
+  files.</li>
+<li>PowerShell (<code>pwsh</code>) and Python steps are left out, because ShellCheck cannot read
+  them. A step in any other shell fails the check.</li>
+<li>Hadolint reads every file named like a Dockerfile or a Containerfile.</li>
+<li>Both report every severity. Configuration files, option variables such as
+  <code>SHELLCHECK_OPTS</code>, and Hadolint's inline ignore comments have no effect, and an
+  executable with another digest is refused.</li>
+<li>An inline <code># shellcheck</code> directive fails the check, in a script, an action step or a
+  workflow step, because ShellCheck has no option to ignore it.</li>
+<li>A repository without a shell script or without a container definition fails, so the
+  check never passes over an empty list.</li>
+</ul>
+<p>The quality workflow runs the check, and the test shards install the same executables
+for their tests. <code>tools/lint_executables.py</code> holds the release addresses and digests.
+To install both locally:</p>
+<pre><code class="language-bash">for name in shellcheck hadolint; do
+  curl --proto '=https' --tlsv1.2 --fail --location --output &quot;$name.download&quot; \
+    &quot;$(python -m tools.lint_executables url &quot;$name&quot;)&quot;
+  python -m tools.lint_executables install &quot;$name&quot; --download &quot;$name.download&quot;
+done
+</code></pre>
 <h2 id="security-insights-schema">Security Insights schema<a class="headerlink" href="#security-insights-schema" title="Permanent link">&para;</a></h2>
 <p><code>SECURITY-INSIGHTS.yml</code> is checked twice.
 - <strong>Quality workflow.</strong> The step "Security Insights schema (pinned CUE)" installs
