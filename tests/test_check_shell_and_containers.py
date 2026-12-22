@@ -246,7 +246,7 @@ def test_an_inline_shellcheck_directive_is_a_finding_wherever_it_stands(tmp_path
             "prose.sh": "#!/bin/sh\n# Read by shellcheck in CI; ShellCheck is pinned.\n",
         },
     )
-    (root / "tool.sh").write_bytes(b"#!/bin/sh\n# caf\xe9\n" + hidden.encode())
+    (root / "tool.sh").write_bytes(b"#!/bin/sh\n# \xe9\n" + hidden.encode())
     assert _lint(root) == tuple(
         f"{place}: a ShellCheck directive could lower the check; change the code instead"
         for place in (

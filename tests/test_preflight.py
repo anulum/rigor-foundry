@@ -25,6 +25,7 @@ def test_local_preflight_never_embeds_the_exhaustive_test_suite() -> None:
         steps = preflight_commands(fast=fast)
         rendered = "\n".join(" ".join(step.argv) for step in steps)
         assert sys.executable in rendered
+        assert "tools.check_typos" in rendered
         assert "pytest" not in rendered
         assert all(step.timeout_seconds > 0 for step in steps)
 

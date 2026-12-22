@@ -140,6 +140,10 @@ documentation and unit checks. The commit hook runs that same target; the
 pre-push hook uses `make preflight-fast`, which combines Python checks with
 the editor checks. These commands require the locked editor dependencies.
 
+Both preflights check the spelling with the Typos release that the hosted quality
+job runs. Install it once with `python -m tools.install_typos`; it is a Linux x86-64
+program. `make typos` runs this check alone.
+
 The full `make preflight` additionally runs native editor coverage, including
 the actual single-folder and multi-root Extension Development Hosts. On a Linux machine without a display,
 run `xvfb-run -a make preflight`. The direct `python -m tools.preflight` command

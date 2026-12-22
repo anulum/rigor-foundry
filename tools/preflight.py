@@ -50,6 +50,7 @@ def preflight_commands(
     python_roots = ("src", "tools", "tests", "fuzz", "benchmarks")
     commands = [
         PreflightStep((python, "-m", "tools.check_descriptive_production_naming"), 60),
+        PreflightStep((python, "-m", "tools.check_typos"), 60),
         PreflightStep((python, "-m", "tools.audit"), 180),
         PreflightStep((python, "-m", "ruff", "check", *python_roots), 180),
         PreflightStep(

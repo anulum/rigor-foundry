@@ -8,7 +8,6 @@
 
 PYTHON ?= .venv/bin/python
 LOCK_PYTHON ?= $(PYTHON)
-TYPOS ?= typos
 NPM ?= npm
 EDITOR_DIR ?= editors/vscode
 
@@ -71,7 +70,7 @@ bandit:
 	$(PYTHON) -m bandit -q -c pyproject.toml -r src/rigor_foundry tools
 
 typos:
-	$(TYPOS) --config _typos.toml
+	$(PYTHON) -m tools.check_typos
 
 lint-shell:
 	$(PYTHON) -m tools.check_shell_and_containers

@@ -7,6 +7,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `python -m tools.check_typos` (`make typos`) runs the pinned Typos release, and the
+  local preflight includes it. The hosted quality job alone ran it before, so a
+  misspelt word was found only after the push.
 - `python -m tools.check_shell_and_containers` (`make lint-shell`) covers Tier 0 v2
   rows F22 and F23 with ShellCheck 0.12.0 and Hadolint 2.17.0.
   - It reads every shell script, the shell steps of composite actions and every
