@@ -18,6 +18,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
+import { environmentWithoutCoverage } from "../support/childEnvironment.js";
 
 /**
  * Exercise complete public process lifecycles using real Linux process groups and pipes.
@@ -86,14 +87,12 @@ async function run(): Promise<void> {
       "const child=spawn(process.execPath,['-e',process.argv[2],String(process.pid),process.argv[3],process.argv[4]],{detached:true,stdio:['ignore',1,2],env:process.env});",
       "fs.writeFileSync(process.argv[1],String(process.pid));child.unref();",
     ].join("\n");
-    const environment = { ...process.env };
-    delete environment["NODE_V8_COVERAGE"];
     await assert.rejects(
       runCli(process.execPath, ["-e", leaderProgram, identity, writerProgram, group, completed], {
         cwd: root,
         timeoutMilliseconds: 5000,
         maximumOutputBytes: 1024,
-        environment,
+        environment: environmentWithoutCoverage(),
       }),
       (error: unknown): boolean => {
         assert.ok(error instanceof CommandExecutionFailure);

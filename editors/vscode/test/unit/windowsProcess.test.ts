@@ -18,6 +18,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { environmentWithoutCoverage } from "../support/childEnvironment.js";
 
 void test(
   "delivers finite binary stdin completely before reporting successful native settlement",
@@ -75,13 +76,11 @@ void test(
       "fs.closeSync(0);process.exit(0);",
     ].join("\n");
     // The fixture exits on its own while the runner ends it, which can cut V8's coverage
-    // file at exit; it runs no counted code, so it does not inherit NODE_V8_COVERAGE.
-    const environment = { ...process.env };
-    delete environment["NODE_V8_COVERAGE"];
+    // file at exit; it runs no counted code, so it gets no NODE_V8_COVERAGE.
     await assert.rejects(
       runWindowsCommand(process.execPath, ["-e", program, identity], {
         cwd: root,
-        environment,
+        environment: environmentWithoutCoverage(),
         timeoutMilliseconds: 10_000,
         maximumOutputBytes: 8192,
         input: Buffer.alloc(1_048_577, 97),

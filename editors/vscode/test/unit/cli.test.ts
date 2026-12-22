@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
 import { EvidenceRefusal } from "../../src/contracts.js";
+import { environmentWithoutCoverage } from "../support/childEnvironment.js";
 
 /**
  * Register and await real child-process cases while preserving the native test runner's verdicts.
@@ -131,9 +132,7 @@ async function run(): Promise<void> {
 
   await test("enforces one combined stdout and stderr ceiling", async () => {
     // The fixture exits on its own while the runner ends it, which can cut V8's coverage
-    // file at exit; it runs no counted code, so it does not inherit NODE_V8_COVERAGE.
-    const environment = { ...process.env };
-    delete environment["NODE_V8_COVERAGE"];
+    // file at exit; it runs no counted code, so it gets no NODE_V8_COVERAGE.
     await assert.rejects(
       runCli(
         process.execPath,
@@ -142,7 +141,7 @@ async function run(): Promise<void> {
           cwd: process.cwd(),
           timeoutMilliseconds: 5000,
           maximumOutputBytes: 9,
-          environment,
+          environment: environmentWithoutCoverage(),
         },
       ),
       /CLI output exceeded 9 bytes/u,
@@ -193,8 +192,6 @@ async function run(): Promise<void> {
       await rm(root, { recursive: true, force: true });
     });
     const identity = path.join(root, "pid.txt");
-    const environment = { ...process.env };
-    delete environment["NODE_V8_COVERAGE"];
     await assert.rejects(
       runCli(
         process.execPath,
@@ -211,7 +208,7 @@ async function run(): Promise<void> {
           cwd: root,
           timeoutMilliseconds: 5000,
           maximumOutputBytes: 1024,
-          environment,
+          environment: environmentWithoutCoverage(),
         },
       ),
       (error: unknown): boolean => {
