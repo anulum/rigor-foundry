@@ -13,14 +13,17 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import cast
+from typing import Final, cast
 
 from .clause_semantics_scope_v2 import (
     bind_clause_scope_groups_v2,
     validate_clause_scope_v2,
 )
+from .project_record_folders import RESOLVER_RECORDS, RecordLayout
 from .project_registry_models import ProjectRegistration, ProjectRegistry, ProjectRegistryGroup
 from .stable_reads import open_directory_no_follow
+
+_RECORD_FORMS: Final = frozenset({"project-coordination", "group-project-records"})
 
 
 @dataclass(frozen=True)
@@ -61,6 +64,7 @@ def _expand_one(
     project: ProjectRegistration,
     group: ProjectRegistryGroup,
     registry: ProjectRegistry,
+    records: RecordLayout,
 ) -> tuple[str, ...]:
     """Resolve only the closed v2 template forms; preserve literal selectors."""
     form, separator, value = selector.partition(":")
@@ -81,8 +85,8 @@ def _expand_one(
         return (_path(root, project.canonical_path),)
     if form == "project-coordination":
         return tuple(
-            _path(root, f".coordination/{area}/{project.project_id}")
-            for area in ("handovers", "sessions")
+            _path(root, f".coordination/{folder}")
+            for folder in records.folders(group_id=group.group_id, project_id=project.project_id)
         )
     if form == "group-workspace":
         tail = f"/{project.project_id}" if "/" in value else ""
@@ -94,9 +98,9 @@ def _expand_one(
         if form == "group-projects":
             return tuple(_path(root, item.canonical_path) for item in members)
         return tuple(
-            _path(root, f".coordination/{area}/{item.project_id}")
+            _path(root, f".coordination/{folder}")
             for item in members
-            for area in ("handovers", "sessions")
+            for folder in records.folders(group_id=group.group_id, project_id=item.project_id)
         )
     if form == "group-memory":
         return (_path(root, f"{group.root_path}/agentic_group_memory"),)
@@ -111,6 +115,17 @@ def _expand_one(
         if item.group_id == value and item.lifecycle_state == "active"
     )
     return (_path(root, f"{foreign.root_path}/agentic_group_exchange/inbox"),)
+
+
+def _require_record_areas(root: Path, records: RecordLayout) -> None:
+    """Refuse a layout whose areas the root does not have: its scope would match nothing."""
+    for area in (records.sessions, records.handovers):
+        try:
+            os.close(open_directory_no_follow(root / ".coordination" / area))
+        except OSError as exc:
+            raise PermissionError(
+                "clause scope record areas of the selected resolver are absent"
+            ) from exc
 
 
 def _wholly_excluded(target: str, exclusion: str) -> bool:
@@ -163,7 +178,10 @@ def expand_clause_scope_v2(
     monorepo_root : Path
         Canonical absolute root opened without following directory links.
     resolver_version : str
-        Must be registry-v1-interim; other resolver identifiers refuse.
+        ``registry-v1-interim`` for records in ``.coordination/sessions/<project>`` and
+        ``.coordination/handovers/<project>``, ``registry-v1-grouped-records`` for
+        ``.coordination/session_logs/<group>/<project>`` and
+        ``.coordination/session_handovers/<group>/<project>``. Others refuse.
 
     Returns
     -------
@@ -177,11 +195,14 @@ def expand_clause_scope_v2(
     PermissionError
         For an unsupported resolver or profiled layout, mismatched registry,
         inactive project or group, invalid root, forbidden group reference,
-        or a veto or constraint target fully removed by exclusions.
+        a scope of coordination records under a root without the areas of the
+        selected layout, or a veto or constraint target fully removed by
+        exclusions.
     OSError
         If no-follow opening of the actual deployment root fails.
     """
-    if resolver_version != "registry-v1-interim":
+    records = RESOLVER_RECORDS.get(resolver_version)
+    if records is None:
         raise PermissionError("selected clause scope resolver is unavailable")
     if (
         ProjectRegistry.from_bytes(registry.to_bytes()) != registry
@@ -221,22 +242,37 @@ def expand_clause_scope_v2(
         ),
     )
     exclusion_values = cast(list[str], scope["exclusions"])
+    target_values = cast(list[str], scope["targets"])
+    if any(
+        item.partition(":")[0] in _RECORD_FORMS for item in (*target_values, *exclusion_values)
+    ):
+        _require_record_areas(monorepo_root, records)
     exclusions = tuple(
         sorted(
             {
                 resolved
                 for value in exclusion_values
                 for resolved in _expand_one(
-                    value, root=monorepo_root, project=project, group=group, registry=registry
+                    value,
+                    root=monorepo_root,
+                    project=project,
+                    group=group,
+                    registry=registry,
+                    records=records,
                 )
             },
             key=lambda item: item.encode("utf-8"),
         )
     )
     targets: set[str] = set()
-    for value in cast(list[str], scope["targets"]):
+    for value in target_values:
         element = _expand_one(
-            value, root=monorepo_root, project=project, group=group, registry=registry
+            value,
+            root=monorepo_root,
+            project=project,
+            group=group,
+            registry=registry,
+            records=records,
         )
         if subject != "admit" and (
             not element

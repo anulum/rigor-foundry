@@ -94,6 +94,18 @@ def test_canonical_body_round_trip_and_fresh_mapping() -> None:
     assert len(parsed.body_digest) == 64
 
 
+def test_the_resolver_versions_of_the_body_are_closed() -> None:
+    """The body names one of three resolvers; the last one has no expansion yet."""
+    body = _body()
+    for version in ("registry-v1-interim", "registry-v1-grouped-records", "pcs-k2-v1"):
+        body["resolver_version"] = version
+        assert _parse(body).to_dict()["resolver_version"] == version
+    for version in ("registry-v1", "registry-v1-grouped", ""):
+        body["resolver_version"] = version
+        with pytest.raises(ValueError, match="resolver_version differs"):
+            _parse(body)
+
+
 def test_noncanonical_and_duplicate_key_wires_refuse() -> None:
     """Whitespace aliases and duplicate JSON keys cannot sign a second meaning."""
     valid = canonical_journal_json_v2(_body())

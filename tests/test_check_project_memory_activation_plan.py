@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 from hang_guard import HANG_GUARD_SECONDS
 from project_registry_large import SELECTOR_PAYLOAD_BYTES
-from test_project_memory_activation_plan import profiled_proposal, proposal
+from test_project_memory_activation_plan import grouped_proposal, profiled_proposal, proposal
 
 from rigor_foundry.project_registry_cutover import PROJECT_REGISTRY_MAX_TRANSACTION_BYTES
 from rigor_foundry.project_registry_models import PROJECT_REGISTRY_MAX_CONSUMERS
@@ -30,6 +30,7 @@ def inputs(
     root: Path,
     *,
     profiled: bool = False,
+    grouped: bool = False,
     selector_sizes: Sequence[int] = (),
     index_padding: int = 0,
 ) -> list[str]:
@@ -41,6 +42,8 @@ def inputs(
         Existing fixture directory for proposal bytes and consumer outputs.
     profiled
         Select the deployment-profile-bound proposal variant.
+    grouped
+        Select the proposal with the records below the owning group.
     selector_sizes
         Payload lengths of extra global audit selectors.
     index_padding
@@ -52,6 +55,7 @@ def inputs(
         Input paths followed by explicit previous/candidate consumer-output arguments.
     """
     p = profiled_proposal() if profiled else proposal(selector_sizes=selector_sizes)
+    p = grouped_proposal() if grouped else p
     p.index = p.index[:-1] + b"." * index_padding + b"\n"
     entries = (
         ("previous.json", p.previous.to_bytes()),
@@ -78,14 +82,12 @@ def inputs(
     return args
 
 
-@pytest.mark.parametrize("profiled", [False, True])
-def test_process_checks_proposal_without_changing_any_input(
-    tmp_path: Path, profiled: bool
-) -> None:
-    """Check both proposal schemas in a real process without changing bytes, modes or timestamps."""
-    args = inputs(tmp_path, profiled=profiled)
-    if profiled:
-        args.extend(("--schema-version", "project-memory-activation-plan-binding.v2"))
+@pytest.mark.parametrize("version", ["default", "v1", "v2", "v3"])
+def test_process_checks_proposal_without_changing_any_input(tmp_path: Path, version: str) -> None:
+    """Check every proposal schema in a real process without changing bytes, modes or times."""
+    args = inputs(tmp_path, profiled=version == "v2", grouped=version == "v3")
+    if version != "default":
+        args.extend(("--schema-version", f"project-memory-activation-plan-binding.{version}"))
     before = {
         p.name: (p.read_bytes(), p.stat().st_mode, p.stat().st_mtime_ns)
         for p in tmp_path.iterdir()

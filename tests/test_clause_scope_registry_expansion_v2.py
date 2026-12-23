@@ -17,6 +17,9 @@ from test_project_registry_models import group, profiled_registry, project
 from test_project_registry_models import registry as project_registry
 
 from rigor_foundry.clause_scope_registry_expansion_v2 import expand_clause_scope_v2
+from rigor_foundry.clause_selector_match_v2 import match_clause_selector_v2
+from rigor_foundry.effect_target_table_v2 import EffectTargetTableV2
+from rigor_foundry.project_record_folders import RESOLVER_RECORDS
 from rigor_foundry.project_registry_models import ProjectRegistry
 
 _SCHEMA = "rigor.clause-scope-selector.v2"
@@ -118,6 +121,7 @@ def test_all_registry_forms_expand_from_current_generation(
     tmp_path: Path, selector: str, expected: tuple[str, ...]
 ) -> None:
     """Every registered template resolves to the exact pinned path set."""
+    _record_areas(tmp_path, "registry-v1-interim")
     effect_class = (
         "read"
         if selector == "monorepo-read-root"
@@ -130,6 +134,100 @@ def test_all_registry_forms_expand_from_current_generation(
     assert _expand(tmp_path, selector, effect_class=effect_class) == tuple(
         f"path:{tmp_path / path}" for path in expected
     )
+
+
+def _record_areas(root: Path, resolver_version: str) -> None:
+    """Make the folders in which the resolver's layout keeps every record."""
+    records = RESOLVER_RECORDS[resolver_version]
+    for area in (records.sessions, records.handovers):
+        (root / ".coordination" / area).mkdir(parents=True)
+
+
+def test_grouped_records_stand_below_the_owning_group(tmp_path: Path) -> None:
+    """The second resolver names the folder of the group in every record path."""
+    version = "registry-v1-grouped-records"
+    _record_areas(tmp_path, version)
+    base = f"path:{tmp_path}/.coordination"
+    assert _expand(tmp_path, "project-coordination:PROJECT-A", resolver_version=version) == (
+        f"{base}/session_handovers/GROUP-A/PROJECT-A",
+        f"{base}/session_logs/GROUP-A/PROJECT-A",
+    )
+    assert _expand(tmp_path, "group-project-records:GROUP-A", resolver_version=version) == (
+        f"{base}/session_handovers/GROUP-A/PROJECT-A",
+        f"{base}/session_handovers/GROUP-A/PROJECT-B",
+        f"{base}/session_logs/GROUP-A/PROJECT-A",
+        f"{base}/session_logs/GROUP-A/PROJECT-B",
+    )
+    other = "project-root:PROJECT-A"
+    assert _expand(tmp_path, other, resolver_version=version) == _expand(tmp_path, other)
+
+
+@pytest.mark.parametrize("version", RESOLVER_RECORDS)
+@pytest.mark.parametrize("missing", ["sessions", "handovers"])
+@pytest.mark.parametrize(
+    "selector", ["project-coordination:PROJECT-A", "group-project-records:GROUP-A"]
+)
+@pytest.mark.parametrize("place", ["targets", "exclusions"])
+def test_records_that_the_root_does_not_have_refuse(
+    tmp_path: Path, version: str, missing: str, selector: str, place: str
+) -> None:
+    """A veto over folders that do not exist would forbid nothing, and say so nowhere."""
+    selected = _registry()
+    _record_areas(tmp_path, version)
+    lists = {"targets": ["path:/tmp/rigor"], "exclusions": []}
+    scope = {"schema": _SCHEMA, **lists, place: [selector]}
+
+    def expand() -> int:
+        return len(
+            expand_clause_scope_v2(
+                scope=scope,
+                subject="veto",
+                effect_class="local-file-write",
+                project_id="PROJECT-A",
+                registry=selected,
+                expected_registry_sha256=selected.registry_sha256,
+                monorepo_root=tmp_path,
+                resolver_version=version,
+            ).targets
+        )
+
+    assert expand() > 0
+    area = tmp_path / ".coordination" / str(getattr(RESOLVER_RECORDS[version], missing))
+    area.rename(tmp_path / "elsewhere")
+    with pytest.raises(PermissionError, match="record areas of the selected resolver are absent"):
+        expand()
+    area.symlink_to(tmp_path / "elsewhere", target_is_directory=True)
+    with pytest.raises(PermissionError, match="record areas of the selected resolver are absent"):
+        expand()
+
+
+@pytest.mark.parametrize("version", RESOLVER_RECORDS)
+def test_a_veto_matches_a_record_only_in_the_layout_of_its_resolver(
+    tmp_path: Path, version: str
+) -> None:
+    """The expanded veto reaches a record of its own layout and none of the other one."""
+    for known in RESOLVER_RECORDS:
+        _record_areas(tmp_path, known)
+    selectors = _expand(
+        tmp_path, "project-coordination:PROJECT-A", subject="veto", resolver_version=version
+    )
+    for known, layout in RESOLVER_RECORDS.items():
+        for folder in layout.folders(group_id="GROUP-A", project_id="PROJECT-A"):
+            matched = [
+                match_clause_selector_v2(
+                    selector=selector,
+                    subject="veto",
+                    exclusion=False,
+                    effect_class="local-file-write",
+                    project_id="PROJECT-A",
+                    target_kind="filesystem-path",
+                    target_form="path",
+                    target_value=f"{tmp_path}/.coordination/{folder}/record.md",
+                    target_table=EffectTargetTableV2.build(),
+                )
+                for selector in selectors
+            ]
+            assert any(matched) == (known == version)
 
 
 def test_literal_forms_and_exclusions_remain_exact(tmp_path: Path) -> None:

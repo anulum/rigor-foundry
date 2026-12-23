@@ -187,14 +187,28 @@ normalisation. It retains the native source limitations above; the proof is a
 ratification dependency with `guard_admissible == False`.
 
 `expand_clause_scope_v2()` resolves templates against the selected active
-project, owning group and exact registry generation. Its
-`registry-v1-interim` resolver accepts only the unprofiled v1 layout. A
-profiled registry is explicitly refused: this resolver does not implement its
-parent-layer contract and cannot guess coordination, workspace or exchange
-paths. Concrete target matching remains a separate consumer responsibility.
+project, owning group and exact registry generation. Both of its resolvers
+accept only the unprofiled v1 layout. A profiled registry is explicitly
+refused: they do not implement its parent-layer contract and cannot guess
+coordination, workspace or exchange paths. Concrete target matching remains a
+separate consumer responsibility.
 A veto or constraint target element wholly removed by its exclusions refuses;
 path containment uses component boundaries, and URL, endpoint and host
 exclusions require matching forms and exact values.
+
+The resolver version says where the deployment's coordination folder holds the
+records that `project-coordination` and `group-project-records` name:
+
+| Resolver version | Session logs | Handovers |
+| --- | --- | --- |
+| `registry-v1-interim` | `sessions/<project>` | `handovers/<project>` |
+| `registry-v1-grouped-records` | `session_logs/<group>/<project>` | `session_handovers/<group>/<project>` |
+
+A scope with one of these two forms is refused when the root does not have both
+areas of the selected layout as real directories. Otherwise a veto over folders
+that do not exist would forbid nothing. The folder of a project may be missing,
+because its first record creates it. The other areas of the coordination folder,
+such as reviews and decisions, belong to neither form; name them with `path:`.
 
 `HostSelectedClauseSemanticsVerifierV2.verified_lease()` combines the selected
 rule-chain lease, signed reference binding, exact owner ratification and

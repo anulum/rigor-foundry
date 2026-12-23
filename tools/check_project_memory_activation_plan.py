@@ -12,7 +12,11 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from rigor_foundry.project_memory_activation_plan import validate_project_memory_activation_plan
+from rigor_foundry.project_memory_activation_plan import (
+    ACTIVATION_BINDING_SCHEMA_VERSIONS,
+    PROJECT_MEMORY_ACTIVATION_BINDING_SCHEMA_VERSION,
+    validate_project_memory_activation_plan,
+)
 from rigor_foundry.project_memory_models import ProjectMemoryManifest
 from rigor_foundry.project_memory_primitives import (
     PROJECT_MEMORY_MAX_INDEX_BYTES,
@@ -58,11 +62,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--candidate-output", type=Path, action="append", default=[])
     parser.add_argument(
         "--schema-version",
-        choices=(
-            "project-memory-activation-plan-binding.v1",
-            "project-memory-activation-plan-binding.v2",
-        ),
-        default="project-memory-activation-plan-binding.v1",
+        choices=ACTIVATION_BINDING_SCHEMA_VERSIONS,
+        default=PROJECT_MEMORY_ACTIVATION_BINDING_SCHEMA_VERSION,
     )
     args = parser.parse_args(argv)
     remaining = PROJECT_REGISTRY_MAX_TRANSACTION_BYTES

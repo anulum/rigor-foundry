@@ -18,6 +18,7 @@ from .project_memory_primitives import (
     PROJECT_MEMORY_MAX_INDEX_BYTES,
     PROJECT_MEMORY_MAX_MANIFEST_BYTES,
 )
+from .project_record_folders import FLAT_RECORDS, GROUPED_RECORDS
 from .project_registry_cutover import (
     ProjectRegistryCutoverPlan,
     validate_project_registry_transition,
@@ -34,7 +35,15 @@ from .project_registry_views import (
 
 PROJECT_MEMORY_ACTIVATION_BINDING_SCHEMA_VERSION = "project-memory-activation-plan-binding.v1"
 PROFILED_MEMORY_ACTIVATION_BINDING_SCHEMA_VERSION = "project-memory-activation-plan-binding.v2"
+GROUPED_MEMORY_ACTIVATION_BINDING_SCHEMA_VERSION = "project-memory-activation-plan-binding.v3"
 PROJECT_MEMORY_BOOTSTRAP_SCHEMA_VERSION = "project-memory.bootstrap.v1"
+
+ACTIVATION_BINDING_SCHEMA_VERSIONS = (
+    PROJECT_MEMORY_ACTIVATION_BINDING_SCHEMA_VERSION,
+    PROFILED_MEMORY_ACTIVATION_BINDING_SCHEMA_VERSION,
+    GROUPED_MEMORY_ACTIVATION_BINDING_SCHEMA_VERSION,
+)
+"""Every version that an activation plan can name."""
 
 
 class ProjectMemoryActivationPlanInvalid(ValueError):
@@ -68,9 +77,12 @@ def validate_project_memory_activation_plan(
     bootstrap_index : bytes
         Original bounded UTF-8 bootstrap index bytes to preserve.
     schema_version : str, default=PROJECT_MEMORY_ACTIVATION_BINDING_SCHEMA_VERSION
-        Explicit project-memory-activation-plan-binding.v1 (legacy default) or
-        project-memory-activation-plan-binding.v2. V2 requires identical profiles
-        in both registries and memory; selecting it does not grant write authority.
+        Explicit project-memory-activation-plan-binding.v1 (legacy default),
+        project-memory-activation-plan-binding.v2 or
+        project-memory-activation-plan-binding.v3. V2 requires identical profiles
+        in both registries and memory. V3 is v1 for a deployment that keeps the
+        session logs and handovers in a folder of the owning group. Selecting a
+        version does not grant write authority.
 
     Returns
     -------
@@ -92,10 +104,7 @@ def validate_project_memory_activation_plan(
     publication outputs and unchanged predecessors while holding write locks.
     A caller-supplied actor or digest is not proof of those conditions.
     """
-    if schema_version not in {
-        PROJECT_MEMORY_ACTIVATION_BINDING_SCHEMA_VERSION,
-        PROFILED_MEMORY_ACTIVATION_BINDING_SCHEMA_VERSION,
-    }:
+    if schema_version not in ACTIVATION_BINDING_SCHEMA_VERSIONS:
         raise ProjectMemoryActivationPlanInvalid("activation binding schema is unsupported")
     profiled = schema_version == PROFILED_MEMORY_ACTIVATION_BINDING_SCHEMA_VERSION
     previous = ProjectRegistry.from_bytes(previous.to_bytes())
@@ -105,7 +114,7 @@ def validate_project_memory_activation_plan(
         or memory.profile is not None
     ):
         raise ProjectMemoryActivationPlanInvalid(
-            "v1 memory activation cannot consume a profiled registry"
+            "unprofiled memory activation cannot consume a profiled registry"
         )
     memory = ProjectMemoryManifest.from_bytes(memory.to_bytes())
     cutover = ProjectRegistryCutoverPlan.build(
@@ -173,13 +182,17 @@ def validate_project_memory_activation_plan(
     else:
         group = next(g for g in previous.groups if g.group_id == selected.owning_group_id)
         memory_root = selected.canonical_path + "/agentic_project_memory"
+        grouped = schema_version == GROUPED_MEMORY_ACTIVATION_BINDING_SCHEMA_VERSION
+        sessions, handovers = (GROUPED_RECORDS if grouped else FLAT_RECORDS).folders(
+            group_id=group.group_id, project_id=selected.project_id
+        )
         targets = {
             "ecosystem-boot": "AGENTS.md",
             "ecosystem-rules": "agentic-shared/SHARED_CONTEXT.md",
             "ecosystem-memory": "agentic-shared/memory/INDEX.md",
             "group-memory": group.memory_index_path,
-            "project-sessions": f".coordination/sessions/{selected.project_id}",
-            "project-handovers": f".coordination/handovers/{selected.project_id}",
+            "project-sessions": f".coordination/{sessions}",
+            "project-handovers": f".coordination/{handovers}",
             "vendor-memory": "agentic-shared/memory/vendors",
         }
         for parent in memory.parents:

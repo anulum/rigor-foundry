@@ -84,7 +84,7 @@ def test_v1_activation_refuses_profiled_registry(side: str) -> None:
             ),
         )
     with pytest.raises(
-        ValueError, match="v1 memory activation cannot consume a profiled registry"
+        ValueError, match="unprofiled memory activation cannot consume a profiled registry"
     ):
         p.check()
 
@@ -248,12 +248,49 @@ def test_profiled_activation_requires_explicit_version_and_exact_objects() -> No
     digest = p.check(schema)
     assert digest == p.check(schema)
     assert len(digest) == 64
-    with pytest.raises(ValueError, match="v1 memory activation"):
-        p.check()
+    for unprofiled in ("v1", "v3"):
+        with pytest.raises(ValueError, match="unprofiled memory activation"):
+            p.check(f"project-memory-activation-plan-binding.{unprofiled}")
     with pytest.raises(ValueError, match="unsupported"):
         p.check("project-memory-activation-plan-binding.v99")
     p.index += b"\n"
     assert p.check(schema) != digest
+
+
+def grouped_proposal() -> Proposal:
+    """Build the proposal of a deployment with the records below the owning group."""
+    p = proposal()
+    root = p.previous.projects[0].canonical_path + "/agentic_project_memory"
+    grouped = {
+        "project-sessions": ".coordination/session_logs/GROUP-A/PROJECT-A",
+        "project-handovers": ".coordination/session_handovers/GROUP-A/PROJECT-A",
+    }
+    rebuild_memory(
+        p,
+        parents=tuple(
+            ProjectMemoryParent(q.kind, posixpath.relpath(grouped[q.kind], root))
+            if q.kind in grouped
+            else q
+            for q in p.memory.parents
+        ),
+    )
+    return p
+
+
+def test_each_unprofiled_version_accepts_the_record_folders_of_its_layout() -> None:
+    """The third version is the first one with the records below the owning group."""
+    first, third = (f"project-memory-activation-plan-binding.{n}" for n in ("v1", "v3"))
+    flat, grouped = proposal(), grouped_proposal()
+    assert len({flat.check(first), grouped.check(third)}) == 2
+    refused = [(flat, third), (grouped, first)]
+    for kind in ("project-sessions", "project-handovers"):
+        mixed = proposal()
+        both = zip(grouped.memory.parents, flat.memory.parents, strict=True)
+        rebuild_memory(mixed, parents=tuple(old if new.kind == kind else new for new, old in both))
+        refused.append((mixed, third))
+    for p, version in refused:
+        with pytest.raises(ValueError, match="memory parent does not match its project layer"):
+            p.check(version)
 
 
 @pytest.mark.parametrize(

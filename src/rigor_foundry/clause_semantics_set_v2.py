@@ -17,6 +17,7 @@ from typing import Final, cast
 from .clause_semantics_scope_v2 import validate_clause_scope_v2
 from .effect_journal_records_v2 import canonical_journal_json_v2
 from .model_primitives import require_digest, require_identifier
+from .project_record_folders import RESOLVER_RECORDS
 from .project_registry_primitives import ProjectRegistryInvalid, project_registry_strict_json
 
 _BODY_FIELDS: Final = frozenset(
@@ -272,7 +273,7 @@ class ClauseSemanticsSetV2:
         )
         if len(set(successors)) != len(successors):
             raise ValueError("semantics successor clauses repeat")
-        if body["resolver_version"] not in ("registry-v1-interim", "pcs-k2-v1"):
+        if body["resolver_version"] not in (*RESOLVER_RECORDS, "pcs-k2-v1"):
             raise ValueError("semantics resolver_version differs")
         entries = body["entries"]
         if not isinstance(entries, list):

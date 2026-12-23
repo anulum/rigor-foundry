@@ -90,7 +90,7 @@ def prepare_project_memory_activation_content(
         inventory, counting every prior and candidate artifact occurrence.
         Auxiliary snapshot, journal and temporary write budgets are separate.
     schema_version : str, default='project-memory-activation-plan-binding.v1'
-        Explicit existing activation binding version; no inferred v1/v2 upgrade.
+        Explicit existing activation binding version; no inferred upgrade.
 
     Returns
     -------

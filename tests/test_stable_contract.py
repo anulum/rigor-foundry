@@ -183,6 +183,9 @@ _SCHEMA_DISCOVERY_EXCLUSIONS = {
     "project_memory_activation_plan.PROFILED_MEMORY_ACTIVATION_BINDING_SCHEMA_VERSION": (
         "profile-bound private memory activation proposal, not a public activation receipt"
     ),
+    "project_memory_activation_plan.GROUPED_MEMORY_ACTIVATION_BINDING_SCHEMA_VERSION": (
+        "private memory activation proposal for records below their group, not a public receipt"
+    ),
     "project_memory_activation_plan.PROJECT_MEMORY_BOOTSTRAP_SCHEMA_VERSION": (
         "non-ratified private scaffold-only memory envelope, never public project memory"
     ),

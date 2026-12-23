@@ -22,6 +22,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `python -m tools.capture_release_facts` writes that snapshot and the results of every
   workflow job of the commit (`rigor.github.jobs.v1`) from GitHub's and PyPI's answers.
   An answer that it cannot read ends it without a file.
+- The clause scope resolver `registry-v1-grouped-records` and the memory activation
+  binding `project-memory-activation-plan-binding.v3` read the session logs and
+  handovers of a project from a folder of the owning group. The earlier versions keep
+  their folders.
 - `python -m tools.preflight` runs every static check of the hosted quality job, read
   from its workflow. Six of them ran only after the push before, among them the workflow
   guard and the format check. A hosted command without a decision stops the preflight.
@@ -799,6 +803,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A clause scope over the coordination records of a project or a group is refused when
+  the root does not have the folders that its resolver names. A veto over folders that
+  had moved forbade nothing, without a word.
 - The `tier0-audit` rows about the hosted runs follow what a workflow runs through Make:
   the recipe of each named target, its prerequisites, the targets a recipe calls itself
   and the files that the Makefile includes by name. A workflow that only says `make ci`

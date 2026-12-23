@@ -249,5 +249,5 @@ def test_content_preparation_cannot_bypass_cross_object_validation() -> None:
 
 def test_content_preparation_does_not_infer_profile_upgrade() -> None:
     """Require explicit v2 selection rather than interpreting profiled inputs as v1."""
-    with pytest.raises(ValueError, match="v1 memory activation"):
+    with pytest.raises(ValueError, match="unprofiled memory activation"):
         prepare(profiled_proposal())
