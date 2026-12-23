@@ -75,7 +75,7 @@ def _write_osv_fixture(repository: GitRepository, cache: Path) -> None:
             json.dumps(vulnerability, sort_keys=True, separators=(",", ":")),
         )
     payload = output.getvalue()
-    archive_path = cache / "osv-scanner" / "PyPI" / "all.zip"
+    archive_path = cache / "osv-scalibr" / "PyPI" / "all.zip"
     archive_path.parent.mkdir(parents=True)
     archive_path.write_bytes(payload)
     manifest = OSVDatabaseManifest.build(

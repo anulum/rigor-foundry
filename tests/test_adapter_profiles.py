@@ -90,7 +90,7 @@ def _osv_archive(package: str) -> bytes:
 def _write_osv_database(repository: GitRepository, cache: Path, package: str) -> None:
     """Write a tracked manifest and its matching external local database."""
     payload = _osv_archive(package)
-    database = cache / "osv-scanner" / "PyPI" / "all.zip"
+    database = cache / "osv-scalibr" / "PyPI" / "all.zip"
     database.parent.mkdir(parents=True, exist_ok=True)
     database.write_bytes(payload)
     manifest = OSVDatabaseManifest.build(
@@ -815,7 +815,7 @@ def test_osv_profile_database_failures_are_durable_unavailable_evidence(
     assert missing.profile_evidence.reason == "database-unavailable"
     assert not missing.complete and not missing.passed
 
-    database = cache / "osv-scanner" / "PyPI" / "all.zip"
+    database = cache / "osv-scalibr" / "PyPI" / "all.zip"
     database.write_bytes(database.read_bytes() + b"changed")
     monkeypatch.setenv("OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY", str(cache))
     changed = run_adapter(repository.root, spec, trusted=True)

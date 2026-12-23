@@ -14,6 +14,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -99,29 +100,58 @@ def _manifest(payload: bytes, ecosystem: str = "PyPI") -> OSVDatabaseManifest:
     )
 
 
-def _write_source(root: Path, ecosystem: str, payload: bytes) -> Path:
+def _write_source(
+    root: Path, ecosystem: str, payload: bytes, *, folder: str = "osv-scalibr"
+) -> Path:
     """Write the official OSV cache layout under one private test root."""
     source = root / "source"
-    archive = source / "osv-scanner" / ecosystem / "all.zip"
+    archive = source / folder / ecosystem / "all.zip"
     archive.parent.mkdir(parents=True)
     archive.write_bytes(payload)
     return source
 
 
-def test_manifest_round_trip_and_verified_projection(tmp_path: Path) -> None:
-    """Exact archive bytes produce a read-only projected database and stable digest."""
+@pytest.mark.parametrize("folder", ["osv-scalibr", "osv-scanner"])
+def test_manifest_round_trip_and_verified_projection(tmp_path: Path, folder: str) -> None:
+    """Exact archive bytes produce a read-only projected database and stable digest.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Private folder for the cache and the projection.
+    folder : str
+        The cache folder of OSV-Scanner from 2.5 on, and the one of earlier releases.
+    """
     payload = _archive()
     manifest = _manifest(payload)
     encoded = json.dumps(manifest.to_dict(), sort_keys=True).encode()
 
     parsed = OSVDatabaseManifest.from_bytes(encoded)
-    source = _write_source(tmp_path, "PyPI", payload)
+    source = _write_source(tmp_path, "PyPI", payload, folder=folder)
     destination = tmp_path / "destination"
 
     assert materialise_osv_database(parsed, source, destination) == manifest.database_digest
-    projected = destination / "osv-scanner" / "PyPI" / "all.zip"
-    assert projected.read_bytes() == payload
-    assert projected.stat().st_mode & 0o222 == 0
+    for name in ("osv-scalibr", "osv-scanner"):
+        projected = destination / name / "PyPI" / "all.zip"
+        assert projected.read_bytes() == payload
+        assert projected.stat().st_mode & 0o222 == 0
+
+
+def test_the_current_cache_folder_wins_and_never_falls_back(tmp_path: Path) -> None:
+    """A wrong archive in the current folder is refused although the earlier one would fit."""
+    payload = _archive()
+    source = _write_source(tmp_path, "PyPI", payload, folder="osv-scanner")
+    _write_source(tmp_path, "PyPI", payload + b"changed")
+    with pytest.raises(OSVDatabaseInvalid, match="does not match manifest: osv-scalibr/"):
+        materialise_osv_database(_manifest(payload), source, tmp_path / "changed-output")
+
+    current = source / "osv-scalibr"
+    shutil.rmtree(current)
+    for target in ("osv-scanner", "absent"):
+        current.symlink_to(target, target_is_directory=True)
+        with pytest.raises(OSVDatabaseUnavailable, match="unavailable: osv-scalibr/"):
+            materialise_osv_database(_manifest(payload), source, tmp_path / "linked-output")
+        current.unlink()
 
 
 @pytest.mark.parametrize(
@@ -210,14 +240,14 @@ def test_projection_rejects_missing_changed_and_linked_archives(tmp_path: Path) 
     manifest = _manifest(payload)
     absent = tmp_path / "absent"
     absent.mkdir()
-    with pytest.raises(OSVDatabaseUnavailable, match="archive is unavailable"):
+    with pytest.raises(OSVDatabaseUnavailable, match="archive is unavailable: osv-scalibr/"):
         materialise_osv_database(manifest, absent, tmp_path / "missing-output")
 
     source = _write_source(tmp_path, "PyPI", payload + b"changed")
     with pytest.raises(OSVDatabaseInvalid, match="does not match manifest"):
         materialise_osv_database(manifest, source, tmp_path / "changed-output")
 
-    archive = source / "osv-scanner" / "PyPI" / "all.zip"
+    archive = source / "osv-scalibr" / "PyPI" / "all.zip"
     archive.write_bytes(payload)
     alias = archive.with_name("alias.zip")
     os.link(archive, alias)
@@ -284,7 +314,7 @@ def test_projection_refuses_a_real_archive_over_its_byte_bound(tmp_path: Path) -
     """
     payload = _archive()
     source = _write_source(tmp_path, "PyPI", payload)
-    with (source / "osv-scanner" / "PyPI" / "all.zip").open("r+b") as handle:
+    with (source / "osv-scalibr" / "PyPI" / "all.zip").open("r+b") as handle:
         handle.truncate(MAX_OSV_ARCHIVE_BYTES + 1)
     output = tmp_path / "oversized-output"
     with pytest.raises(OSVDatabaseInvalid, match="exceeds its byte bound"):

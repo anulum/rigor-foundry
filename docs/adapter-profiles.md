@@ -110,8 +110,11 @@ after execution.
 
 The OSV database bytes are deliberately outside the repository snapshot. The
 operator must set `OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY` to an absolute host
-directory containing the official cache layout
-`osv-scanner/<ecosystem>/all.zip`. RigorFoundry opens every directory without
+directory containing the official cache layout `osv-scalibr/<ecosystem>/all.zip`.
+OSV-Scanner 2.4 and earlier called the first folder `osv-scanner`; it is read when
+the other one is absent, and the sandbox offers the archives under both names. The
+scanner must be 2.4 or earlier, or 2.5.1 or later: 2.5.0 does not read that
+variable. RigorFoundry opens every directory without
 following symlinks, requires single-link regular archives, verifies exact size
 and SHA-256 against the tracked manifest, rejects unsafe or unbounded ZIP
 members, and copies only verified archives into the private workspace. The

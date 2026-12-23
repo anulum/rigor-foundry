@@ -787,6 +787,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     another host and a wrong size stay final.
   - Every curl call of the workflows and actions repeats a failed transfer and has time
     limits. `python -m tools.check_action_pins` refuses a call without them.
+- The profile `osv-lockfile-offline-json-v1` finds its database with OSV-Scanner 2.5.1 and
+  later. Release 2.5 renamed the cache folder `osv-scanner` to `osv-scalibr`, and the scan
+  ended as `partial` with `scan-errors`. Both layouts are read, the new one first.
 - `rigor tier0-audit` starts row R17, the scan of container images, for any workflow that
   pushes an image, and no longer for `.clusterfuzzlite/Dockerfile` alone. That image lives
   for one CI job.

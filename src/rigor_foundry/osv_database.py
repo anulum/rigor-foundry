@@ -25,6 +25,8 @@ from .stable_reads import open_directory_no_follow, read_stable_regular_file_at
 OSV_DATABASE_MANIFEST_SCHEMA_VERSION = "1.0"
 OSV_DATABASE_ENVIRONMENT = "OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY"
 OSV_DATABASE_SANDBOX_ROOT = "/workspace/.rigor-osv-db"
+OSV_CACHE_FOLDERS = ("osv-scalibr", "osv-scanner")
+"""The folder below the cache root: of OSV-Scanner 2.5 and later, then of earlier releases."""
 MAX_OSV_ARCHIVES = 32
 MAX_OSV_ARCHIVE_BYTES = 128 * 1024 * 1024
 MAX_OSV_DATABASE_BYTES = 512 * 1024 * 1024
@@ -194,13 +196,36 @@ def _validate_zip(payload: bytes, ecosystem: str) -> None:
             raise OSVDatabaseInvalid(f"OSV database archive expands beyond its bound: {ecosystem}")
 
 
-def _read_archive(root_descriptor: int, archive: OSVDatabaseArchive) -> bytes:
+def _cache_folder(root_descriptor: int) -> str:
+    """Return the newest cache folder that is present, or the current one when none is.
+
+    Parameters
+    ----------
+    root_descriptor : int
+        Open descriptor of the cache root.
+
+    Returns
+    -------
+    str
+        One name of ``OSV_CACHE_FOLDERS``. A link by that name counts as present, so
+        the reader refuses it instead of passing on to the earlier folder.
+    """
+    for folder in OSV_CACHE_FOLDERS:
+        try:
+            os.stat(folder, dir_fd=root_descriptor, follow_symlinks=False)
+        except OSError:
+            continue
+        return folder
+    return OSV_CACHE_FOLDERS[0]
+
+
+def _read_archive(root_descriptor: int, folder: str, archive: OSVDatabaseArchive) -> bytes:
     """Read one official-layout archive through no-follow directory descriptors."""
     descriptor = root_descriptor
     opened: list[int] = []
-    relative = f"osv-scanner/{archive.ecosystem}/all.zip"
+    relative = f"{folder}/{archive.ecosystem}/all.zip"
     try:
-        for component in ("osv-scanner", archive.ecosystem):
+        for component in (folder, archive.ecosystem):
             descriptor = os.open(
                 component,
                 os.O_RDONLY
@@ -238,7 +263,12 @@ def materialise_osv_database(
     source_root: Path,
     destination_root: Path,
 ) -> str:
-    """Copy a verified snapshot into the private adapter workspace read-only."""
+    """Copy a verified snapshot into the private adapter workspace read-only.
+
+    The archives come from the newest cache folder of ``OSV_CACHE_FOLDERS`` that is
+    present, never from two of them. The projection offers them under every name of that
+    list, so it does not have to know which release of the scanner reads it.
+    """
     if not source_root.is_absolute():
         raise OSVDatabaseInvalid("OSV database cache root must be absolute")
     if destination_root.exists():
@@ -248,14 +278,19 @@ def materialise_osv_database(
     except (OSError, RuntimeError, ValueError) as exc:
         raise OSVDatabaseUnavailable("OSV database cache root is unavailable") from exc
     try:
+        folder = _cache_folder(root_descriptor)
         payloads = tuple(
-            (archive, _read_archive(root_descriptor, archive)) for archive in manifest.archives
+            (archive, _read_archive(root_descriptor, folder, archive))
+            for archive in manifest.archives
         )
     finally:
         os.close(root_descriptor)
     try:
-        scanner_root = destination_root / "osv-scanner"
+        current, *earlier = OSV_CACHE_FOLDERS
+        scanner_root = destination_root / current
         scanner_root.mkdir(parents=True, mode=0o755)
+        for name in earlier:
+            (destination_root / name).symlink_to(current, target_is_directory=True)
         for archive, payload in payloads:
             ecosystem_root = scanner_root / archive.ecosystem
             ecosystem_root.mkdir(mode=0o755)
