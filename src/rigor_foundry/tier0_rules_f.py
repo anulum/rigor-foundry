@@ -29,7 +29,16 @@ from rigor_foundry.tier0_commit_hooks import (
     CONVENTIONAL_SUBJECT_REGEX_RE,
     tool_enforces_conventional_commits,
 )
-from rigor_foundry.tier0_view import Rule, Status, Tier0View, always, at, remote_row
+from rigor_foundry.tier0_view import (
+    LINE_START,
+    Rule,
+    Status,
+    Tier0View,
+    always,
+    at,
+    remote_row,
+    words_in_order,
+)
 
 AGPL = "AGPL-3.0-or-later"
 """The ecosystem's baseline licence identifier."""
@@ -52,9 +61,13 @@ GOVERNANCE = (
 
 REUSE_GLOBAL_OPT = (
     r"(?:--(?:debug|suppress-deprecation|include-submodules|include-meson-subprojects|no-multiprocessing)"
-    r"|--root(?:=|\s+)\S+)"
+    r"|--root(?:=|\s+)(?!\S*\breuse(?!\S))\S+)"
 )
-"""Global options ``reuse`` accepts before its subcommand."""
+"""Global options ``reuse`` accepts before its subcommand.
+
+A folder whose name ends in the word ``reuse`` is no value here: the command is then found from
+that word on, and a line that repeats it is not read again from every one.
+"""
 
 REUSE_LINT_RE = re.compile(
     rf"(?:\breuse(?:\s+{REUSE_GLOBAL_OPT})*\s+lint(?![-\w])|fsfe/reuse-action)",
@@ -104,7 +117,7 @@ def agpl_baseline_status(view: Tier0View) -> Status:
     manifests = view.pyproject + "\n" + view.cfg
     declared = bool(
         re.search(
-            r'^\s*"?license"?\s*[=:]\s*[{"\s]*[^\n]*' + re.escape(AGPL),
+            LINE_START + r'"?license"?\s*[=:][{"\s]*+[^\n]*' + re.escape(AGPL),
             manifests,
             re.MULTILINE,
         )
@@ -124,7 +137,7 @@ def agpl_baseline_status(view: Tier0View) -> Status:
         )
         and bool(
             re.search(
-                r"^\s*license\s*:\s*[\"']?" + re.escape(AGPL) + r"(?:[\"']|\s|$)",
+                LINE_START + r"license\s*:\s*[\"']?" + re.escape(AGPL) + r"(?:[\"']|\s|$)",
                 view.citation,
                 re.MULTILINE,
             )
@@ -144,16 +157,19 @@ def declared_editions(view: Tier0View) -> bool:
     checks: list[bool] = []
     if view.pyproject:
         if view.project:
-            checks.append(view.has(r"^\s*requires-python\s*=", view.pyproject))
+            checks.append(view.has(LINE_START + r"requires-python\s*=", view.pyproject))
         else:
             checks.append(
                 view.has(
-                    r"^\s*(?:requires-python|target-version|python_version|python-version)\s*=",
+                    LINE_START
+                    + r"(?:requires-python|target-version|python_version|python-version)\s*=",
                     view.pyproject,
                 )
             )
     if view.cargo:
-        checks.append(view.has(r"^\s*edition\s*=") and view.has(r"^\s*rust-version\s*="))
+        checks.append(
+            view.has(LINE_START + r"edition\s*=") and view.has(LINE_START + r"rust-version\s*=")
+        )
     files = view.tracked_files()
     if any(
         name.endswith((".ts", ".tsx", ".mts", ".cts"))
@@ -261,7 +277,10 @@ F_ROWS: tuple[tuple[str, Rule], ...] = (
         "F26",
         _f(
             lambda r: r.has(
-                r"mkdocs build[^\n]*--strict|^strict:\s*true|sphinx-build[^\n]*-W|SPHINXOPTS[^\n]*-W"
+                r"^strict:\s*true|"
+                + words_in_order("mkdocs build", "--strict")
+                + "|"
+                + words_in_order("(?:sphinx-build|SPHINXOPTS)", "-W")
             ),
             lambda r: r.site,
         ),

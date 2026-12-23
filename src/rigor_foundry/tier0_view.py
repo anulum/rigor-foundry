@@ -192,6 +192,9 @@ class Tier0View:
 
 _SAME_LINE = r"[^\n]"
 
+LINE_START = r"^[^\S\n]*"
+"""The start of a line and its indentation; ``^\\s*`` reads empty lines again from each one."""
+
 
 def words_in_order(start: str, end: str, between: str = _SAME_LINE) -> str:
     """Return a pattern for ``end`` anywhere after ``start`` that reads a line once.

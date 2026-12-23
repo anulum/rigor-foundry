@@ -22,6 +22,7 @@ from tier0_release_support import release_view
 
 from rigor_foundry.tier0_rules_c import evaluate_core_rows
 from rigor_foundry.tier0_rules_f import AGPL, evaluate_foundation_rows
+from rigor_foundry.tier0_rules_p import evaluate_publication_rows
 from rigor_foundry.tier0_rules_r import evaluate_release_rows
 from rigor_foundry.tier0_view import evidence_text
 
@@ -445,6 +446,17 @@ def test_a_broken_manifest_shows_only_its_whole_lines() -> None:
     assert evidence_text("demo.toml", broken) == "open = \nnext = 'kept # here'  \nlast = "
 
 
+HOOK = """repos:
+  - repo: local
+    hooks:
+      - id: subject
+        stages: [commit-msg]
+        entry: """
+"""A commit-message hook up to its command."""
+
+STEP = "      - run: "
+
+
 @pytest.mark.parametrize(
     ("path", "opening", "part"),
     [
@@ -465,8 +477,37 @@ def test_a_broken_manifest_shows_only_its_whole_lines() -> None:
         ("Makefile", "", "pip install "),
         ("Makefile", "", "vex."),
         ("Makefile", "", "\n"),
+        ("Makefile", "", "reuse --root "),
+        ("Makefile", "", "griffe "),
+        ("Makefile", "", "clippy "),
+        ("Makefile", "", "mkdocs build "),
+        ("Makefile", "", "sphinx-build "),
+        ("Makefile", "", "SPHINXOPTS "),
         ("pytest.ini", "", " ;"),
+        ("pyproject.toml", "", "\n"),
+        ("pyproject.toml", "license = ", "{"),
+        ("CITATION.cff", "", "\n"),
+        (".pre-commit-config.yaml", "", "\n"),
+        (".pre-commit-config.yaml", "", "stages: ["),
+        (".pre-commit-config.yaml", HOOK, "& "),
+        (".pre-commit-config.yaml", HOOK, "A=;"),
+        (".pre-commit-config.yaml", HOOK, "then a/"),
+        (".pre-commit-config.yaml", HOOK, "A=do "),
+        (".pre-commit-config.yaml", HOOK + "|\n", "          A=1\n"),
+        (".pre-commit-config.yaml", HOOK + "|\n", "          python -B\n"),
+        (".pre-commit-config.yaml", HOOK + "|\n", "          A=1 \\\n"),
         (".github/workflows/lanes.yml", "", "runs-on: "),
+        (CI, STEP, "nbconvert "),
+        (CI, STEP, "./pydoclint"),
+        (CI, STEP, "predicate-type:"),
+        (CI, STEP, "& "),
+        (CI, STEP + "|\n", "          A=1\n"),
+        (CI, STEP + "|\n", "          x/python.  -W\n"),
+        (CI, STEP + ">\n", "          A=1\n"),
+        ("README.md", "", "!["),
+        ("README.md", "", "<img "),
+        ("README.md", "", "actions/workflows/"),
+        ("README.md", "# ", " "),
     ],
 )
 def test_a_hostile_file_cannot_stop_the_audit(
@@ -494,7 +535,12 @@ def test_a_hostile_file_cannot_stop_the_audit(
         text = QUIET.get(path, "") + start + repeated * (200_000 // len(repeated))
         view = release_view(tmp_path / f"repository-{len(spent)}", {**QUIET, path: text})
         started = time.process_time()
-        rows = {**evaluate_core_rows(view), **evaluate_release_rows(view)}
+        rows = {
+            **evaluate_foundation_rows(view),
+            **evaluate_core_rows(view),
+            **evaluate_release_rows(view),
+            **evaluate_publication_rows(view),
+        }
         spent.append(time.process_time() - started)
     assert spent[1] < 5 * spent[0]
     assert (rows["C29"], rows["C35"]) == ("gap", "gap")

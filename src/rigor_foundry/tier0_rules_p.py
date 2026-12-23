@@ -21,17 +21,17 @@ modules, by the rights holder's decision recorded in ``REUSE.toml``.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from urllib.parse import unquote
 
 from .tier0_repository import RepoKind
-from .tier0_view import Rule, Status, Tier0View, always, at, stage
+from .tier0_view import LINE_START, Rule, Status, Tier0View, always, at, stage, words_in_order
 
 RESERVATION_HEADING = re.compile(
-    r"^(#{1,6})\s+[^\n]*(text[- ]and[- ]data[- ]mining|\bTDM\b|scraping)[^\n]*$",
+    r"^(#{1,6})\s++[^\n]*(text[- ]and[- ]data[- ]mining|\bTDM\b|scraping)[^\n]*$",
     re.IGNORECASE | re.MULTILINE,
 )
-MD_IMAGE = re.compile(r"!\[([^\]]*)\]\(\s*<?([^)\s>]+)")
+MD_IMAGE_TARGET = re.compile(r"\]\(\s*<?([^)\s>]+)")
 HTML_IMG_TAG = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
 HTML_SRC = re.compile(r"\bsrc\s*=\s*[\"']([^\"']+)[\"']", re.IGNORECASE)
 HTML_ALT = re.compile(r"\balt\s*=\s*[\"']([^\"']*)[\"']", re.IGNORECASE)
@@ -111,6 +111,29 @@ def readme_end_order(readme: str) -> bool:
     return not re.search(rf"^#{{1,{level}}}\s", tail[first.end() :], re.MULTILINE)
 
 
+def markdown_images(text: str) -> Iterator[tuple[str, str]]:
+    """Yield the alternative text and the address of every Markdown image.
+
+    Every ``![`` before one ``]`` belongs to the same image, so the text is read once.
+
+    Parameters
+    ----------
+    text : str
+        Markdown text.
+
+    Yields
+    ------
+    tuple[str, str]
+        The text between ``![`` and ``]``, and the address in the parentheses after it.
+    """
+    start = text.find("![")
+    while start >= 0 and (end := text.find("]", start)) >= 0:
+        target = MD_IMAGE_TARGET.match(text, end)
+        if target:
+            yield text[start + 2 : end], target.group(1)
+        start = text.find("![", target.end() if target else end + 1)
+
+
 def badge_entries(readme: str) -> list[tuple[str, str]]:
     """Return the ``(alt, url)`` pairs of the badge images in Markdown and HTML.
 
@@ -124,8 +147,9 @@ def badge_entries(readme: str) -> list[tuple[str, str]]:
     list[tuple[str, str]]
         Every image whose URL names a badge, shields.io or a third-party verifier.
     """
-    entries: list[tuple[str, str]] = [(alt, url) for alt, url in MD_IMAGE.findall(readme)]
-    for tag in HTML_IMG_TAG.findall(readme):
+    entries = list(markdown_images(readme))
+    # Without a closing bracket after it no tag matches, and each would be read to the end.
+    for tag in HTML_IMG_TAG.findall(readme[: readme.rfind(">") + 1]):
         src = HTML_SRC.search(tag)
         if not src:
             continue
@@ -174,7 +198,8 @@ def has_ci_and_docs_badges(readme: str) -> bool:
     bool
         Whether both badges are present.
     """
-    if not re.search(r"""actions/workflows/[^"')\s]*badge""", readme, re.IGNORECASE):
+    badge = words_in_order("actions/workflows/", "badge", r"""[^"')\s]""")
+    if not re.search(badge, readme, re.IGNORECASE):
         return False
     if re.search(r"\[!\[(?:docs|documentation)\b", readme, re.IGNORECASE):
         return True
@@ -263,8 +288,8 @@ P_ROWS: tuple[tuple[str, Rule], ...] = (
         lambda view: generated(
             view,
             "P",
-            view.has(r'^\s*"?Compliance"?\s*=', view.pyproject)
-            and view.has(r'^\s*"?Practices"?\s*=', view.pyproject)
+            view.has(LINE_START + r'"?Compliance"?\s*=', view.pyproject)
+            and view.has(LINE_START + r'"?Practices"?\s*=', view.pyproject)
             and bool(view.remote.topics),
         ),
     ),

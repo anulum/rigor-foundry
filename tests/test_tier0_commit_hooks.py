@@ -393,6 +393,39 @@ _LOCAL = "repos:\n  - repo: local\n    hooks:\n" + _HOOK
             id="module-invocation",
         ),
         pytest.param(
+            _LOCAL.replace("python tools/msg.py", "if true; then python -m tools.msg; fi"),
+            True,
+            id="module-invocation-behind-a-shell-word",
+        ),
+        pytest.param(
+            _LOCAL.replace("python tools/msg.py", ">-\n          python\n          tools/msg.py"),
+            True,
+            id="folded-entry",
+        ),
+        pytest.param(
+            _LOCAL.replace("python tools/msg.py", "|\n          python -m\n          tools.msg"),
+            True,
+            id="module-invocation-over-two-lines",
+        ),
+        pytest.param(
+            _LOCAL.replace(
+                "python tools/msg.py",
+                "|\n          bash -c '\n          python -m tools.msg'",
+            ),
+            True,
+            id="module-invocation-in-a-shell-script",
+        ),
+        pytest.param(
+            _LOCAL.replace("python tools/msg.py", "A=1&&echo python -m tools.msg"),
+            False,
+            id="module-named-by-another-command",
+        ),
+        pytest.param(
+            _LOCAL.replace("python tools/msg.py", "echo do-venv/bin/python tools/msg.py"),
+            False,
+            id="path-that-begins-like-a-shell-word",
+        ),
+        pytest.param(
             _LOCAL.replace("python tools/msg.py", "bash tools/msg.py"), False, id="not-python"
         ),
         pytest.param(

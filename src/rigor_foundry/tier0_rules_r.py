@@ -221,7 +221,9 @@ R_ROWS: tuple[tuple[str, Rule], ...] = (
     (
         "R20",
         lambda view: generated(
-            view, "R", view.has(r"predicate[-_]type:\s*\S*conformance", view.wf)
+            view,
+            "R",
+            view.has(words_in_order(r"predicate[-_]type:\s*", "conformance", r"\S"), view.wf),
         ),
     ),
     (

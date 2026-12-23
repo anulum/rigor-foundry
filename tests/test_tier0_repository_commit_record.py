@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import subprocess
+import time
 from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
@@ -89,6 +90,30 @@ def test_an_authorship_line_counts_even_outside_a_trailer_block(tmp_path: Path) 
     commit_at(repository, WHEN, message + "Co-authored-by: bare-value\n")
     _when, identities, _signature = _record(tmp_path / "demo")
     assert {"hidden-seat", "Someone", "someone@example.invalid", "bare-value"} <= identities
+
+
+def test_a_hostile_message_cannot_stop_the_reading_of_its_makers(tmp_path: Path) -> None:
+    """A long gap inside a name is read once and stays part of the name.
+
+    Both messages have the same length and are read in this process, so the limit follows
+    the machine, and its other work does not count.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the two repositories.
+    """
+    spent: list[float] = []
+    for gap in ("word " * 12_000, " " * 60_000):
+        root = tmp_path / f"repository-{len(spent)}"
+        name = f"Ada{gap}Lovelace"
+        message = f"fix: two\n\nSigned-off-by: {name}\nAuthored by {name} (ada@example.invalid)\n"
+        commit_at(_repository(root), WHEN, message)
+        started = time.process_time()
+        _when, identities, _signature = _record(root)
+        spent.append(time.process_time() - started)
+        assert {name, "ada@example.invalid"} <= identities
+    assert spent[1] < 5 * spent[0]
 
 
 def test_a_signed_commit_carries_its_armoured_signature(tmp_path: Path) -> None:

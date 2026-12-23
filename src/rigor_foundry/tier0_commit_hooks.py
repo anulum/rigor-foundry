@@ -7,9 +7,10 @@
 # RigorFoundry — Tier 0 commit-message hook analysis
 """Decide whether a repository's commit-message hook enforces Conventional Commits.
 
-Ported unchanged from the ecosystem's reviewed Tier 0 v2 checker (sha256
-``78c962c9…``), for row F19. It reads the
-committed ``.pre-commit-config.yaml`` and the repository's own ``tools/`` and
+Ported from the ecosystem's reviewed reference checker (sha256 ``78c962c9…``), for row
+F19, unchanged but for the patterns of a Python command and of a hook stage: the
+checker's own read a long line again from every separator, so a hostile file could stop
+the audit. It reads the committed ``.pre-commit-config.yaml`` and the repository's own ``tools/`` and
 ``scripts/`` Python sources as text and as syntax trees; it never imports or runs
 them. The module stays AGPL-3.0-or-later as one of RIGOR-FOUNDRY's hybrid modules,
 by the rights holder's decision recorded in ``REUSE.toml``.
@@ -27,22 +28,45 @@ TOOL_SCRIPT_RE = _TOOL_SCRIPT_RE
 """Paths of the repository-owned Python scripts a commit-message hook may run."""
 
 
-def _run_invokes_python_script(run_cmd: str, rel: str) -> bool:
+_SHELL_WORD = r"""(?:[^\s;&|"']|"[^"\s]*"|'[^'\s]*')+"""
+"""One word of a shell command. It ends where the next command starts, unless that is quoted."""
+
+_GAP = r"(?:[^\S\n]|\\\r?\n)+"
+"""The space between two words of one command, over a line that a backslash continues."""
+
+_RUNNER_OPTION = (
+    r"(?:(?:-[pw]|--(?:default-index|directory|env-file|extra|group|index|no-extra|no-group"
+    r"|only-group|package|project|python|with|with-editable|with-requirements))"
+    rf"{_GAP}{_SHELL_WORD}|-{_SHELL_WORD})"
+)
+"""An option of ``uv run`` or ``poetry run``; only the named ones take the next word."""
+
+_PYTHON_COMMAND = (
+    r"(?:^|[;&|]|(?<!\\)(?<!\\\r)\n|(?<![^\s;&|])(?:then|do|else)(?=\s))"
+    rf"(?:{_GAP})?"
+    rf"(?:[A-Za-z_][A-Za-z0-9_]*={_SHELL_WORD}{_GAP})*"
+    rf"(?:(?:uv|poetry){_GAP}run{_GAP}(?:{_RUNNER_OPTION}{_GAP})*+)?"
+    r"(?:[^\s;&|]+/)?python[0-9.]*"
+    rf"(?:{_GAP}-(?:[BuOEIsq]+|[XW]{_GAP}{_SHELL_WORD}))*"
+)
+"""A command that starts a Python interpreter, up to its script or module.
+
+A search tries this at every ``;``, ``&``, ``|``, new line and shell keyword. No part may
+therefore read past the next of them, or a line that repeats one is read again from each.
+"""
+
+
+def run_invokes_python_script(run_cmd: str, rel: str) -> bool:
     """Return True iff a non-comment shell command executes ``rel`` through a Python interpreter."""
-    body = re.sub(r"(?m)^\s*#.*$", "", run_cmd)
-    pattern = (
-        r"(?:^|[;&|\n]|\b(?:then|do|else)\b)\s*"
-        r"(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*"
-        r"(?:(?:uv|poetry)\s+run\s+)?"
-        r"(?:\S+/)?python[0-9.]*"
-        r"(?:\s+-(?:[BuOEIsq]+|[XW]\s+\S+))*"
-        r'\s+["\']?(?:\./)?' + re.escape(rel) + r'(?=["\'\s;&|]|$)'
-    )
+    body = re.sub(r"(?m)^[^\S\n]*#.*$", "", run_cmd)
+    pattern = _PYTHON_COMMAND + _GAP + r'["\']?(?:\./)?' + re.escape(rel) + r'(?=["\'\s;&|]|$)'
     return bool(re.search(pattern, body))
 
 
+_STAGE_LIST = r"stages\s*:\s*\["
+
 CONVENTIONAL_HOOK_STAGE_RE = re.compile(
-    r"(?:stages\s*:\s*\[[^\]]*\bcommit-msg\b|\bcommit-msg\b\s*(?:#|$))",
+    rf"(?:{_STAGE_LIST}(?:(?!{_STAGE_LIST})[^\]])*\bcommit-msg\b|\bcommit-msg\b\s*(?:#|$))",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -282,18 +306,28 @@ def _commit_msg_hook_entries(pre_commit_text: str) -> list[str]:
 
 
 def _entry_invokes_python_script(entry: str, rel: str) -> bool:
-    """Return True iff a pre-commit hook ``entry`` runs ``rel`` via a Python interpreter."""
-    if _run_invokes_python_script(entry, rel):
+    """Return True iff a pre-commit hook ``entry`` runs ``rel`` via a Python interpreter.
+
+    Parameters
+    ----------
+    entry : str
+        The command. pre-commit splits it at any white space, so its line ends are spaces;
+        a script that the entry hands to a shell keeps them. Both readings count.
+    rel : str
+        Path of the script.
+
+    Returns
+    -------
+    bool
+        Whether the entry runs the script by its path or as a module.
+    """
+    entry = f"{entry}\n{' '.join(entry.split())}"
+    if run_invokes_python_script(entry, rel):
         return True
     # ``rel`` always ends in ``.py``: the only caller passes paths matched by TOOL_SCRIPT_RE.
     mod = rel[:-3].replace("/", ".")
     pattern = (
-        r"(?:^|[;&|\n])\s*"
-        r"(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*"
-        r"(?:(?:uv|poetry)\s+run\s+)?"
-        r"(?:\S+/)?python[0-9.]*"
-        r"(?:\s+-(?:[BuOEIsq]+|[XW]\s+\S+))*"
-        r'\s+-m\s+["\']?' + re.escape(mod) + r'(?=["\'\s;&|]|$)'
+        _PYTHON_COMMAND + _GAP + "-m" + _GAP + r'["\']?' + re.escape(mod) + r'(?=["\'\s;&|]|$)'
     )
     return bool(re.search(pattern, entry))
 

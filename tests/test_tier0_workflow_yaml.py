@@ -16,6 +16,7 @@ import pytest
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.tier0_commit_hooks import run_invokes_python_script
 from rigor_foundry.tier0_repository import RepoKind, Tier0Snapshot, read_committed_tree
 from rigor_foundry.tier0_view import Tier0View, build_view
 from rigor_foundry.tier0_workflow_yaml import (
@@ -23,7 +24,6 @@ from rigor_foundry.tier0_workflow_yaml import (
     WorkflowJob,
     WorkflowStep,
     parse_workflow,
-    run_invokes_python_script,
     workflow_map,
     workflow_run_blocks,
 )
@@ -252,11 +252,42 @@ def test_run_blocks_come_from_jobs_or_from_shorthand_step_lines(tmp_path: Path) 
         ("cd x && PYTHONPATH=src uv run python3.12 -B -X dev tools/check.py --base y", True),
         ("if true; then /usr/bin/python ./tools/check.py; fi", True),
         ('python "tools/check.py"', True),
+        ('A="x;y" python tools/check.py', True),
+        ("A='x&y' B=1 python -W 'a;b' tools/check.py", True),
+        ("  # a remark\npython tools/check.py", True),
+        ("A=1&&python tools/check.py", True),
+        ("A=1&&echo python tools/check.py", False),
+        ("a;/b python tools/check.py", False),
         ("# python tools/check.py", False),
         ("cat tools/check.py", False),
         ("echo python tools/check.py", False),
         ('python -c "print(1)" tools/check.py', False),
         ("python tools/check.py.bak", False),
+        ("python -B \\\n  tools/check.py", True),
+        ("A=1 \\\r\n  uv run python tools/check.py", True),
+        ("for x in a; do python tools/check.py; done", True),
+        ("A=1\npython tools/check.py", True),
+        ("python\ntools/check.py", False),
+        ("A=1\nB=2 python -B\ntools/check.py", False),
+        ("echo \\\npython tools/check.py", False),
+        ("echo \\\r\npython tools/check.py", False),
+        ("echo to-do python tools/check.py", False),
+        ("echo do/python tools/check.py", False),
+        ("echo do-x/python tools/check.py", False),
+        ("cd x && \\\n  python tools/check.py", True),
+        ("cd x &&\\\r\npython tools/check.py", True),
+        ("cat a | \\\n  \\\n  python tools/check.py", True),
+        ("if true; then \\\n  python tools/check.py; fi", True),
+        ("\\\npython tools/check.py", True),
+        ("then\\\npython tools/check.py", False),
+        ("uv run --locked --extra nli -p 3.12 \\\n  python tools/check.py", True),
+        ("poetry run --no-interaction python tools/check.py", True),
+        ("uv run --with 'a<2' --with=c -- python3 tools/check.py", True),
+        ("uv run --locked echo python tools/check.py", False),
+        ("uv run --extra --locked echo python tools/check.py", False),
+        ("uv run --extra --with a python tools/check.py", False),
+        ("uv run --extra nli echo python tools/check.py", False),
+        ("docker run image \\\n  python tools/check.py", False),
     ],
 )
 def test_a_run_invokes_a_script_only_through_a_python_interpreter(
@@ -264,6 +295,39 @@ def test_a_run_invokes_a_script_only_through_a_python_interpreter(
 ) -> None:
     """Only a real interpreter invocation of the exact path counts."""
     assert run_invokes_python_script(command, "tools/check.py") is invoked
+
+
+@pytest.mark.parametrize(
+    ("header", "body", "run"),
+    [
+        (">-", ("python", "tools/check.py"), "python tools/check.py"),
+        (">", ("a", "", "b", "c"), "a\nb c"),
+        (">", ("a", "", "", "b"), "a\n\nb"),
+        (">", ("a", "", "  deeper", "", "b"), "a\n\ndeeper\n\nb"),
+        ("|", ("a", "", "b"), "a\n\nb"),
+        (">", ("a", "  deeper", "b", "c"), "a\ndeeper\nb c"),
+        ("|", ("python", "tools/check.py"), "python\ntools/check.py"),
+    ],
+)
+def test_a_folded_block_is_joined_as_yaml_joins_it(
+    header: str, body: tuple[str, ...], run: str
+) -> None:
+    """A ``>`` block joins its lines until an empty or deeper one, and a ``|`` block keeps them.
+
+    Parameters
+    ----------
+    header : str
+        The block's header behind ``run:``.
+    body : tuple[str, ...]
+        Its lines.
+    run : str
+        The script that the step runs.
+    """
+    lines = "".join(f"          {line}\n" if line else "\n" for line in body)
+    text = f"jobs:\n  a:\n    steps:\n      - run: {header}\n{lines}"
+    assert [step.run for step in parse_workflow(text).jobs["a"].steps] == [run]
+    text += "      - run: echo next\n"
+    assert [step.run for step in parse_workflow(text).jobs["a"].steps] == [run, "echo next"]
 
 
 def test_blocks_that_run_to_the_end_of_the_file_and_blank_lines_inside_them() -> None:

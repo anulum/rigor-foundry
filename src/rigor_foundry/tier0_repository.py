@@ -35,9 +35,9 @@ _AUTHORSHIP_LINE = re.compile(
     r"(?:" + "|".join(re.escape(key) for key in AUTHORSHIP_TRAILERS) + r")\s*:\s*(?P<value>.+)",
     re.IGNORECASE,
 )
-_NAMED_ADDRESS = re.compile(r"(?P<name>.*?)\s*<(?P<address>[^<>]*)>\s*")
+_NAMED_ADDRESS = re.compile(r"(?P<name>(?:.*\S)?)\s*<(?P<address>[^<>]*)>\s*")
 _AUTHORED_BY = re.compile(r"Authored by (?P<names>.+?) \((?P<address>[^()\s]+)\)\s*")
-_NAME_SEPARATOR = re.compile(r"\s*(?:&|,|\band\b)\s*")
+_NAME_SEPARATOR = re.compile(r"(?:(?<!\s)\s+)?(?:&|,|\band\b)\s*")
 _SIGNATURE_HEADERS = (b"gpgsig ", b"gpgsig-sha256 ")
 # Committed bytes as text, whatever attributes say, without entering submodules.
 _LINE_GREP = (

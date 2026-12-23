@@ -7,13 +7,14 @@
 # RigorFoundry — Tier 0 v2 workflow structure
 """Read GitHub Actions workflow structure with the standard library only.
 
-Ported unchanged from the ecosystem's reviewed Tier 0 v2 checker (sha256
-``78c962c9…``). It parses the explicit indentation of a workflow: its triggers,
-top-level and job permissions, jobs, steps, the actions steps use and their
-``run:`` scripts. YAML anchors, aliases and merge keys are not expanded, so a
-workflow that hides ``permissions:`` or ``uses:`` behind them fails closed. The
-module stays AGPL-3.0-or-later as one of RIGOR-FOUNDRY's hybrid modules, by the
-rights holder's decision recorded in ``REUSE.toml``.
+Ported from the ecosystem's reviewed reference checker (sha256 ``78c962c9…``),
+unchanged but for folded ``run: >`` blocks, whose lines are joined as YAML joins them.
+It parses the explicit indentation of a workflow: its triggers, top-level and job
+permissions, jobs, steps, the actions steps use and their ``run:`` scripts. YAML
+anchors, aliases and merge keys are not expanded, so a workflow that hides
+``permissions:`` or ``uses:`` behind them fails closed. The module stays
+AGPL-3.0-or-later as one of RIGOR-FOUNDRY's hybrid modules, by the rights holder's
+decision recorded in ``REUSE.toml``.
 """
 
 from __future__ import annotations
@@ -100,21 +101,50 @@ def _split_yaml_kv(content: str) -> tuple[str, str] | None:
     return key, rest
 
 
-def _skip_block_scalar(lines: list[str], start: int, parent_indent: int) -> tuple[str, int]:
-    """Return a block scalar's text and the index of the line after it."""
-    collected: list[str] = []
+def _skip_block_scalar(
+    lines: list[str], start: int, parent_indent: int, header: str = "|"
+) -> tuple[str, int]:
+    """Return a block scalar's text and the index of the line after it.
+
+    Parameters
+    ----------
+    lines : list[str]
+        Every line of the file.
+    start : int
+        The line after the block's header.
+    parent_indent : int
+        Indentation of the key; the block ends at the next text that is not deeper.
+    header : str, default="|"
+        ``|`` keeps every line. ``>`` folds as YAML does: between two lines at the block's
+        own indentation stands a space, or one new line for each empty line there.
+
+    Returns
+    -------
+    tuple[str, int]
+        The text without indentation and closing empty lines, and the index of the first line
+        behind the block.
+    """
+    parts: list[str] = []
+    base = -1
+    blanks = 0
+    foldable = False
     idx = start
     while idx < len(lines):
         raw = lines[idx]
-        if not raw.strip():
-            collected.append("")
-            idx += 1
-            continue
-        if len(raw) - len(raw.lstrip(" ")) <= parent_indent:
+        text = raw.lstrip(" ") if raw.strip() else ""
+        indent = len(raw) - len(text)
+        if text and indent <= parent_indent:
             break
-        collected.append(raw.lstrip(" "))
         idx += 1
-    return "\n".join(collected), idx
+        if not text:
+            blanks += 1
+            continue
+        base = indent if base < 0 else base
+        before, foldable = foldable, header.startswith(">") and indent == base
+        parts.append(("\n" * blanks or " ") if before and foldable else "\n" * (blanks + 1))
+        parts.append(text)
+        blanks = 0
+    return "".join(parts)[1:], idx
 
 
 def _parse_permissions_block(
@@ -199,7 +229,7 @@ def _consume_step_property(
         return next_idx
     if key == "run":
         if BLOCK_SCALAR_RE.fullmatch(rest):
-            block, j = _skip_block_scalar(lines, next_idx, prop_indent)
+            block, j = _skip_block_scalar(lines, next_idx, prop_indent, rest)
             step.run = f"{step.run}\n{block}".strip() if step.run else block
             return j
         step.run = _unquote_yaml(rest)
@@ -410,17 +440,3 @@ def workflow_run_blocks(view: Tier0View) -> list[str]:
             else:
                 idx += 1
     return runs
-
-
-def run_invokes_python_script(run_cmd: str, rel: str) -> bool:
-    """Return True iff a non-comment shell command executes ``rel`` through a Python interpreter."""
-    body = re.sub(r"(?m)^\s*#.*$", "", run_cmd)
-    pattern = (
-        r"(?:^|[;&|\n]|\b(?:then|do|else)\b)\s*"
-        r"(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*"
-        r"(?:(?:uv|poetry)\s+run\s+)?"
-        r"(?:\S+/)?python[0-9.]*"
-        r"(?:\s+-(?:[BuOEIsq]+|[XW]\s+\S+))*"
-        r'\s+["\']?(?:\./)?' + re.escape(rel) + r'(?=["\'\s;&|]|$)'
-    )
-    return bool(re.search(pattern, body))

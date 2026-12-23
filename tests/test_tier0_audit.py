@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -428,6 +429,42 @@ def test_profile_text_needs_the_profiles_licence_file(
     # REUSE-IgnoreStart
     assert "names no SPDX-License-Identifier" in capsys.readouterr().err
     # REUSE-IgnoreEnd
+
+
+@pytest.mark.parametrize("filler", ["\n", " x"], ids=["empty-lines", "spaced-name"])
+def test_a_hostile_licence_file_cannot_stop_the_audit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], filler: str
+) -> None:
+    """The licence line is found behind a long text, which is read once.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository, the profile and its licence file.
+    capsys : pytest.CaptureFixture[str]
+        Takes the command's output.
+    filler : str
+        What the licence file repeats before the licence line.
+    """
+    root = tmp_path / "demo"
+    _repository(root, {"README.md": "# x\n"})
+    profile = _write(tmp_path / "profile.json", PROFILE)
+    spent: list[float] = []
+    # REUSE-IgnoreStart
+    tag = "SPDX-License-Identifier:"
+    for part in ("plain words in a row\n", filler):
+        text = part * (400_000 // len(part)) + f"\n{tag} LicenseRef-Profile" + " " * 400_000 + "\n"
+        # REUSE-IgnoreEnd
+        _write(tmp_path / "profile.json.license", text.encode())
+        out = tmp_path / f"{len(spent)}.sarif"
+        arguments = ["tier0-audit", "--profile", str(profile), "--profile-sha256", PROFILE_SHA256]
+        arguments += ["--repository", str(root), "--sarif-profile-text", "--sarif-out", str(out)]
+        started = time.process_time()
+        assert main(arguments) == 0
+        spent.append(time.process_time() - started)
+        capsys.readouterr()
+        assert "LicenseRef-Profile" in out.read_text(encoding="utf-8")
+    assert spent[1] < 5 * spent[0]
 
 
 def test_the_command_records_the_allowed_signers_file(

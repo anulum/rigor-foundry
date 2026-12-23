@@ -787,6 +787,14 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     another host and a wrong size stay final.
   - Every curl call of the workflows and actions repeats a failed transfer and has time
     limits. `python -m tools.check_action_pins` refuses a call without them.
+- `rigor tier0-audit` reads every file in time that grows with its length. A file of a few
+  hundred kilobytes that repeats one opening, such as `![` or `&`, could stop the audit of
+  a foreign repository.
+  - A Python command ends with its line, unless a backslash continues it. A script on the
+    next line of a `run: |` block is no longer taken for its argument.
+  - A folded `run: >` block is read as the one line it is.
+  - The options of `uv run` and `poetry run` may stand before the interpreter. Python that
+    another command starts, such as `docker run`, does not count.
 - The profile `osv-lockfile-offline-json-v1` finds its database with OSV-Scanner 2.5.1 and
   later. Release 2.5 renamed the cache folder `osv-scanner` to `osv-scalibr`, and the scan
   ended as `partial` with `scan-errors`. Both layouts are read, the new one first.

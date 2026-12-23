@@ -27,6 +27,7 @@ import tomllib
 from collections.abc import Callable, Mapping
 
 from .language_capabilities import LanguageName
+from .tier0_commit_hooks import run_invokes_python_script
 from .tier0_core_evidence import (
     ARM_RUNNER,
     MUTATION_NAME,
@@ -44,8 +45,8 @@ from .tier0_core_evidence import (
     rust_property_tests,
 )
 from .tier0_rules_f import docker
-from .tier0_view import Rule, Status, Tier0View, always, at, stage
-from .tier0_workflow_yaml import run_invokes_python_script, workflow_run_blocks
+from .tier0_view import LINE_START, Rule, Status, Tier0View, always, at, stage, words_in_order
+from .tier0_workflow_yaml import workflow_run_blocks
 
 WEIGHT_FILE_RE = re.compile(r"\.(safetensors|pkl|pickle|pt|pth)$", re.IGNORECASE)
 
@@ -140,7 +141,7 @@ def _script_calls_griffe_breaking(src: str) -> bool:
 
 def has_python_api_break_gate(view: Tier0View) -> bool:
     """C08: accept ``griffe check`` or a CI ``run:`` Python invocation calling ``find_breaking_changes``."""
-    if view.has(r"griffe\b[^\n]*check|griffe check"):
+    if view.has(words_in_order(r"griffe\b", "check")):
         return True
     if not view.tool_scripts:
         return False
@@ -227,7 +228,7 @@ def _runs_pydoclint(view: Tier0View) -> bool:
     runs = workflow_run_blocks(view)
     direct = re.compile(
         r"(?m)^[ \t]*(?:uv run )?(?:[\w./-]+/)?pydoclint"
-        r"(?![^\n]*(?:--(?:help|version|exit-zero)\b|[|;&]))[ \t]+[^\s#]"
+        r"(?=[ \t]+[^\s#])(?![^\n]*(?:--(?:help|version|exit-zero)\b|[|;&]))"
     )
     if any(direct.search(run) for run in runs):
         return True
@@ -446,7 +447,8 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
         "C30",
         _c(
             lambda view: view.has(
-                r"nbmake|nbval|papermill|nbconvert[^\n]*--execute|ExecutePreprocessor|nbclient",
+                r"nbmake|nbval|papermill|ExecutePreprocessor|nbclient|"
+                + words_in_order("nbconvert", "--execute"),
                 view.wf,
             ),
             notebooks,
@@ -500,7 +502,7 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
     (
         "C42",
         _c(
-            lambda view: view.has(r"clippy[^\n]*(-D\s*warnings|--deny\s*warnings)"),
+            lambda view: view.has(words_in_order("clippy", r"(-D\s*warnings|--deny\s*warnings)")),
             lambda view: view.cargo,
         ),
     ),
@@ -520,8 +522,8 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
         "C46",
         _packaged(
             lambda view: (
-                view.has(r"^\s*license\s*=", view.pyproject)
-                and view.has(r"^\s*license-files\s*=", view.pyproject)
+                view.has(LINE_START + r"license\s*=", view.pyproject)
+                and view.has(LINE_START + r"license-files\s*=", view.pyproject)
             )
         ),
     ),

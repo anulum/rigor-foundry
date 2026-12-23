@@ -34,7 +34,9 @@ MAX_DECISION_BYTES: Final = 1024 * 1024
 
 # The pattern and the refusal below name the tag; REUSE must not read them as this file's licence.
 # REUSE-IgnoreStart
-_LICENCE_LINE: Final = re.compile(r"^#?\s*SPDX-License-Identifier:\s*(\S.*?)\s*$", re.MULTILINE)
+_LICENCE_LINE: Final = re.compile(
+    r"^#?[^\S\n]*SPDX-License-Identifier:\s*(\S(?:.*\S)?)[^\S\n]*$", re.MULTILINE
+)
 # REUSE-IgnoreEnd
 
 
