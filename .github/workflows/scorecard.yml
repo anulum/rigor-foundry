@@ -47,7 +47,7 @@ jobs:
           path: results.sarif
           if-no-files-found: error
           retention-days: 14
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         if: github.event.repository.private == false
         with:
           sarif_file: results.sarif
