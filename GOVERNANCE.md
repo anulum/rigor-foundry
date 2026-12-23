@@ -25,8 +25,9 @@ behaviour, not internal workflow narration.
 ## Change control
 
 - Exact path claims prevent concurrent editing collisions.
-- Authors and independent auditors are separate when two or more seats share a
-  repository.
+- Authors review their own change in full before it is published. A change to
+  signatures, permissions, sandboxing or a wire format is also named for a
+  reader who did not write it.
 - Security, wire/schema, licensing, and publication changes require the
   applicable higher-risk review tier.
 - Releases require a recorded quorum and explicit owner authorisation.

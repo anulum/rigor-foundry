@@ -171,9 +171,12 @@ Seat: <seat-id>
 Authored by Anulum Fortis & Arcane Sapience (protoscience@anulum.li)
 ```
 
-In the shared worktree, the author does not push their own commit. A peer
-audits the exact SHA in isolation and records the gate outcome before any push.
-External contributions follow the ordinary fork and pull-request review flow.
+Before a maintainer publishes a change, they read its complete diff against the
+project's rules, run every gate on exactly the commit to be published and record
+the outcome. A change to signatures, permissions, sandboxing or a wire format is
+also named for a second reader. The hosted CI then validates the published commit;
+a failed run is repaired before anything else is published. External contributions
+follow the ordinary fork and pull-request review flow.
 
 Unless a contributor explicitly marks a submission as “Not a Contribution,”
 contributions intentionally submitted for inclusion are licensed under
@@ -182,10 +185,9 @@ licence agreement is currently required.
 
 ## Internal material
 
-For maintainers, coordination logs and handovers live only in the monorepo
-`.coordination/{sessions,handovers}/RIGOR-FOUNDRY/`. Repository-local
-`docs/internal/` is ignored and may hold non-public product audit evidence;
-external contributors should not create it.
+Maintainers keep coordination logs and handovers outside this repository.
+Repository-local `docs/internal/` is ignored and may hold non-public product audit
+evidence; external contributors should not create it.
 Never commit credentials, private repositories, internal plans, or audit
 reports containing proprietary source excerpts.
 
