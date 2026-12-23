@@ -167,7 +167,7 @@ The ordinary native CI matrix exercises the installed provenance command and
 the signed distribution fixtures on Windows and Intel macOS with the same
 hash-locked verifier profile.
 
-The verifier uses `sigstore 4.5.1` and `pypi-attestations 0.0.31`
+The verifier uses `sigstore 4.6.0` and `pypi-attestations 0.0.32`
 with the explicit local trust input, without fetching metadata. The supported
 PyPI Publish profile uses a provenance object holding one signed
 attestation with a single distribution subject. The SLSA profile uses

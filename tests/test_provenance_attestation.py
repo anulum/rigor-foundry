@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from gzip import decompress
 from hashlib import sha256
@@ -27,7 +28,8 @@ from rigor_foundry.provenance_attestation import (
     verify_attestation,
 )
 
-FIXTURES = Path(__file__).parent / "fixtures" / "provenance"
+REPOSITORY = Path(__file__).resolve().parents[1]
+FIXTURES = REPOSITORY / "tests" / "fixtures" / "provenance"
 ROOT = "sigstore-public-root.json"
 ROOT_SHA256 = "6494e21ea73fa7ee769f85f57d5a3e6a08725eae1e38c755fc3517c9e6bc0b66"
 ISSUER = "https://token.actions.githubusercontent.com"
@@ -149,6 +151,22 @@ def _scan(
     return result
 
 
+def _locked(package: str) -> str:
+    """Return the version of ``package`` that the lock of the verifier holds."""
+    lock = (REPOSITORY / "requirements" / "provenance.txt").read_text(encoding="utf-8")
+    (version,) = re.findall(rf"^{re.escape(package)}==(\S+)", lock, re.MULTILINE)
+    return str(version)
+
+
+def test_the_documentation_names_the_locked_verifier() -> None:
+    """A raised lock has to reach the page that tells users which verifier they run."""
+    page = (REPOSITORY / "docs" / "source-provenance.md").read_text(encoding="utf-8")
+    versions = (
+        f"`sigstore {_locked('sigstore')}` and `pypi-attestations {_locked('pypi-attestations')}`"
+    )
+    assert f"The verifier uses {versions}\n" in page
+
+
 @pytest.mark.parametrize("fixture", [SAMPLE, BUILD], ids=["pep740-sdist", "slsa-wheel"])
 def test_cli_verifies_retained_distribution_signature(
     tmp_path: Path, fixture: SignedDistribution
@@ -158,8 +176,8 @@ def test_cli_verifies_retained_distribution_signature(
     assert result["status"] == "verified"
     assert result["verification"] == {
         "statement_sha256": fixture.statement_sha256,
-        "sigstore_version": "4.5.1",
-        "pypi_attestations_version": "0.0.31",
+        "sigstore_version": _locked("sigstore"),
+        "pypi_attestations_version": _locked("pypi-attestations"),
     }
 
 
