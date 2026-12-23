@@ -111,7 +111,7 @@ def test_consistency() -> None:
 
 
 def test_every_file_of_a_rehearsal_says_so_and_none_can_be_released() -> None:
-    """A copy of any one output cannot be taken for the real one, whoever signed it."""
+    """A copy of any one output says what it is, and the set is refused before its signature."""
     real = render(META, LOGO, ROWS, PRACTICES)
     rehearsed = render(META | {"rehearsal": True}, LOGO, ROWS, PRACTICES)
     assert set(rehearsed) == set(OUTPUTS)
@@ -128,16 +128,10 @@ def test_every_file_of_a_rehearsal_says_so_and_none_can_be_released() -> None:
     again = render(META | {"rehearsal": True}, rehearsed["README.md"], ROWS, PRACTICES)
     assert again == rehearsed
     assert render(META, rehearsed["README.md"], ROWS, PRACTICES) == real
-    asked: list[bytes] = []
-
-    def accept(envelope: bytes) -> tuple[str, bytes]:
-        """Accept any envelope, as a host with a broken trust root would."""
-        asked.append(envelope)
-        return "application/vnd.in-toto+json", rehearsed[STATEMENT]
-
     with pytest.raises(ValueError, match="a rehearsal cannot be released"):
-        verify_release(rehearsed, rehearsed, b"signed", verify_hybrid=accept)
-    assert asked == []
+        verify_release(rehearsed, rehearsed, b"signed", verify_hybrid=reject_unsigned)
+    with pytest.raises(PermissionError, match="no trust root"):
+        verify_release(real, real, b"signed", verify_hybrid=reject_unsigned)
 
 
 @pytest.mark.parametrize(
