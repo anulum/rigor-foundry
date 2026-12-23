@@ -9,13 +9,15 @@
 
 Both registers name code as it was when someone last read it: the size register by line
 counts, the residual register by digests of functions. A commit that changes such code
-needs a new reading and a new entry. The commit hook runs this check, so a forgotten
-entry does not wait for the test suite.
+needs a new reading and a new entry. A size decision also names the number of lines above
+which it has to be made again. The commit hook runs this check, so a forgotten entry does
+not wait for the test suite.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Final
 
@@ -27,6 +29,7 @@ from tools._repository import ROOT
 
 POLICY: Final = "rigor-foundry-policy.json"
 LARGE: Final = "GF001-large-responsibility-owner"
+_LINE_LIMIT: Final = re.compile(r"exceeds (\d+) lines")
 
 
 def size_findings(root: Path = ROOT) -> list[str]:
@@ -41,7 +44,8 @@ def size_findings(root: Path = ROOT) -> list[str]:
     -------
     list[str]
         A large file without a decision, a decision about a file that is no longer
-        large, and every fault that the size scanner finds in a register.
+        large, a file above the number of lines that its own decision names, and every
+        fault that the size scanner finds in a register.
     """
     policy = AuditPolicy.from_path(root / POLICY)
     candidates = scan_godfiles(load_git_inventory(root), policy)
@@ -50,13 +54,19 @@ def size_findings(root: Path = ROOT) -> list[str]:
     if faults:
         return faults
     decided = {
-        row["path"]
+        row["path"]: (row["lines"], _LINE_LIMIT.search(row["reassess_when"]))
         for register in policy.module_size_registries
         for row in json.loads((root / register).read_text(encoding="utf-8"))["files"]
     }
     return [
-        *(f"{path}: {large[path]}, no decision" for path in sorted(set(large) - decided)),
-        *(f"{path}: a decision, but no large file" for path in sorted(decided - set(large))),
+        *(f"{path}: {large[path]}, no decision" for path in sorted(set(large) - set(decided))),
+        *(f"{path}: a decision, but no large file" for path in sorted(set(decided) - set(large))),
+        *(
+            f"{path}: {lines} lines, above the {limit[1]} of its decision; "
+            "split it or decide again"
+            for path, (lines, limit) in sorted(decided.items())
+            if limit is not None and lines > int(limit[1])
+        ),
     ]
 
 

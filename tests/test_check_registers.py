@@ -78,6 +78,29 @@ def test_a_decision_about_a_small_file_is_named(repository: GitRepository) -> No
     ]
 
 
+@pytest.mark.parametrize(
+    ("trigger", "limit"),
+    [
+        ("The file exceeds 11 lines, or another constant appears.", "11"),
+        ("Another constant appears, or the file exceeds 9 lines.", "9"),
+        ("The file exceeds 12 lines.", None),
+        ("The file exceeds 40 lines.", None),
+        ("The file has 2 lines more.", None),
+    ],
+)
+def test_a_decision_holds_up_to_its_own_line_limit(
+    repository: GitRepository, trigger: str, limit: str | None
+) -> None:
+    """A renewed line count does not renew a decision whose own condition is met."""
+    repository.write_text(LONG, "A = 1\n" * 12)
+    _decide(repository, {**_decision(LONG, 12), "reassess_when": trigger})
+    assert size_findings(repository.root) == (
+        []
+        if limit is None
+        else [f"{LONG}: 12 lines, above the {limit} of its decision; split it or decide again"]
+    )
+
+
 def test_a_register_that_cannot_be_read_is_a_finding(repository: GitRepository) -> None:
     """A broken or missing register never passes for an empty one."""
     repository.write_text(REGISTER, "{")

@@ -71,7 +71,8 @@ profiles.
 - `python -m tools.check_registers` holds `module-size-decisions.json` and
   `coverage-residuals.json` against the files, as a pre-commit hook. After a change to
   a file or function that an entry names, read it again and renew the entry in the
-  same change. A file above the size threshold needs a split or a decision.
+  same change. A file above the size threshold needs a split or a decision, and so does
+  a file above the number of lines that its own decision names.
 - Strict MyPy and Ruff must report zero errors on touched scope.
 - Editor TypeScript and JavaScript use typed ESLint, both strict TypeScript
   compiler projects, Prettier and validated TypeDoc. Every maintained editor
