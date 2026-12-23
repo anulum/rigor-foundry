@@ -22,6 +22,19 @@ import re
 import tomllib
 from collections.abc import Callable
 
+from .tier0_core_evidence import (
+    ARM_RUNNER,
+    MUTATION_NAME,
+    NEXT_PYTHON,
+    PROPERTY_TOOL,
+    SANITIZER,
+    TEST_PATH,
+    UNPINNED_PROPERTY_TOOL,
+    WARNINGS_ARE_ERRORS,
+    benchmarks,
+    fuzz_targets,
+    notebooks,
+)
 from .tier0_rules_f import docker
 from .tier0_view import Rule, Status, Tier0View, always, at, stage
 from .tier0_workflow_yaml import run_invokes_python_script, workflow_run_blocks
@@ -44,19 +57,37 @@ PUBLIC_DOCSTRING_RULES = frozenset(
 )
 
 
-def notebooks(view: Tier0View) -> bool:
-    """Return whether the repository tracks a Jupyter notebook."""
-    return view.file(r"\.ipynb$")
+def mutation_testing_status(view: Tier0View) -> Status:
+    """C05: a mutation tool in use, by its name or as the repository's own tool.
+
+    Test files with such a name show less: they may test a mutation of data. Alone they
+    are ``check``.
+    """
+    return stage(
+        view,
+        "C",
+        lambda: (
+            view.has(r"mutmut|cosmic.?ray|cargo.?mutants")
+            or view.file(rf"^(\.github|tools|scripts)/.*{MUTATION_NAME}")
+        ),
+        True,
+        "check" if view.file(TEST_PATH + MUTATION_NAME) else "gap",
+    )
 
 
-def fuzz_targets(view: Tier0View) -> bool:
-    """Return whether the repository holds fuzz targets."""
-    return view.file(r"(^|/)fuzz/") or view.has(r"atheris|cargo[- ]fuzz")
+def arm_lane_status(view: Tier0View) -> Status:
+    """C26: a workflow runs on an ARM64 Linux runner.
 
-
-def benchmarks(view: Tier0View) -> bool:
-    """Return whether the repository holds benchmarks."""
-    return view.file(r"(^|/)bench(marks)?/") or view.has(r"criterion|asv\.conf")
+    The architecture's name alone is ``check``: a wheel that is only cross-built on
+    another machine names it too.
+    """
+    return stage(
+        view,
+        "C",
+        lambda: view.has(ARM_RUNNER, view.wf),
+        True,
+        "check" if view.has(r"aarch64|arm64", view.wf) else "gap",
+    )
 
 
 def lean(view: Tier0View) -> Status:
@@ -283,7 +314,16 @@ def _c(
 
 C_ROWS: tuple[tuple[str, Rule], ...] = (
     ("C01", _c(lambda view: view.project and view.file(r"py\.typed$"))),
-    ("C02", _c(lambda view: view.has(r"hypothesis|proptest") or view.file(r"hypothesis"))),
+    (
+        "C02",
+        _c(
+            lambda view: (
+                view.has(PROPERTY_TOOL)
+                or view.has(UNPINNED_PROPERTY_TOOL, view.pyproject)
+                or view.file(TEST_PATH + "hypothesis")
+            )
+        ),
+    ),
     ("C03", _c(lambda view: view.file(r"(^|/)fuzz/") or view.has(r"atheris|cargo[- ]fuzz"))),
     (
         "C04",
@@ -294,13 +334,10 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
             fuzz_targets,
         ),
     ),
-    (
-        "C05",
-        _c(lambda view: view.has(r"mutmut|cosmic.?ray|cargo.?mutants") or view.file(r"mutation")),
-    ),
+    ("C05", mutation_testing_status),
     (
         "C06",
-        _c(lambda view: view.file(r"(^|/)bench(marks)?/") or view.has(r"criterion|asv\.conf")),
+        _c(benchmarks),
     ),
     ("C07", _c(lambda view: view.has(r"doctest-modules|doctest-glob|--doctest|xdoctest|sybil"))),
     (
@@ -335,10 +372,20 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
     ),
     (
         "C15",
-        _c(lambda view: view.has(r"3\.1[3-6]t|free-?threaded", view.wf), lambda view: view.native),
+        _c(
+            lambda view: view.has(r"(?<![\d.])3\.1[3-6]t\b|free-?threaded", view.wf),
+            lambda view: view.native,
+        ),
     ),
     ("C16", _c(docker, absent="check")),
-    ("C17", _c(lambda view: view.has(r"codspeed|bencher", view.wf), benchmarks, absent="owner")),
+    (
+        "C17",
+        _c(
+            lambda view: view.has(r"codspeed|bencherdev/|\bbencher run\b", view.wf),
+            benchmarks,
+            absent="owner",
+        ),
+    ),
     (
         "C18",
         _c(
@@ -354,9 +401,9 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
     ("C22", _c(lambda view: view.has(r"\bxenon\b\s+--|radon cc|\"C90\"|\"C901\""))),
     ("C23", _c(has_docstring_enforcement)),
     ("C24", _c(lambda view: view.has(r"\bvulture\b"))),
-    ("C25", _c(lambda view: view.has(r"pyright"))),
-    ("C26", _c(lambda view: view.has(r"ubuntu-2[24]\.04-arm|aarch64", view.wf))),
-    ("C27", _c(lambda view: view.has(r"3\.16|allow-prereleases", view.wf))),
+    ("C25", _c(lambda view: view.has(r"\b(based)?pyright\b(?!\s*:\s*ignore|\\s)"))),
+    ("C26", arm_lane_status),
+    ("C27", _c(lambda view: view.has(NEXT_PYTHON, view.wf))),
     (
         "C28",
         _c(
@@ -365,7 +412,10 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
             )
         ),
     ),
-    ("C29", _c(lambda view: view.has(r"filterwarnings\s*=\s*\[\s*[\"']error|-W\s*error"))),
+    (
+        "C29",
+        _c(lambda view: view.has(WARNINGS_ARE_ERRORS)),
+    ),
     (
         "C30",
         _c(
@@ -378,7 +428,7 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
     ),
     ("C31", _c(lambda view: view.has(r"\bpint\b|astropy\.units|\bunyt\b"), absent="check")),
     ("C32", _c(lambda view: view.tree(r"RuleBasedStateMachine", "tests"), absent="check")),
-    ("C33", _c(lambda view: view.has(r"typeguard|beartype"))),
+    ("C33", _c(lambda view: view.has(r"(?-i:typeguard)|beartype"))),
     (
         "C34",
         _c(
@@ -386,10 +436,7 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
             absent="check",
         ),
     ),
-    (
-        "C35",
-        _c(lambda view: view.has(r"-Zsanitizer|sanitizer=|fsanitize"), lambda view: view.native),
-    ),
+    ("C35", _c(lambda view: view.has(SANITIZER), lambda view: view.native)),
     (
         "C36",
         _c(
@@ -458,8 +505,24 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
         _c(lambda view: view.file(r"(^|/)pylock[^/]*\.toml$"), lambda view: bool(view.pyproject)),
     ),
     ("C48", trained_weights_status),
-    ("C49", _c(lambda view: view.tree(r"CODATA|scipy\.constants|codata"), absent="check")),
-    ("C50", _c(lambda view: view.tree(r"\bGUM\b|uncertainty|21031"), benchmarks, absent="check")),
+    (
+        "C49",
+        # ``scipy.constants`` carries whichever edition the installed version has.
+        _c(
+            lambda view: view.tree(r"codata[^0-9]{0,30}2022|2022[ -]codata", icase=True),
+            absent="check",
+        ),
+    ),
+    (
+        "C50",
+        _c(
+            lambda view: view.tree(
+                r"\bGUM\b|uncertainty|21031", ":(glob)**/bench/**", ":(glob)**/benchmarks/**"
+            ),
+            benchmarks,
+            absent="check",
+        ),
+    ),
 )
 
 

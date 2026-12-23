@@ -210,8 +210,8 @@ F_ROWS: tuple[tuple[str, Rule], ...] = (
     ("F01", _f(lambda r: all(r.file(p) for p in GOVERNANCE))),
     ("F02", _f(lambda r: r.file(r"^CITATION\.cff$") and r.file(r"^\.zenodo\.json$"))),
     ("F03", _f(lambda r: r.file(r"^codemeta\.json$"))),
-    ("F04", _f(lambda r: r.has(r"strict\s*=\s*true"))),
-    ("F05", _f(lambda r: r.has(r"gitleaks") and r.has(r"typos"))),
+    ("F04", _f(lambda r: r.has(r"^[ \t]*strict\s*=\s*true\s*$"))),
+    ("F05", _f(lambda r: r.has(r"gitleaks") and r.has(r"\btypos\b"))),
     ("F06", _f(lambda r: r.has(r"semgrep"))),
     (
         "F07",
@@ -219,7 +219,7 @@ F_ROWS: tuple[tuple[str, Rule], ...] = (
             lambda r: (
                 (r.has(r"codeql", r.wf) or r.remote.codeql_default)
                 and r.has(r"scorecard", r.wf)
-                and r.has(r"cyclonedx|syft|spdx", r.wf)
+                and r.has(r"sbom|cyclonedx|\bsyft\b|spdx[-_.]json", r.wf)
             )
         ),
     ),
@@ -230,14 +230,21 @@ F_ROWS: tuple[tuple[str, Rule], ...] = (
     ("F12", _f(lambda r: r.site)),
     ("F13", _f(lambda r: r.has(r"lychee|linkcheck|link-check|markdown-link-check"))),
     ("F14", _f(lambda r: r.has(r"pa11y|axe-core|@axe-core|lighthouse"), lambda r: r.site)),
-    ("F15", _f(lambda r: r.has(r"towncrier|scriv") or r.file(r"^changelog\.d/"))),
+    ("F15", _f(lambda r: r.has(r"towncrier|\bscriv\b") or r.file(r"^changelog\.d/"))),
     ("F16", _f(lambda r: r.has(r"dependency-review-action", r.wf))),
     ("F17", _f(lambda r: r.has(r"\bbandit\b"))),
     ("F18", _f(lambda r: r.has(r"actionlint|zizmor"))),
     ("F19", _f(has_conventional_commits_hook)),
     ("F20", _f(signed_head)),
     ("F21", _f(lambda r: r.has(r"llms\.txt|llmstxt") or r.file(r"llms\.txt$"), lambda r: r.site)),
-    ("F22", _f(lambda r: r.has(r"shellcheck"), lambda r: r.file(r"\.sh$"))),
+    (
+        "F22",
+        _f(
+            # ``actionlint -shellcheck=`` switches ShellCheck off.
+            lambda r: r.has(r"(?<![-\w])shellcheck\b|\baction-shellcheck\b"),
+            lambda r: r.file(r"\.sh$"),
+        ),
+    ),
     ("F23", _f(lambda r: r.has(r"hadolint"), docker)),
     (
         "F24",
@@ -266,7 +273,7 @@ F_ROWS: tuple[tuple[str, Rule], ...] = (
     (
         "F31",
         _f(
-            lambda r: r.tree(r"SPEC[ -]?0\b|spec-0000") and r.has(r"3\.15", r.wf),
+            lambda r: r.tree(r"SPEC[ -]?0\b|spec-0000") and r.has(r"(?<![\d.v])3\.15(?!\d)", r.wf),
             lambda r: r.project,
         ),
     ),

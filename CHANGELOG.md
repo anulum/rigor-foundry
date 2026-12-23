@@ -412,6 +412,26 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     another host and a wrong size stay final.
   - Every curl call of the workflows and actions repeats a failed transfer and has time
     limits. `python -m tools.check_action_pins` refuses a call without them.
+- `rigor tier0-audit` no longer accepts words that only look like a tool. A row that
+  was `y` by accident is now `gap`, `check` or `owner`, so compare results of the same
+  version only.
+  - Remarks and Markdown pages under `.github/` are no evidence. Licence headers had
+    satisfied the SBOM part of F07 and, with the word "copyright", row C25.
+  - Versions are read whole. `3.13.16` is not CPython 3.16 (C27), and `0.13.15` is not
+    CPython 3.15 (F31).
+  - Similar words no longer count in F04, F05, F15, F22, C02, C05, C06, C15, C17, C29,
+    C33, C35, R14, R18 and R22. Examples are `zip(..., strict=True)`,
+    `actionlint -shellcheck=`, a compiler's `-Werror`, `typing.TypeGuard` and the VEX
+    instruction encoding.
+  - A hint is not the practice. C05 is `check` where only test files are named after a
+    mutation, C26 where a workflow names the ARM64 architecture without such a runner,
+    and C49 where the text does not name CODATA 2022.
+  - C50 reads stated uncertainty in the benchmark folders only, not anywhere in the
+    repository.
+  - More forms of the same evidence count: a step such as `make sbom` (F07), an own tool
+    named after mutants (C05), `filterwarnings` in `pytest.ini` or not first in its list
+    (C29), and sanitizers in a YAML list (C35).
+  - The new patterns read a text once, so a hostile file cannot slow them down.
 - The repository audit accepts one exact `.venv` link, to the environment that a
   project group's checkouts share. The checkout must be in the group's `repositories`
   directory, and the target must be a real directory of the auditing user that neither

@@ -33,12 +33,32 @@ CONFIG_FILE = re.compile(
     r"|deny\.toml|([^/]+/)*Cargo\.toml|([^/]+/)?package\.json|clients/[^/]+/package\.json|tools/[^/]+\.(sh|py)"
     r"|scripts/[^/]+\.(sh|py)|docs/(.+/)?conf\.py|docs/(.+/)?Makefile|\.cargo/config\.toml|clippy\.toml|rust-toolchain\.toml"
     r"|requirements[^/]*\.in|typos\.toml|_typos\.toml|\.vale\.ini|\.yamllint(\.ya?ml)?|\.markdownlint[^/]*"
-    r"|taplo\.toml|\.taplo\.toml|towncrier\.toml|\.importlinter|setup\.cfg|mypy\.ini)"
+    r"|taplo\.toml|\.taplo\.toml|towncrier\.toml|\.importlinter|setup\.cfg|mypy\.ini"
+    r"|\.?pytest\.(ini|toml))"
 )
 """Committed configuration files whose concatenated text most markers search."""
 
 CLE_FILE_RE = re.compile(r"(^|/)(cle|[^/]*\.cle|ecma[-_]?428[^/]*)\.json$", re.IGNORECASE)
 """Common Lifecycle Enumeration documents."""
+
+_REMARK = re.compile(r"(?:^|(?<=\s))#[^\n]*", re.MULTILINE)
+"""A ``#`` at the start of a line or after a space, with the rest of its line."""
+
+_INI_REMARK = re.compile(r"^[ \t]*;[^\n]*", re.MULTILINE)
+"""A line of an INI file that starts with ``;``, its second sign for a remark."""
+
+_TOML_REMARK = re.compile(
+    r"(\"{3}(?:\\.|[^\\])*?\"{3,5}|'{3}.*?'{3,5}"
+    r"|(?!\"{3}|'{3})(?:\"(?:\\[^\n]|[^\"\\\n])*\"|'[^'\n]*'))"
+    r"|\"{3}.*|'{3}.*|[\"'#][^\n]*",
+    re.DOTALL,
+)
+"""A closed TOML string, kept as the group, or what shows nothing.
+
+That is a remark, which every ``#`` outside a string opens, or a string that nothing
+closes: one on a single line ends with it, a longer one with the file. No part of the text
+is read more than twice, so a hostile file cannot stop the audit.
+"""
 
 TREE_EXCLUDES = ("*.lock", "*lock*.txt", "*lock.json", "CHANGELOG.md")
 """Pathspecs a whole-tree search leaves out, as the checker did."""
@@ -157,6 +177,61 @@ class Tier0View:
         return self.file(r"(^|/)mkdocs\.ya?ml$|^docs/(.+/)?conf\.py$")
 
 
+_SAME_LINE = r"[^\n]"
+
+
+def words_in_order(start: str, end: str, between: str = _SAME_LINE) -> str:
+    """Return a pattern for ``end`` anywhere after ``start`` that reads a line once.
+
+    The plain form ``start.*end`` reads the rest of the line again from every ``start``, so
+    a long line that repeats it takes minutes. Here each search ends where the next begins.
+
+    Parameters
+    ----------
+    start : str
+        Pattern of the first word.
+    end : str
+        Pattern of the last word.
+    between : str, default=_SAME_LINE
+        Pattern of one character that may stand between them.
+
+    Returns
+    -------
+    str
+        The joined pattern.
+    """
+    return rf"{start}(?:(?!{start}){between})*{end}"
+
+
+def evidence_text(path: str, text: str) -> str:
+    """Return the part of a configuration file that can show a practice in use.
+
+    A remark runs nothing, so a licence header, a note beside a setting or a step that
+    is commented out is no evidence. Neither is a Markdown page such as the pull request
+    form, which only describes. This deliberately diverges from the reference checker,
+    which searched both.
+
+    Parameters
+    ----------
+    path : str
+        The file's path.
+    text : str
+        Its committed text.
+
+    Returns
+    -------
+    str
+        The text without its remarks; empty for a Markdown page.
+    """
+    if path.lower().endswith(".md"):
+        return ""
+    if path.endswith(".toml"):
+        return _TOML_REMARK.sub(r"\1", text)
+    if path.endswith((".ini", ".cfg", ".importlinter")):
+        text = _INI_REMARK.sub("", text)
+    return _REMARK.sub("", text)
+
+
 def build_view(committed: CommittedTree, snapshot: Tier0Snapshot) -> Tier0View:
     """Read the texts the markers search from ``committed`` and bind them to ``snapshot``.
 
@@ -171,7 +246,8 @@ def build_view(committed: CommittedTree, snapshot: Tier0Snapshot) -> Tier0View:
     -------
     Tier0View
         The view, with workflows and the local composite actions they call, the
-        configuration files of :data:`CONFIG_FILE`, and the named documents.
+        configuration files of :data:`CONFIG_FILE` and ``pyproject.toml``, all reduced
+        by :func:`evidence_text`, and the named documents.
     """
     files = committed.files
     show = committed.show
@@ -179,10 +255,12 @@ def build_view(committed: CommittedTree, snapshot: Tier0Snapshot) -> Tier0View:
         committed=committed,
         snapshot=snapshot,
         names="\n".join(files),
-        cfg="\n".join(show(path) for path in files if CONFIG_FILE.fullmatch(path)),
+        cfg="\n".join(
+            evidence_text(path, show(path)) for path in files if CONFIG_FILE.fullmatch(path)
+        ),
         pre_commit=show(".pre-commit-config.yaml"),
         wf="\n".join(
-            show(path)
+            evidence_text(path, show(path))
             for path in files
             if path.startswith((".github/workflows/", ".github/actions/"))
         ),
@@ -192,7 +270,7 @@ def build_view(committed: CommittedTree, snapshot: Tier0Snapshot) -> Tier0View:
             if path.startswith(".github/workflows/") and path.endswith((".yml", ".yaml"))
         },
         readme=show("README.md"),
-        pyproject=show("pyproject.toml"),
+        pyproject=evidence_text("pyproject.toml", show("pyproject.toml")),
         license_text=show("LICENSE") or show("LICENSE.md") or show("LICENSE.txt"),
         reuse=show("REUSE.toml"),
         citation=show("CITATION.cff"),

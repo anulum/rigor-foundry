@@ -27,7 +27,7 @@ from .tier0_rules_f import docker
 from .tier0_rules_p import generated
 from .tier0_slsa_packets import VerifiedPacket, packet_verifies_repo
 from .tier0_slsa_workflows import matching_l3_signer_workflows
-from .tier0_view import Rule, Status, Tier0View, always, at
+from .tier0_view import Rule, Status, Tier0View, always, at, words_in_order
 
 CLE_CONTENT_RE = re.compile(r'"(?:events|definitions|cleVersion)"\s*:|ECMA-428', re.IGNORECASE)
 CREDIT_ROLE_RE = re.compile(
@@ -42,7 +42,10 @@ DISCLOSURE_CONTEXT_RE = re.compile(
     r"\b(?:disclos\w*|declar\w*|statement|acknowledg\w*|no generative|assist\w*|tool(?:s)?|policy)\b",
     re.IGNORECASE,
 )
-_PUSHES_IMAGE = r"docker/build-push-action|push:\s*true"
+_VEX_FILE = words_in_order(r"\bvex\b", r"\.json", r"[\w.-]")
+"""The name of a VEX document, never the instruction encoding of the same name."""
+
+_PUSHES_IMAGE = r"docker/build-push-action|(?<![-\w])push:\s*true"
 
 
 def slsa_provenance_status(view: Tier0View) -> Status:
@@ -181,7 +184,7 @@ R_ROWS: tuple[tuple[str, Rule], ...] = (
     ("R11", _r(lambda view: view.has(r"twine check|check-wheel-contents|validate-pyproject"))),
     ("R12", _r(lambda view: view.has(r"diffoscope|reprotest", view.wf))),
     ("R13", _r(lambda view: view.has(r"\bmike\b"))),
-    ("R14", _r(lambda view: view.has(r"openvex|\bvex\b|vexctl"))),
+    ("R14", _r(lambda view: view.has("openvex|vexctl|" + _VEX_FILE))),
     ("R15", _r(lambda view: view.has(r"auditwheel|abi3audit"), lambda view: view.native)),
     ("R16", _r(lambda view: view.remote.pypi_reviewer)),
     ("R17", _r(lambda view: view.has(r"trivy|grype", view.wf), docker)),
@@ -209,7 +212,7 @@ R_ROWS: tuple[tuple[str, Rule], ...] = (
     (
         "R22",
         _r(
-            lambda view: view.has(r"oras\b|cosign attach|referrers", view.wf),
+            lambda view: view.has(r"\boras\b|cosign attach|referrers", view.wf),
             lambda view: view.has(_PUSHES_IMAGE, view.wf),
         ),
     ),

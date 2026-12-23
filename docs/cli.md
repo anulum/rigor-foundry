@@ -188,6 +188,16 @@ profile row (all 133), the status counts, and the digests of the inputs it used.
   result can differ between hosts; with it, the result depends only on the file,
   whose digest is recorded.
 
+Most rows are read from committed text, so a `y` means that the repository names the
+practice where it configures or runs it. It does not prove that the last run passed.
+
+- Remarks (`#` to the end of the line) and Markdown pages under `.github/` are no
+  evidence in the configuration files and workflows. A licence header, a step that is
+  commented out and a pull request form satisfy no row. In INI files, a line that
+  starts with `;` is a remark too. In TOML files, a `#` inside a string is text and
+  stays, and a string that nothing closes shows nothing.
+- Texts and docstrings of the scripts in `tools/` and `scripts/` still count.
+
 The result is printed, or written to a new file with `--out`. The command exits 0
 once the audit is complete, whatever the cells say.
 

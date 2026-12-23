@@ -46,12 +46,12 @@ WORKFLOW = (
     "      - run: cosign sign-blob models/weights.safetensors\n"
 )
 CONFIG = (
-    "# hypothesis atheris clusterfuzzlite mutmut doctest-modules griffe check\n"
-    "# import-linter deptry lowest-direct pytest-randomly xenon --max-absolute B\n"
-    "# interrogate vulture pyright pint typeguard syrupy -Zsanitizer=address\n"
-    "# loom cargo careful cargo hack cargo llvm-cov dvc cargo semver-checks\n"
-    "# cargo audit cargo deny miri kani\n"
-    "# clippy -D warnings cargo machete\n"
+    "hypothesis==6.1 atheris clusterfuzzlite mutmut doctest-modules griffe check\n"
+    "import-linter deptry lowest-direct pytest-randomly xenon --max-absolute B\n"
+    "interrogate vulture pyright pint typeguard syrupy -Zsanitizer=address\n"
+    "loom cargo careful cargo hack cargo llvm-cov dvc cargo semver-checks\n"
+    "cargo audit cargo deny miri kani\n"
+    "clippy -D warnings cargo machete\n"
 )
 RUFF_OK = PROJECT + (
     '[tool.ruff.lint]\nselect = ["E", "F", "D"]\nignore = ["D105"]\n'
@@ -77,7 +77,8 @@ COMPLETE = {
     "docs/model_card.md": "# Model card\n",
     "pylock.toml": "lock-version = 1\n",
     "models/weights.safetensors": "weights\n",
-    "docs/constants.md": "CODATA 2022 and GUM uncertainty.\n",
+    "docs/constants.md": "CODATA 2022.\n",
+    "benchmarks/results.md": "GUM uncertainty.\n",
 }
 
 

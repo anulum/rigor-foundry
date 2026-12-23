@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — evidence for the core rows of tier0-audit
+"""What shows that a repository uses a practice of the core rows.
+
+A pattern accepts the use of a tool: its call, its configuration or its import, never a
+word like its name in a text. Ported from the ecosystem's reviewed reference checker and
+made stricter here. The module stays AGPL-3.0-or-later like the rows that read it, by the
+rights holder's decision recorded in ``REUSE.toml``.
+"""
+
+from __future__ import annotations
+
+from .tier0_view import Tier0View, words_in_order
+
+_INSTALLED_HYPOTHESIS = words_in_order(r"(?:\binstall|--with)\b", r"\bhypothesis\b")
+
+PROPERTY_TOOL = (
+    rf"\bhypothesis(?:\[[\w,-]+\])?\s*[<>=~!]=?\s*\d|{_INSTALLED_HYPOTHESIS}"
+    r"|^[ \t]*(?:-\s+)?hypothesis\s*\\?$|(?-i:\bHYPOTHESIS_)|--hypothesis"
+    r"|\bfrom\s+hypothesis[\w.]*\s+import\b|\bimport\s+hypothesis\b|\bproptest\b"
+)
+"""The hypothesis package or proptest in use, never the word ``hypothesis`` in a text."""
+
+UNPINNED_PROPERTY_TOOL = r"[\"']hypothesis(?:\[[\w,-]+\])?[\"']"
+"""The package without a version, which only ``pyproject.toml`` can tell from a word."""
+
+MUTATION_NAME = r"(?<![A-Za-z])muta(?:nt|tion)"
+"""Either word in the name of a repository's own mutation tool, never a ``permutation``."""
+
+SANITIZER = (
+    r"sanitizers?[\"']?\s*[=:]\s*(?:\[[^\[\]]*?|(?:-\s+\S+\s+){0,9}-\s+)?"
+    r"[\"']?\b(address|leak|memory|thread|undefined)\b"
+    r"|-fsanitize|\b[aut]b?san_with_fuzzer"
+    r"|\b(Address|Leak|Memory|Thread|UndefinedBehavior)Sanitizer\b"
+)
+"""A sanitizer switched on by itself or in a YAML list, or the name of one.
+
+A list is read to its own end or for ten entries, never on into the next one.
+"""
+
+_WARNING_FILTERS = (
+    r"filterwarnings\s*=\s*+(?:\[\s*(?:(?:\"(?:\\.|[^\"\\\n])*\"|'[^'\n]*')\s*,\s*){0,99}[\"']"
+    r"|(?:[^\n=\[]*+\n[ \t]++(?=\S))*)error\b"
+)
+"""An ``error`` filter by itself, in a TOML list of strings or on a line of an INI list."""
+
+WARNINGS_ARE_ERRORS = "|".join(
+    (
+        _WARNING_FILTERS,
+        r"(?<![-\w])-W\s+[\"']?error",
+        words_in_order(r"\b(?:python[\d.]*|pytest)\s", "-Werror"),
+    )
+)
+"""Python or pytest told to raise on a warning; a compiler's ``-Werror`` is not enough."""
+
+BENCHMARK_TOOL = (
+    r"^[ \t]*criterion(?:\s*=\s*(?:\{|[\"'][\d^~=<>*])|\.workspace\s*=)"
+    r"|^\[(?:[^\]\n]+\.)?criterion\]|\bcriterion::|asv\.conf"
+)
+"""Criterion as a Cargo dependency or in Rust code, or an asv configuration."""
+
+NEXT_PYTHON = r"(?<![\d.v<])3\.16(?:(?!\.?\d)|\.0-?(?:a|b|rc))|allow-prereleases(?!\s*:\s*false)"
+"""The next CPython by itself or as a prerelease, never the end of another version."""
+
+_RUNNER_LABELS = r"(?:(?!runs-on:)[^\n])*"
+
+ARM_RUNNER = (
+    r"\bubuntu-(?:\d\d\.04|latest)-arm\b"
+    rf"|runs-on:(?={_RUNNER_LABELS}\blinux\b){_RUNNER_LABELS}\barm64\b"
+)
+"""GitHub's own ARM64 runner, or a self-hosted one that is labelled Linux and ARM64."""
+
+TEST_PATH = r"^(?>.*?(?<![^/\n])tests?/).*"
+"""A path from its start past its first test directory, for the name that has to follow."""
+
+
+def notebooks(view: Tier0View) -> bool:
+    """Return whether the repository tracks a Jupyter notebook."""
+    return view.file(r"\.ipynb$")
+
+
+def fuzz_targets(view: Tier0View) -> bool:
+    """Return whether the repository holds fuzz targets."""
+    return view.file(r"(^|/)fuzz/") or view.has(r"atheris|cargo[- ]fuzz")
+
+
+def benchmarks(view: Tier0View) -> bool:
+    """Return whether the repository holds benchmarks."""
+    return view.file(r"(^|/)bench(marks)?/") or view.has(BENCHMARK_TOOL)

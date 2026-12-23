@@ -48,9 +48,9 @@ WORKFLOW = (
 )
 CONFIG = (
     "[tool.mypy]\nstrict = true\n"
-    "# gitleaks typos semgrep osv-scanner lychee pa11y towncrier bandit actionlint\n"
-    "# commitlint shellcheck hadolint yamllint markdownlint taplo vale\n"
-    "# mkdocs build --strict llms.txt reuse lint Work-Item:\n"
+    "gitleaks typos semgrep osv-scanner lychee pa11y towncrier bandit actionlint\n"
+    "commitlint shellcheck hadolint yamllint markdownlint taplo vale\n"
+    "mkdocs build --strict llms.txt reuse lint Work-Item:\n"
 )
 COMPLETE = {
     "LICENSE": AGPL_TEXT,

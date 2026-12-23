@@ -64,6 +64,7 @@ SPDX-License-Identifier = "Apache-2.0"
 [[annotations]]
 path = [
     "src/rigor_foundry/tier0_commit_hooks.py",
+    "src/rigor_foundry/tier0_core_evidence.py",
     "src/rigor_foundry/tier0_rules_c.py",
     "src/rigor_foundry/tier0_rules_f.py",
     "src/rigor_foundry/tier0_rules_p.py",
