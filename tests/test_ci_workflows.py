@@ -22,6 +22,7 @@ from tools.ci_workflows import CI_CATEGORY_JOBS, CI_WORKFLOWS, ci_jobs, read_wor
 WORKFLOW_TEST_FILES = (
     "test_ci_workflows.py",
     "test_check_ci_workflows.py",
+    "test_ci_workflow_steps.py",
     "test_ci_editor_workflows.py",
     "test_ci_native_workflows.py",
 )

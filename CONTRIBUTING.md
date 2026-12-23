@@ -268,7 +268,7 @@ action-pin guard; it also checks the complete inventory and graph:
 ```bash
 python -m tools.check_shell_and_containers
 python -m tools.check_ci_workflows
-python -m pytest tests/test_ci_workflows.py tests/test_ci_native_workflows.py tests/test_check_ci_workflows.py --cov=tools.ci_workflows --cov=tools.ci_native_workflows --cov=tools.check_ci_workflows --cov=test_ci_workflows --cov=test_ci_native_workflows --cov=test_check_ci_workflows --cov-branch --cov-report=term-missing --cov-fail-under=100
+python -m pytest tests/test_ci_workflows.py tests/test_ci_native_workflows.py tests/test_check_ci_workflows.py tests/test_ci_workflow_steps.py --cov=tools.ci_workflows --cov=tools.ci_native_workflows --cov=tools.check_ci_workflows --cov=test_ci_workflows --cov=test_ci_native_workflows --cov=test_check_ci_workflows --cov=test_ci_workflow_steps --cov-branch --cov-report=term-missing --cov-fail-under=100
 python -m tools.check_action_pins
 ```
 
