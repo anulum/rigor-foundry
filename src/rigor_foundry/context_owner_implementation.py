@@ -14,12 +14,17 @@ import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Final
 
 from .audit_primitives import canonical_digest
 from .model_primitives import require_digest
 from .policy_read_budget import PolicyReadBudget1
 from .policy_source_reads import read_policy_source_payloads
+from .source_capture import hash_source_file
 from .stable_reads import open_directory_no_follow
+
+MAX_INTERPRETER_BYTES: Final = 256 * 1024 * 1024
+"""The largest interpreter that is hashed; a static build of Python has 20 to 40 MB."""
 
 
 def _identity(path: Path) -> list[int]:
@@ -113,7 +118,9 @@ def observe_owner_implementation(
     This observer accepts a host-selected package directory. Fixed owners always
     call it for their own installed package, rather than accepting a request's
     code root or partial manifest. Symlink and unsupported inputs refuse. Every
-    file is read through the existing bounded stable single-link source reader.
+    package file is read through the existing bounded stable single-link source
+    reader. The interpreter is hashed in pieces under ``MAX_INTERPRETER_BYTES``;
+    it counts as one source and not towards the byte limits of the budget.
     """
     if type(budget) is not PolicyReadBudget1:
         raise ValueError("policy read budget is required")
@@ -123,7 +130,7 @@ def observe_owner_implementation(
     files, opening = _inventory(root, limits)
     interpreter_opening = _identity(interpreter)
     paths = {f"code-{index:06d}": path for index, path in enumerate(files.values())}
-    paths["interpreter"] = interpreter
+    interpreter_sha256 = hash_source_file(interpreter, maximum_bytes=MAX_INTERPRETER_BYTES)
     payloads = read_policy_source_payloads(paths, budget=limits)
     _, closing = _inventory(root, limits)
     interpreter_closing = _identity(interpreter)
@@ -135,7 +142,7 @@ def observe_owner_implementation(
                 "implementation": sys.implementation.name,
                 "cache_tag": sys.implementation.cache_tag,
             },
-            "interpreter_sha256": hashlib.sha256(payloads["interpreter"]).hexdigest(),
+            "interpreter_sha256": interpreter_sha256,
             "files": [
                 {
                     "relative_path": name,

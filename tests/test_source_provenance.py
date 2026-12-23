@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import pickle
+import tracemalloc
 from dataclasses import replace
 from pathlib import Path
 from typing import TypedDict, Unpack, cast
@@ -24,6 +25,7 @@ from rigor_foundry.source_capture import (
     MAX_SOURCE_BYTES,
     SourceCapture,
     SourceRetrievalPolicy,
+    hash_source_file,
     read_source_payload,
     require_media_type,
 )
@@ -35,6 +37,7 @@ from rigor_foundry.source_provenance import (
     source_provenance_to_json,
     verify_external_source,
 )
+from rigor_foundry.stable_reads import StableReadError
 
 PAYLOAD = b'{"advisory":{"id":"CVE-2026-52869","affected":true},"version":"2.4.1"}'
 URI = "https://advisories.example.test/v1/CVE-2026-52869.json"
@@ -570,6 +573,57 @@ def test_bounded_source_reads_retain_empty_and_limit_sized_payloads(
     source = tmp_path / "source.bin"
     source.write_bytes(payload)
     assert read_source_payload(source, maximum_bytes=65_536) == payload
+
+
+@pytest.mark.parametrize("size", [0, 65_536, MAX_SOURCE_BYTES + 1])
+def test_a_file_is_hashed_up_to_its_own_limit(tmp_path: Path, size: int) -> None:
+    """The limit of a hash includes its last byte and may exceed that of a payload.
+
+    The content is never held: a file of 32 MiB takes less than 4 MiB of memory.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the file.
+    size : int
+        The size of the file.
+    """
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"x" * size)
+    expected = hashlib.sha256(b"x" * size).hexdigest()
+    tracemalloc.start()
+    try:
+        assert hash_source_file(source, maximum_bytes=max(1, size)) == expected
+        assert tracemalloc.get_traced_memory()[1] < 4 * 1024**2
+    finally:
+        tracemalloc.stop()
+    source.write_bytes(b"x" * (max(1, size) + 1))
+    with pytest.raises(ValueError, match="source file exceeds the byte limit"):
+        hash_source_file(source, maximum_bytes=max(1, size))
+
+
+def test_only_one_real_file_with_one_link_is_hashed(tmp_path: Path) -> None:
+    """An invalid limit, a second hard link and a symbolic link refuse.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the file and its links.
+    """
+    source = tmp_path / "source.bin"
+    source.write_bytes(PAYLOAD)
+    with pytest.raises(ValueError, match="source file maximum_bytes must be an integer >= 1"):
+        hash_source_file(source, maximum_bytes=0)
+    alias = tmp_path / "alias.bin"
+    os.link(source, alias)
+    with pytest.raises(StableReadError, match="multiple hard links"):
+        hash_source_file(source, maximum_bytes=len(PAYLOAD))
+    alias.unlink()
+    alias.symlink_to(source.name)
+    with pytest.raises(StableReadError, match="cannot access"):
+        hash_source_file(alias, maximum_bytes=len(PAYLOAD))
+    with pytest.raises(StableReadError, match="cannot access"):
+        hash_source_file(tmp_path / "missing", maximum_bytes=1)
 
 
 def test_streamed_source_limit_applies_when_descriptor_size_is_zero() -> None:

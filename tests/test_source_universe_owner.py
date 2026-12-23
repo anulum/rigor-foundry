@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import sys
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, replace
@@ -434,14 +433,13 @@ def test_partitions_refuse_missing_reordered_foreign_overlapping_and_false_bytes
 
 
 def implementation_bytes() -> int:
-    """Return the size of the package and the interpreter that the owner reads as its code."""
+    """Return the size of the package, which the owner reads as its code under the budget."""
     package = Path(owner_module.__file__).parent
-    files = [
-        path
+    return sum(
+        path.stat().st_size
         for path in package.rglob("*")
         if path.is_file() and "__pycache__" not in path.relative_to(package).parts
-    ]
-    return sum(path.stat().st_size for path in (*files, Path(sys.executable).resolve()))
+    )
 
 
 def test_complete_actual_raw_bytes_have_an_independent_total_ceiling(tmp_path: Path) -> None:

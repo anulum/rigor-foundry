@@ -489,12 +489,12 @@ class SourceCapture:
         return capture
 
 
-def _read_source_file(absolute: Path, limit: int) -> StableRegularRead:
+def _read_source_file(absolute: Path, limit: int, *, buffer_limit: int) -> StableRegularRead:
     """Read one exact file using the platform's retained no-follow resources."""
     if os.name == "nt":
         from .windows_file_io import read_regular_file
 
-        return read_regular_file(absolute, buffer_limit=limit, maximum_bytes=limit)
+        return read_regular_file(absolute, buffer_limit=buffer_limit, maximum_bytes=limit)
 
     parent = open_directory_no_follow(absolute.parent)
     try:
@@ -502,7 +502,7 @@ def _read_source_file(absolute: Path, limit: int) -> StableRegularRead:
             parent,
             absolute.name,
             str(absolute),
-            buffer_limit=limit,
+            buffer_limit=buffer_limit,
             maximum_bytes=limit,
             require_single_link=True,
         )
@@ -537,10 +537,42 @@ def read_source_payload(path: Path, *, maximum_bytes: int) -> bytes:
     if limit > MAX_SOURCE_BYTES:
         raise ValueError(f"source payload maximum_bytes must be <= {MAX_SOURCE_BYTES}")
     try:
-        result = _read_source_file(path.absolute(), limit)
+        result = _read_source_file(path.absolute(), limit, buffer_limit=limit)
     except StableReadError as exc:
         if exc.reason == "limit-exceeded":
             raise ValueError("source payload exceeds the configured byte limit") from exc
         raise
     # Equal read and buffer ceilings retain every byte of any successful read.
     return cast(bytes, result.payload)
+
+
+def hash_source_file(path: Path, *, maximum_bytes: int) -> str:
+    """Hash a bounded single-link file in pieces, without holding its content.
+
+    Parameters
+    ----------
+    path : Path
+        Explicit regular-file path; every parent component must be canonical.
+    maximum_bytes : int
+        Positive ceiling. It may exceed ``MAX_SOURCE_BYTES``, which bounds a payload in
+        memory. A larger file refuses, also when it grows during the read.
+
+    Returns
+    -------
+    str
+        SHA-256 of the complete stable content.
+
+    Raises
+    ------
+    ValueError
+        The ceiling is invalid or the file exceeds it.
+    StableReadError
+        The file is aliased, inaccessible, nonregular or changes during reading.
+    """
+    limit = require_integer(maximum_bytes, "source file maximum_bytes", minimum=1)
+    try:
+        return _read_source_file(path.absolute(), limit, buffer_limit=0).content_digest
+    except StableReadError as exc:
+        if exc.reason == "limit-exceeded":
+            raise ValueError("source file exceeds the byte limit") from exc
+        raise

@@ -797,6 +797,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the recipe of each named target, its prerequisites, the targets a recipe calls itself
   and the files that the Makefile includes by name. A workflow that only says `make ci`
   met none of them before.
+- The task, registry and inventory owners run on a Python that is one large file, such
+  as those that uv installs. They read the interpreter under the 8 MiB limit of a policy
+  source and refused it. It is now hashed in pieces, up to 256 MiB, and the identity of
+  an implementation stays the same.
 - `tier0-audit` row C39 counts a hosted run that chooses the lowest Rust version declared
   in `Cargo.toml`, such as `cargo +1.85.0 test`. It asked for the word `msrv` or
   `rust-version` in the workflow.

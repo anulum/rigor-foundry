@@ -18,8 +18,15 @@ The observer includes every regular package file, including nested modules
 and runtime data, plus the bytes of the actual Python interpreter and its
 runtime identity. It excludes generated `__pycache__` contents. Symlinks,
 nonregular entries, hardlinked files, missing package initializers, changing
-object identities and exceeded source, byte or entry budgets refuse. Limits
-must explicitly accommodate the full package and interpreter.
+object identities and exceeded source, byte or entry budgets refuse.
+
+The byte limits of the budget must accommodate the full package. They do not
+apply to the interpreter, because some builds of Python link everything into
+one file of more than 20 MB, above the 8 MiB ceiling of a policy source. The
+observer hashes the interpreter in pieces of at most 1 MiB, never holds it in
+memory and refuses one of more than 256 MiB. The interpreter still counts as
+one source, and its links and its identity are checked like those of a package
+file. It is the program that runs the observer, so no request chooses it.
 
 The fixed owners independently observe their own package directory at each
 use and compare the complete snapshot with the host's selection. Supplying a
