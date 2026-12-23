@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, replace
@@ -432,13 +433,28 @@ def test_partitions_refuse_missing_reordered_foreign_overlapping_and_false_bytes
                 )
 
 
+def implementation_bytes() -> int:
+    """Return the size of the package and the interpreter that the owner reads as its code."""
+    package = Path(owner_module.__file__).parent
+    files = [
+        path
+        for path in package.rglob("*")
+        if path.is_file() and "__pycache__" not in path.relative_to(package).parts
+    ]
+    return sum(path.stat().st_size for path in (*files, Path(sys.executable).resolve()))
+
+
 def test_complete_actual_raw_bytes_have_an_independent_total_ceiling(tmp_path: Path) -> None:
-    """Two real seven-MiB sources exceed twelve MiB while package/interpreter checks fit."""
+    """The code and each source fit the budget, and only both sources together exceed it."""
+    ceiling = implementation_bytes()
+    budget = implementation_budget(max_total_source_bytes=ceiling)
+    with universe_selection(tmp_path / "fits", source_bytes=ceiling // 2) as selected:
+        owner(selected, budget=budget).close()
     with (
-        universe_selection(tmp_path / "selected", source_bytes=7 * 1024**2) as selected,
+        universe_selection(tmp_path / "exceeds", source_bytes=ceiling // 2 + 1) as selected,
         pytest.raises(ValueError, match="complete source universe exceeds its total byte budget"),
     ):
-        owner(selected, budget=implementation_budget(max_total_source_bytes=12 * 1024**2))
+        owner(selected, budget=budget)
 
 
 def test_region_rule_and_decision_relations_consume_the_actual_owner_budget(
