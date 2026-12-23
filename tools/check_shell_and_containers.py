@@ -13,10 +13,10 @@ and the shell steps of its composite actions, which Actionlint does not read. Ha
 reads the container definitions. The three executables must be the pinned ones. They
 report every severity and take their settings from the command line alone: an
 ``actionlint.yaml``, a ``.shellcheckrc``, a ``.hadolint.yaml`` or a variable such as
-``SHELLCHECK_OPTS`` or ``HADOLINT_IGNORE`` cannot lower the check. ShellCheck has no option that switches its
-inline directives off, so a directive is itself a finding, also in a workflow step,
-which Actionlint passes to ShellCheck. A step whose shell this check does not know is
-a finding too.
+``SHELLCHECK_OPTS`` or ``HADOLINT_IGNORE`` cannot lower the check. ShellCheck has no
+option that switches its inline directives off, so a directive is itself a finding, also
+in a workflow step, which Actionlint passes to ShellCheck. A step whose shell this check
+does not know is a finding too.
 """
 
 from __future__ import annotations

@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# RigorFoundry — pinned ShellCheck and Hadolint executables
+# RigorFoundry — pinned linter executables
 """Pin Actionlint, ShellCheck, Hadolint and Taplo and install verified executables.
 
 The caller downloads the release file with ``curl`` from the address ``url`` prints.

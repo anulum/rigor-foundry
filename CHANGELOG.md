@@ -457,7 +457,6 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   reports, now named `audit-report-legacy` in the stable contract.
 
 - Lockfile integrity rules read PEP 751 `pylock.toml` and `pylock.<name>.toml`
-  - The new patterns read a text once, so a hostile file cannot slow them down.
   (rule pack `rigor-foundry/1.31.0`), the ninth kind, `lock-version` `"1.0"`.
   - **Each package** is classified by its one source; two sources are refused.
     `sdist` and `wheels` pin only when every file has an accepted hash, an
