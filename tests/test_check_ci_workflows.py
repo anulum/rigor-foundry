@@ -258,7 +258,7 @@ def test_actual_inventory_refuses_missing_sources_and_budget_or_graph_drift(
     elif case == "mutable-action":
         quality.write_text(
             quality.read_text().replace(
-                "actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0", "actions/checkout@v4"
+                "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", "actions/checkout@v4"
             )
         )
     elif case == "extra-reusable":

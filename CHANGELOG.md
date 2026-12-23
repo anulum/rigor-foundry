@@ -968,6 +968,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The pinned tools are Trivy 0.77.0, OSV-Scanner 2.7.1, Typos 1.53.0, Buildx 0.39.1
+  with BuildKit 0.35.2, and the CodeQL bundle 2.27.7. The workflows use
+  `actions/checkout` 7.0.1.
 - The runtime range of `cryptography` is now `>=50,<52`, and the locks install 51.0.1.
 - The Python locks hold the newest compatible releases of 2026-12-15, seven days old
   or more.

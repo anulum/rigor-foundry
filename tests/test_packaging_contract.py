@@ -306,7 +306,7 @@ def test_container_scan_uses_repository_verified_trivy() -> None:
     assert "docker/setup-buildx-action@" not in workflow
     assert (
         "moby/buildkit@sha256:"
-        "2f5adac4ecd194d9f8c10b7b5d7bceb5186853db1b26e5abd3a657af0b7e26ec" in workflow
+        "806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c" in workflow
     )
 
 

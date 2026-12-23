@@ -20,15 +20,15 @@ from pathlib import Path, PurePosixPath
 
 from tools.pinned_download import PinnedAsset, fetch
 
-TYPOS_VERSION = "1.48.0"
+TYPOS_VERSION = "1.53.0"
 TYPOS_ARCHIVE_NAME = f"typos-v{TYPOS_VERSION}-x86_64-unknown-linux-musl.tar.gz"
-TYPOS_ARCHIVE_DIGEST = "72a930c9a94fc3914aa56835c5b859c892a797d40c1c42638b98d93f16ff519c"
-TYPOS_BINARY_DIGEST = "ef8c70a3d168b9f040646ec012ba69e1883ace35cd2a85d54f85ec8ce7234517"
+TYPOS_ARCHIVE_DIGEST = "e9f7ad767336661a22b4977e929bdb8fef3d3d1ddb630e0cace651058e762681"
+TYPOS_BINARY_DIGEST = "7feec1b7d60d435cd5413fb1fe96990647a57294084d0ab6f9a2f49da9a51727"
 _ARCHIVE_URL = (
     f"https://github.com/crate-ci/typos/releases/download/v{TYPOS_VERSION}/{TYPOS_ARCHIVE_NAME}"
 )
 _ARCHIVE = PinnedAsset("Typos release archive", _ARCHIVE_URL, 16 * 1024 * 1024)
-_MAX_BINARY_BYTES = 32 * 1024 * 1024
+_MAX_BINARY_BYTES = 48 * 1024 * 1024
 
 
 def _sha256(payload: bytes) -> str:

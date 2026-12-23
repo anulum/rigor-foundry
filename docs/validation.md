@@ -280,7 +280,7 @@ export one image layout. Choose a writable location for the archive.
 ```bash
 python3 -m tools.install_buildx
 docker buildx create --name rigor-repro --driver docker-container \
-  --driver-opt image=moby/buildkit@sha256:2f5adac4ecd194d9f8c10b7b5d7bceb5186853db1b26e5abd3a657af0b7e26ec
+  --driver-opt image=moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
 epoch="$(git log -1 --format=%ct)"
 docker buildx build --builder rigor-repro --platform linux/amd64 --no-cache \
   --provenance=false --sbom=false --build-arg "SOURCE_DATE_EPOCH=$epoch" \

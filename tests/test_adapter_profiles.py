@@ -776,7 +776,7 @@ def test_real_osv_profile_scans_exact_offline_database_and_lockfile(
 
     clean = run_adapter(repository.root, spec, trusted=True)
     assert clean.profile_evidence is not None
-    assert clean.profile_evidence.tool_version.startswith("osv-scanner version: 2.4.0")
+    assert clean.profile_evidence.tool_version.startswith("osv-scanner version: 2.7.1")
     assert clean.profile_evidence.status == "clean"
     assert clean.profile_evidence.scanned_target_count == 1
     assert clean.complete and clean.passed

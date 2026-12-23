@@ -17,13 +17,13 @@ from pathlib import Path
 
 from tools.pinned_download import PinnedAsset, fetch
 
-BUILDX_VERSION = "0.35.0"
+BUILDX_VERSION = "0.39.1"
 BUILDX_ASSET_NAME = f"buildx-v{BUILDX_VERSION}.linux-amd64"
 BUILDX_CHECKSUM_NAME = "checksums.txt"
-BUILDX_CHECKSUM_DIGEST = "2bbd7a876e76e9c1757e79c60c59dc1a65daba031e214b582573ce1b7486d0f5"
-BUILDX_BINARY_DIGEST = "d41ece72044243b4f58b343441ae37446d9c29a7d6b5e11c61847bbcf8f7dfda"
+BUILDX_CHECKSUM_DIGEST = "c4adb506db178ece1145888a6ded02e5862a040b4823c779896999916af8da61"
+BUILDX_BINARY_DIGEST = "903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4"
 BUILDKIT_IMAGE = (
-    "moby/buildkit@sha256:2f5adac4ecd194d9f8c10b7b5d7bceb5186853db1b26e5abd3a657af0b7e26ec"
+    "moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c"
 )
 _BASE_URL = f"https://github.com/docker/buildx/releases/download/v{BUILDX_VERSION}"
 _CHECKSUMS = PinnedAsset("Buildx checksum list", f"{_BASE_URL}/{BUILDX_CHECKSUM_NAME}", 16 * 1024)
