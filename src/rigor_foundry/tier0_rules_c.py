@@ -41,6 +41,7 @@ from .tier0_core_evidence import (
     notebooks,
     python_mutation_tests,
     python_property_tests,
+    runs_minimum_rust,
     runs_program,
     rust_mutation_tests,
     rust_property_tests,
@@ -487,9 +488,7 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
     (
         "C39",
         _c(
-            lambda view: (
-                view.has(r"^rust-version\s*=") and view.has(r"msrv|rust-version", view.wf)
-            ),
+            runs_minimum_rust,
             lambda view: view.cargo,
         ),
     ),

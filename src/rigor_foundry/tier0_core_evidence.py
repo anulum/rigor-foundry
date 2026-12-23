@@ -15,6 +15,8 @@ rights holder's decision recorded in ``REUSE.toml``.
 
 from __future__ import annotations
 
+import re
+
 from .tier0_view import Tier0View, words_in_order
 
 _INSTALLED_HYPOTHESIS = words_in_order(r"(?:\binstall|--with)\b", r"\bhypothesis\b")
@@ -97,6 +99,19 @@ ARM_RUNNER = (
 TEST_PATH = r"^(?>.*?(?<![^/\n])tests?/).*"
 """A path from its start past its first test directory, for the name that has to follow."""
 
+_MINIMUM_RUST = re.compile(r"^rust-version[ \t]*=[ \t]*[\"'](\d++\.\d++)", re.MULTILINE)
+"""The version line that a manifest declares, without its patch number."""
+
+_RUST_TOOLCHAIN = re.compile(
+    r"\b(?:cargo|rustc)[ \t]+\+|\brustup (?:run|default|override set)\b"
+    r"|toolchain[\"']?[ \t]*[:=@]|\brust:",
+    re.IGNORECASE,
+)
+"""What chooses the Rust version of a run; an installation alone chooses none."""
+
+_VERSION = re.compile(r"(?<![\d.])(\d++\.\d++)(?:\.\d++)?(?![\d.])")
+"""A version number with its first two parts as the group."""
+
 _ARGUMENT = r"[ \t]+(?:-[\w-]|[$.{]|[\w.-]+/|src|test|tools|\S+$)"
 """What follows a program in a call, but not in a sentence that starts with its name."""
 
@@ -140,6 +155,36 @@ def runs_program(view: Tier0View, name: str) -> bool:
     return view.has(rf"\b{name}") and (
         view.has("|".join(uses)) or view.has(alone_in_a_step, view.wf)
     )
+
+
+def runs_minimum_rust(view: Tier0View) -> bool:
+    """Return whether a hosted run uses the lowest Rust version that a manifest declares.
+
+    A call such as ``cargo +1.85.0 test``, a setting, an action or an image chooses the
+    version; its installation alone does not. The words ``msrv`` and ``rust-version`` in a
+    workflow count too.
+
+    Parameters
+    ----------
+    view : Tier0View
+        The repository.
+
+    Returns
+    -------
+    bool
+        True when a manifest declares the version and a workflow, or a recipe that it runs
+        through Make, uses it.
+    """
+    declared = {found[1] for found in _MINIMUM_RUST.finditer(view.cfg)}
+    if not declared:
+        return False
+    used = (
+        found[1]
+        for line in view.wf.split("\n")
+        if _RUST_TOOLCHAIN.search(line)
+        for found in _VERSION.finditer(line)
+    )
+    return view.has(r"msrv|rust-version", view.wf) or not declared.isdisjoint(used)
 
 
 def python_property_tests(view: Tier0View) -> bool:
