@@ -87,7 +87,7 @@ support, including nonblocking opening to reject FIFOs promptly.
 
 Only LF separates source lines. Line numbers are one-based and inclusive.
 Original terminators remain in span bytes; CRLF, bare CR, Unicode, a text-source
-BOM and an unterminated final line are not normalized. A trailing LF does not
+BOM and an unterminated final line are not normalised. A trailing LF does not
 add an extra line. Empty sources have zero lines and cannot support a span.
 Both whole-source and span hashes bind the exact original bytes.
 

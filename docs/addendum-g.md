@@ -24,7 +24,7 @@ SHA-256. Use the same repository and full Git commit ID throughout.
 | deployable_and_sellable | Boolean regulatory trigger |
 | rehearsal | Boolean. True when a standard pack of the lock has no production signature |
 | receipts | Nonempty array of completion receipt digests |
-| lock | Complete serialized EffectiveProfileLock |
+| lock | Complete serialised EffectiveProfileLock |
 | scan | Object with repository, revision, lock_digest and claims |
 | ci | Object keyed by control for exactly the CI-backed claims |
 

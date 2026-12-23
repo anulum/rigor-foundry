@@ -182,7 +182,7 @@ explicit policy/evidence paths and no remediation authority.
 `rigor --version` reports the canonical installed package version. The exact
 stable/provisional top-level import inventory and deprecation policy are
 documented in [Public API stability](docs/api-stability.md).
-The 1.0 command and serialized-protocol freeze is documented in the
+The 1.0 command and serialised-protocol freeze is documented in the
 [1.0 stable compatibility contract](docs/stable-contract-1.0.md). The source
 metadata declares `1.0.0`; a published release requires its separate release
 gates and owner authorisation. Check the registry for an installable version.

@@ -50,7 +50,7 @@ An empty source remains a member of the supplied cohort.
 `policy_source_spans.SourceSpan1` binds a nonempty half-open byte interval
 `[start_byte, end_byte)` and its raw SHA-256. Its `build` method uses actual
 bytes; `from_dict` checks structural identity; `verify(payload)` additionally
-checks bounds and content. UTF8 character offsets and normalized newlines
+checks bounds and content. UTF8 character offsets and normalised newlines
 cannot substitute for original source bytes.
 `verify_policy_source_spans(paths, spans, budget=budget)` performs the bounded
 file reads and checks every supplied span, retaining selection order.

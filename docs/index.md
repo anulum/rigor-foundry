@@ -29,7 +29,7 @@ becomes an implicit pass.
 - [Public API stability](api-stability.md) inventories stable, provisional, and
   deprecated top-level imports.
 - [1.0 stable compatibility contract](stable-contract-1.0.md) freezes the
-  supported Python, CLI, and serialized-schema surfaces with one digest.
+  supported Python, CLI, and serialised-schema surfaces with one digest.
 - [API and schema compatibility rules](api-compatibility-rules.md) define the
   tracked declared-surface manifest and its candidate-only review boundary.
 

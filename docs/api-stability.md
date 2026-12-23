@@ -10,7 +10,7 @@ from rigor_foundry.api_stability import public_api_manifest
 manifest = public_api_manifest()
 ```
 
-The broader 1.0 Python, CLI, and serialized-schema boundary is exposed
+The broader 1.0 Python, CLI, and serialised-schema boundary is exposed
 by `rigor contract` and documented in the
 [1.0 stable compatibility contract](stable-contract-1.0.md). Source metadata
 declares package version `1.0.0`. The manifest describes compatibility; release
@@ -50,7 +50,7 @@ remain unchanged. This split is an internal ownership change, not a public API
 migration.
 
 Within the same major release, these names will not be removed or silently
-rebound to an incompatible kind of object. Record fields and serialized
+rebound to an incompatible kind of object. Record fields and serialised
 protocols retain their own explicit schema/version contracts; stable import
 availability does not erase those migration boundaries.
 
@@ -119,7 +119,7 @@ admit a selected lock or an effect. See [Rule-chain candidate inspection](rule-c
 Every other current `rigor_foundry.__all__` name is explicitly provisional.
 These APIs remain typed, documented where public, and covered by
 production-boundary tests. A minor release may refine or remove a provisional
-import after an explicit changelog entry. Any independently frozen serialized
+import after an explicit changelog entry. Any independently frozen serialised
 protocol retains its own compatibility and migration requirements.
 
 The module-level signed-acceptance, v2 candidate, effective-lock, selected-chain
@@ -132,14 +132,14 @@ current digest-only `AuthorityClauseV2` remain unchanged.
 The module-level `condition_facts.ConditionFact`, `ConditionTruth` and
 `condition_evaluation.evaluate_condition_state` APIs are provisional. They
 evaluate supplied known, absent and unknown observations without changing the
-existing `ConditionExpression`1.1 Boolean behavior. The provisional module
+existing `ConditionExpression`1.1 Boolean behaviour. The provisional module
 command `python -m rigor_foundry.condition_evaluation_cli` uses its own explicit
 operand/result versions and is outside the frozen `rigor`1.0 command inventory.
 It never authenticates fact provenance or grants effects. See
 [Conditions with partial observations](condition-evaluation.md).
 
 Compatibility requires explicit selection of the new signed acceptance and
-host-state records. Identity-bearing reviewer key enrollment must agree with
+host-state records. Identity-bearing reviewer key enrolment must agree with
 its identity binding; case aliases cannot occupy separate reviewer bindings.
 The existing semantic-source proof wire retains its fields: the new consumer
 checks the nested discovery selection on its held source state. The interim
@@ -148,7 +148,7 @@ their layout with fixed v1 paths. Path-root derivation uses the explicit roots
 in either canonical registry schema.
 
 Consumers that need a provisional name should pin an exact RigorFoundry
-version and test the relevant schema or behavior rather than inferring
+version and test the relevant schema or behaviour rather than inferring
 compatibility from package import success.
 
 ## Deprecation contract

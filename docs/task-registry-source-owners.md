@@ -97,7 +97,7 @@ configured-scope digests alone do not prove actual complete configuration.
 
 Complete package and interpreter observation does not qualify the enclosing
 engine, loaded bytecode, all dependencies, toolchain, sandbox or revocation
-custody. Those checks, inventory and fact owners, source-access authorization
+custody. Those checks, inventory and fact owners, source-access authorisation
 and effect admission belong to the enclosing host. This API does not emit a
 root admission or operation permit. Its retained-source requirements use
 POSIX descriptor support; unsupported hosts refuse.

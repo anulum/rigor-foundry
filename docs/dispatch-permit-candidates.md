@@ -79,7 +79,7 @@ valid_signature = candidate.verify_signature(roles=roles, now=selected_utc_time)
 ```
 
 The names supplied to this example are consumer inputs. The library does not
-select policies, enroll keys, produce signatures or authenticate the clock.
+select policies, enrol keys, produce signatures or authenticate the clock.
 
 ## Host admission remains separate
 

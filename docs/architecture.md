@@ -70,7 +70,7 @@ line count, and a concrete reassessment trigger. Registry rows do not suppress
 large-owner candidates. The self-contract requires exact coverage of the
 current candidate set; a mixed-responsibility owner must split.
 
-Adopter initialization is a separate, explicit write boundary. `bootstrap.py`
+Adopter initialisation is a separate, explicit write boundary. `bootstrap.py`
 requires the caller to name the policy, canonical TODO, review ledger, and
 source/test roots; it creates only the absent policy and TODO through retained
 no-follow directory descriptors. It never infers applicability and rejects a
@@ -104,7 +104,7 @@ length-prefixed protocol domain and canonical digest bytes. Standard packs use
 `rigor-foundry.standard-pack.v1`; reviewer attestations use
 `rigor-foundry.reviewer-attestation.v1`. Public keys live in integrity-bound
 trust stores, and every clearance path reverifies the signature rather than
-trusting serialized booleans or proof labels. Raw-digest signatures and
+trusting serialised booleans or proof labels. Raw-digest signatures and
 domainless legacy envelopes are not accepted.
 
 The records stay separate so that missing evidence, accepted risk, failed

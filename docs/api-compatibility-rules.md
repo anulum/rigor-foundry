@@ -70,7 +70,7 @@ Reviewers should identify downstream compatibility requirements and decide
 whether the observed surface is intentional. Update `rigor-public-api.json`
 only after that review; a matching edit closes manifest drift but does not by
 itself establish backward compatibility. Runtime attributes, signatures,
-serialized schemas, native ABIs, re-export behavior without `__all__`, and
+serialised schemas, native ABIs, re-export behaviour without `__all__`, and
 non-Python languages require their own evidence controls.
 
 AA001 contributes the portable control for

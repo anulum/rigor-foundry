@@ -34,7 +34,7 @@ budget=budget)` first validates the exact supported reference, then calls the
 fixed owning parser and compares the resulting ID and original digest. Unknown
 pairs refuse before target interpretation. Object IDs are never interpreted
 as paths, URLs, import names or callbacks. Registry children retain their
-original canonical serialization and generation identity. Their collection
+original canonical serialisation and generation identity. Their collection
 and relationship counts also respect the supplied reference budget.
 
 The closed typed-reference table additionally represents the following
@@ -113,7 +113,7 @@ The reader holds both file and parent-directory descriptors. It refuses
 symlink traversal, hardlinked/nonregular sources and oversized or unstable
 reads. Each read checks the selected object identities, exact raw bytes and
 owning parser. Registry files additionally require their original canonical
-bytes. A successful return does not replace source-access authorization.
+bytes. A successful return does not replace source-access authorisation.
 
 The selected read budget also bounds the complete work-record event chain;
 a reference valid under a larger budget does not bypass a smaller reader limit.

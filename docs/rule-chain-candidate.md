@@ -23,7 +23,7 @@ and reviewer identity sets are disjoint ignoring case. The host still
 authenticates the selected review identities and exact expected objects. The
 review verifier additionally binds the named reviewer to its exact enrolled key
 identity and requires the named author to belong to the selected author policy,
-using case-insensitive enrollment comparisons. The role policies' disjointness
+using case-insensitive enrolment comparisons. The role policies' disjointness
 then prevents a named author from holding a reviewer key.
 
 The result is `RuleChainCandidateReport`. Its digest binds the proposal,
@@ -52,7 +52,7 @@ digests; `verify_signature()` checks the real signature, current key lifecycle,
 attribution relation and distinct author/reviewer identities.
 
 `ReviewerIdentityPolicy` binds every selected key to exactly one reviewer.
-Identity uniqueness and enrollment agreement both ignore case. A v2 enrolled
+Identity uniqueness and enrolment agreement both ignore case. A v2 enrolled
 key cannot be relabelled; legacy v1 keys retain explicit mappings in this data
 API, while the five-role v2 chain requires identity-bearing semantic policies.
 `ProposalAuthorAttribution` records selected attestation evidence and a
@@ -88,7 +88,7 @@ rebuilds the acceptance and candidate before trusting a selected lock.
 `verified_lease()` repeats those checks after the consumer and refuses a
 changed closing proof. The host provider pins state and revocations for the
 entire context and authenticates their custody. A caller-created provider
-demonstrates behavior without establishing operational trust.
+demonstrates behaviour without establishing operational trust.
 
 ## Closed first-operation dependencies
 
@@ -121,7 +121,7 @@ the extraction call returns, and every failure becomes a chained
 
 These APIs extract and verify read-only dependencies. They install no handler,
 write no replacement file, grant no permit and change no stable CLI or v1
-serialized contract. Actual execution still requires protected installed-code
+serialised contract. Actual execution still requires protected installed-code
 custody, current action applicability, grants, permits and final revalidation.
 
 [Selected dispatch applicability](selected-dispatch-applicability.md) composes

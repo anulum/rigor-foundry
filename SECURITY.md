@@ -49,7 +49,7 @@ reviews prioritise:
   runtime are read-only, the child runs as an unprivileged user, and only a
   fixed credential-free environment reaches it.
 - Native output is streamed into a hard aggregate byte cap; raw command text,
-  environment values, and output are never serialized. Timeout or output-cap
+  environment values, and output are never serialised. Timeout or output-cap
   breaches terminate the process tree and fail closed.
 - Native evidence binds specification, executable, command, environment, the
   complete Bubblewrap argument contract, compatibility policy, executable

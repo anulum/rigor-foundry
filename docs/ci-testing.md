@@ -121,7 +121,7 @@ source lifetimes. It measures the complete resolver and both owning test files
 at 100% statement and branch coverage, including all supported context formats,
 the separate component/corpus parser domains and reference-budget refusal.
 Keeping its coverage process separate preserves the documentation renderer's
-native dependency initialization. The source guard rejects removal, duplication,
+native dependency initialisation. The source guard rejects removal, duplication,
 conditional execution, a lower threshold or a reduced measured owner set.
 
 ## Interpreters for the sealed second-output tests

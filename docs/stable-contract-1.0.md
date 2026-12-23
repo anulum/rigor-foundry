@@ -29,12 +29,12 @@ success as universal compatibility:
 
 1. **Stable Python imports.** Eleven package-level names have exact runtime
    object, kind, module, and qualified-name checks. Other exported Python names
-   remain explicitly provisional even when their serialized records are stable.
+   remain explicitly provisional even when their serialised records are stable.
 2. **CLI spellings.** The manifest records the frozen commands, options and
    positional names. CI checks the installed parser against the frozen set
    and individually declared provisional commands and options. Unexpected
    additions, missing spellings and renamed arguments fail the check.
-3. **Serialized protocols.** The manifest names exact schema identifiers
+3. **Serialised protocols.** The manifest names exact schema identifiers
    and versions, including reports, reviews, policies, anchors, campaigns,
    packs, maturity, enforcement, offline verification, CRA evidence, SARIF,
    OSCAL, remediation, provenance, work records, and adapter evidence. An AST
@@ -68,7 +68,7 @@ The identity-bearing semantic key-policy wire at version `2.0` is explicitly
 provisional and separately version-pinned. The frozen
 `verification-key-policy` wire remains `1.0` with its original fields.
 Supplying an enrolled semantic identity selects the new record and changes
-its digest; this does not change the frozen manifest or enroll a live key.
+its digest; this does not change the frozen manifest or enrol a live key.
 See [public API stability](api-stability.md) for the consuming role boundary.
 
 The inventory-domain, inventory-baseline, maintained-surface, maintained-inventory,

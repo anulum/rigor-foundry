@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -43,6 +44,41 @@ def test_the_configuration_of_the_directory_applies(tmp_path: Path) -> None:
         f'[default.extend-words]\n{MISSPELT} = "{MISSPELT}"\n', encoding="utf-8"
     )
     assert main(tmp_path) == 0
+
+
+@pytest.mark.parametrize(
+    ("line", "status"),
+    [
+        ("The behaviour of rigor.", 0),
+        ("The behavior of it.", 2),
+        ("Its `behavior`, and ``a `b` behavior`` too.", 0),
+        ("Its `code` and the behavior of `it`.", 2),
+        ("See [the page](behavior.md#behavior) and https://example.org/behavior.", 0),
+        ("See [the behavior](page.md).", 2),
+        ("```text\nbehavior\n```", 0),
+        ("```text\ncode\n```\nbehavior\n```text\ncode\n```", 2),
+    ],
+)
+def test_the_prose_of_a_page_is_british_english(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str], line: str, status: int
+) -> None:
+    """The policy of this repository judges words, not code, addresses or link targets.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the page and the policy.
+    capfd : pytest.CaptureFixture[str]
+        Captures the finding.
+    line : str
+        The text of the page.
+    status : int
+        The status of Typos.
+    """
+    shutil.copyfile(ROOT / "_typos.toml", tmp_path / "_typos.toml")
+    (tmp_path / "page.md").write_text(f"{line}\n", encoding="utf-8")
+    assert main(tmp_path) == status
+    assert ("`behavior` should be `behaviour`" in capfd.readouterr().out) is (status == 2)
 
 
 @pytest.mark.parametrize("present", [False, True])

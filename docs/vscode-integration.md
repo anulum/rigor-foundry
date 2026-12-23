@@ -142,7 +142,7 @@ requiring refusal when readable bytes exceed the declared size or EOF arrives
 before that size. This suite explicitly requires Linux and its mounted kernel
 filesystems. It also verifies actual signal termination and late output from
 an inherited pipe after the original process group has exited. These tests
-neither simulate kernel behavior nor certify Windows.
+neither simulate kernel behaviour nor certify Windows.
 
 The public process-runner tests exercise both queued output-stream orders,
 natural exit after oversized output, bounded private diagnostics and child

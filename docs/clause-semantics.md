@@ -140,7 +140,7 @@ list; it does not select an operative policy or establish owner consent.
 record and rechecks the retained native source. The question must contain one
 exact `--- enforced_required ---` / `--- end ---` block with the selected classes
 and one `SCHVAĽUJEM effect-class-authority-requirement <digest>` decision line.
-The reply must be exactly that decision after NFC normalization and trimming
+The reply must be exactly that decision after NFC normalisation and trimming
 ASCII space, tab, CR and LF. The native reply must follow the question both in
 selected line order and declared UTC time. Decision lines are split on LF only;
 other Unicode line separators cannot create a decision line. `captured_at` remains declared record
@@ -174,7 +174,7 @@ Both verification functions return `guard_admissible: false` proofs. Caller-owne
 files can satisfy the structural relation. Authenticating the owner, selecting
 trusted transcript custody and expected digests, and repeating verification at
 final host admission are separate obligations. Fixture transcripts and parsed
-records do not enroll a live policy or ratify a pending technical decision.
+records do not enrol a live policy or ratify a pending technical decision.
 
 ## Selected semantics lease
 
@@ -183,7 +183,7 @@ its digest and warnings for veto exclusions. The exact approval line is
 `SCHVAĽUJEM clause-semantics-set <body_digest>`.
 `verify_clause_semantics_ratification_v2()` requires that full question and
 the exact later native human reply after NFC and surrounding ASCII whitespace
-normalization. It retains the native source limitations above; the proof is a
+normalisation. It retains the native source limitations above; the proof is a
 ratification dependency with `guard_admissible == False`.
 
 `expand_clause_scope_v2()` resolves templates against the selected active
@@ -231,5 +231,5 @@ established by constructing a state provider or returning this proof.
 Frozen Python record assignment does not protect the yielded state's instance
 dictionary. A coherent change to another separately valid signed and ratified
 set is refused by the closing proof comparison, even when the chain is the same.
-That check occurs after the consumer returns; effect authorization and host
+That check occurs after the consumer returns; effect authorisation and host
 custody therefore still need their own checks before an action.

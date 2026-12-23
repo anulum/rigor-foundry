@@ -21,7 +21,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   An answer that it cannot read ends it without a file.
 - `python -m tools.check_typos` (`make typos`) runs the pinned Typos release, and the
   local preflight includes it. The hosted quality job alone ran it before, so a
-  misspelt word was found only after the push.
+  misspelt word was found only after the push. It also holds the prose of every
+  Markdown page to British English.
 - `python -m tools.check_text_formats` (`make lint-formats`) runs yamllint 1.38.0,
   PyMarkdown 0.9.43 and Taplo 0.10.0 over every YAML, Markdown and TOML file.
   - Only the three policy files at the repository root apply. A file that its linter
@@ -743,7 +744,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Provisional signed v2 semantic acceptance, complete effective-profile lock
   and selected-chain/semantics host leases. They recheck real reviewer
   signatures, exact source spans, selected discovery budgets, native human
-  owner ratification and the full signed projection. Reviewer enrollment
+  owner ratification and the full signed projection. Reviewer enrolment
   agreement and identity uniqueness both ignore case. The interim registry
   resolver refuses profiled layouts instead of guessing fixed paths.
 - Closed first-operation metadata and bounded atomic-replacement invocation
@@ -843,7 +844,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     the digits 21031 inside a number, no longer satisfy it.
   - More forms of the same evidence count: a step such as `make sbom` (F07), an own tool
     named after mutants (C05), `filterwarnings` in `pytest.ini` or not first in its list
-    (C29), and sanitizers in a YAML list (C35).
+    (C29), and sanitisers in a YAML list (C35).
 - The guidance of the public API manifest rule writes `__all__` as code. The rule
   catalogue and the SARIF help showed it as bold text without its underscores.
 - The repository audit accepts one exact `.venv` link, to the environment that a
@@ -1502,7 +1503,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Local preflight subprocesses enforce explicit hard wall-clock timeouts and
   report timeout exit status `124`.
 - Git, Bubblewrap, trusted-executable, adapter, rule-pack, digest, and preflight
-  tests use public APIs and real process/filesystem behavior; intentionally
+  tests use public APIs and real process/filesystem behaviour; intentionally
   unreachable fail-closed guards are explicit expiring residuals rather than
   monkeypatched coverage claims.
 - Release publication produces a draft for human approval and the publish job

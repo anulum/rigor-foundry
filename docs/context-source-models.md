@@ -4,13 +4,13 @@ These provisional module APIs describe general tasks, context-producer contracts
 and independent repository states. They preserve exact source identities for a
 consumer that checks actual retained sources and installed ownership. Parsing a
 document checks its structure and digest; it does not authenticate a user task,
-install a producer or authorize an operation.
+install a producer or authorise an operation.
 
 These records use schema `1.0`, distinct `object_kind` values, closed fields
 and a digest over every other field, including both headers. Their `reference()`
 methods return a versioned `typed-object-ref` with an independent `ref_digest`.
 An object ID is an identity rather than a filesystem locator. Directly created
-instances are revalidated when serialized or referenced.
+instances are revalidated when serialised or referenced.
 
 ## General task definitions
 
@@ -43,7 +43,7 @@ remediation task, finding, review or closure record.
 `context_producer_contract.ContextProducerContract1` binds a producer ID and
 class, implementation ID and digest, supported source formats, subject kinds,
 exact fact names and inline `ContextRootBinding` records. These descriptors
-have no callback, executable, import path or enrollment field.
+have no callback, executable, import path or enrolment field.
 
 | Fixed implementation ID | Owner class | Source inputs |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ versions and owning parsers. Source pairs, subjects and fact names are sorted
 and unique. Fact names are exact; wildcards and inferred descendant absence
 are refused. Identity-only contracts may have an empty fact domain.
 
-Root bindings retain project/group IDs, an exact normalized relative path and
+Root bindings retain project/group IDs, an exact normalised relative path and
 a configured-scope digest. The installed consumer must compare them with the
 actual registry and complete configured roots. A task's chosen root cannot
 reduce the complete maintained-root, language or role domain.

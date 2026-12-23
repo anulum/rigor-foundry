@@ -8,14 +8,14 @@ authority; they prove disjointness and report state.
 ## Execution claims
 
 An `ExecutionClaim` binds one repository, campaign, and remediation lane to a
-disjoint write set and a set of serialization keys, with an explicit expiry:
+disjoint write set and a set of serialisation keys, with an explicit expiry:
 
 - **Repository-bound.** A claim never grants cross-repository authority. Two
   claims in different repositories never conflict, even on the same path.
 - **Disjoint write sets.** Two claims that hold at the same instant in one
   repository may not write equal, parent, or child paths.
-- **Serialization keys.** Two holding claims in one repository may not share a
-  serialization key; shared keys force serial execution.
+- **Serialisation keys.** Two holding claims in one repository may not share a
+  serialisation key; shared keys force serial execution.
 - **Repository-relative paths only.** Absolute paths and `..` traversal are
   rejected.
 - **Lifecycle.** A claim is `active`, then terminal — `completed`, `cancelled`,
@@ -57,7 +57,7 @@ conflicts rather than rejecting them, so an operator can see contention:
 - holding claim ids grouped by repository and by campaign;
 - stale (recoverable) and terminal claim ids;
 - overlapping same-repository write conflicts;
-- serialization keys held by more than one claim;
+- serialisation keys held by more than one claim;
 - prerequisite dependency edges.
 
 ```python

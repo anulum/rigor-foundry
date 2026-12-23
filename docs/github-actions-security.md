@@ -105,7 +105,7 @@ supply no coverage credit and do not waive a coverage threshold or establish
 that every possible public input has been examined.
 
 Rule-pack identity changes to 1.19.0. Existing rule introduction versions and
-serialized record field layouts remain unchanged. Version-bound report and
+serialised record field layouts remain unchanged. Version-bound report and
 maturity readers continue to require their exact scanner rule pack; retain the
 matching reader with historical evidence. The published 1.0 calibration corpus
 is historical and supplies no evidence for these new rules.

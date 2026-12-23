@@ -27,3 +27,24 @@ uncatalogued = "uncatalogued"
 "Šotek" = "Šotek"
 # A two-letter prefix of the brand mark identifiers that the standards-surface policy pins.
 IZ = "IZ"
+
+[type.pages]
+# The pages are written in British English. Code, addresses and link targets keep the
+# spelling of what they name.
+extend-glob = ["*.md"]
+locale = "en-gb"
+extend-ignore-re = [
+    "(?s)```.*?```|``.*?``|`[^`]+`",
+    "https?://[^ )>]+",
+    '\]\([^)]+\)',
+    '<p align="center">',
+]
+
+[type.pages.extend-identifiers]
+AppArmor = "AppArmor"
+
+[type.pages.extend-words]
+rigor = "rigor"
+# The word of GitHub, SLSA and this repository's own schemas.
+artifact = "artifact"
+artifacts = "artifacts"

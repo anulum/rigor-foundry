@@ -16,7 +16,7 @@ execution, or production promotion.
 | --- | --- | --- |
 | Ruff lint and format | Entire touched source/test/tool scope | Entire repository |
 | Strict MyPy | All maintained Python in `src`, `tools`, `tests`, `fuzz`, and `benchmarks` | Same scope on Python 3.12 |
-| Native editor | Typed ESLint, Prettier, both strict compiler projects including SDK declarations, validated TypeDoc and complete unit tests; real host for editor behavior | Same checks plus real Extension Development Host and per-file 100% statements, branches, functions and lines across production TypeScript, scripts and tool configurations, before VSIX packaging |
+| Native editor | Typed ESLint, Prettier, both strict compiler projects including SDK declarations, validated TypeDoc and complete unit tests; real host for editor behaviour | Same checks plus real Extension Development Host and per-file 100% statements, branches, functions and lines across production TypeScript, scripts and tool configurations, before VSIX packaging |
 | Bandit | Source and security-sensitive tools | Source and tools |
 | SPDX / REUSE | Pure-Python header audit and REUSE lint | Required |
 | Action pins | Every `uses:` value must be a full commit SHA | Required |
@@ -51,7 +51,7 @@ second-run refusal, zero writes when canonical state already exists, preserved
 incident evidence after a later failure, Git tracked/ignored separation,
 symlink-parent rejection, existing source/test roots, a real outside-checkout
 version command, exact `__all__` classification and runtime identities,
-deterministic manifest serialization, and deprecation-window failures. Mocked
+deterministic manifest serialisation, and deprecation-window failures. Mocked
 Git results or fabricated filesystem metadata are not accepted as evidence.
 
 `make editor-check` runs the native editor checks and unit tests. The commit

@@ -82,7 +82,7 @@ interfaces. Data never chooses a loader, callback, path or executable.
 closure selections. `observe(budget=...)` reads and revalidates their fixed
 types, complete task-definition equality and original event/closure binding,
 then repeats the original source reads. The host keeps the leases open through
-the enclosing task consumer and closes them afterward. No source is closed or
+the enclosing task consumer and closes them afterwards. No source is closed or
 replaced by the binding API.
 
 ## Actual source composition

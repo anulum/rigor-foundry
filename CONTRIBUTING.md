@@ -122,7 +122,7 @@ format, source, transcript, message or subset context. Attribution cues in the
 same paragraph take precedence; other or ambiguous names require review and an
 explicit policy extension. Public fixtures use descriptive synthetic identities,
 including synthetic session UUIDs, rather than actual session or seat labels.
-The audit also recognizes exact private boot filenames as active exclusions in
+The audit also recognises exact private boot filenames as active exclusions in
 the maintained Git, Docker, VSIX and MkDocs projection settings. Comments,
 ordinary references and attribution use the same public identity rules.
 
@@ -146,7 +146,8 @@ the editor checks. These commands require the locked editor dependencies.
 
 Both preflights check the spelling with the Typos release that the hosted quality
 job runs. Install it once with `python -m tools.install_typos`; it is a Linux x86-64
-program. `make typos` runs this check alone.
+program. `make typos` runs this check alone. Prose in Markdown is written in British
+English; code, addresses and link targets keep their own spelling.
 
 The full `make preflight` additionally runs native editor coverage, including
 the actual single-folder and multi-root Extension Development Hosts. On a Linux machine without a display,
@@ -207,7 +208,7 @@ Each supported Python interpreter keeps eight Linux shards. Windows and macOS
 producers provide native data for the same exact interpreter version. Native
 jobs and the Windows editor hosts use the isolated CI Python action. It verifies
 the pinned uv archive SHA-256 before extracting and running the executable in a
-fresh runner directory. Its managed x64 CPython catalog supplies patch versions
+fresh runner directory. Its managed x64 CPython catalogue supplies patch versions
 that GitHub's runner cache and setup-python manifest omit on those platforms.
 The action verifies the exact runtime, bootstraps bundled pip and keys its cache
 by interpreter identity and lock files. The union requires all eight shards and

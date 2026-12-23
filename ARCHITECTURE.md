@@ -97,7 +97,7 @@ line-drifted decisions. Mixed owners must split instead of receiving a row.
 
 ### Onboarding and public compatibility
 
-`bootstrap.py` owns adopter initialization. It accepts only explicit paths,
+`bootstrap.py` owns adopter initialisation. It accepts only explicit paths,
 binds every filesystem write to retained no-follow directory descriptors,
 requires internal TODO/review paths to be ignored and the policy to remain
 trackable, and preserves created incident evidence after a failed attempt. It
@@ -262,7 +262,7 @@ The property-assurance layer is test-only and hash locked. It generates bounded
 inputs against public protocol, condition, graph, registry, and path APIs, then
 retains every discovered failure as a minimal deterministic regression. This
 layer does not redefine production contracts, use private helpers, or convert
-randomized coverage into correctness evidence.
+randomised coverage into correctness evidence.
 
 ### Review, enforcement, and promotion
 
@@ -451,7 +451,7 @@ attesting the exact assessment body. Accepted risk requires its own exact,
 active `fail` to `accepted-risk` waiver; an applicability, target, or mode
 waiver cannot be reused. `remediation_plan.py` and `_remediation_graph.py`
 create advisory target gaps and dependency-ordered lanes with exact write sets,
-semantic read dependencies, serialization keys, resource ceilings, rollback
+semantic read dependencies, serialisation keys, resource ceilings, rollback
 contracts, and argv digests matching exact adapter locks. Parent/child path
 overlap is a conflict. Only an independently approved plan can expose
 deterministic conflict-safe execution batches. The package does not currently

@@ -79,11 +79,11 @@ parses exactly twelve fields and requires an explicit read budget. Its payload
 binds signature schema, kind, body schema, domain, canonical body digest and UTC
 signing time; its signature digest hashes actual Ed25519 bytes.
 
-The factory normalizes accepted UTC timestamp spellings with the original
-timestamp owner before storing them or deriving the signed payload. Serialized
+The factory normalises accepted UTC timestamp spellings with the original
+timestamp owner before storing them or deriving the signed payload. Serialised
 records use that canonical spelling ending in `Z`. Direct records and wire
 objects carrying a noncanonical alias refuse instead of emitting a record that
-cannot roundtrip. Normalizing a factory input preserves its actual payload and
+cannot roundtrip. Normalising a factory input preserves its actual payload and
 signature bytes.
 
 | Signature kind | Body version | Role | Domain |
@@ -104,7 +104,7 @@ refuse. Both corpus roles sign the same acceptance body under distinct domains.
 This is a signature primitive over an already validated body digest. The
 consuming body owner must separately parse its complete actual pack, profile,
 lock or corpus-acceptance body and establish its trusted source. This API does
-not itself parse or admit those bodies, ratify semantics, enroll keys, select a
+not itself parse or admit those bodies, ratify semantics, enrol keys, select a
 host or grant effects. Original v2 signatures retain their original grammar
 and domains; the new provisional modules do not change the stable1.0 surface.
 
@@ -169,7 +169,7 @@ consuming boundary; dates, filenames and matching hashes establish none of these
 | `adapter-lock` | `1.0` reference binding | `AdapterLock` | `adapter_digest` |
 | `reviewer-identity-policy` | `semantic-reviewer-identity-policy.v1` | `ReviewerIdentityPolicy` | `policy_digest` |
 
-The original complete serialized objects are unchanged. The control identity is
+The original complete serialised objects are unchanged. The control identity is
 its original `versioned_id`; the numeric evidence contract uses `contract_id`.
 Authority and freshness use `clause_id` and
 `policy_id`. No `object_kind` is inserted into these legacy objects.
@@ -191,7 +191,7 @@ or turn a source metadata object into an enforcement component.
 
 Resolution validates the complete supplied component cohort, including
 unselected members, under count and aggregate byte limits. Missing targets,
-duplicate identities, altered original digests and normalization of legacy input
+duplicate identities, altered original digests and normalisation of legacy input
 refuse. Resolving a component establishes its structural identity, rather than
 its signatures, current selection or accepted relation to an atomic rule.
 
@@ -235,7 +235,7 @@ default applicability or separate legacy condition field.
 must agree, and the rule must contain the exact control reference, including its
 owning digest. The new boundary also closes the original remediation's seven
 fields while preserving its exact text, order and obligations. Original
-`ControlDefinition` `1.0` serialization remains unchanged.
+`ControlDefinition` `1.0` serialisation remains unchanged.
 
 Atomic enforcement references allow original control `1.0`, authority `2.0`
 and freshness `2.0`, together with qualitative control `2.0` and review-policy
@@ -457,7 +457,7 @@ The complete declared dependency relation and the complete declared `supersedes`
 relation must both be acyclic. Conditional decisions and inactive lifecycle
 labels cannot hide a declared supersession cycle. Interpretation, adoption and
 exclusion metadata do not become supersession edges. Directed set expansion
-has an allocation bound before any Cartesian edge set is materialized.
+has an allocation bound before any Cartesian edge set is materialised.
 
 The returned IDs contain every supplied rule exactly once, after its
 dependencies. Simultaneously available nodes sort by exact ID; this ordering
@@ -495,7 +495,7 @@ Explicit aggregate reference, byte, collection and nesting limits cover the
 whole document, including its envelope and final digest. Original region links,
 source counts and freshness invalidators are bounded before their original
 child parsers allocate the corresponding records. The separate
-`compiler_contract_digest` identifies the compiler contract input. Serialization
+`compiler_contract_digest` identifies the compiler contract input. Serialisation
 adds no timestamp, resulting pack/profile/lock, signature or corpus acceptance.
 The document digest hashes every other complete listed field deterministically.
 
@@ -585,7 +585,7 @@ eleven fields at `1.0`: both headers, corpus/document/universe/decision
 identities, issuer ID, original native-pin reference, original statement span,
 statement digest and final ratification digest. Its reference and span must
 name the same original source. The record contains neither a host provider nor
-an issuer-enrollment instruction.
+an issuer-enrolment instruction.
 
 ## Exact native corpus statement
 
@@ -601,7 +601,7 @@ SCHVAĽUJEM rule-corpus <corpus_id> <document_digest> <universe_digest> <decisio
 The rendered question and expected user text have no terminal LF. Original
 native capture processing appends exactly one LF to each decoded message.
 A user-authored terminal LF therefore produces two capture LFs and refuses the
-exact statement grammar. No stripping, whitespace normalization, NFC conversion
+exact statement grammar. No stripping, whitespace normalisation, NFC conversion
 or abbreviated document is accepted. The complete rendering, including the
 capture owner's LF, must fit the explicit document budget.
 

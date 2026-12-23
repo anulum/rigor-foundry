@@ -52,7 +52,7 @@ and archive members as adversarial input.
   audited root, and Git index modes and object ids bind every tracked entry.
 - Bootstrap writes walk existing parents through retained no-follow directory
   descriptors, create single-link regular files with exclusive creation,
-  synchronize file and parent metadata, and revalidate root, parent, path, and
+  synchronise file and parent metadata, and revalidate root, parent, path, and
   Git tracked/ignored state before returning. A review ledger present at either
   validation sample is rejected; absence is not an atomic reservation, so a
   concurrent creator can populate the declared path after the final sample. A

@@ -4,7 +4,7 @@ Fixed-vulnerability advisory validation covers the strict optional policy transi
 append-only advisory revision chains, CR001–CR006 over real Git and ignored
 storage, campaign replay, externally keyed Ed25519 pack emission, the complete
 CRA compliance-map template, EffectiveProfileLock binding, and
-ControlAssessment `needs-evidence` behavior. The ignored-state owner also
+ControlAssessment `needs-evidence` behaviour. The ignored-state owner also
 tests deterministic directory manifests, non-UTF-8-safe path encoding,
 symlink/special-file rejection, finite resource limits, exact content drift,
 and mutation between the first snapshot and locked CRA replay. New CRA modules
@@ -77,13 +77,13 @@ replay, fabricated signatures, unknown/not-yet-valid/revoked/expired keys,
 historical key validity, report and review expiry, contradictory review
 binding, transitive model-alias collapse, explicit unavailable evidence,
 aggregate status precedence, unsafe links, concurrent file-identity drift,
-oversized input, installed-style stdout/output behavior, and deterministic
+oversized input, installed-style stdout/output behaviour, and deterministic
 replay. Every offline-verification production owner retains direct 100% statement and branch
 coverage.
 
 Property assurance uses the hash-locked Hypothesis dependency through public
 production APIs. Dedicated owners cover strict protocol parsing, canonical
-serialization and digests, bounded condition evaluation, repository-relative
+serialisation and digests, bounded condition evaluation, repository-relative
 path confinement, digest-dependency graph validation, and rule-registry
 invariants. Each strategy has bounded examples and no timing deadline. A found
 counterexample must be reduced to a named deterministic regression before the
@@ -268,7 +268,7 @@ running the smoke test.
 
 For the Linux x64 image comparison, use the verified Buildx installer and the
 same digest-pinned BuildKit image as the container workflow. The commit time
-sets the OCI image timestamp. The OCI exporter normalizes layer timestamps.
+sets the OCI image timestamp. The OCI exporter normalises layer timestamps.
 The Dockerfile omits local install logs and caches, clears the locked service
 account's password aging date and compiles Python modules with checked hashes.
 The runtime lock is copied with mode `0644` so checkout and archive

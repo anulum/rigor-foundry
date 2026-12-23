@@ -92,7 +92,7 @@ source-ID-sorted cohort, actual retained registry/producer-contract files and
 a prior complete package/interpreter observation. Its fixed implementation ID
 is `builtin.policy-source-universe.v1`, owner class `source`; its independent
 subject kinds are `source-bytes` and `source-record`, with no fact namespace.
-The contract must enroll the actual registry and original source formats.
+The contract must enrol the actual registry and original source formats.
 Root project/group/path relations are checked against the original registry.
 Those descriptive bindings do not grant access to external source material.
 
@@ -128,7 +128,7 @@ results. Independent byte/record subjects precede enclosing entry/proof hashes;
 there is no self-referential context digest. `verify` recomputes the complete
 actual cohort, so a subset or a self-digested foreign declaration fails.
 Owner closure revalidates the borrowed selections; their host closes the
-underlying leases afterward. Repeated observations do not prove atomic or
+underlying leases afterwards. Repeated observations do not prove atomic or
 continuous multi-root custody between checks.
 
 ## Source entries and byte accounting

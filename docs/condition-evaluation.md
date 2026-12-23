@@ -3,7 +3,7 @@
 The provisional Python evaluator distinguishes an observed value, declared
 absence and missing knowledge. It consumes the existing `ConditionExpression`
 schema `1.1`; the expression digest and Boolean `evaluate` method retain their
-existing behavior.
+existing behaviour.
 
 ```python
 from rigor_foundry.condition_evaluation import evaluate_condition_state
@@ -31,7 +31,7 @@ separately observed descendant; unknown is not evidence of a contradiction.
 Facts contain finite JSON scalars or immutable flat scalar tuples. Parsing an
 array copies its elements into a tuple. Nested objects, non-finite numbers,
 malformed references and a value attached to absent/unknown refuse.
-Observation equality and hashing preserve exact serialized data, including
+Observation equality and hashing preserve exact serialised data, including
 the difference between Boolean true and numeric1.
 
 Inputs are supplied operands. Authenticating their producer, snapshot and

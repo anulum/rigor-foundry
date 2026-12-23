@@ -7,7 +7,7 @@ rigor contract
 ```
 
 Print the deterministic, digest-bound 1.0 Python, CLI, and
-serialized-schema compatibility contract. The command reads no repository,
+serialised-schema compatibility contract. The command reads no repository,
 performs no network access, and writes no files. See the
 [1.0 stable compatibility contract](stable-contract-1.0.md) for the stability,
 deprecation, and migration rules. Source metadata declares `1.0.0`; the
