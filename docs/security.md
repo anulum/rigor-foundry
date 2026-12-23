@@ -184,17 +184,17 @@ The security lock pins Bandit, pip-audit and PyYAML. Semgrep has its own
 isolated lock, `requirements/semgrep.txt`, which pins Semgrep `1.189.0`.
 The security lock is made with `pip-compile` on Python 3.11: use an environment
 with the `pip-tools` version pinned in `requirements/ci.txt` and retain the
-complete CI constraints. The Semgrep lock is made with `uv`, because `pip-tools`
-cannot replace a version that Semgrep itself demands. It shares no environment
-with the CI lock and takes no constraint from it. Both keep SHA-256 hashes and
-the command in their header. Regenerate from the repository root, as `make lock`
-does:
+complete CI constraints. The Semgrep lock is made with the `uv` pinned there,
+because `pip-tools` cannot replace a version that Semgrep itself demands. It
+shares no environment with the CI lock and takes no constraint from it. Both keep
+SHA-256 hashes and the command in their header. Regenerate from the repository
+root, as `make lock` does:
 
 ```sh
 python3.11 -m piptools compile --allow-unsafe --generate-hashes --strip-extras \
   --upgrade --constraint requirements/ci.txt \
   --output-file requirements/security.txt requirements/security.in
-uv pip compile requirements/semgrep.in \
+python3.11 -m uv pip compile requirements/semgrep.in \
   --override requirements/semgrep-overrides.in --generate-hashes \
   --python-version 3.11.5 --exclude-newer "7 days" --upgrade \
   --output-file requirements/semgrep.txt

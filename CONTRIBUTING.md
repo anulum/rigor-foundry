@@ -34,7 +34,7 @@ LibYAML extension also requires the LibYAML development headers and library.
 Maintainers review dependency alerts and available versions weekly. Python
 updates use an owner-controlled batch because the automated updater removes
 lock-generation provenance. Regenerate affected hash locks with the pinned
-`pip-tools` on Python 3.11, or the Semgrep lock with `uv`. Retain their
+`pip-tools` on Python 3.11, or the Semgrep lock with the pinned `uv`. Retain their
 generation commands and mandatory metadata, and align shared versions across
 build, CI, runtime, security and test inputs. The source-build bootstrap also
 constrains shared versions to the CI lock; regenerate it after a CI lock update
@@ -48,14 +48,13 @@ enabled. CodeQL action steps are updated together to keep their versions equal.
 
 Windows native tests use `requirements/test-windows.txt`, which includes the
 Windows dependencies of the test environment and the complete runtime lock.
-Generate it on Windows with Python 3.11 and the pinned `pip-tools` version:
+`make lock` regenerates it with the other locks. Its input file
+`requirements/test-windows.in` names the one package that only Windows needs, so
+any machine with Python 3.11 can make the lock. When a tool gains another such
+dependency, `python -m pip check` fails in the native CI profiles: add it there.
 
-```powershell
-python -m piptools compile --allow-unsafe --constraint=requirements/runtime.txt --constraint=requirements/test.txt --generate-hashes --output-file=requirements/test-windows.txt --strip-extras requirements/runtime.in requirements/test.in
-```
-
-The two constraint locks retain the reviewed shared versions. Install the result
-after the bootstrap using
+The runtime and test locks constrain it to the reviewed shared versions. Install
+the result after the bootstrap using
 `python -m pip install --require-hashes --no-build-isolation -r requirements/test-windows.txt`
 and verify it on each supported Python version before updating the native CI
 profiles.

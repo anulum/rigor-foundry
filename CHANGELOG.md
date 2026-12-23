@@ -965,6 +965,15 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The runtime range of `cryptography` is now `>=50,<52`, and the locks install 51.0.1.
+- The Python locks hold the newest compatible releases of 2026-12-15, seven days old
+  or more.
+- `make lock` also makes the lock of the Windows tests, from its own input file
+  `requirements/test-windows.in`. It lacked pydoclint and the format checkers. The `uv`
+  that makes the Semgrep lock is pinned in the CI lock.
+- The `native` extra accepts tree-sitter 0.27, which the checks have run with since
+  2026-12-14. A test now refuses a dependency or an extra in `pyproject.toml` that
+  does not admit the locked version.
 - `rigor tier0-audit` starts the core rows C01 to C50 at first-party source in any
   language it knows, and no longer only at a `[project]` table.
   - A repository with code and without that table goes from 50 `pending` cells to `gap`,

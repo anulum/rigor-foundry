@@ -8,7 +8,7 @@
 
 PYTHON ?= .venv/bin/python
 LOCK_PYTHON ?= $(PYTHON)
-UV ?= uv
+UV ?= $(LOCK_PYTHON) -m uv
 NPM ?= npm
 EDITOR_DIR ?= editors/vscode
 
@@ -50,6 +50,7 @@ lock:
 	$(UV) pip compile requirements/semgrep.in --override requirements/semgrep-overrides.in --generate-hashes --python-version 3.11.5 --exclude-newer "7 days" --upgrade --output-file requirements/semgrep.txt
 	$(LOCK_PYTHON) -m piptools compile --allow-unsafe --generate-hashes --strip-extras --upgrade --constraint requirements/ci.txt --output-file requirements/test.txt requirements/test.in
 	$(LOCK_PYTHON) -m piptools compile --allow-unsafe --generate-hashes --strip-extras --upgrade --constraint requirements/ci.txt --output-file requirements/native.txt requirements/native.in
+	$(LOCK_PYTHON) -m piptools compile --allow-unsafe --generate-hashes --strip-extras --upgrade --constraint requirements/runtime.txt --constraint requirements/test.txt --output-file requirements/test-windows.txt requirements/test-windows.in
 	$(MAKE) lock-bootstrap
 
 lock-bootstrap:

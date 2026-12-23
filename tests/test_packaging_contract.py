@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pytest
 from hang_guard import HANG_GUARD_SECONDS
+from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
 from rigor_foundry.version import __version__
@@ -179,7 +180,7 @@ def test_build_backend_and_base_image_are_immutable() -> None:
     with (ROOT / "pyproject.toml").open("rb") as stream:
         project = tomllib.load(stream)
     assert project["build-system"]["requires"] == [
-        "hatchling==1.32.4",
+        "hatchling==1.33.0",
         "packaging==26.4",
         "pathspec==1.1.1",
         "pluggy==1.7.0",
@@ -248,23 +249,51 @@ def test_ci_lock_covers_python311_conditional_dependencies() -> None:
         assert re.search(rf"^{name}==[^\n]+\\\n\s+--hash=sha256:", lock, re.MULTILINE)
 
 
-def test_hash_locks_share_one_version_per_distribution() -> None:
-    """Combined CI, test, runtime, security and native installs cannot disagree."""
+def _locked_versions() -> dict[str, tuple[str, str]]:
+    """Return each locked distribution's version and the first lock that names it.
+
+    Semgrep's lock is left out: it fills an environment of its own, with older pins.
+
+    Returns
+    -------
+    dict[str, tuple[str, str]]
+        Version and lock file by normalised name.
+    """
     versions: dict[str, tuple[str, str]] = {}
-    for lock_name in (
-        "bootstrap.txt",
-        "build.txt",
-        "ci.txt",
-        "test.txt",
-        "runtime.txt",
-        "security.txt",
-        "native.txt",
-    ):
-        lock = (ROOT / "requirements" / lock_name).read_text(encoding="utf-8")
+    for path in sorted((ROOT / "requirements").glob("*.txt")):
+        if path.name == "semgrep.txt":
+            continue
+        lock = path.read_text(encoding="utf-8")
         for name, version in re.findall(r"^([\w.-]+)==([^\s;\\]+)", lock, re.MULTILINE):
             key = canonicalize_name(name)
-            previous = versions.setdefault(key, (version, lock_name))
-            assert previous[0] == version, (key, previous, (version, lock_name))
+            previous = versions.setdefault(key, (version, path.name))
+            assert previous[0] == version, (key, previous, (version, path.name))
+    return versions
+
+
+def test_hash_locks_share_one_version_per_distribution() -> None:
+    """Installs that combine several locks cannot disagree."""
+    assert {"cryptography", "pytest", "sigstore", "tree-sitter"} <= _locked_versions().keys()
+
+
+def test_declared_requirements_accept_the_locked_versions() -> None:
+    """The project's own dependencies and extras admit the versions the checks run with."""
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    declared = {
+        "build": project["build-system"]["requires"],
+        "runtime": project["project"]["dependencies"],
+        **project["project"]["optional-dependencies"],
+    }
+    locked = _locked_versions()
+    refused = [
+        (extra, text, version)
+        for extra, texts in declared.items()
+        for text in texts
+        for requirement in [Requirement(text)]
+        for version in [locked[canonicalize_name(requirement.name)]]
+        if not requirement.specifier.contains(version[0])
+    ]
+    assert refused == []
 
 
 def test_container_scan_uses_repository_verified_trivy() -> None:

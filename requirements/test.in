@@ -7,14 +7,14 @@
 # RigorFoundry — Python test lock inputs
 
 build==1.6.1
-cryptography==50.0.2
-hatchling==1.32.4
-hypothesis==6.170.33
+cryptography==51.0.1
+hatchling==1.33.0
+hypothesis==6.174.0
 mypy==2.4.1
 pydoclint==0.12.0
 pymarkdownlnt==0.9.43
 pytest==9.2.0
 pytest-cov==7.1.0
-pyyaml==6.0.4
-types-PyYAML==6.0.12.20261122
+pyyaml==6.0.5
+types-PyYAML==6.0.12.20261206
 yamllint==1.38.0

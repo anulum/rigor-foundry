@@ -38,7 +38,7 @@ def test_data_boundary_accepts_approved_local_runtime_dependency(tmp_path: Path)
     """Declared cryptography and YAML parsing do not permit network-capable drift."""
     root = _repository(
         tmp_path / "repository",
-        dependencies='["cryptography>=50,<51", "PyYAML>=6.0.3,<7"]',
+        dependencies='["cryptography>=50,<52", "PyYAML>=6.0.3,<7"]',
         source="from pathlib import Path\n\ndef read(path: Path) -> str:\n    return path.read_text()\n",
     )
     assert data_boundary_errors(root) == []
@@ -47,9 +47,9 @@ def test_data_boundary_accepts_approved_local_runtime_dependency(tmp_path: Path)
 @pytest.mark.parametrize(
     "dependencies",
     [
-        '["cryptography>=50,<51"]',
-        '["cryptography>=50,<51", "PyYAML>=5,<7"]',
-        '["cryptography>=50,<51", "PyYAML>=6.0.3,<7", "requests>=2"]',
+        '["cryptography>=50,<52"]',
+        '["cryptography>=50,<52", "PyYAML>=5,<7"]',
+        '["cryptography>=50,<52", "PyYAML>=6.0.3,<7", "requests>=2"]',
     ],
 )
 def test_yaml_enrollment_keeps_the_runtime_dependency_set_exact(
@@ -66,7 +66,7 @@ def test_approved_yaml_runtime_does_not_authorise_network_imports(tmp_path: Path
     """The exact declared parser dependency leaves direct network refusal intact."""
     root = _repository(
         tmp_path / "repository",
-        dependencies='["cryptography>=50,<51", "PyYAML>=6.0.3,<7"]',
+        dependencies='["cryptography>=50,<52", "PyYAML>=6.0.3,<7"]',
         source="import requests\n",
     )
     assert data_boundary_errors(root) == [
@@ -105,7 +105,7 @@ def test_data_boundary_accepts_explicit_url_parsing_imports(tmp_path: Path, sour
     """Explicit pure parsing imports remain permitted through the repository API."""
     root = _repository(
         tmp_path / "repository",
-        dependencies='["cryptography>=50,<51", "PyYAML>=6.0.3,<7"]',
+        dependencies='["cryptography>=50,<52", "PyYAML>=6.0.3,<7"]',
         source=source,
     )
     assert data_boundary_errors(root) == []
@@ -140,7 +140,7 @@ def test_parser_exception_refuses_root_mixed_unknown_and_relative_imports(
     """Parser enrollment cannot admit clients through aliases or another AST shape."""
     root = _repository(
         tmp_path / "repository",
-        dependencies='["cryptography>=50,<51", "PyYAML>=6.0.3,<7"]',
+        dependencies='["cryptography>=50,<52", "PyYAML>=6.0.3,<7"]',
         source=source,
     )
     assert data_boundary_errors(root) == [
