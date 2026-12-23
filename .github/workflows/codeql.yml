@@ -44,11 +44,11 @@ jobs:
         run: >-
           python3 -m tools.install_codeql
           --destination "$RUNNER_TEMP/codeql-bundle-linux64.tar.zst"
-      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         with:
           languages: python
           build-mode: none
           tools: ${{ runner.temp }}/codeql-bundle-linux64.tar.zst
-      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         with:
           category: /language:python
