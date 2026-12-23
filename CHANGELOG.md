@@ -800,6 +800,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - The installers share `tools/pinned_download.py`: five attempts with growing waits
     for connection failures, bodies that end early and server errors. A client error,
     another host and a wrong size stay final.
+  - They also repeat an answer with status 429 and keep the wait that `Retry-After` asks
+    for, up to the asset's time limit.
   - Every curl call of the workflows and actions repeats a failed transfer and has time
     limits. `python -m tools.check_action_pins` refuses a call without them.
 - `rigor tier0-audit` reads every file in time that grows with its length. A file of a few

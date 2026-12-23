@@ -22,6 +22,8 @@ import urllib.error
 import urllib.request
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from typing import IO, BinaryIO
 from urllib.parse import urlparse
 
@@ -33,6 +35,7 @@ GITHUB_RELEASE_HOSTS = frozenset({"github.com", "release-assets.githubuserconten
 _ATTEMPTS = 5
 _CHUNK_BYTES = 1024 * 1024
 _REFUSAL_BYTES = 64 * 1024
+_TOO_MANY_REQUESTS = 429
 
 
 @dataclass(frozen=True)
@@ -52,7 +55,8 @@ class PinnedAsset:
     exact : bool
         Whether ``size`` is the exact size.
     timeout : float
-        The seconds one network operation may take.
+        The seconds one network operation may take, and the longest wait that a server
+        may ask for.
     pause : float
         The seconds before the second attempt. Every later wait is twice as long.
     headers : tuple[tuple[str, str], ...]
@@ -76,7 +80,7 @@ class PinnedAsset:
 
 
 class RefusedRequest(RuntimeError):
-    """The server answered with a client error, which is final.
+    """The server answered with a client error that is final.
 
     Parameters
     ----------
@@ -95,7 +99,17 @@ class RefusedRequest(RuntimeError):
 
 
 class _TransferFailure(Exception):
-    """One attempt failed in transport; its cause says how."""
+    """One attempt failed and may be repeated; its cause says how it failed.
+
+    Parameters
+    ----------
+    wait : float
+        The seconds that the server asked to wait, or 0 without such a request.
+    """
+
+    def __init__(self, wait: float = 0.0) -> None:
+        super().__init__()
+        self.wait = wait
 
 
 def _require_trusted(asset: PinnedAsset, url: str) -> None:
@@ -197,6 +211,29 @@ def _expected_size(asset: PinnedAsset, declared: str | None) -> int | None:
     return size
 
 
+def _requested_wait(answer: urllib.error.HTTPError) -> float:
+    """Return the seconds that an answer asks to wait before the next request.
+
+    Parameters
+    ----------
+    answer : urllib.error.HTTPError
+        The answer, whose ``Retry-After`` is a number of seconds or a date.
+
+    Returns
+    -------
+    float
+        The seconds, below 0 for a date in the past, and 0 without a readable header.
+    """
+    value = str(answer.headers.get("Retry-After", ""))
+    if value.isdecimal():
+        return float(value)
+    try:
+        moment = parsedate_to_datetime(value)
+    except (ValueError, OverflowError):
+        return 0.0
+    return (moment.replace(tzinfo=moment.tzinfo or UTC) - datetime.now(UTC)).total_seconds()
+
+
 def _refusal(asset: PinnedAsset, answer: urllib.error.HTTPError) -> RefusedRequest:
     """Return the refusal that an HTTP client error stands for.
 
@@ -239,7 +276,8 @@ def _transfer(asset: PinnedAsset) -> Iterator[bytes]:
         The server or the asset names an address or a size that the asset does not
         allow. A client error is the subclass :class:`RefusedRequest`.
     _TransferFailure
-        The connection or the server failed, or the body ended early.
+        The connection or the server failed, the body ended early, or the server asks
+        for fewer requests.
     """
     _require_trusted(asset, asset.url)
     opener = urllib.request.build_opener(_TrustedRedirects(asset))
@@ -260,17 +298,22 @@ def _transfer(asset: PinnedAsset) -> Iterator[bytes]:
                 f"{asset.name} transfer ended after {received} of {expected} bytes"
             )
     except (OSError, http.client.HTTPException) as exc:
-        if isinstance(exc, urllib.error.HTTPError) and exc.code < 500:
+        if not isinstance(exc, urllib.error.HTTPError):
+            raise _TransferFailure from exc
+        wait = _requested_wait(exc)
+        if exc.code < 500 and (exc.code != _TOO_MANY_REQUESTS or wait > asset.timeout):
             raise _refusal(asset, exc) from exc
-        raise _TransferFailure from exc
+        raise _TransferFailure(min(wait, asset.timeout)) from exc
 
 
 def download(asset: PinnedAsset, sink: BinaryIO) -> None:
     """Write the asset to an empty file, in at most five attempts.
 
-    A connection that is refused, reset or timed out, a body that ends early and a
-    server error are tried again, with one line on standard error for each. A client
-    error, another host and a wrong size are final. So is a failure to write.
+    A connection that is refused, reset or timed out, a body that ends early, a server
+    error and the status 429 are tried again, with one line on standard error for each.
+    A longer wait that the server asks for replaces the asset's own, up to the asset's
+    time limit. The status 429 with a request beyond that limit is final, as is every
+    other client error, another host, a wrong size and a failure to write.
 
     Parameters
     ----------
@@ -294,6 +337,7 @@ def download(asset: PinnedAsset, sink: BinaryIO) -> None:
         except _TransferFailure as failure:
             if attempt == _ATTEMPTS:
                 raise RuntimeError(f"cannot retrieve pinned {asset.name}") from failure.__cause__
+            wait = max(asset.waits[attempt - 1], failure.wait)
         else:
             return
         print(
@@ -301,7 +345,7 @@ def download(asset: PinnedAsset, sink: BinaryIO) -> None:
             f"({attempt} of {_ATTEMPTS})",
             file=sys.stderr,
         )
-        time.sleep(asset.waits[attempt - 1])
+        time.sleep(wait)
         attempt += 1
 
 

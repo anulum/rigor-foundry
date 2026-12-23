@@ -235,10 +235,12 @@ repeated as a whole.
 - **Installers.** The `tools/install_*.py` programs fetch through
   `tools/pinned_download.py`. It makes five attempts and waits 2, 4, 8 and 16 seconds
   between them, with one line on standard error for each. It repeats a refused, reset or
-  timed-out connection, a body that ends early and an HTTP 5xx.
-- **What is final.** An HTTP 4xx, a wrong size and a failure to write end the download at
-  once. So does an address outside the asset's own HTTPS hosts, before any connection to
-  it. The installer then compares the digest.
+  timed-out connection, a body that ends early, an HTTP 429 and an HTTP 5xx.
+- **`Retry-After`.** A longer wait that the server asks for replaces the own one, up to
+  the time limit of the asset, 30 seconds. An HTTP 429 that asks for more is final.
+- **What is final.** Every other HTTP 4xx, a wrong size and a failure to write end the
+  download at once. So does an address outside the asset's own HTTPS hosts, before any
+  connection to it. The installer then compares the digest.
 - **curl in steps.** Every curl call of a workflow or composite action carries
   `--retry 5 --retry-all-errors`, `--connect-timeout` and `--max-time`. curl repeats every
   failure this way, an HTTP 404 included. `--retry` alone would not repeat a reset

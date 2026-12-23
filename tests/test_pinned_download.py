@@ -21,6 +21,8 @@ import sys
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from email.utils import format_datetime
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
@@ -299,8 +301,8 @@ def test_a_shorter_body_is_whole_when_the_size_is_a_bound(origin: Origin) -> Non
 
 @pytest.mark.parametrize(
     "failure",
-    [_reset, _body(str(len(_BODY)), _BODY[:100]), _status(503), _garbled],
-    ids=["reset", "cut", "503", "garbled"],
+    [_reset, _body(str(len(_BODY)), _BODY[:100]), _status(503), _status(429), _garbled],
+    ids=["reset", "cut", "503", "429", "garbled"],
 )
 def test_a_failed_transfer_is_tried_again_from_the_start(
     origin: Origin, capsys: pytest.CaptureFixture[str], failure: Callable[..., None]
@@ -314,6 +316,60 @@ def test_a_failed_transfer_is_tried_again_from_the_start(
     assert origin.requests == ["/asset"] * 2
     assert capsys.readouterr().err == f"{_RETRY_LINE} (1 of 5)\n"
     assert time.monotonic() - started >= 2.0
+
+
+@pytest.mark.parametrize("code", [429, 503])
+@pytest.mark.parametrize("form", ["seconds", "date", "date without a zone"])
+def test_the_wait_that_a_server_asks_for_is_kept(origin: Origin, code: int, form: str) -> None:
+    """A number of seconds and both forms of a date replace a shorter wait of the asset."""
+
+    def busy(handler: BaseHTTPRequestHandler) -> None:
+        """Ask for a wait of two seconds or a little more.
+
+        Parameters
+        ----------
+        handler : BaseHTTPRequestHandler
+            The request's handler.
+        """
+        moment = datetime.now(UTC) + timedelta(seconds=3)
+        asked = {
+            "seconds": "2",
+            "date": format_datetime(moment, usegmt=True),
+            "date without a zone": format_datetime(moment.replace(tzinfo=None)),
+        }
+        _status(code, Retry_After=asked[form])(handler)
+
+    origin.answers = [busy, _WHOLE]
+    assert fetch(origin.asset(pause=0.1)) == _BODY
+    first, second = origin.arrivals
+    assert 1.5 <= second - first < HANG_GUARD_SECONDS
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["", "soon", "-5", "1.5", "Thu, 01 Jan 2026 00:00:00 GMT", f"1 Jan {'9' * 20} 00:00:00 GMT"],
+)
+def test_an_unreadable_or_past_wait_leaves_that_of_the_asset(origin: Origin, value: str) -> None:
+    """The second attempt follows after the asset's own wait."""
+    origin.answers = [_status(429, Retry_After=value), _WHOLE]
+    assert fetch(origin.asset(pause=1.0)) == _BODY
+    first, second = origin.arrivals
+    assert second - first >= 1.0
+
+
+def test_a_request_to_wait_beyond_the_time_limit(origin: Origin) -> None:
+    """It ends the download with status 429; a server error is tried again at the limit."""
+    asset = dataclasses.replace(origin.asset(pause=0.1), timeout=4.0)
+    origin.answers = [_status(429, Retry_After="5"), _WHOLE]
+    with pytest.raises(RefusedRequest) as refusal:
+        fetch(asset)
+    assert (refusal.value.status, len(origin.requests)) == (429, 1)
+    for answer in (_status(429, Retry_After="4"), _status(503, Retry_After="100000")):
+        origin.answers = [answer, _WHOLE]
+        origin.arrivals.clear()
+        assert fetch(asset) == _BODY
+        first, second = origin.arrivals
+        assert 4.0 <= second - first < 100_000
 
 
 def test_a_silent_server_is_left_after_the_time_limit(
