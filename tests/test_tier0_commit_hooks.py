@@ -320,6 +320,21 @@ _LOCAL = "repos:\n  - repo: local\n    hooks:\n" + _HOOK
             id="block-scalar-entry",
         ),
         pytest.param(
+            _LOCAL.replace(
+                "entry: python tools/msg.py", "entry: >-\n          python\n          tools/msg.py"
+            ),
+            True,
+            id="folded-entry",
+        ),
+        pytest.param(
+            _LOCAL.replace(
+                "entry: python tools/msg.py",
+                "entry: >-\n          echo\n          python tools/msg.py",
+            ),
+            False,
+            id="folded-entry-that-only-names-the-script",
+        ),
+        pytest.param(
             _LOCAL
             + "        args: |\n          --strict\n\n          --quiet\n        verbose: true\n",
             True,

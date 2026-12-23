@@ -343,10 +343,9 @@ to use the RigorFoundry name or marks except as the licence permits.
 
 The repository is hybrid. The modules that carry the ecosystem's Tier 0 v2
 checker logic keep that checker's licence,
-[AGPL-3.0-or-later](LICENSES/AGPL-3.0-or-later.txt): `tier0_commit_hooks`,
-`tier0_view` and `tier0_rules_f`, with their ported tests. `REUSE.toml` lists
-them by exact path, and each file's header names its licence. The package
-metadata therefore declares `Apache-2.0 AND AGPL-3.0-or-later`.
+[AGPL-3.0-or-later](LICENSES/AGPL-3.0-or-later.txt), with their ported tests.
+`REUSE.toml` lists all of them by exact path, and each file's header names its
+licence. The package metadata therefore declares `Apache-2.0 AND AGPL-3.0-or-later`.
 
 ---
 

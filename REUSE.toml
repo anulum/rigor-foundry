@@ -73,6 +73,7 @@ path = [
     "src/rigor_foundry/tier0_slsa_workflows.py",
     "src/rigor_foundry/tier0_view.py",
     "src/rigor_foundry/tier0_workflow_yaml.py",
+    "src/rigor_foundry/tier0_yaml_lines.py",
     "tests/test_tier0_commit_hooks.py",
     "tests/test_tier0_rules_c.py",
     "tests/test_tier0_rules_p.py",

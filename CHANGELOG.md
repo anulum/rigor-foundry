@@ -813,6 +813,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The `tier0-audit` row about the commit-message hook joins a folded `entry: >` as YAML does.
+  A command that only names the checking script on a line of its own counted as one that
+  runs it. The readers of hooks and of workflows now share one module for YAML lines.
 - `make editor-check` and `make editor-coverage` start `rigor` and `python` from the
   environment of `$(PYTHON)`. An older installation elsewhere on `PATH` could answer the
   editor tests and stop a push. An environment without `rigor` is refused.

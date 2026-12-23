@@ -23,6 +23,14 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from .tier0_yaml_lines import (
+    BLOCK_SCALAR_RE,
+    read_block_scalar,
+    split_key_value,
+    strip_comment,
+    unquote,
+)
+
 _TOOL_SCRIPT_RE = re.compile(r"^(?:tools|scripts)/[^/]+\.py$")
 TOOL_SCRIPT_RE = _TOOL_SCRIPT_RE
 """Paths of the repository-owned Python scripts a commit-message hook may run."""
@@ -105,14 +113,14 @@ def _parse_inline_or_block_list(
     """Parse a YAML inline ``[a, b]`` list, scalar, or indented ``- item`` block sequence."""
     if rest:
         if rest.startswith("[") and rest.endswith("]"):
-            items = [_unquote_yaml(part.strip()) for part in rest[1:-1].split(",")]
+            items = [unquote(part.strip()) for part in rest[1:-1].split(",")]
             return [item for item in items if item], next_idx
-        scalar = _unquote_yaml(rest)
+        scalar = unquote(rest)
         return ([scalar] if scalar else []), next_idx
     items = []
     j = next_idx
     while j < len(lines):
-        stripped = _strip_yaml_comment(lines[j])
+        stripped = strip_comment(lines[j])
         if not stripped.strip():
             j += 1
             continue
@@ -121,7 +129,7 @@ def _parse_inline_or_block_list(
         if ind < prop_indent or (ind == prop_indent and not content.startswith("-")):
             break
         if content.startswith("-"):
-            val = _unquote_yaml(content[1:].strip())
+            val = unquote(content[1:].strip())
             if val:
                 items.append(val)
         j += 1
@@ -143,23 +151,23 @@ def _consume_hook_property(
     next_idx: int,
     prop_indent: int,
 ) -> int:
-    kv = _split_yaml_kv(content)
+    kv = split_key_value(content)
     if kv is None:
         return next_idx
     key, rest = kv[0].lower(), kv[1]
     if key == "entry":
         if BLOCK_SCALAR_RE.fullmatch(rest):
-            block, j = _skip_block_scalar(lines, next_idx, prop_indent)
+            block, j = read_block_scalar(lines, next_idx, prop_indent, rest)
             hook.entry = block.strip()
             return j
-        hook.entry = _unquote_yaml(rest)
+        hook.entry = unquote(rest)
         return next_idx
     if key == "stages":
         items, j = _parse_inline_or_block_list(rest, lines, next_idx, prop_indent)
         hook.stages.update(item.lower() for item in items)
         return j
     if BLOCK_SCALAR_RE.fullmatch(rest):
-        _, j = _skip_block_scalar(lines, next_idx, prop_indent)
+        _, j = read_block_scalar(lines, next_idx, prop_indent)
         return j
     return next_idx
 
@@ -174,7 +182,7 @@ def _parse_hook_list(
     # list at its own dash, so it is always the current item's owner.
     current = _Hook()
     while idx < len(lines):
-        stripped = _strip_yaml_comment(lines[idx])
+        stripped = strip_comment(lines[idx])
         if not stripped.strip():
             idx += 1
             continue
@@ -213,7 +221,7 @@ def _commit_msg_hook_entries(pre_commit_text: str) -> list[str]:
     entries: list[str] = []
     idx = 0
     while idx < len(lines):
-        stripped = _strip_yaml_comment(lines[idx])
+        stripped = strip_comment(lines[idx])
         if not stripped.strip():
             idx += 1
             continue
@@ -221,14 +229,14 @@ def _commit_msg_hook_entries(pre_commit_text: str) -> list[str]:
         if ind != 0:
             idx += 1
             continue
-        kv = _split_yaml_kv(stripped)
+        kv = split_key_value(stripped)
         if kv is None:
             idx += 1
             continue
         key, rest = kv[0].lower(), kv[1]
         if key != "repos":
             if BLOCK_SCALAR_RE.fullmatch(rest):
-                _, idx = _skip_block_scalar(lines, idx + 1, 0)
+                _, idx = read_block_scalar(lines, idx + 1, 0)
             else:
                 idx += 1
             continue
@@ -244,7 +252,7 @@ def _commit_msg_hook_entries(pre_commit_text: str) -> list[str]:
                         entries.append(entry)
 
         while idx < len(lines):
-            r_stripped = _strip_yaml_comment(lines[idx])
+            r_stripped = strip_comment(lines[idx])
             if not r_stripped.strip():
                 idx += 1
                 continue
@@ -268,17 +276,17 @@ def _commit_msg_hook_entries(pre_commit_text: str) -> list[str]:
                 if after.strip():
                     lead = len(after) - len(after.lstrip(" "))
                     prop_ind = repo_dash_indent + 1 + lead
-                    r_kv = _split_yaml_kv(after.lstrip(" "))
+                    r_kv = split_key_value(after.lstrip(" "))
                     if r_kv is not None:
                         rk, rv = r_kv[0].lower(), r_kv[1]
                         if rk == "repo":
-                            current_repo = _unquote_yaml(rv)
+                            current_repo = unquote(rv)
                             idx += 1
                         elif rk == "hooks":
                             parsed_hooks, idx = _parse_hook_list(lines, idx + 1, prop_ind)
                             current_hooks.extend(parsed_hooks)
                         elif BLOCK_SCALAR_RE.fullmatch(rv):
-                            _, idx = _skip_block_scalar(lines, idx + 1, prop_ind)
+                            _, idx = read_block_scalar(lines, idx + 1, prop_ind)
                         else:
                             idx += 1
                     else:
@@ -286,17 +294,17 @@ def _commit_msg_hook_entries(pre_commit_text: str) -> list[str]:
                 else:
                     idx += 1
                 continue
-            r_kv = _split_yaml_kv(r_content)
+            r_kv = split_key_value(r_content)
             if r_kv is not None:
                 rk, rv = r_kv[0].lower(), r_kv[1]
                 if rk == "repo":
-                    current_repo = _unquote_yaml(rv)
+                    current_repo = unquote(rv)
                     idx += 1
                 elif rk == "hooks":
                     parsed_hooks, idx = _parse_hook_list(lines, idx + 1, r_ind)
                     current_hooks.extend(parsed_hooks)
                 elif BLOCK_SCALAR_RE.fullmatch(rv):
-                    _, idx = _skip_block_scalar(lines, idx + 1, r_ind)
+                    _, idx = read_block_scalar(lines, idx + 1, r_ind)
                 else:
                     idx += 1
             else:
@@ -460,65 +468,6 @@ def _script_enforces_conventional_commits(src: str) -> bool:
         ):
             return True
     return False
-
-
-YAML_KV_RE = re.compile(r'^(?:"([^"]+)"|\'([^\']+)\'|([A-Za-z0-9_.-]+))\s*:(?:\s+(.*)|\s*)$')
-
-BLOCK_SCALAR_RE = re.compile(r"^[|>][+-]?\d*$")
-
-
-def _strip_yaml_comment(line: str) -> str:
-    in_single = False
-    in_double = False
-    escaped = False
-    for idx, ch in enumerate(line):
-        if escaped:
-            escaped = False
-            continue
-        if ch == "\\" and in_double:
-            escaped = True
-            continue
-        if ch == "'" and not in_double:
-            in_single = not in_single
-        elif ch == '"' and not in_single:
-            in_double = not in_double
-        elif (
-            ch == "#" and not in_single and not in_double and (idx == 0 or line[idx - 1].isspace())
-        ):
-            return line[:idx].rstrip()
-    return line.rstrip()
-
-
-def _unquote_yaml(val: str) -> str:
-    cleaned = val.strip()
-    if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in ("'", '"'):
-        return cleaned[1:-1].strip()
-    return cleaned
-
-
-def _split_yaml_kv(content: str) -> tuple[str, str] | None:
-    match = YAML_KV_RE.match(content)
-    if not match:
-        return None
-    key = match.group(1) or match.group(2) or match.group(3) or ""
-    rest = (match.group(4) or "").strip()
-    return key, rest
-
-
-def _skip_block_scalar(lines: list[str], start: int, parent_indent: int) -> tuple[str, int]:
-    collected: list[str] = []
-    idx = start
-    while idx < len(lines):
-        raw = lines[idx]
-        if not raw.strip():
-            collected.append("")
-            idx += 1
-            continue
-        if len(raw) - len(raw.lstrip(" ")) <= parent_indent:
-            break
-        collected.append(raw.lstrip(" "))
-        idx += 1
-    return "\n".join(collected), idx
 
 
 def tool_enforces_conventional_commits(pre_commit: str, tool_scripts: Mapping[str, str]) -> bool:
