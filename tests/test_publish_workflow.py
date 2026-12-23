@@ -82,10 +82,8 @@ def test_publish_workflow_checks_release_asset_bytes_before_signing() -> None:
     guard = workflow[verify_step:sign_step]
     assert f"RELEASE_TAG: {RELEASE_TAG_EXPRESSION}" in guard
     assert "set -euo pipefail" in guard
-    assert "distributions=(dist/*.whl dist/*.tar.gz)" in guard
-    assert 'asset_patterns+=(--pattern "${distribution##*/}")' in guard
-    assert 'gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY"' in guard
-    assert 'cmp -- "$distribution" "$downloads/${distribution##*/}"' in guard
+    assert 'python -m tools.compare_release_assets --repository "$GITHUB_REPOSITORY"' in guard
+    assert '--tag "$RELEASE_TAG" dist/*.whl dist/*.tar.gz' in guard
 
 
 def test_publish_workflow_keeps_signatures_out_of_distribution_uploads() -> None:

@@ -98,7 +98,9 @@ and archive members as adversarial input.
   observe-only and carry no promotion or remediation command.
 - Package publication uses a protected OIDC environment rather than a stored
   package credential. The rebuilt wheel and source distribution must match the
-  same-named published GitHub Release assets before signing.
+  same-named published GitHub Release assets before signing. The comparison
+  fetches them with `python -m tools.compare_release_assets`, which repeats a
+  failed transfer but no comparison.
 
 ## Dependency advisory audits
 

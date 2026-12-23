@@ -802,6 +802,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     another host and a wrong size stay final.
   - They also repeat an answer with status 429 and keep the wait that `Retry-After` asks
     for, up to the asset's time limit.
+  - The publication fetches the assets that it compares before signing in the same way,
+    with `python -m tools.compare_release_assets`. One broken transfer ended it before.
   - Every curl call of the workflows and actions repeats a failed transfer and has time
     limits. `python -m tools.check_action_pins` refuses a call without them.
 - `rigor tier0-audit` reads every file in time that grows with its length. A file of a few
