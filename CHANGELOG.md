@@ -7,6 +7,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `python -m tools.check_registers`, also a commit hook, holds the size decisions and
+  the coverage residuals against the files as they are.
 - `rigor tier0-audit` and `rigor standards-audit` read a second snapshot form,
   `rigor.tier0.snapshot.v2`. It also names the GitHub repository and the commit it was
   captured for, both required. A snapshot of another commit is refused. The first form

@@ -68,6 +68,10 @@ profiles.
   ceilings in `tools/docstring_budget.toml`, in CI and as a pre-commit hook.
   A count may only fall. When a change lowers one, lower its ceiling in the
   same change, and fix the docstring to the signature, never the reverse.
+- `python -m tools.check_registers` holds `module-size-decisions.json` and
+  `coverage-residuals.json` against the files, as a pre-commit hook. After a change to
+  a file or function that an entry names, read it again and renew the entry in the
+  same change. A file above the size threshold needs a split or a decision.
 - Strict MyPy and Ruff must report zero errors on touched scope.
 - Editor TypeScript and JavaScript use typed ESLint, both strict TypeScript
   compiler projects, Prettier and validated TypeDoc. Every maintained editor

@@ -63,6 +63,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^(src/rigor_foundry/.*\.py|pyproject\.toml|tools/(check_docstring_budget\.py|docstring_budget\.toml))$
+      - id: registers
+        name: size and residual registers
+        entry: .venv/bin/python -m tools.check_registers
+        language: system
+        pass_filenames: false
+        always_run: true
       - id: memory-test-documentation
         name: memory preparation test documentation
         entry: >-
