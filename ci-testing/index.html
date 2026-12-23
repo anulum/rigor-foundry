@@ -2110,6 +2110,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#downloads-of-pinned-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Downloads of pinned tools
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#editor-host-download" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2284,6 +2295,17 @@
     <span class="md-ellipsis">
       
         Security Insights schema
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#downloads-of-pinned-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Downloads of pinned tools
       
     </span>
   </a>
@@ -2513,6 +2535,29 @@ done
 <p>Locally, run <code>python -m tools.install_cue</code>, fetch the schema with
 <code>python -m tools.check_security_insights url</code> and <code>sha256</code>, and set
 <code>RIGOR_SECURITY_INSIGHTS_SCHEMA_PATH</code> to the verified copy.</p>
+<h2 id="downloads-of-pinned-tools">Downloads of pinned tools<a class="headerlink" href="#downloads-of-pinned-tools" title="Permanent link">&para;</a></h2>
+<p>A transfer that fails is tried again before a job fails, because a hosted run has to be
+repeated as a whole.</p>
+<ul>
+<li><strong>Installers.</strong> The <code>tools/install_*.py</code> programs fetch through
+  <code>tools/pinned_download.py</code>. It makes five attempts and waits 2, 4, 8 and 16 seconds
+  between them, with one line on standard error for each. It repeats a refused, reset or
+  timed-out connection, a body that ends early and an HTTP 5xx.</li>
+<li><strong>What is final.</strong> An HTTP 4xx, a wrong size and a failure to write end the download at
+  once. So does an address outside the asset's own HTTPS hosts, before any connection to
+  it. The installer then compares the digest.</li>
+<li><strong>curl in steps.</strong> Every curl call of a workflow or composite action carries
+  <code>--retry 5 --retry-all-errors</code>, <code>--connect-timeout</code> and <code>--max-time</code>. curl repeats every
+  failure this way, an HTTP 404 included. <code>--retry</code> alone would not repeat a reset
+  connection.</li>
+<li><strong>Guard.</strong> <code>python -m tools.check_action_pins</code> refuses a step whose curl call lacks one
+  of these options. The rule is in <code>tools/workflow_downloads.py</code>. It leaves out only the
+  <code>install-editor-host</code> action, which has its own loop.</li>
+</ul>
+<p><code>tests/test_pinned_download.py</code> and <code>tests/test_workflow_downloads.py</code> use a loopback
+HTTPS origin that resets, cuts or refuses real transfers. <code>tests/test_installer_downloads.py</code>
+runs the installers against their unchanged addresses through a local proxy and gives them
+other bytes, which they have to refuse.</p>
 <h2 id="editor-host-download">Editor host download<a class="headerlink" href="#editor-host-download" title="Permanent link">&para;</a></h2>
 <p>The <code>install-editor-host</code> action downloads the pinned VS Code archive in its own
 step, then checks its SHA-256 before anything is installed.</p>

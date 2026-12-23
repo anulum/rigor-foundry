@@ -2418,6 +2418,10 @@ that ties the SARIF to that run; see
 }
 </code></pre>
 <p>Profile declarations cannot override the executable, argv, parser, or domains.
+<code>timeout_seconds</code> limits each of the two calls, the one that reads the tool's version and
+the scan. A version call that takes longer ends as <code>version-unavailable</code>. Each query that
+identifies the sandbox may take 300 seconds, or <code>timeout_seconds</code> when that is longer; a
+query that takes longer refuses the audit.
 The working directory is always <code>.</code>. Trivy accepts exactly one target; Semgrep
 and OSV accept one or more. For OSV, <code>configuration_path</code> names a tracked strict
 JSON database manifest, not an OSV TOML configuration. The manifest uses schema
