@@ -43,6 +43,7 @@ def _fake_policy(
     owner_outputs: tuple[bytes, bytes] | None = None,
     record_outputs: tuple[bytes, bytes] | None = None,
     replace_bwrap_on_help: bool = False,
+    query_seconds: int = 0,
 ) -> BubblewrapCompatibilityPolicy:
     """Create stateful real Bubblewrap and dpkg-query process fixtures."""
     tmp_path.mkdir(parents=True, exist_ok=True)
@@ -83,7 +84,9 @@ def _fake_policy(
         "#!/usr/bin/python3\n"
         "import os\n"
         "import sys\n"
+        "import time\n"
         "from pathlib import Path\n"
+        f"time.sleep({query_seconds} if sys.argv[1] == '--search' else 0)\n"
         f"owner_outputs = {owner_pair!r}\n"
         f"record_outputs = {record_pair!r}\n"
         f"owner_state = Path({str(owner_state)!r})\n"
@@ -105,6 +108,21 @@ def _fake_policy(
         required_options=("--disable-userns", "--unshare-user"),
         required_owner_uid=os.getuid(),
     )
+
+
+def test_a_slow_package_database_is_read_to_its_end(tmp_path: Path) -> None:
+    """A query of six seconds on a busy host does not end the inspection."""
+    provenance = inspect_bubblewrap(_fake_policy(tmp_path, query_seconds=6))
+    assert provenance.package_name == "bubblewrap"
+
+
+def test_a_query_beyond_the_callers_limit_is_refused(tmp_path: Path) -> None:
+    """The refusal names the limit that ended the query."""
+    policy = _fake_policy(tmp_path, query_seconds=3600)
+    with pytest.raises(
+        RuntimeError, match=r"^sandbox provenance query exceeded the 2-second limit$"
+    ):
+        inspect_bubblewrap(policy, timeout_seconds=2)
 
 
 def test_real_bubblewrap_provenance_is_complete_and_round_trips() -> None:

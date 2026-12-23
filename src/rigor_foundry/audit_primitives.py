@@ -21,6 +21,8 @@ SCHEMA_VERSION = REPORT_SCHEMA_VERSION
 POLICY_SCHEMA_VERSION = "1.4"
 LEGACY_POLICY_SCHEMA_VERSION = "1.3"
 SCANNER_VERSION = "0.3.0"
+DEFAULT_COMMAND_TIMEOUT_SECONDS = 300
+"""The seconds a called program may take where neither policy nor caller names a limit."""
 POLICY_FIELDS = frozenset(
     {
         "schema_version",

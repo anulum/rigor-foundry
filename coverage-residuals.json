@@ -26,7 +26,7 @@
       "source_path": "src/rigor_foundry/adapters.py",
       "symbol": "_run_profile_adapter",
       "guard": "Bubblewrap provenance changed during native audit execution",
-      "source_digest": "a51c61431b68ba8ceb35c95982b72c4b518754dd6c56164a6719a4e08c4b9ebd",
+      "source_digest": "aa7273d475d431b9d8e932145aae061b569e752bb65c082aec5a128c258882d7",
       "owner": "runtime-security",
       "rationale": "honest activation requires replacing the root-owned installed Bubblewrap package during a live built-in profile scan; CI must not mutate that host trust anchor, and replacing provenance results would not exercise the operating-system boundary",
       "public_verification": [
@@ -46,7 +46,7 @@
       "source_path": "src/rigor_foundry/adapters.py",
       "symbol": "run_adapter",
       "guard": "Bubblewrap provenance changed during native audit execution",
-      "source_digest": "79c4bb4246aa3391c3f12079092147525e31daa1232a4406d449cdaf2a25dbd9",
+      "source_digest": "a55cb802d746ad9719b67a7f9fef76f8ecda46dd22626cd06747cd247841ad8d",
       "owner": "runtime-security",
       "rationale": "honest activation requires replacing the root-owned installed Bubblewrap package during a live audit; CI must not mutate that host trust anchor, and a patched provenance function would not exercise the operating-system boundary",
       "public_verification": [
@@ -57,8 +57,8 @@
         "a disposable package-manager integration host becomes available",
         "sandbox provenance moves to a repository-owned executable"
       ],
-      "reviewed_on": "2026-12-18",
-      "review_by": "2027-01-17"
+      "reviewed_on": "2026-12-23",
+      "review_by": "2027-01-22"
     },
     {
       "residual_id": "CR-BOOTSTRAP-LEDGER-POSTCHECK",

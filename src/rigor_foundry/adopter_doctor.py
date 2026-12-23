@@ -17,14 +17,12 @@ from typing import Literal
 from .adapter_runtime import resolved_executable, working_directory
 from .adapter_workspace import verify_profile_inputs
 from .adapters import run_adapter
+from .audit_primitives import DEFAULT_COMMAND_TIMEOUT_SECONDS
 from .git_inventory import GitInventory, load_git_inventory
 from .git_provenance import GitRunner, GitTrustPolicy
 from .policy_models import AdapterSpec
 from .scanner import resolve_policy
 from .version import __version__
-
-# Bound the no-op probe so namespace setup cannot stall the preflight.
-_SANDBOX_PROBE_TIMEOUT_SECONDS = 5
 
 
 @dataclass(frozen=True)
@@ -57,7 +55,7 @@ def _sandbox(root: Path, required: bool) -> Prerequisite:
     probe = AdapterSpec(
         name="doctor-sandbox",
         command=("/usr/bin/true",),
-        timeout_seconds=_SANDBOX_PROBE_TIMEOUT_SECONDS,
+        timeout_seconds=DEFAULT_COMMAND_TIMEOUT_SECONDS,
         scope="both",
         working_directory=".",
         required=required,

@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Final, cast
 
 from .audit_primitives import (
+    DEFAULT_COMMAND_TIMEOUT_SECONDS,
     canonical_digest,
     require_integer,
     require_mapping,
@@ -24,6 +26,7 @@ from .audit_primitives import (
 from .model_primitives import require_digest, require_semantic_version
 from .trusted_executable import (
     ExecutableSnapshot,
+    TrustedCommandTimeout,
     TrustedExecutable,
     open_trusted_executable,
     run_trusted_command,
@@ -34,7 +37,6 @@ BUBBLEWRAP_PROVENANCE_SCHEMA_VERSION: Final = "1.0"
 DEFAULT_MINIMUM_BUBBLEWRAP_VERSION: Final = "0.9.0"
 DEFAULT_MAXIMUM_BUBBLEWRAP_VERSION_EXCLUSIVE: Final = "1.0.0"
 _OUTPUT_LIMIT: Final = 8192
-_COMMAND_TIMEOUT_SECONDS: Final = 5
 _PACKAGE_STATUS: Final = "install ok installed"
 _ARCHITECTURE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
 _PACKAGE_VERSION = re.compile(r"(?:[0-9]+:)?[A-Za-z0-9][A-Za-z0-9.+~-]{0,126}\Z")
@@ -521,15 +523,20 @@ def _trusted_handle(
     )
 
 
-def _metadata_command(executable: TrustedExecutable, *arguments: str) -> str:
+def _metadata_command(executable: TrustedExecutable, *arguments: str, timeout_seconds: int) -> str:
     """Run one fixed metadata query with bounded time and output."""
-    completed = run_trusted_command(
-        executable,
-        arguments,
-        environment=_METADATA_ENVIRONMENT,
-        timeout_seconds=_COMMAND_TIMEOUT_SECONDS,
-        output_limit=_OUTPUT_LIMIT,
-    )
+    try:
+        completed = run_trusted_command(
+            executable,
+            arguments,
+            environment=_METADATA_ENVIRONMENT,
+            timeout_seconds=timeout_seconds,
+            output_limit=_OUTPUT_LIMIT,
+        )
+    except TrustedCommandTimeout as exc:
+        raise RuntimeError(
+            f"sandbox provenance query exceeded the {timeout_seconds}-second limit"
+        ) from exc
     if completed.returncode != 0:
         raise RuntimeError("sandbox provenance metadata query returned failure")
     try:
@@ -602,9 +609,33 @@ def _package_record(
 
 def inspect_bubblewrap(
     policy: BubblewrapCompatibilityPolicy | None = None,
+    *,
+    timeout_seconds: int = DEFAULT_COMMAND_TIMEOUT_SECONDS,
 ) -> BubblewrapProvenance:
-    """Inspect trusted Bubblewrap and reject replacement or incompatible metadata."""
+    """Inspect trusted Bubblewrap and reject replacement or incompatible metadata.
+
+    Parameters
+    ----------
+    policy : BubblewrapCompatibilityPolicy | None, default=None
+        The accepted launcher and package, or ``None`` for the standard policy.
+    timeout_seconds : int, default=DEFAULT_COMMAND_TIMEOUT_SECONDS
+        The time each query of the launcher and of the package database may take. A
+        value that is not positive is refused with ``ValueError``, as is an observed
+        value that breaks the policy.
+
+    Returns
+    -------
+    BubblewrapProvenance
+        The observed launcher, its package and their digests.
+
+    Raises
+    ------
+    RuntimeError
+        When a query fails or exceeds its limit, or the launcher or its package
+        changes during the inspection or does not meet the policy.
+    """
     active_policy = policy or BubblewrapCompatibilityPolicy()
+    query = partial(_metadata_command, timeout_seconds=timeout_seconds)
     executable = Path(active_policy.executable_path)
     package_query = Path(active_policy.package_query_path)
     owner_arguments = ("--search", active_policy.executable_path)
@@ -622,19 +653,19 @@ def inspect_bubblewrap(
     ):
         executable_before = executable_handle.snapshot
         query_before = query_handle.snapshot
-        owner = _metadata_command(query_handle, *owner_arguments)
-        record = _metadata_command(query_handle, *record_arguments)
-        version_output = _metadata_command(executable_handle, "--version")
+        owner = query(query_handle, *owner_arguments)
+        record = query(query_handle, *record_arguments)
+        version_output = query(executable_handle, "--version")
         help_output = _canonical_help(
-            _metadata_command(executable_handle, "--help"),
+            query(executable_handle, "--help"),
             active_policy.executable_path,
         )
         for option in active_policy.required_options:
             if option not in help_output.split():
                 raise RuntimeError(f"Bubblewrap compatibility option is unavailable: {option}")
-        if owner != _metadata_command(query_handle, *owner_arguments):
+        if owner != query(query_handle, *owner_arguments):
             raise RuntimeError("Bubblewrap package ownership changed during inspection")
-        if record != _metadata_command(query_handle, *record_arguments):
+        if record != query(query_handle, *record_arguments):
             raise RuntimeError("Bubblewrap package record changed during inspection")
     executable_after = _trusted_snapshot(executable, active_policy)
     query_after = _trusted_snapshot(package_query, active_policy)

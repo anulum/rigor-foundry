@@ -84,7 +84,7 @@ def _match(value: str, pattern: str) -> str:
 
 
 def _git(root: Path, *args: str) -> bytes:
-    return GitRunner().run(root, *args, timeout_seconds=30).stdout
+    return GitRunner().run(root, *args).stdout
 
 
 def input_path(path: str) -> str:

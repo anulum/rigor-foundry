@@ -29,6 +29,7 @@ from rigor_foundry.adapter_runtime import (
     file_digest,
     resolved_executable,
     sandbox_contract,
+    sandbox_query_seconds,
     stream_process,
     working_directory,
 )
@@ -82,7 +83,7 @@ def test_runtime_hashes_and_streams_real_bounded_process_output(tmp_path: Path) 
         ),
         sandbox=bubblewrap,
         environment={"PATH": "/usr/bin:/bin"},
-        timeout_seconds=2,
+        timeout_seconds=120,
     )
     assert successful.returncode == 0
     assert successful.stdout == b"out"
@@ -95,7 +96,7 @@ def test_runtime_hashes_and_streams_real_bounded_process_output(tmp_path: Path) 
         (*SANDBOX, sys.executable, "-c", f"print('x' * {OUTPUT_LIMIT + 1})"),
         sandbox=bubblewrap,
         environment={"PATH": "/usr/bin:/bin"},
-        timeout_seconds=2,
+        timeout_seconds=120,
     )
     assert truncated.returncode == 125
     assert truncated.output_bytes == OUTPUT_LIMIT
@@ -257,6 +258,14 @@ def test_only_passed_descriptors_reach_the_sandboxed_command() -> None:
         del extra[own]
         assert extra == expected
         assert report["stray"] not in listing.values()
+
+
+@pytest.mark.parametrize(("audit_seconds", "expected"), [(1, 300), (300, 300), (900, 900)])
+def test_only_a_longer_audit_limit_changes_the_sandbox_queries(
+    audit_seconds: int, expected: int
+) -> None:
+    """A tool that may take one second still lets a busy host identify its sandbox."""
+    assert sandbox_query_seconds(audit_seconds) == expected
 
 
 def test_runtime_builds_a_real_descriptor_bound_sandbox_contract(tmp_path: Path) -> None:

@@ -9,7 +9,7 @@
     },
     {
       "dependency_boundary": "Public adapter result and invocation records bind built-in profiles, trusted executable handles, sandbox provenance, isolated workspaces, and Git trust checks. Profile configuration and output interpretation live in adapter_profiles; process, environment, and sandbox primitives live in adapter_runtime; workspace custody lives in adapter_workspace. No campaign admission, policy authority, or remediation execution is owned here.",
-      "lines": 761,
+      "lines": 768,
       "path": "src/rigor_foundry/adapters.py",
       "reassess_when": "The file exceeds 850 lines, a fourth adapter family adds an independent execution lifecycle, or the guarded native invocation protocol gains a separate host authority owner.",
       "responsibility": "Consented repository-native adapter execution owner for command selection, guarded version and audit invocation, tool and sandbox identity continuity, bounded process evidence, and canonical AdapterResult construction."
@@ -37,7 +37,7 @@
     },
     {
       "dependency_boundary": "Canonical audit and model primitives define digests and validated policy values. stable_reads owns the shared no-follow descriptor capability guard. trusted_executable owns POSIX descriptor-bound process execution and cleanup; windows_git owns native image identity and delegates bounded process execution to windows_process. Git inventory, repository input and adapter callers consume the semantic Git runner. No file-content inventory, source classification, context authentication, remediation, network or host admission lifecycle is owned here.",
-      "lines": 803,
+      "lines": 807,
       "path": "src/rigor_foundry/git_provenance.py",
       "reassess_when": "The file exceeds 850 lines, another executable family needs an independent policy or lifecycle, or Git source capture or context admission enters this owner.",
       "responsibility": "Git executable trust and invocation owner: explicit trust roots, immutable executable identity, semantic version policy, fixed repository-safe environment and descriptor-bound command execution."
@@ -51,7 +51,7 @@
     },
     {
       "dependency_boundary": "Public built-in adapter-profile, adapter-runtime, Git inventory, campaign, and candidate contracts; real Git repositories, executable fixtures, offline vulnerability databases, and sandbox provenance exercise Semgrep, Trivy, and OSV integration without reaching CLI or remediation authority. The expected native Trivy version comes from the installer-owned TRIVY_VERSION pin.",
-      "lines": 994,
+      "lines": 995,
       "path": "tests/test_adapter_profiles.py",
       "reassess_when": "The file exceeds 1100 lines, one adapter family adds an independent lifecycle or storage protocol, shared executable/database fixture construction moves beyond this owner, or a fourth built-in profile is introduced.",
       "responsibility": "Built-in adapter profile integration owner for availability, version and evidence parsing, scoped execution, offline database provenance, sandboxing, truncation and timeout failure, and campaign binding across Semgrep, Trivy, and OSV-Scanner."

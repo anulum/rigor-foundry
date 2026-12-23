@@ -30,7 +30,7 @@ def test_native_gate_requires_consent_and_never_serialises_command_output(
             {
                 "name": "native-boundary",
                 "command": ["{python}", "controls/native.py"],
-                "timeout_seconds": 10,
+                "timeout_seconds": 120,
                 "scope": "full",
                 "working_directory": ".",
                 "required": True,

@@ -18,6 +18,7 @@ from .adapter_profiles import ProfileName, profile_by_name
 from .adapter_workspace import validate_profile_paths
 from .audit_primitives import (
     AUDIT_DOMAINS,
+    DEFAULT_COMMAND_TIMEOUT_SECONDS,
     LEGACY_POLICY_FIELDS,
     LEGACY_POLICY_SCHEMA_VERSION,
     POLICY_FIELDS,
@@ -153,7 +154,7 @@ class AdapterSpec:
             name=_string(data.get("name"), f"native_audits[{index}].name"),
             command=command,
             timeout_seconds=_integer(
-                data.get("timeout_seconds", 300),
+                data.get("timeout_seconds", DEFAULT_COMMAND_TIMEOUT_SECONDS),
                 f"native_audits[{index}].timeout_seconds",
                 minimum=1,
             ),

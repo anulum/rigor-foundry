@@ -899,18 +899,19 @@ def test_profile_rejects_unsafe_executable_mode_as_unavailable(tmp_path: Path) -
 
 
 @pytest.mark.parametrize(
-    "wrapper",
+    ("wrapper", "timeout_seconds"),
     [
-        "#!/bin/sh\nexit 9\n",
-        "#!/usr/bin/python3\nimport os\nos.write(1, b'\\xff')\n",
-        "#!/bin/sh\nsleep 5\n",
+        ("#!/bin/sh\nexit 9\n", 300),
+        ("#!/usr/bin/python3\nimport os\nos.write(1, b'\\xff')\n", 300),
+        ("#!/bin/sh\nsleep 3600\n", 30),
     ],
 )
 def test_profile_version_failures_are_durable_unavailable_evidence(
     tmp_path: Path,
     wrapper: str,
+    timeout_seconds: int,
 ) -> None:
-    """Real failing and non-UTF-8 version commands cannot produce scan evidence."""
+    """Failing, non-UTF-8 and endless version commands cannot produce scan evidence."""
     repository = GitRepository.create(tmp_path / "trivy-version-failure")
     repository.write_text("security/trivy.yaml", "format: json\n")
     repository.write_text("infra/Dockerfile", "FROM alpine:3.20\nUSER 1000\n")
@@ -922,7 +923,7 @@ def test_profile_version_failures_are_durable_unavailable_evidence(
             "security/trivy.yaml",
             "infra",
         ),
-        timeout_seconds=1,
+        timeout_seconds=timeout_seconds,
     )
     executable = Path(sys.prefix) / "bin" / "trivy"
     retained = executable.with_name(".trivy-retained-for-version-test")

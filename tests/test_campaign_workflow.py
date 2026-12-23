@@ -252,7 +252,7 @@ def test_campaign_requires_native_consent_and_binds_secret_free_adapter_identity
             {
                 "name": "native-boundary",
                 "command": ["{python}", "controls/native.py"],
-                "timeout_seconds": 10,
+                "timeout_seconds": 120,
                 "scope": "full",
                 "working_directory": ".",
                 "required": True,
@@ -340,7 +340,7 @@ target.write_text("changed-during-adapter", encoding="utf-8")
             {
                 "name": "native-boundary",
                 "command": ["{python}", "controls/native.py"],
-                "timeout_seconds": 10,
+                "timeout_seconds": 120,
                 "scope": "full",
                 "working_directory": ".",
                 "required": True,
@@ -422,7 +422,7 @@ target.write_text("VALUE = 2\\n", encoding="utf-8")
             {
                 "name": "native-boundary",
                 "command": ["{python}", "controls/native.py"],
-                "timeout_seconds": 10,
+                "timeout_seconds": 120,
                 "scope": "full",
                 "working_directory": ".",
                 "required": True,

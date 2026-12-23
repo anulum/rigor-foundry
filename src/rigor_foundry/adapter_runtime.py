@@ -21,6 +21,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
+from .audit_primitives import DEFAULT_COMMAND_TIMEOUT_SECONDS
 from .models import canonical_digest
 from .sandbox_provenance import BubblewrapProvenance, inspect_bubblewrap
 from .trusted_executable import open_trusted_executable
@@ -147,6 +148,25 @@ def _mount_parent_arguments(mounts: tuple[Path, ...]) -> tuple[str, ...]:
     return tuple(arguments)
 
 
+def sandbox_query_seconds(audit_seconds: int) -> int:
+    """Return the limit of one query that identifies the sandbox of an audit.
+
+    A short limit for the audited tool does not shorten the query, which a busy host may
+    delay as well. A longer one lengthens it.
+
+    Parameters
+    ----------
+    audit_seconds : int
+        The policy's limit for the tool.
+
+    Returns
+    -------
+    int
+        The larger of that limit and ``DEFAULT_COMMAND_TIMEOUT_SECONDS``.
+    """
+    return max(DEFAULT_COMMAND_TIMEOUT_SECONDS, audit_seconds)
+
+
 def sandbox_contract(
     repository: Path,
     executable: Path,
@@ -157,6 +177,7 @@ def sandbox_contract(
     executable_digest: str | None = None,
     executable_descriptor: int | None = None,
     extra_environment: dict[str, str] | None = None,
+    timeout_seconds: int = DEFAULT_COMMAND_TIMEOUT_SECONDS,
 ) -> tuple[
     tuple[str, ...],
     dict[str, str],
@@ -166,11 +187,12 @@ def sandbox_contract(
     """Build a fixed bubblewrap contract and its canonical identity digest.
 
     The contract is Bubblewrap's arguments without its own path: ``stream_process`` opens
-    the attested executable itself and runs it with these arguments.
+    the attested executable itself and runs it with these arguments. ``timeout_seconds``
+    limits each query that identifies the sandbox.
     """
     if not BWRAP.is_file() or not os.access(BWRAP, os.X_OK):
         raise RuntimeError("native audits require /usr/bin/bwrap for read-only isolation")
-    provenance = inspect_bubblewrap()
+    provenance = inspect_bubblewrap(timeout_seconds=timeout_seconds)
     if provenance.executable_path != str(BWRAP):
         raise RuntimeError("Bubblewrap provenance does not match the sandbox launcher")
     destination = repository if repository_destination is None else repository_destination

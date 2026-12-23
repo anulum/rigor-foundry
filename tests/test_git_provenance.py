@@ -411,6 +411,26 @@ def test_runner_enforces_public_command_deadline_and_positive_bound(tmp_path: Pa
         runner.run(tmp_path, "status", timeout_seconds=0)
 
 
+def test_a_slow_git_command_is_read_to_its_end(tmp_path: Path) -> None:
+    """A command of 31 seconds on a busy host does not end at a fixed limit."""
+    tools = tmp_path / "tools"
+    executable = tools / "git"
+    executable.parent.mkdir()
+    executable.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" = "--version" ]; then\n'
+        "  printf '%s\\n' 'git version 2.43.0'\n"
+        "  exit 0\n"
+        "fi\n"
+        "/usr/bin/sleep 31\n"
+        "printf 'done'\n",
+        encoding="utf-8",
+    )
+    executable.chmod(0o755)
+
+    assert GitRunner(_policy(tools)).run(tmp_path, "status").stdout == b"done"
+
+
 def test_windows_provenance_rejects_unapproved_executable_suffix() -> None:
     """Portable Windows evidence accepts only policy-derived executable names."""
     with pytest.raises(ValueError, match="differs from its trust policy"):

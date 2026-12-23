@@ -19,7 +19,12 @@ from dataclasses import dataclass
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from typing import Final
 
-from .audit_primitives import canonical_digest, require_mapping, require_string
+from .audit_primitives import (
+    DEFAULT_COMMAND_TIMEOUT_SECONDS,
+    canonical_digest,
+    require_mapping,
+    require_string,
+)
 from .stable_reads import require_no_follow_descriptor_traversal
 from .trusted_executable import (
     ExecutableSnapshot,
@@ -36,7 +41,6 @@ _VERSION = re.compile(
 )
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 _READ_SIZE = 1024 * 1024
-_COMMAND_TIMEOUT_SECONDS = 30
 _COMMAND_OUTPUT_LIMIT = 8 * 1024 * 1024
 _PROTECTED_CONFIG_KEYS: Final = frozenset({"core.fsmonitor", "core.hookspath"})
 
@@ -685,7 +689,7 @@ class GitRunner:
             ("--version",),
             cwd=self._path.parent,
             check=True,
-            timeout_seconds=_COMMAND_TIMEOUT_SECONDS,
+            timeout_seconds=DEFAULT_COMMAND_TIMEOUT_SECONDS,
             output_limit=4096,
         )
         try:
@@ -702,7 +706,7 @@ class GitRunner:
         cwd: Path,
         *arguments: str,
         check: bool = True,
-        timeout_seconds: int = _COMMAND_TIMEOUT_SECONDS,
+        timeout_seconds: int = DEFAULT_COMMAND_TIMEOUT_SECONDS,
         output_limit: int = _COMMAND_OUTPUT_LIMIT,
     ) -> subprocess.CompletedProcess[bytes]:
         """Run one fixed Git argv from ``cwd`` without shell or ambient PATH.
@@ -715,7 +719,7 @@ class GitRunner:
             Fixed Git arguments.
         check : bool, default=True
             Raise when Git returns a non-zero exit status.
-        timeout_seconds : int, default=_COMMAND_TIMEOUT_SECONDS
+        timeout_seconds : int, default=DEFAULT_COMMAND_TIMEOUT_SECONDS
             Positive hard wall-clock deadline for the child process.
         output_limit : int, default=_COMMAND_OUTPUT_LIMIT
             Positive aggregate standard-output/error byte ceiling, checked while

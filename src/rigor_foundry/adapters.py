@@ -31,6 +31,7 @@ from .adapter_runtime import (
     file_digest,
     resolved_executable,
     sandbox_contract,
+    sandbox_query_seconds,
     stream_process,
     working_directory,
 )
@@ -322,7 +323,7 @@ def _profile_unavailable_result(
     if spec.profile is None:
         raise ValueError("profile evidence requires a built-in adapter")
     profile = profile_by_name(spec.profile)
-    provenance = inspect_bubblewrap()
+    provenance = inspect_bubblewrap(timeout_seconds=sandbox_query_seconds(spec.timeout_seconds))
     output_digest = canonical_digest(
         {
             "stdout_digest": hashlib.sha256(b"").hexdigest(),
@@ -493,6 +494,7 @@ def _run_profile_adapter(
             executable_digest=executable.snapshot.digest,
             executable_descriptor=executable.descriptor,
             extra_environment=profile_environment,
+            timeout_seconds=sandbox_query_seconds(spec.timeout_seconds),
         )
         version_output_digest = hashlib.sha256(b"").hexdigest()
         try:
@@ -603,7 +605,9 @@ def _run_profile_adapter(
             _verify_adapter_executable(executable)
         finally:
             executable.close()
-        observed_after = inspect_bubblewrap(provenance.policy)
+        observed_after = inspect_bubblewrap(
+            provenance.policy, timeout_seconds=sandbox_query_seconds(spec.timeout_seconds)
+        )
         if observed_after.identity_digest != provenance.identity_digest:
             changed = tuple(
                 key
@@ -702,6 +706,7 @@ def run_adapter(
         repository,
         executable,
         cwd,
+        timeout_seconds=sandbox_query_seconds(spec.timeout_seconds),
     )
     process = stream_process(
         (*sandbox, "--", *command),
@@ -709,7 +714,9 @@ def run_adapter(
         environment=environment,
         timeout_seconds=spec.timeout_seconds,
     )
-    observed_after = inspect_bubblewrap(sandbox_provenance.policy)
+    observed_after = inspect_bubblewrap(
+        sandbox_provenance.policy, timeout_seconds=sandbox_query_seconds(spec.timeout_seconds)
+    )
     if observed_after.identity_digest != sandbox_provenance.identity_digest:
         raise RuntimeError("Bubblewrap provenance changed during native audit execution")
     child_environment = {

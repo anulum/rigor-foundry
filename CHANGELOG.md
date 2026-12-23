@@ -402,6 +402,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The version call of a native audit profile may take as long as the policy's
   `timeout_seconds`. It ended after 30 seconds, so a scan on a busy host could be
   reported as `version-unavailable` although the policy allowed more time.
+- A busy host no longer ends short helper calls. Each query that identifies the sandbox
+  ended after five seconds, the sandbox probe of `rigor doctor` as well, and a Git
+  command after 30. Each may now take 300 seconds; for a sandbox query the policy's
+  `timeout_seconds` counts when it is longer.
 - A failed transfer of a pinned tool no longer ends a hosted run at the first attempt.
   - The installers share `tools/pinned_download.py`: five attempts with growing waits
     for connection failures, bodies that end early and server errors. A client error,

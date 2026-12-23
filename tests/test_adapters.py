@@ -23,7 +23,7 @@ from rigor_foundry.adapters import AdapterResult, run_adapter, run_native_audits
 from rigor_foundry.models import AdapterSpec
 
 
-def _spec(name: str, script: str, *, scope: str = "full", timeout: int = 3) -> AdapterSpec:
+def _spec(name: str, script: str, *, scope: str = "full", timeout: int = 120) -> AdapterSpec:
     """Return one real Python audit adapter declaration."""
     if scope not in {"staged", "full", "both"}:
         raise ValueError("invalid test adapter scope")
@@ -106,6 +106,15 @@ def test_adapter_enforces_real_timeout_and_repository_working_directory(
         text=True,
     )
     assert marker not in processes.stdout
+
+    # No time at all for the tool: the sandbox is identified before and after it.
+    ended = run_adapter(
+        repository.root,
+        replace(_spec("slow", "controls/slow.py"), timeout_seconds=0),
+        trusted=True,
+    )
+    assert ended.timed_out
+    assert ended.sandbox_provenance == timed.sandbox_provenance
 
     escaped = replace(_spec("escape", "controls/slow.py"), working_directory="../outside")
     with pytest.raises(ValueError, match="escapes"):
