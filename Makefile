@@ -12,7 +12,7 @@ UV ?= uv
 NPM ?= npm
 EDITOR_DIR ?= editors/vscode
 
-.PHONY: bootstrap install lock lock-bootstrap lint fmt typecheck bandit typos lint-shell audit audit-authoring residuals test test-file preflight preflight-fast build docs docs-build docker-build docker-smoke install-hooks clean editor-install editor-check editor-coverage editor-package
+.PHONY: bootstrap install lock lock-bootstrap lint fmt typecheck bandit typos lint-shell lint-formats audit audit-authoring residuals test test-file preflight preflight-fast build docs docs-build docker-build docker-smoke install-hooks clean editor-install editor-check editor-coverage editor-package
 
 install: bootstrap
 	$(PYTHON) -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt -r requirements/provenance.txt
@@ -75,6 +75,9 @@ typos:
 
 lint-shell:
 	$(PYTHON) -m tools.check_shell_and_containers
+
+lint-formats:
+	$(PYTHON) -m tools.check_text_formats
 
 audit:
 	$(PYTHON) -m tools.audit

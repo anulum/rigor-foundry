@@ -120,11 +120,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for name in shellcheck hadolint; do
+          for name in shellcheck hadolint taplo; do
             curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 120 --retry 5 --retry-all-errors --output "$RUNNER_TEMP/$name.download" "$(python -m tools.lint_executables url "$name")"
             python -m tools.lint_executables install "$name" --download "$RUNNER_TEMP/$name.download"
           done
           python -m tools.check_shell_and_containers
+      - name: YAML, Markdown and TOML formats
+        run: python -m tools.check_text_formats
       - name: Context source ownership and lifetime coverage
         shell: bash
         run: |

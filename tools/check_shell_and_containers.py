@@ -174,7 +174,7 @@ def directives(root: Path = ROOT) -> tuple[str, ...]:
     )
 
 
-def _findings(argv: Sequence[str], root: Path, script: str | None = None) -> str:
+def linter_report(argv: Sequence[str], root: Path, script: str | None = None) -> str:
     """Run one linter and return its report, empty when it accepts its input.
 
     Parameters
@@ -232,12 +232,12 @@ def lint(shellcheck: Path, hadolint: Path, root: Path = ROOT) -> tuple[str, ...]
     if not scripts or not containers:
         return ("no shell script or no container definition was found to lint",)
     reports = list(directives(root))
-    reports.append(_findings([str(shellcheck), *_SHELLCHECK_OPTIONS, "--", *scripts], root))
+    reports.append(linter_report([str(shellcheck), *_SHELLCHECK_OPTIONS, "--", *scripts], root))
     for step in action_steps(root):
         if step.shell not in _STEP_SHELLS:
             reports.append(f"{step.label}: this check cannot read the shell {step.shell!r}")
             continue
-        report = _findings(
+        report = linter_report(
             [str(shellcheck), *_SHELLCHECK_OPTIONS, f"--shell={step.shell}", "-"],
             root,
             step.script,
@@ -247,7 +247,7 @@ def lint(shellcheck: Path, hadolint: Path, root: Path = ROOT) -> tuple[str, ...]
         config = Path(directory) / "hadolint.yaml"
         config.write_text(_HADOLINT_CONFIG, encoding="utf-8")
         reports.append(
-            _findings(
+            linter_report(
                 [
                     str(hadolint),
                     "--no-color",

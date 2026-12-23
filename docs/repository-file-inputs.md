@@ -7,6 +7,7 @@ ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — repository file input observations
 -->
+
 # Repository file input observations
 
 The provisional module API `observe_repository_file_inputs` combines

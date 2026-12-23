@@ -51,7 +51,7 @@ RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
                     ),
                     verification=(
                         "Validate the versioned manifest schema and compare every recorded path "
-                        "with its exact module-level __all__; remove or update a row only after "
+                        "with its exact module-level `__all__`; remove or update a row only after "
                         "compatibility review."
                     ),
                 ),

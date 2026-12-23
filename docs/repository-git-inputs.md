@@ -7,6 +7,7 @@ ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — repository Git input observations
 -->
+
 # Repository Git input observations
 
 The provisional `observe_repository_git_inputs` Python API reads an explicitly

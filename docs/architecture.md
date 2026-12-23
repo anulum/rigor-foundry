@@ -302,6 +302,7 @@ journal, epoch, leaf). An owner-held configuration (`uwg.genesis-config.v1`)
 binds its digest to the initial policy and to the reviewed list's digest.
 
 The verdict is `UNASSESSED` for any of the following:
+
 - a missing, malformed or non-canonical genesis or configuration;
 - a draft genesis;
 - a configuration that disagrees with the genesis or with the independent list
@@ -311,6 +312,7 @@ The verdict is `UNASSESSED` for any of the following:
 - any supplied approval.
 
 Otherwise:
+
 - `WRONG_PRIOR` when the anchor does not cite the genesis digest, changes journal
   or epoch, or does not start at position 1;
 - `NO_TRANSITION` (`genesis-policy-change`) for any other policy, which no
@@ -323,6 +325,7 @@ it, and every result says `verifier-supplied`: this module cannot tell
 verified identities from fabricated ones and grants nothing by itself.
 
 For each computation, the evidence names:
+
 - a principal: a user identifier on an enrolled host;
 - a process instance: boot identifier, process identifier and start time;
 - implementation and build pins.
@@ -333,6 +336,7 @@ the envelope digest.
 
 The profile must be the anchor's policy. The verdict is the first of these
 that applies:
+
 - `UNASSESSED` when any of that is missing or malformed, when the two roles'
   scope sets differ, or when a local placement spans two hosts. Equal scope
   sets are a cross-check only; the required set is the verifier's.

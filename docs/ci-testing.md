@@ -145,6 +145,7 @@ real filesystem change, and continues it with `SIGCONT`. Nothing in the child is
 replaced; only the moment is chosen.
 
 **How the test shards get strace.**
+
 - Each `test` shard installs strace from Ubuntu's own pool with
   `tools/install_strace.py`: Ubuntu noble's `strace` 6.8-0ubuntu2, verified by
   size and SHA-256. After `dpkg -i`, the step checks the installed executable's
@@ -177,19 +178,40 @@ ShellCheck 0.12.0 and Hadolint 2.17.0 over the repository.
 
 The quality workflow runs the check, and the test shards install the same executables
 for their tests. `tools/lint_executables.py` holds the release addresses and digests.
-To install both locally:
+To install them locally:
 
 ```bash
-for name in shellcheck hadolint; do
+for name in shellcheck hadolint taplo; do
   curl --proto '=https' --tlsv1.2 --fail --location --output "$name.download" \
     "$(python -m tools.lint_executables url "$name")"
   python -m tools.lint_executables install "$name" --download "$name.download"
 done
 ```
 
+## YAML, Markdown and TOML formats
+
+`python -m tools.check_text_formats` (or `make lint-formats`) checks every YAML,
+Markdown and TOML file in the repository.
+
+- yamllint and PyMarkdown come from the hash-locked environment, and Taplo 0.10.0 is
+  pinned in `tools/lint_executables.py` like ShellCheck and Hadolint. The Taplo release
+  has no published digest or signature, so its pin is trust on first use.
+- The policies are `.yamllint.yaml`, `.pymarkdown.yaml` and `.taplo.toml` at the
+  repository root, each with the reason for every rule it relaxes.
+- A settings file beside a checked file, an option variable or an inline comment has no
+  effect, and an inline yamllint directive fails the check.
+- A Markdown file whose suffix is not exactly `.md` fails, because PyMarkdown does not
+  read it. TOML files are compared byte for byte, so other line ends than LF and a
+  missing final newline fail too.
+- A repository without a file of one of the three kinds fails.
+
+To rewrite a TOML file in the accepted format, run
+`taplo fmt --config .taplo.toml FILE`.
+
 ## Security Insights schema
 
 `SECURITY-INSIGHTS.yml` is checked twice.
+
 - **Quality workflow.** The step "Security Insights schema (pinned CUE)" installs
   CUE 0.18.1 with `tools/install_cue.py`, fetches the v2.2.0 `schema.cue` by its
   exact commit URL and checks its SHA-256, then runs

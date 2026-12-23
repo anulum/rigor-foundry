@@ -7,6 +7,7 @@ ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — retained inventory baselines and actual repository states
 -->
+
 # Inventory baselines and repository states
 
 These provisional module APIs connect the [complete configured collector](configured-inventory-inputs.md)

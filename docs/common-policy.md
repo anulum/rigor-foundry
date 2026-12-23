@@ -656,7 +656,6 @@ their installed composition. Effective semantic precedence, exception authority,
 current applicability, enclosing pack/profile/lock selection, evidence, common
 gate verdicts and effect permission still require their own actual owners.
 
-
 ## Explicit policy hold declarations
 
 `rigor_foundry.policy_hold.PolicyHold1` retains exactly seven fields at `1.0`:

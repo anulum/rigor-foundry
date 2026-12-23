@@ -784,7 +784,7 @@ Introduced in rigor-foundry/1.16.0.
 
 **Why it matters (case 2 of 2: the manifest is malformed or records a surface with no declaration).** The tracked public API manifest is malformed or retains a surface with no matching literal declaration, so it cannot bind the repository's declared API state.
 
-**How to verify (case 2 of 2: the manifest is malformed or records a surface with no declaration).** Validate the versioned manifest schema and compare every recorded path with its exact module-level __all__; remove or update a row only after compatibility review.
+**How to verify (case 2 of 2: the manifest is malformed or records a surface with no declaration).** Validate the versioned manifest schema and compare every recorded path with its exact module-level `__all__`; remove or update a row only after compatibility review.
 
 ## regulatory-readiness
 

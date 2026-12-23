@@ -576,12 +576,14 @@ The envelope file holds canonical RFC 8785 bytes with no trailing newline. Its
 SHA-256 is the value of the change set's `plan_admission_attestation_sha256`.
 
 The command prints:
+
 - the key stem;
 - the public key bundle;
 - the validity window;
 - that digest.
 
 The command refuses:
+
 - a key file that grants group or other permissions, is encrypted or holds another
   kind of key;
 - a change set whose profile lock differs from `--profile-lock-sha256`;

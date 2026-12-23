@@ -178,7 +178,6 @@ host root.
 Report suspected vulnerabilities through a private channel listed in the
 [security policy](https://github.com/anulum/rigor-foundry/security/policy).
 
-
 ## Security-tool lock maintenance
 
 The security lock pins Bandit, pip-audit and PyYAML. Semgrep has its own

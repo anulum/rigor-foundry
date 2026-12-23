@@ -7,6 +7,7 @@ ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — configured inventory input collection
 -->
+
 # Configured inventory input collection
 
 The provisional module API

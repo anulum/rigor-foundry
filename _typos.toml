@@ -11,10 +11,10 @@
 # the shadow-utils `chage` account-ageing command in the container hardening step,
 # and the Windows `whoami /fo csv` output-format switch.
 extend-ignore-re = [
-  "chage --lastday",
-  '"/fo"',
-  # The word stem in the AI-disclosure statement pattern of tier0_rules_r.
-  'declar\\w\*',
+    "chage --lastday",
+    '"/fo"',
+    # The word stem in the AI-disclosure statement pattern of tier0_rules_r.
+    'declar\\w\*',
 ]
 
 [default.extend-words]

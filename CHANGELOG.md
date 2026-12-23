@@ -10,6 +10,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `python -m tools.check_typos` (`make typos`) runs the pinned Typos release, and the
   local preflight includes it. The hosted quality job alone ran it before, so a
   misspelt word was found only after the push.
+- `python -m tools.check_text_formats` (`make lint-formats`) runs yamllint 1.38.0,
+  PyMarkdown 0.9.43 and Taplo 0.10.0 over every YAML, Markdown and TOML file.
+  - Only the three policy files at the repository root apply. A file that its linter
+    does not read and a repository without a file of one kind fail.
+  - The findings are fixed. Lists that the documentation site showed as running text
+    have their blank line, and this file has one heading of each kind per release.
 - `python -m tools.check_shell_and_containers` (`make lint-shell`) covers Tier 0 v2
   rows F22 and F23 with ShellCheck 0.12.0 and Hadolint 2.17.0.
   - It reads every shell script, the shell steps of composite actions and every
@@ -396,369 +402,6 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   after `reuse lint` and type-checks it with the rest of `tests`.
   `tests/test_owner_mark_licence_lane.py`, which the shards do collect, fails
   if that quality step disappears or `conftest.py` ignores any other file.
-
-### Fixed
-
-- The version call of a native audit profile may take as long as the policy's
-  `timeout_seconds`. It ended after 30 seconds, so a scan on a busy host could be
-  reported as `version-unavailable` although the policy allowed more time.
-- A busy host no longer ends short helper calls. Each query that identifies the sandbox
-  ended after five seconds, the sandbox probe of `rigor doctor` as well, and a Git
-  command after 30. Each may now take 300 seconds; for a sandbox query the policy's
-  `timeout_seconds` counts when it is longer.
-- A failed transfer of a pinned tool no longer ends a hosted run at the first attempt.
-  - The installers share `tools/pinned_download.py`: five attempts with growing waits
-    for connection failures, bodies that end early and server errors. A client error,
-    another host and a wrong size stay final.
-  - Every curl call of the workflows and actions repeats a failed transfer and has time
-    limits. `python -m tools.check_action_pins` refuses a call without them.
-- `rigor tier0-audit` no longer accepts words that only look like a tool. A row that
-  was `y` by accident is now `gap`, `check` or `owner`, so compare results of the same
-  version only.
-  - Remarks and Markdown pages under `.github/` are no evidence. Licence headers had
-    satisfied the SBOM part of F07 and, with the word "copyright", row C25.
-  - Versions are read whole. `3.13.16` is not CPython 3.16 (C27), and `0.13.15` is not
-    CPython 3.15 (F31).
-  - Similar words no longer count in F04, F05, F15, F22, C02, C05, C06, C15, C17, C29,
-    C33, C35, R14, R18 and R22. Examples are `zip(..., strict=True)`,
-    `actionlint -shellcheck=`, a compiler's `-Werror`, `typing.TypeGuard` and the VEX
-    instruction encoding.
-  - A hint is not the practice. C05 is `check` where only test files are named after a
-    mutation, C26 where a workflow names the ARM64 architecture without such a runner,
-    and C49 where the text does not name CODATA 2022.
-  - C50 reads stated uncertainty in the benchmark folders only, not anywhere in the
-    repository.
-  - More forms of the same evidence count: a step such as `make sbom` (F07), an own tool
-    named after mutants (C05), `filterwarnings` in `pytest.ini` or not first in its list
-    (C29), and sanitizers in a YAML list (C35).
-  - The new patterns read a text once, so a hostile file cannot slow them down.
-- The repository audit accepts one exact `.venv` link, to the environment that a
-  project group's checkouts share. The checkout must be in the group's `repositories`
-  directory, and the target must be a real directory of the auditing user that neither
-  its group nor others can write. Every other link stays refused. Git now ignores a
-  `.venv` link as it ignores the directory.
-- Tier 0 v2 row F20 (signed commits) requires a trusted signature. It holds
-  only when the mirror requires signatures and Git reports `G` for the audited
-  commit against the snapshot's pinned allowed-signers file. Before, any status
-  except a missing signature passed, including an unknown key (`U`, as for an
-  empty list), a bad signature (`B`) and one that could not be checked (`E`).
-  Without a pinned file the row is a gap, so it never depends on the auditing
-  host's Git configuration. This deliberately diverges from the reference
-  checker the F rows are ported from. Its offline table is unchanged, because
-  F20 needs the remote signature requirement, which the offline table does not
-  capture.
-- The `rigor_gate` key epoch is an exact integer from 1 to 2^53 − 1. Before, a
-  float such as `1.0` was accepted and written into the bundle and its stem,
-  and `2**53` was accepted at construction and failed only when the bundle was
-  canonicalised. Core and ORDINANTIA refuse both, so `plan-admission` now
-  refuses them at once.
-- The repository audit admits the hybrid licence's terms where the licence is
-  declared. The modules `REUSE.toml` declares AGPL-3.0-or-later carry that
-  identifier and the commercial-licence line of their header. The licence
-  declarations, the guards that check the hybrid split and their tests, and the
-  Tier 0 foundation tests may name the identifier. Both terms stay forbidden
-  everywhere else. The audit had refused them since the hybrid machinery landed.
-- The repository audit also admits the licence identifier in the packaging
-  contract test, which holds the published hybrid expression.
-- The native Windows jobs extract the verified uv archive with Windows' own
-  `tar.exe`. The hosted `windows-2025` image stopped shipping `unzip`, so the
-  provisioning step ended with "command not found" before any test ran.
-- Editor artifact verification preserves the checkout-mismatch diagnostic when a
-  local fixture inherits hosted run metadata. The shared identity guard still
-  requires the invoking revision to equal the actual checkout.
-
-- Editor process coverage now checks repeated failure reports with real child
-  handles. First-failure recording and native cleanup share a maintained state
-  owner, preserving the original refusal before cleanup can report another error.
-
-- Editor verification exercises real failed commands, conflicting artifact files and
-  incomplete host proofs. Shared launch configuration preserves local defaults and
-  explicit overrides, and the installed native build keeps process failures fatal.
-
-- The Windows editor validation test required the private report's DACL to name the
-  owner by numeric SID, but Windows writes some SIDs as aliases such as `LA`. The test
-  compares with the current user's DACL rendered by the same system converter.
-
-- On Windows the editor unit test that preserves the original fixture refusal
-  looked for its trace path with doubled backslashes, but Node's test runner relays a
-  test file's stderr unchanged. The test compares the paths as written, and a failure
-  shows the child's output. The coverage-metadata test gives each child run 60 s
-  rather than 15 s.
-
-- The Linux editor host aborted on `ubuntu-24.04` runners with "The SUID sandbox helper
-  binary was found, but is not configured correctly". Ubuntu 24.04 mediates unprivileged
-  user namespaces, so Electron could not start its namespace sandbox. The verified host is
-  now installed root-owned under `/opt/rigor-editor-host`, and an AppArmor profile grants
-  `userns` to that one binary, the form Ubuntu ships for its own VS Code package. The
-  Chromium sandbox stays enabled, nothing runs with `--no-sandbox`, and the step asserts
-  that the system-wide restriction is still on.
-
-- The Windows editor host refused the bound Git with "native file differs from its
-  retained parent and name". `shutil.which` returns `git.EXE`, in `PATHEXT`'s case, for
-  the entry `git.exe`, and the editor compares final paths exactly. The launch inputs are
-  now bound with the spelling of their real path: Git, the test Python and the temporary
-  root. A path that reaches its target through an alias is still refused, and a Windows
-  test checks the spelling on real NTFS.
-
-- Committing through the pre-commit hook could leave the commit empty. A pathspec,
-  `-a` or `--git-dir` commit exports `GIT_INDEX_FILE`, and with `--git-dir` also
-  `GIT_DIR` and `GIT_WORK_TREE`, as absolute paths to the repository. The editor unit
-  tests that `make editor-check` runs create their own repositories with Git, and that
-  Git inherited the variables and rewrote the outer index. `make editor-check` and
-  `make editor-coverage` now start the editor commands without every variable
-  `git rev-parse --local-env-vars` lists, and a test runs both targets to check this.
-
-- The black ANULUM company logo, `docs/assets/anulum_logo_company.jpg`,
-  resolved to `Apache-2.0`. It is an owner mark, named by
-  `LicenseRef-Owner-Supplied-Emblem` as one of "the ANULUM logos", and now
-  joins the owner-mark override in `REUSE.toml`.
-
-### Changed
-
-- An executed SARIF import no longer launches through util-linux `prlimit`.
-  - Bubblewrap reports its sandbox child on an info descriptor and waits on a block
-    descriptor. RigorFoundry confirms that child as Bubblewrap's own, the first
-    process of the new process namespace. It sets the child's soft and hard
-    file-size limits to the SARIF limit plus one byte, and only then lets the tool
-    start.
-  - A child that is not reported by the run's deadline, cannot be confirmed or
-    cannot take the bound is ended before the tool starts. Such a run is refused as
-    `bound-unconfirmed`.
-  - Binding records name the launch vector `rigor-foundry-bwrap-v2`, with the
-    attested Bubblewrap's identity and `cap_method: parent-prlimit`.
-  - Records with `rigor-foundry-prlimit-bwrap-v1`, written by earlier runs, still
-    verify by their own fields. A record that mixes the two versions is refused.
-  - The provisional `launcher_provenance` module and its schema are removed.
-
-- Tier 0 C23 now checks for Ruff D with the NumPy convention and a
-  pydoclint CI step. The checker recognises direct commands, Python
-  wrappers and module-based visitor checks with recorded rule ceilings.
-  The marker describes committed configuration. Actual counts and
-  enforcement depend on the CI run.
-
-- The descriptive naming guard accepts the FIPS 204 ML-DSA class names
-  (`MLDSA44`, `MLDSA65` and `MLDSA87` followed by the key kind) as standard
-  identifiers. A planning code on the same line, or one that only resembles them,
-  is still refused.
-- The header guard refuses an AGPL-3.0-or-later path in `REUSE.toml` that names
-  no repository file, so a renamed hybrid module cannot leave a stale
-  declaration behind. The metadata guard refuses a `License ::` classifier
-  beside the PEP 639 licence expression, whatever the build backend accepts.
-- The commit message guard reports a subject longer than 72 characters as a
-  note and accepts the commit. The length is a guideline for readable history;
-  a Conventional Commits prefix, vendor-neutral attribution and the Seat
-  trailer still refuse a commit that breaks them.
-
-- The README's header image and closing logos load from absolute
-  `raw.githubusercontent.com` URLs, so they also render on PyPI, where the
-  README is shown without the repository's `docs/assets/`. The GitHub Actions
-  security and lockfile integrity paragraphs, which later changes had appended
-  after the logo block, now close the Command surface section with the other
-  scanner guides.
-
-- The README ends with the PROTOSCIENCE logo above the ANULUM "aaa" mark and
-  the Fortis Studio logo, at fixed heights, before the text and data mining
-  reservation; the earlier block showed only the ANULUM company logo and Fortis
-  Studio. `docs/assets/brand/` carries the owner's brand kit (PROTOSCIENCE, the
-  ANULUM "aaa" mark and the AGENTIC emblem and logo, in colour and white) as
-  byte-identical copies with `SHA256SUMS`. REUSE.toml licenses the kit and the
-  README logos as owner-supplied marks.
-
-- The editor toolchain moves from Node.js 22.23.3 to Node.js 26.14.0, the
-  current long-term support release. The editor, security and SBOM workflows,
-  the workflow policy and the development documentation name the same version.
-  Windows native payloads record the Node.js version that built them, so the
-  first build after this change records 26.14.0.
-
-- `rigor report-diff` emits schema 1.1 and reports related-anchor changes
-  for retained candidates when both inputs use audit report 1.4. Historical
-  report-diff 1.0 records still replay with their original digest.
-
-- `rigor sarif --profile github-code-scanning` emits a GitHub code-scanning
-  profile of the SARIF export with only reviewed `valid` results, declared counts
-  of the omitted states and the canonical document's digest. It refuses GitHub's
-  documented upload limits, and more than 5,000 results, before writing anything.
-  The default export is unchanged.
-
-### Security
-
-- The isolated Semgrep lock has no known advisory any more, and the Security
-  workflow audits it like every other lock.
-  - Semgrep moves to 1.189.0 in the lock and in the policy-scan image, which
-    ends the OpenTelemetry advisories. `requirements/semgrep-overrides.in` puts
-    mcp 1.30.0 and wcmatch 13.0.1 in place of the affected versions that
-    Semgrep asks for, so the lock installs with `--no-deps`.
-  - The official image still carries mcp 1.29.0 and wcmatch 8.5.2.
-    `docs/security.md` names their seven advisories, among them the new
-    GHSA-5fhc-4v76-7q52, with a review by 2027-01-22.
-  - `make lock` makes this lock with `uv`, as pip-tools cannot replace a version
-    that a package demands.
-- The VS Code extension's development lock takes parse5 8.1.1 and the entities
-  9.0.0 it requires. parse5 8.0.1 is affected by GHSA-wp8c-jm64-5g84, a denial
-  of service through incorrect low-surrogate pairing, which the npm audit gate
-  refused on 2026-12-21 because no waiver covers it. The fix is the patched
-  release, not a waiver.
-- An audited repository's own Git configuration can no longer run a program
-  during an audit. Every Git command RIGOR runs pins `gpg.program`,
-  `gpg.ssh.program` and `gpg.x509.program` to a reserved path that does not
-  exist, as it already pins the hooks path and the file-system monitor. Before,
-  a repository that named its own signature verifier ran it whenever Git
-  checked a signature, for instance for F20 or under `log.showSignature`, and
-  that verifier could report any signature as good. The F20 signature status
-  now uses the `ssh-keygen` found below the trusted Git roots. Without one, the
-  status is unreported and F20 is a gap.
-- The owner renewed the two npm audit waivers for TypeDoc's minimatch 10.2.6
-  copy (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) on 2026-12-21 until
-  2026-12-28. TypeDoc 0.28.20 is still the newest release, minimatch has no
-  patched 10.x release, and the upstream fix (TypeStrong/typedoc#3177) is open
-  and unreleased.
-- The sandboxed tool of every built-in profile and of the executed SARIF import
-  no longer inherits the descriptor Bubblewrap was run from, nor the caller's
-  standard input.
-  - `stream_process` opens the attested Bubblewrap itself and runs it through
-    that process's `/proc/<pid>/fd` link. It closes the descriptor once the exec
-    is done.
-  - Only the descriptors passed on purpose reach the sandbox, and standard input
-    is `/dev/null`.
-  - A link the child may not open is refused as `SandboxLaunchRefused`, with no
-    fallback to another path.
-
-- The VS Code extension's development lock takes semver 7.8.6. Version 7.8.5
-  is affected by GHSA-rfgr-cjwv-66j6, a regular-expression denial of service
-  in range parsing, which the npm audit gate refused on 2026-12-16 because no
-  waiver covers it. The fix is the patched release, not a waiver.
-- The two npm audit waivers for typedoc's minimatch 10.2.6 copy
-  (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) expired on 2026-12-11. The owner
-  renewed them on 2026-12-14 until 2026-12-21: TypeDoc 0.28.20 is still the
-  newest release and no patched minimatch 10 exists.
-- The container's Debian security feed moves from the 2026-12-08 snapshot to
-  the 2026-12-15 snapshot (20261215T210359Z), the first one that carries
-  shadow 1:4.17.5-0+deb13u1. It fixes CVE-2026-150246 in login.defs and
-  passwd, which the image scan reported as HIGH on 2026-12-18.
-- The container's Debian security feed moves from the 2026-12-04 snapshot to
-  the 2026-12-08 snapshot (20261208T173612Z), the first one that carries
-  glibc 2.41-12+deb13u6. It fixes CVE-2026-136270 in libc6 and libc-bin,
-  which the image scan reported as HIGH on 2026-12-14.
-- The npm audit of the VS Code extension runs through a gate that accepts a
-  finding only under an unexpired waiver in `.github/dependency-waivers.json`.
-  A waiver names one advisory on one development-only lock path and version,
-  resolved by exactly one direct development tool, and lasts at most seven
-  days. The dependency-waiver guard refuses every other waiver, all Python
-  waivers and expired ones. The first two waivers cover typedoc's minimatch
-  10.2.6 copy (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) until 2026-12-11.
-- The container's Debian security feed moves from the 2026-11-24 snapshot to
-  the 2026-12-04 snapshot (20261204T051318Z), the first one that carries
-  OpenSSL 3.5.10-1~deb13u1. It fixes CVE-2026-107494 and CVE-2026-124709 in
-  libssl3t64, openssl and openssl-provider-legacy, which the image scan
-  reported as HIGH on 2026-12-05.
-- The hash-locked CI and security-scanner requirements move filelock from
-  4.2.4 to 4.3.3. The 2026-12-05 advisories (one medium, GHSA-fmp2-7mgr-gp5h,
-  and low-severity reports) are fixed from 4.3.0. Only filelock and its two
-  hashes change in `requirements/ci.txt` and `requirements/security.txt`.
-
-### Fixed
-
-- Raise the VS Code extension's development-tool overrides to glob 14.0.7
-  (GHSA-qxr8-q827-836c) and minimatch 11.0.10 (GHSA-cf2h-pxjq-68xw,
-  GHSA-c859-jr93-m5j4), and lock cross-spawn 7.1.2 (GHSA-ghv9-86vm-4v8m,
-  GHSA-m6qr-m48x-3xhh) inside ESLint's range. typedoc 0.28.20 still keeps
-  minimatch 10.2.6, which has no patched release, so the npm audit reports
-  that one path until typedoc accepts minimatch 11.
-
-- A lockfile holding a URL that `urllib` cannot split, such as an unclosed IPv6
-  host, is refused `unparseable` instead of ending the whole repository audit.
-  Cargo Git sources, Pipenv `file` URLs, pnpm tarballs and Yarn Berry
-  `#commit=` locations raised `ValueError` out of the scan, so one hostile
-  tracked lockfile cost every other finding. Each of those splits now goes
-  through one refusing helper. The registry host reader already answered no
-  host for such a URL, and Yarn 1 splits a URL only after that reader accepts
-  it.
-
-- `rigor import-sarif` no longer crashes on a long `uriBaseId` chain. Each
-  result's base chain was resolved by recursion, once per result. A crafted
-  file chaining 2000 `originalUriBaseIds` entries raised `RecursionError` out of
-  the import, and the cost per result grew with the square of the chain's
-  length. The chain is now walked without recursion, through at most 64 entries
-  (`MAX_URI_BASE_CHAIN`). A longer chain skips its result as
-  `uri-base-chain-too-long`, a cycle is still `uri-base-cycle`, and each base is
-  resolved once per run.
-
-- The v2 effect journal, permit anchor store, permit consumption ledger and
-  recovery evidence store no longer import `fcntl` when they are imported. On a
-  platform without POSIX file locks, such as Windows, importing them raised
-  `ModuleNotFoundError`; now they import, and taking one of their locks is
-  refused by name before any lock is attempted.
-
-- Retained policy and context sources now bind their parent directory's
-  complete entry list, names and inode numbers, as well as its metadata. On hosts
-  with coarse directory timestamps, such as Linux kernels without multigrain
-  timestamps, an entry added, removed or replaced beside the source within one
-  clock tick left the directory metadata unchanged and was not refused.
-
-- Refuse a symbolic-link or non-directory internal record lock parent with the
-  intended validation error. Linux reports a symbolic-link parent opened as a
-  directory as ENOTDIR, so callers received NotADirectoryError instead of
-  ValueError. Internal record storage also refuses a host that lacks
-  O_DIRECTORY or O_NOFOLLOW instead of opening paths without them.
-- Balance eight complete test partitions per interpreter from a shared,
-  checkout-owned module timing snapshot while retaining every coverage gate.
-
-- Preserve pre-existing installer temporary files when another installation
-  already occupies the temporary path.
-
-- Keep shard coverage tied to the checkout's complete source directory and close
-  report data after each coverage gate and XML export.
-
-- Update the editor tooling's locked qs dependency to fix comma-array serialization.
-
-- Enforce the context resolver's own format subset and verify complete retained
-  work records under explicit reference budgets.
-
-- Refresh immutable artifact, Node setup, CodeQL and Scorecard action revisions.
-
-- Refresh the digest-pinned Python image and reproducible Debian package snapshot.
-
-- Partition the complete test collection for every supported interpreter and
-  require a verified same-attempt coverage union before publishing stable CI checks.
-
-- Rebind coverage residual records to their current executable owners and retain
-  the nested-symbol drift check.
-- Keep CI subprocess imports anchored to the checkout and combine identical
-  installed/source coverage paths without lowering the coverage threshold.
-- Validate immutable Scorecard action references without freezing an obsolete
-  dependency version in the public-evidence test.
-
-### Security
-
-- Refresh the pinned Debian security snapshot to include the patched Zstandard
-  library (libzstd1 1.5.7+dfsg-1+deb13u1, CVE-2026-124851) while retaining the
-  digest-pinned container base.
-
-- Refresh the pinned Debian security snapshot to include the patched Kerberos
-  libraries (krb5 1.21.3-5+deb13u2) while retaining the digest-pinned container base.
-
-- Update the verified Trivy release to 0.76.1 for the Go certificate distrust
-  mitigation for CVE-2026-111943, retaining all three payload digest checks.
-
-- Refresh the hash-locked tooling environment and align shared scanner dependencies.
-- Refresh the pinned Debian package snapshot to include patched PCRE2, Perl,
-  SQLite and libssh2 packages while retaining the digest-pinned container base.
-- Update the VS Code extension's js-yaml lock to 4.3.2 for GHSA-2883-xcg3-v3hh.
-- Override the VS Code extension's development tooling to glob 14.0.2
-  (GHSA-3g3m-2fjr-6pw4) and minimatch 11.0.1 (GHSA-g3hv-75wg-m249) for every
-  tool except typedoc. typedoc 0.28.20 calls minimatch's `matchOne`, which
-  minimatch 11 made private, so it keeps minimatch 10.2.6, and the npm audit
-  reports that one path until a compatible typedoc release. A test pins the
-  override set, so no other package can resolve an unpatched copy.
-
-- Run Semgrep outside the audited dependency profiles: the repository policy scan
-  uses the official digest-pinned image without network access, and the scanner
-  tests use a separate hash-locked environment. Semgrep pins dependencies with
-  published advisories. A guard keeps the image and the lock on one version and
-  keeps Semgrep out of the audited interpreter.
-
-### Added
-
 - Lockfile integrity checks compare tracked local npm tarballs against the
   strongest declared SRI algorithm. The comparison covers npm lockfile
   versions 1, 2 and 3, including shrinkwrap, and reports mismatches as SC013.
@@ -775,6 +418,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   reports, now named `audit-report-legacy` in the stable contract.
 
 - Lockfile integrity rules read PEP 751 `pylock.toml` and `pylock.<name>.toml`
+  - The new patterns read a text once, so a hostile file cannot slow them down.
   (rule pack `rigor-foundry/1.31.0`), the ninth kind, `lock-version` `"1.0"`.
   - **Each package** is classified by its one source; two sources are refused.
     `sdist` and `wheels` pin only when every file has an accepted hash, an
@@ -1090,7 +734,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Closed first-operation metadata and bounded atomic-replacement invocation
   extraction, with real Linux no-follow descriptor admission and exact
   declaration comparisons. These APIs grant no execution authority, install
-  no handler and preserve current v1 wires and stable CLI behavior.
+  no handler and preserve current v1 wires and stable CLI behaviour.
 
 - A provisional clause-semantics binding API verifies complete selected clause
   references, current signature roles, active project registry and fixed mapping
@@ -1127,6 +771,361 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A signed campaign admission provider verifies exact-request Ed25519 permits,
   current issuer validity and permit revocation inside a fresh trusted host lease.
   It does not supply runtime capability evidence or activate the CLI gate.
+
+### Fixed
+
+- The version call of a native audit profile may take as long as the policy's
+  `timeout_seconds`. It ended after 30 seconds, so a scan on a busy host could be
+  reported as `version-unavailable` although the policy allowed more time.
+- A busy host no longer ends short helper calls. Each query that identifies the sandbox
+  ended after five seconds, the sandbox probe of `rigor doctor` as well, and a Git
+  command after 30. Each may now take 300 seconds; for a sandbox query the policy's
+  `timeout_seconds` counts when it is longer.
+- A failed transfer of a pinned tool no longer ends a hosted run at the first attempt.
+  - The installers share `tools/pinned_download.py`: five attempts with growing waits
+    for connection failures, bodies that end early and server errors. A client error,
+    another host and a wrong size stay final.
+  - Every curl call of the workflows and actions repeats a failed transfer and has time
+    limits. `python -m tools.check_action_pins` refuses a call without them.
+- `rigor tier0-audit` no longer accepts words that only look like a tool. A row that
+  was `y` by accident is now `gap`, `check` or `owner`, so compare results of the same
+  version only.
+  - Remarks and Markdown pages under `.github/` are no evidence. Licence headers had
+    satisfied the SBOM part of F07 and, with the word "copyright", row C25.
+  - Versions are read whole. `3.13.16` is not CPython 3.16 (C27), and `0.13.15` is not
+    CPython 3.15 (F31).
+  - Similar words no longer count in F04, F05, F15, F22, C02, C05, C06, C15, C17, C29,
+    C33, C35, R14, R18 and R22. Examples are `zip(..., strict=True)`,
+    `actionlint -shellcheck=`, a compiler's `-Werror`, `typing.TypeGuard` and the VEX
+    instruction encoding.
+  - A hint is not the practice. C05 is `check` where only test files are named after a
+    mutation, C26 where a workflow names the ARM64 architecture without such a runner,
+    and C49 where the text does not name CODATA 2022.
+  - C50 reads stated uncertainty in the benchmark folders only, not anywhere in the
+    repository.
+  - More forms of the same evidence count: a step such as `make sbom` (F07), an own tool
+    named after mutants (C05), `filterwarnings` in `pytest.ini` or not first in its list
+    (C29), and sanitizers in a YAML list (C35).
+- The guidance of the public API manifest rule writes `__all__` as code. The rule
+  catalogue and the SARIF help showed it as bold text without its underscores.
+- The repository audit accepts one exact `.venv` link, to the environment that a
+  project group's checkouts share. The checkout must be in the group's `repositories`
+  directory, and the target must be a real directory of the auditing user that neither
+  its group nor others can write. Every other link stays refused. Git now ignores a
+  `.venv` link as it ignores the directory.
+- The audit's row F20 for signed commits requires a trusted signature. It holds
+  only when the mirror requires signatures and Git reports `G` for the audited
+  commit against the snapshot's pinned allowed-signers file. Before, any status
+  except a missing signature passed, including an unknown key (`U`, as for an
+  empty list), a bad signature (`B`) and one that could not be checked (`E`).
+  Without a pinned file the row is a gap, so it never depends on the auditing
+  host's Git configuration. This deliberately diverges from the reference
+  checker the F rows are ported from. Its offline table is unchanged, because
+  F20 needs the remote signature requirement, which the offline table does not
+  capture.
+- The `rigor_gate` key epoch is an exact integer from 1 to 2^53 − 1. Before, a
+  float such as `1.0` was accepted and written into the bundle and its stem,
+  and `2**53` was accepted at construction and failed only when the bundle was
+  canonicalised. Core and ORDINANTIA refuse both, so `plan-admission` now
+  refuses them at once.
+- The repository audit admits the hybrid licence's terms where the licence is
+  declared. The modules `REUSE.toml` declares AGPL-3.0-or-later carry that
+  identifier and the commercial-licence line of their header. The licence
+  declarations, the guards that check the hybrid split and their tests, and the
+  tests of the audit's foundation rows may name the identifier. Both terms stay forbidden
+  everywhere else. The audit had refused them since the hybrid machinery landed.
+- The repository audit also admits the licence identifier in the packaging
+  contract test, which holds the published hybrid expression.
+- The native Windows jobs extract the verified uv archive with Windows' own
+  `tar.exe`. The hosted `windows-2025` image stopped shipping `unzip`, so the
+  provisioning step ended with "command not found" before any test ran.
+- Editor artifact verification preserves the checkout-mismatch diagnostic when a
+  local fixture inherits hosted run metadata. The shared identity guard still
+  requires the invoking revision to equal the actual checkout.
+
+- Editor process coverage now checks repeated failure reports with real child
+  handles. First-failure recording and native cleanup share a maintained state
+  owner, preserving the original refusal before cleanup can report another error.
+
+- Editor verification exercises real failed commands, conflicting artifact files and
+  incomplete host proofs. Shared launch configuration preserves local defaults and
+  explicit overrides, and the installed native build keeps process failures fatal.
+
+- The Windows editor validation test required the private report's DACL to name the
+  owner by numeric SID, but Windows writes some SIDs as aliases such as `LA`. The test
+  compares with the current user's DACL rendered by the same system converter.
+
+- On Windows the editor unit test that preserves the original fixture refusal
+  looked for its trace path with doubled backslashes, but Node's test runner relays a
+  test file's stderr unchanged. The test compares the paths as written, and a failure
+  shows the child's output. The coverage-metadata test gives each child run 60 s
+  rather than 15 s.
+
+- The Linux editor host aborted on `ubuntu-24.04` runners with "The SUID sandbox helper
+  binary was found, but is not configured correctly". Ubuntu 24.04 mediates unprivileged
+  user namespaces, so Electron could not start its namespace sandbox. The verified host is
+  now installed root-owned under `/opt/rigor-editor-host`, and an AppArmor profile grants
+  `userns` to that one binary, the form Ubuntu ships for its own VS Code package. The
+  Chromium sandbox stays enabled, nothing runs with `--no-sandbox`, and the step asserts
+  that the system-wide restriction is still on.
+
+- The Windows editor host refused the bound Git with "native file differs from its
+  retained parent and name". `shutil.which` returns `git.EXE`, in `PATHEXT`'s case, for
+  the entry `git.exe`, and the editor compares final paths exactly. The launch inputs are
+  now bound with the spelling of their real path: Git, the test Python and the temporary
+  root. A path that reaches its target through an alias is still refused, and a Windows
+  test checks the spelling on real NTFS.
+
+- Committing through the pre-commit hook could leave the commit empty. A pathspec,
+  `-a` or `--git-dir` commit exports `GIT_INDEX_FILE`, and with `--git-dir` also
+  `GIT_DIR` and `GIT_WORK_TREE`, as absolute paths to the repository. The editor unit
+  tests that `make editor-check` runs create their own repositories with Git, and that
+  Git inherited the variables and rewrote the outer index. `make editor-check` and
+  `make editor-coverage` now start the editor commands without every variable
+  `git rev-parse --local-env-vars` lists, and a test runs both targets to check this.
+
+- The black ANULUM company logo, `docs/assets/anulum_logo_company.jpg`,
+  resolved to `Apache-2.0`. It is an owner mark, named by
+  `LicenseRef-Owner-Supplied-Emblem` as one of "the ANULUM logos", and now
+  joins the owner-mark override in `REUSE.toml`.
+- Raise the VS Code extension's development-tool overrides to glob 14.0.7
+  (GHSA-qxr8-q827-836c) and minimatch 11.0.10 (GHSA-cf2h-pxjq-68xw,
+  GHSA-c859-jr93-m5j4), and lock cross-spawn 7.1.2 (GHSA-ghv9-86vm-4v8m,
+  GHSA-m6qr-m48x-3xhh) inside ESLint's range. typedoc 0.28.20 still keeps
+  minimatch 10.2.6, which has no patched release, so the npm audit reports
+  that one path until typedoc accepts minimatch 11.
+
+- A lockfile holding a URL that `urllib` cannot split, such as an unclosed IPv6
+  host, is refused `unparseable` instead of ending the whole repository audit.
+  Cargo Git sources, Pipenv `file` URLs, pnpm tarballs and Yarn Berry
+  `#commit=` locations raised `ValueError` out of the scan, so one hostile
+  tracked lockfile cost every other finding. Each of those splits now goes
+  through one refusing helper. The registry host reader already answered no
+  host for such a URL, and Yarn 1 splits a URL only after that reader accepts
+  it.
+
+- `rigor import-sarif` no longer crashes on a long `uriBaseId` chain. Each
+  result's base chain was resolved by recursion, once per result. A crafted
+  file chaining 2000 `originalUriBaseIds` entries raised `RecursionError` out of
+  the import, and the cost per result grew with the square of the chain's
+  length. The chain is now walked without recursion, through at most 64 entries
+  (`MAX_URI_BASE_CHAIN`). A longer chain skips its result as
+  `uri-base-chain-too-long`, a cycle is still `uri-base-cycle`, and each base is
+  resolved once per run.
+
+- The v2 effect journal, permit anchor store, permit consumption ledger and
+  recovery evidence store no longer import `fcntl` when they are imported. On a
+  platform without POSIX file locks, such as Windows, importing them raised
+  `ModuleNotFoundError`; now they import, and taking one of their locks is
+  refused by name before any lock is attempted.
+
+- Retained policy and context sources now bind their parent directory's
+  complete entry list, names and inode numbers, as well as its metadata. On hosts
+  with coarse directory timestamps, such as Linux kernels without multigrain
+  timestamps, an entry added, removed or replaced beside the source within one
+  clock tick left the directory metadata unchanged and was not refused.
+
+- Refuse a symbolic-link or non-directory internal record lock parent with the
+  intended validation error. Linux reports a symbolic-link parent opened as a
+  directory as ENOTDIR, so callers received NotADirectoryError instead of
+  ValueError. Internal record storage also refuses a host that lacks
+  O_DIRECTORY or O_NOFOLLOW instead of opening paths without them.
+- Balance eight complete test partitions per interpreter from a shared,
+  checkout-owned module timing snapshot while retaining every coverage gate.
+
+- Preserve pre-existing installer temporary files when another installation
+  already occupies the temporary path.
+
+- Keep shard coverage tied to the checkout's complete source directory and close
+  report data after each coverage gate and XML export.
+
+- Update the editor tooling's locked qs dependency to fix comma-array serialisation.
+
+- Enforce the context resolver's own format subset and verify complete retained
+  work records under explicit reference budgets.
+
+- Refresh immutable artifact, Node setup, CodeQL and Scorecard action revisions.
+
+- Refresh the digest-pinned Python image and reproducible Debian package snapshot.
+
+- Partition the complete test collection for every supported interpreter and
+  require a verified same-attempt coverage union before publishing stable CI checks.
+
+- Rebind coverage residual records to their current executable owners and retain
+  the nested-symbol drift check.
+- Keep CI subprocess imports anchored to the checkout and combine identical
+  installed/source coverage paths without lowering the coverage threshold.
+- Validate immutable Scorecard action references without freezing an obsolete
+  dependency version in the public-evidence test.
+
+### Changed
+
+- An executed SARIF import no longer launches through util-linux `prlimit`.
+  - Bubblewrap reports its sandbox child on an info descriptor and waits on a block
+    descriptor. RigorFoundry confirms that child as Bubblewrap's own, the first
+    process of the new process namespace. It sets the child's soft and hard
+    file-size limits to the SARIF limit plus one byte, and only then lets the tool
+    start.
+  - A child that is not reported by the run's deadline, cannot be confirmed or
+    cannot take the bound is ended before the tool starts. Such a run is refused as
+    `bound-unconfirmed`.
+  - Binding records name the launch vector `rigor-foundry-bwrap-v2`, with the
+    attested Bubblewrap's identity and `cap_method: parent-prlimit`.
+  - Records with `rigor-foundry-prlimit-bwrap-v1`, written by earlier runs, still
+    verify by their own fields. A record that mixes the two versions is refused.
+  - The provisional `launcher_provenance` module and its schema are removed.
+
+- The audit's row C23 now checks for Ruff D with the NumPy convention and a
+  pydoclint CI step. The checker recognises direct commands, Python
+  wrappers and module-based visitor checks with recorded rule ceilings.
+  The marker describes committed configuration. Actual counts and
+  enforcement depend on the CI run.
+
+- The descriptive naming guard accepts the FIPS 204 ML-DSA class names
+  (`MLDSA44`, `MLDSA65` and `MLDSA87` followed by the key kind) as standard
+  identifiers. A planning code on the same line, or one that only resembles them,
+  is still refused.
+- The header guard refuses an AGPL-3.0-or-later path in `REUSE.toml` that names
+  no repository file, so a renamed hybrid module cannot leave a stale
+  declaration behind. The metadata guard refuses a `License ::` classifier
+  beside the PEP 639 licence expression, whatever the build backend accepts.
+- The commit message guard reports a subject longer than 72 characters as a
+  note and accepts the commit. The length is a guideline for readable history;
+  a Conventional Commits prefix, vendor-neutral attribution and the Seat
+  trailer still refuse a commit that breaks them.
+
+- The README's header image and closing logos load from absolute
+  `raw.githubusercontent.com` URLs, so they also render on PyPI, where the
+  README is shown without the repository's `docs/assets/`. The GitHub Actions
+  security and lockfile integrity paragraphs, which later changes had appended
+  after the logo block, now close the Command surface section with the other
+  scanner guides.
+
+- The README ends with the PROTOSCIENCE logo above the ANULUM "aaa" mark and
+  the Fortis Studio logo, at fixed heights, before the text and data mining
+  reservation; the earlier block showed only the ANULUM company logo and Fortis
+  Studio. `docs/assets/brand/` carries the owner's brand kit (PROTOSCIENCE, the
+  ANULUM "aaa" mark and the AGENTIC emblem and logo, in colour and white) as
+  byte-identical copies with `SHA256SUMS`. REUSE.toml licenses the kit and the
+  README logos as owner-supplied marks.
+
+- The editor toolchain moves from Node.js 22.23.3 to Node.js 26.14.0, the
+  current long-term support release. The editor, security and SBOM workflows,
+  the workflow policy and the development documentation name the same version.
+  Windows native payloads record the Node.js version that built them, so the
+  first build after this change records 26.14.0.
+
+- `rigor report-diff` emits schema 1.1 and reports related-anchor changes
+  for retained candidates when both inputs use audit report 1.4. Historical
+  report-diff 1.0 records still replay with their original digest.
+
+- `rigor sarif --profile github-code-scanning` emits a GitHub code-scanning
+  profile of the SARIF export with only reviewed `valid` results, declared counts
+  of the omitted states and the canonical document's digest. It refuses GitHub's
+  documented upload limits, and more than 5,000 results, before writing anything.
+  The default export is unchanged.
+
+### Security
+
+- The isolated Semgrep lock has no known advisory any more, and the Security
+  workflow audits it like every other lock.
+  - Semgrep moves to 1.189.0 in the lock and in the policy-scan image, which
+    ends the OpenTelemetry advisories. `requirements/semgrep-overrides.in` puts
+    mcp 1.30.0 and wcmatch 13.0.1 in place of the affected versions that
+    Semgrep asks for, so the lock installs with `--no-deps`.
+  - The official image still carries mcp 1.29.0 and wcmatch 8.5.2.
+    `docs/security.md` names their seven advisories, among them the new
+    GHSA-5fhc-4v76-7q52, with a review by 2027-01-22.
+  - `make lock` makes this lock with `uv`, as pip-tools cannot replace a version
+    that a package demands.
+- The VS Code extension's development lock takes parse5 8.1.1 and the entities
+  9.0.0 it requires. parse5 8.0.1 is affected by GHSA-wp8c-jm64-5g84, a denial
+  of service through incorrect low-surrogate pairing, which the npm audit gate
+  refused on 2026-12-21 because no waiver covers it. The fix is the patched
+  release, not a waiver.
+- An audited repository's own Git configuration can no longer run a program
+  during an audit. Every Git command RIGOR runs pins `gpg.program`,
+  `gpg.ssh.program` and `gpg.x509.program` to a reserved path that does not
+  exist, as it already pins the hooks path and the file-system monitor. Before,
+  a repository that named its own signature verifier ran it whenever Git
+  checked a signature, for instance for F20 or under `log.showSignature`, and
+  that verifier could report any signature as good. The F20 signature status
+  now uses the `ssh-keygen` found below the trusted Git roots. Without one, the
+  status is unreported and F20 is a gap.
+- The owner renewed the two npm audit waivers for TypeDoc's minimatch 10.2.6
+  copy (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) on 2026-12-21 until
+  2026-12-28. TypeDoc 0.28.20 is still the newest release, minimatch has no
+  patched 10.x release, and the upstream fix (TypeStrong/typedoc#3177) is open
+  and unreleased.
+- The sandboxed tool of every built-in profile and of the executed SARIF import
+  no longer inherits the descriptor Bubblewrap was run from, nor the caller's
+  standard input.
+  - `stream_process` opens the attested Bubblewrap itself and runs it through
+    that process's `/proc/<pid>/fd` link. It closes the descriptor once the exec
+    is done.
+  - Only the descriptors passed on purpose reach the sandbox, and standard input
+    is `/dev/null`.
+  - A link the child may not open is refused as `SandboxLaunchRefused`, with no
+    fallback to another path.
+
+- The VS Code extension's development lock takes semver 7.8.6. Version 7.8.5
+  is affected by GHSA-rfgr-cjwv-66j6, a regular-expression denial of service
+  in range parsing, which the npm audit gate refused on 2026-12-16 because no
+  waiver covers it. The fix is the patched release, not a waiver.
+- The two npm audit waivers for typedoc's minimatch 10.2.6 copy
+  (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) expired on 2026-12-11. The owner
+  renewed them on 2026-12-14 until 2026-12-21: TypeDoc 0.28.20 is still the
+  newest release and no patched minimatch 10 exists.
+- The container's Debian security feed moves from the 2026-12-08 snapshot to
+  the 2026-12-15 snapshot (20261215T210359Z), the first one that carries
+  shadow 1:4.17.5-0+deb13u1. It fixes CVE-2026-150246 in login.defs and
+  passwd, which the image scan reported as HIGH on 2026-12-18.
+- The container's Debian security feed moves from the 2026-12-04 snapshot to
+  the 2026-12-08 snapshot (20261208T173612Z), the first one that carries
+  glibc 2.41-12+deb13u6. It fixes CVE-2026-136270 in libc6 and libc-bin,
+  which the image scan reported as HIGH on 2026-12-14.
+- The npm audit of the VS Code extension runs through a gate that accepts a
+  finding only under an unexpired waiver in `.github/dependency-waivers.json`.
+  A waiver names one advisory on one development-only lock path and version,
+  resolved by exactly one direct development tool, and lasts at most seven
+  days. The dependency-waiver guard refuses every other waiver, all Python
+  waivers and expired ones. The first two waivers cover typedoc's minimatch
+  10.2.6 copy (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) until 2026-12-11.
+- The container's Debian security feed moves from the 2026-11-24 snapshot to
+  the 2026-12-04 snapshot (20261204T051318Z), the first one that carries
+  OpenSSL 3.5.10-1~deb13u1. It fixes CVE-2026-107494 and CVE-2026-124709 in
+  libssl3t64, openssl and openssl-provider-legacy, which the image scan
+  reported as HIGH on 2026-12-05.
+- The hash-locked CI and security-scanner requirements move filelock from
+  4.2.4 to 4.3.3. The 2026-12-05 advisories (one medium, GHSA-fmp2-7mgr-gp5h,
+  and low-severity reports) are fixed from 4.3.0. Only filelock and its two
+  hashes change in `requirements/ci.txt` and `requirements/security.txt`.
+- Refresh the pinned Debian security snapshot to include the patched Zstandard
+  library (libzstd1 1.5.7+dfsg-1+deb13u1, CVE-2026-124851) while retaining the
+  digest-pinned container base.
+
+- Refresh the pinned Debian security snapshot to include the patched Kerberos
+  libraries (krb5 1.21.3-5+deb13u2) while retaining the digest-pinned container base.
+
+- Update the verified Trivy release to 0.76.1 for the Go certificate distrust
+  mitigation for CVE-2026-111943, retaining all three payload digest checks.
+
+- Refresh the hash-locked tooling environment and align shared scanner dependencies.
+- Refresh the pinned Debian package snapshot to include patched PCRE2, Perl,
+  SQLite and libssh2 packages while retaining the digest-pinned container base.
+- Update the VS Code extension's js-yaml lock to 4.3.2 for GHSA-2883-xcg3-v3hh.
+- Override the VS Code extension's development tooling to glob 14.0.2
+  (GHSA-3g3m-2fjr-6pw4) and minimatch 11.0.1 (GHSA-g3hv-75wg-m249) for every
+  tool except typedoc. typedoc 0.28.20 calls minimatch's `matchOne`, which
+  minimatch 11 made private, so it keeps minimatch 10.2.6, and the npm audit
+  reports that one path until a compatible typedoc release. A test pins the
+  override set, so no other package can resolve an unpatched copy.
+
+- Run Semgrep outside the audited dependency profiles: the repository policy scan
+  uses the official digest-pinned image without network access, and the scanner
+  tests use a separate hash-locked environment. Semgrep pins dependencies with
+  published advisories. A guard keeps the image and the lock on one version and
+  keeps Semgrep out of the audited interpreter.
 
 ## [1.0.0] - 2026-07-21
 

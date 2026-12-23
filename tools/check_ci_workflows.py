@@ -36,6 +36,7 @@ from tools.ci_workflows import (
     SHARD_TIMINGS_JOB,
     SHARD_UPLOAD,
     SHELL_AND_CONTAINER_STEP,
+    TEXT_FORMATS_STEP,
     UNION_DOWNLOAD,
     UNION_STEP,
     ci_jobs,
@@ -248,6 +249,7 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
     _require(quality_steps.count(DOCSTRING_BUDGET_STEP) == 1)
     _require(quality_steps.count(SECURITY_INSIGHTS_STEP) == 1)
     _require(quality_steps.count(SHELL_AND_CONTAINER_STEP) == 1)
+    _require(quality_steps.count(TEXT_FORMATS_STEP) == 1)
     test_jobs = documents[CI_WORKFLOWS["test"]]["jobs"]
     check_editor_jobs(documents[CI_WORKFLOWS["vscode"]]["jobs"], root)
     check_native_jobs(test_jobs)

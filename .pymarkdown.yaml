@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — Markdown format policy
+
+plugins:
+  # Tables, links and commands stay whole.
+  md013:
+    enabled: false
+  # Every release repeats its own Added, Changed and Fixed headings.
+  md024:
+    siblings_only: true
+  # The README and the site index place a badge row in a paragraph element.
+  md033:
+    allowed_elements: "!--,![CDATA[,!DOCTYPE,p"
+  # Lockfile formats are quoted exactly, with their leading and trailing spaces.
+  md038:
+    enabled: false
+extensions:
+  # No inline comment can switch a rule off.
+  linter-pragmas:
+    enabled: false

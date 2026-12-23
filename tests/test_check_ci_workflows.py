@@ -320,13 +320,14 @@ def test_context_source_coverage_cannot_be_removed_or_weakened(
             "quality",
             "Shell scripts and container definitions (pinned ShellCheck and Hadolint)",
         ),
-        ("test", "Install the pinned ShellCheck and Hadolint"),
+        ("quality", "YAML, Markdown and TOML formats"),
+        ("test", "Install the pinned ShellCheck, Hadolint and Taplo"),
     ],
 )
 def test_the_tier0_gate_steps_cannot_be_removed_or_weakened(
     tmp_path: Path, workflow: str, name: str, change: str
 ) -> None:
-    """The Tier 0 rows C23, F22, F23 and F28 keep their steps, unconditional and once each.
+    """The steps for docstrings, shell, containers, formats and the schema stay, once each.
 
     Parameters
     ----------

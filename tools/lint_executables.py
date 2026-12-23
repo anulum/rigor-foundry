@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — pinned ShellCheck and Hadolint executables
-"""Pin the ShellCheck and Hadolint releases and install verified executables.
+"""Pin the ShellCheck, Hadolint and Taplo releases and install verified executables.
 
 The caller downloads the release file with ``curl`` from the address ``url`` prints.
 ``install`` accepts only the pinned bytes: it checks the download's SHA-256, takes the
@@ -16,10 +16,12 @@ writes it owner-only. Nothing here opens a network connection.
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import io
 import sys
 import tarfile
+import zlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,7 +39,8 @@ class ExecutablePin:
     url: str
     download_digest: str
     executable_digest: str
-    member: str | None
+    member: str | None = None
+    compressed: bool = False
 
 
 SHELLCHECK: Final = ExecutablePin(
@@ -57,9 +60,19 @@ HADOLINT: Final = ExecutablePin(
     url=("https://github.com/hadolint/hadolint/releases/download/v2.17.0/hadolint-linux-x86_64"),
     download_digest="f6b18723466c74b16396a3d9a7018a7822592978a7246ddb6f4e2de1357706b3",
     executable_digest="f6b18723466c74b16396a3d9a7018a7822592978a7246ddb6f4e2de1357706b3",
-    member=None,
 )
-PINS: Final = {pin.name: pin for pin in (SHELLCHECK, HADOLINT)}
+# GitHub publishes the digests of the two release files above. The Taplo release has no
+# published digest, checksum file, signature or attestation, so this pin is trust on first
+# use: it proves that the file has not changed since, not who published it.
+TAPLO: Final = ExecutablePin(
+    name="taplo",
+    version="0.10.0",
+    url="https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-linux-x86_64.gz",
+    download_digest="8fe196b894ccf9072f98d4e1013a180306e17d244830b03986ee5e8eabeb6156",
+    executable_digest="dad2faf6377d2daa4f4fabf459fe7ccfb98a5448f0d4bca8270ca9acb0409bfe",
+    compressed=True,
+)
+PINS: Final = {pin.name: pin for pin in (SHELLCHECK, HADOLINT, TAPLO)}
 
 
 class ExecutablePinError(ValueError):
@@ -105,7 +118,11 @@ def verified_executable(pin: ExecutablePin, download: bytes) -> bytes:
     """
     if hashlib.sha256(download).hexdigest() != pin.download_digest:
         raise ExecutablePinError(f"{pin.name} download does not match the pinned digest")
-    executable = download if pin.member is None else _member(pin, pin.member, download)
+    executable = download
+    if pin.member is not None:
+        executable = _member(pin, pin.member, download)
+    elif pin.compressed:
+        executable = _decompressed(pin, download)
     if hashlib.sha256(executable).hexdigest() != pin.executable_digest:
         raise ExecutablePinError(f"{pin.name} executable does not match the pinned digest")
     return executable
@@ -141,6 +158,32 @@ def _member(pin: ExecutablePin, member: str, archive: bytes) -> bytes:
             return handle.read()
     except (KeyError, OSError, tarfile.TarError) as error:
         raise ExecutablePinError(f"{pin.name} archive does not hold {member}") from error
+
+
+def _decompressed(pin: ExecutablePin, download: bytes) -> bytes:
+    """Return the bytes of a gzip-compressed executable.
+
+    Parameters
+    ----------
+    pin : ExecutablePin
+        The pinned release, named in a refusal.
+    download : bytes
+        The compressed file.
+
+    Returns
+    -------
+    bytes
+        The decompressed bytes.
+
+    Raises
+    ------
+    ExecutablePinError
+        When the file is not one complete gzip stream.
+    """
+    try:
+        return gzip.decompress(download)
+    except (EOFError, OSError, zlib.error) as error:
+        raise ExecutablePinError(f"{pin.name} download is not a gzip file") from error
 
 
 def verify_installed(pin: ExecutablePin, executable: Path) -> None:

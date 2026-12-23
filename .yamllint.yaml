@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — YAML format policy
+
+extends: default
+
+rules:
+  # Ruff bounds Python lines; workflow commands, digests and patterns stay whole.
+  line-length: disable
+  document-start: disable
+  # Each file keeps its own sequence style, but only one.
+  indentation:
+    indent-sequences: consistent
+  # GitHub Actions uses the plain key "on".
+  truthy:
+    check-keys: false
+  comments:
+    min-spaces-from-content: 1

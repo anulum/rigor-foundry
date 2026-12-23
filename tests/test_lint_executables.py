@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import dataclasses
+import gzip
 import hashlib
 import io
 import stat
@@ -26,6 +27,7 @@ from tools.lint_executables import (
     HADOLINT,
     PINS,
     SHELLCHECK,
+    TAPLO,
     ExecutablePin,
     ExecutablePinError,
     default_path,
@@ -90,7 +92,7 @@ def _pin(download: bytes, executable: bytes, member: str | None) -> ExecutablePi
     )
 
 
-@pytest.mark.parametrize("pin", [SHELLCHECK, HADOLINT], ids=lambda pin: pin.name)
+@pytest.mark.parametrize("pin", [SHELLCHECK, HADOLINT, TAPLO], ids=lambda pin: pin.name)
 def test_the_environment_holds_the_pinned_release(pin: ExecutablePin) -> None:
     """The installed executable has the pinned digest and reports the pinned version.
 
@@ -146,6 +148,18 @@ def test_an_archive_without_the_pinned_executable_is_refused(
     archive = _archive(member, payload)
     with pytest.raises(ExecutablePinError, match=message):
         verified_executable(_pin(archive, _BINARY, "sample-1/sample"), archive)
+
+
+def test_a_compressed_executable_is_returned_decompressed() -> None:
+    """One complete gzip stream yields its bytes; other, cut and damaged ones are refused."""
+    packed = gzip.compress(_BINARY * 40, mtime=0)
+    pin = dataclasses.replace(_pin(packed, _BINARY * 40, None), compressed=True)
+    assert verified_executable(pin, packed) == _BINARY * 40
+    damaged = packed[:10] + b"\xff" + packed[11:]
+    for download in (b"no gzip file", packed[:-9], damaged):
+        digest = hashlib.sha256(download).hexdigest()
+        with pytest.raises(ExecutablePinError, match="sample download is not a gzip file"):
+            verified_executable(dataclasses.replace(pin, download_digest=digest), download)
 
 
 def test_changed_and_unreadable_downloads_are_refused() -> None:
