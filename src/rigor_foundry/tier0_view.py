@@ -25,6 +25,7 @@ from functools import cached_property
 
 from rigor_foundry.language_capabilities import LanguageName
 from rigor_foundry.tier0_commit_hooks import TOOL_SCRIPT_RE
+from rigor_foundry.tier0_make_recipes import recipes_run_by, with_included_files
 from rigor_foundry.tier0_repository import CommittedTree, RemoteFacts, Tier0Snapshot
 from rigor_foundry.tier0_source import source_languages
 
@@ -81,6 +82,8 @@ class Tier0View:
         Committed texts the markers search, built by :func:`build_view`.
     workflows, tool_scripts : Mapping[str, str]
         Committed workflow and repository-script texts, keyed by path.
+    recipes : str
+        The recipe lines of the Makefile that the workflows run; ``wf`` ends with them.
     """
 
     committed: CommittedTree
@@ -98,6 +101,7 @@ class Tier0View:
     tool_scripts: Mapping[str, str]
     paper: str
     cle_docs: str
+    recipes: str = ""
 
     @property
     def remote(self) -> RemoteFacts:
@@ -261,12 +265,22 @@ def build_view(committed: CommittedTree, snapshot: Tier0Snapshot) -> Tier0View:
     Returns
     -------
     Tier0View
-        The view, with workflows and the local composite actions they call, the
-        configuration files of :data:`CONFIG_FILE` and ``pyproject.toml``, all reduced
-        by :func:`evidence_text`, and the named documents.
+        The view, with workflows, the local composite actions they call and the recipes
+        they run through Make, the configuration files of :data:`CONFIG_FILE` and
+        ``pyproject.toml``, all reduced by :func:`evidence_text`, and the named documents.
     """
     files = committed.files
     show = committed.show
+    workflows = "\n".join(
+        evidence_text(path, show(path))
+        for path in files
+        if path.startswith((".github/workflows/", ".github/actions/"))
+    )
+    makefile = with_included_files(
+        evidence_text("Makefile", show("Makefile")),
+        lambda path: evidence_text(path, show(path)),
+    )
+    recipes = recipes_run_by(workflows, makefile)
     return Tier0View(
         committed=committed,
         snapshot=snapshot,
@@ -275,11 +289,8 @@ def build_view(committed: CommittedTree, snapshot: Tier0Snapshot) -> Tier0View:
             evidence_text(path, show(path)) for path in files if CONFIG_FILE.fullmatch(path)
         ),
         pre_commit=show(".pre-commit-config.yaml"),
-        wf="\n".join(
-            evidence_text(path, show(path))
-            for path in files
-            if path.startswith((".github/workflows/", ".github/actions/"))
-        ),
+        wf=f"{workflows}\n{recipes}" if recipes else workflows,
+        recipes=recipes,
         workflows={
             path: show(path)
             for path in files

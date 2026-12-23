@@ -407,8 +407,11 @@ def workflow_map(view: Tier0View) -> dict[str, str]:
 
 
 def workflow_run_blocks(view: Tier0View) -> list[str]:
-    """Return every step ``run:`` script body from parsed workflow jobs (or shorthand step snippets)."""
-    runs: list[str] = []
+    """Return every step ``run:`` script body from parsed workflow jobs (or shorthand step snippets).
+
+    The recipes that the workflows run through Make follow as one more body.
+    """
+    runs = [view.recipes] if view.recipes else []
     for text in workflow_map(view).values():
         parsed = parse_workflow(text)
         if parsed.jobs:
