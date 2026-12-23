@@ -774,6 +774,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `tier0-audit` rows F36 and F38 count the official `reuse` hook of `pre-commit`, whose
+  configuration does not hold the words `reuse lint`. The command is the one the hook
+  runs, with the configuration's own `entry`, `args` and `stages`.
 - The version call of a native audit profile may take as long as the policy's
   `timeout_seconds`. It ended after 30 seconds, so a scan on a busy host could be
   reported as `version-unavailable` although the policy allowed more time.

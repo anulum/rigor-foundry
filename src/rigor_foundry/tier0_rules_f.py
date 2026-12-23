@@ -29,6 +29,7 @@ from rigor_foundry.tier0_commit_hooks import (
     CONVENTIONAL_SUBJECT_REGEX_RE,
     tool_enforces_conventional_commits,
 )
+from rigor_foundry.tier0_reuse_hook import reuse_hook_commands
 from rigor_foundry.tier0_view import (
     LINE_START,
     Rule,
@@ -98,8 +99,12 @@ def has_conventional_commits_hook(view: Tier0View) -> bool:
 
 
 def has_reuse_lint(view: Tier0View) -> bool:
-    """F36/F38: the configuration runs ``reuse [<global-opts>] lint`` or the REUSE action."""
-    return bool(REUSE_LINT_RE.search(view.cfg))
+    """F36/F38: the configuration runs ``reuse [<global-opts>] lint`` or the REUSE action.
+
+    The official commit hook counts by the command it runs, which its id does not say.
+    """
+    texts = (view.cfg, *reuse_hook_commands(view.pre_commit))
+    return any(REUSE_LINT_RE.search(text) for text in texts)
 
 
 def agpl_baseline_status(view: Tier0View) -> Status:
