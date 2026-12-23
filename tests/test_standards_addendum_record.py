@@ -142,6 +142,7 @@ def _document(root: Path) -> dict[str, Any]:
         "date": "2026-12-12",
         "receipts": [digest(b"receipt")],
         "deployable_and_sellable": False,
+        "rehearsal": False,
         "lock": lock.to_dict(),
         "scan": {**subject, "lock_digest": lock.lock_digest, "claims": rows},
         "ci": {row["control"]: job.copy() for row in rows},

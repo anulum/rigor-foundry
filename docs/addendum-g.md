@@ -22,6 +22,7 @@ SHA-256. Use the same repository and full Git commit ID throughout.
 | visibility | public or private. LicenseRef projects require private staging |
 | date | ISO calendar date |
 | deployable_and_sellable | Boolean regulatory trigger |
+| rehearsal | Boolean. True when a standard pack of the lock has no production signature |
 | receipts | Nonempty array of completion receipt digests |
 | lock | Complete serialized EffectiveProfileLock |
 | scan | Object with repository, revision, lock_digest and claims |
@@ -49,6 +50,15 @@ unresolved adapters or waivers.
   revision, workflow, workflow_sha256, job, conclusion and url. Use a workflow
   under .github/workflows, its committed job ID, success and a GitHub Actions
   run URL ending in /job/ followed by a positive numeric ID.
+
+### Rehearsals
+
+A lock made from packs with a rehearsal signature proves nothing, but its files look like
+the real ones. With `rehearsal` set to true, every one of the six files says so. README.md,
+COMPLIANCE.md and PRACTICES.md begin their generated part with a notice.
+discoverability.json has the field `rehearsal`, software.jsonld has `creativeWorkStatus`,
+and the predicate of the statement has `rehearsal: true`. The release verification refuses
+such a set, whatever its signature says.
 
 ## Release verification
 

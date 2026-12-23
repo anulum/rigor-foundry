@@ -8,7 +8,7 @@
 """Render reviewed claims into one consistent set of release surfaces.
 
 The generator reads nothing but one typed object, :class:`ConformanceInputs`,
-whose fields are the declaration of its inputs: the 13 metadata values the
+whose fields are the declaration of its inputs: the 14 metadata values the
 addendum generator passes, the README it rewrites, and the standards and
 practices rows. It opens no file and reads no clock, environment or network, so a
 recorded set of inputs regenerates the same bytes.
@@ -47,11 +47,17 @@ METADATA_KEYS: Final = (
     "project",
     "receipts",
     "regulatory",
+    "rehearsal",
     "repository",
     "revision",
     "version",
     "visibility",
 )
+REHEARSAL_NOTICE: Final = (
+    "Rehearsal. The standard packs behind this file carry no production signature, "
+    "so it proves nothing and must not be published."
+)
+"""What every readable output of a rehearsal says first."""
 _HEX64: Final = re.compile(r"[0-9a-f]{64}")
 _COMMIT: Final = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _LINE: Final = re.compile(r"[1-9][0-9]*")
@@ -87,8 +93,9 @@ def _strings(value: object, name: str) -> dict[str, str]:
 
 @dataclass(frozen=True)
 class ConformanceMetadata:
-    """The 13 metadata values ``render`` reads, typed, with no default and no extra.
+    """The 14 metadata values ``render`` reads, typed, with no default and no extra.
 
+    ``rehearsal`` says that the lock rests on packs without a production signature.
     ``annotations`` holds ``(source line, licence expression)`` pairs in ascending
     line order, so a round trip through sorted JSON keys cannot reorder them.
     """
@@ -102,6 +109,7 @@ class ConformanceMetadata:
     project: str
     receipts: tuple[str, ...]
     regulatory: str
+    rehearsal: bool
     repository: str
     revision: str
     version: str
@@ -109,7 +117,7 @@ class ConformanceMetadata:
 
     @classmethod
     def from_mapping(cls, metadata: Mapping[str, object]) -> ConformanceMetadata:
-        """Return the typed metadata of a mapping that holds exactly the 13 declared keys.
+        """Return the typed metadata of a mapping that holds exactly the 14 declared keys.
 
         Parameters
         ----------
@@ -140,6 +148,9 @@ class ConformanceMetadata:
         receipts = metadata["receipts"]
         if isinstance(receipts, str) or not isinstance(receipts, Sequence):
             raise ValueError("conformance metadata receipts must be a list")
+        rehearsal = metadata["rehearsal"]
+        if not isinstance(rehearsal, bool):
+            raise ValueError("conformance metadata rehearsal must be true or false")
         dated = _text(metadata["date"], "date")
         if calendar_date.fromisoformat(dated).isoformat() != dated:
             raise ValueError("conformance metadata date must be a calendar date")
@@ -153,6 +164,7 @@ class ConformanceMetadata:
             project=_text(metadata["project"], "project"),
             receipts=tuple(_text(item, "receipts", _HEX64) for item in receipts),
             regulatory=_text(metadata["regulatory"], "regulatory"),
+            rehearsal=rehearsal,
             repository=_text(metadata["repository"], "repository"),
             revision=_text(metadata["revision"], "revision", _COMMIT),
             version=_text(metadata["version"], "version"),
@@ -171,6 +183,7 @@ class ConformanceMetadata:
             "project": self.project,
             "receipts": list(self.receipts),
             "regulatory": self.regulatory,
+            "rehearsal": self.rehearsal,
             "repository": self.repository,
             "revision": self.revision,
             "version": self.version,
@@ -200,7 +213,7 @@ def encode(value: object) -> bytes:
     ).encode()
 
 
-def _readme(original: bytes, standards: Sequence[Claim]) -> bytes:
+def _readme(original: bytes, standards: Sequence[Claim], notice: str) -> bytes:
     text = original.decode("utf-8")
     matches = list(
         re.finditer(r'(?m)^<p align="center">\r?\n[^\n]*\n[^\n]*protoscience_logo\.', text)
@@ -226,7 +239,7 @@ def _readme(original: bytes, standards: Sequence[Claim]) -> bytes:
         if not replacement.rstrip().endswith("<!-- end generated standards -->"):
             raise ValueError("non-generated material before logo")
         before = before[: before.index(begin)]
-    lines = [begin, "## Standards", ""]
+    lines = [begin, "## Standards", "", *([notice, ""] if notice else [])]
     for label, statuses in (
         ("Conforms (tested)", TESTED),
         ("Implements", {"implements"}),
@@ -279,7 +292,7 @@ def render(
     Parameters
     ----------
     metadata : Mapping[str, object]
-        Exactly the 13 declared metadata values.
+        Exactly the 14 declared metadata values.
     readme : bytes
         The README the generator rewrites.
     standards : Sequence[Claim]
@@ -328,6 +341,8 @@ def render_inputs(inputs: ConformanceInputs) -> dict[str, bytes]:
     receipts = list(inputs.metadata.receipts)
     identity = f"{metadata['repository']} {metadata['version']} · {metadata['date']}"
     header = f"{identity}\n\nGenerated by RIGOR-FOUNDRY from commit `{metadata['revision']}` and EffectiveProfileLock `{metadata['lock_digest']}`.\n\n"
+    notice = f"> **{REHEARSAL_NOTICE}**" if inputs.metadata.rehearsal else ""
+    header += f"{notice}\n\n" if notice else ""
     license_text = metadata["license"]
     if license_text == "AGPL-3.0-or-later":
         license_text += " (baseline). Hybrid and bespoke licensing reserved by the rights holder; commercial licences available."
@@ -380,8 +395,11 @@ Developed with the in-house agentic system AGENTIC-COORDINATION-ASSURANCE-AND-CO
         "keywords": topics,
         "dct:conformsTo": [c.name for c in tested],
     }
+    if notice:
+        discovery["rehearsal"] = REHEARSAL_NOTICE
+        linked["creativeWorkStatus"] = REHEARSAL_NOTICE
     outputs = {
-        "README.md": _readme(readme, standards),
+        "README.md": _readme(readme, standards, notice),
         "COMPLIANCE.md": compliance.encode(),
         "PRACTICES.md": practices_md.encode(),
         "discoverability.json": encode(discovery),
@@ -412,7 +430,24 @@ def verify_release(
     *,
     verify_hybrid: Callable[[bytes], tuple[str, bytes]],
 ) -> None:
-    """Check the host-verified DSSE payload and every byte against fresh generator output."""
+    """Check the host-verified DSSE payload and every byte against fresh generator output.
+
+    Parameters
+    ----------
+    expected : Mapping[str, bytes]
+        The six outputs, generated anew by the host.
+    staged : Mapping[str, bytes]
+        The six outputs that are to be released.
+    envelope : bytes
+        The DSSE envelope over the statement.
+    verify_hybrid : Callable[[bytes], tuple[str, bytes]]
+        The host's verifier, which returns the media type and the payload.
+
+    Raises
+    ------
+    ValueError
+        When a file is missing or differs, or the outputs are those of a rehearsal.
+    """
     if (
         not envelope
         or set(expected)
@@ -427,6 +462,8 @@ def verify_release(
         or dict(staged) != dict(expected)
     ):
         raise ValueError("VAL-30 missing or inconsistent release surface")
+    if json.loads(expected[STATEMENT])["predicate"]["rehearsal"] is not False:
+        raise ValueError("VAL-30 a rehearsal cannot be released")
     check_statement(expected[STATEMENT], *verify_hybrid(envelope))
 
 

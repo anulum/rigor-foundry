@@ -11,6 +11,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `rigor.tier0.snapshot.v2`. It also names the GitHub repository and the commit it was
   captured for, both required. A snapshot of another commit is refused. The first form
   is still read.
+- The six release files of `rigor_foundry.addendum_g` say whether they are a rehearsal.
+  The input has to state it in the new field `rehearsal`. In a rehearsal each file says
+  that it proves nothing. The release verification and the standards audit refuse it.
 - `python -m tools.capture_release_facts` writes that snapshot and the results of every
   workflow job of the commit (`rigor.github.jobs.v1`) from GitHub's and PyPI's answers.
   An answer that it cannot read ends it without a file.

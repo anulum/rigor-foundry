@@ -73,8 +73,8 @@ def _digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _metadata(source: str) -> dict[str, Any]:
-    """Return the 13 metadata values of a render from ``source``."""
+def _metadata(source: str, *, rehearsal: bool = False) -> dict[str, Any]:
+    """Return the 14 metadata values of a render from ``source``."""
     return {
         "annotations": {"2": "Apache-2.0", "10": "LicenseRef-Example"},
         "date": "2026-12-12",
@@ -85,6 +85,7 @@ def _metadata(source: str) -> dict[str, Any]:
         "project": "demo",
         "receipts": ["c" * 64],
         "regulatory": "Not yet applicable.",
+        "rehearsal": rehearsal,
         "repository": "anulum/demo",
         "revision": source,
         "version": "1.0.0",
@@ -124,13 +125,16 @@ class Release:
         return json.loads(json.dumps(part)), [reason["code"] for reason in reasons]
 
 
-def _build(tmp_path: Path, extra: dict[str, bytes] | None = None) -> Release:
+def _build(
+    tmp_path: Path, extra: dict[str, bytes] | None = None, *, rehearsal: bool = False
+) -> Release:
     """Commit a README, then the outputs rendered from it, and describe both."""
     repository = GitRepository.create(tmp_path / "demo")
     (repository.root / ".gitignore").unlink()
     repository.write_bytes("README.md", README)
     source = repository.commit()
-    outputs = render(_metadata(source), README, [Claim(**row) for row in ROWS], [])
+    metadata = _metadata(source, rehearsal=rehearsal)
+    outputs = render(metadata, README, [Claim(**row) for row in ROWS], [])
     for path, data in {**outputs, **(extra or {})}.items():
         repository.write_bytes(path, data)
     repository.commit()
@@ -157,7 +161,7 @@ def _build(tmp_path: Path, extra: dict[str, bytes] | None = None) -> Release:
             "code_sha256": generator_code_sha256(),
         },
         "inputs": {
-            "metadata": _metadata(source),
+            "metadata": metadata,
             "readme": {"path": "README.md", "blob_id": blob},
             "standards": ROWS,
             "practices": [],
@@ -383,6 +387,15 @@ def test_recorded_inputs_the_generator_refuses_are_never_replayed(tmp_path: Path
     [record] = part["records"]
     assert (record["bound"], record["replayed"]) == (True, False)
     assert record["mismatches"][0].startswith("the generator refuses the recorded inputs")
+
+
+def test_committed_outputs_of_a_rehearsal_never_count(tmp_path: Path) -> None:
+    """Even outputs that regenerate byte for byte are refused when they are a rehearsal."""
+    part, codes = _build(tmp_path, rehearsal=True).judge()
+    [record] = part["records"]
+    assert (record["bound"], record["replayed"]) == (True, False)
+    assert record["mismatches"] == ["the outputs are those of a rehearsal"]
+    assert "surfaces-regeneration-mismatch" in codes
 
 
 def test_an_inventory_without_records_has_every_output_unproduced(release: Release) -> None:

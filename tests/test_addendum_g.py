@@ -107,6 +107,7 @@ def checkout(tmp_path: Path) -> tuple[Path, Row]:
         "date": "2026-12-12",
         "receipts": [digest(b"receipt")],
         "deployable_and_sellable": False,
+        "rehearsal": False,
         "lock": lock.to_dict(),
         "scan": {**subject, "lock_digest": lock.lock_digest, "claims": rows},
         "ci": {r["control"]: job.copy() for r in rows},
@@ -207,14 +208,34 @@ def test_bad_claim(checkout: tuple[Path, Row], field: str, value: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("field", "value"),
-    [("repository", "example/other"), ("receipts", []), ("deployable_and_sellable", "false")],
+    ("field", "value", "reason"),
+    [
+        ("repository", "example/other", "repository mismatch"),
+        ("receipts", [], "missing receipts"),
+        ("deployable_and_sellable", "false", "invalid stage"),
+        ("rehearsal", None, "does not say whether it is a rehearsal"),
+        ("rehearsal", 0, "does not say whether it is a rehearsal"),
+    ],
 )
-def test_metadata_failure(checkout: tuple[Path, Row], field: str, value: object) -> None:
-    """Require the correct project, receipts and a typed stage."""
+def test_metadata_failure(
+    checkout: tuple[Path, Row], field: str, value: object, reason: str
+) -> None:
+    """Require the correct project, receipts, a typed stage and a word about rehearsal."""
     root, doc = checkout
     doc[field] = value
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=reason):
+        generate(root, doc)
+
+
+def test_the_document_says_whether_it_is_a_rehearsal(checkout: tuple[Path, Row]) -> None:
+    """The statement repeats the document's word, and a document without it is refused."""
+    root, doc = checkout
+    for rehearsal in (False, True):
+        doc["rehearsal"] = rehearsal
+        statement = json.loads(generate(root, doc)[STATEMENT])
+        assert statement["predicate"]["rehearsal"] is rehearsal
+    del doc["rehearsal"]
+    with pytest.raises(KeyError):
         generate(root, doc)
 
 

@@ -383,6 +383,8 @@ def conformance_inputs(inputs: AddendumInputs) -> ConformanceInputs:
     visibility = _match(document["visibility"], "public|private")
     if type(document["deployable_and_sellable"]) is not bool:
         raise ValueError("invalid stage")
+    if type(document["rehearsal"]) is not bool:
+        raise ValueError("the input does not say whether it is a rehearsal")
     if meta["license"].startswith("LicenseRef-") and visibility != "private":
         raise ValueError("private licence requires private staging")
     meta.update(
@@ -392,6 +394,7 @@ def conformance_inputs(inputs: AddendumInputs) -> ConformanceInputs:
         date=date.fromisoformat(document["date"]).isoformat(),
         lock_digest=lock.lock_digest,
         receipts=sorted(require_digest(r, "receipt") for r in receipts),
+        rehearsal=document["rehearsal"],
         regulatory="Pending determination."
         if document["deployable_and_sellable"]
         else "Not yet applicable.",

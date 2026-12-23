@@ -466,10 +466,13 @@ def _replay(
     ``build`` returns the record's conformance inputs, or raises ``ValueError`` when
     the generator refuses them. The committed README is both an output and,
     rendered again, an input: it must equal the regeneration from the source
-    README, and rendering it again must reproduce it unchanged.
+    README, and rendering it again must reproduce it unchanged. The outputs of a
+    rehearsal prove nothing, so they are refused before they are compared.
     """
     try:
         inputs = build()
+        if inputs.metadata.rehearsal:
+            return {}, ["the outputs are those of a rehearsal"]
         outputs = render_inputs(inputs)
         mismatches = [path for path in OUTPUTS if tree.blob(path) != outputs[path]]
         if not mismatches:

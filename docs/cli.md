@@ -497,7 +497,7 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
     `--generation-record` (`rigor.standards.generation-record.v1`, repeatable)
     states how RIGOR's conformance generator produced its six outputs: the source
     revision, the generator's module, version and code digest, and every declared
-    input. The 13 metadata keys must all be present, none may be added, and
+    input. The 14 metadata keys must all be present, none may be added, and
     annotation lines are kept in numeric order. A record of the addendum generator
     (`rigor.standards.addendum-generation-record.v1`) is given the same way. It
     holds the scanner document and the Git blob id of every committed file the
@@ -512,7 +512,7 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
       and its code or closure digest, never the version label.
     - Each record is judged three ways:
       - **replayed:** regeneration gives the committed bytes, and rendering the
-        README again reproduces it;
+        README again reproduces it. The outputs of a rehearsal never count;
       - **bound:** it names the supplied inventory, its revision is the source,
         an ancestor, its repository is the audited one, and its README is the
         regular blob it names in the source tree's own object format, with the
