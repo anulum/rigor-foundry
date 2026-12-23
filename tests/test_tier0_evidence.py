@@ -71,7 +71,8 @@ NOISE = {
     + "      - run: helm v3.15.4, helm 3.16.3 and tags v3.16 and v3.16.0; pip install 'demo<3.16'\n"
     + "      - run: serve 3.150 as a 3.14target of 13.13t\n"
     + "        with: {allow-prereleases: false, auto-push: true, colloras: 1}\n"
-    + "      - run: cargo bench -- --output-format bencher | python criterion_to_bencher.py\n",
+    + "      - run: cargo bench -- --output-format bencher | python criterion_to_bencher.py\n"
+    + "      - uses: demo/copyright-years@0\n",
     ".github/PULL_REQUEST_TEMPLATE.md": "- [ ] Checked with deptry, vale and cargo deny\n",
     ".github/ISSUE_TEMPLATE/BUG.MD": "- [ ] Checked with vulture and import-linter\n",
     "_typos.toml": "# Demo, typos configuration\n[files]\n",
@@ -118,6 +119,41 @@ def _rows(root: Path, *parts: dict[str, str]) -> dict[str, str]:
         **evaluate_core_rows(view),
         **evaluate_release_rows(view),
     }
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        {"requirements-dev.in": "pyright==1.1.414\nvulture>=2.16\ndeptry\n"},
+        {"requirements-dev.in": "vulture\npyright\ndeptry[all]>=0.23\n"},
+        {"tox.ini": "[testenv]\ndeps =\n    pyright\n    vulture\n    deptry\n"},
+        {"pyproject.toml": PROJECT + 'dependencies = ["pyright", "vulture", "deptry>=0.23"]\n'},
+        {"package.json": '{"name": "pyright", "devDependencies": {"pyright": "1.1.414"}}\n'},
+        {"package.json": '{"description": "Locks pyright, the second type checker"}\n'},
+        {".github/environment.yml": "dependencies:\n  - pyright\n  - vulture\n  - deptry\n"},
+        {"Makefile": QUIET["Makefile"] + "\tpip install \\\n\tpyright\n\tuv add vulture deptry\n"},
+        {"noxfile.py": 'session.install("pyright", "vulture", "deptry")\n'},
+        {
+            CI: SCANS
+            + "      - name: Install Pyright\n        run: npm ci --prefix .github/pyright\n"
+        },
+        {CI: SCANS + "      - run: |\n          pip install \\\n            pyright\n"},
+    ],
+)
+def test_an_installed_program_that_nothing_runs_shows_no_practice(
+    tmp_path: Path, files: dict[str, str]
+) -> None:
+    """A dependency, a locked version and a text that names a program leave the row open.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    files : dict[str, str]
+        The files that name the programs.
+    """
+    rows = _rows(tmp_path / "repository", QUIET, files)
+    assert (rows["C19"], rows["C24"], rows["C25"]) == ("gap", "gap", "gap")
 
 
 @pytest.mark.parametrize("measured", [{}, MEASURED], ids=["plain", "with-benchmarks"])
@@ -230,7 +266,10 @@ def _make(command: str) -> dict[str, str]:
         ("C17", _step("run: bencher run 'cargo bench'") | MEASURED),
         ("C25", _make("pyright src")),
         ("C25", {"pyproject.toml": PROJECT + '[tool.basedpyright]\ntypeCheckingMode = "all"\n'}),
-        ("C25", _make("pip install git+https://example.invalid/tool.git#egg=pyright")),
+        ("C19", _make("deptry .")),
+        ("C21", _make("pip install git+https://example.invalid/tool.git#egg=pytest-randomly")),
+        ("C24", _step("run: vulture src || test $? -eq 3")),
+        ("C24", {"pyproject.toml": PROJECT + "[tool.vulture]\nmin_confidence = 80\n"}),
         ("C26", _step("name: arm\n    runs-on: ubuntu-24.04-arm")),
         ("C26", _step("with: {runner: ubuntu-latest-arm}")),
         ("C26", _step("name: arm\n    runs-on: [self-hosted, Linux, ARM64]")),
@@ -501,6 +540,9 @@ STEP = "      - run: "
         (CI, STEP, "./pydoclint"),
         (CI, STEP, "predicate-type:"),
         (CI, STEP, "& "),
+        ("Makefile", "pyright\n", "npx -"),
+        ("Makefile", "pyright\nuses: ", "a/"),
+        ("package.json", '"pyright"', '"a": "'),
         (CI, STEP + "|\n", "          A=1\n"),
         (CI, STEP + "|\n", "          x/python.  -W\n"),
         (CI, STEP + ">\n", "          A=1\n"),

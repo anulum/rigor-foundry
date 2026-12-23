@@ -47,8 +47,9 @@ WORKFLOW = (
 )
 CONFIG = (
     "hypothesis==6.1 atheris clusterfuzzlite mutmut doctest-modules griffe check\n"
-    "import-linter deptry lowest-direct pytest-randomly xenon --max-absolute B\n"
-    "interrogate vulture pyright pint typeguard syrupy -Zsanitizer=address\n"
+    "import-linter lowest-direct pytest-randomly xenon --max-absolute B\n"
+    "interrogate pint typeguard syrupy -Zsanitizer=address\n"
+    "\tdeptry .\n\tvulture src\n\tpyright src\n"
     "loom cargo careful cargo hack cargo llvm-cov dvc cargo semver-checks\n"
     "cargo audit cargo deny miri kani\n"
     "clippy -D warnings cargo machete\n"

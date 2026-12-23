@@ -41,6 +41,7 @@ from .tier0_core_evidence import (
     notebooks,
     python_mutation_tests,
     python_property_tests,
+    runs_program,
     rust_mutation_tests,
     rust_property_tests,
 )
@@ -422,13 +423,13 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
             )
         ),
     ),
-    ("C19", _c(lambda view: view.has(r"\bdeptry\b"))),
+    ("C19", _c(lambda view: runs_program(view, "deptry"))),
     ("C20", _c(lambda view: view.has(r"lowest-direct|resolution[= ]lowest"))),
     ("C21", _c(lambda view: view.has(r"pytest-randomly"))),
     ("C22", _c(lambda view: view.has(r"\bxenon\b\s+--|radon cc|\"C90\"|\"C901\""))),
     ("C23", _c(has_docstring_enforcement)),
-    ("C24", _c(lambda view: view.has(r"\bvulture\b"))),
-    ("C25", _c(lambda view: view.has(r"\b(based)?pyright\b(?!\s*:\s*ignore|\\s)"))),
+    ("C24", _c(lambda view: runs_program(view, "vulture"))),
+    ("C25", _c(lambda view: runs_program(view, "(?:based)?pyright"))),
     ("C26", arm_lane_status),
     ("C27", _c(lambda view: view.has(NEXT_PYTHON, view.wf))),
     (

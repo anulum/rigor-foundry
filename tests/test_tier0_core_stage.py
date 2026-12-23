@@ -48,8 +48,9 @@ PYTHON_MARKERS = {
 BOTH_MARKERS = {"C02", "C05", "C08"}
 
 MARKERS = (
-    "pip install hypothesis mutmut doctest-modules griffe check import-linter deptry\n"
-    "lowest-direct pytest-randomly xenon --max-absolute B vulture pint syrupy\n"
+    "pip install hypothesis mutmut doctest-modules griffe check import-linter\n"
+    "lowest-direct pytest-randomly xenon --max-absolute B pint syrupy\n"
+    "\tdeptry .\n\tvulture src\n"
 )
 MARKED = {
     "Makefile": MARKERS,
@@ -179,7 +180,7 @@ def test_python_beside_another_language_keeps_only_its_own_practices(tmp_path: P
         tmp_path / "repository",
         PYTHON,
         OTHERS["typescript"],
-        {"Makefile": MARKERS + "pyright\n"},
+        {"Makefile": MARKERS + "\tpyright\n"},
     )
     assert {rows[row] for row in PYTHON_MARKERS | BOTH_MARKERS} == {"check"}
     assert (rows["C25"], rows["C27"], rows["C33"], rows["C15"]) == ("y", "gap", "gap", "n/a")

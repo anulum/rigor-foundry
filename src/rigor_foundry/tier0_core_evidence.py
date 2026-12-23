@@ -97,6 +97,50 @@ ARM_RUNNER = (
 TEST_PATH = r"^(?>.*?(?<![^/\n])tests?/).*"
 """A path from its start past its first test directory, for the name that has to follow."""
 
+_ARGUMENT = r"[ \t]+(?:-[\w-]|[$.{]|[\w.-]+/|src|test|tools|\S+$)"
+"""What follows a program in a call, but not in a sentence that starts with its name."""
+
+_BEFORE_A_PROGRAM = (
+    r"(?:run:|&&|\|\||;|if|then|\$\(|-m"
+    r"|(?:(?<![\w-])(?:npx|uvx)|(?:uv|poetry|pdm|hatch) run)(?:[ \t]+-\S+)*+)[ \t]*"
+)
+"""A step, a shell operator, ``python -m`` or a runner with its options."""
+
+
+def runs_program(view: Tier0View, name: str) -> bool:
+    """Return whether the repository calls a program or configures it.
+
+    An entry in a list of dependencies installs a program that nothing has to run, and a
+    text can name it. Neither is accepted. A line that holds the name alone is a call only
+    under the tab of a Makefile or in a workflow; elsewhere it can be such an entry.
+
+    Parameters
+    ----------
+    view : Tier0View
+        The repository.
+    name : str
+        A pattern of the program's name.
+
+    Returns
+    -------
+    bool
+        True for a call, a hook, an action or a table of settings of the program.
+    """
+    uses = (
+        rf"^[ \t]*(?:@|- )?{name}{_ARGUMENT}",
+        rf"(?<!\\\n)^\t@?{name}$",
+        rf"{_BEFORE_A_PROGRAM}{name}(?![\w-])",
+        rf"/\.?bin/{name}(?![\w-])",
+        rf"[\"']{name}(?:{_ARGUMENT}|[ \t]+[^\s\"']+[\"'])",
+        rf"[\"'](?!name[\"'])[\w:.-]+[\"']:[ \t]*[\"']{name}[\"']",
+        rf"run\(\s*[\"']{name}[\"']|\[\s*[\"']{name}[\"'],\s*[\"'][-./]",
+        rf"^\[tool\.{name}|id: {name}|uses:[ \t]*[\w./-]*?\b{name}",
+    )
+    alone_in_a_step = rf"(?<!\\\n)^ +{name}$"
+    return view.has(rf"\b{name}") and (
+        view.has("|".join(uses)) or view.has(alone_in_a_step, view.wf)
+    )
+
 
 def python_property_tests(view: Tier0View) -> bool:
     """Return whether the repository uses hypothesis."""

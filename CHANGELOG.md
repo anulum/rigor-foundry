@@ -790,6 +790,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `tier0-audit` rows C19, C24 and C25 ask that something runs or configures deptry,
+  Vulture or Pyright. An entry in a list of dependencies, a lock file or a sentence that
+  names the program no longer counts.
 - `tier0-audit` rows F36 and F38 count the official `reuse` hook of `pre-commit`, whose
   configuration does not hold the words `reuse lint`. The command is the one the hook
   runs, with the configuration's own `entry`, `args` and `stages`.
