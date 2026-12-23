@@ -46,20 +46,36 @@ SANITIZER = (
 A list is read to its own end or for ten entries, never on into the next one.
 """
 
+_EVERY_WARNING = r"error(?:::Warning)?(?![\w:.-])"
+"""The ``error`` action for every warning, never for one class, message or module."""
+
 _WARNING_FILTERS = (
-    r"filterwarnings\s*=\s*+(?:\[\s*(?:(?:\"(?:\\.|[^\"\\\n])*\"|'[^'\n]*')\s*,\s*){0,99}[\"']"
-    r"|(?:[^\n=\[]*+\n[ \t]++(?=\S))*)error\b"
+    r"filterwarnings\s*=[^\S\n]*+(?:\[\s*(?:(?:\"(?:\\.|[^\"\\\n])*\"|'[^'\n]*')\s*,\s*)*[\"']"
+    r"|(?:(?:(?!filterwarnings)[^\n])*+\n(?:[^\S\n]*+\n)*+[ \t]++)*)" + _EVERY_WARNING
 )
-"""An ``error`` filter by itself, in a TOML list of strings or on a line of an INI list."""
+"""That action by itself, in a TOML list of strings or on a line of an INI list.
+
+An INI list is read up to the next setting of the same name, never from both. An empty
+line does not end it, as pytest reads on behind one.
+"""
 
 WARNINGS_ARE_ERRORS = "|".join(
     (
         _WARNING_FILTERS,
-        r"(?<![-\w])-W\s+[\"']?error",
-        words_in_order(r"\b(?:python[\d.]*|pytest)\s", "-Werror"),
+        r"(?<![-\w])-W\s+[\"']?" + _EVERY_WARNING,
+        words_in_order(r"\b(?:python[\d.]*|pytest)\s", "-W" + _EVERY_WARNING),
     )
 )
-"""Python or pytest told to raise on a warning; a compiler's ``-Werror`` is not enough."""
+"""Python or pytest told to raise on every warning; a compiler's ``-Werror`` is not enough."""
+
+UNCERTAINTY_FIELD = (
+    r"uncertainty\w*[\"']?[[:space:]]*[:=]"
+    r"|(^|,)[\"']?\w*uncertainty\w*[\"']?(,|$)"
+)
+"""A named field for the uncertainty: a key, an attribute, or a column of a CSV file.
+
+The word in prose states none, and neither do the digits 21031 inside a measured number.
+"""
 
 BENCHMARK_TOOL = (
     r"^[ \t]*criterion(?:\s*=\s*(?:\{|[\"'][\d^~=<>*])|\.workspace\s*=)"

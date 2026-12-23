@@ -78,7 +78,7 @@ COMPLETE = {
     "pylock.toml": "lock-version = 1\n",
     "models/weights.safetensors": "weights\n",
     "docs/constants.md": "CODATA 2022.\n",
-    "benchmarks/results.md": "GUM uncertainty.\n",
+    "benchmarks/results.json": '{"uncertainty": 0.1}\n',
 }
 
 

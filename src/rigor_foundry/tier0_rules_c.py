@@ -33,6 +33,7 @@ from .tier0_core_evidence import (
     NEXT_PYTHON,
     SANITIZER,
     TEST_PATH,
+    UNCERTAINTY_FIELD,
     WARNINGS_ARE_ERRORS,
     benchmarks,
     fuzz_targets,
@@ -538,7 +539,7 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
         "C50",
         _c(
             lambda view: view.tree(
-                r"\bGUM\b|uncertainty|21031", ":(glob)**/bench/**", ":(glob)**/benchmarks/**"
+                UNCERTAINTY_FIELD, ":(glob)**/bench/**", ":(glob)**/benchmarks/**"
             ),
             benchmarks,
             absent="check",

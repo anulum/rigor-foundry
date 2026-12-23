@@ -804,8 +804,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - A hint is not the practice. C05 is `check` where only test files are named after a
     mutation, C26 where a workflow names the ARM64 architecture without such a runner,
     and C49 where the text does not name CODATA 2022.
-  - C50 reads stated uncertainty in the benchmark folders only, not anywhere in the
-    repository.
+  - C29 asks for the `error` action on every warning. A filter for one class, such as
+    `error::DeprecationWarning`, no longer satisfies it.
+  - C50 asks for a named uncertainty field in a benchmark folder. The word in prose, or
+    the digits 21031 inside a number, no longer satisfy it.
   - More forms of the same evidence count: a step such as `make sbom` (F07), an own tool
     named after mutants (C05), `filterwarnings` in `pytest.ini` or not first in its list
     (C29), and sanitizers in a YAML list (C35).
