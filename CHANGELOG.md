@@ -787,6 +787,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     another host and a wrong size stay final.
   - Every curl call of the workflows and actions repeats a failed transfer and has time
     limits. `python -m tools.check_action_pins` refuses a call without them.
+- `rigor tier0-audit` starts row R17, the scan of container images, for any workflow that
+  pushes an image, and no longer for `.clusterfuzzlite/Dockerfile` alone. That image lives
+  for one CI job.
 - `rigor tier0-audit` no longer accepts words that only look like a tool. A row that
   was `y` by accident is now `gap`, `check` or `owner`, so compare results of the same
   version only.

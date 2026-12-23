@@ -127,6 +127,45 @@ def test_an_empty_released_repository_shows_gaps_owners_checks_and_inapplicable_
     }
 
 
+FUZZER_IMAGE = {".clusterfuzzlite/Dockerfile": "FROM gcr.io/oss-fuzz-base/base-builder\n"}
+PUSHES = {
+    ".github/workflows/image.yml": "on: push\njobs: {image: {steps: [{with: {push: true}}]}}\n"
+}
+
+
+@pytest.mark.parametrize(
+    ("files", "status"),
+    [
+        (FUZZER_IMAGE, "n/a"),
+        ({**FUZZER_IMAGE, "Dockerfile": "FROM scratch\n"}, "gap"),
+        ({**FUZZER_IMAGE, "deploy/Dockerfile.gpu": "FROM scratch\n"}, "gap"),
+        ({".devcontainer/Dockerfile": "FROM scratch\n"}, "gap"),
+        ({"tools/.clusterfuzzlite/Dockerfile": "FROM scratch\n"}, "gap"),
+        ({**FUZZER_IMAGE, **PUSHES}, "gap"),
+        (PUSHES, "gap"),
+        ({"docs/MyDockerfile": "FROM scratch\n"}, "n/a"),
+        ({**FUZZER_IMAGE, ".github/workflows/scan.yml": "run: trivy fs .\n"}, "n/a"),
+        ({"Dockerfile": "FROM scratch\n", ".github/workflows/scan.yml": "run: trivy fs .\n"}, "y"),
+    ],
+)
+def test_the_image_scan_applies_to_images_that_someone_runs_or_receives(
+    tmp_path: Path, files: dict[str, str], status: str
+) -> None:
+    """The fuzzer's build image alone needs no scan; every other image does.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    files : dict[str, str]
+        The committed files.
+    status : str
+        The expected status of the row.
+    """
+    view = release_view(tmp_path / "demo", {"README.md": "# x\n", **files})
+    assert evaluate_release_rows(view)["R17"] == status
+
+
 def test_slsa_provenance_is_pending_before_a_release(tmp_path: Path) -> None:
     """Ported: an unreleased repository with a signer workflow is ``pending``."""
     files = {RELEASE: VALID_CALLER_WF, REUSABLE: VALID_REUSABLE_WF}

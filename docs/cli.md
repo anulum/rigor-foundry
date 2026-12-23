@@ -198,6 +198,11 @@ practice where it configures or runs it. It does not prove that the last run pas
   stays, and a string that nothing closes shows nothing.
 - Texts and docstrings of the scripts in `tools/` and `scripts/` still count.
 
+R17, the scan of container images, is `n/a` when `.clusterfuzzlite/Dockerfile` is the only
+Dockerfile and no workflow pushes an image. ClusterFuzzLite builds that image for one CI
+job and nobody receives it (ruling of 2026-12-22). The audit does not check that its base
+image is pinned by digest.
+
 The result is printed, or written to a new file with `--out`. The command exits 0
 once the audit is complete, whatever the cells say.
 

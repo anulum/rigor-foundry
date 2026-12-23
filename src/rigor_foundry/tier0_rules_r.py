@@ -23,7 +23,6 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from .tier0_rules_f import docker
 from .tier0_rules_p import generated
 from .tier0_slsa_packets import VerifiedPacket, packet_verifies_repo
 from .tier0_slsa_workflows import matching_l3_signer_workflows
@@ -46,6 +45,29 @@ _VEX_FILE = words_in_order(r"\bvex\b", r"\.json", r"[\w.-]")
 """The name of a VEX document, never the instruction encoding of the same name."""
 
 _PUSHES_IMAGE = r"docker/build-push-action|(?<![-\w])push:\s*true"
+
+
+def has_image_to_scan(view: Tier0View) -> bool:
+    """Return whether someone runs or receives a container image of the repository.
+
+    ClusterFuzzLite builds ``.clusterfuzzlite/Dockerfile`` for one CI job on a base image
+    of OSS-Fuzz, whose findings belong to the maintainers of that image. That file alone
+    therefore starts no scan. Any other Dockerfile does, also one that no workflow pushes,
+    and so does a workflow that pushes an image, whatever the path of its Dockerfile.
+
+    Parameters
+    ----------
+    view : Tier0View
+        The repository.
+
+    Returns
+    -------
+    bool
+        Whether the image scan applies.
+    """
+    return view.file(r"^(?!\.clusterfuzzlite/)(.*/)?Dockerfile") or view.has(
+        _PUSHES_IMAGE, view.wf
+    )
 
 
 def slsa_provenance_status(view: Tier0View) -> Status:
@@ -187,7 +209,7 @@ R_ROWS: tuple[tuple[str, Rule], ...] = (
     ("R14", _r(lambda view: view.has("openvex|vexctl|" + _VEX_FILE))),
     ("R15", _r(lambda view: view.has(r"auditwheel|abi3audit"), lambda view: view.native)),
     ("R16", _r(lambda view: view.remote.pypi_reviewer)),
-    ("R17", _r(lambda view: view.has(r"trivy|grype", view.wf), docker)),
+    ("R17", _r(lambda view: view.has(r"trivy|grype", view.wf), has_image_to_scan)),
     (
         "R18",
         _r(
