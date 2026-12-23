@@ -63,6 +63,7 @@ def copy_workflow_repository(destination: Path) -> Path:
         "pyproject.toml",
         "tools/__init__.py",
         "tools/_repository.py",
+        "tools/command_limit.py",
         "tools/ci_workflows.py",
         "tools/ci_native_workflows.py",
         "tools/ci_editor_workflows.py",

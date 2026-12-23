@@ -24,6 +24,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from tools.command_limit import COMMAND_SECONDS
 from tools.pinned_download import PinnedAsset, fetch
 
 _ORIGIN = "security.ubuntu.com"
@@ -120,7 +121,7 @@ def installed_version(package: str) -> str | None:
         capture_output=True,
         shell=False,
         text=True,
-        timeout=10,
+        timeout=COMMAND_SECONDS,
     )
     # A multi-arch package has one line per architecture; a package dpkg does
     # not know prints nothing on stdout.

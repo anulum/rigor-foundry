@@ -66,6 +66,7 @@ def metadata_repository(tmp_path: Path) -> Path:
         "src/rigor_foundry/version.py",
         "tools/__init__.py",
         "tools/_repository.py",
+        "tools/command_limit.py",
         "tools/check_metadata.py",
     ):
         destination = repository / relative

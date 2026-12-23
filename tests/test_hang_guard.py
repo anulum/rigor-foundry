@@ -5,12 +5,16 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — tests wait for what they start with one shared limit
-"""A number of seconds beside a started program makes a test depend on how busy the host is."""
+"""A number of seconds beside a started program makes it depend on how busy the host is."""
 
 import ast
 from pathlib import Path
 
 import pytest
+
+from rigor_foundry.audit_primitives import DEFAULT_COMMAND_TIMEOUT_SECONDS
+from tools import check_consumer_outputs, check_project_memory_privacy, command_limit
+from tools._repository import ROOT
 
 _STARTS = frozenset({"run", "call", "check_call", "check_output"})
 _WAITS = frozenset({"wait", "communicate", "join", "result"})
@@ -22,7 +26,7 @@ def numeric_limits(source: str) -> list[str]:
     Parameters
     ----------
     source : str
-        The Python source of one test file.
+        The Python source of one file.
 
     Returns
     -------
@@ -85,3 +89,30 @@ def test_no_test_waits_for_a_number_of_seconds() -> None:
     assert Path(__file__) in files
     waits = {path.name: numeric_limits(path.read_text(encoding="utf-8")) for path in files}
     assert {name: calls for name, calls in waits.items() if calls} == {}
+
+
+def test_no_tool_waits_for_a_number_of_seconds() -> None:
+    """Every command that a tool calls has the shared limit or a limit from its caller."""
+    files = sorted((ROOT / "tools").rglob("*.py"))
+    assert ROOT / "tools" / "check_consumer_outputs.py" in files
+    waits = {path.name: numeric_limits(path.read_text(encoding="utf-8")) for path in files}
+    assert {name: calls for name, calls in waits.items() if calls} == {}
+
+
+@pytest.mark.parametrize(
+    "seconds",
+    [
+        command_limit.COMMAND_SECONDS,
+        check_consumer_outputs.COMMAND_SECONDS,
+        check_project_memory_privacy.COMMAND_SECONDS,
+    ],
+)
+def test_the_tools_and_the_package_share_one_limit(seconds: int) -> None:
+    """A copy for a tool that starts without the package holds the value of the package.
+
+    Parameters
+    ----------
+    seconds : int
+        The limit that one such module states.
+    """
+    assert seconds == DEFAULT_COMMAND_TIMEOUT_SECONDS

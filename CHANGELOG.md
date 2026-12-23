@@ -800,6 +800,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   ended after five seconds, the sandbox probe of `rigor doctor` as well, and a Git
   command after 30. Each may now take 300 seconds; for a sandbox query the policy's
   `timeout_seconds` counts when it is longer.
+- The output check of the consumer Action gave each Git call ten seconds, so a busy
+  runner could end the Action before the scan. This check and the other tools here now
+  have the same 300 seconds for each command that they call.
 - A failed transfer of a pinned tool no longer ends a hosted run at the first attempt.
   - The installers share `tools/pinned_download.py`: five attempts with growing waits
     for connection failures, bodies that end early and server errors. A client error,

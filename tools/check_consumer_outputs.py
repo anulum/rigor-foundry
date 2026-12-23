@@ -13,8 +13,12 @@ import argparse
 import os
 import subprocess
 from pathlib import Path
+from typing import Final
 
 _GIT = "/usr/bin/git"
+
+COMMAND_SECONDS: Final = 300
+"""The limit of ``tools.command_limit``; the Action starts this file alone, without that one."""
 
 
 def _git(root: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
@@ -25,7 +29,7 @@ def _git(root: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         shell=False,
         text=True,
-        timeout=10,
+        timeout=COMMAND_SECONDS,
     )
 
 

@@ -33,6 +33,7 @@ from typing import Final
 import yaml
 
 from tools._repository import ROOT, RepositoryError, read_text, visible_files
+from tools.command_limit import COMMAND_SECONDS
 from tools.lint_executables import (
     HADOLINT,
     SHELLCHECK,
@@ -200,7 +201,7 @@ def linter_report(argv: Sequence[str], root: Path, script: str | None = None) ->
         capture_output=True,
         shell=False,
         text=True,
-        timeout=120,
+        timeout=COMMAND_SECONDS,
     )
     if completed.returncode == 0:
         return ""

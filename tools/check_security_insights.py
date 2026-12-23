@@ -25,6 +25,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Final
 
+from tools.command_limit import COMMAND_SECONDS
+
 SCHEMA_URL: Final = (
     "https://raw.githubusercontent.com/ossf/security-insights-spec/"
     "701ac2a02ef17fc8b316f5df685428773c51372a/spec/schema.cue"
@@ -85,7 +87,7 @@ def check(cue: Path, schema: Path, document: Path) -> None:
         text=True,
         check=False,
         shell=False,
-        timeout=120,
+        timeout=COMMAND_SECONDS,
     )
     if completed.returncode != 0:
         raise SecurityInsightsError(

@@ -16,10 +16,15 @@ import subprocess
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import Final
 
 PRIVATE_ROOT = "agentic_project_memory"
 PORTABLE_IGNORE_RULE = f"/{PRIVATE_ROOT}/"
 _GIT = "/usr/bin/git"
+
+COMMAND_SECONDS: Final = 300
+"""The limit of ``tools.command_limit``; this file also runs alone, without that one."""
+
 _MAX_ENTRIES = 10_000
 _MAX_INVENTORY_BYTES = 16 * 1024 * 1024
 
@@ -59,7 +64,7 @@ def _git(
         capture_output=True,
         input=input_data,
         shell=False,
-        timeout=10,
+        timeout=COMMAND_SECONDS,
     )
 
 

@@ -59,6 +59,7 @@ def audit_root(tmp_path: Path) -> Path:
         NODE_LOCK,
         "tools/__init__.py",
         "tools/_repository.py",
+        "tools/command_limit.py",
         "tools/check_dependency_audits.py",
         "tools/ci_workflows.py",
         "tools/ci_native_workflows.py",
@@ -462,6 +463,7 @@ def test_actual_guard_cli_accepts_and_refuses(audit_root: Path) -> None:
     for name in (
         "__init__.py",
         "_repository.py",
+        "command_limit.py",
         "check_dependency_audits.py",
         "check_dependency_waivers.py",
     ):
