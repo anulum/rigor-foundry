@@ -318,10 +318,11 @@ def test_context_source_coverage_cannot_be_removed_or_weakened(
         ("test", "Fetch the pinned Security Insights schema"),
         (
             "quality",
-            "Shell scripts and container definitions (pinned ShellCheck and Hadolint)",
+            "Workflows, shell scripts and container definitions",
         ),
         ("quality", "YAML, Markdown and TOML formats"),
-        ("test", "Install the pinned ShellCheck, Hadolint and Taplo"),
+        ("quality", "Install the pinned Actionlint, ShellCheck, Hadolint and Taplo"),
+        ("test", "Install the pinned Actionlint, ShellCheck, Hadolint and Taplo"),
     ],
 )
 def test_the_tier0_gate_steps_cannot_be_removed_or_weakened(
@@ -353,6 +354,27 @@ def test_the_tier0_gate_steps_cannot_be_removed_or_weakened(
         step["if"] = "${{ success() }}"
     else:
         step["continue-on-error"] = True
+    write_workflow(path, document)
+    assert ci_workflow_errors(root)
+
+
+def test_the_linters_are_installed_before_they_run(tmp_path: Path) -> None:
+    """The check of the pinned linters cannot stand before their installation.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Copied actual workflow repository.
+    """
+    root = copy_workflow_repository(tmp_path)
+    path = root / CI_WORKFLOWS["quality"]
+    document = read_workflow(path)
+    steps = document["jobs"]["quality"]["steps"]
+    install = next(
+        step for step in steps if str(step.get("name")).startswith("Install the pinned")
+    )
+    steps.remove(install)
+    steps.append(install)
     write_workflow(path, document)
     assert ci_workflow_errors(root)
 

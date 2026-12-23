@@ -306,11 +306,11 @@ jobs:
         python -m tools.install_osv_scanner
     - *id003
     - *id004
-    - name: Install the pinned ShellCheck, Hadolint and Taplo
+    - name: Install the pinned Actionlint, ShellCheck, Hadolint and Taplo
       shell: bash
       run: |
         set -euo pipefail
-        for name in shellcheck hadolint taplo; do
+        for name in actionlint shellcheck hadolint taplo; do
           curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 120 --retry 5 --retry-all-errors --output "$RUNNER_TEMP/$name.download" "$(python -m tools.lint_executables url "$name")"
           python -m tools.lint_executables install "$name" --download "$RUNNER_TEMP/$name.download"
         done

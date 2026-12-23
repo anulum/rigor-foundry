@@ -26,6 +26,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   local preflight includes it. The hosted quality job alone ran it before, so a
   misspelt word was found only after the push. It also holds the prose of every
   Markdown page to British English.
+- `python -m tools.check_shell_and_containers` (`make lint-shell`) also runs the pinned
+  Actionlint 1.7.12 over the workflow files. Only the hosted quality job ran it before,
+  with whatever ShellCheck the runner had.
 - `python -m tools.check_text_formats` (`make lint-formats`) runs yamllint 1.38.0,
   PyMarkdown 0.9.43 and Taplo 0.10.0 over every YAML, Markdown and TOML file.
   - Only the three policy files at the repository root apply. A file that its linter

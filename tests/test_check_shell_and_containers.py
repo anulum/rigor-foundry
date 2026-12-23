@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — shell and container definition lint tests
-"""Run the pinned ShellCheck and Hadolint over real repositories, clean and defective."""
+"""Run the pinned linters over real repositories, clean and defective."""
 
 from __future__ import annotations
 
@@ -25,10 +25,18 @@ from tools.check_shell_and_containers import (
     lint,
     main,
     shell_scripts,
+    workflow_files,
 )
-from tools.lint_executables import HADOLINT, SHELLCHECK, default_path
+from tools.lint_executables import ACTIONLINT, HADOLINT, SHELLCHECK, default_path
 
+_WORKFLOW = {
+    ".github/workflows/ci.yml": (
+        "name: CI\non: push\njobs:\n  test:\n    runs-on: ubuntu-24.04\n    steps:\n"
+        "      - run: ls\n"
+    ),
+}
 _CLEAN = {
+    **_WORKFLOW,
     "tool.sh": "#!/bin/sh\nprintf '%s\\n' \"$1\"\n",
     "Dockerfile": "FROM scratch\nUSER 1\n",
 }
@@ -70,7 +78,7 @@ def _lint(root: Path) -> tuple[str, ...]:
     tuple[str, ...]
         The reports.
     """
-    return lint(default_path(SHELLCHECK), default_path(HADOLINT), root)
+    return lint(default_path(ACTIONLINT), default_path(SHELLCHECK), default_path(HADOLINT), root)
 
 
 def test_this_repository_passes_with_every_surface_read(
@@ -84,7 +92,12 @@ def test_this_repository_passes_with_every_surface_read(
         Captures the messages.
     """
     assert main([]) == 0, capsys.readouterr().err
-    assert "ShellCheck 0.12.0 and Hadolint 2.17.0 report nothing" in capsys.readouterr().out
+    assert capsys.readouterr().out == (
+        "Actionlint 1.7.12, ShellCheck 0.12.0 and Hadolint 2.17.0 report nothing\n"
+    )
+    assert {".github/workflows/ci.yml", ".github/workflows/ci-quality.yml"} <= set(
+        workflow_files()
+    )
     assert "tools/run_semgrep.sh" in shell_scripts()
     assert container_definitions() == ("Dockerfile",)
     labels = [step.label for step in action_steps()]
@@ -167,7 +180,7 @@ def test_action_steps_keep_their_shell_and_blank_their_expressions(tmp_path: Pat
 
 
 def test_a_defect_on_each_surface_is_reported(tmp_path: Path) -> None:
-    """An unquoted variable, a bash form in a sh step and a floating tag are all named.
+    """An unquoted variable, a bash form in a sh step, a wrong key and a floating tag are named.
 
     Parameters
     ----------
@@ -183,12 +196,26 @@ def test_a_defect_on_each_surface_is_reported(tmp_path: Path) -> None:
             "action.yml": (
                 "runs:\n  using: composite\n  steps:\n    - {shell: sh, run: '[[ -n $HOME ]]'}\n"
             ),
+            ".github/workflows/ci.yml": (
+                "name: CI\non: push\njobs:\n  test:\n    runs-on: ubuntu-24.04\n    steps:\n"
+                "      - run: rm $1\n        shel: bash\n"
+            ),
+            ".github/workflows/later.yaml": "name: Later\non: push\njobs: {}\n",
+            ".github/workflows/nested/other.yml": "not a workflow\n",
+            "docs/.github/workflows/sample.yml": "not a workflow\n",
+            ".github/workflows/private.yml": "a file that Git ignores\n",
+            ".gitignore": "private.yml\n",
         },
     )
-    script, step, container = _lint(root)
+    assert workflow_files(root) == (".github/workflows/ci.yml", ".github/workflows/later.yaml")
+    script, step, workflow, container = _lint(root)
     assert "tool.sh:2:4: note: Double quote" in script and "SC2086" in script
     assert step.startswith("action.yml step 1\n") and "SC3010" in step
     assert "Dockerfile:1 DL3007" in container
+    assert ".github/workflows/ci.yml:7:9: shellcheck reported issue" in workflow
+    assert "SC2086" in workflow
+    assert '.github/workflows/ci.yml:8:9: unexpected key "shel"' in workflow
+    assert ".github/workflows/later.yaml:3:" in workflow and "private.yml" not in workflow
 
 
 def test_a_step_is_read_whatever_form_its_shell_takes(tmp_path: Path) -> None:
@@ -235,13 +262,16 @@ def test_an_inline_shellcheck_directive_is_a_finding_wherever_it_stands(tmp_path
             ".github/workflows/ci.yml": (
                 "on: push\njobs:\n  call:\n    uses: ./.github/workflows/other.yaml\n"
                 "  test:\n    runs-on: ubuntu-24.04\n    steps:\n"
-                "      - uses: actions/checkout@v1\n"
+                "      - uses: ./local\n"
                 "      - run: |\n          set -e\n          # shellcheck disable=SC2086\n"
                 "          rm $1\n"
             ),
             ".github/workflows/other.yaml": (
                 "on: workflow_call\njobs:\n  called:\n    runs-on: ubuntu-24.04\n    steps:\n"
-                "      - run: '# shellcheck source=/dev/null'\n"
+                "      - run: |\n          # shellcheck source=/dev/null\n          . ./values\n"
+            ),
+            "local/action.yml": (
+                "name: Local\ndescription: Local\nruns:\n  using: composite\n  steps: []\n"
             ),
             "docs/ci.yml": "Write `# shellcheck disable=SC2086` never.\n",
             "prose.sh": "#!/bin/sh\n# Read by shellcheck in CI; ShellCheck is pinned.\n",
@@ -270,14 +300,20 @@ def test_configuration_files_and_pragmas_cannot_lower_the_check(tmp_path: Path) 
     root = _repository(
         tmp_path / "repository",
         {
+            ".github/workflows/ci.yml": _WORKFLOW[".github/workflows/ci.yml"].replace(
+                "ls\n", "rm $1\n"
+            ),
+            ".github/actionlint.yaml": (
+                "paths:\n  .github/workflows/ci.yml:\n    ignore: ['shellcheck reported.+']\n"
+            ),
             "tool.sh": "#!/bin/sh\nrm $1\n",
             ".shellcheckrc": "disable=all\n",
             "Dockerfile": "# hadolint ignore=DL3007\nFROM debian:latest\nUSER 1\n",
             ".hadolint.yaml": "ignored: [DL3007]\n",
         },
     )
-    script, container = _lint(root)
-    assert "SC2086" in script
+    script, workflow, container = _lint(root)
+    assert "SC2086" in script and "SC2086" in workflow
     assert "DL3007" in container
     lowered = {"SHELLCHECK_OPTS": "--exclude=SC2086", "HADOLINT_IGNORE": "DL3007"}
     completed = subprocess.run(  # nosec B603
@@ -290,7 +326,7 @@ def test_configuration_files_and_pragmas_cannot_lower_the_check(tmp_path: Path) 
         timeout=HANG_GUARD_SECONDS,
     )
     assert completed.returncode == 1
-    assert "SC2086" in completed.stderr and "DL3007" in completed.stderr
+    assert completed.stderr.count("SC2086") >= 2 and "DL3007" in completed.stderr
 
 
 def test_file_names_that_begin_with_a_dash_are_files_not_options(tmp_path: Path) -> None:
@@ -303,14 +339,18 @@ def test_file_names_that_begin_with_a_dash_are_files_not_options(tmp_path: Path)
     """
     root = _repository(
         tmp_path / "repository",
-        {"-e.sh": "#!/bin/sh\nrm $1\n", "-t.dockerfile": "FROM debian:latest\nUSER 1\n"},
+        {
+            **_WORKFLOW,
+            "-e.sh": "#!/bin/sh\nrm $1\n",
+            "-t.dockerfile": "FROM debian:latest\nUSER 1\n",
+        },
     )
     script, container = _lint(root)
     assert "-e.sh:2" in script and "SC2086" in script
     assert "-t.dockerfile:1 DL3007" in container
 
 
-@pytest.mark.parametrize("absent", ["tool.sh", "Dockerfile"])
+@pytest.mark.parametrize("absent", ["tool.sh", "Dockerfile", ".github/workflows/ci.yml"])
 def test_a_repository_without_one_surface_is_not_passed_unread(
     tmp_path: Path, absent: str
 ) -> None:
@@ -325,7 +365,7 @@ def test_a_repository_without_one_surface_is_not_passed_unread(
     """
     files = {name: text for name, text in _CLEAN.items() if name != absent}
     assert _lint(_repository(tmp_path / "repository", files)) == (
-        "no shell script or no container definition was found to lint",
+        "no workflow, no shell script or no container definition was found to lint",
     )
 
 
@@ -338,7 +378,11 @@ def test_a_linter_that_fails_silently_is_reported_by_its_code(tmp_path: Path) ->
         Holds the repository.
     """
     root = _repository(tmp_path / "repository", _CLEAN)
-    reports = lint(Path("/usr/bin/false"), default_path(HADOLINT), root)
+    failing = Path("/usr/bin/false")
+    reports = lint(default_path(ACTIONLINT), failing, default_path(HADOLINT), root)
+    assert reports[0] == "false exited with code 1"
+    assert "/usr/bin/false" in reports[1]
+    reports = lint(failing, default_path(SHELLCHECK), default_path(HADOLINT), root)
     assert reports == ("false exited with code 1",)
 
 
@@ -357,6 +401,8 @@ def test_the_command_reports_findings_and_refuses_other_executables(
     root = _repository(tmp_path / "repository", {**_CLEAN, "tool.sh": "#!/bin/sh\nrm $1\n"})
     assert main(["--root", str(root)]) == 1
     assert "SC2086" in capsys.readouterr().err
+    assert main(["--actionlint", "/usr/bin/false"]) == 1
+    assert "/usr/bin/false is not the pinned actionlint 1.7.12" in capsys.readouterr().err
     assert main(["--shellcheck", "/usr/bin/false"]) == 1
     assert "/usr/bin/false is not the pinned shellcheck 0.12.0" in capsys.readouterr().err
     assert main(["--hadolint", "/usr/bin/false"]) == 1

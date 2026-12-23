@@ -5,14 +5,15 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — shell and container definition lint
-"""Lint every shell script, composite action shell step and container definition.
+"""Lint every workflow, shell script, composite action shell step and container definition.
 
+Actionlint reads the workflow files and passes their shell steps to ShellCheck.
 ShellCheck reads the repository's shell scripts, found by name or by interpreter line,
-and the shell steps of its composite actions; Actionlint reads only workflow files.
-Hadolint reads the container definitions. Both executables must be the pinned ones.
-Both report every severity and take their settings from the command line alone: a
-``.shellcheckrc``, a ``.hadolint.yaml`` or a variable such as ``SHELLCHECK_OPTS`` or
-``HADOLINT_IGNORE`` cannot lower the check. ShellCheck has no option that switches its
+and the shell steps of its composite actions, which Actionlint does not read. Hadolint
+reads the container definitions. The three executables must be the pinned ones. They
+report every severity and take their settings from the command line alone: an
+``actionlint.yaml``, a ``.shellcheckrc``, a ``.hadolint.yaml`` or a variable such as
+``SHELLCHECK_OPTS`` or ``HADOLINT_IGNORE`` cannot lower the check. ShellCheck has no option that switches its
 inline directives off, so a directive is itself a finding, also in a workflow step,
 which Actionlint passes to ShellCheck. A step whose shell this check does not know is
 a finding too.
@@ -35,6 +36,7 @@ import yaml
 from tools._repository import ROOT, RepositoryError, read_text, visible_files
 from tools.command_limit import COMMAND_SECONDS
 from tools.lint_executables import (
+    ACTIONLINT,
     HADOLINT,
     SHELLCHECK,
     ExecutablePinError,
@@ -55,7 +57,7 @@ _DIRECTIVE: Final = re.compile(r"#[^\S\n]*shellcheck\s")
 _EXPRESSION: Final = re.compile(r"\$\{\{.*?\}\}")
 _SHELLCHECK_OPTIONS: Final = ("--norc", "--severity=style", "--color=never", "--format=gcc")
 _HADOLINT_CONFIG: Final = "ignored: []\n"
-# Both linters read option variables, so they get a closed environment.
+# The linters read option variables, so they get a closed environment.
 _ENVIRONMENT: Final = {"LC_ALL": "C.UTF-8", "PATH": "/usr/bin:/bin"}
 
 
@@ -86,6 +88,24 @@ def shell_scripts(root: Path = ROOT) -> tuple[str, ...]:
         for path in visible_files(root)
         if (root / path).is_file()
         and (path.suffix in _SHELL_SUFFIXES or _SHELL_LINE.match(read_text(path, root) or ""))
+    )
+
+
+def workflow_files(root: Path = ROOT) -> tuple[str, ...]:
+    """Return the repository's workflow files.
+
+    Parameters
+    ----------
+    root : Path
+        The repository.
+
+    Returns
+    -------
+    tuple[str, ...]
+        Relative paths of the YAML files directly in the workflow directory.
+    """
+    return tuple(
+        path.as_posix() for path in visible_files(root) if _WORKFLOW.fullmatch(path.as_posix())
     )
 
 
@@ -158,15 +178,14 @@ def directives(root: Path = ROOT) -> tuple[str, ...]:
         for path in shell_scripts(root)
     ]
     texts.extend((step.label, step.script) for step in action_steps(root))
-    for path in visible_files(root):
-        if _WORKFLOW.fullmatch(path.as_posix()):
-            workflow = yaml.safe_load((root / path).read_text(encoding="utf-8"))
-            texts.extend(
-                (f"{path.as_posix()} job {name} step {number}", step["run"])
-                for name, job in workflow["jobs"].items()
-                for number, step in enumerate(job.get("steps", ()), start=1)
-                if "run" in step
-            )
+    for path in workflow_files(root):
+        workflow = yaml.safe_load((root / path).read_text(encoding="utf-8"))
+        texts.extend(
+            (f"{path} job {name} step {number}", step["run"])
+            for name, job in workflow["jobs"].items()
+            for number, step in enumerate(job.get("steps", ()), start=1)
+            if "run" in step
+        )
     return tuple(
         f"{label}:{number}: a ShellCheck directive could lower the check; change the code instead"
         for label, text in texts
@@ -209,11 +228,13 @@ def linter_report(argv: Sequence[str], root: Path, script: str | None = None) ->
     return report or f"{Path(argv[0]).name} exited with code {completed.returncode}"
 
 
-def lint(shellcheck: Path, hadolint: Path, root: Path = ROOT) -> tuple[str, ...]:
+def lint(actionlint: Path, shellcheck: Path, hadolint: Path, root: Path = ROOT) -> tuple[str, ...]:
     """Return every linter report over the repository.
 
     Parameters
     ----------
+    actionlint : Path
+        The Actionlint executable.
     shellcheck : Path
         The ShellCheck executable.
     hadolint : Path
@@ -224,14 +245,15 @@ def lint(shellcheck: Path, hadolint: Path, root: Path = ROOT) -> tuple[str, ...]
     Returns
     -------
     tuple[str, ...]
-        The reports; empty when both linters accept every file. An inline ShellCheck
-        directive, an action step in an unknown shell and a repository without shell
-        scripts or container definitions are reported, never passed unread.
+        The reports; empty when the linters accept every file. An inline ShellCheck
+        directive, an action step in an unknown shell and a repository without workflows,
+        shell scripts or container definitions are reported, never passed unread.
     """
+    workflows = workflow_files(root)
     scripts = shell_scripts(root)
     containers = container_definitions(root)
-    if not scripts or not containers:
-        return ("no shell script or no container definition was found to lint",)
+    if not workflows or not scripts or not containers:
+        return ("no workflow, no shell script or no container definition was found to lint",)
     reports = list(directives(root))
     reports.append(linter_report([str(shellcheck), *_SHELLCHECK_OPTIONS, "--", *scripts], root))
     for step in action_steps(root):
@@ -244,7 +266,22 @@ def lint(shellcheck: Path, hadolint: Path, root: Path = ROOT) -> tuple[str, ...]
             step.script,
         )
         reports.append(f"{step.label}\n{report}" if report else "")
-    with tempfile.TemporaryDirectory(prefix="rigor-hadolint-") as directory:
+    with tempfile.TemporaryDirectory(prefix="rigor-linters-") as directory:
+        workflow_config = Path(directory) / "actionlint.yaml"
+        workflow_config.write_text("", encoding="utf-8")
+        reports.append(
+            linter_report(
+                [
+                    str(actionlint),
+                    "-no-color",
+                    f"-config-file={workflow_config}",
+                    f"-shellcheck={shellcheck}",
+                    "-pyflakes=",
+                    *workflows,
+                ],
+                root,
+            )
+        )
         config = Path(directory) / "hadolint.yaml"
         config.write_text(_HADOLINT_CONFIG, encoding="utf-8")
         reports.append(
@@ -270,24 +307,29 @@ def main(argv: Sequence[str] | None = None) -> int:
     Parameters
     ----------
     argv : Sequence[str] | None
-        ``[--shellcheck PATH] [--hadolint PATH] [--root PATH]``; None reads the
-        process arguments.
+        ``[--actionlint PATH] [--shellcheck PATH] [--hadolint PATH] [--root PATH]``;
+        None reads the process arguments.
 
     Returns
     -------
     int
-        0 when both linters accept every file, 1 otherwise.
+        0 when the linters accept every file, 1 otherwise.
     """
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--actionlint", type=Path, default=default_path(ACTIONLINT))
     parser.add_argument("--shellcheck", type=Path, default=default_path(SHELLCHECK))
     parser.add_argument("--hadolint", type=Path, default=default_path(HADOLINT))
     parser.add_argument("--root", type=Path, default=ROOT)
     arguments = parser.parse_args(argv)
     try:
+        verify_installed(ACTIONLINT, arguments.actionlint)
         verify_installed(SHELLCHECK, arguments.shellcheck)
         verify_installed(HADOLINT, arguments.hadolint)
         reports = lint(
-            arguments.shellcheck.absolute(), arguments.hadolint.absolute(), arguments.root
+            arguments.actionlint.absolute(),
+            arguments.shellcheck.absolute(),
+            arguments.hadolint.absolute(),
+            arguments.root,
         )
     except (OSError, ExecutablePinError, RepositoryError) as error:
         print(error, file=sys.stderr)
@@ -296,7 +338,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(report, file=sys.stderr)
     if reports:
         return 1
-    print(f"ShellCheck {SHELLCHECK.version} and Hadolint {HADOLINT.version} report nothing")
+    print(
+        f"Actionlint {ACTIONLINT.version}, ShellCheck {SHELLCHECK.version} and "
+        f"Hadolint {HADOLINT.version} report nothing"
+    )
     return 0
 
 

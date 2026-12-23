@@ -81,7 +81,7 @@ SECURITY_INSIGHTS_SCHEMA_STEP = {
 # quality job runs them over the repository; the shards test them over real defects.
 LINT_EXECUTABLES_COMMAND = (
     "set -euo pipefail\n"
-    "for name in shellcheck hadolint taplo; do\n"
+    "for name in actionlint shellcheck hadolint taplo; do\n"
     "  curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 120 "
     '--retry 5 --retry-all-errors --output "$RUNNER_TEMP/$name.download" '
     '"$(python -m tools.lint_executables url "$name")"\n'
@@ -90,14 +90,13 @@ LINT_EXECUTABLES_COMMAND = (
     "done\n"
 )
 LINT_EXECUTABLES_STEP = {
-    "name": "Install the pinned ShellCheck, Hadolint and Taplo",
+    "name": "Install the pinned Actionlint, ShellCheck, Hadolint and Taplo",
     "shell": "bash",
     "run": LINT_EXECUTABLES_COMMAND,
 }
 SHELL_AND_CONTAINER_STEP = {
-    "name": "Shell scripts and container definitions (pinned ShellCheck and Hadolint)",
-    "shell": "bash",
-    "run": LINT_EXECUTABLES_COMMAND + "python -m tools.check_shell_and_containers\n",
+    "name": "Workflows, shell scripts and container definitions",
+    "run": "python -m tools.check_shell_and_containers",
 }
 TEXT_FORMATS_STEP = {
     "name": "YAML, Markdown and TOML formats",

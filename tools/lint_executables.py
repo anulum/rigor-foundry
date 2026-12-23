@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — pinned ShellCheck and Hadolint executables
-"""Pin the ShellCheck, Hadolint and Taplo releases and install verified executables.
+"""Pin Actionlint, ShellCheck, Hadolint and Taplo and install verified executables.
 
 The caller downloads the release file with ``curl`` from the address ``url`` prints.
 ``install`` accepts only the pinned bytes: it checks the download's SHA-256, takes the
@@ -43,6 +43,17 @@ class ExecutablePin:
     compressed: bool = False
 
 
+ACTIONLINT: Final = ExecutablePin(
+    name="actionlint",
+    version="1.7.12",
+    url=(
+        "https://github.com/rhysd/actionlint/releases/download/v1.7.12/"
+        "actionlint_1.7.12_linux_amd64.tar.gz"
+    ),
+    download_digest="8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8",
+    executable_digest="c872d6db8c6bf83a8eaa704fc93999f027d55dffbc63b8a6abdccb47df5f4cd4",
+    member="actionlint",
+)
 SHELLCHECK: Final = ExecutablePin(
     name="shellcheck",
     version="0.12.0",
@@ -61,7 +72,7 @@ HADOLINT: Final = ExecutablePin(
     download_digest="f6b18723466c74b16396a3d9a7018a7822592978a7246ddb6f4e2de1357706b3",
     executable_digest="f6b18723466c74b16396a3d9a7018a7822592978a7246ddb6f4e2de1357706b3",
 )
-# GitHub publishes the digests of the two release files above. The Taplo release has no
+# GitHub publishes the digests of the three release files above. The Taplo release has no
 # published digest, checksum file, signature or attestation, so this pin is trust on first
 # use: it proves that the file has not changed since, not who published it.
 TAPLO: Final = ExecutablePin(
@@ -72,7 +83,7 @@ TAPLO: Final = ExecutablePin(
     executable_digest="dad2faf6377d2daa4f4fabf459fe7ccfb98a5448f0d4bca8270ca9acb0409bfe",
     compressed=True,
 )
-PINS: Final = {pin.name: pin for pin in (SHELLCHECK, HADOLINT, TAPLO)}
+PINS: Final = {pin.name: pin for pin in (ACTIONLINT, SHELLCHECK, HADOLINT, TAPLO)}
 
 
 class ExecutablePinError(ValueError):

@@ -253,11 +253,11 @@ printf '%s  %s\n' "$(python -m tools.sarif_schema_pin sha256)" sarif-schema-2.1.
 export RIGOR_SARIF_SCHEMA_PATH="$PWD/sarif-schema-2.1.0.json"
 ```
 
-After workflow edits, run Actionlint and focused policy tests, then the normal
+After workflow edits, run the linters and focused policy tests, then the normal
 action-pin guard; it also checks the complete inventory and graph:
 
 ```bash
-actionlint
+python -m tools.check_shell_and_containers
 python -m tools.check_ci_workflows
 python -m pytest tests/test_ci_workflows.py tests/test_ci_native_workflows.py tests/test_check_ci_workflows.py --cov=tools.ci_workflows --cov=tools.ci_native_workflows --cov=tools.check_ci_workflows --cov=test_ci_workflows --cov=test_ci_native_workflows --cov=test_check_ci_workflows --cov-branch --cov-report=term-missing --cov-fail-under=100
 python -m tools.check_action_pins

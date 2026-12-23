@@ -48,16 +48,6 @@ WORKFLOW_VALIDATION_STEP = {
     "name": "Validate distributed CI workflows",
     "shell": "bash",
     "run": r"""set -euo pipefail
-curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 60 \
-  --retry 5 --retry-all-errors --output "$RUNNER_TEMP/actionlint.tar.gz" \
-https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
-printf '%s  %s\n' \
-  8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 \
-  "$RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check --strict
-mkdir "$RUNNER_TEMP/rigor-actionlint"
-tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP/rigor-actionlint" actionlint
-"$RUNNER_TEMP/rigor-actionlint/actionlint" -version
-"$RUNNER_TEMP/rigor-actionlint/actionlint"
 python -m tools.check_ci_workflows
 python -m ruff check --config 'lint.per-file-ignores={}' --config 'lint.ignore=[]' tools/test_shard_schedule.py tools/plan_test_shards.py tools/record_test_timings.py tools/ci_workflows.py tools/ci_native_workflows.py tools/check_ci_workflows.py tools/pytest_test_shards.py tools/test_shard_evidence.py tools/run_test_shard.py tools/combine_test_shards.py tests/test_test_shard_schedule.py tests/test_plan_test_shards.py tests/test_record_test_timings.py tests/test_ci_workflows.py tests/test_ci_native_workflows.py tests/test_check_ci_workflows.py tests/test_pytest_test_shards.py tests/test_test_shard_evidence.py tests/test_run_test_shard.py tests/test_combine_test_shards.py tests/test_ci_workflow.py tests/test_documentation_publication.py tests/test_packaging_contract.py tests/test_pypi_downloads.py tools/check_full_file_coverage.py tests/test_check_full_file_coverage.py tools/native_test_evidence.py tools/run_native_tests.py tools/pytest_native_tests.py tools/native_coverage.py tests/test_native_test_evidence.py tests/test_run_native_tests.py tests/test_pytest_native_tests.py tests/test_native_coverage.py tools/native_test_profiles.py tools/ordinary_coverage.py tests/test_native_test_profiles.py tests/test_ordinary_coverage.py tests/test_native_coverage_ownership.py tests/test_native_observation_identity.py tools/ci_editor_workflows.py tests/test_ci_editor_workflows.py tools/workflow_downloads.py tests/test_workflow_downloads.py tools/workflow_hardening.py tests/test_workflow_hardening.py
 python -m pytest tests/test_test_shard_schedule.py tests/test_plan_test_shards.py tests/test_record_test_timings.py tests/test_ci_workflows.py tests/test_ci_native_workflows.py tests/test_check_ci_workflows.py tests/test_pytest_test_shards.py tests/test_test_shard_evidence.py tests/test_run_test_shard.py tests/test_combine_test_shards.py tests/test_ci_workflow.py tests/test_documentation_publication.py tests/test_packaging_contract.py tests/test_pypi_downloads.py tests/test_check_full_file_coverage.py --cov=tools.test_shard_schedule --cov=test_test_shard_schedule --cov=tools.plan_test_shards --cov=test_plan_test_shards --cov=tools.record_test_timings --cov=test_record_test_timings --cov=tools.ci_workflows --cov=tools.ci_native_workflows --cov=test_ci_native_workflows --cov=tools.check_ci_workflows --cov=tools.pytest_test_shards --cov=tools.test_shard_evidence --cov=tools.run_test_shard --cov=tools.combine_test_shards --cov=test_ci_workflows --cov=test_check_ci_workflows --cov=test_pytest_test_shards --cov=test_test_shard_evidence --cov=test_run_test_shard --cov=test_combine_test_shards --cov=test_ci_workflow --cov=test_documentation_publication --cov=test_packaging_contract --cov=test_pypi_downloads --cov=tools.check_full_file_coverage --cov=test_check_full_file_coverage tests/test_ci_editor_workflows.py --cov=tools.ci_editor_workflows --cov=test_ci_editor_workflows tests/test_workflow_downloads.py --cov=tools.workflow_downloads --cov=test_workflow_downloads tests/test_workflow_hardening.py --cov=tools.workflow_hardening --cov=test_workflow_hardening --cov-branch --cov-report=term-missing --cov-fail-under=100
@@ -248,7 +238,12 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
     _require(quality_steps.count(CONTEXT_SOURCE_VALIDATION_STEP) == 1)
     _require(quality_steps.count(DOCSTRING_BUDGET_STEP) == 1)
     _require(quality_steps.count(SECURITY_INSIGHTS_STEP) == 1)
+    _require(quality_steps.count(LINT_EXECUTABLES_STEP) == 1)
     _require(quality_steps.count(SHELL_AND_CONTAINER_STEP) == 1)
+    # The check of the pinned linters needs them installed.
+    _require(
+        quality_steps.index(LINT_EXECUTABLES_STEP) < quality_steps.index(SHELL_AND_CONTAINER_STEP)
+    )
     _require(quality_steps.count(TEXT_FORMATS_STEP) == 1)
     test_jobs = documents[CI_WORKFLOWS["test"]]["jobs"]
     check_editor_jobs(documents[CI_WORKFLOWS["vscode"]]["jobs"], root)

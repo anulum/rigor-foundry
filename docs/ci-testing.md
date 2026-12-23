@@ -156,32 +156,32 @@ replaced; only the moment is chosen.
 - The job sets `RIGOR_REQUIRE_STRACE=1`. A shard without strace therefore fails,
   where elsewhere these tests are skipped.
 
-## Shell scripts and container definitions
+## Workflows, shell scripts and container definitions
 
 `python -m tools.check_shell_and_containers` (or `make lint-shell`) runs the pinned
-ShellCheck 0.12.0 and Hadolint 2.17.0 over the repository.
+Actionlint 1.7.12, ShellCheck 0.12.0 and Hadolint 2.17.0 over the repository.
 
+- Actionlint reads every workflow file and passes its shell steps to that ShellCheck.
 - ShellCheck reads every shell script, found by its suffix or its interpreter line,
   and the `sh`, `bash`, `dash` and `ksh` steps of the composite actions, also when
-  `shell` is a template such as `bash -e {0}`. Actionlint already covers the workflow
-  files.
+  `shell` is a template such as `bash -e {0}`. Actionlint does not read these steps.
 - PowerShell (`pwsh`) and Python steps are left out, because ShellCheck cannot read
   them. A step in any other shell fails the check.
 - Hadolint reads every file named like a Dockerfile or a Containerfile.
-- Both report every severity. Configuration files, option variables such as
+- All three report every severity. Configuration files, option variables such as
   `SHELLCHECK_OPTS`, and Hadolint's inline ignore comments have no effect, and an
   executable with another digest is refused.
 - An inline `# shellcheck` directive fails the check, in a script, an action step or a
   workflow step, because ShellCheck has no option to ignore it.
-- A repository without a shell script or without a container definition fails, so the
-  check never passes over an empty list.
+- A repository without a workflow, a shell script or a container definition fails, so
+  the check never passes over an empty list.
 
 The quality workflow runs the check, and the test shards install the same executables
 for their tests. `tools/lint_executables.py` holds the release addresses and digests.
 To install them locally:
 
 ```bash
-for name in shellcheck hadolint taplo; do
+for name in actionlint shellcheck hadolint taplo; do
   curl --proto '=https' --tlsv1.2 --fail --location --output "$name.download" \
     "$(python -m tools.lint_executables url "$name")"
   python -m tools.lint_executables install "$name" --download "$name.download"

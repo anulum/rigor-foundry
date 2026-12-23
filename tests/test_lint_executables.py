@@ -24,6 +24,7 @@ from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
 from tools.lint_executables import (
+    ACTIONLINT,
     HADOLINT,
     PINS,
     SHELLCHECK,
@@ -92,7 +93,9 @@ def _pin(download: bytes, executable: bytes, member: str | None) -> ExecutablePi
     )
 
 
-@pytest.mark.parametrize("pin", [SHELLCHECK, HADOLINT, TAPLO], ids=lambda pin: pin.name)
+@pytest.mark.parametrize(
+    "pin", [ACTIONLINT, SHELLCHECK, HADOLINT, TAPLO], ids=lambda pin: pin.name
+)
 def test_the_environment_holds_the_pinned_release(pin: ExecutablePin) -> None:
     """The installed executable has the pinned digest and reports the pinned version.
 
