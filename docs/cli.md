@@ -174,9 +174,14 @@ profile row (all 133), the status counts, and the digests of the inputs it used.
 - **The repository** is read at `--revision`, or at `HEAD` when that is omitted.
   Its own `v*` tags decide whether it is released.
 - **The GitHub mirror's settings and the PyPI state** come from a captured
-  `rigor.tier0.snapshot.v1` file (`--snapshot`). The command makes no network
-  call. Without a snapshot there is no mirror and no publication, so the
-  publication rows stay `pending`.
+  `rigor.tier0.snapshot.v1` or `rigor.tier0.snapshot.v2` file (`--snapshot`). The
+  command makes no network call. Without a snapshot there is no mirror and no
+  publication, so the publication rows stay `pending`.
+  - The second form has the same facts and two more fields, both required:
+    `repository` (`owner/name` on GitHub) and `revision` (the full commit identifier).
+  - The command refuses a snapshot whose `revision` is not the audited commit. It does
+    not compare `repository`, because a local checkout does not prove its name on
+    GitHub.
 - **Owner decision records** (`--decision-record`, repeatable) are hashed. Their
   digests are the decisions the AGPL baseline row accepts.
 - **The evidence folder** (`--evidence-root`) is searched for sealed SLSA

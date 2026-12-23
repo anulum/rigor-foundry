@@ -19,10 +19,12 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Final
 
+from .model_primitives import require_git_object
 from .tier0_profile import Tier0Profile
 from .tier0_repository import CommittedTree, RemoteFacts, Tier0Snapshot
 from .tier0_result import Tier0Result, build_result
@@ -34,11 +36,31 @@ from .tier0_slsa_packets import find_slsa_verification_packets
 from .tier0_view import Status, Tier0View, build_view
 
 TIER0_SNAPSHOT_SCHEMA: Final = "rigor.tier0.snapshot.v1"
-"""Schema of the captured mirror and PyPI facts this audit reads."""
+"""Schema of captured mirror and PyPI facts that do not say which commit they belong to."""
+TIER0_SNAPSHOT_V2_SCHEMA: Final = "rigor.tier0.snapshot.v2"
+"""Schema of the same facts with the repository and the commit they were captured for."""
+
+_GITHUB_REPOSITORY: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*/(?!\.{1,2}\Z)[A-Za-z0-9_.-]+\Z")
 
 
 class Tier0AuditError(ValueError):
     """Raised when an audit input is malformed."""
+
+
+@dataclasses.dataclass(frozen=True)
+class SnapshotSource:
+    """The repository and the commit a snapshot was captured for.
+
+    Attributes
+    ----------
+    repository : str
+        The GitHub repository as ``owner/name``.
+    revision : str
+        The full identifier of the commit.
+    """
+
+    repository: str
+    revision: str
 
 
 def evaluate_tier0_rows(view: Tier0View) -> dict[str, Status]:
@@ -91,13 +113,57 @@ def _names(remote: Mapping[str, object], name: str) -> tuple[str, ...]:
     return tuple(value)
 
 
+def _snapshot_fields(document: object) -> tuple[Mapping[str, object], SnapshotSource | None]:
+    """Return a snapshot's fields and, for the second schema, what it was captured for."""
+    if not isinstance(document, dict):
+        raise Tier0AuditError("the snapshot must be a JSON object")
+    schema = document.get("schema_version")
+    if schema not in (TIER0_SNAPSHOT_SCHEMA, TIER0_SNAPSHOT_V2_SCHEMA):
+        raise Tier0AuditError(
+            f"the snapshot schema must be {TIER0_SNAPSHOT_SCHEMA} or {TIER0_SNAPSHOT_V2_SCHEMA}"
+        )
+    named = {"repository", "revision"} if schema == TIER0_SNAPSHOT_V2_SCHEMA else set()
+    unknown = set(document) - {"schema_version", "remote", "pypi_published"} - named
+    if unknown:
+        raise Tier0AuditError(f"the snapshot has unknown fields: {sorted(unknown)}")
+    if not named:
+        return document, None
+    repository = document.get("repository")
+    if not isinstance(repository, str) or _GITHUB_REPOSITORY.match(repository) is None:
+        raise Tier0AuditError("snapshot repository must be a GitHub repository as owner/name")
+    try:
+        revision = require_git_object(document.get("revision"), "snapshot revision")
+    except ValueError as error:
+        raise Tier0AuditError(str(error)) from error
+    return document, SnapshotSource(repository, revision)
+
+
+def parse_snapshot_source(document: object) -> SnapshotSource | None:
+    """Return the repository and the commit a captured snapshot names.
+
+    Parameters
+    ----------
+    document : object
+        The parsed ``rigor.tier0.snapshot.v1`` or ``rigor.tier0.snapshot.v2``
+        JSON document.
+
+    Returns
+    -------
+    SnapshotSource | None
+        What the snapshot was captured for; none for the first schema, which
+        cannot say it.
+    """
+    return _snapshot_fields(document)[1]
+
+
 def parse_snapshot_facts(document: object) -> tuple[RemoteFacts, bool]:
     """Return the mirror facts and the PyPI state of a captured snapshot.
 
     Parameters
     ----------
     document : object
-        The parsed ``rigor.tier0.snapshot.v1`` JSON document.
+        The parsed ``rigor.tier0.snapshot.v1`` or ``rigor.tier0.snapshot.v2``
+        JSON document.
 
     Returns
     -------
@@ -108,20 +174,14 @@ def parse_snapshot_facts(document: object) -> tuple[RemoteFacts, bool]:
     Raises
     ------
     Tier0AuditError
-        When the document is not an object of that schema, names an unknown
-        field, or gives a field of the wrong type.
+        When the document is not an object of one of these schemas, names an
+        unknown field, or gives a field of the wrong type.
     """
-    if not isinstance(document, dict):
-        raise Tier0AuditError("the snapshot must be a JSON object")
-    if document.get("schema_version") != TIER0_SNAPSHOT_SCHEMA:
-        raise Tier0AuditError(f"the snapshot schema must be {TIER0_SNAPSHOT_SCHEMA}")
-    unknown = set(document) - {"schema_version", "remote", "pypi_published"}
-    if unknown:
-        raise Tier0AuditError(f"the snapshot has unknown fields: {sorted(unknown)}")
-    published = document.get("pypi_published", False)
+    fields, _source = _snapshot_fields(document)
+    published = fields.get("pypi_published", False)
     if not isinstance(published, bool):
         raise Tier0AuditError("snapshot pypi_published must be true or false")
-    remote = document.get("remote", {})
+    remote = fields.get("remote", {})
     if not isinstance(remote, dict):
         raise Tier0AuditError("snapshot remote must be an object")
     unknown = set(remote) - {field.name for field in dataclasses.fields(RemoteFacts)}

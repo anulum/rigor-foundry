@@ -21,7 +21,14 @@ from .cra_sbom import read_import_file
 from .git_provenance import GitRunner, GitTrustPolicy
 from .jcs import load_json_document
 from .safe_output import write_new_output
-from .tier0_audit import Tier0AuditError, audit_repository, decision_digests, parse_snapshot_facts
+from .tier0_audit import (
+    SnapshotSource,
+    Tier0AuditError,
+    audit_repository,
+    decision_digests,
+    parse_snapshot_facts,
+    parse_snapshot_source,
+)
 from .tier0_profile import PINNED_PROFILE_SHA256, Tier0Profile, parse_tier0_profile
 from .tier0_repository import CommittedTree, RemoteFacts, RepoKind, read_committed_tree
 from .tier0_result import Tier0Result
@@ -107,20 +114,27 @@ def tier0_run(
     -------
     Tier0Run
         The parsed profile and its bytes, the committed tree and the result.
+
+    Raises
+    ------
+    Tier0AuditError
+        When the evidence root is no directory, or the snapshot names another
+        commit than the audited one.
     """
     profile_bytes, _profile_digest = read_import_file(
         args.profile, maximum_bytes=MAX_PROFILE_BYTES, label="Tier 0 profile"
     )
     profile = parse_tier0_profile(profile_bytes, expected_sha256=args.profile_sha256)
     remote, published = RemoteFacts(), False
+    source: SnapshotSource | None = None
     inputs: dict[str, str] = {}
     if args.snapshot is not None:
         payload, digest = read_import_file(
-            args.snapshot, maximum_bytes=MAX_SNAPSHOT_BYTES, label="Tier 0 snapshot"
+            args.snapshot, maximum_bytes=MAX_SNAPSHOT_BYTES, label="stored snapshot"
         )
-        remote, published = parse_snapshot_facts(
-            load_json_document(payload, label="Tier 0 snapshot")
-        )
+        document = load_json_document(payload, label="stored snapshot")
+        remote, published = parse_snapshot_facts(document)
+        source = parse_snapshot_source(document)
         inputs["snapshot"] = digest
     records = [
         (
@@ -142,6 +156,11 @@ def tier0_run(
         RepoKind(args.kind),
         revision=args.revision,
     )
+    if source is not None and source.revision != committed.revision:
+        raise Tier0AuditError(
+            f"the snapshot was captured for commit {source.revision}, "
+            f"the audited commit is {committed.revision}"
+        )
     result = audit_repository(
         profile,
         committed,

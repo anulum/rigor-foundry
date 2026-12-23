@@ -7,6 +7,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rigor tier0-audit` and `rigor standards-audit` read a second snapshot form,
+  `rigor.tier0.snapshot.v2`. It also names the GitHub repository and the commit it was
+  captured for, both required. A snapshot of another commit is refused. The first form
+  is still read.
 - `python -m tools.check_typos` (`make typos`) runs the pinned Typos release, and the
   local preflight includes it. The hosted quality job alone ran it before, so a
   misspelt word was found only after the push.

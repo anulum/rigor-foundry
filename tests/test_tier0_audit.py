@@ -30,11 +30,14 @@ from rigor_foundry.cli import main
 from rigor_foundry.git_provenance import GitRunner
 from rigor_foundry.tier0_audit import (
     TIER0_SNAPSHOT_SCHEMA,
+    TIER0_SNAPSHOT_V2_SCHEMA,
+    SnapshotSource,
     Tier0AuditError,
     audit_repository,
     decision_digests,
     evaluate_tier0_rows,
     parse_snapshot_facts,
+    parse_snapshot_source,
 )
 from rigor_foundry.tier0_profile import PINNED_PROFILE_SHA256, STATUSES, parse_tier0_profile
 from rigor_foundry.tier0_repository import (
@@ -204,6 +207,40 @@ def test_a_snapshot_reads_every_mirror_fact_and_defaults_the_rest() -> None:
     assert empty == RemoteFacts() and not unpublished
 
 
+def _v2(**fields: object) -> dict[str, object]:
+    """Return a snapshot of the second schema with ``fields`` put in place of its own."""
+    return {
+        "schema_version": TIER0_SNAPSHOT_V2_SCHEMA,
+        "repository": "anulum/rigor-foundry",
+        "revision": "a" * 40,
+        **fields,
+    }
+
+
+@pytest.mark.parametrize("revision", ["a" * 40, "0" * 64])
+@pytest.mark.parametrize("repository", ["anulum/rigor-foundry", "an_org/.github", "a/b.c_d"])
+def test_a_second_schema_snapshot_names_its_repository_and_commit(
+    repository: str, revision: str
+) -> None:
+    """The second schema gives the same facts and says what they were captured for."""
+    document = _v2(repository=repository, revision=revision, remote=PUBLIC, pypi_published=True)
+    assert parse_snapshot_source(document) == SnapshotSource(repository, revision)
+    first = {"schema_version": TIER0_SNAPSHOT_SCHEMA, "remote": PUBLIC, "pypi_published": True}
+    assert parse_snapshot_facts(document) == parse_snapshot_facts(first)
+    assert parse_snapshot_source(first) is None
+
+
+@pytest.mark.parametrize("field", ["repository", "revision"])
+def test_a_second_schema_snapshot_needs_both_names_and_the_first_takes_none(field: str) -> None:
+    """Neither name may be left out of the second schema; the first schema knows neither."""
+    document = _v2()
+    value = document.pop(field)
+    with pytest.raises(Tier0AuditError, match=f"snapshot {field}"):
+        parse_snapshot_source(document)
+    with pytest.raises(Tier0AuditError, match="unknown fields"):
+        parse_snapshot_facts({"schema_version": TIER0_SNAPSHOT_SCHEMA, field: value})
+
+
 @pytest.mark.parametrize(
     ("document", "message"),
     [
@@ -223,6 +260,19 @@ def test_a_snapshot_reads_every_mirror_fact_and_defaults_the_rest() -> None:
         ),
         ({"schema_version": TIER0_SNAPSHOT_SCHEMA, "remote": {"topics": "x"}}, "remote.topics"),
         ({"schema_version": TIER0_SNAPSHOT_SCHEMA, "remote": {"checks": [1]}}, "remote.checks"),
+        (_v2(extra=1), "unknown fields"),
+        (_v2(remote=[]), "remote must be an object"),
+        (_v2(repository=7), "snapshot repository"),
+        (_v2(repository="rigor-foundry"), "snapshot repository"),
+        (_v2(repository="anulum/rigor-foundry/docs"), "snapshot repository"),
+        (_v2(repository="anulum/.."), "snapshot repository"),
+        (_v2(repository="anulum/."), "snapshot repository"),
+        (_v2(repository=".anulum/rigor-foundry"), "snapshot repository"),
+        (_v2(repository="anulum/rigor-foundry\n"), "snapshot repository"),
+        (_v2(repository="anulum/fóliá"), "snapshot repository"),
+        (_v2(revision=None), "snapshot revision"),
+        (_v2(revision="a" * 12), "snapshot revision"),
+        (_v2(revision="A" * 40), "snapshot revision"),
     ],
 )
 def test_a_malformed_snapshot_is_refused(document: object, message: str) -> None:
@@ -298,6 +348,38 @@ def test_the_command_audits_a_repository_and_prints_its_result(
     written = json.loads(out.read_text(encoding="utf-8"))
     assert written["repository"] == "demo" and written["commit_sha"] == printed["commit_sha"]
     assert capsys.readouterr().out == ""
+
+
+def test_the_command_takes_a_named_snapshot_only_for_the_audited_commit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A snapshot that names its commit is read for that commit and refused for another."""
+    root = tmp_path / "demo"
+    _repository(root, {"README.md": "# x\n"})
+    profile = _write(tmp_path / "profile.json", PROFILE)
+    arguments = [
+        "tier0-audit",
+        "--profile",
+        str(profile),
+        "--profile-sha256",
+        PROFILE_SHA256,
+        "--repository",
+        str(root),
+    ]
+    assert main(arguments) == 0
+    unnamed = json.loads(capsys.readouterr().out)
+    head = unnamed["commit_sha"]
+    assert unnamed["cells"]["P04"] == "pending"
+    own = _write(tmp_path / "own.json", json.dumps(_v2(revision=head, remote=PUBLIC)).encode())
+    assert main([*arguments, "--snapshot", str(own)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["cells"]["P04"] == "gap"
+    assert result["evidence_digests"] == {"snapshot": hashlib.sha256(own.read_bytes()).hexdigest()}
+    other = _write(tmp_path / "other.json", json.dumps(_v2(remote=PUBLIC)).encode())
+    assert main([*arguments, "--snapshot", str(other)]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert f"captured for commit {'a' * 40}, the audited commit is {head}" in captured.err
 
 
 def test_the_command_refuses_a_profile_of_other_bytes_and_bad_inputs(
