@@ -9,10 +9,10 @@
 
 A result records every profile row's checker status for one repository at one
 committed revision, together with the profile and the audit rules it was measured
-with, what started the core stage, the languages of the source, and the digests of
-the evidence it read. The JSON form carries schema ``rigor.tier0.v2``; the first
-schema had neither the rules nor the core stage. The tabular forms keep the
-established parity contract:
+with, what started the core stage, the languages of the source, the rows that owner
+decisions took out, and the digests of the evidence it read. The JSON form carries
+schema ``rigor.tier0.v2``; the first schema had neither the rules nor the core stage
+nor the decided rows. The tabular forms keep the established parity contract:
 ``profile_check.tsv`` (one row per repository, one column per profile row),
 ``summary.tsv`` (status counts per row) and ``gaps.json`` (the ``gap``,
 ``check`` and ``owner`` rows of each repository).
@@ -55,6 +55,7 @@ class Tier0Result:
     cells: tuple[tuple[str, str], ...]
     core_stage: CoreStage
     rules_sha256: str
+    decided_rows: tuple[tuple[str, str], ...] = ()
     evidence_digests: tuple[tuple[str, str], ...] = ()
 
     @property
@@ -87,6 +88,7 @@ class Tier0Result:
                 "languages": list(self.core_stage.languages),
             },
             "cells": dict(self.cells),
+            "not_applicable_by_decision": dict(self.decided_rows),
             "summary_counts": self.summary_counts(),
             "evidence_digests": dict(self.evidence_digests),
         }
@@ -106,8 +108,12 @@ def build_result(
     *,
     core_stage: CoreStage,
     rules_sha256: str,
+    decided_rows: Mapping[str, str] | None = None,
 ) -> Tier0Result:
     """Return a result after checking that it covers the profile exactly.
+
+    ``decided_rows`` gives the rows that owner decisions took out, with the digest of
+    the decision record; each of them has to be ``n/a``.
 
     Raises
     ------
@@ -138,6 +144,10 @@ def build_result(
             raise ResultError(f"evidence digest {name!r} is not a SHA-256 hex digest")
     if not _DIGEST.match(rules_sha256):
         raise ResultError("the digest of the audit rules is not a SHA-256 hex digest")
+    decided = dict(decided_rows or {})
+    for row_id, digest in decided.items():
+        if statuses.get(row_id) != "n/a" or not _DIGEST.match(digest):
+            raise ResultError(f"row {row_id} is not taken out by a decision record's digest")
     return Tier0Result(
         profile_revision=profile.revision,
         profile_sha256=profile.sha256,
@@ -147,6 +157,7 @@ def build_result(
         cells=tuple((row_id, statuses[row_id]) for row_id in profile.row_ids),
         core_stage=core_stage,
         rules_sha256=rules_sha256,
+        decided_rows=tuple(sorted(decided.items())),
         evidence_digests=tuple(sorted(digests.items())),
     )
 

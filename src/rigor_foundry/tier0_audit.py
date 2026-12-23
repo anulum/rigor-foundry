@@ -27,7 +27,8 @@ from typing import Final
 from .model_primitives import require_git_object
 from .tier0_profile import Tier0Profile
 from .tier0_repository import CommittedTree, RemoteFacts, Tier0Snapshot
-from .tier0_result import Tier0Result, build_result
+from .tier0_result import OPEN_STATUSES, Tier0Result, build_result
+from .tier0_row_exceptions import RowException
 from .tier0_rules_c import evaluate_core_rows
 from .tier0_rules_digest import audit_rules_sha256
 from .tier0_rules_f import evaluate_foundation_rows
@@ -88,6 +89,18 @@ def evaluate_tier0_rows(view: Tier0View) -> dict[str, Status]:
     ):
         statuses.update(evaluate(view))
     return statuses
+
+
+def _decided_rows(view: Tier0View, statuses: Mapping[str, Status]) -> dict[str, str]:
+    """Return the open rows that cited owner decisions take out, with the records' digests."""
+    unknown = sorted(set(view.rows_taken_out) - set(statuses))
+    if unknown:
+        raise Tier0AuditError(f"an owner decision takes out rows the profile lacks: {unknown}")
+    return {
+        row_id: digest
+        for row_id, digest in view.rows_taken_out.items()
+        if statuses[row_id] in OPEN_STATUSES
+    }
 
 
 def _flag(remote: Mapping[str, object], name: str) -> bool:
@@ -242,6 +255,7 @@ def audit_repository(
     remote: RemoteFacts | None = None,
     pypi_published: bool = False,
     decisions: Mapping[str, str] | None = None,
+    row_exceptions: tuple[RowException, ...] = (),
     evidence_root: Path | None = None,
     allowed_signers: Path | None = None,
     input_digests: Mapping[str, str] | None = None,
@@ -261,6 +275,10 @@ def audit_repository(
     decisions : Mapping[str, str] | None
         Owner decision records by name and SHA-256; their digests are the
         approved decisions F32 accepts.
+    row_exceptions : tuple[RowException, ...]
+        The rows that these records take out. An open row becomes ``n/a`` when the
+        repository's ``GOVERNANCE.md`` cites the record; a met row stays ``y``, and
+        one whose stage has not started stays ``pending``.
     evidence_root : Path | None
         The evidence folder whose sealed SLSA packets R02 may cite.
     allowed_signers : Path | None
@@ -280,6 +298,7 @@ def audit_repository(
         pypi_published=pypi_published,
         release_tags=committed.release_tags(),
         approved_decision_digests=frozenset(named.values()),
+        row_exceptions=row_exceptions,
         slsa_verification_packets=(
             find_slsa_verification_packets(evidence_root) if evidence_root is not None else ()
         ),
@@ -288,13 +307,16 @@ def audit_repository(
     evidence = {f"decision:{name}": digest for name, digest in named.items()}
     evidence.update(input_digests or {})
     view = build_view(committed, snapshot)
+    statuses = evaluate_tier0_rows(view)
+    decided = _decided_rows(view, statuses)
     return build_result(
         profile,
         committed.name,
         committed.kind,
         committed.revision,
-        evaluate_tier0_rows(view),
+        {**statuses, **dict.fromkeys(decided, "n/a")},
         evidence,
         core_stage=view.core_stage,
         rules_sha256=audit_rules_sha256(),
+        decided_rows=decided,
     )

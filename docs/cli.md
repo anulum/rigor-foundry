@@ -187,7 +187,8 @@ started the core rows and the languages of the first-party source.
     - `python -m tools.capture_release_facts` writes such a file from a checkout of this
       repository. See [Capturing the facts of a commit](#capturing-the-facts-of-a-commit).
 - **Owner decision records** (`--decision-record`, repeatable) are hashed. Their
-  digests are the decisions the AGPL baseline row accepts.
+  digests are the decisions the AGPL baseline row accepts. A record can also take rows
+  out. See [Rows that do not apply by decision](#rows-that-do-not-apply-by-decision).
 - **The evidence folder** (`--evidence-root`) is searched for sealed SLSA
   verification packets. Release row R02 is `y` only when one of them verifies the
   repository's signer workflow.
@@ -215,6 +216,33 @@ image is pinned by digest.
 The result is printed, or written to a new file with `--out`. Without `--baseline` the
 command exits 0 once the audit is complete, whatever the cells say.
 
+### Rows that do not apply by decision
+
+An owner decision can take rows out for one repository. Its record has a line in this
+form, with or without a list mark before it:
+
+```text
+Tier 0 rows that do not apply to owner/name: F12, F15
+```
+
+An open row becomes `n/a` when these three agree:
+
+1. The caller names the record with `--decision-record`.
+2. The record has such a line for the repository.
+3. The committed `GOVERNANCE.md` cites the record as `Decision record: sha256:` with the
+   record's digest. Words may stand before the colon, such as `Decision record for the
+   first two:`. The reason belongs beside it.
+
+The result lists these rows under `not_applicable_by_decision` with the digest of the
+record. A row that is met stays `y`, and a row whose stage has not started stays
+`pending`. The badge row P06 does not ask for the documentation badge while F12 is out
+and there is no documentation site.
+
+A line that starts in this way and goes on in another form ends the command with status
+2, and so does a row that the profile does not have. The name of the repository is
+compared with the name in the audit without regard to letter case. The owner is not
+compared, because a local checkout does not prove its name on GitHub.
+
 ### Comparing with an earlier result
 
 `--baseline FILE` compares the run with an earlier result of the same repository. The
@@ -227,7 +255,8 @@ command prints the comparison on standard error and exits 1 in three cases:
   taken over the rows that both runs measured.
 
 The comparison names every other changed row too, and none of these changes fails by
-itself. A row that becomes `n/a` needs a written reason, which the command cannot check.
+itself. A row that becomes `n/a` needs a written reason. The output names the decision
+record where one took the row out.
 When a stage starts between the two runs, its rows were `pending` before. They are open
 now and not lost, and the output says which stage started.
 

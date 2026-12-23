@@ -379,3 +379,9 @@ CI = '<img src="https://github.com/x/y/actions/workflows/ci.yml/badge.svg" alt="
 def test_ci_and_docs_badges_in_markdown_and_html(readme: str, ok: bool) -> None:
     """Ported and extended: a CI workflow badge and a documentation badge are both required."""
     assert has_ci_and_docs_badges(readme) is ok
+
+
+@pytest.mark.parametrize(("readme", "ok"), [(CI, True), ("# Demo\n", False)])
+def test_the_ci_badge_is_required_without_a_documentation_badge(readme: str, ok: bool) -> None:
+    """Where no documentation badge is asked for, the CI badge still is."""
+    assert has_ci_and_docs_badges(readme, docs=False) is ok

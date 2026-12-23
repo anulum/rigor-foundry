@@ -7,6 +7,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rigor tier0-audit` takes a row out as `n/a` by owner decision. The record named with
+  `--decision-record` has to list the row for the repository in a line of a fixed form,
+  and the repository's `GOVERNANCE.md` has to cite the record's digest. The result names
+  the record.
 - `rigor tier0-audit --baseline FILE` compares the run with an earlier result of the same
   repository and exits 1 when a met row is lost or not measured, or when the number of
   open rows rose. It names every changed row and says which stage started. The result

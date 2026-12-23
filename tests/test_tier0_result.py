@@ -70,6 +70,7 @@ def test_a_result_covers_the_profile_in_order_and_serialises() -> None:
         {"profile": DIGEST},
         core_stage=STAGE,
         rules_sha256=RULES,
+        decided_rows={"C01": DIGEST},
     )
     assert result.cells == (("F01", "y"), ("F02", "gap"), ("C01", "n/a"))
     assert result.status("F02") == "gap"
@@ -89,6 +90,7 @@ def test_a_result_covers_the_profile_in_order_and_serialises() -> None:
         "unborn_head": False,
         "core_stage": {"started_by": "project-table", "languages": ["python", "rust"]},
         "cells": {"F01": "y", "F02": "gap", "C01": "n/a"},
+        "not_applicable_by_decision": {"C01": DIGEST},
         "summary_counts": result.summary_counts(),
         "evidence_digests": {"profile": DIGEST},
     }
@@ -140,6 +142,22 @@ def test_malformed_results_are_refused(
             digests,
             core_stage=STAGE,
             rules_sha256=RULES,
+        )
+
+
+@pytest.mark.parametrize("decided", [{"F01": DIGEST}, {"X01": DIGEST}, {"C01": "b" * 63}])
+def test_a_decided_row_is_not_applicable_and_names_its_record(decided: dict[str, str]) -> None:
+    """A met row, an unknown row and a malformed digest are refused."""
+    with pytest.raises(ResultError, match="is not taken out by a decision record's digest"):
+        build_result(
+            PROFILE,
+            "A",
+            RepoKind.MEMBER,
+            COMMIT,
+            {"F01": "y", "F02": "y", "C01": "n/a"},
+            core_stage=STAGE,
+            rules_sha256=RULES,
+            decided_rows=decided,
         )
 
 

@@ -81,7 +81,7 @@ def _compare(before: dict[str, str], now: dict[str, str]) -> Tier0Comparison:
 
 LOST = "lost"
 UNREACHED = "met before, not measured now"
-WITHDRAWN = "does not apply any more, needs a written reason"
+WITHDRAWN = "does not apply now, needs a written reason"
 OPENED = "open now, not open before"
 UNMEASURED = "not measured now"
 MET_NOW = "met now"
@@ -179,13 +179,33 @@ def test_the_report_has_one_line_for_each_kind_of_change() -> None:
         f"compared with demo at {'a' * 40}\n"
         "lost: F01 (y to gap), F02 (y to check)\n"
         "met before, not measured now: P01 (y to pending)\n"
-        "does not apply any more, needs a written reason: R01 (y to n/a)\n"
+        "does not apply now, needs a written reason: R01 (y to n/a)\n"
         "met now: C01 (gap to y)\n"
         "another answer: C02 (check to gap)\n"
         "open among the 6 rows measured in both runs: 2 before, 3 now\n"
         "baseline not held: a met row is lost; a met row was not measured; "
         "the number of open rows rose\n"
     )
+
+
+def test_the_report_names_the_decision_that_took_a_row_out() -> None:
+    """The written reason of such a row is the record that the result names."""
+    result = build_result(
+        PROFILE,
+        "demo",
+        RepoKind.FLAGSHIP,
+        "b" * 40,
+        MET | {"F01": "n/a", "F02": "n/a"},
+        {"snapshot": "e" * 64},
+        core_stage=CoreStage(CoreStart.SOURCE, ("python",)),
+        rules_sha256=RULES,
+        decided_rows={"F01": "f" * 64},
+    )
+    report = compare_with_baseline(_baseline({"F01": "gap", "F02": "gap"}), result).report()
+    assert (
+        "does not apply now, needs a written reason: "
+        f"F01 (gap to n/a by decision {'f' * 64}), F02 (gap to n/a)\n"
+    ) in report
 
 
 def test_the_report_says_which_stage_started() -> None:

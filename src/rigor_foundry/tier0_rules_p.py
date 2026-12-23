@@ -185,23 +185,25 @@ def no_unverified_conformance_badges(readme: str) -> bool:
     return True
 
 
-def has_ci_and_docs_badges(readme: str) -> bool:
+def has_ci_and_docs_badges(readme: str, *, docs: bool = True) -> bool:
     """P06: a CI workflow badge and a documentation badge, in Markdown or HTML.
 
     Parameters
     ----------
     readme : str
         The committed README text.
+    docs : bool, default=True
+        Whether the documentation badge is asked for.
 
     Returns
     -------
     bool
-        Whether both badges are present.
+        Whether every badge that is asked for is present.
     """
     badge = words_in_order("actions/workflows/", "badge", r"""[^"')\s]""")
     if not re.search(badge, readme, re.IGNORECASE):
         return False
-    if re.search(r"\[!\[(?:docs|documentation)\b", readme, re.IGNORECASE):
+    if not docs or re.search(r"\[!\[(?:docs|documentation)\b", readme, re.IGNORECASE):
         return True
     return any(DOCS_ALT_RE.match(alt.strip()) for alt, _url in badge_entries(readme))
 
@@ -267,7 +269,15 @@ P_ROWS: tuple[tuple[str, Rule], ...] = (
     ("P03", _p(lambda view: view.has(r"bestpractices\.dev/projects/\d+", view.readme))),
     ("P04", _p(lambda view: view.has(r"api\.reuse\.software", view.readme))),
     ("P05", _p(lambda view: view.has(r"scorecard\.dev|securityscorecards", view.readme))),
-    ("P06", _p(lambda view: has_ci_and_docs_badges(view.readme))),
+    (
+        "P06",
+        # Without a documentation site, by owner decision, there is nothing to link.
+        _p(
+            lambda view: has_ci_and_docs_badges(
+                view.readme, docs=view.site or "F12" not in view.rows_taken_out
+            )
+        ),
+    ),
     ("P07", _p(lambda view: view.has(r"softwareheritage\.org/badge|swh:1:", view.readme))),
     ("P08", lambda view: generated(view, "P", view.file(r"^COMPLIANCE\.md$"))),
     ("P09", lambda view: generated(view, "P", view.file(r"^PRACTICES\.md$"))),

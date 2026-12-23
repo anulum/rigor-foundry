@@ -34,6 +34,7 @@ from .tier0_baseline import Tier0Comparison, compare_with_baseline, parse_tier0_
 from .tier0_profile import PINNED_PROFILE_SHA256, Tier0Profile, parse_tier0_profile
 from .tier0_repository import CommittedTree, RemoteFacts, RepoKind, read_committed_tree
 from .tier0_result import Tier0Result
+from .tier0_row_exceptions import decision_row_exceptions
 from .tier0_sarif import ProfileAnchor, profile_anchor, render_tier0_sarif, tier0_sarif
 
 MAX_PROFILE_BYTES: Final = 4 * 1024 * 1024
@@ -170,6 +171,7 @@ def tier0_run(
         remote=remote,
         pypi_published=published,
         decisions=decision_digests(records),
+        row_exceptions=decision_row_exceptions(records),
         evidence_root=args.evidence_root,
         allowed_signers=args.allowed_signers.resolve()
         if args.allowed_signers is not None

@@ -26,6 +26,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.tier0_row_exceptions import RowException
 
 _HEX40 = frozenset("0123456789abcdef")
 AUTHORSHIP_TRAILERS = ("Seat", "Co-authored-by", "Signed-off-by")
@@ -94,6 +95,7 @@ class Tier0Snapshot:
     pypi_published: bool = False
     release_tags: tuple[str, ...] = ()
     approved_decision_digests: frozenset[str] = frozenset()
+    row_exceptions: tuple[RowException, ...] = ()
     slsa_verification_packets: tuple[object, ...] = ()
     allowed_signers: Path | None = None
 

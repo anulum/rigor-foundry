@@ -81,7 +81,7 @@ class ChangeKind(StrEnum):
 
     LOST = "lost"
     UNREACHED = "met before, not measured now"
-    WITHDRAWN = "does not apply any more, needs a written reason"
+    WITHDRAWN = "does not apply now, needs a written reason"
     OPENED = "open now, not open before"
     UNMEASURED = "not measured now"
     MET = "met now"
@@ -201,9 +201,11 @@ class Tier0Comparison:
                 "be the reason for a changed row; audit the baseline's commit again to tell them apart"
             )
         lines.extend(self._started_stages())
+        decided = dict(self.result.decided_rows)
         for kind in ChangeKind:
             rows = [
-                f"{change.row_id} ({change.before} to {change.now})"
+                f"{change.row_id} ({change.before} to {change.now}"
+                + (f" by decision {decided[change.row_id]})" if change.row_id in decided else ")")
                 for change in self.changes
                 if change.kind is kind
             ]
