@@ -20,6 +20,7 @@ import path from "node:path";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
 import { EvidenceRefusal } from "../../src/contracts.js";
 import { environmentWithoutCoverage } from "../support/childEnvironment.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 /**
  * Register and await real child-process cases while preserving the native test runner's verdicts.
@@ -30,7 +31,7 @@ async function run(): Promise<void> {
     const result = await runCli(
       process.execPath,
       ["-e", "process.stdout.write(process.argv[1])", "$(touch should-not-run)"],
-      { cwd: process.cwd(), timeoutMilliseconds: 5000 },
+      { cwd: process.cwd(), timeoutMilliseconds: HANG_GUARD_MILLISECONDS },
     );
     assert.equal(result.stdout, "$(touch should-not-run)");
   });
@@ -39,7 +40,7 @@ async function run(): Promise<void> {
     await assert.rejects(
       runCli(process.execPath, ["-e", "process.stderr.write('failure'); process.exit(7)"], {
         cwd: process.cwd(),
-        timeoutMilliseconds: 5000,
+        timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
       }),
       (error: unknown): boolean => {
         assert.ok(error instanceof CommandExecutionFailure);
@@ -57,7 +58,7 @@ async function run(): Promise<void> {
     const result = await runCli(
       process.execPath,
       ["-e", "process.stdout.write('report');process.stderr.write('diagnostic')"],
-      { cwd: process.cwd(), timeoutMilliseconds: 5000, maximumOutputBytes: 16 },
+      { cwd: process.cwd(), timeoutMilliseconds: HANG_GUARD_MILLISECONDS, maximumOutputBytes: 16 },
     );
     assert.deepEqual(result, { stdout: "report", stderr: "diagnostic" });
   });
@@ -66,7 +67,7 @@ async function run(): Promise<void> {
     const parent = process.env["RIGOR_CHILD_FIXTURE"];
     const result = await runCli(process.execPath, ["-p", "process.env.RIGOR_CHILD_FIXTURE"], {
       cwd: process.cwd(),
-      timeoutMilliseconds: 5000,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
       environment: { ...process.env, RIGOR_CHILD_FIXTURE: "owned-child-context" },
     });
     assert.equal(result.stdout, "owned-child-context\n");
@@ -76,7 +77,10 @@ async function run(): Promise<void> {
   await test("rejects invalid executable names before process creation", async () => {
     for (const executable of ["", "bad\0executable"]) {
       await assert.rejects(
-        runCli(executable, [], { cwd: process.cwd(), timeoutMilliseconds: 5000 }),
+        runCli(executable, [], {
+          cwd: process.cwd(),
+          timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
+        }),
         /executable must be a non-empty string/u,
       );
     }
@@ -94,7 +98,7 @@ async function run(): Promise<void> {
       await assert.rejects(
         runCli(process.execPath, ["--version"], {
           cwd: process.cwd(),
-          timeoutMilliseconds: 5000,
+          timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
           maximumOutputBytes,
         }),
         /maximum CLI output bytes/u,
@@ -118,7 +122,7 @@ async function run(): Promise<void> {
   await test("preserves a spawn failure as an undisplayed diagnostic cause", async () => {
     const missing = path.join(process.cwd(), "missing-rigor-executable");
     await assert.rejects(
-      runCli(missing, [], { cwd: process.cwd(), timeoutMilliseconds: 5000 }),
+      runCli(missing, [], { cwd: process.cwd(), timeoutMilliseconds: HANG_GUARD_MILLISECONDS }),
       (error: unknown): boolean => {
         assert.ok(error instanceof EvidenceRefusal);
         assert.equal(error.message, "RigorFoundry CLI could not be started");
@@ -139,7 +143,7 @@ async function run(): Promise<void> {
         ["-e", "process.stdout.write('12345');process.stderr.write('67890')"],
         {
           cwd: process.cwd(),
-          timeoutMilliseconds: 5000,
+          timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
           maximumOutputBytes: 9,
           environment: environmentWithoutCoverage(),
         },
@@ -165,7 +169,7 @@ async function run(): Promise<void> {
       await assert.rejects(
         runCli(process.execPath, ["-e", program, identity], {
           cwd: root,
-          timeoutMilliseconds: 5000,
+          timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
           maximumOutputBytes: 1024,
         }),
         (error: unknown): boolean => {
@@ -206,7 +210,7 @@ async function run(): Promise<void> {
         ],
         {
           cwd: root,
-          timeoutMilliseconds: 5000,
+          timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
           maximumOutputBytes: 1024,
           environment: environmentWithoutCoverage(),
         },

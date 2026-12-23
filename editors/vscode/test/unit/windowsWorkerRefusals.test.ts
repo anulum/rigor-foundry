@@ -20,6 +20,7 @@ import path from "node:path";
 import { buffer } from "node:stream/consumers";
 import test from "node:test";
 import { frame, identityRecord } from "../../src/windowsProtocol.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 /** Exit status and complete streams of one finished worker process. */
 interface WorkerOutcome {
@@ -42,7 +43,7 @@ async function runWorker(editor: string, input: Buffer): Promise<WorkerOutcome> 
     cwd: editor,
     windowsHide: true,
     stdio: ["pipe", "pipe", "pipe"],
-    timeout: 20_000,
+    timeout: HANG_GUARD_MILLISECONDS,
     env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
   });
   const completed = once(child, "close");
@@ -71,7 +72,7 @@ function refused(outcome: WorkerOutcome, diagnostic: RegExp): void {
 
 void test(
   "the worker refuses truncated, undersized and oversized request framing",
-  { skip: process.platform !== "win32", timeout: 60_000 },
+  { skip: process.platform !== "win32", timeout: HANG_GUARD_MILLISECONDS },
   async () => {
     const editor = await realpath(path.resolve(__dirname, "../../.."));
     refused(
@@ -98,7 +99,7 @@ void test(
 
 void test(
   "the worker refuses unsupported operations and payloads on payload-free requests",
-  { skip: process.platform !== "win32", timeout: 60_000 },
+  { skip: process.platform !== "win32", timeout: HANG_GUARD_MILLISECONDS },
   async () => {
     const editor = await realpath(path.resolve(__dirname, "../../.."));
     const source = path.join(editor, "package.json");
@@ -122,7 +123,7 @@ void test(
 
 void test(
   "the worker reads only files strictly inside the requested workspace",
-  { skip: process.platform !== "win32", timeout: 60_000 },
+  { skip: process.platform !== "win32", timeout: HANG_GUARD_MILLISECONDS },
   async () => {
     const editor = await realpath(path.resolve(__dirname, "../../.."));
     const outside = path.join(path.dirname(editor), "LICENSE");
@@ -143,7 +144,7 @@ void test(
 
 void test(
   "validation refuses a pair whose length or parent identity differs from its header",
-  { skip: process.platform !== "win32", timeout: 60_000 },
+  { skip: process.platform !== "win32", timeout: HANG_GUARD_MILLISECONDS },
   async (context) => {
     const { WindowsDirectory } = await import("../../src/windowsResources.js");
     const editor = await realpath(path.resolve(__dirname, "../../.."));

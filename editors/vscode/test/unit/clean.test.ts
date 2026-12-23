@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { runCli } from "../../src/cli.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 void test("cleanup is rooted at its own script and preserves source and dependencies", async (context) => {
   const extensionRoot = path.resolve(__dirname, "../../..");
@@ -52,7 +53,7 @@ void test("cleanup is rooted at its own script and preserves source and dependen
     context.diagnostic(attempt);
     const result = await runCli(process.execPath, [copiedScript], {
       cwd: allocation,
-      timeoutMilliseconds: 10_000,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
     });
     assert.deepEqual(result, { stdout: "", stderr: "" });
     await assert.rejects(stat(output), { code: "ENOENT" });

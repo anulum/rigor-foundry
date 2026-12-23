@@ -36,6 +36,7 @@ import {
 } from "../../scripts/editor-profile-inputs.mjs";
 import { nativeInputs, record } from "../../scripts/native-artifact-inputs.mjs";
 import { relocateEditorV8, stageEditorCoverage } from "../../scripts/editor-coverage.mjs";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 void test("admits original unmapped CLI data and refuses contradictory resolved map metadata", async (context) => {
   const editor = path.resolve(__dirname, "../../..");
@@ -83,7 +84,7 @@ void test("admits original unmapped CLI data and refuses contradictory resolved 
       environment,
       // Each child is a complete test run. On a shared machine at load 19 one
       // of them took over 60 s, so the bound leaves room for that.
-      timeoutMilliseconds: 180_000,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
     });
     if (name === "protocol" || name === "artifact-copies") {
       assert.match(result.stdout, /# fail 0/u);

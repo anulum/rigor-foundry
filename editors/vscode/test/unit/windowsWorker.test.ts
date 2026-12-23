@@ -18,10 +18,11 @@ import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { frame } from "../../src/windowsProtocol.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 void test(
   "reports an actual disconnected result pipe through the worker failure handler",
-  { skip: process.platform !== "win32", timeout: 30_000 },
+  { skip: process.platform !== "win32", timeout: HANG_GUARD_MILLISECONDS },
   async () => {
     const { readWindowsEvidence } = await import("../../src/windowsEvidence.js");
     const editor = await realpath(path.resolve(__dirname, "../../.."));
@@ -37,7 +38,7 @@ void test(
       cwd: editor,
       windowsHide: true,
       stdio: ["pipe", "pipe", "pipe"],
-      timeout: 15_000,
+      timeout: HANG_GUARD_MILLISECONDS,
       env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
     });
     const completed = once(child, "close");

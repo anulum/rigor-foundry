@@ -21,6 +21,7 @@ import { runCli } from "../../src/cli.js";
 import type { RigorFoundryApi } from "../../src/extension.js";
 import { createDiagnosticCli } from "../support/diagnosticCli.js";
 import { readEvidenceOutput, waitForEvidenceOutput } from "../support/nativeUi.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 /**
  * Check actual stdout and stderr passthrough from successful configured CLI commands.
@@ -65,7 +66,9 @@ export async function testCommandOutput(api: RigorFoundryApi, fixture: string): 
           "utf8",
         );
         const notification = new EventTarget();
-        const observed = once(notification, "created", { signal: AbortSignal.timeout(5000) });
+        const observed = once(notification, "created", {
+          signal: AbortSignal.timeout(HANG_GUARD_MILLISECONDS),
+        });
         const watcher = vscode.workspace.createFileSystemWatcher(
           new vscode.RelativePattern(launcher.directory, "reviews.json"),
         );
@@ -77,7 +80,7 @@ export async function testCommandOutput(api: RigorFoundryApi, fixture: string): 
         try {
           const [, template] = await Promise.all([
             observed,
-            runCli(cli, args, { cwd: fixture, timeoutMilliseconds: 60_000 }),
+            runCli(cli, args, { cwd: fixture, timeoutMilliseconds: HANG_GUARD_MILLISECONDS }),
           ]);
           await writeFile(stem + ".stdout", template.stdout, "utf8");
           await writeFile(stem + ".stderr", template.stderr, "utf8");

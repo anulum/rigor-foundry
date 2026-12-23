@@ -17,6 +17,7 @@ import path from "node:path";
 import { mkdtemp, writeFile, stat } from "node:fs/promises";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
 import type { ValidationBarrier } from "./repository.js";
+import { HANG_GUARD_MILLISECONDS } from "./hangGuard.js";
 
 /**
  * Create a finite native console process delegating unchanged arguments to the actual CLI.
@@ -151,7 +152,7 @@ if result.returncode != 0:
     sys.exit(result.returncode)
 with Path(${JSON.stringify(readyPath)}).open("x", encoding="utf-8", newline="") as output:
     output.write("validated\\n")
-deadline = time.monotonic() + 15
+deadline = time.monotonic() + ${String(HANG_GUARD_MILLISECONDS / 1000)}
 while not Path(${JSON.stringify(releasePath)}).exists():
     if time.monotonic() >= deadline:
         sys.exit(124)
@@ -164,7 +165,7 @@ sys.exit(result.returncode)
   try {
     const output = await runCli(python, ["-c", builder, script, directory], {
       cwd: root,
-      timeoutMilliseconds: 30000,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
     });
     await writeFile(path.join(directory, "builder.stdout"), output.stdout, "utf8");
     await writeFile(path.join(directory, "builder.stderr"), output.stderr, "utf8");

@@ -20,6 +20,7 @@ import path from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 void test("stages a reproducible self-reference without replacing the native build", async () => {
   const source = path.resolve(__dirname, "../../..");
@@ -46,7 +47,7 @@ void test("stages a reproducible self-reference without replacing the native bui
   const command = path.join(root, "scripts/stage-windows-binding.mjs");
   const first = await runCli(process.execPath, [command], {
     cwd: root,
-    timeoutMilliseconds: 10_000,
+    timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
   });
   await writeFile(path.join(allocation, "first.stdout"), first.stdout, "utf8");
   await writeFile(path.join(allocation, "first.stderr"), first.stderr, "utf8");
@@ -89,7 +90,7 @@ void test("stages a reproducible self-reference without replacing the native bui
   );
   const second = await runCli(process.execPath, [command], {
     cwd: root,
-    timeoutMilliseconds: 10_000,
+    timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
   });
   await writeFile(path.join(allocation, "second.stdout"), second.stdout, "utf8");
   await writeFile(path.join(allocation, "second.stderr"), second.stderr, "utf8");
@@ -103,7 +104,10 @@ void test("stages a reproducible self-reference without replacing the native bui
   const changed = (await readFile(packagePath, "utf8")) + "\n";
   await writeFile(packagePath, changed, "utf8");
   await assert.rejects(
-    runCli(process.execPath, [command], { cwd: root, timeoutMilliseconds: 10_000 }),
+    runCli(process.execPath, [command], {
+      cwd: root,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
+    }),
     (error: unknown): boolean => {
       assert.ok(error instanceof CommandExecutionFailure);
       assert.match(error.output.stderr, /existing binding asset differs/);

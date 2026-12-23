@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
 import { environmentWithoutCoverage } from "../support/childEnvironment.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 /**
  * Exercise complete public process lifecycles using real Linux process groups and pipes.
@@ -41,7 +42,7 @@ async function run(): Promise<void> {
     await assert.rejects(
       runCli(process.execPath, ["-e", program, identity], {
         cwd: root,
-        timeoutMilliseconds: 5000,
+        timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
       }),
       (error: unknown): boolean => {
         assert.ok(error instanceof CommandExecutionFailure);
@@ -68,7 +69,7 @@ async function run(): Promise<void> {
     const completed = path.join(root, "writer-complete");
     const writerProgram = [
       "const fs=require('node:fs');",
-      "const leader=Number(process.argv[1]);const deadline=Date.now()+3000;",
+      `const leader=Number(process.argv[1]);const deadline=Date.now()+${String(HANG_GUARD_MILLISECONDS)};`,
       "const timer=setInterval(()=>{",
       "let absent=false;",
       "try{process.kill(leader,0);}catch(error){if(error.code==='ESRCH')absent=true;else throw error;}",
@@ -90,7 +91,7 @@ async function run(): Promise<void> {
     await assert.rejects(
       runCli(process.execPath, ["-e", leaderProgram, identity, writerProgram, group, completed], {
         cwd: root,
-        timeoutMilliseconds: 5000,
+        timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
         maximumOutputBytes: 1024,
         environment: environmentWithoutCoverage(),
       }),

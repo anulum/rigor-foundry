@@ -20,12 +20,13 @@ import test from "node:test";
 import { promisify } from "node:util";
 import type { WindowsResourceError as NativeResourceError } from "../../src/windowsResources.js";
 import { hostedWindows, mountFat32Volume } from "../support/windowsFat32.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 const execute = promisify(execFile);
 
 void test(
   "a real fixed FAT32 volume is refused",
-  { skip: !hostedWindows, timeout: 180_000 },
+  { skip: !hostedWindows, timeout: HANG_GUARD_MILLISECONDS },
   async (context) => {
     const abi = await import("../../src/windowsAbi.js");
     const { WindowsDirectory } = await import("../../src/windowsResources.js");
@@ -85,7 +86,7 @@ void test(
 
 void test(
   "a permitted writer changes a disposable file between native observations",
-  { skip: process.platform !== "win32", timeout: 30_000 },
+  { skip: process.platform !== "win32", timeout: HANG_GUARD_MILLISECONDS },
   async (context) => {
     const abi = await import("../../src/windowsAbi.js");
     const { checkedHandle, checkWin32 } = await import("../../src/windowsNativeChecks.js");
@@ -114,7 +115,7 @@ void test(
           fixture,
           afterText,
         ],
-        { cwd: root, timeout: 10_000, maxBuffer: 65_536 },
+        { cwd: root, timeout: HANG_GUARD_MILLISECONDS, maxBuffer: 65_536 },
       );
       const after = owned.identity();
       assert.equal(after.fileId, before.fileId);

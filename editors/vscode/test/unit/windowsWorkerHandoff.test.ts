@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { frame, identityRecord, parseFrame, type WorkerFrame } from "../../src/windowsProtocol.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 /** Exit status, every complete output frame and the diagnostics of one finished worker. */
 interface Conversation {
@@ -48,7 +49,7 @@ async function converse(
     cwd: editor,
     windowsHide: true,
     stdio: ["pipe", "pipe", "pipe"],
-    timeout: 30_000,
+    timeout: HANG_GUARD_MILLISECONDS,
     env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
   });
   const completed = once(child, "close");
@@ -108,7 +109,7 @@ async function temporaryParent(
 
 void test(
   "an unacknowledged handoff is refused and only the exact owned pair is cleaned",
-  { skip: process.platform !== "win32", timeout: 120_000 },
+  { skip: process.platform !== "win32", timeout: HANG_GUARD_MILLISECONDS },
   async (context) => {
     const { WindowsDirectory } = await import("../../src/windowsResources.js");
     const editor = await realpath(path.resolve(__dirname, "../../.."));
@@ -207,7 +208,7 @@ void test(
 
 void test(
   "an acknowledged handoff reports each real CLI outcome with its settlement receipt",
-  { skip: process.platform !== "win32", timeout: 120_000 },
+  { skip: process.platform !== "win32", timeout: HANG_GUARD_MILLISECONDS },
   async (context) => {
     const editor = await realpath(path.resolve(__dirname, "../../.."));
     const { allocation, parentIdentity } = await temporaryParent("rigor-worker-outcome-");
@@ -224,7 +225,11 @@ void test(
     };
     const scenarios: [Record<string, unknown>, (result: WorkerFrame) => void][] = [
       [
-        { executable: process.execPath, timeoutMilliseconds: 20_000, electronRunAsNode: "1" },
+        {
+          executable: process.execPath,
+          timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
+          electronRunAsNode: "1",
+        },
         (result): void => {
           assert.equal(result.header["executionFailure"], null);
           assert.notEqual(result.header["code"], 0);
@@ -234,7 +239,7 @@ void test(
       [
         {
           executable: path.join(allocation, "absent-cli.exe"),
-          timeoutMilliseconds: 20_000,
+          timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
           electronRunAsNode: null,
         },
         (result): void => {

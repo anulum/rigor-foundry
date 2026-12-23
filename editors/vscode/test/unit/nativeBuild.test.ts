@@ -21,6 +21,7 @@ import path from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 void test(
   "native build retains the original unavailable discovery-tool failure",
@@ -84,7 +85,7 @@ void test(
     assert.deepEqual(await readFile(copiedScript), scriptBytes);
     const failure = await runCli(process.execPath, [copiedScript], {
       cwd: editor,
-      timeoutMilliseconds: 15_000,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
       environment: {
         ...process.env,
         TMPDIR: temporary,

@@ -21,13 +21,14 @@ import {
   requireHostCompletion,
   runRetainedCommand,
 } from "../../scripts/editor-evidence.mjs";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 void test("retains successful and failed real command streams without replacing the failure", async (context) => {
   const directory = await mkdtemp(path.join(tmpdir(), "rigor-editor-command-"));
   context.after(async () => {
     await rm(directory, { recursive: true, force: true });
   });
-  const options = { cwd: directory, timeoutMilliseconds: 10_000 };
+  const options = { cwd: directory, timeoutMilliseconds: HANG_GUARD_MILLISECONDS };
   const args: [string, string] = [
     "-e",
     "process.stdout.write('actual stdout'); process.stderr.write('actual stderr');",
@@ -100,7 +101,7 @@ void test("collects real command files and ignores incomplete host fixtures with
     "compiler-command",
     process.execPath,
     ["--version"],
-    { cwd: native, timeoutMilliseconds: 10_000 },
+    { cwd: native, timeoutMilliseconds: HANG_GUARD_MILLISECONDS },
   );
   await writeFile(path.join(native, "unrelated"), "not transported");
   const other = path.join(fixtures, "rigor-workbench-real-command");

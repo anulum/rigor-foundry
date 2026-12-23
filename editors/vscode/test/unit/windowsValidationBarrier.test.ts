@@ -20,10 +20,11 @@ import test from "node:test";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
 import { createEvidenceRepository } from "../support/repository.js";
 import { createWindowsValidationBarrier } from "../support/windowsValidationBarrier.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 void test(
   "retains the actual unseeded Python builder refusal and streams without readiness",
-  { timeout: 120_000 },
+  { timeout: HANG_GUARD_MILLISECONDS },
   async () => {
     const fixture = await createEvidenceRepository();
     const evidence = path.join(fixture.root, ".rigor");
@@ -32,7 +33,7 @@ void test(
     const python = previous ?? "python";
     const creation = await runCli(python, ["-m", "venv", "--without-pip", environment], {
       cwd: fixture.root,
-      timeoutMilliseconds: 60_000,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
     });
     await writeFile(path.join(environment, "creation.stdout"), creation.stdout, "utf8");
     await writeFile(path.join(environment, "creation.stderr"), creation.stderr, "utf8");

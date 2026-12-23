@@ -28,6 +28,7 @@ import {
   sourceInputs,
   sourcePaths,
 } from "../../scripts/native-artifact-inputs.mjs";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 /** Git the tests launch: the single-link executable CI binds, otherwise `git` on PATH. */
 const gitExecutable = process.env["RIGOR_FOUNDRY_GIT"] ?? "git";
@@ -110,7 +111,10 @@ void test("binds the complete checkout path scope and refuses absent actual Git 
       "--message=test: actual source path fixture",
     ],
   ]) {
-    await runCli(gitExecutable, args, { cwd: checkout, timeoutMilliseconds: 10_000 });
+    await runCli(gitExecutable, args, {
+      cwd: checkout,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
+    });
   }
   assert.ok(Object.isFrozen(sourcePaths));
   const status = ["status", "--porcelain", "--untracked-files=all", "--", ...sourcePaths];
@@ -134,7 +138,7 @@ void test("binds the complete checkout path scope and refuses absent actual Git 
   await assert.rejects(sourceInputs(checkout), { code: "ENOENT" });
   await runCli(gitExecutable, ["add", "-u", "--", provisioning], {
     cwd: checkout,
-    timeoutMilliseconds: 10_000,
+    timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
   });
   await assert.rejects(sourceInputs(checkout), { name: "AssertionError" });
   const noGit: NodeJS.ProcessEnv = Object.fromEntries(
@@ -147,7 +151,7 @@ void test("binds the complete checkout path scope and refuses absent actual Git 
     runCli(process.execPath, [path.join(editor, "scripts/native-artifact.mjs"), "pack", absent], {
       cwd: editor,
       environment: noGit,
-      timeoutMilliseconds: 10_000,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
     }),
     (error: unknown): boolean => {
       assert.ok(error instanceof CommandExecutionFailure);

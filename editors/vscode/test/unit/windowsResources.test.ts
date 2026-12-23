@@ -22,6 +22,7 @@ import test from "node:test";
 import { promisify } from "node:util";
 import type { KoffiFunc } from "koffi";
 import type { NativeFileIdentity } from "../../src/windowsResources.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 void test(
   "preserves native bytes and every identity field across owned file and directory release",
@@ -168,14 +169,22 @@ void test(
       const target = scenario === "invalid-target" ? path.join(root, "absent-subst-target") : root;
       const [operation] = await Promise.allSettled([
         (async (): Promise<void> => {
-          await execute(subst, [unused, target], { cwd: root, timeout: 10_000, maxBuffer: 65536 });
+          await execute(subst, [unused, target], {
+            cwd: root,
+            timeout: HANG_GUARD_MILLISECONDS,
+            maxBuffer: 65536,
+          });
           assert.equal(abi.getDriveType(driveRoot), 3);
           assert.throws(
             () => WindowsDirectory.open(driveRoot),
             /native root has no supported GUID namespace/u,
           );
           if (scenario === "duplicate-after-mapping")
-            await execute(subst, [unused, root], { cwd: root, timeout: 10_000, maxBuffer: 65536 });
+            await execute(subst, [unused, root], {
+              cwd: root,
+              timeout: HANG_GUARD_MILLISECONDS,
+              maxBuffer: 65536,
+            });
         })(),
       ]);
       const [cleanup] = await Promise.allSettled([
@@ -187,7 +196,11 @@ void test(
             fixtureIdentity.ino,
             "mapping must retain this directory",
           );
-          await execute(subst, [unused, "/d"], { cwd: root, timeout: 10_000, maxBuffer: 65536 });
+          await execute(subst, [unused, "/d"], {
+            cwd: root,
+            timeout: HANG_GUARD_MILLISECONDS,
+            maxBuffer: 65536,
+          });
         })(),
       ]);
       const failures = [operation, cleanup].flatMap((outcome): unknown[] =>

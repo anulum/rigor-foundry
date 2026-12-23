@@ -21,6 +21,7 @@ import { setInterval as interval } from "node:timers/promises";
 import { inspect } from "node:util";
 import { runCli } from "../../src/cli.js";
 import { createEvidenceRepository } from "../support/repository.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 if (process.env["RIGOR_FOUNDRY_FIXTURE_ERROR_OBSERVER"] === "1") {
   void test("records the original real fixture filesystem refusal", async () => {
@@ -50,7 +51,7 @@ if (process.env["RIGOR_FOUNDRY_FIXTURE_ERROR_OBSERVER"] === "1") {
 } else {
   void test(
     "preserves the original fixture refusal when diagnostic files are directories",
-    { timeout: 90_000 },
+    { timeout: HANG_GUARD_MILLISECONDS },
     async (context) => {
       const extensionRoot = path.resolve(__dirname, "../../..");
       const fixtures = path.join(extensionRoot, "out", "fixtures");
@@ -62,7 +63,7 @@ if (process.env["RIGOR_FOUNDRY_FIXTURE_ERROR_OBSERVER"] === "1") {
       const completion = Promise.allSettled([
         runCli(process.execPath, ["--test", __filename], {
           cwd: extensionRoot,
-          timeoutMilliseconds: 60_000,
+          timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
           environment: {
             ...environment,
             TMPDIR: allocation,
@@ -81,7 +82,7 @@ if (process.env["RIGOR_FOUNDRY_FIXTURE_ERROR_OBSERVER"] === "1") {
       });
       let stem: string | undefined;
       for await (const directory of interval(1, allocation, {
-        signal: AbortSignal.timeout(10_000),
+        signal: AbortSignal.timeout(HANG_GUARD_MILLISECONDS),
       })) {
         const matches: string[] = [];
         for await (const name of glob("rigor-native-evidence-*/.rigor/command-5.argv.json", {

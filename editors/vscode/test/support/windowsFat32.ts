@@ -17,6 +17,7 @@ import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { TestContext } from "node:test";
 import { promisify } from "node:util";
+import { HANG_GUARD_MILLISECONDS } from "./hangGuard.js";
 
 const execute = promisify(execFile);
 
@@ -43,7 +44,7 @@ export async function mountFat32Volume(context: TestContext): Promise<string> {
   const options = {
     cwd: directory,
     env: { ...process.env, RIGOR_TEST_VHD_IMAGE: image },
-    timeout: 60_000,
+    timeout: HANG_GUARD_MILLISECONDS,
     maxBuffer: 65_536,
   };
   context.after(async () => {

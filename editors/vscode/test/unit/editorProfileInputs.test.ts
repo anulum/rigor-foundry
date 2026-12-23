@@ -27,6 +27,7 @@ import {
   hostProfiles,
   sealProfileFiles,
 } from "../../scripts/editor-profile-inputs.mjs";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 /** Git the tests launch: the single-link executable CI binds, otherwise `git` on PATH. */
 const git = process.env["RIGOR_FOUNDRY_GIT"] ?? "git";
@@ -133,7 +134,7 @@ void test("refuses local native-builder identity before writing a hosted profile
         directory,
         path.join(allocation, "absent-artifact"),
       ],
-      { cwd: editor, environment, timeoutMilliseconds: 10_000 },
+      { cwd: editor, environment, timeoutMilliseconds: HANG_GUARD_MILLISECONDS },
     ),
     (error: unknown): boolean => {
       assert.ok(error instanceof CommandExecutionFailure);
@@ -165,7 +166,7 @@ void test("inventories the real source checkout before compilation and rejects i
   }
   await runCli(git, ["init", "--quiet", checkout], {
     cwd: allocation,
-    timeoutMilliseconds: 10_000,
+    timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
   });
   const pristine = await editorInputs(editor);
   assert.deepEqual(pristine.sources, original.sources);
@@ -255,7 +256,7 @@ void test("compiled profile identity refuses a real child without hosted authori
         `import {githubIdentity} from ${JSON.stringify(module)}; githubIdentity(process.argv[1]);`,
         editor,
       ],
-      { cwd: editor, timeoutMilliseconds: 10_000, environment },
+      { cwd: editor, timeoutMilliseconds: HANG_GUARD_MILLISECONDS, environment },
     ),
     (error: unknown): boolean => {
       assert.ok(error instanceof CommandExecutionFailure);
@@ -286,7 +287,7 @@ void test("compiled profile identity preserves the invoking-revision refusal", a
         `import {githubIdentity} from ${JSON.stringify(module)}; githubIdentity(process.argv[1]);`,
         editor,
       ],
-      { cwd: editor, timeoutMilliseconds: 10_000, environment },
+      { cwd: editor, timeoutMilliseconds: HANG_GUARD_MILLISECONDS, environment },
     ),
     (error: unknown): boolean => {
       assert.ok(error instanceof CommandExecutionFailure);

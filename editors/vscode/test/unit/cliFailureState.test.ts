@@ -22,6 +22,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
 import { CommandFailureState } from "../../src/cliFailureState.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 /**
  * Register and await the real process failure and cleanup contract.
@@ -42,7 +43,10 @@ async function run(): Promise<void> {
       },
     ]) {
       await assert.rejects(
-        runCli(command.executable, command.args, { cwd: root, timeoutMilliseconds: 5000 }),
+        runCli(command.executable, command.args, {
+          cwd: root,
+          timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
+        }),
         (error: unknown): boolean => {
           assert.ok(error instanceof CommandExecutionFailure);
           errors.push(error);
@@ -61,7 +65,7 @@ async function run(): Promise<void> {
       shell: false,
       stdio: "ignore",
     });
-    const closed = once(child, "close", { signal: AbortSignal.timeout(5000) });
+    const closed = once(child, "close", { signal: AbortSignal.timeout(HANG_GUARD_MILLISECONDS) });
     context.after(() => {
       child.kill("SIGKILL");
     });

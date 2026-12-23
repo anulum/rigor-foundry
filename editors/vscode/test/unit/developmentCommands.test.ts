@@ -20,6 +20,7 @@ import path from "node:path";
 import { editorRuntimeEnvironment } from "../../scripts/editor-runtime-environment.mjs";
 import test from "node:test";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 /**
  * Verify real setup failure retention without replacing Git, RigorFoundry or the process runner.
@@ -55,7 +56,7 @@ async function run(): Promise<void> {
     );
     const result = await runCli(process.execPath, args, {
       cwd: scenario,
-      timeoutMilliseconds: 60_000,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
       environment: {
         ...process.env,
         GIT_CONFIG_GLOBAL: invalidConfig,
@@ -128,7 +129,7 @@ async function run(): Promise<void> {
         await writeFile(invalidConfig, "[broken\n", "utf8");
         const failure = await runCli(process.execPath, [path.join(__dirname, moduleName)], {
           cwd: allocation,
-          timeoutMilliseconds: 60_000,
+          timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
           maximumOutputBytes: 1_048_576,
           environment: {
             ...process.env,

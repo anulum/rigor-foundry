@@ -22,6 +22,7 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import test, { type TestContext } from "node:test";
 import { readWorkbenchPort } from "../support/devToolsActivePort.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 /**
  * Write one real port file in an owned temporary directory.
@@ -75,7 +76,7 @@ async function holdLocked(
     holder.kill();
   });
   const [first] = (await once(holder.stdout, "data", {
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(HANG_GUARD_MILLISECONDS),
   })) as [Buffer];
   assert.equal(first.toString("utf8").trim(), "locked");
   return holder;
@@ -93,12 +94,12 @@ async function release(holder: ChildProcessWithoutNullStreams): Promise<void> {
 
 void test("a published port file is read exactly", async (context) => {
   const file = await portFile(context, "43210\n/devtools/browser/owned\n");
-  assert.equal(await readWorkbenchPort(file, AbortSignal.timeout(10_000)), 43210);
+  assert.equal(await readWorkbenchPort(file, AbortSignal.timeout(HANG_GUARD_MILLISECONDS)), 43210);
 });
 
 void test("a missing port file is final, not waited for", async () => {
   const missing = path.join(tmpdir(), "rigor-devtools-port-missing", "DevToolsActivePort");
-  await assert.rejects(readWorkbenchPort(missing, AbortSignal.timeout(10_000)), {
+  await assert.rejects(readWorkbenchPort(missing, AbortSignal.timeout(HANG_GUARD_MILLISECONDS)), {
     code: "ENOENT",
   });
 });
@@ -112,7 +113,7 @@ void test(
     let port: Promise<number> | undefined;
     try {
       await assert.rejects(readFile(file, "utf8"), { code: "EBUSY" });
-      port = readWorkbenchPort(file, AbortSignal.timeout(30_000));
+      port = readWorkbenchPort(file, AbortSignal.timeout(HANG_GUARD_MILLISECONDS));
       await delay(300);
     } finally {
       // Released before the test's own cleanup, which cannot remove a held file.

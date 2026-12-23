@@ -14,6 +14,7 @@ import path from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { runCli } from "../../src/cli.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 void test("editor consumers preserve unset defaults, explicit paths and empty overrides", async () => {
   const editor = path.resolve(__dirname, "../../..");
@@ -39,7 +40,7 @@ void test("editor consumers preserve unset defaults, explicit paths and empty ov
     }
     const actual = await runCli(process.execPath, ["--input-type=module", "-e", program, editor], {
       cwd: editor,
-      timeoutMilliseconds: 10_000,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
       environment,
     });
     assert.equal(actual.stderr, "");

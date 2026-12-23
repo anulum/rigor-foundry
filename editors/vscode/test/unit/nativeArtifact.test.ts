@@ -30,6 +30,7 @@ import { pathToFileURL } from "node:url";
 import test from "node:test";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
 import { artifactMembers, sourceInputs } from "../../scripts/native-artifact-inputs.mjs";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 /** Git the tests launch: the single-link executable CI binds, otherwise `git` on PATH. */
 const git = process.env["RIGOR_FOUNDRY_GIT"] ?? "git";
@@ -51,9 +52,9 @@ void test("transfers the original native image and refuses stale or altered arti
   }
   await runCli(git, ["init", "--quiet", "--initial-branch=main", checkout], {
     cwd: allocation,
-    timeoutMilliseconds: 10_000,
+    timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
   });
-  await runCli(git, ["add", "."], { cwd: checkout, timeoutMilliseconds: 10_000 });
+  await runCli(git, ["add", "."], { cwd: checkout, timeoutMilliseconds: HANG_GUARD_MILLISECONDS });
   await runCli(
     git,
     [
@@ -68,7 +69,7 @@ void test("transfers the original native image and refuses stale or altered arti
     ],
     {
       cwd: checkout,
-      timeoutMilliseconds: 10_000,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
     },
   );
   for (const name of artifactMembers) {
@@ -78,7 +79,7 @@ void test("transfers the original native image and refuses stale or altered arti
   }
   const command = path.join(editor, "scripts/native-artifact.mjs");
   const artifact = path.join(allocation, "artifact");
-  const options = { cwd: checkout, timeoutMilliseconds: 15_000 };
+  const options = { cwd: checkout, timeoutMilliseconds: HANG_GUARD_MILLISECONDS };
   const packed = await runCli(process.execPath, [command, "pack", artifact], options);
   assert.equal(packed.stderr, "");
   const receiptBytes = await readFile(path.join(artifact, "receipt.json"));

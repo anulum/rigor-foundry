@@ -20,6 +20,7 @@ import { CommandExecutionFailure, runCli } from "../../src/cli.js";
 import type { RigorFoundryApi } from "../../src/extension.js";
 import type { CandidateNode } from "../../src/treeView.js";
 import { readEvidenceOutput, waitForEvidenceOutput } from "../support/nativeUi.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 /**
  * Invoke a registered command and retain its actual explanation after state-preservation checks.
@@ -144,7 +145,10 @@ async function testStaleSelection(
     "utf8",
   );
   try {
-    const result = await runCli(executable, args, { cwd: fixture, timeoutMilliseconds: 60_000 });
+    const result = await runCli(executable, args, {
+      cwd: fixture,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
+    });
     await writeFile(stem + ".stdout", result.stdout, "utf8");
     await writeFile(stem + ".stderr", result.stderr, "utf8");
   } catch (error: unknown) {

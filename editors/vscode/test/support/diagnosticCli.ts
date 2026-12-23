@@ -16,6 +16,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { runCli } from "../../src/cli.js";
+import { HANG_GUARD_MILLISECONDS } from "./hangGuard.js";
 
 /** Genuine executable and original tool/process evidence owned by one test adopter. */
 export interface DiagnosticCli {
@@ -64,7 +65,7 @@ sys.exit(result.returncode)
     "import sys; from pathlib import Path; from pip._vendor.distlib.scripts import ScriptMaker; source=Path(sys.argv[1]); maker=ScriptMaker(str(source.parent),sys.argv[2]); maker.executable=sys.executable; maker.force=True; maker.set_mode=True; maker.variants={''}; print(maker.make(source.name))";
   const built = await runCli(python, ["-c", builder, script, destination], {
     cwd: root,
-    timeoutMilliseconds: 30_000,
+    timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
   });
   await writeFile(path.join(directory, "builder.stdout"), built.stdout, "utf8");
   await writeFile(path.join(directory, "builder.stderr"), built.stderr, "utf8");

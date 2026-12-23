@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { environmentWithoutCoverage } from "../support/childEnvironment.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 void test(
   "delivers finite binary stdin completely before reporting successful native settlement",
@@ -45,7 +46,7 @@ void test(
     const actual = await runWindowsCommand(process.execPath, ["-e", program, output, identity], {
       cwd: root,
       environment: { ...process.env },
-      timeoutMilliseconds: 10_000,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
       maximumOutputBytes: 8192,
       input,
     });
@@ -81,7 +82,7 @@ void test(
       runWindowsCommand(process.execPath, ["-e", program, identity], {
         cwd: root,
         environment: environmentWithoutCoverage(),
-        timeoutMilliseconds: 10_000,
+        timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
         maximumOutputBytes: 8192,
         input: Buffer.alloc(1_048_577, 97),
       }),
@@ -104,7 +105,7 @@ void test(
     const recovered = await runWindowsCommand(process.execPath, ["-p", "'recovered'"], {
       cwd: root,
       environment: { ...process.env },
-      timeoutMilliseconds: 10_000,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
       maximumOutputBytes: 8192,
     });
     assert.equal(recovered.code, 0);
@@ -133,7 +134,7 @@ void test(
     const result = await runWindowsCommand("node", ["-e", "process.stdout.write('ok')"], {
       cwd: root,
       environment,
-      timeoutMilliseconds: 10_000,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
       maximumOutputBytes: 8192,
     });
     assert.equal(result.code, 0);

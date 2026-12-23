@@ -21,6 +21,7 @@ import { editorRuntimeEnvironment } from "../../scripts/editor-runtime-environme
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
 import { parseAuditReport, parseReviewDocument } from "../../src/contracts.js";
 import type { AuditReport, ReviewDocument } from "../../src/contracts.js";
+import { HANG_GUARD_MILLISECONDS } from "./hangGuard.js";
 
 /** Byte identity of one complete production or original test file copied into a fixture. */
 export interface ProductionSourcePin {
@@ -115,7 +116,10 @@ export async function createEvidenceRepository(): Promise<EvidenceRepository> {
     const stem = path.join(evidence, `command-${String(sequence)}`);
     await writeFile(`${stem}.argv.json`, `${JSON.stringify({ executable, args })}\n`, "utf8");
     try {
-      const result = await runCli(executable, args, { cwd: root, timeoutMilliseconds: 60_000 });
+      const result = await runCli(executable, args, {
+        cwd: root,
+        timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
+      });
       await writeFile(`${stem}.stdout`, result.stdout, "utf8");
       await writeFile(`${stem}.stderr`, result.stderr, "utf8");
     } catch (error: unknown) {
@@ -291,7 +295,7 @@ const { existsSync, readFileSync, statSync, writeFileSync } = require("node:fs")
 const path = require("node:path");
 const args = process.argv.slice(2);
 const result = spawnSync(${JSON.stringify(cli)}, args, {
-  cwd: process.cwd(), shell: false, encoding: "utf8", timeout: 60000, maxBuffer: 1048576
+  cwd: process.cwd(), shell: false, encoding: "utf8", timeout: ${String(HANG_GUARD_MILLISECONDS)}, maxBuffer: 1048576
 });
 process.stdout.write(result.stdout ?? "");
 process.stderr.write(result.stderr ?? "");
@@ -312,7 +316,7 @@ writeFileSync(${JSON.stringify(tracePath)}, JSON.stringify({
 }) + "\\n", { flag: "wx", mode: 0o600 });
 if (result.status !== 0) process.exit(result.status ?? 1);
 writeFileSync(${JSON.stringify(readyPath)}, "validated\\n", { flag: "wx", mode: 0o600 });
-const deadline = Date.now() + 15000;
+const deadline = Date.now() + ${String(HANG_GUARD_MILLISECONDS)};
 const delay = new Int32Array(new SharedArrayBuffer(4));
 while (!existsSync(${JSON.stringify(releasePath)})) {
   if (Date.now() >= deadline) process.exit(124);

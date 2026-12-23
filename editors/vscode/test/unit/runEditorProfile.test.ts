@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 void test("complete host entry point refuses missing CI authority before execution", async (context) => {
   const allocation = await mkdtemp(path.join(tmpdir(), "rigor-profile-authority-"));
@@ -32,7 +33,7 @@ void test("complete host entry point refuses missing CI authority before executi
   await assert.rejects(
     runCli(process.execPath, [program, "1.125.0", allocation], {
       cwd: allocation,
-      timeoutMilliseconds: 10_000,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
       environment,
     }),
     (error: unknown): boolean => {

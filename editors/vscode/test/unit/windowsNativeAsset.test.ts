@@ -19,6 +19,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 void test("checks native binding configuration before accepting the actual image", async () => {
   const source = path.resolve(__dirname, "../../..");
@@ -32,7 +33,7 @@ void test("checks native binding configuration before accepting the actual image
         ["-e", "require(process.argv[1])", path.join(source, "out/src/windowsAbi.js")],
         {
           cwd: source,
-          timeoutMilliseconds: 10_000,
+          timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
         },
       ),
       (error: unknown): boolean => {
@@ -136,7 +137,7 @@ void test("checks native binding configuration before accepting the actual image
       [driver, root, record, scenario === "cached-npm" ? "npm" : "cold"],
       {
         cwd: root,
-        timeoutMilliseconds: 10_000,
+        timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
       },
     ).catch((error: unknown): CommandExecutionFailure => {
       assert.ok(error instanceof CommandExecutionFailure);

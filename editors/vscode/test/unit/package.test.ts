@@ -30,10 +30,11 @@ import path from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 void test(
   "packages the current runtime and selects the binding for the archive platform",
-  { timeout: 120_000 },
+  { timeout: HANG_GUARD_MILLISECONDS },
   async () => {
     const extension = path.resolve(__dirname, "../../..");
     const fixtures = path.join(extension, "out", "fixtures");
@@ -42,7 +43,7 @@ void test(
     const diagnostics = await mkdtemp(path.join(extension, "out", "package-diagnostics-"));
     await runCli(process.execPath, ["-p", "process.version"], {
       cwd: extension,
-      timeoutMilliseconds: 10_000,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
       environment: { ...process.env, NODE_V8_COVERAGE: diagnostics },
     });
     const profiles = (await readdir(diagnostics)).filter((name) => name.endsWith(".json"));
@@ -64,7 +65,7 @@ void test(
         "--out",
         vsix,
       ],
-      { cwd: extension, timeoutMilliseconds: 60_000 },
+      { cwd: extension, timeoutMilliseconds: HANG_GUARD_MILLISECONDS },
     );
     await writeFile(path.join(allocation, "package.stdout"), packaged.stdout, "utf8");
     await writeFile(path.join(allocation, "package.stderr"), packaged.stderr, "utf8");
@@ -74,7 +75,7 @@ void test(
     await mkdir(packageTemp);
     const packageOptions = {
       cwd: extension,
-      timeoutMilliseconds: 60_000,
+      timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
       environment: { ...process.env, TMPDIR: packageTemp, TMP: packageTemp, TEMP: packageTemp },
     };
     await runCli(process.execPath, [packageLinux, "--out", linux], packageOptions);
@@ -161,7 +162,7 @@ void test(
         vsix,
         linux,
       ],
-      { cwd: extension, timeoutMilliseconds: 10_000 },
+      { cwd: extension, timeoutMilliseconds: HANG_GUARD_MILLISECONDS },
     );
     const observation: unknown = JSON.parse(inspected.stdout);
     assert.ok(typeof observation === "object" && observation !== null);
@@ -223,7 +224,7 @@ void test("packages the canonical legal files from a clean Linux extension tree"
     "linux-x64",
     "--out",
   ];
-  const options = { cwd: editor, timeoutMilliseconds: 45_000 };
+  const options = { cwd: editor, timeoutMilliseconds: HANG_GUARD_MILLISECONDS };
   const vsix = path.join(allocation, "linux.vsix");
   await runCli(process.execPath, [...args, vsix], options);
   const python = process.env["RIGOR_FOUNDRY_TEST_PYTHON"] ?? "python";
@@ -289,7 +290,7 @@ void test("keeps local-only inputs out of the VSIX file selection", async () => 
   const listed = await runCli(
     process.execPath,
     [path.join(extension, "node_modules", "@vscode", "vsce", "vsce"), "ls", "--no-dependencies"],
-    { cwd: checkout, timeoutMilliseconds: 20_000 },
+    { cwd: checkout, timeoutMilliseconds: HANG_GUARD_MILLISECONDS },
   );
   const paths = new Set(listed.stdout.trim().split(/\r?\n/u));
   assert.ok(paths.has("out/src/extension.js"));

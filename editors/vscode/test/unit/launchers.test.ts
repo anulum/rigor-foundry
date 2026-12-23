@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { editorRuntimeEnvironment } from "../../scripts/editor-runtime-environment.mjs";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 /** Git the tests launch: the single-link executable CI binds, otherwise `git` on PATH. */
 const git = process.env["RIGOR_FOUNDRY_GIT"] ?? "git";
@@ -71,7 +72,7 @@ async function run(): Promise<void> {
         [path.join(extensionRoot, "scripts", script)],
         {
           cwd: extensionRoot,
-          timeoutMilliseconds: 60_000,
+          timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
           maximumOutputBytes: 2_097_152,
           environment: {
             ...process.env,
@@ -142,7 +143,7 @@ async function run(): Promise<void> {
         }
         const head = await runCli(git, ["rev-parse", "--verify", "HEAD"], {
           cwd: repository,
-          timeoutMilliseconds: 5000,
+          timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
         });
         assert.match(head.stdout, /^[a-f0-9]{40}\n$/u);
         for (const completion of ["vscode-test-complete", "workspace-test-complete"]) {

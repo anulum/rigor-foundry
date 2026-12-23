@@ -26,6 +26,7 @@ import {
   requireEditorOwnerCoverage,
   stageEditorCoverage,
 } from "../../scripts/editor-coverage.mjs";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 void test("transfers actual copied-source V8 and refuses missing or changed producer input", async (context) => {
   const editor = path.resolve(__dirname, "../../..");
@@ -65,7 +66,7 @@ void test("transfers actual copied-source V8 and refuses missing or changed prod
   delete environment["NODE_TEST_CONTEXT"];
   const result = await runCli(executable, args, {
     cwd: foreign,
-    timeoutMilliseconds: 15_000,
+    timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
     environment,
   });
   assert.match(result.stdout, /# fail 0/u);
@@ -171,7 +172,10 @@ void test("transfers actual copied-source V8 and refuses missing or changed prod
     "--config",
     configFile,
   ];
-  await runCli(process.execPath, c8args, { cwd: editor, timeoutMilliseconds: 15_000 });
+  await runCli(process.execPath, c8args, {
+    cwd: editor,
+    timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
+  });
   await requireEditorOwnerCoverage(editor, path.join(report, "coverage-summary.json"), [owner]);
   await assert.rejects(
     requireEditorOwnerCoverage(editor, path.join(report, "coverage-summary.json"), inputs.owners),

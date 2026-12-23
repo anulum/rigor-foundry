@@ -16,6 +16,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 for (const [moduleName, diagnostic] of [
   ["cli.test.js", "Linux process test registration failed:"],
@@ -28,7 +29,7 @@ for (const [moduleName, diagnostic] of [
       const entryPoint = path.resolve(__dirname, "../linux", moduleName);
       const failure = await runCli(process.execPath, [entryPoint], {
         cwd: path.resolve(__dirname, "../../.."),
-        timeoutMilliseconds: 10_000,
+        timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
       }).catch((error: unknown): CommandExecutionFailure => {
         assert.ok(error instanceof CommandExecutionFailure);
         return error;

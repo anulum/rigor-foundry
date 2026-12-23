@@ -17,6 +17,7 @@ import { copyFile, link, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 
 /**
  * Create a disposable working directory removed after the test.
@@ -47,7 +48,12 @@ function options(
   timeoutMilliseconds: number;
   maximumOutputBytes: number;
 } {
-  return { cwd, environment, timeoutMilliseconds: 20_000, maximumOutputBytes: 65_536 };
+  return {
+    cwd,
+    environment,
+    timeoutMilliseconds: HANG_GUARD_MILLISECONDS,
+    maximumOutputBytes: 65_536,
+  };
 }
 
 void test(

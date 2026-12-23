@@ -22,6 +22,7 @@ import {
   workbenchResult,
 } from "./workbenchProtocol.js";
 import { readWorkbenchPort } from "./devToolsActivePort.js";
+import { HANG_GUARD_MILLISECONDS } from "./hangGuard.js";
 
 /** A connection to the actual renderer of an independently owned workbench. */
 export interface NativeUiConnection {
@@ -129,10 +130,10 @@ export async function connectNativeUi(fixture: string): Promise<NativeUiConnecti
   const profile = path.join(path.dirname(fixture), "user-data");
   const port = await readWorkbenchPort(
     path.join(profile, "DevToolsActivePort"),
-    AbortSignal.timeout(10_000),
+    AbortSignal.timeout(HANG_GUARD_MILLISECONDS),
   );
   const response = await fetch(`http://127.0.0.1:${String(port)}/json/list`, {
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(HANG_GUARD_MILLISECONDS),
   });
   assert.equal(response.ok, true);
   const targets: unknown = await response.json();
