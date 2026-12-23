@@ -132,7 +132,7 @@ class NativeAuditOperation:
                 "input_file_bytes": MAX_PROFILE_FILE_BYTES,
                 "audit_output_bytes": OUTPUT_LIMIT,
                 "version_output_bytes": 8192,
-                "version_timeout_seconds": min(self.spec.timeout_seconds, 30),
+                "version_timeout_seconds": self.spec.timeout_seconds,
             },
             sort_keys=True,
             separators=(",", ":"),

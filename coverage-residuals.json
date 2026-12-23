@@ -26,7 +26,7 @@
       "source_path": "src/rigor_foundry/adapters.py",
       "symbol": "_run_profile_adapter",
       "guard": "Bubblewrap provenance changed during native audit execution",
-      "source_digest": "cd12c5e5e7b98b3c02a3742bdcad3b6772561b2a4cc00d25f6fda8a7891d81cf",
+      "source_digest": "a51c61431b68ba8ceb35c95982b72c4b518754dd6c56164a6719a4e08c4b9ebd",
       "owner": "runtime-security",
       "rationale": "honest activation requires replacing the root-owned installed Bubblewrap package during a live built-in profile scan; CI must not mutate that host trust anchor, and replacing provenance results would not exercise the operating-system boundary",
       "public_verification": [
@@ -37,8 +37,8 @@
         "a disposable package-manager integration host becomes available",
         "sandbox provenance moves to a repository-owned executable"
       ],
-      "reviewed_on": "2026-12-18",
-      "review_by": "2027-01-17"
+      "reviewed_on": "2026-12-23",
+      "review_by": "2027-01-22"
     },
     {
       "residual_id": "CR-ADAPTER-PROVENANCE-RACE",

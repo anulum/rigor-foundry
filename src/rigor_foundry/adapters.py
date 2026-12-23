@@ -523,7 +523,7 @@ def _run_profile_adapter(
                     executable,
                     profile.version_arguments,
                     environment=version_environment,
-                    timeout_seconds=min(spec.timeout_seconds, 30),
+                    timeout_seconds=spec.timeout_seconds,
                     output_limit=8192,
                 )
             except RuntimeError:

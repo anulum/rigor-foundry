@@ -72,6 +72,8 @@ Repository policy schema 1.3 accepts this strict profile form in
 ```
 
 Profile declarations cannot override the executable, argv, parser, or domains.
+`timeout_seconds` limits each of the two calls, the one that reads the tool's version and
+the scan. A version call that takes longer ends as `version-unavailable`.
 The working directory is always `.`. Trivy accepts exactly one target; Semgrep
 and OSV accept one or more. For OSV, `configuration_path` names a tracked strict
 JSON database manifest, not an OSV TOML configuration. The manifest uses schema

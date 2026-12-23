@@ -51,7 +51,7 @@ def repository_and_spec(root: Path) -> tuple[GitRepository, AdapterSpec]:
             "profile": "semgrep-local-json-v1",
             "configuration_path": "config.yml",
             "target_paths": ["src"],
-            "timeout_seconds": 30,
+            "timeout_seconds": 120,
             "scope": "full",
             "working_directory": ".",
             "required": True,

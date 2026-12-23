@@ -27,7 +27,7 @@ from rigor_foundry.adapter_profiles import (
     normalise_version_output,
     profile_by_name,
 )
-from rigor_foundry.adapters import AdapterResult, run_adapter
+from rigor_foundry.adapters import AdapterInvocation, AdapterResult, run_adapter
 from rigor_foundry.models import AdapterSpec, canonical_digest
 from rigor_foundry.osv_database import OSVDatabaseArchive, OSVDatabaseManifest
 from tools.install_trivy import TRIVY_VERSION
@@ -937,6 +937,41 @@ def test_profile_version_failures_are_durable_unavailable_evidence(
     assert result.profile_evidence is not None
     assert result.profile_evidence.status == "unavailable"
     assert result.profile_evidence.reason == "version-unavailable"
+
+
+def test_the_version_call_may_take_as_long_as_the_policy_allows(tmp_path: Path) -> None:
+    """A tool that starts slowly on a busy host is read, because the policy's limit counts."""
+    repository = GitRepository.create(tmp_path / "trivy-slow-version")
+    repository.write_text("security/trivy.yaml", "format: json\n")
+    repository.write_text("infra/Dockerfile", "FROM alpine:3.20\nUSER 1000\n")
+    repository.commit()
+    spec = replace(
+        _profile_spec(
+            "trivy-slow-version",
+            "trivy-repository-json-v1",
+            "security/trivy.yaml",
+            "infra",
+        ),
+        timeout_seconds=300,
+    )
+    invocations: list[AdapterInvocation] = []
+    executable = Path(sys.prefix) / "bin" / "trivy"
+    retained = executable.with_name(".trivy-retained-for-version-test")
+    executable.rename(retained)
+    try:
+        executable.write_text(
+            '#!/bin/sh\ntest "$1" != --version || sleep 31\necho "Version: 0.76.1"\n',
+            encoding="utf-8",
+        )
+        executable.chmod(0o700)
+        run_adapter(repository.root, spec, trusted=True, invocation_guard=invocations.append)
+    finally:
+        executable.unlink(missing_ok=True)
+        retained.rename(executable)
+    assert [(item.stage, item.version) for item in invocations] == [
+        ("version", None),
+        ("audit", "Version: 0.76.1"),
+    ]
 
 
 def test_profile_specification_must_remain_canonical(tmp_path: Path) -> None:

@@ -124,6 +124,8 @@ def test_signed_native_scan_binds_actual_receipt_and_all_effects(
         "delete-owned-workspace",
         "execute",
     }
+    assert json.loads(request.payload)["version_timeout_seconds"] == 120
+    assert operation.spec.timeout_seconds == 120
     assert list(operation.workspace_parent.iterdir()) == []
     assert (operation.repository / "untracked.txt").read_text() == "untracked sentinel\n"
     assert (operation.repository / "private/note.txt").read_text() == "private sentinel\n"
