@@ -16,11 +16,9 @@ import os
 import stat
 import sys
 import tarfile
-import urllib.error
-import urllib.request
 from pathlib import Path, PurePosixPath
-from typing import cast
-from urllib.parse import urlparse
+
+from tools.pinned_download import PinnedAsset, fetch
 
 TYPOS_VERSION = "1.48.0"
 TYPOS_ARCHIVE_NAME = f"typos-v{TYPOS_VERSION}-x86_64-unknown-linux-musl.tar.gz"
@@ -29,36 +27,13 @@ TYPOS_BINARY_DIGEST = "ef8c70a3d168b9f040646ec012ba69e1883ace35cd2a85d54f85ec8ce
 _ARCHIVE_URL = (
     f"https://github.com/crate-ci/typos/releases/download/v{TYPOS_VERSION}/{TYPOS_ARCHIVE_NAME}"
 )
-_MAX_ARCHIVE_BYTES = 16 * 1024 * 1024
+_ARCHIVE = PinnedAsset("Typos release archive", _ARCHIVE_URL, 16 * 1024 * 1024)
 _MAX_BINARY_BYTES = 32 * 1024 * 1024
-_ALLOWED_DOWNLOAD_HOSTS = frozenset({"github.com", "release-assets.githubusercontent.com"})
 
 
 def _sha256(payload: bytes) -> str:
     """Return the lowercase SHA-256 digest for exact bytes."""
     return hashlib.sha256(payload).hexdigest()
-
-
-def _download() -> bytes:
-    """Retrieve the bounded release archive from fixed GitHub hosts."""
-    request = urllib.request.Request(  # nosec B310
-        _ARCHIVE_URL,
-        headers={"User-Agent": "rigor-foundry-typos-installer/1"},
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=30) as response:  # nosec B310
-            final = urlparse(response.geturl())
-            if final.scheme != "https" or final.hostname not in _ALLOWED_DOWNLOAD_HOSTS:
-                raise RuntimeError("Typos release download redirected outside trusted hosts")
-            declared = response.headers.get("Content-Length")
-            if declared is not None and int(declared) > _MAX_ARCHIVE_BYTES:
-                raise RuntimeError("Typos release archive exceeds its byte bound")
-            payload = cast(bytes, response.read(_MAX_ARCHIVE_BYTES + 1))
-    except (OSError, ValueError, urllib.error.URLError) as exc:
-        raise RuntimeError("cannot retrieve pinned Typos release archive") from exc
-    if len(payload) > _MAX_ARCHIVE_BYTES:
-        raise RuntimeError("Typos release archive exceeds its byte bound")
-    return payload
 
 
 def verified_typos_binary(archive: bytes) -> bytes:
@@ -92,7 +67,7 @@ def verified_typos_binary(archive: bytes) -> bytes:
 
 def install_typos(destination: Path) -> Path:
     """Download, verify, and atomically install the pinned Typos executable."""
-    binary = verified_typos_binary(_download())
+    binary = verified_typos_binary(fetch(_ARCHIVE))
     destination = destination.absolute()
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_name(f".{destination.name}.verified-new")

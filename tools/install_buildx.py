@@ -13,11 +13,9 @@ import argparse
 import hashlib
 import os
 import stat
-import urllib.error
-import urllib.request
 from pathlib import Path
-from typing import cast
-from urllib.parse import urlparse
+
+from tools.pinned_download import PinnedAsset, fetch
 
 BUILDX_VERSION = "0.35.0"
 BUILDX_ASSET_NAME = f"buildx-v{BUILDX_VERSION}.linux-amd64"
@@ -28,36 +26,13 @@ BUILDKIT_IMAGE = (
     "moby/buildkit@sha256:2f5adac4ecd194d9f8c10b7b5d7bceb5186853db1b26e5abd3a657af0b7e26ec"
 )
 _BASE_URL = f"https://github.com/docker/buildx/releases/download/v{BUILDX_VERSION}"
-_MAX_CHECKSUM_BYTES = 16 * 1024
-_MAX_BINARY_BYTES = 80 * 1024 * 1024
-_ALLOWED_DOWNLOAD_HOSTS = frozenset({"github.com", "release-assets.githubusercontent.com"})
+_CHECKSUMS = PinnedAsset("Buildx checksum list", f"{_BASE_URL}/{BUILDX_CHECKSUM_NAME}", 16 * 1024)
+_BINARY = PinnedAsset("Buildx executable", f"{_BASE_URL}/{BUILDX_ASSET_NAME}", 80 * 1024 * 1024)
 
 
 def _sha256(payload: bytes) -> str:
     """Return the lowercase SHA-256 digest for exact bytes."""
     return hashlib.sha256(payload).hexdigest()
-
-
-def _download(url: str, maximum_bytes: int) -> bytes:
-    """Retrieve one bounded HTTPS release asset from fixed GitHub hosts."""
-    request = urllib.request.Request(  # nosec B310
-        url,
-        headers={"User-Agent": "rigor-foundry-buildx-installer/1"},
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=30) as response:  # nosec B310
-            final = urlparse(response.geturl())
-            if final.scheme != "https" or final.hostname not in _ALLOWED_DOWNLOAD_HOSTS:
-                raise RuntimeError("Buildx release download redirected outside trusted hosts")
-            declared = response.headers.get("Content-Length")
-            if declared is not None and int(declared) > maximum_bytes:
-                raise RuntimeError("Buildx release asset exceeds its byte bound")
-            payload = cast(bytes, response.read(maximum_bytes + 1))
-    except (OSError, ValueError, urllib.error.URLError) as exc:
-        raise RuntimeError("cannot retrieve pinned Buildx release asset") from exc
-    if len(payload) > maximum_bytes:
-        raise RuntimeError("Buildx release asset exceeds its byte bound")
-    return payload
 
 
 def verify_buildx_payloads(checksums: bytes, binary: bytes) -> None:
@@ -77,8 +52,8 @@ def verify_buildx_payloads(checksums: bytes, binary: bytes) -> None:
 
 def install_buildx(destination: Path) -> Path:
     """Download, verify, and atomically install the pinned Buildx executable."""
-    checksums = _download(f"{_BASE_URL}/{BUILDX_CHECKSUM_NAME}", _MAX_CHECKSUM_BYTES)
-    binary = _download(f"{_BASE_URL}/{BUILDX_ASSET_NAME}", _MAX_BINARY_BYTES)
+    checksums = fetch(_CHECKSUMS)
+    binary = fetch(_BINARY)
     verify_buildx_payloads(checksums, binary)
     destination = destination.absolute()
     destination.parent.mkdir(parents=True, exist_ok=True)

@@ -311,7 +311,7 @@ jobs:
       run: |
         set -euo pipefail
         for name in shellcheck hadolint; do
-          curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 120 --retry 3 --output "$RUNNER_TEMP/$name.download" "$(python -m tools.lint_executables url "$name")"
+          curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 120 --retry 5 --retry-all-errors --output "$RUNNER_TEMP/$name.download" "$(python -m tools.lint_executables url "$name")"
           python -m tools.lint_executables install "$name" --download "$RUNNER_TEMP/$name.download"
         done
     - name: Fetch the pinned Security Insights schema
@@ -319,14 +319,14 @@ jobs:
       run: |
         set -euo pipefail
         schema="$RUNNER_TEMP/security-insights-2.2.0.cue"
-        curl --proto '=https' --tlsv1.2 --fail --location --output "$schema" "$(python -m tools.check_security_insights url)"
+        curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 60 --retry 5 --retry-all-errors --output "$schema" "$(python -m tools.check_security_insights url)"
         printf '%s  %s\n' "$(python -m tools.check_security_insights sha256)" "$schema" | sha256sum --check --strict
     - name: Fetch the pinned SARIF schema
       shell: bash
       run: |
         set -euo pipefail
         schema="$RUNNER_TEMP/sarif-schema-2.1.0.json"
-        curl --proto '=https' --tlsv1.2 --fail --location --output "$schema" "$(python -m tools.sarif_schema_pin url)"
+        curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 60 --retry 5 --retry-all-errors --output "$schema" "$(python -m tools.sarif_schema_pin url)"
         printf '%s  %s\n' "$(python -m tools.sarif_schema_pin sha256)" "$schema" | sha256sum --check --strict
     - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:

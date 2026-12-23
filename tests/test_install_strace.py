@@ -211,8 +211,8 @@ def _download_through(
     return completed, time.monotonic() - started
 
 
-def test_transport_failures_are_tried_three_times_then_reported() -> None:
-    """A proxy that drops every connection is tried exactly three times, then reported.
+def test_transport_failures_are_tried_five_times_then_reported() -> None:
+    """A proxy that drops every connection is tried exactly five times, then reported.
 
     The proxy is a real loopback listener that accepts each connection and closes it
     before answering, so every attempt fails in transport; it counts the attempts, and
@@ -252,11 +252,11 @@ def test_transport_failures_are_tried_three_times_then_reported() -> None:
             worker.join()
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines()[-1] == "cannot retrieve pinned strace package|URLError"
-    assert len(attempts) == 3
-    assert completed.stderr.count(_RETRY_LINE) == 2
+    assert len(attempts) == 5
+    assert completed.stderr.count(_RETRY_LINE) == 4
 
 
-_RETRY_LINE = "retrying the strace download after a transport failure"
+_RETRY_LINE = "retrying the download of the strace package after a transport failure"
 
 
 @contextlib.contextmanager
@@ -314,7 +314,7 @@ def ubuntu_origin(directory: Path, answer: str) -> Iterator[tuple[dict[str, str]
                 self.end_headers()
                 self.wfile.write(b"short")
             elif answer == "redirect":
-                # The redirect's target answers; the installer refuses it by its host.
+                # The redirect's target would answer; the installer never asks it.
                 self.send_response(200)
                 self.send_header("Content-Length", str(STRACE.size))
                 self.end_headers()
@@ -403,7 +403,7 @@ def ubuntu_origin(directory: Path, answer: str) -> Iterator[tuple[dict[str, str]
 def test_a_body_that_breaks_off_is_retried_with_its_waits(
     tmp_path: Path, answer: str, causes: tuple[str, ...]
 ) -> None:
-    """A body reset or cut short is retried twice, two seconds apart, then final.
+    """A body reset or cut short is retried four times with growing waits, then final.
 
     Parameters
     ----------
@@ -420,17 +420,17 @@ def test_a_body_that_breaks_off_is_retried_with_its_waits(
     outcome, cause = completed.stdout.splitlines()[-1].split("|")
     assert outcome == "cannot retrieve pinned strace package"
     assert cause in causes, cause
-    assert requests == Counter({"security.ubuntu.com": 3})
-    assert completed.stderr.count(_RETRY_LINE) == 2
-    # Two waits of two seconds lie between the three attempts.
-    assert elapsed >= 4.0
+    assert requests == Counter({"security.ubuntu.com": 5})
+    assert completed.stderr.count(_RETRY_LINE) == 4
+    # Waits of 2, 4, 8 and 16 seconds lie between the five attempts.
+    assert elapsed >= 30.0
 
 
-@pytest.mark.parametrize(("answer", "attempts"), [("503", 3), ("404", 1)])
+@pytest.mark.parametrize(("answer", "attempts"), [("503", 5), ("404", 1)])
 def test_a_server_error_is_retried_and_a_client_error_is_final(
     tmp_path: Path, answer: str, attempts: int
 ) -> None:
-    """A 503 gets three attempts; a 404 is refused after the first.
+    """A 503 gets five attempts; a 404 is refused after the first.
 
     Parameters
     ----------
@@ -452,7 +452,7 @@ def test_a_server_error_is_retried_and_a_client_error_is_final(
 @pytest.mark.parametrize(
     ("answer", "refusal"),
     [
-        ("redirect", "strace package redirected outside Ubuntu Security"),
+        ("redirect", "strace package has an address outside its trusted hosts"),
         ("size", "strace package declared size does not match the pin"),
     ],
 )
@@ -472,7 +472,7 @@ def test_a_redirect_or_a_wrong_size_is_final(tmp_path: Path, answer: str, refusa
         completed, _ = _download_through(environment)
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines()[-1] == f"{refusal}|NoneType"
-    assert requests["security.ubuntu.com"] == 1
+    assert requests == Counter({"security.ubuntu.com": 1})
     assert _RETRY_LINE not in completed.stderr
 
 

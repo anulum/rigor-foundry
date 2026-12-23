@@ -205,6 +205,31 @@ Locally, run `python -m tools.install_cue`, fetch the schema with
 `python -m tools.check_security_insights url` and `sha256`, and set
 `RIGOR_SECURITY_INSIGHTS_SCHEMA_PATH` to the verified copy.
 
+## Downloads of pinned tools
+
+A transfer that fails is tried again before a job fails, because a hosted run has to be
+repeated as a whole.
+
+- **Installers.** The `tools/install_*.py` programs fetch through
+  `tools/pinned_download.py`. It makes five attempts and waits 2, 4, 8 and 16 seconds
+  between them, with one line on standard error for each. It repeats a refused, reset or
+  timed-out connection, a body that ends early and an HTTP 5xx.
+- **What is final.** An HTTP 4xx, a wrong size and a failure to write end the download at
+  once. So does an address outside the asset's own HTTPS hosts, before any connection to
+  it. The installer then compares the digest.
+- **curl in steps.** Every curl call of a workflow or composite action carries
+  `--retry 5 --retry-all-errors`, `--connect-timeout` and `--max-time`. curl repeats every
+  failure this way, an HTTP 404 included. `--retry` alone would not repeat a reset
+  connection.
+- **Guard.** `python -m tools.check_action_pins` refuses a step whose curl call lacks one
+  of these options. The rule is in `tools/workflow_downloads.py`. It leaves out only the
+  `install-editor-host` action, which has its own loop.
+
+`tests/test_pinned_download.py` and `tests/test_workflow_downloads.py` use a loopback
+HTTPS origin that resets, cuts or refuses real transfers. `tests/test_installer_downloads.py`
+runs the installers against their unchanged addresses through a local proxy and gives them
+other bytes, which they have to refuse.
+
 ## Editor host download
 
 The `install-editor-host` action downloads the pinned VS Code archive in its own

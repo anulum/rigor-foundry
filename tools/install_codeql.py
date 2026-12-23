@@ -13,12 +13,9 @@ import argparse
 import hashlib
 import os
 import sys
-import urllib.error
-import urllib.request
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Protocol, cast
-from urllib.parse import urlparse
+
+from tools.pinned_download import PinnedAsset, download, fetch
 
 CODEQL_VERSION = "2.27.2"
 CODEQL_BUNDLE_NAME = "codeql-bundle-linux64.tar.zst"
@@ -29,46 +26,14 @@ CODEQL_BUNDLE_BYTES = 557_977_127
 _BASE_URL = (
     f"https://github.com/github/codeql-action/releases/download/codeql-bundle-v{CODEQL_VERSION}"
 )
-_MAX_CHECKSUM_BYTES = 1024
-_ALLOWED_DOWNLOAD_HOSTS = frozenset({"github.com", "release-assets.githubusercontent.com"})
-
-
-class _DownloadResponse(Protocol):
-    """Typed subset of the urllib response used by the installer."""
-
-    headers: Mapping[str, str]
-
-    def geturl(self) -> str:
-        """Return the final response URL."""
-
-    def read(self, amount: int = -1) -> bytes:
-        """Read at most ``amount`` bytes."""
-
-    def close(self) -> None:
-        """Close the response stream."""
-
-    def __enter__(self) -> _DownloadResponse:
-        """Enter the managed response."""
-
-    def __exit__(self, *_: object) -> None:
-        """Close the managed response."""
-
-
-def _open(url: str) -> _DownloadResponse:
-    """Open one HTTPS release asset after validating its final host."""
-    request = urllib.request.Request(  # nosec B310
-        url,
-        headers={"User-Agent": "rigor-foundry-codeql-installer/1"},
-    )
-    try:
-        response = urllib.request.urlopen(request, timeout=60)  # nosec B310
-    except (OSError, ValueError, urllib.error.URLError) as exc:
-        raise RuntimeError("cannot retrieve pinned CodeQL release asset") from exc
-    final = urlparse(response.geturl())
-    if final.scheme != "https" or final.hostname not in _ALLOWED_DOWNLOAD_HOSTS:
-        response.close()
-        raise RuntimeError("CodeQL release download redirected outside trusted hosts")
-    return cast(_DownloadResponse, response)
+_CHECKSUM = PinnedAsset("CodeQL checksum document", f"{_BASE_URL}/{CODEQL_CHECKSUM_NAME}", 1024)
+_BUNDLE = PinnedAsset(
+    "CodeQL bundle",
+    f"{_BASE_URL}/{CODEQL_BUNDLE_NAME}",
+    CODEQL_BUNDLE_BYTES,
+    exact=True,
+    timeout=60.0,
+)
 
 
 def verify_checksum_document(payload: bytes) -> None:
@@ -80,22 +45,34 @@ def verify_checksum_document(payload: bytes) -> None:
         raise ValueError("CodeQL checksum document does not bind the pinned bundle")
 
 
-def _download_checksum() -> bytes:
-    """Retrieve the bounded checksum document."""
-    with _open(f"{_BASE_URL}/{CODEQL_CHECKSUM_NAME}") as response:
-        declared = response.headers.get("Content-Length")
-        if declared is not None and int(declared) > _MAX_CHECKSUM_BYTES:
-            raise RuntimeError("CodeQL checksum document exceeds its byte bound")
-        payload = response.read(_MAX_CHECKSUM_BYTES + 1)
-    if len(payload) > _MAX_CHECKSUM_BYTES:
-        raise RuntimeError("CodeQL checksum document exceeds its byte bound")
-    verify_checksum_document(payload)
-    return payload
+def install_codeql_bundle(
+    destination: Path,
+    *,
+    bundle: PinnedAsset = _BUNDLE,
+    bundle_digest: str = CODEQL_BUNDLE_DIGEST,
+) -> Path:
+    """Stream, verify, and atomically install the pinned CodeQL bundle.
 
+    Parameters
+    ----------
+    destination : Path
+        Where the archive is installed; an existing file is replaced.
+    bundle : PinnedAsset
+        The archive to fetch; the pinned release by default.
+    bundle_digest : str
+        The SHA-256 that its bytes must have.
 
-def install_codeql_bundle(destination: Path) -> Path:
-    """Stream, verify, and atomically install the pinned CodeQL bundle."""
-    _download_checksum()
+    Returns
+    -------
+    Path
+        The absolute path of the installed archive.
+
+    Raises
+    ------
+    ValueError
+        The checksum document or the archive has other bytes than its pin.
+    """
+    verify_checksum_document(fetch(_CHECKSUM))
     destination = destination.absolute()
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_name(f".{destination.name}.verified-new")
@@ -103,27 +80,16 @@ def install_codeql_bundle(destination: Path) -> Path:
     try:
         descriptor = os.open(
             temporary,
-            os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_CLOEXEC", 0),
+            os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_CLOEXEC", 0),
             0o600,
         )
-        digest = hashlib.sha256()
-        observed = 0
-        with _open(f"{_BASE_URL}/{CODEQL_BUNDLE_NAME}") as response:
-            declared = response.headers.get("Content-Length")
-            if declared is not None and int(declared) != CODEQL_BUNDLE_BYTES:
-                raise RuntimeError("CodeQL bundle declared size does not match the release pin")
-            with os.fdopen(descriptor, "wb", closefd=False) as handle:
-                while chunk := response.read(1024 * 1024):
-                    observed += len(chunk)
-                    if observed > CODEQL_BUNDLE_BYTES:
-                        raise RuntimeError("CodeQL bundle exceeds its exact byte bound")
-                    digest.update(chunk)
-                    handle.write(chunk)
-                handle.flush()
-                os.fsync(handle.fileno())
-        if observed != CODEQL_BUNDLE_BYTES:
-            raise RuntimeError("CodeQL bundle size does not match the release pin")
-        if digest.hexdigest() != CODEQL_BUNDLE_DIGEST:
+        with os.fdopen(descriptor, "w+b", closefd=False) as handle:
+            download(bundle, handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+            handle.seek(0)
+            digest = hashlib.file_digest(handle, "sha256").hexdigest()
+        if digest != bundle_digest:
             raise ValueError("CodeQL bundle digest does not match the release pin")
         os.close(descriptor)
         descriptor = None

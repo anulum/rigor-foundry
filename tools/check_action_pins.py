@@ -167,10 +167,11 @@ def action_pin_errors(root: Path = ROOT) -> list[str]:
         for error in action_metadata_errors(action):
             errors.append(f"{action.relative_to(root).as_posix()}: {error}")
     from tools.check_ci_workflows import ci_workflow_errors
+    from tools.workflow_downloads import download_errors
     from tools.workflow_hardening import hardening_errors
 
     errors.extend(hardening_errors(root))
-
+    errors.extend(download_errors(root))
     errors.extend(ci_workflow_errors(root))
     return errors
 

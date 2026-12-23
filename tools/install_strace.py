@@ -20,22 +20,13 @@ import argparse
 import hashlib
 import os
 import subprocess  # nosec B404
-import sys
-import time
-import urllib.error
-import urllib.request
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
-from urllib.parse import urlparse
+
+from tools.pinned_download import PinnedAsset, fetch
 
 _ORIGIN = "security.ubuntu.com"
-# A fetch that fails in transport is tried again, a few seconds apart, and the
-# pinned digest still decides the bytes: three attempts of at most 30 seconds each
-# stay well inside the test job's 20 minutes.
-_ATTEMPTS = 3
-_RETRY_SECONDS = 2.0
 
 
 @dataclass(frozen=True)
@@ -166,54 +157,8 @@ def packages_to_retain(installed: Mapping[str, str | None]) -> tuple[PackagePin,
     return (LIBUNWIND, STRACE) if LIBUNWIND.name in missing else (STRACE,)
 
 
-def _fetch(pin: PackagePin) -> bytes:
-    """Fetch the package's bytes from the Ubuntu Security origin once.
-
-    Parameters
-    ----------
-    pin : PackagePin
-        The release to fetch.
-
-    Returns
-    -------
-    bytes
-        The bytes the origin sent, at most one byte more than the pinned size.
-
-    Raises
-    ------
-    RuntimeError
-        The package is redirected elsewhere, or its declared size is not the pin's.
-    ConnectionError
-        The transfer ended before the pinned size, which is tried again.
-    """
-    request = urllib.request.Request(  # nosec B310
-        pin.url, headers={"User-Agent": "rigor-foundry-strace-installer/1"}
-    )
-    with urllib.request.urlopen(request, timeout=30) as response:  # nosec B310
-        final = urlparse(response.geturl())
-        if final.scheme != "https" or final.hostname != _ORIGIN:
-            raise RuntimeError(f"{pin.name} package redirected outside Ubuntu Security")
-        declared = response.headers.get("Content-Length")
-        # Compared as text, so a malformed length is the same final refusal as a wrong one.
-        if declared is not None and declared.strip() != str(pin.size):
-            raise RuntimeError(f"{pin.name} package declared size does not match the pin")
-        payload = cast(bytes, response.read(pin.size + 1))
-    # A body that ends early is a transfer cut short, also where the TLS layer reads a
-    # reset as the end of the stream (Python 3.12), so it is a transport failure.
-    if len(payload) < pin.size:
-        raise ConnectionError(
-            f"{pin.name} package transfer ended after {len(payload)} of {pin.size} bytes"
-        )
-    return payload
-
-
 def download(pin: PackagePin) -> bytes:
     """Retrieve the exact package from the Ubuntu Security origin.
-
-    A connection that is refused, reset or timed out, a transfer that ends early, and
-    a server error from the origin are tried again up to three attempts in all, with
-    one line on standard error per retry. A client error, a redirect, a size or a
-    digest refusal is final.
 
     Parameters
     ----------
@@ -224,33 +169,13 @@ def download(pin: PackagePin) -> bytes:
     -------
     bytes
         The verified package.
-
-    Raises
-    ------
-    RuntimeError
-        The package cannot be fetched, or it is redirected elsewhere.
     """
-    attempt = 1
-    while True:
-        try:
-            payload = _fetch(pin)
-        except urllib.error.HTTPError as exc:
-            # HTTPError is a URLError, so it is told apart first.
-            if exc.code < 500 or attempt == _ATTEMPTS:
-                raise RuntimeError(f"cannot retrieve pinned {pin.name} package") from exc
-        except (OSError, urllib.error.URLError) as exc:
-            if attempt == _ATTEMPTS:
-                raise RuntimeError(f"cannot retrieve pinned {pin.name} package") from exc
-        else:
-            verify_package(pin, payload)
-            return payload
-        print(
-            f"retrying the {pin.name} download after a transport failure "
-            f"({attempt} of {_ATTEMPTS})",
-            file=sys.stderr,
-        )
-        time.sleep(_RETRY_SECONDS)
-        attempt += 1
+    asset = PinnedAsset(
+        f"{pin.name} package", pin.url, pin.size, hosts=frozenset({_ORIGIN}), exact=True
+    )
+    payload = fetch(asset)
+    verify_package(pin, payload)
+    return payload
 
 
 def retain(pin: PackagePin, payload: bytes, directory: Path) -> Path:

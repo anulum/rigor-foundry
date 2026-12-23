@@ -399,6 +399,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A failed transfer of a pinned tool no longer ends a hosted run at the first attempt.
+  - The installers share `tools/pinned_download.py`: five attempts with growing waits
+    for connection failures, bodies that end early and server errors. A client error,
+    another host and a wrong size stay final.
+  - Every curl call of the workflows and actions repeats a failed transfer and has time
+    limits. `python -m tools.check_action_pins` refuses a call without them.
 - The repository audit accepts one exact `.venv` link, to the environment that a
   project group's checkouts share. The checkout must be in the group's `repositories`
   directory, and the target must be a real directory of the auditing user that neither

@@ -232,7 +232,9 @@ def test_repository_guard_reports_absent_workflows_and_prefixes_nested_failures(
         "jobs:\n"
         "  check:\n"
         "    steps:\n"
-        "      - uses: owner/unversioned\n",
+        "      - uses: owner/unversioned\n"
+        "      - name: fetch\n"
+        "        run: curl https://example.org/a\n",
         encoding="utf-8",
     )
     (actions / "action.yaml").write_text(
@@ -244,6 +246,8 @@ def test_repository_guard_reports_absent_workflows_and_prefixes_nested_failures(
         ".github/workflows/ci.yaml: action has no immutable revision: owner/unversioned",
         ".github/actions/example/action.yaml: action must use the composite or Docker runtime",
         ".github/workflows/ci.yaml: job check must start by hardening the runner",
+        ".github/workflows/ci.yaml: step fetch must call curl with --retry 5 --retry-all-errors, "
+        "--connect-timeout and --max-time",
         "CI workflow inventory or graph is invalid",
     ]
 

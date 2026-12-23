@@ -69,13 +69,13 @@ REQUIRED_JOB = {
 SARIF_SCHEMA_STEP = {
     "name": "Fetch the pinned SARIF schema",
     "shell": "bash",
-    "run": 'set -euo pipefail\nschema="$RUNNER_TEMP/sarif-schema-2.1.0.json"\ncurl --proto \'=https\' --tlsv1.2 --fail --location --output "$schema" "$(python -m tools.sarif_schema_pin url)"\nprintf \'%s  %s\\n\' "$(python -m tools.sarif_schema_pin sha256)" "$schema" | sha256sum --check --strict\n',
+    "run": 'set -euo pipefail\nschema="$RUNNER_TEMP/sarif-schema-2.1.0.json"\ncurl --proto \'=https\' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 60 --retry 5 --retry-all-errors --output "$schema" "$(python -m tools.sarif_schema_pin url)"\nprintf \'%s  %s\\n\' "$(python -m tools.sarif_schema_pin sha256)" "$schema" | sha256sum --check --strict\n',
 }
 # Tier 0 v2 row F28: the shards vet SECURITY-INSIGHTS.yml against the pinned schema.
 SECURITY_INSIGHTS_SCHEMA_STEP = {
     "name": "Fetch the pinned Security Insights schema",
     "shell": "bash",
-    "run": 'set -euo pipefail\nschema="$RUNNER_TEMP/security-insights-2.2.0.cue"\ncurl --proto \'=https\' --tlsv1.2 --fail --location --output "$schema" "$(python -m tools.check_security_insights url)"\nprintf \'%s  %s\\n\' "$(python -m tools.check_security_insights sha256)" "$schema" | sha256sum --check --strict\n',
+    "run": 'set -euo pipefail\nschema="$RUNNER_TEMP/security-insights-2.2.0.cue"\ncurl --proto \'=https\' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 60 --retry 5 --retry-all-errors --output "$schema" "$(python -m tools.check_security_insights url)"\nprintf \'%s  %s\\n\' "$(python -m tools.check_security_insights sha256)" "$schema" | sha256sum --check --strict\n',
 }
 # Tier 0 v2 rows F22 and F23: the pinned linters, installed beside the interpreter. The
 # quality job runs them over the repository; the shards test them over real defects.
@@ -83,7 +83,7 @@ LINT_EXECUTABLES_COMMAND = (
     "set -euo pipefail\n"
     "for name in shellcheck hadolint; do\n"
     "  curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 120 "
-    '--retry 3 --output "$RUNNER_TEMP/$name.download" '
+    '--retry 5 --retry-all-errors --output "$RUNNER_TEMP/$name.download" '
     '"$(python -m tools.lint_executables url "$name")"\n'
     '  python -m tools.lint_executables install "$name" '
     '--download "$RUNNER_TEMP/$name.download"\n'

@@ -12,18 +12,16 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import ssl
 import subprocess
 import tarfile
 import threading
-import urllib.request
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-
-import pytest
 
 from tools import install_trivy
 
@@ -89,8 +87,8 @@ def write_pin_file(path: Path, pins: install_trivy.TrivyPins) -> Path:
     return path
 
 
-def tls_contexts(directory: Path) -> tuple[ssl.SSLContext, ssl.SSLContext]:
-    """Create a process-local test CA without modifying the host trust store."""
+def tls_origin(directory: Path) -> tuple[ssl.SSLContext, Path]:
+    """Return a server's TLS context and the certificate that its clients have to trust."""
     certificate = directory / "certificate.pem"
     key = directory / "key.pem"
     subprocess.run(  # nosec B603
@@ -118,24 +116,22 @@ def tls_contexts(directory: Path) -> tuple[ssl.SSLContext, ssl.SSLContext]:
     )
     server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     server.load_cert_chain(certificate, key)
-    client = ssl.create_default_context(cafile=str(certificate))
-    return server, client
+    return server, certificate
 
 
 @contextmanager
 def release_transport(
-    contexts: tuple[ssl.SSLContext, ssl.SSLContext],
+    origin: tuple[ssl.SSLContext, Path],
     responses: dict[str, Response],
-    monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[list[str]]:
     """Serve real HTTPS for the unchanged release URLs through a CONNECT proxy.
 
-    Only public urllib proxy and TLS configuration changes. Production host,
-    scheme, size, digest, archive and filesystem checks all remain active.
-    Workers are joined and urllib's environment-default opener is restored.
+    Only the environment changes: the proxy and the trusted certificate, as a user sets
+    them. Production host, scheme, size, digest, archive and filesystem checks all
+    remain active. Workers are joined and the environment is restored.
     """
     requests: list[str] = []
-    server_context, client_context = contexts
+    server_context, certificate = origin
 
     class AssetHandler(BaseHTTPRequestHandler):
         """Return the configured HTTP asset through the encrypted tunnel."""
@@ -171,18 +167,20 @@ def release_transport(
     server.daemon_threads = False
     worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
     worker.start()
-    monkeypatch.setenv("no_proxy", "")
-    monkeypatch.setenv("NO_PROXY", "")
     proxy = f"http://127.0.0.1:{server.server_port}"
-    opener = urllib.request.build_opener(
-        urllib.request.ProxyHandler({"https": proxy}),
-        urllib.request.HTTPSHandler(context=client_context),
+    before = dict(os.environ)
+    os.environ.update(
+        https_proxy=proxy,
+        HTTPS_PROXY=proxy,
+        no_proxy="",
+        NO_PROXY="",
+        SSL_CERT_FILE=str(certificate),
     )
-    urllib.request.install_opener(opener)
     try:
         yield requests
     finally:
-        urllib.request.install_opener(urllib.request.build_opener())
+        os.environ.clear()
+        os.environ.update(before)
         server.shutdown()
         worker.join(timeout=5)
         server.server_close()

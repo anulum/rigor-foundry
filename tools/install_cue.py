@@ -16,11 +16,9 @@ import os
 import stat
 import sys
 import tarfile
-import urllib.error
-import urllib.request
 from pathlib import Path, PurePosixPath
-from typing import cast
-from urllib.parse import urlparse
+
+from tools.pinned_download import PinnedAsset, fetch
 
 CUE_VERSION = "0.18.1"
 CUE_ARCHIVE_NAME = f"cue_v{CUE_VERSION}_linux_amd64.tar.gz"
@@ -29,9 +27,8 @@ CUE_BINARY_DIGEST = "6b079165a63d3ec7f26ad2d15e5a416896c76c97e186420d9636f7c05df
 _ARCHIVE_URL = (
     f"https://github.com/cue-lang/cue/releases/download/v{CUE_VERSION}/{CUE_ARCHIVE_NAME}"
 )
-_MAX_ARCHIVE_BYTES = 16 * 1024 * 1024
+_ARCHIVE = PinnedAsset("CUE release archive", _ARCHIVE_URL, 16 * 1024 * 1024)
 _MAX_BINARY_BYTES = 48 * 1024 * 1024
-_ALLOWED_DOWNLOAD_HOSTS = frozenset({"github.com", "release-assets.githubusercontent.com"})
 
 
 def _sha256(payload: bytes) -> str:
@@ -48,39 +45,6 @@ def _sha256(payload: bytes) -> str:
         The hexadecimal digest.
     """
     return hashlib.sha256(payload).hexdigest()
-
-
-def _download() -> bytes:
-    """Retrieve the bounded release archive from fixed GitHub hosts.
-
-    Returns
-    -------
-    bytes
-        The archive bytes, not yet verified.
-
-    Raises
-    ------
-    RuntimeError
-        When the download fails, leaves the trusted hosts or exceeds its bound.
-    """
-    request = urllib.request.Request(  # nosec B310
-        _ARCHIVE_URL,
-        headers={"User-Agent": "rigor-foundry-cue-installer/1"},
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=30) as response:  # nosec B310
-            final = urlparse(response.geturl())
-            if final.scheme != "https" or final.hostname not in _ALLOWED_DOWNLOAD_HOSTS:
-                raise RuntimeError("CUE release download redirected outside trusted hosts")
-            declared = response.headers.get("Content-Length")
-            if declared is not None and int(declared) > _MAX_ARCHIVE_BYTES:
-                raise RuntimeError("CUE release archive exceeds its byte bound")
-            payload = cast(bytes, response.read(_MAX_ARCHIVE_BYTES + 1))
-    except (OSError, ValueError, urllib.error.URLError) as exc:
-        raise RuntimeError("cannot retrieve pinned CUE release archive") from exc
-    if len(payload) > _MAX_ARCHIVE_BYTES:
-        raise RuntimeError("CUE release archive exceeds its byte bound")
-    return payload
 
 
 def verified_cue_binary(
@@ -151,7 +115,7 @@ def install_cue(destination: Path) -> Path:
     Path
         The absolute path of the installed executable.
     """
-    return write_executable(destination, verified_cue_binary(_download()))
+    return write_executable(destination, verified_cue_binary(fetch(_ARCHIVE)))
 
 
 def write_executable(destination: Path, binary: bytes) -> Path:

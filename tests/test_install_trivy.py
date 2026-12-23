@@ -31,7 +31,7 @@ from trivy_installer_support import (
     pin_release,
     release_responses,
     release_transport,
-    tls_contexts,
+    tls_origin,
     write_pin_file,
 )
 
@@ -104,11 +104,11 @@ def test_installer_script_help_works_outside_checkout(tmp_path: Path) -> None:
 
 
 @pytest.fixture(scope="module")
-def https_contexts(
+def https_origin(
     tmp_path_factory: pytest.TempPathFactory,
-) -> tuple[ssl.SSLContext, ssl.SSLContext]:
+) -> tuple[ssl.SSLContext, Path]:
     """Use a real certificate and TLS stack for all installer protocol tests."""
-    return tls_contexts(tmp_path_factory.mktemp("trivy-tls"))
+    return tls_origin(tmp_path_factory.mktemp("trivy-tls"))
 
 
 @pytest.fixture
@@ -122,14 +122,13 @@ def release() -> ReleasePayloads:
 
 def test_public_cli_installs_and_atomically_refreshes_verified_bytes(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    https_contexts: tuple[ssl.SSLContext, ssl.SSLContext],
+    https_origin: tuple[ssl.SSLContext, Path],
     release: ReleasePayloads,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Both first installation and replacement preserve byte identity and owner-only mode."""
     destination = tmp_path / "bin" / "trivy"
-    with release_transport(https_contexts, release_responses(release), monkeypatch) as requests:
+    with release_transport(https_origin, release_responses(release)) as requests:
         pins = write_pin_file(tmp_path / "pins.json", release.pins)
         assert main(["--destination", str(destination), "--pins", str(pins)]) == 0
         assert destination.read_bytes() == release.binary
@@ -145,8 +144,7 @@ def test_public_cli_installs_and_atomically_refreshes_verified_bytes(
 @pytest.mark.parametrize("kind", ["file", "symlink", "directory"])
 def test_existing_temporary_objects_survive_exclusive_create_failure(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    https_contexts: tuple[ssl.SSLContext, ssl.SSLContext],
+    https_origin: tuple[ssl.SSLContext, Path],
     release: ReleasePayloads,
     kind: str,
 ) -> None:
@@ -165,7 +163,7 @@ def test_existing_temporary_objects_survive_exclusive_create_failure(
         temporary.write_bytes(b"owned elsewhere")
     before = temporary.lstat()
     with (
-        release_transport(https_contexts, release_responses(release), monkeypatch),
+        release_transport(https_origin, release_responses(release)),
         pytest.raises(FileExistsError),
     ):
         install_trivy.install_trivy(destination, release.pins)
@@ -182,8 +180,7 @@ def test_existing_temporary_objects_survive_exclusive_create_failure(
 
 def test_failed_atomic_replace_removes_only_new_temporary_file(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    https_contexts: tuple[ssl.SSLContext, ssl.SSLContext],
+    https_origin: tuple[ssl.SSLContext, Path],
     release: ReleasePayloads,
 ) -> None:
     """A real rename failure preserves the destination and removes this attempt's staging file."""
@@ -192,7 +189,7 @@ def test_failed_atomic_replace_removes_only_new_temporary_file(
     sentinel = destination / "retained"
     sentinel.write_bytes(b"existing directory contents")
     with (
-        release_transport(https_contexts, release_responses(release), monkeypatch),
+        release_transport(https_origin, release_responses(release)),
         pytest.raises(IsADirectoryError),
     ):
         install_trivy.install_trivy(destination, release.pins)
@@ -202,8 +199,7 @@ def test_failed_atomic_replace_removes_only_new_temporary_file(
 
 def test_real_write_limit_failure_preserves_previous_executable(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    https_contexts: tuple[ssl.SSLContext, ssl.SSLContext],
+    https_origin: tuple[ssl.SSLContext, Path],
     release: ReleasePayloads,
 ) -> None:
     """A kernel-enforced file limit exercises descriptor and owned-file cleanup."""
@@ -211,7 +207,7 @@ def test_real_write_limit_failure_preserves_previous_executable(
     destination.write_bytes(b"previous executable")
     limits = resource.getrlimit(resource.RLIMIT_FSIZE)
     previous_signal = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
-    with release_transport(https_contexts, release_responses(release), monkeypatch):
+    with release_transport(https_origin, release_responses(release)):
         try:
             resource.setrlimit(resource.RLIMIT_FSIZE, (0, limits[1]))
             with pytest.raises(OSError, match="File too large"):
@@ -238,8 +234,7 @@ def test_real_write_limit_failure_preserves_previous_executable(
 )
 def test_public_install_rejects_invalid_http_responses_before_writing(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    https_contexts: tuple[ssl.SSLContext, ssl.SSLContext],
+    https_origin: tuple[ssl.SSLContext, Path],
     release: ReleasePayloads,
     response: Response,
     error: str,
@@ -251,7 +246,7 @@ def test_public_install_rejects_invalid_http_responses_before_writing(
     responses["/rejected"] = Response(b"untrusted host bytes")
     destination = tmp_path / "trivy"
     with (
-        release_transport(https_contexts, responses, monkeypatch),
+        release_transport(https_origin, responses),
         pytest.raises(RuntimeError, match=error),
     ):
         install_trivy.install_trivy(destination, release.pins)
@@ -285,8 +280,7 @@ def test_public_release_verification_rejects_corruption_or_unbound_archive(
 )
 def test_public_install_rejects_invalid_archive_before_writing(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    https_contexts: tuple[ssl.SSLContext, ssl.SSLContext],
+    https_origin: tuple[ssl.SSLContext, Path],
     kind: str,
 ) -> None:
     """Real tar parsing rejects ambiguous members, unsafe metadata and incorrect binary identity."""
@@ -327,7 +321,7 @@ def test_public_install_rejects_invalid_archive_before_writing(
     release = pin_release(archive, binary + b"expected different binary")
     destination = tmp_path / "trivy"
     with (
-        release_transport(https_contexts, release_responses(release), monkeypatch),
+        release_transport(https_origin, release_responses(release)),
         pytest.raises(ValueError, match=error),
     ):
         install_trivy.install_trivy(destination, release.pins)

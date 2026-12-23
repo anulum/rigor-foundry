@@ -64,7 +64,7 @@ runs:
         trap 'rm -rf -- "$uv_root"' EXIT
         archive="$uv_root/$archive_name"
         curl --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --silent --show-error --location \
-          --retry 3 --connect-timeout 10 --max-time 180 --output "$archive" \
+          --retry 5 --retry-all-errors --connect-timeout 10 --max-time 180 --output "$archive" \
           "https://github.com/astral-sh/uv/releases/download/$uv_version/$archive_name"
         printf '%s  %s\n' "$checksum" "$archive" | "${hash_command[@]}" --check
         uv="$uv_root/uv"

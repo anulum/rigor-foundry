@@ -18,12 +18,15 @@ import re
 import stat
 import sys
 import tarfile
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, cast
-from urllib.parse import urlparse
+
+if not __package__:
+    # Started as a script by its path: the checkout is not on the import path.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.pinned_download import PinnedAsset, fetch
 
 TRIVY_VERSION = "0.76.1"
 TRIVY_ARCHIVE_NAME = f"trivy_{TRIVY_VERSION}_Linux-64bit.tar.gz"
@@ -32,9 +35,10 @@ TRIVY_CHECKSUM_DIGEST = "885debc41b570179e81af560e5f393a66be29b9ff8c52915674f3eb
 TRIVY_ARCHIVE_DIGEST = "c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0"
 TRIVY_BINARY_DIGEST = "d1dfca6ae10a1ad4540bb94e64f0510077c47008920a9b554986b39dca573d83"
 _BASE_URL = f"https://github.com/aquasecurity/trivy/releases/download/v{TRIVY_VERSION}"
-_MAX_CHECKSUM_BYTES = 16 * 1024
-_MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
-_ALLOWED_DOWNLOAD_HOSTS = frozenset({"github.com", "release-assets.githubusercontent.com"})
+_CHECKSUMS = PinnedAsset("Trivy checksum list", f"{_BASE_URL}/{TRIVY_CHECKSUM_NAME}", 16 * 1024)
+_ARCHIVE = PinnedAsset(
+    "Trivy release archive", f"{_BASE_URL}/{TRIVY_ARCHIVE_NAME}", 64 * 1024 * 1024
+)
 
 
 _MAX_PIN_FILE_BYTES = 4096
@@ -107,28 +111,6 @@ def _sha256(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
-def _download(url: str, maximum_bytes: int) -> bytes:
-    """Retrieve one bounded HTTPS release asset from fixed GitHub hosts."""
-    request = urllib.request.Request(  # nosec B310
-        url,
-        headers={"User-Agent": "rigor-foundry-trivy-installer/1"},
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=30) as response:  # nosec B310
-            final = urlparse(response.geturl())
-            if final.scheme != "https" or final.hostname not in _ALLOWED_DOWNLOAD_HOSTS:
-                raise RuntimeError("Trivy release download redirected outside trusted hosts")
-            declared = response.headers.get("Content-Length")
-            if declared is not None and int(declared) > maximum_bytes:
-                raise RuntimeError("Trivy release asset exceeds its byte bound")
-            payload = cast(bytes, response.read(maximum_bytes + 1))
-    except (OSError, ValueError, urllib.error.URLError) as exc:
-        raise RuntimeError("cannot retrieve pinned Trivy release asset") from exc
-    if len(payload) > maximum_bytes:
-        raise RuntimeError("Trivy release asset exceeds its byte bound")
-    return payload
-
-
 def verify_release_payloads(
     checksums: bytes, archive: bytes, pins: TrivyPins = PINNED_RELEASE
 ) -> None:
@@ -192,10 +174,8 @@ def install_trivy(destination: Path, pins: TrivyPins = PINNED_RELEASE) -> Path:
     ValueError
         The release payload, archive member or executable fails verification.
     """
-    checksum_url = f"{_BASE_URL}/{TRIVY_CHECKSUM_NAME}"
-    archive_url = f"{_BASE_URL}/{TRIVY_ARCHIVE_NAME}"
-    checksums = _download(checksum_url, _MAX_CHECKSUM_BYTES)
-    archive = _download(archive_url, _MAX_ARCHIVE_BYTES)
+    checksums = fetch(_CHECKSUMS)
+    archive = fetch(_ARCHIVE)
     verify_release_payloads(checksums, archive, pins)
     binary = _binary_from_archive(archive, pins)
     destination = destination.absolute()
