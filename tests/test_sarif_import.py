@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — end-to-end import of real producer SARIF into a real repository
-"""Verify that real Semgrep, Trivy and CodeQL output imports as declared, anchored, unjudged records."""
+"""Verify that real output of each producer imports as declared, anchored, unjudged records."""
 
 from __future__ import annotations
 
@@ -33,6 +33,7 @@ FIXTURES = ROOT / "tests/fixtures/sarif_import"
 SEMGREP = FIXTURES / "semgrep-1.186.0-producer-repository.sarif"
 TRIVY = FIXTURES / "trivy-0.76.2-producer-repository.sarif"
 CODEQL = FIXTURES / "codeql-2.26.0-actions-analysis-1496041210.sarif.gz"
+ARCHITECTURA = FIXTURES / "architectura-0.0.0-rigor-foundry-c27b3395.sarif"
 PRODUCER_CHECKOUT = "/tmp/rigor-sarif-import/producer-repo"
 FIXED_DATE = "2026-11-24T00:00:00Z"
 
@@ -175,6 +176,53 @@ def test_codeql_binds_to_its_stated_revision(scanned: GitInventory) -> None:
     ]
     assert (run_index, result_index, reason) == (0, 0, "untracked-path")
     assert (report.driver.name, report.driver.version) == ("CodeQL", "2.26.0")
+
+
+def test_the_cycles_of_an_architectura_map_anchor_to_their_requests(tmp_path: Path) -> None:
+    """Each cycle of the real file becomes one candidate at the line that requests the file.
+
+    The file describes a commit of this project that a shallow checkout does not hold. The
+    repository here has the same paths, and the file is bound to its commit.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned repository allocation.
+    """
+    requests = [
+        ("editors/vscode/src/cli.ts", 93),
+        ("editors/vscode/test/support/repository.ts", 279),
+        ("tools/check_action_pins.py", 169),
+        ("tools/ci_native_workflows.py", 15),
+    ]
+    repository = GitRepository.create(tmp_path / "repository")
+    for path, line in requests:
+        repository.write_text(path, "import something\n" * line)
+    repository.commit("fixture: the paths of the map")
+    inventory = load_git_inventory(repository.root)
+    with pytest.raises(SarifImportRefused) as refused:
+        import_sarif(ARCHITECTURA.read_bytes(), "architectura", inventory, head=inventory.head)
+    assert refused.value.reason == "revision-mismatch"
+
+    def rebind(document: dict[str, Any]) -> None:
+        document["runs"][0]["versionControlProvenance"][0]["revisionId"] = inventory.head
+
+    report = import_sarif(_variant(ARCHITECTURA, rebind), "architectura", inventory)
+    assert (report.observations, report.skipped) == ((), ())
+    assert (report.driver.name, report.driver.version) == ("architectura", "0.0.0")
+    candidates = report.imported_candidates
+    assert sorted((item.anchor.path, item.anchor.line_start) for item in candidates) == requests
+    assert {(item.result.rule_id, item.result.level, item.state) for item in candidates} == {
+        ("ext:architectura:dependency-cycle", "note", "unreviewed")
+    }
+
+    def another_rule(document: dict[str, Any]) -> None:
+        rebind(document)
+        document["runs"][0]["results"][0]["ruleId"] = "unused-file"
+
+    with pytest.raises(SarifImportRefused) as refused:
+        import_sarif(_variant(ARCHITECTURA, another_rule), "architectura", inventory)
+    assert refused.value.reason == "undeclared-rule"
 
 
 def test_whole_file_refusals_reach_the_import(scanned: GitInventory) -> None:

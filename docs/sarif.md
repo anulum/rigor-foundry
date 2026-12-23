@@ -149,12 +149,16 @@ report. Imported findings stay `unreviewed` candidates: nothing in the import
 adjudicates them, and the audit report, the rule registry, the rule-pack digest
 and the SARIF export stay byte-identical.
 
-- **Declared producers.** CodeQL, Semgrep and Trivy are declared in code, each by
-  the driver name, version field, supported versions, exact `$schema` URI and root
-  `uriBaseId` that its real output uses. A version must be exactly
+- **Declared producers.** ARCHITECTURA, CodeQL, Semgrep and Trivy are declared in
+  code, each by the driver name, version field, supported versions, exact `$schema`
+  URI and root `uriBaseId` that its real output uses. A version must be exactly
   `MAJOR.MINOR.PATCH` with no leading zero. Its major must be declared, and a
   major-zero producer declares its supported minors instead, since any 0.x minor
-  may change the format: Trivy 0.76 only. A file from another producer, with
+  may change the format: ARCHITECTURA 0.0 and Trivy 0.76 only. ARCHITECTURA also
+  declares its exit codes, 0 and 1, and its rules `dependency-cycle`,
+  `language-boundary` and `layer-order`. A run with another or no exit code is
+  refused as `undeclared-exit-code`, and a file that lists or uses another rule as
+  `undeclared-rule`. A file from another producer, with
   another driver, schema or version, or claiming different drivers in different
   runs is refused as a whole. RigorFoundry's own SARIF, in any run, is refused as
   a self-import.

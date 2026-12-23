@@ -767,8 +767,8 @@ mapping, the anchor contract and the profile.
 
 ## Third-party SARIF import (provisional)
 
-`rigor import-sarif --sarif FILE --producer {codeql,semgrep,trivy} --root CHECKOUT
---output REPORT.json [--head OID] [--checkout-root PATH] [--require-all-anchored]`
+`rigor import-sarif --sarif FILE --producer {architectura,codeql,semgrep,trivy}
+--root CHECKOUT --output REPORT.json [--head OID] [--checkout-root PATH] [--require-all-anchored]`
 imports one declared producer's SARIF 2.1.0 file into a separate import report.
 The file is refused as a whole if it exceeds a whole-file limit, comes from an
 undeclared producer or from RigorFoundry itself, or describes another commit.

@@ -9,8 +9,9 @@
 
 Each supported producer is one immutable declaration in code: its accepted driver names, the
 field that carries its version, its supported major versions, its exact ``$schema`` URIs and
-the ``uriBaseId`` names that denote the scanned root. Every value was measured from real
-output of that producer, never written from memory. A file from an undeclared producer, from
+the ``uriBaseId`` names that denote the scanned root. A declaration can also name the exit
+codes and the rules of the producer. Every value was measured from real output of that
+producer, never written from memory. A file from an undeclared producer, from
 RigorFoundry itself, or for another commit is refused as a whole. The identity of a declared
 import is the file's own claim and is recorded as ``declared``, never as verified.
 """
@@ -42,6 +43,8 @@ class ImportProducer:
     supported_zero_minors: frozenset[int]
     schema_uris: frozenset[str]
     root_base_ids: frozenset[str]
+    exit_codes: frozenset[int] = frozenset()
+    rule_ids: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
         """Require measured minors exactly when major version zero is supported."""
@@ -49,7 +52,19 @@ class ImportProducer:
             raise ValueError("a major-zero producer declares its measured minors, and only it")
 
     def to_dict(self) -> dict[str, object]:
-        """Serialise the declaration in a stable order."""
+        """Serialise the declaration in a stable order.
+
+        Returns
+        -------
+        dict[str, object]
+            Every field, except exit codes and rules that the declaration leaves open: the
+            digest of such a declaration stays the one of earlier import reports.
+        """
+        limits: dict[str, object] = {}
+        if self.exit_codes:
+            limits["exit_codes"] = sorted(self.exit_codes)
+        if self.rule_ids:
+            limits["rule_ids"] = sorted(self.rule_ids)
         return {
             "producer_id": self.producer_id,
             "driver_names": sorted(self.driver_names),
@@ -58,6 +73,7 @@ class ImportProducer:
             "supported_zero_minors": sorted(self.supported_zero_minors),
             "schema_uris": sorted(self.schema_uris),
             "root_base_ids": sorted(self.root_base_ids),
+            **limits,
         }
 
     @property
@@ -68,6 +84,24 @@ class ImportProducer:
 
 PRODUCERS: Final[Mapping[str, ImportProducer]] = MappingProxyType(
     {
+        # Measured from ``architectura capture --sarif`` of ARCHITECTURA 0.0.0, commit 6d112d7.
+        "architectura": ImportProducer(
+            producer_id="architectura",
+            driver_names=frozenset({"architectura"}),
+            version_field="semanticVersion",
+            supported_majors=frozenset({0}),
+            # The unpublished program says 0.0.0; its first release is measured again.
+            supported_zero_minors=frozenset({0}),
+            schema_uris=frozenset(
+                {
+                    "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json"
+                }
+            ),
+            root_base_ids=frozenset({"%SRCROOT%"}),
+            # With 1 the layer policy did not pass, and the file is complete.
+            exit_codes=frozenset({0, 1}),
+            rule_ids=frozenset({"dependency-cycle", "language-boundary", "layer-order"}),
+        ),
         # Measured from CodeQL 2.26.0 and 2.27.2 code-scanning analyses of this repository.
         "codeql": ImportProducer(
             producer_id="codeql",
@@ -145,8 +179,9 @@ def identify_producer(document: SarifDocument, producer_id: str) -> ProducerIden
         With ``unknown-producer``, ``no-runs``, ``self-import``, ``unsupported-schema``,
         ``driver-not-declared``, ``missing-version``, ``unsupported-version`` (anything but
         exactly ``MAJOR.MINOR.PATCH`` without leading zeros), ``unsupported-major``,
-        ``unsupported-minor`` (a major-zero minor that was not measured) or
-        ``mixed-producer-runs``.
+        ``unsupported-minor`` (a major-zero minor that was not measured),
+        ``mixed-producer-runs``, ``undeclared-exit-code`` (a run that states none
+        included) or ``undeclared-rule`` (listed by a run or named by a result).
     """
     producer = PRODUCERS.get(producer_id)
     if producer is None:
@@ -161,6 +196,8 @@ def identify_producer(document: SarifDocument, producer_id: str) -> ProducerIden
     identities = {_driver_identity(producer, run) for run in document.runs}
     if len(identities) != 1:
         raise SarifImportRefused("mixed-producer-runs", "the runs claim different drivers")
+    for run in document.runs:
+        _check_limits(producer, run)
     ((name, version),) = identities
     return ProducerIdentity(producer, name, version)
 
@@ -185,6 +222,39 @@ def _driver_identity(producer: ImportProducer, run: dict[str, Any]) -> tuple[str
             "unsupported-minor", "this major-zero minor version is not declared"
         )
     return name, version
+
+
+def _check_limits(producer: ImportProducer, run: dict[str, Any]) -> None:
+    """Refuse a run that ends or reports outside the exit codes and rules of its declaration."""
+    if producer.exit_codes:
+        invocations = run.get("invocations")
+        codes = [
+            invocation.get("exitCode") if isinstance(invocation, dict) else None
+            for invocation in (invocations if isinstance(invocations, list) else [])
+        ]
+        if not codes or any(
+            type(code) is not int or code not in producer.exit_codes for code in codes
+        ):
+            raise SarifImportRefused(
+                "undeclared-exit-code", "a run states no exit code of the declaration"
+            )
+    if producer.rule_ids:
+        components = (run["tool"]["driver"], *run["tool"].get("extensions", []))
+        named = [rule.get("id") for part in components for rule in _objects(part.get("rules", []))]
+        for result in _objects(run.get("results", [])):
+            reference = result.get("rule")
+            named += [
+                result.get("ruleId"),
+                reference.get("id") if isinstance(reference, dict) else None,
+            ]
+        # A result that names its rule only by index names one of the listed rules.
+        if any(isinstance(name, str) and name not in producer.rule_ids for name in named):
+            raise SarifImportRefused("undeclared-rule", "the file names an undeclared rule")
+
+
+def _objects(items: list[Any]) -> list[dict[str, Any]]:
+    """Return the objects of an array of the parsed file; the import skips its other items."""
+    return [item for item in items if isinstance(item, dict)]
 
 
 def bind_head(document: SarifDocument, inventory_head: str, operator_head: str | None) -> str:

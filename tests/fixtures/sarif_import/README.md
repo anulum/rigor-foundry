@@ -30,6 +30,16 @@ configuration the producers used.
 | `semgrep-1.186.0-producer-repository.sarif` | Semgrep 1.186.0 (`Semgrep OSS`) | `cd producer-repo && semgrep scan --config ../semgrep-rules.yaml --sarif --output ../semgrep.sarif --metrics=off --disable-version-check --quiet .` | `1ed50724f27a674e740798adcb0a387033732931002941696f585fa43f70e746` |
 | `trivy-0.76.2-producer-repository.sarif` | Trivy 0.76.2 | `trivy fs --scanners secret --secret-config trivy-secret.yaml --format sarif --output trivy.sarif --quiet producer-repo` | `c9593b12d91785a3d5766437112e96cdc99b222dde9abe47b2f80bcf6faa62d8` |
 
+## ARCHITECTURA output on this project
+
+The file is the unmodified output of ARCHITECTURA, built from its commit
+`6d112d7e20b7f21635cbff58422475a91f9363e9`, for commit `c27b339505ddc1d7766cffda4e30f75e93be6a8a` of this project.
+It holds four results, all of the rule `dependency-cycle`. The program has no release yet and states version 0.0.0.
+
+| File | Producer | Producing command (run in a checkout of the commit) | SHA-256 |
+|---|---|---|---|
+| `architectura-0.0.0-rigor-foundry-c27b3395.sarif` | ARCHITECTURA 0.0.0 | `architectura capture . --commit c27b339505ddc1d7766cffda4e30f75e93be6a8a --scope . --python-root . --sarif --repository-uri https://github.com/anulum/rigor-foundry` | `885e39f93d0567cf2b75a2926f3c7a9617344f92633725d8243e7c6501098b64` |
+
 ## The sandboxed Semgrep JSON output
 
 `semgrep-1.186.0-sandboxed-json-stdout.json` is the exact standard output of the Semgrep JSON profile command run in

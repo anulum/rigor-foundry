@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — declared SARIF producer and commit binding tests on real output
-"""Verify the producer declarations and the commit binding on real CodeQL, Semgrep and Trivy SARIF."""
+"""Verify the producer declarations and the commit binding on real SARIF of each producer."""
 
 from __future__ import annotations
 
@@ -39,6 +39,8 @@ CODEQL = FIXTURES / "codeql-2.26.0-actions-analysis-1496041210.sarif.gz"
 CODEQL_LATER = FIXTURES / "codeql-2.27.2-actions-analysis-2237134604.sarif.gz"
 SEMGREP = FIXTURES / "semgrep-1.186.0-producer-repository.sarif"
 TRIVY = FIXTURES / "trivy-0.76.2-producer-repository.sarif"
+ARCHITECTURA = FIXTURES / "architectura-0.0.0-rigor-foundry-c27b3395.sarif"
+ARCHITECTURA_REVISION = "c27b339505ddc1d7766cffda4e30f75e93be6a8a"
 OWN = ROOT / "tests/fixtures/sarif/canonical-states.sarif"
 CODEQL_REVISION = "a55894202bcbf357b7857629c5485a7c75102088"
 OTHER_HEAD = "b" * 40
@@ -76,6 +78,7 @@ def _refusal(action: Callable[[], object]) -> str:
         (CODEQL_LATER, "codeql", "CodeQL", "2.27.2"),
         (SEMGREP, "semgrep", "Semgrep OSS", "1.186.0"),
         (TRIVY, "trivy", "Trivy", "0.76.2"),
+        (ARCHITECTURA, "architectura", "architectura", "0.0.0"),
     ],
 )
 def test_each_real_file_is_identified_as_its_declared_producer(
@@ -108,6 +111,7 @@ def test_each_real_file_is_identified_as_its_declared_producer(
 
 
 DECLARATION_DIGESTS = {
+    "architectura": "739cef1bee8d92f724ab2521fa26cbe3c2ebf468c2ca4c3595ee4c9a26235e54",
     "codeql": "c822dd62c943962254528d85f53f01bd4d5b0f759c94a634e6c4dbc9087d5d87",
     "semgrep": "704ff8c157d0a8f9bf710249654db4779ccb65ad4e268f48f5e7a438bfda053d",
     "trivy": "40f563e5e55d620a4cd0a49461b6b4afb77061ca73829972ffcdfc2af658cd4f",
@@ -115,15 +119,19 @@ DECLARATION_DIGESTS = {
 
 
 def test_every_declaration_digest_covers_every_field_and_is_pinned() -> None:
-    """Each serialised declaration names every field, and any change of one is a visible diff."""
+    """Each serialised declaration names every field it sets, and any change is a visible diff."""
     fields = {field.name for field in dataclasses.fields(ImportProducer)}
     for producer_id, producer in PRODUCERS.items():
-        assert set(producer.to_dict()) == fields
+        limits = {name for name in ("exit_codes", "rule_ids") if getattr(producer, name)}
+        assert set(producer.to_dict()) == fields - ({"exit_codes", "rule_ids"} - limits)
         assert producer.declaration_digest == DECLARATION_DIGESTS[producer_id]
     assert PRODUCERS["trivy"].to_dict()["supported_zero_minors"] == [76]
     assert PRODUCERS["semgrep"].to_dict()["root_base_ids"] == ["%SRCROOT%"]
     assert PRODUCERS["trivy"].to_dict()["root_base_ids"] == ["ROOTPATH"]
     assert PRODUCERS["codeql"].to_dict()["root_base_ids"] == []
+    architectura = PRODUCERS["architectura"].to_dict()
+    assert architectura["exit_codes"] == [0, 1]
+    assert architectura["rule_ids"] == ["dependency-cycle", "language-boundary", "layer-order"]
 
 
 def test_rigor_foundrys_own_export_is_refused_as_a_self_import() -> None:
@@ -199,6 +207,58 @@ def _second_run(version: str) -> Callable[[dict[str, Any]], None]:
     return change
 
 
+def _exit_codes(*codes: object) -> Callable[[dict[str, Any]], None]:
+    """Return a change that gives the first run one invocation with each exit code."""
+
+    def change(document: dict[str, Any]) -> None:
+        run = document["runs"][0]
+        run["invocations"] = [{**run["invocations"][0], "exitCode": code} for code in codes]
+
+    return change
+
+
+def _run(**fields: Any) -> Callable[[dict[str, Any]], None]:
+    """Return a change that sets fields of the first run."""
+
+    def change(document: dict[str, Any]) -> None:
+        document["runs"][0].update(fields)
+
+    return change
+
+
+def _result(**fields: Any) -> Callable[[dict[str, Any]], None]:
+    """Return a change that sets fields of the last result and removes those set to None."""
+
+    def change(document: dict[str, Any]) -> None:
+        result = document["runs"][0]["results"][-1]
+        result.update(fields)
+        for key in [key for key, value in fields.items() if value is None]:
+            del result[key]
+
+    return change
+
+
+def _extension_rule(rule_id: str) -> Callable[[dict[str, Any]], None]:
+    """Return a change that adds a tool extension with one rule to the first run."""
+
+    def change(document: dict[str, Any]) -> None:
+        extension = {"name": "extension", "rules": [{"id": rule_id}]}
+        document["runs"][0]["tool"]["extensions"] = [extension]
+
+    return change
+
+
+def _second_exit_code(code: int) -> Callable[[dict[str, Any]], None]:
+    """Return a change that adds a second run which ended with another exit code."""
+
+    def change(document: dict[str, Any]) -> None:
+        run = copy.deepcopy(document["runs"][0])
+        run["invocations"][0]["exitCode"] = code
+        document["runs"].append(run)
+
+    return change
+
+
 def _schema(uri: str | None) -> Callable[[dict[str, Any]], None]:
     """Return a change that replaces or removes the document's ``$schema``."""
 
@@ -238,6 +298,28 @@ IDENTITY_REFUSALS: tuple[tuple[Path, str, Callable[[dict[str, Any]], None], str]
         _schema("https://json.schemastore.org/sarif-2.1.0.json"),
         "unsupported-schema",
     ),
+    (ARCHITECTURA, "architectura", _driver(semanticVersion="0.1.0"), "unsupported-minor"),
+    (ARCHITECTURA, "architectura", _exit_codes(2), "undeclared-exit-code"),
+    (ARCHITECTURA, "architectura", _exit_codes(-1), "undeclared-exit-code"),
+    (ARCHITECTURA, "architectura", _exit_codes(0, 101), "undeclared-exit-code"),
+    (ARCHITECTURA, "architectura", _exit_codes(True), "undeclared-exit-code"),
+    (ARCHITECTURA, "architectura", _exit_codes("0"), "undeclared-exit-code"),
+    (ARCHITECTURA, "architectura", _exit_codes(None), "undeclared-exit-code"),
+    (ARCHITECTURA, "architectura", _exit_codes([0]), "undeclared-exit-code"),
+    (ARCHITECTURA, "architectura", _exit_codes(), "undeclared-exit-code"),
+    (ARCHITECTURA, "architectura", _run(invocations=None), "undeclared-exit-code"),
+    (ARCHITECTURA, "architectura", _run(invocations=[0]), "undeclared-exit-code"),
+    (ARCHITECTURA, "architectura", _run(invocations={"exitCode": 0}), "undeclared-exit-code"),
+    (ARCHITECTURA, "architectura", _second_exit_code(2), "undeclared-exit-code"),
+    (ARCHITECTURA, "architectura", _result(ruleId="unused-file"), "undeclared-rule"),
+    (
+        ARCHITECTURA,
+        "architectura",
+        _result(ruleId=None, ruleIndex=None, rule={"id": "unused-file"}),
+        "undeclared-rule",
+    ),
+    (ARCHITECTURA, "architectura", _driver(rules=[{"id": "layers"}]), "undeclared-rule"),
+    (ARCHITECTURA, "architectura", _extension_rule("layers"), "undeclared-rule"),
 )
 
 
@@ -262,6 +344,45 @@ def test_a_file_outside_its_declaration_is_refused_whole(
     assert _refusal(lambda: identify_producer(document, producer_id)) == reason
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        _exit_codes(1),
+        _exit_codes(0, 1),
+        _second_exit_code(1),
+        _driver(rules=None),
+        _result(ruleId=None, ruleIndex=None, rule={"id": "layer-order"}),
+        _result(ruleId=None),
+        _result(rule="layer-order"),
+        _extension_rule("layer-order"),
+        _run(results=["not a result"]),
+    ],
+)
+def test_a_file_within_its_exit_codes_and_rules_is_accepted(
+    change: Callable[[dict[str, Any]], None],
+) -> None:
+    """Each declared exit code and rule is accepted; a malformed result is left to the import.
+
+    Parameters
+    ----------
+    change : Callable[[dict[str, Any]], None]
+        One change within the declaration.
+    """
+    identity = identify_producer(_variant(ARCHITECTURA, change), "architectura")
+    assert identity.driver_version == "0.0.0"
+
+
+def test_a_declaration_without_exit_codes_and_rules_leaves_them_open() -> None:
+    """Trivy declares neither, so any exit code and any rule of its file is accepted."""
+
+    def change(document: dict[str, Any]) -> None:
+        run = document["runs"][0]
+        run["invocations"] = [{"executionSuccessful": True, "exitCode": 5}]
+        run["results"][0]["ruleId"] = "another-rule"
+
+    assert identify_producer(_variant(TRIVY, change), "trivy").driver_name == "Trivy"
+
+
 def test_an_unknown_producer_is_refused() -> None:
     """A producer without a declaration in code is refused."""
     assert _refusal(lambda: identify_producer(_document(SEMGREP), "bandit")) == "unknown-producer"
@@ -276,6 +397,14 @@ def test_a_stated_revision_binds_the_import_to_that_commit() -> None:
     assert _refusal(lambda: bind_head(codeql, OTHER_HEAD, None)) == "revision-mismatch"
     assert _refusal(lambda: bind_head(codeql, OTHER_HEAD, OTHER_HEAD)) == "revision-mismatch"
     assert _refusal(lambda: bind_head(codeql, CODEQL_REVISION, OTHER_HEAD)) == "head-mismatch"
+
+
+def test_a_map_of_architectura_binds_to_the_commit_it_describes() -> None:
+    """The real file states its commit; any other checkout is refused."""
+    findings = _document(ARCHITECTURA)
+    assert bind_head(findings, ARCHITECTURA_REVISION, None) == ARCHITECTURA_REVISION
+    for named in (None, OTHER_HEAD):
+        assert _refusal(partial(bind_head, findings, OTHER_HEAD, named)) == "revision-mismatch"
 
 
 def test_every_run_is_bound_by_its_own_revision_or_by_the_named_head() -> None:

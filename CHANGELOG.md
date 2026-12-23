@@ -7,6 +7,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rigor import-sarif --producer architectura` imports the findings of an ARCHITECTURA
+  map: dependency cycles, language boundaries and the order of layers. A file with
+  another rule, or a run with an exit code other than 0 and 1, is refused.
 - `python -m tools.check_registers`, also a commit hook, holds the size decisions and
   the coverage residuals against the files as they are.
 - `rigor tier0-audit` and `rigor standards-audit` read a second snapshot form,
