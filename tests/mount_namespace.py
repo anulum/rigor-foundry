@@ -29,6 +29,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from syscall_stop import REQUIRE_ENVIRONMENT
 
 
@@ -115,5 +116,5 @@ def bind_over(pid: int, source: Path, target: Path) -> None:
         ],
         check=True,
         capture_output=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
     )

@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from rigor_foundry.version import __version__
 from tools._repository import ROOT
@@ -99,12 +100,12 @@ def test_preflight_validates_the_current_built_distribution_pair(
 def test_preflight_terminates_a_command_that_exceeds_its_budget(tmp_path: Path) -> None:
     """A stalled gate cannot hang the bounded local preflight indefinitely."""
     step = PreflightStep(
-        (sys.executable, "-c", "import time; time.sleep(10)"),
+        (sys.executable, "-c", f"import time; time.sleep({HANG_GUARD_SECONDS})"),
         timeout_seconds=1,
     )
     started = time.monotonic()
     assert run_preflight_steps((step,), tmp_path) == 124
-    assert time.monotonic() - started < 5
+    assert time.monotonic() - started < HANG_GUARD_SECONDS / 2
 
 
 @pytest.mark.parametrize("invalid_root", ["src", "tools", "tests", "fuzz", "benchmarks", None])

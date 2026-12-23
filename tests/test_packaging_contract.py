@@ -21,6 +21,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from packaging.utils import canonicalize_name
 
 from rigor_foundry.version import __version__
@@ -49,7 +50,9 @@ def test_fresh_git_checkout_keeps_local_inputs_out_of_index(tmp_path: Path) -> N
         "-c",
         "core.excludesFile=",
     ]
-    subprocess.run([*git, "init", "--template="], check=True, capture_output=True, timeout=10)
+    subprocess.run(
+        [*git, "init", "--template="], check=True, capture_output=True, timeout=HANG_GUARD_SECONDS
+    )
     shutil.copyfile(ROOT / ".gitignore", tmp_path / ".gitignore")
     private_paths = (
         ".env.local",
@@ -68,8 +71,12 @@ def test_fresh_git_checkout_keeps_local_inputs_out_of_index(tmp_path: Path) -> N
         path = tmp_path / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("synthetic staging control\n", encoding="utf-8")
-    subprocess.run([*git, "add", "--all"], check=True, capture_output=True, timeout=10)
-    staged = subprocess.run([*git, "ls-files", "-z"], check=True, capture_output=True, timeout=10)
+    subprocess.run(
+        [*git, "add", "--all"], check=True, capture_output=True, timeout=HANG_GUARD_SECONDS
+    )
+    staged = subprocess.run(
+        [*git, "ls-files", "-z"], check=True, capture_output=True, timeout=HANG_GUARD_SECONDS
+    )
     assert set(staged.stdout.decode().split("\0")[:-1]) == {".gitignore", *public_paths}
     for relative in private_paths:
         assert (tmp_path / relative).read_text(encoding="utf-8") == "synthetic staging control\n"
@@ -113,7 +120,7 @@ def test_distribution_build_excludes_real_private_memory(
         ["git", "-C", str(ROOT), "ls-files", "-z"],
         capture_output=True,
         check=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     configuration = tomllib.loads((ROOT / "pyproject.toml").read_text())
     included = configuration["tool"]["hatch"]["build"]["targets"]["sdist"]["include"]
@@ -145,7 +152,7 @@ def test_distribution_build_excludes_real_private_memory(
         ],
         capture_output=True,
         check=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
     )
     archives = list(output.iterdir())
     assert len(archives) == 1

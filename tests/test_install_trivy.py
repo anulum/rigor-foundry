@@ -24,6 +24,7 @@ import tarfile
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from trivy_installer_support import (
     ReleasePayloads,
     Response,
@@ -56,7 +57,7 @@ def test_active_environment_contains_the_verified_trivy_release() -> None:
         capture_output=True,
         shell=False,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     metadata = executable.stat(follow_symlinks=False)
     assert completed.stdout.strip() == f"Version: {TRIVY_VERSION}"
@@ -96,7 +97,7 @@ def test_installer_script_help_works_outside_checkout(tmp_path: Path) -> None:
         check=True,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert "--destination" in completed.stdout
     assert not completed.stderr

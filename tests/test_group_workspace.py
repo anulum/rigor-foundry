@@ -14,6 +14,7 @@ from pathlib import Path
 from threading import Barrier
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from rigor_foundry.group_workspace import allocate_group_workspace
 from rigor_foundry.project_registry_cutover import (
@@ -230,7 +231,7 @@ def test_concurrent_same_session_has_one_winner(tmp_path: Path) -> None:
     barrier = Barrier(2)
 
     def attempt() -> bool:
-        barrier.wait(timeout=5)
+        barrier.wait(timeout=HANG_GUARD_SECONDS)
         try:
             allocate(root, digest)
         except FileExistsError:
@@ -239,7 +240,10 @@ def test_concurrent_same_session_has_one_winner(tmp_path: Path) -> None:
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         futures = [pool.submit(attempt) for _ in range(2)]
-        assert sorted(future.result(timeout=10) for future in futures) == [False, True]
+        assert sorted(future.result(timeout=HANG_GUARD_SECONDS) for future in futures) == [
+            False,
+            True,
+        ]
     destination = root / "03_CODE/GROUP-A/agentic_group_workspace/PROJECT-A/session-1"
     assert {path.name for path in destination.iterdir()} == {"scratch", "tmp"}
 
@@ -297,7 +301,7 @@ raise SystemExit("unexpected acceptance")
         [sys.executable, "-c", script, str(root), digest, change, REGISTRY_PATH],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 1 and result.stderr == ""

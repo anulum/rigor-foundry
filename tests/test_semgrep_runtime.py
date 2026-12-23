@@ -16,6 +16,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
 
@@ -64,7 +65,7 @@ def test_profile_preserves_actual_clean_and_findings_exit_status(
         capture_output=True,
         text=True,
         check=False,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == (1 if rules else 0), result.stdout + result.stderr
     report = json.loads(result.stdout)
@@ -89,7 +90,7 @@ def test_profile_refuses_an_actual_missing_scanner(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 127
     assert "locked Semgrep console entry point is not on PATH" in result.stderr

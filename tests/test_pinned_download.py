@@ -28,6 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from tls_origin import issue_certificate
 
 from tools.pinned_download import PinnedAsset, download, fetch
@@ -70,7 +71,7 @@ class Origin:
             size,
             hosts=frozenset({"localhost"}),
             exact=exact,
-            timeout=10.0,
+            timeout=HANG_GUARD_SECONDS,
             pause=pause,
         )
 
@@ -424,7 +425,7 @@ def test_a_failure_to_write_is_not_a_failure_of_the_transport(
         [sys.executable, "-c", _WRITE_LIMITED, origin.asset().url, str(tmp_path / "asset")],
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
         cwd=Path(__file__).resolve().parents[1],
         env={"PATH": "/usr/bin:/bin", "SSL_CERT_FILE": str(certificate[0])},

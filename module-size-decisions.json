@@ -58,7 +58,7 @@
     },
     {
       "dependency_boundary": "The real workflow inventory and YAML through tools.ci_workflows, the guard tools.check_ci_workflows and its CLI, the action-pin guard, and copied workflow repositories from tests/test_ci_workflows; no product source, release authority, or remote GitHub state.",
-      "lines": 847,
+      "lines": 841,
       "path": "tests/test_check_ci_workflows.py",
       "reassess_when": "The file exceeds 850 lines, a second guard tool gains tests here, or workflow inventory parsing tests move into this owner from tests/test_ci_workflows.py.",
       "responsibility": "Single test owner of the CI workflow guard in tools/check_ci_workflows.py: complete job inventory and ownership, caller graph and aggregate shell, event and privilege policy, reusable-workflow budgets, and shard and union graph refusals through the real guard and its CLI."
@@ -86,14 +86,14 @@
     },
     {
       "dependency_boundary": "Public ignored-inventory declarations, evidence, digest, scanner, policy, and real-Git test repository fixtures exercise descriptor and Git-ignore behavior. Monkeypatched filesystem primitives create deterministic replacement, mutation, hardlink, non-UTF-8, inaccessible, and resource-limit cases without reaching CRA rule semantics or external storage.",
-      "lines": 1066,
+      "lines": 1067,
       "path": "tests/test_ignored_inventory.py",
       "reassess_when": "The file exceeds 1150 lines, directory-manifest and single-file capture require independent fixture lifecycles, another operating-system implementation is added, or race-fixture construction becomes shared test support.",
       "responsibility": "Ignored-inventory protocol and real-filesystem integration test owner for strict parsing, canonical evidence, file and directory capture, no-follow path custody, hardlink and special-file rejection, bounded resources, and deterministic concurrent-mutation failure."
     },
     {
       "dependency_boundary": "Public registry cutover plans, consumer outputs, state loading and transition validation share real temporary registry/consumer targets. Recovery workers and the integrity CLI verify the same transaction state. Model builders come from test_project_registry_models; filesystem and plan builders are also consumed by cutover safety, fault, recovery and command tests. No physical project migration, live registry authority, remote publication or memory activation is performed.",
-      "lines": 740,
+      "lines": 741,
       "path": "tests/test_project_registry_cutover.py",
       "reassess_when": "The file exceeds 900 lines, another registry backend or transaction lifecycle is added, or shared filesystem/plan fixtures change responsibility; extract shared support before extending those fixture contracts.",
       "responsibility": "Registry cutover transaction contract: exact predecessor and consumer identity admission, initial and successor commit, profiled upgrade and downgrade refusal, private target custody, rollback, recovery and complete post-write state verification."

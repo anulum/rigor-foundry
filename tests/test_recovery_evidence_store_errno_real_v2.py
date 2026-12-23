@@ -14,6 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
+
 _CHILD = """
 import ctypes
 import errno
@@ -116,6 +118,6 @@ def test_real_publication_write_refusal_keeps_evidence_fail_closed(tmp_path: Pat
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert completed.returncode == 0, completed.stderr

@@ -19,6 +19,7 @@ from pathlib import Path
 
 import coverage
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
 from tools.plan_test_shards import plan_lanes
@@ -169,7 +170,7 @@ def execute_shard(
         env=shard_environment(root),
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

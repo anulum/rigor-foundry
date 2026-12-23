@@ -14,6 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
+
 from tools.sarif_schema_pin import SARIF_SCHEMA_SHA256, SARIF_SCHEMA_URL
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +30,7 @@ def _pin(*arguments: str) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         check=False,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

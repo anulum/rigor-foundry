@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from project_registry_syscall_scheduler import (
     PATH_STAT_SYSCALLS,
     SyscallStop,
@@ -275,7 +276,7 @@ print(json.dumps(outcome))
             str(Path(__file__).parent),
         ],
         mutate,
-        timeout=25,
+        timeout=HANG_GUARD_SECONDS,
     )
     write_trace(tmp_path / "directory-input-trace.json", result)
     assert result.returncode == 0, result.stderr

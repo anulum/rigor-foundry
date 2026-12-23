@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.campaign_identity import InferenceIdentity
@@ -379,10 +380,10 @@ target.write_text("changed-during-adapter", encoding="utf-8")
             )
     finally:
         try:
-            process.wait(timeout=10)
+            process.wait(timeout=HANG_GUARD_SECONDS)
         except subprocess.TimeoutExpired:
             process.terminate()
-            process.wait(timeout=10)
+            process.wait(timeout=HANG_GUARD_SECONDS)
             raise
 
 
@@ -460,10 +461,10 @@ target.write_text("VALUE = 2\\n", encoding="utf-8")
             )
     finally:
         try:
-            process.wait(timeout=10)
+            process.wait(timeout=HANG_GUARD_SECONDS)
         except subprocess.TimeoutExpired:
             process.terminate()
-            process.wait(timeout=10)
+            process.wait(timeout=HANG_GUARD_SECONDS)
             raise
 
 

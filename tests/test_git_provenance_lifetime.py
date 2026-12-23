@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from project_registry_syscall_scheduler import (
     PATH_STAT_SYSCALLS,
     SyscallStop,
@@ -120,7 +121,7 @@ def test_constructor_observes_actual_executable_lifetime(
             str(executable),
             str(worker.parent),
         ]
-    observed = run_traced(command, schedule, timeout=20)
+    observed = run_traced(command, schedule, timeout=HANG_GUARD_SECONDS)
     write_trace(tmp_path / "executable-lifetime-trace.json", observed)
     assert observed.returncode == 0, observed.stderr
     assert len(scheduled) == 1, "the declared real syscall boundary was not reached"
@@ -132,7 +133,10 @@ def test_constructor_observes_actual_executable_lifetime(
     if mutation == "none":
         assert outcome["accepted"] is True
         installed = subprocess.run(
-            ["/usr/bin/git", "--version"], capture_output=True, check=True, timeout=5
+            ["/usr/bin/git", "--version"],
+            capture_output=True,
+            check=True,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert installed.stdout == f"git version {outcome['version']}\n".encode("ascii")
         assert invoked.read_text(encoding="utf-8") == "invoked"

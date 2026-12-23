@@ -18,6 +18,8 @@ from repository_audit_git_repository import GitRepository
 
 pytest.importorskip("tree_sitter")
 
+from hang_guard import HANG_GUARD_SECONDS
+
 from rigor_foundry.candidate_anchor import TrackedBlobAnchor
 from rigor_foundry.git_inventory import load_git_inventory
 from rigor_foundry.models import AuditPolicy, Candidate
@@ -165,7 +167,7 @@ def test_degrades_gracefully_without_the_optional_extra(tmp_path: Path) -> None:
         ),
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert completed.returncode == 0, completed.stderr

@@ -15,6 +15,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from repository_audit_git_repository import GitRepository
 
 import rigor_foundry
@@ -86,7 +87,7 @@ def _validate(schema: Path, *documents: Path) -> subprocess.CompletedProcess[str
         capture_output=True,
         text=True,
         check=False,
-        timeout=180,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

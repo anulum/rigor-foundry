@@ -11,6 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
+
 from tools.check_action_pins import (
     action_metadata_errors,
     action_pin_errors,
@@ -259,7 +261,7 @@ def test_module_entrypoint_reports_success_without_disclosing_findings() -> None
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert completed.returncode == 0, completed.stderr

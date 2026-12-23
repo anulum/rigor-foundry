@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
 from tools.check_typos import main
@@ -68,6 +69,6 @@ def test_this_repository_has_no_misspelt_word() -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert (completed.returncode, completed.stdout, completed.stderr) == (0, "", "")

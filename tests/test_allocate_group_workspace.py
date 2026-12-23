@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from test_group_workspace import workspace_tree
 
 from tools.allocate_group_workspace import main
@@ -60,14 +61,18 @@ def test_command_allocates_once_and_redacts_collision(tmp_path: Path) -> None:
         "--registry-sha256",
         digest,
     ]
-    first = subprocess.run(command, capture_output=True, text=True, timeout=10, check=False)
+    first = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert first.returncode == 0 and first.stderr == ""
     destination = Path(first.stdout.strip())
     assert destination == root / "03_CODE/GROUP-A/agentic_group_workspace/PROJECT-A/cli-session"
     assert (destination / "scratch").is_dir() and (destination / "tmp").is_dir()
     evidence = destination / "scratch/unique.txt"
     evidence.write_text("keep", encoding="utf-8")
-    second = subprocess.run(command, capture_output=True, text=True, timeout=10, check=False)
+    second = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert second.returncode == 1 and second.stderr == ""
     assert (
         second.stdout == "group-workspace: FAIL; preserve any partial allocation for inspection\n"

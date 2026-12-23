@@ -18,6 +18,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from syscall_stop import StopRule, run_stopped
 from test_project_registry_cutover import REGISTRY_PATH, filesystem, plan
 from test_project_registry_models import authority, registry
@@ -211,7 +212,7 @@ def test_cutover_reports_a_real_snapshot_write_failure(tmp_path: Path) -> None:
         ],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert completed.returncode == 0, completed.stderr

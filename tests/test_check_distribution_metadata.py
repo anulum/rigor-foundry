@@ -16,6 +16,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZipInfo
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from rigor_foundry import __version__
 from tools.check_distribution_metadata import distribution_metadata_errors
@@ -41,7 +42,7 @@ def built_wheel(tmp_path_factory: pytest.TempPathFactory) -> Path:
         check=False,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert completed.returncode == 0, completed.stderr
     wheels = tuple(output.glob("*.whl"))
@@ -110,7 +111,7 @@ def _run_guard(wheel: Path) -> subprocess.CompletedProcess[str]:
         check=False,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 
@@ -292,7 +293,7 @@ def test_guard_rejects_missing_or_invalid_wheel(tmp_path: Path) -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert missing.returncode == 2
     assert (
@@ -318,7 +319,7 @@ def _prepare(path: Path) -> subprocess.CompletedProcess[str]:
         check=False,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

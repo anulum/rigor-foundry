@@ -18,6 +18,7 @@ from pathlib import Path
 from xml.parsers import expat
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from test_run_test_shard import execute_shard, shard_environment, shard_repository
 
 from tools.record_test_timings import junit_cases, owner, record_lane
@@ -110,7 +111,7 @@ def test_the_command_writes_the_record_and_reports_each_gap(shards: Path, tmp_pa
         ],
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
         env=shard_environment(shards),
     )
@@ -151,7 +152,7 @@ def test_the_command_refuses_incomplete_evidence_visibly(shards: Path, tmp_path:
         ],
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
         env=shard_environment(shards),
     )

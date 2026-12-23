@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from mount_namespace import bind_over, in_mount_namespace
 from repository_audit_git_repository import GitRepository
 from syscall_stop import StopRule, run_inspected, run_stopped
@@ -1044,12 +1045,12 @@ os.close(notify)
         shell=False,
     )
     try:
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while not ready.is_file() and time.monotonic() < deadline:
             time.sleep(0.005)
         assert ready.is_file()
         report = rigor_foundry.scan_repository(repository.root)
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while not changed.is_file() and time.monotonic() < deadline:
             time.sleep(0.005)
         assert changed.read_text(encoding="utf-8") == "mutated"
@@ -1060,7 +1061,7 @@ os.close(notify)
     finally:
         stop.touch()
         try:
-            process.wait(timeout=10)
+            process.wait(timeout=HANG_GUARD_SECONDS)
         except subprocess.TimeoutExpired:
             process.terminate()
-            process.wait(timeout=10)
+            process.wait(timeout=HANG_GUARD_SECONDS)

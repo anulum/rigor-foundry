@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import TypeVar
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 REQUIRE_ENVIRONMENT = "RIGOR_REQUIRE_STRACE"
 # strace's report of the injected group-stop. A tracee also passes through
@@ -117,7 +118,7 @@ def path_status_call() -> str:
             ],
             check=True,
             capture_output=True,
-            timeout=60,
+            timeout=HANG_GUARD_SECONDS,
         )
         return record.read_text(encoding="utf-8").split("(", 1)[0].strip()
 
@@ -209,7 +210,7 @@ def run_stopped(
     rule: StopRule,
     action: Callable[[], None],
     *,
-    timeout: float = 60.0,
+    timeout: float = HANG_GUARD_SECONDS,
     environment: Mapping[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run a command under strace, act while it is held, and let it finish.
@@ -247,7 +248,7 @@ def run_inspected(
     rule: StopRule,
     inspect: Callable[[int], Observed],
     *,
-    timeout: float = 60.0,
+    timeout: float = HANG_GUARD_SECONDS,
     environment: Mapping[str, str] | None = None,
 ) -> tuple[subprocess.CompletedProcess[str], Observed]:
     """Run a command under strace, read or change things while it is held, and let it finish.
@@ -354,7 +355,7 @@ def run_with_error(
     rule: StopRule,
     error: str,
     *,
-    timeout: float = 60.0,
+    timeout: float = HANG_GUARD_SECONDS,
 ) -> subprocess.CompletedProcess[str]:
     """Run a command under strace with the chosen call failing once in the kernel's place.
 
@@ -385,7 +386,7 @@ def run_with_result(
     rule: StopRule,
     result: int,
     *,
-    timeout: float = 60.0,
+    timeout: float = HANG_GUARD_SECONDS,
 ) -> subprocess.CompletedProcess[str]:
     """Run a command under strace with the chosen call returning ``result`` once.
 

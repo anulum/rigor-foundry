@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.adapter_profiles import (
@@ -408,7 +409,7 @@ def test_one_digest_formula_serves_the_runtime_and_the_binding() -> None:
         ("--die-with-parent", "--ro-bind", "/", "/", "--", sys.executable, "-c", code),
         sandbox=inspect_bubblewrap(),
         environment={"PATH": "/usr/bin:/bin"},
-        timeout_seconds=30,
+        timeout_seconds=HANG_GUARD_SECONDS,
     )
     assert (process.stdout, process.stderr) == (b"out", b"err")
     assert process.output_digest == complete_output_digest(process.stdout, process.stderr)

@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools import pytest_native_tests
 from tools._repository import ROOT
@@ -59,7 +60,7 @@ def native_pytest(output: Path, *arguments: str) -> subprocess.CompletedProcess[
         capture_output=True,
         text=True,
         check=False,
-        timeout=45,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

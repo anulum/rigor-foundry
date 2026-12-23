@@ -19,6 +19,7 @@ from pathlib import Path
 
 import coverage
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from test_run_native_tests import completed_native as completed_native
 
 from tools._repository import ROOT
@@ -160,13 +161,13 @@ def test_real_windows_data_maps_every_original_package_and_test_arc(
                 "PYTHONPATH": os.pathsep.join((str(source / "src"), str(source))),
             },
             text=True,
-            timeout=20,
+            timeout=HANG_GUARD_SECONDS,
         )
     )
     assert all(actual[name] == identity[name] for name in identity if name != "python")
     assert (
         subprocess.check_output(
-            ["git", "-C", str(source), "rev-parse", "HEAD"], text=True, timeout=10
+            ["git", "-C", str(source), "rev-parse", "HEAD"], text=True, timeout=HANG_GUARD_SECONDS
         ).strip()
         == identity["head"]
     )

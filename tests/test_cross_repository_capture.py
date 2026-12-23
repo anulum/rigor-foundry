@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from repository_audit_git_repository import GitRepository
 from syscall_stop import StopRule, run_stopped, strace_executable
 
@@ -454,7 +455,7 @@ def test_a_non_utf8_root_is_refused_before_any_git_process(tmp_path: Path) -> No
         ],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert completed.returncode == 0, completed.stderr

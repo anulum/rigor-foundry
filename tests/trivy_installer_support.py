@@ -23,6 +23,8 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
+
 from tools import install_trivy
 
 
@@ -112,7 +114,7 @@ def tls_origin(directory: Path) -> tuple[ssl.SSLContext, Path]:
         ],
         check=True,
         capture_output=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
     )
     server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     server.load_cert_chain(certificate, key)
@@ -182,7 +184,7 @@ def release_transport(
         os.environ.clear()
         os.environ.update(before)
         server.shutdown()
-        worker.join(timeout=5)
+        worker.join(timeout=HANG_GUARD_SECONDS)
         server.server_close()
         assert not worker.is_alive()
 

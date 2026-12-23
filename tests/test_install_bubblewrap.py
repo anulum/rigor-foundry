@@ -14,6 +14,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools.install_bubblewrap import (
     BUBBLEWRAP_EXECUTABLE_DIGEST,
@@ -34,7 +35,7 @@ def test_active_host_contains_pinned_bubblewrap_executable() -> None:
         capture_output=True,
         shell=False,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert completed.stdout == BUBBLEWRAP_VERSION
     assert len(BUBBLEWRAP_PACKAGE_DIGEST) == 64

@@ -14,6 +14,7 @@ import sys
 import time
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
 from syscall_stop import run_inspected, strace_executable
 from test_sarif_import_execution import SANDBOX_SETUP
 
@@ -90,7 +91,7 @@ else:
 
 def _await_end(pid: int) -> bool:
     """Wait at most 30 seconds for the held process to be gone; return whether it is."""
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while Path(f"/proc/{pid}").exists() and time.monotonic() < deadline:
         time.sleep(0.05)
     return not Path(f"/proc/{pid}").exists()
@@ -117,7 +118,7 @@ def _run_bounded(marker: Path, hard_limit: str, timeout: int, *sandbox: str) -> 
         [sys.executable, "-c", RUN_BOUNDED, str(marker), hard_limit, str(timeout), *sandbox],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert completed.returncode == 0, completed.stderr
@@ -159,7 +160,7 @@ def test_the_cap_is_set_before_the_sandbox_is_let_go(tmp_path: Path) -> None:
         ],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert completed.returncode == 0, completed.stderr
@@ -196,7 +197,7 @@ def test_a_refused_descriptor_link_is_a_typed_refusal() -> None:
         [sys.executable, "-c", RUN_UNDUMPABLE],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert completed.returncode == 0, completed.stderr
@@ -257,7 +258,7 @@ def test_a_sandbox_that_does_not_report_its_child_by_the_deadline_is_ended(
         [sys.executable, "-c", RUN_BOUNDED, str(marker), "", "2", *_sandbox(tmp_path)],
         SANDBOX_SETUP,
         _await_end,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert ended
     assert completed.returncode == 0, completed.stderr

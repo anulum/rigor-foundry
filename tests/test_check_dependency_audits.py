@@ -19,6 +19,7 @@ from shutil import copy2
 
 import pytest
 import yaml
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
 from tools.check_dependency_audits import (
@@ -67,7 +68,9 @@ def audit_root(tmp_path: Path) -> Path:
         target = tmp_path / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         copy2(ROOT / relative, target)
-    subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True, timeout=10)
+    subprocess.run(
+        ["git", "init", "--quiet", str(tmp_path)], check=True, timeout=HANG_GUARD_SECONDS
+    )
     return tmp_path
 
 
@@ -440,7 +443,7 @@ def test_actual_gate_script_propagates_job_outcomes() -> None:
             env=environment,
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert (completed.returncode == 0) == (scan == node == "success")
 
@@ -464,12 +467,22 @@ def test_actual_guard_cli_accepts_and_refuses(audit_root: Path) -> None:
     ):
         assert (audit_root / "tools" / name).read_bytes() == (ROOT / "tools" / name).read_bytes()
     good = subprocess.run(
-        argv, cwd=audit_root, env=environment, capture_output=True, text=True, timeout=30
+        argv,
+        cwd=audit_root,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert good.returncode == 0, good.stderr
     (audit_root / NODE_LOCK).unlink()
     bad = subprocess.run(
-        argv, cwd=audit_root, env=environment, capture_output=True, text=True, timeout=30
+        argv,
+        cwd=audit_root,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert bad.returncode == 1
     assert (

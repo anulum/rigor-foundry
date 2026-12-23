@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 import yaml
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
 from tools.ci_workflows import ci_jobs
@@ -31,7 +32,7 @@ def test_documentation_build_preserves_private_records(tmp_path: Path) -> None:
         ["git", "-C", str(ROOT), "ls-files", "-z", "--", "docs", "mkdocs.yml"],
         check=True,
         capture_output=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     paths = {Path(raw.decode()) for raw in tracked.stdout.split(b"\0")[:-1]}
     paths.add(Path("docs/ci-testing.md"))
@@ -70,7 +71,7 @@ def test_documentation_build_preserves_private_records(tmp_path: Path) -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert build.returncode == 0, build.stderr[-4000:]
     site = repository / "site"

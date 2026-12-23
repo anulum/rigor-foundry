@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from rigor_foundry.condition_evaluation_cli import (
     CONDITION_EVALUATION_SCHEMA_VERSION,
@@ -209,7 +210,7 @@ def test_actual_module_entrypoint_evaluates_supplied_files(
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert completed.returncode == exit_code
@@ -226,7 +227,7 @@ def test_actual_module_help_is_available_without_input_files(tmp_path: Path) -> 
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert completed.returncode == 0

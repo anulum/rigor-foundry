@@ -21,6 +21,7 @@ import types
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from rigor_foundry._posix_lock_v2 import posix_lock_call
 
@@ -45,7 +46,7 @@ def test_the_durable_stores_import_without_fcntl() -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
         env={**os.environ, "PYTHONPATH": path},
     )
     assert done.returncode == 0, done.stderr

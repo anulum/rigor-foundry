@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import TypedDict, cast
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from test_configured_inventory_inputs import arguments, declared, private_tree
 from test_context_owner_implementation import implementation_budget, package
 from test_inventory_source_observations import SelectedInventory, selection
@@ -220,7 +221,7 @@ def owner_selection(
                 text=True,
                 capture_output=True,
                 check=True,
-                timeout=5,
+                timeout=HANG_GUARD_SECONDS,
             )
         baseline = stack.enter_context(
             retain_source(root / "baseline/source.json", before, limits)

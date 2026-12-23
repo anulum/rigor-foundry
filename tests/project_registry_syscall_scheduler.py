@@ -20,6 +20,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
+
 _LIBC = ctypes.CDLL(None, use_errno=True)
 _LIBC.ptrace.argtypes = [ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p]
 _LIBC.ptrace.restype = ctypes.c_long
@@ -231,7 +233,7 @@ def run_traced(
     command: Sequence[str],
     on_stop: Callable[[SyscallStop], bool],
     *,
-    timeout: float = 20,
+    timeout: float = HANG_GUARD_SECONDS,
 ) -> TracedResult:
     """Run one owned worker with observation-only native syscall scheduling.
 
@@ -295,4 +297,4 @@ def run_traced(
         finally:
             if process.returncode is None:
                 os.killpg(process.pid, signal.SIGKILL)
-                process.wait(timeout=5)
+                process.wait(timeout=HANG_GUARD_SECONDS)

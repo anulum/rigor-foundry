@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from rigor_foundry.effect_journal_records_v2 import canonical_journal_json_v2
 from rigor_foundry.effect_vocabulary_v2 import (
@@ -128,7 +129,7 @@ print("changed source refused")
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr

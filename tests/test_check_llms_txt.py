@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
 from tools.check_llms_txt import LLMS_PATH, llms_errors, main, page_url, render
@@ -144,7 +145,7 @@ def test_module_command_accepts_the_canonical_repository() -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
 
     assert completed.returncode == 0

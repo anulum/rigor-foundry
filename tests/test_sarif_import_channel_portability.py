@@ -23,6 +23,7 @@ import types
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from rigor_foundry.sarif_import_channel import SecondOutputChannel
 from rigor_foundry.sarif_import_document import SarifImportRefused
@@ -50,7 +51,7 @@ def _fresh_interpreter(prelude: str) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
         env={**os.environ, "PYTHONPATH": path},
     )
 

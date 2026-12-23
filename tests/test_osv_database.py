@@ -20,6 +20,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from rigor_foundry.osv_database import (
     MAX_OSV_ARCHIVE_BYTES,
@@ -339,7 +340,7 @@ def test_projection_write_failure_removes_the_partial_projection(tmp_path: Path)
         ],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert completed.returncode == 0, completed.stderr

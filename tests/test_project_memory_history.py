@@ -16,6 +16,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from project_memory_store_support import manifest, parents, record, repository
 
 from rigor_foundry.project_memory_models import ProjectMemoryManifest
@@ -151,7 +152,7 @@ def test_history_verifier_replays_generation_rules(
         [sys.executable, "-m", "tools.check_project_memory_integrity", str(root), "--history"],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 1

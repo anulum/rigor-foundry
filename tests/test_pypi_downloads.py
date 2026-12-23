@@ -22,6 +22,7 @@ from unittest.mock import Mock
 
 import pytest
 import yaml
+from hang_guard import HANG_GUARD_SECONDS
 
 _ROOT = Path(__file__).resolve().parents[1]
 _MODULE_PATH = _ROOT / "tools" / "pypi_downloads.py"
@@ -430,22 +431,29 @@ def test_snapshot_workflow_resolves_the_exact_metrics_branch(
     """Run the maintained workflow checkout against a real local Git remote."""
     source = tmp_path / "source"
     source.mkdir()
-    subprocess.run(["git", "init", "-q"], cwd=source, check=True, timeout=15)
+    subprocess.run(["git", "init", "-q"], cwd=source, check=True, timeout=HANG_GUARD_SECONDS)
     shutil.copyfile(_ROOT / "pyproject.toml", source / "pyproject.toml")
     (source / "tools").mkdir()
     shutil.copyfile(_MODULE_PATH, source / "tools/pypi_downloads.py")
     remote = tmp_path / "remote.git"
     subprocess.run(
-        ["git", "remote", "add", "origin", remote.as_uri()], cwd=source, check=True, timeout=15
+        ["git", "remote", "add", "origin", remote.as_uri()],
+        cwd=source,
+        check=True,
+        timeout=HANG_GUARD_SECONDS,
     )
     if reachable:
-        subprocess.run(["git", "init", "--bare", "-q", str(remote)], check=True, timeout=15)
+        subprocess.run(
+            ["git", "init", "--bare", "-q", str(remote)], check=True, timeout=HANG_GUARD_SECONDS
+        )
     csv_file = Path("downloads/rigor-foundry.csv")
     history = b"date,without_mirrors,with_mirrors\n2026-07-17,11,19\n"
     if branch is not None:
         (source / csv_file.parent).mkdir()
         (source / csv_file).write_bytes(history)
-        subprocess.run(["git", "add", csv_file.as_posix()], cwd=source, check=True, timeout=15)
+        subprocess.run(
+            ["git", "add", csv_file.as_posix()], cwd=source, check=True, timeout=HANG_GUARD_SECONDS
+        )
         subprocess.run(
             [
                 "git",
@@ -461,7 +469,7 @@ def test_snapshot_workflow_resolves_the_exact_metrics_branch(
             ],
             cwd=source,
             check=True,
-            timeout=15,
+            timeout=HANG_GUARD_SECONDS,
         )
         subprocess.run(
             [
@@ -474,7 +482,7 @@ def test_snapshot_workflow_resolves_the_exact_metrics_branch(
                 f"HEAD:refs/heads/{branch}",
             ],
             check=True,
-            timeout=15,
+            timeout=HANG_GUARD_SECONDS,
         )
     workflow = yaml.safe_load(
         (_ROOT / ".github/workflows/pypi-downloads.yml").read_text(encoding="utf-8")
@@ -503,7 +511,7 @@ def test_snapshot_workflow_resolves_the_exact_metrics_branch(
         },
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     if not reachable:
         assert result.returncode != 0
@@ -516,7 +524,7 @@ def test_snapshot_workflow_resolves_the_exact_metrics_branch(
         check=True,
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert checked_out.stdout.strip() == "refs/heads/metrics"
     if has_history:
@@ -528,7 +536,7 @@ def test_snapshot_workflow_resolves_the_exact_metrics_branch(
                 ["git", "rev-parse", "--verify", "HEAD"],
                 cwd=metrics,
                 capture_output=True,
-                timeout=15,
+                timeout=HANG_GUARD_SECONDS,
             ).returncode
             != 0
         )

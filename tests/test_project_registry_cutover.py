@@ -18,6 +18,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from test_project_registry_models import (
     authority,
     consumers,
@@ -113,7 +114,7 @@ def test_profiled_cutover_real_files_and_cli(tmp_path: Path, upgrade: bool) -> N
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "project-registry-integrity: PASS"

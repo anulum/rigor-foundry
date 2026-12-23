@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from project_memory_store_support import manifest, record, repository
 
 from rigor_foundry.project_memory_store import (
@@ -74,7 +75,7 @@ def test_fifo_replacement_refuses_without_waiting_for_a_writer(
         [sys.executable, *arguments],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 1
@@ -167,7 +168,7 @@ raise SystemExit("unexpected acceptance")
         [sys.executable, "-c", script, str(root), change],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 1 and result.stderr == ""
@@ -233,7 +234,7 @@ raise SystemExit('unexpected acceptance')
         ],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 1 and result.stderr == ""
@@ -307,7 +308,7 @@ raise SystemExit('unexpected acceptance')
         ],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 1 and result.stderr == ""
@@ -375,7 +376,7 @@ raise SystemExit('unexpected acceptance')
         ],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 1 and result.stderr == ""
@@ -454,7 +455,7 @@ raise SystemExit('unexpected acceptance')
         ],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 1 and result.stderr == ""

@@ -19,6 +19,7 @@ import tarfile
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools.install_cue import (
     CUE_ARCHIVE_DIGEST,
@@ -39,7 +40,7 @@ def test_active_environment_contains_the_verified_cue_release() -> None:
         capture_output=True,
         shell=False,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     metadata = executable.stat(follow_symlinks=False)
     assert completed.stdout.splitlines()[0] == f"cue version v{CUE_VERSION}"

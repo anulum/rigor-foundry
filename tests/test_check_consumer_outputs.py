@@ -12,6 +12,8 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
+
 from tools.check_consumer_outputs import consumer_output_errors, main
 
 
@@ -23,7 +25,7 @@ def _git(root: Path, *arguments: str) -> None:
         capture_output=True,
         shell=False,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

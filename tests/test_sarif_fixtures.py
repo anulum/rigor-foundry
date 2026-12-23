@@ -18,6 +18,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from hang_guard import HANG_GUARD_SECONDS
+
 from tools.render_sarif_fixtures import (
     FIXTURE_DIRECTORY,
     FIXTURE_INPUTS,
@@ -46,7 +48,7 @@ def _fixture_command(*arguments: str) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         check=False,
-        timeout=180,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

@@ -17,12 +17,20 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from test_ci_workflows import copy_workflow_repository, write_workflow
 
 from tools._repository import ROOT
 from tools.check_action_pins import action_pin_errors
 from tools.check_ci_workflows import ci_workflow_errors
 from tools.ci_workflows import CI_WORKFLOWS, read_workflow
+
+
+def run_shell(command: str, environment: dict[str, str]) -> subprocess.CompletedProcess[bytes]:
+    """Run the script of a workflow step in its own shell."""
+    return subprocess.run(
+        ["bash", "-c", command], env=environment, capture_output=True, timeout=HANG_GUARD_SECONDS
+    )
 
 
 def test_complete_actual_inventory_and_normal_action_guard() -> None:
@@ -524,14 +532,10 @@ def test_actual_aggregate_shell_requires_every_category(
         **os.environ,
         **{name.upper() + "_RESULT": "success" for name in (*CI_WORKFLOWS, "required")},
     }
-    valid = subprocess.run(
-        ["bash", "-c", command], env=environment, capture_output=True, timeout=10
-    )
+    valid = run_shell(command, environment)
     assert valid.returncode == 0
     environment[category.upper() + "_RESULT"] = state
-    invalid = subprocess.run(
-        ["bash", "-c", command], env=environment, capture_output=True, timeout=10
-    )
+    invalid = run_shell(command, environment)
     assert invalid.returncode != 0
     assert not valid.stdout + valid.stderr + invalid.stdout + invalid.stderr
 
@@ -559,7 +563,7 @@ def test_actual_guard_cli_accepts_workflow_inventory(tmp_path: Path, module: str
             env=environment,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert result.returncode == int(bad)
         label = (
@@ -689,22 +693,12 @@ def test_stable_required_contexts_execute_the_actual_strict_shell(state: str) ->
     assert required["env"] == {"CATEGORY_RESULT": "${{ needs[matrix.category].result }}"}
     command = required["steps"][-1]["run"]
     environment = {**os.environ, "CATEGORY_RESULT": "success"}
-    assert (
-        subprocess.run(
-            ["bash", "-c", command], env=environment, capture_output=True, timeout=10
-        ).returncode
-        == 0
-    )
+    assert run_shell(command, environment).returncode == 0
     if state == "absent":
         environment.pop("CATEGORY_RESULT")
     else:
         environment["CATEGORY_RESULT"] = state
-    assert (
-        subprocess.run(
-            ["bash", "-c", command], env=environment, capture_output=True, timeout=10
-        ).returncode
-        != 0
-    )
+    assert run_shell(command, environment).returncode != 0
 
 
 @pytest.mark.parametrize(

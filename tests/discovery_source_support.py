@@ -18,6 +18,8 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import cast
 
+from hang_guard import HANG_GUARD_SECONDS
+
 from rigor_foundry.discovery_source_schema import SCHEMA, DiscoveryLimits
 
 
@@ -171,6 +173,6 @@ def cli(
         env=environment,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )

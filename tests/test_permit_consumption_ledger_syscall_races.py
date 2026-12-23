@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from project_registry_syscall_scheduler import SyscallStop, run_traced, write_trace
 
 from rigor_foundry.permit_consumption_ledger_v2 import ConsumedPermitLedgerV2
@@ -119,7 +120,7 @@ def test_native_file_drift_refuses_before_append_or_recovery(
             initial,
         ],
         mutate,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
     )
     write_trace(tmp_path / "native-trace.json", result)
     assert result.returncode == 0, result.stderr

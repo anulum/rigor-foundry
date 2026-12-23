@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import get_args
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from rigor_foundry.adapter_profiles import profile_by_name
 from rigor_foundry.language_capabilities import LanguageName
@@ -69,7 +70,7 @@ def test_documented_programmatic_example_runs() -> None:
     assert section
     source, end, _ = snippet.partition("\n```")
     assert end
-    subprocess.run([sys.executable, "-c", source], check=True, timeout=30)
+    subprocess.run([sys.executable, "-c", source], check=True, timeout=HANG_GUARD_SECONDS)
 
 
 def test_matrix_reflects_actual_scanner_techniques() -> None:

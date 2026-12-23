@@ -19,6 +19,7 @@ from pathlib import Path
 
 import coverage
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from test_run_test_shard import execute_shard, shard_environment, shard_repository
 
 from tools.combine_test_shards import combine_shards, main, planned_without_items
@@ -233,7 +234,7 @@ def test_actual_partial_runtime_data_refuses_both_original_thresholds(
             env=environment,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert result.returncode == 2, result.stdout + result.stderr
         assert "Coverage failure" in result.stdout
@@ -268,12 +269,12 @@ def test_actual_union_module_entrypoint_requires_complete_attempt(
         env=original | {"GITHUB_RUN_ATTEMPT": "3"},
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert wrong.returncode != 0
     assert not (root / "coverage.xml").exists()
     valid = subprocess.run(
-        command, cwd=root, env=original, capture_output=True, text=True, timeout=30
+        command, cwd=root, env=original, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS
     )
     assert valid.returncode == 0, valid.stdout + valid.stderr
     assert (root / "coverage.xml").is_file()
@@ -311,7 +312,7 @@ def test_a_planned_module_that_collects_nothing_is_reported_not_refused(tmp_path
         env=shard_environment(root),
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert union.returncode == 0, union.stdout + union.stderr
     notice = (

@@ -15,6 +15,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
+
 _CHILD = """
 import errno
 import os
@@ -71,7 +73,7 @@ def _run_child(case: str, mono: Path, group: Path, broken: Path) -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert completed.returncode == 0, completed.stderr
 

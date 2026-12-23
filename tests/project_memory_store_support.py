@@ -12,6 +12,8 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
+
 from rigor_foundry.project_memory_models import ProjectMemoryManifest, ProjectMemoryRecord
 from rigor_foundry.project_memory_primitives import (
     PROJECT_MEMORY_PARENT_KINDS,
@@ -30,7 +32,7 @@ def git(repository: Path, *arguments: str) -> None:
         check=True,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

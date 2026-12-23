@@ -16,6 +16,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
 from repository_audit_git_repository import GitRepository
 
 import rigor_foundry
@@ -51,7 +52,7 @@ def _catalogue_command(*arguments: str) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 

@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from syscall_stop import (
     REQUIRE_ENVIRONMENT,
     StopRule,
@@ -54,7 +55,7 @@ def test_a_held_child_meets_the_change_made_while_it_waits(tmp_path: Path) -> No
         [sys.executable, "-c", _SYNC_THEN_LOOK, str(tmp_path)],
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
         check=True,
     )
     assert alone.stdout.splitlines()[-1] == "marker missing"
@@ -116,7 +117,7 @@ def test_strace_is_found_required_or_skipped(tmp_path: Path) -> None:
 def test_a_finished_process_has_no_state_and_a_live_one_has_one() -> None:
     """A reaped child's id reads as gone; a live process reports its state letter."""
     reaped = subprocess.Popen([sys.executable, "-c", "pass"])
-    reaped.wait(timeout=60)
+    reaped.wait(timeout=HANG_GUARD_SECONDS)
     assert tracing_state(reaped.pid) is None
     assert tracing_state(os.getpid()) == "R"
 
@@ -140,7 +141,9 @@ finally:
 def test_a_chosen_call_fails_with_the_named_error(tmp_path: Path) -> None:
     """The chosen call returns the named error once; unchosen runs are untouched."""
     command = [sys.executable, "-c", _SYNC_AND_REPORT, str(tmp_path)]
-    plain = subprocess.run(command, capture_output=True, text=True, timeout=60, check=True)
+    plain = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=True
+    )
     assert plain.stdout.splitlines()[-1] == "synced"
     failed = run_with_error(command, StopRule("fsync", tmp_path), "EIO")
     assert failed.returncode == 0, failed.stderr
@@ -216,7 +219,7 @@ def test_only_the_first_process_to_reach_the_call_is_held(tmp_path: Path) -> Non
         ],
         StopRule("openat", opened),
         rewrite,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines() == ["after", "after"]

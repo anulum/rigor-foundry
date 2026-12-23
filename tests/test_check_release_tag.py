@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools.check_release_tag import main, release_tag_errors
 
@@ -33,7 +34,7 @@ def _run_release_guard(*arguments: str) -> subprocess.CompletedProcess[str]:
         check=False,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 
@@ -60,7 +61,7 @@ def test_release_tag_module_entrypoint_executes() -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
 
     assert completed.returncode == 0, completed.stderr
@@ -315,7 +316,7 @@ def test_repository_guard_clis_validate_release_tag(
         check=False,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert (completed.returncode, completed.stdout, completed.stderr) == (code, output, "")
 
@@ -351,7 +352,7 @@ def test_repository_guard_clis_replay_release_workflow(
         check=False,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     if tag == "v1.0.0":
         assert (completed.returncode, completed.stdout, completed.stderr) == (

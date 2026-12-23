@@ -18,6 +18,7 @@ from collections.abc import Collection
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.group_workspace import GROUP_WORKSPACE
@@ -379,7 +380,7 @@ def test_repository_guard_clis_redact_adversarial_repository_details(
             check=False,
             capture_output=True,
             text=True,
-            timeout=180,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert completed.returncode == 1, (module, completed.stdout, completed.stderr)
         assert completed.stdout == (
@@ -398,7 +399,7 @@ def test_composed_repository_guard_cli_accepts_the_current_public_contract() -> 
         check=False,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert completed.returncode == 0, (completed.stdout, completed.stderr)
     assert completed.stdout == "Repository audit passed\n"

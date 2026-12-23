@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
 from tools.run_native_tests import (
@@ -70,7 +71,13 @@ def native_repository(root: Path) -> Path:
             "--message=test: native producer fixture",
         ],
     ):
-        subprocess.run(["git", *arguments], cwd=root, check=True, capture_output=True, timeout=20)
+        subprocess.run(
+            ["git", *arguments],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            timeout=HANG_GUARD_SECONDS,
+        )
     return root
 
 
@@ -116,7 +123,7 @@ def execute_native(root: Path) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         check=False,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 
@@ -150,7 +157,7 @@ def test_actual_cli_publishes_source_bound_local_receipt(completed_native: Path)
     """
     record = json.loads((completed_native / ".rigor-native-coverage/receipt.json").read_text())
     head = subprocess.check_output(
-        ["git", "rev-parse", "HEAD"], cwd=completed_native, text=True, timeout=10
+        ["git", "rev-parse", "HEAD"], cwd=completed_native, text=True, timeout=HANG_GUARD_SECONDS
     ).strip()
     assert record["venue"] == "local"
     assert record["schema_version"] == 2 and record["role"] == "ordinary"

@@ -15,6 +15,7 @@ from pathlib import Path
 
 import coverage
 import yaml
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools.ci_workflows import ci_jobs, read_workflow
 
@@ -78,7 +79,7 @@ def test_coverage_combines_real_cli_copies_from_distinct_working_directories(
             capture_output=True,
             text=True,
             check=True,
-            timeout=30,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert result.stdout.strip()
     raw_versions: set[str] = set()
@@ -148,7 +149,7 @@ def test_editor_hook_is_delegated_only_on_matching_ci_events(tmp_path: Path) -> 
                 "GITHUB_OUTPUT": str(output),
             },
             check=True,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert output.read_text(encoding="utf-8") == f"editor_in_ci={expected}\n", context
 

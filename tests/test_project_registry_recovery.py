@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from test_project_registry_cutover import REGISTRY_PATH, filesystem, plan
 from test_project_registry_models import authority, registry
 
@@ -71,7 +72,7 @@ def run_crash_worker(
         args=(root, transaction_root, cutover, ordinal),
     )
     process.start()
-    process.join(timeout=10)
+    process.join(timeout=HANG_GUARD_SECONDS)
     assert not process.is_alive()
     assert process.exitcode == _CRASH_EXIT
 

@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from rigor_foundry.recovery_evidence_store_v2 import RecoveryEvidenceStoreV2
 
@@ -48,7 +49,7 @@ def test_fifo_refuses_without_waiting_for_writer(tmp_path: Path, operation: str)
         capture_output=True,
         text=True,
         check=False,
-        timeout=3,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert completed.returncode == 0, completed.stderr
     after = fifo.stat()

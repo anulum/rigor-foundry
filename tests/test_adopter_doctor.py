@@ -16,6 +16,7 @@ from typing import cast
 
 import pytest
 from absent_packages import command_without
+from hang_guard import HANG_GUARD_SECONDS
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.cli import main
@@ -178,7 +179,7 @@ def test_doctor_detects_actual_missing_or_stale_distribution_metadata(tmp_path: 
             ),
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=HANG_GUARD_SECONDS,
             check=False,
         )
         assert completed.returncode == 1, completed.stderr

@@ -37,6 +37,7 @@ from typing import Any, cast
 
 import pytest
 import yaml
+from hang_guard import HANG_GUARD_SECONDS
 from tls_origin import issue_certificate
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -125,7 +126,7 @@ def serve(directory: Path) -> Iterator[Origin]:
             if "Range" in self.headers:
                 ranges.append(self.headers["Range"])
             if self.path == "/stall":
-                stop.wait(60)
+                stop.wait(HANG_GUARD_SECONDS)
                 return
             if self.path == "/empty":
                 self.close_connection = True
@@ -310,7 +311,12 @@ def _download(
         )
         command = [executable, "-NoProfile", "-NonInteractive", "-Command", f". '{script}'"]
     return subprocess.run(
-        command, capture_output=True, text=True, timeout=120, check=False, env=environment
+        command,
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD_SECONDS,
+        check=False,
+        env=environment,
     )
 
 

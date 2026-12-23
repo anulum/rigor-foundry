@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
 from tools.check_metadata import metadata_errors
@@ -300,7 +301,7 @@ def test_metadata_cli_accepts_the_canonical_repository() -> None:
         check=False,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
 
     assert completed.returncode == 0
@@ -486,7 +487,7 @@ def test_metadata_cli_validates_copied_actual_metadata(
         check=False,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
 
     assert completed.returncode == (0 if state == "valid" else 1)

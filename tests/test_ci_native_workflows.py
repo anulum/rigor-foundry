@@ -15,6 +15,7 @@ import subprocess
 import sys
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
 from tools.ci_native_workflows import NATIVE_WHOLE_FILE_STEP, check_native_jobs
@@ -32,7 +33,7 @@ def test_actual_native_workflow_passes_the_public_graph_guard() -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     actual = ci_jobs()

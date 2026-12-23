@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools.check_project_memory_privacy import (
     PublicationInventory,
@@ -31,7 +32,7 @@ def _git(root: Path, *arguments: str) -> None:
         capture_output=True,
         shell=False,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
 
 
@@ -249,7 +250,7 @@ def test_standalone_process_has_no_repository_package_dependency(tmp_path: Path)
         capture_output=True,
         shell=False,
         text=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
     )
 
     assert completed.returncode == 0

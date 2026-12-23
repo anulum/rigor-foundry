@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from test_deployment_profile import encode_profile, profile_document
 
 from rigor_foundry.deployment_profile import DeploymentProfile
@@ -43,12 +44,16 @@ def test_cli_validates_real_private_profile_without_modification(
         "--project",
         "PROJECT",
     ]
-    success = subprocess.run(command, capture_output=True, text=True, timeout=10, check=False)
+    success = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert success.returncode == 0 and success.stderr == ""
     assert success.stdout == "deployment-profile: VALIDATED_NOT_AUTHORISED\n"
     assert path.read_bytes() == payload
     command[command.index("--sha256") + 1] = "0" * 64
-    refusal = subprocess.run(command, capture_output=True, text=True, timeout=10, check=False)
+    refusal = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert refusal.returncode == 1 and refusal.stderr == ""
     assert refusal.stdout == "deployment-profile: FAIL\n"
     assert path.read_bytes() == payload
@@ -91,7 +96,7 @@ def test_cli_refuses_unsafe_private_input(tmp_path: Path, change: str) -> None:
         ],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 1 and result.stderr == ""
@@ -131,7 +136,7 @@ else:
         ],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 0 and result.stderr == ""

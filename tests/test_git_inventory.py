@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from repository_audit_git_repository import GitRepository
 from syscall_stop import StopRule, run_stopped
 
@@ -296,7 +297,7 @@ finally:
             shell=False,
         )
         try:
-            deadline = time.monotonic() + 5.0
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
             while not ready.exists() and time.monotonic() < deadline:
                 time.sleep(0.01)
             assert ready.read_text(encoding="utf-8") == "watching"
@@ -305,17 +306,17 @@ finally:
                     scan_repository(repository.root)
                 else:
                     load_git_inventory(repository.root)
-            deadline = time.monotonic() + 5.0
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
             while not mutated.exists() and time.monotonic() < deadline:
                 time.sleep(0.01)
             assert mutated.read_text(encoding="utf-8") == "changed"
         finally:
             stop.write_text("stop", encoding="utf-8")
             try:
-                process.wait(timeout=5)
+                process.wait(timeout=HANG_GUARD_SECONDS)
             except subprocess.TimeoutExpired:
                 process.terminate()
-                process.wait(timeout=5)
+                process.wait(timeout=HANG_GUARD_SECONDS)
                 raise
             assert process.returncode == 0
 

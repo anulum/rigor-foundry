@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import TypedDict, cast
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from project_registry_syscall_scheduler import SyscallStop, run_traced, write_trace
 from repository_audit_git_repository import GitRepository
 from test_context_owner_implementation import implementation_budget
@@ -384,7 +385,7 @@ print(json.dumps(outcome))
                     json.dumps(config),
                 ],
                 mutate,
-                timeout=100,
+                timeout=HANG_GUARD_SECONDS,
             )
             write_trace(tmp_path / "inventory-source-trace.json", result)
             assert result.returncode == 0, result.stderr

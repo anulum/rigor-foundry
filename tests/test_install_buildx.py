@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools.install_buildx import (
     BUILDKIT_IMAGE,
@@ -36,7 +37,7 @@ def test_active_environment_contains_verified_buildx_release() -> None:
         capture_output=True,
         shell=False,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     metadata = executable.stat(follow_symlinks=False)
     assert f"v{BUILDX_VERSION}" in completed.stdout

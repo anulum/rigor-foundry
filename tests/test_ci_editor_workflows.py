@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from test_ci_workflows import copy_workflow_repository, write_workflow
 
 from tools._repository import ROOT
@@ -216,7 +217,7 @@ def test_real_editor_workflow_changes_refuse_api_and_cli(tmp_path: Path, change:
         capture_output=True,
         text=True,
         check=False,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert child.returncode == 1
     assert (

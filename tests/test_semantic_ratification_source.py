@@ -21,6 +21,7 @@ from types import FrameType
 from typing import TypedDict, cast
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 import rigor_foundry.semantic_ratification_source as ratification_source
 from rigor_foundry.semantic_ratification_source import verify_full_text_ratification_source
@@ -40,7 +41,7 @@ def _filesystem_change(
 
     def mutate() -> None:
         """Perform the competing operation once the public operation reaches it."""
-        if not started.wait(5) or stopped.is_set():
+        if not started.wait(HANG_GUARD_SECONDS) or stopped.is_set():
             return
         try:
             action()
@@ -55,7 +56,7 @@ def _filesystem_change(
         if not reached and match(frame, event, arg):
             reached = True
             started.set()
-            assert finished.wait(5), "filesystem mutation timed out"
+            assert finished.wait(HANG_GUARD_SECONDS), "filesystem mutation timed out"
             assert not errors, errors
 
     worker = Thread(target=mutate)
@@ -67,7 +68,7 @@ def _filesystem_change(
         sys.setprofile(previous)
         stopped.set()
         started.set()
-        worker.join(5)
+        worker.join(HANG_GUARD_SECONDS)
         assert not worker.is_alive(), "filesystem worker did not terminate"
         assert reached, "public operation did not reach its observation boundary"
         assert not errors, errors

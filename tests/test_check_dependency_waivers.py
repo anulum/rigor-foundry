@@ -14,6 +14,7 @@ from pathlib import Path
 from shutil import copy2
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
 from tools.check_dependency_audits import NODE_LOCK, PYTHON_LOCKS, SEMGREP_LOCK
@@ -34,7 +35,9 @@ def _waiver_root(tmp_path: Path) -> Path:
         target = tmp_path / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         copy2(ROOT / relative, target)
-    subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True, timeout=10)
+    subprocess.run(
+        ["git", "init", "--quiet", str(tmp_path)], check=True, timeout=HANG_GUARD_SECONDS
+    )
     return tmp_path
 
 

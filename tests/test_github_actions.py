@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.github_actions import MAX_ACTION_EXECUTION_POSITIONS
@@ -365,7 +366,7 @@ def test_real_cli_exports_workflow_candidates_and_explicit_failure_status(tmp_pa
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=45,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 1, result.stderr
@@ -438,7 +439,7 @@ def test_composed_checkout_selectors_reach_scan_and_cli_with_exact_source_anchor
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=45,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 1, result.stderr

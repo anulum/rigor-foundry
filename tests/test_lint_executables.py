@@ -19,6 +19,7 @@ import tarfile
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
 from tools.lint_executables import (
@@ -106,7 +107,7 @@ def test_the_environment_holds_the_pinned_release(pin: ExecutablePin) -> None:
         capture_output=True,
         shell=False,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert pin.version in completed.stdout.split()
     assert pin.version in pin.url
@@ -196,7 +197,7 @@ def test_the_command_prints_addresses_and_installs_only_pinned_bytes(
         check=True,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert completed.stdout == SHELLCHECK.url + "\n"
     destination = tmp_path / "bin" / "hadolint"

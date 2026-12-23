@@ -13,6 +13,7 @@ import subprocess
 from pathlib import Path
 
 from absent_packages import command_without
+from hang_guard import HANG_GUARD_SECONDS
 
 import rigor_foundry
 
@@ -34,7 +35,7 @@ def test_the_child_lacks_only_the_left_out_packages(tmp_path: Path) -> None:
         command_without(("tree_sitter",), tmp_path / "child", _REPORT),
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert completed.returncode == 0, completed.stderr

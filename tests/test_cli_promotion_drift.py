@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 from absent_packages import command_without
+from hang_guard import HANG_GUARD_SECONDS
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.campaign_identity import InferenceIdentity
@@ -377,7 +378,7 @@ def test_cli_promotion_refuses_a_candidate_lost_with_the_native_parser(
         ),
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert refused.returncode == 2, refused.stderr

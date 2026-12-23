@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from instruction_dispatch_support import instruction_rule, policy_for_rules, request_for_file
 
 from rigor_foundry.effective_profile import AdapterLock
@@ -71,7 +72,7 @@ def _local_transport() -> Iterator[tuple[str, _CountingServer]]:
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=2)
+        thread.join(timeout=HANG_GUARD_SECONDS)
 
 
 def _transport_request(url: str, effect: str) -> DispatchRequest:
@@ -162,7 +163,7 @@ def _transport_lease(request: DispatchRequest, policy: InstructionPolicy) -> Dis
     def execute(payload: bytes) -> bytes:
         """Perform one bounded loopback transport call and return its status."""
         outbound = urllib.request.Request(request.actions[0].target, data=payload, method="POST")
-        with urllib.request.urlopen(outbound, timeout=2) as response:  # nosec B310
+        with urllib.request.urlopen(outbound, timeout=HANG_GUARD_SECONDS) as response:
             return str(response.status).encode("ascii")
 
     return _lease(request, policy, execute)

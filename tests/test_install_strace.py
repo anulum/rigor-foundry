@@ -27,6 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from syscall_stop import strace_executable
 from tls_origin import issue_certificate
 
@@ -160,7 +161,7 @@ def test_a_refused_write_leaves_no_partial_package(tmp_path: Path, cli_packages:
         [sys.executable, "-c", _RETAIN_UNDER_FILE_SIZE_LIMIT, str(tmp_path), str(package)],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
         cwd=Path(__file__).resolve().parents[1],
     )
@@ -203,7 +204,7 @@ def _download_through(
         [sys.executable, "-c", _DOWNLOAD_THROUGH_THE_PROXY],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
         cwd=Path(__file__).resolve().parents[1],
         env=environment,
@@ -483,7 +484,7 @@ def test_the_module_entry_point_verifies_the_host() -> None:
         [sys.executable, "-m", "tools.install_strace", "--verify-installed"],
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
         cwd=Path(__file__).resolve().parents[1],
     )

@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
 from tools.check_shell_and_containers import (
@@ -49,7 +50,7 @@ def _repository(root: Path, files: dict[str, str]) -> Path:
         The repository.
     """
     root.mkdir()
-    subprocess.run(["git", "init", "--quiet", str(root)], check=True, timeout=30)  # nosec
+    subprocess.run(["git", "init", "--quiet", str(root)], check=True, timeout=HANG_GUARD_SECONDS)
     for name, text in files.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(text, encoding="utf-8")
@@ -286,7 +287,7 @@ def test_configuration_files_and_pragmas_cannot_lower_the_check(tmp_path: Path) 
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert completed.returncode == 1
     assert "SC2086" in completed.stderr and "DL3007" in completed.stderr
@@ -372,7 +373,7 @@ def test_the_command_reports_findings_and_refuses_other_executables(
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert completed.returncode == 1
     assert "SC2086" in completed.stderr

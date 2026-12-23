@@ -16,6 +16,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from project_memory_store_support import git, manifest, parents, record, repository
 from test_project_memory_models import profiled_manifest
 
@@ -66,7 +67,7 @@ def test_profiled_history_preserves_identity_and_prior_bytes(
             [sys.executable, "-m", "tools.check_project_memory_integrity", str(root), "--history"],
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
             check=False,
         )
         assert result.returncode == 0, result.stderr

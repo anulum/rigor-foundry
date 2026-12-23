@@ -19,6 +19,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from tls_origin import issue_certificate
 
 from tools.workflow_downloads import CURL_RETRY, OWN_RETRY, download_errors
@@ -247,7 +248,7 @@ def test_curl_repeats_a_reset_connection_only_with_both_options(
         ],
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
         env={"PATH": os.environ["PATH"], "CURL_CA_BUNDLE": str(certificate), "NO_PROXY": "*"},
     )

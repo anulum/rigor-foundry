@@ -17,6 +17,7 @@ import subprocess
 import sys
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
 from tools.check_semgrep_isolation import (
@@ -102,7 +103,7 @@ def test_running_interpreter_defaults_and_public_entry_point(
         env=environment,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == expected, result.stderr
     assert result.stdout == status

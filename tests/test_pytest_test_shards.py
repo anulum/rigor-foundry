@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from test_run_test_shard import (
     FIXTURE_MODULES,
     execute_shard,
@@ -75,7 +76,7 @@ def test_actual_final_collection_has_disjoint_complete_parameterized_shards(
         env=shard_environment(root),
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert control.returncode == 0, control.stdout + control.stderr
     complete: list[str] = json.loads((root / "final-items.json").read_text())
@@ -191,7 +192,7 @@ def test_actual_collection_refuses_duplicates_empty_partitions_and_partial_comma
             env=shard_environment(root),
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert "tests/test_shard_four.py" in result.stdout + result.stderr
         assert "not in the shard plan" in result.stdout + result.stderr
@@ -207,7 +208,12 @@ def test_actual_collection_refuses_duplicates_empty_partitions_and_partial_comma
                 ]
             )
         result = subprocess.run(
-            args, cwd=root, env=shard_environment(root), capture_output=True, text=True, timeout=30
+            args,
+            cwd=root,
+            env=shard_environment(root),
+            capture_output=True,
+            text=True,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert "complete test shard invocation required" in result.stderr
     assert result.returncode != 0

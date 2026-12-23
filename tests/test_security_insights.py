@@ -23,6 +23,7 @@ from typing import Any
 
 import pytest
 import yaml
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools.check_security_insights import (
     DOCUMENT,
@@ -295,7 +296,7 @@ def test_an_unpinned_schema_and_a_missing_schema_are_refused(
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert completed.returncode == 1
     assert completed.stdout == ""

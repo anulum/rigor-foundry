@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from rigor_foundry.constraint_evaluation_boundary_v2 import (
     ConstraintDecisionV2,
@@ -263,7 +264,7 @@ print(json.dumps({"initial": [initial.outcome, initial.reason],
         env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert child.returncode == 0, child.stderr

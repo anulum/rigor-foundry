@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from test_freshness_proof import declared_proof, freshness_policy, freshness_proof
 from test_policy_model_inputs import budget
 from test_typed_object_reference import reference
@@ -69,7 +70,7 @@ def observed_artifact() -> tuple[bytes, str]:
         [str(Path(sys.executable).resolve(strict=True)), "--version"],
         env=_ENVIRONMENT,
         capture_output=True,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
         check=True,
     )
     assert result.stdout.startswith(b"Python ") and not result.stderr

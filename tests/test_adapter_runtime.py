@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.adapter_runtime import (
@@ -216,12 +217,12 @@ def test_an_interrupted_stream_ends_the_sandbox_before_it_propagates(tmp_path: P
         stderr=subprocess.PIPE,
     )
     try:
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while not (tmp_path / "beats").exists() and time.monotonic() < deadline:
             time.sleep(0.05)
         assert (tmp_path / "beats").exists()
         child.send_signal(signal.SIGINT)
-        stdout, stderr = child.communicate(timeout=60)
+        stdout, stderr = child.communicate(timeout=HANG_GUARD_SECONDS)
     finally:
         if child.poll() is None:
             child.kill()
@@ -242,7 +243,7 @@ def test_only_passed_descriptors_reach_the_sandboxed_command() -> None:
         [sys.executable, "-c", RUN_LISTINGS],
         input=b"",
         capture_output=True,
-        timeout=120,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert completed.returncode == 0, completed.stderr

@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
 from tools.check_data_boundary import data_boundary_errors
@@ -155,7 +156,7 @@ def test_data_boundary_cli_accepts_explicit_parser_import_in_current_core() -> N
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert completed.returncode == 0, (completed.stdout, completed.stderr)
     assert completed.stdout == "Data-boundary guard passed\n"

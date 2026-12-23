@@ -16,6 +16,7 @@ from threading import Event, Thread
 from types import FrameType
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from rigor_foundry.tier0_builtin import path_admission_v2
 from rigor_foundry.tier0_builtin.path_admission_v2 import (
@@ -145,7 +146,7 @@ def _rename_during_root_reresolution(root: Path, *, replace_root: bool) -> None:
 
     def rename_root() -> None:
         """Perform the actual rename in a concurrent thread."""
-        if not started.wait(5):
+        if not started.wait(HANG_GUARD_SECONDS):
             return
         try:
             project.rename(moved)
@@ -173,7 +174,7 @@ def _rename_during_root_reresolution(root: Path, *, replace_root: bool) -> None:
         ):
             reached_lookup = True
             started.set()
-            assert finished.wait(5), "concurrent renamer did not finish"
+            assert finished.wait(HANG_GUARD_SECONDS), "concurrent renamer did not finish"
 
     try:
         sys.setprofile(at_lookup)
@@ -182,7 +183,7 @@ def _rename_during_root_reresolution(root: Path, *, replace_root: bool) -> None:
     finally:
         sys.setprofile(old_profile)
         started.set()
-        worker.join(timeout=5)
+        worker.join(timeout=HANG_GUARD_SECONDS)
     assert reached_lookup
     assert not worker.is_alive()
     assert not errors

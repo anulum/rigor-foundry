@@ -20,6 +20,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import coverage
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools.check_full_file_coverage import check_full_files, main
 
@@ -61,7 +62,7 @@ class FullFileCoverageTests(unittest.TestCase):
             env=environment,
             capture_output=True,
             text=True,
-            timeout=15,
+            timeout=HANG_GUARD_SECONDS,
             check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr)

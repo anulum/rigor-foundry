@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from repository_audit_git_repository import GitRepository
 from syscall_stop import StopRule, run_inspected
 from test_adapter_profiles import _write_osv_database
@@ -250,7 +251,7 @@ def test_the_three_built_in_profiles_keep_their_exact_launch(tmp_path: Path) -> 
             ],
             SANDBOX_SETUP,
             _launch,
-            timeout=180,
+            timeout=HANG_GUARD_SECONDS,
             environment=environment,
         )
         assert completed.returncode == 0, completed.stderr
@@ -291,7 +292,7 @@ def test_a_real_semgrep_run_writes_sarif_that_imports_as_executed(tmp_path: Path
         [sys.executable, "-c", RUN_IMPORT, str(repository.root)],
         TOOL_CONFIGURATION,
         _held_tool,
-        timeout=180,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert completed.returncode == 0, completed.stderr
     *_, stray, status = completed.stdout.splitlines()
@@ -402,7 +403,7 @@ def test_a_cap_below_the_output_size_fails_the_run_instead_of_cutting_it(tmp_pat
         ],
         cwd=repository.root,
         capture_output=True,
-        timeout=600,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert measured.returncode == 0, measured.stderr[-2000:]

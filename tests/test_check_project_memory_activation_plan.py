@@ -17,6 +17,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from project_registry_large import SELECTOR_PAYLOAD_BYTES
 from test_project_memory_activation_plan import profiled_proposal, proposal
 
@@ -95,7 +96,7 @@ def test_process_checks_proposal_without_changing_any_input(
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 0
@@ -150,7 +151,7 @@ def test_profiled_process_refuses_unselected_or_altered_binding(tmp_path: Path, 
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 1
@@ -218,7 +219,7 @@ def test_script_entrypoint_returns_proposal_only_status(tmp_path: Path) -> None:
         cwd=root,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
         env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
     )

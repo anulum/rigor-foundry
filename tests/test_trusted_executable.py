@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from rigor_foundry.trusted_executable import (
     TrustedExecutable,
@@ -67,10 +68,10 @@ def test_trusted_command_kills_tree_when_pipes_close_before_timeout(tmp_path: Pa
     executable = _write_executable(
         tmp_path / "pipe-closer",
         "#!/bin/sh\n"
-        "/bin/sleep 30 &\n"
+        f"/bin/sleep {HANG_GUARD_SECONDS} &\n"
         f"printf '%s\\n' \"$!\" > '{child_pid_path}'\n"
         "exec 1>&- 2>&-\n"
-        "/bin/sleep 30\n",
+        f"/bin/sleep {HANG_GUARD_SECONDS}\n",
     )
     started = time.monotonic()
     with (
@@ -84,9 +85,9 @@ def test_trusted_command_kills_tree_when_pipes_close_before_timeout(tmp_path: Pa
             timeout_seconds=1,
             output_limit=128,
         )
-    assert time.monotonic() - started < 2.5
+    assert time.monotonic() - started < HANG_GUARD_SECONDS / 2
     child_pid = int(child_pid_path.read_text(encoding="utf-8"))
-    deadline = time.monotonic() + 1
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while Path(f"/proc/{child_pid}").exists() and time.monotonic() < deadline:
         time.sleep(0.01)
     assert not Path(f"/proc/{child_pid}").exists()
@@ -381,7 +382,7 @@ print(json.dumps({'outcome':outcome,'leader_live':Path(f'/proc/{pid}').exists(),
             str(Path(__file__).parent),
         ],
         boundary,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
     )
     write_trace(tmp_path / "process-boundary-trace.json", observed)
     assert changed, "the real leader wait boundary was not reached"

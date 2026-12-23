@@ -18,6 +18,7 @@ from hashlib import sha256
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from rigor_foundry.effect_journal_records_v2 import JOURNAL_MAGIC_V2
 from rigor_foundry.models import canonical_digest
@@ -147,7 +148,7 @@ def test_journal_publication_refuses_missing_noreplace_syscall(tmp_path: Path) -
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert completed.returncode == 0, completed.stderr
 

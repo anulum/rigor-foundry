@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools.install_typos import (
     TYPOS_ARCHIVE_DIGEST,
@@ -35,7 +36,7 @@ def test_active_environment_contains_verified_typos_release() -> None:
         capture_output=True,
         shell=False,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     metadata = executable.stat(follow_symlinks=False)
     assert completed.stdout.strip() == f"typos-cli {TYPOS_VERSION}"

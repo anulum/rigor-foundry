@@ -22,6 +22,7 @@ from xml.parsers import expat
 
 import coverage
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from test_run_test_shard import execute_shard, shard_environment, shard_repository
 
 from tools.run_test_shard import pytest_command
@@ -448,7 +449,7 @@ def test_real_runtime_coverage_requires_branch_observations_for_the_package(
         env=environment,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert measured.returncode == 0, measured.stdout + measured.stderr
     with pytest.raises(ValueError):
