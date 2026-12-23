@@ -142,7 +142,9 @@ make preflight-fast
 `make editor-check` runs the editor's complete lint, format, strict typing,
 documentation and unit checks. The commit hook runs that same target; the
 pre-push hook uses `make preflight-fast`, which combines Python checks with
-the editor checks. These commands require the locked editor dependencies.
+the editor checks. These commands require the locked editor dependencies. The
+editor tests start `rigor` and `python` from the environment of `$(PYTHON)`, which is
+`.venv` by default. The targets stop when `rigor` is not installed there.
 
 Both preflights run every static check of the hosted quality job, with the arguments
 that stand in its workflow. `tools/hosted_checks.py` names the steps that do not run

@@ -813,6 +813,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `make editor-check` and `make editor-coverage` start `rigor` and `python` from the
+  environment of `$(PYTHON)`. An older installation elsewhere on `PATH` could answer the
+  editor tests and stop a push. An environment without `rigor` is refused.
 - A clause scope over the coordination records of a project or a group is refused when
   the root does not have the folders that its resolver names. A veto over folders that
   had moved forbade nothing, without a word.

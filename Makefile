@@ -31,11 +31,17 @@ editor-install:
 # without the variables Git itself clears when it enters another repository.
 GIT_LOCAL_ENV_UNSET = $$(git rev-parse --local-env-vars | sed 's/^/-u /')
 
+# The editor tests start "rigor" and "python" from PATH. Both have to be those of $(PYTHON),
+# because an older installation elsewhere writes reports that this editor does not read.
+RUN_EDITOR = scripts=$$($(PYTHON) -c 'import sysconfig; print(sysconfig.get_path("scripts"))') || exit 2; \
+	test -x "$$scripts/rigor" || { echo "No rigor beside $(PYTHON); run 'make install' first." >&2; exit 2; }; \
+	env $(GIT_LOCAL_ENV_UNSET) PATH="$$scripts:$$PATH" $(NPM) run
+
 editor-check:
-	env $(GIT_LOCAL_ENV_UNSET) $(NPM) run check --prefix "$(EDITOR_DIR)"
+	$(RUN_EDITOR) check --prefix "$(EDITOR_DIR)"
 
 editor-coverage:
-	env $(GIT_LOCAL_ENV_UNSET) $(NPM) run test:coverage --prefix "$(EDITOR_DIR)"
+	$(RUN_EDITOR) test:coverage --prefix "$(EDITOR_DIR)"
 
 editor-package:
 	$(NPM) run package --prefix "$(EDITOR_DIR)"
