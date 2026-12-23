@@ -121,14 +121,14 @@ def test_the_lock_installs_every_repaired_version() -> None:
 
 
 _ADVISORY_ROW = re.compile(
-    r"  \| (GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}) \| ([a-z0-9-]+) \| ([0-9.]+) \| ([0-9.]+) \| "
+    r"\| (GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}) \| ([a-z0-9-]+) \| ([0-9.]+) \| ([0-9.]+) \| "
     r"([0-9]{4}-[0-9]{2}-[0-9]{2}) \|"
 )
 
 
 def _recorded_advisories(text: str) -> list[tuple[str, ...]]:
     """Return every advisory row of the record, refusing any table line that is malformed."""
-    lines = [line for line in text.splitlines() if line.startswith("  | GHSA")]
+    lines = [line.strip() for line in text.splitlines() if line.lstrip().startswith("| GHSA")]
     rows = [_ADVISORY_ROW.fullmatch(line) for line in lines]
     malformed = [line for line, row in zip(lines, rows, strict=True) if row is None]
     assert not malformed, f"malformed Semgrep advisory rows: {malformed}"

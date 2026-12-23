@@ -11,6 +11,9 @@ yamllint and PyMarkdown come from the hash-locked environment; Taplo is the exec
 pinned in ``tools.lint_executables``. All three read this repository's own policy files
 and nothing else: a settings file beside a checked file, an option variable or an inline
 comment cannot lower the check.
+
+The documentation site is built with Python-Markdown, which reads nested lists by other
+rules than GitHub and PyMarkdown do. The pages of the site are held to both.
 """
 
 from __future__ import annotations
@@ -33,6 +36,12 @@ MARKDOWN_SUFFIXES: Final = frozenset({".md"})
 TOML_SUFFIXES: Final = frozenset({".toml"})
 # The host supplies the title of a pull request, so its form starts below one.
 PULL_REQUEST_FORM: Final = ".github/pull_request_template.md"
+SITE_PAGES: Final = "docs/"
+"""Where the pages of the documentation site are."""
+
+_FENCE: Final = re.compile(r" *(`{3,}|~{3,})")
+_ITEM: Final = re.compile(r" *(?:[-*+]|[0-9]+[.)]) ")
+_LEVEL: Final = 4
 _YAMLLINT_DIRECTIVE: Final = re.compile(r"#\s*yamllint\s+(?:disable|enable)")
 
 
@@ -114,14 +123,65 @@ def markdown_reports(root: Path, files: Sequence[str]) -> list[str]:
             for name in files
             if name not in read
         ]
-        pages: list[str] = []
-        forms: list[str] = []
-        for name, path in read.items():
-            (forms if name == PULL_REQUEST_FORM else pages).append(path)
-        for options, paths in ((["scan"], pages), (["--disable-rules=md041", "scan"], forms)):
+        site = [path for name, path in read.items() if name.startswith(SITE_PAGES)]
+        forms = [path for name, path in read.items() if name == PULL_REQUEST_FORM]
+        others = [path for path in read.values() if path not in {*site, *forms}]
+        for options, paths in (
+            (["scan"], others),
+            (["--disable-rules=md041", "scan"], forms),
+            ([f"--set=plugins.md007.indent=$#{_LEVEL}", "scan"], site),
+        ):
             if paths:
                 report = linter_report([*command, *options, *paths], Path(directory))
                 reports.append(report.replace(f"{place}/", ""))
+    return reports
+
+
+def nesting_reports(name: str, text: str) -> list[str]:
+    """Return every place where the documentation site breaks a nested list.
+
+    Python-Markdown puts a block into a list item only with four spaces for each level.
+    It reads a fence only at the start of a line. A block ends at an empty line alone, so
+    an item becomes a part of a paragraph or a deeper block directly before it.
+
+    Parameters
+    ----------
+    name : str
+        The page's relative path.
+    text : str
+        Its text.
+
+    Returns
+    -------
+    list[str]
+        One report for each line that the site would show in another place.
+    """
+    reports = []
+    fence = ""
+    block: int | None = None
+    listed = False
+    for number, line in enumerate(text.splitlines(), 1):
+        content = line.strip()
+        opened = _FENCE.match(line)
+        if fence:
+            if content.startswith(fence) and not content.strip(fence[0]):
+                fence, block = "", None
+            continue
+        if not content:
+            block = None
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        item = _ITEM.match(line)
+        if opened:
+            fence = opened[1]
+            if indent:
+                reports.append(f"{name}:{number}: the site reads no fence inside a list")
+        elif indent % _LEVEL and (block is None or item):
+            reports.append(f"{name}:{number}: the site needs {_LEVEL} spaces for each list level")
+        elif item and block is not None and (indent < block or not listed):
+            reports.append(f"{name}:{number}: the site needs an empty line before this item")
+        if block is None:
+            block, listed = indent, item is not None
     return reports
 
 
@@ -196,6 +256,9 @@ def format_reports(taplo: Path, root: Path = ROOT) -> tuple[str, ...]:
         *markdown_reports(root, pages),
         *toml_reports(root, toml_files, taplo),
     ]
+    for page in pages:
+        if page.startswith(SITE_PAGES):
+            reports += nesting_reports(page, (root / page).read_text(encoding="utf-8"))
     return tuple(report for report in reports if report)
 
 

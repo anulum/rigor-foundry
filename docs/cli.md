@@ -177,13 +177,13 @@ profile row (all 133), the status counts, and the digests of the inputs it used.
   `rigor.tier0.snapshot.v1` or `rigor.tier0.snapshot.v2` file (`--snapshot`). The
   command makes no network call. Without a snapshot there is no mirror and no
   publication, so the publication rows stay `pending`.
-  - The second form has the same facts and two more fields, both required:
-    `repository` (`owner/name` on GitHub) and `revision` (the full commit identifier).
-  - The command refuses a snapshot whose `revision` is not the audited commit. It does
-    not compare `repository`, because a local checkout does not prove its name on
-    GitHub.
-  - `python -m tools.capture_release_facts` writes such a file from a checkout of this
-    repository. See [Capturing the facts of a commit](#capturing-the-facts-of-a-commit).
+    - The second form has the same facts and two more fields, both required:
+      `repository` (`owner/name` on GitHub) and `revision` (the full commit identifier).
+    - The command refuses a snapshot whose `revision` is not the audited commit. It does
+      not compare `repository`, because a local checkout does not prove its name on
+      GitHub.
+    - `python -m tools.capture_release_facts` writes such a file from a checkout of this
+      repository. See [Capturing the facts of a commit](#capturing-the-facts-of-a-commit).
 - **Owner decision records** (`--decision-record`, repeatable) are hashed. Their
   digests are the decisions the AGPL baseline row accepts.
 - **The evidence folder** (`--evidence-root`) is searched for sealed SLSA
@@ -466,134 +466,135 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
 - **The `surfaces` block.** It reports what an audited commit shows publicly, under
   RIGOR's own committed public-surface policy, whose SHA-256 the block records with
   RIGOR's version:
-  - **Visibility** comes from the Tier 0 snapshot (`--snapshot`), which is not
-    authenticated host evidence. Without it the coverage is unknown.
-  - **A public repository** has every tracked file at the commit as a public
-    surface, and every file is read, binary or not. Each rule is a POSIX extended
-    expression that Git evaluates over the committed bytes. The rules cover agent
-    vendor and model names, transcript identifiers, private coordination paths,
-    preview markers, internal work identifiers and self-asserted conformance
-    badges.
-  - **Exceptions** are exact strings scoped to a repository and paths, each with
-    its reason and the reading that admitted it.
-    - Each match is judged on its own. A literal exception covers a match only
-      when an occurrence of its text contains the whole match. An exception
-      marked as a namespace prefix, ending in `-`, needs only to hold the
-      match's first character.
-    - An exception still pending a decision is reported, line by line, and keeps
-      the block incomplete.
-    - A badge exception must be one whole badge on a verifier's badge route.
-    - A finding reports the rule, path and line, never the text. A path that is
-      not UTF-8 is read under its exact bytes, reported as their hexadecimal
-      (`path_bytes`), and keeps the block incomplete.
-  - **A README table row** that lists a `planned` or `aligned` claim is a finding,
-    in a GitHub table with or without outer pipes.
-  - **Test evidence.** For every promoted claim, on any surface and in a private
-    repository too, the block reports whether the claim has test evidence. It has
-    it only when its evidence routes raise no reason at all.
-  - **Generated outputs.** `--surface-inventory`
-    (`rigor.standards.surface-inventory.v1`) lists every expected output with its
-    path, kind and SHA-256 for the audited repository and commit.
-    `--generation-record` (`rigor.standards.generation-record.v1`, repeatable)
-    states how RIGOR's conformance generator produced its six outputs: the source
-    revision, the generator's module, version and code digest, and every declared
-    input. The 14 metadata keys must all be present, none may be added, and
-    annotation lines are kept in numeric order. A record of the addendum generator
-    (`rigor.standards.addendum-generation-record.v1`) is given the same way. It
-    holds the scanner document and the Git blob id of every committed file the
-    generator read, not the files' bytes. Its generator code digest covers the
-    generator's whole package-internal import closure.
-    - Coverage is exact. Every tracked generated output has one producing record
-      and every record output is inventoried. Only a bound record produces: a
-      record that names another inventory or fails any binding check is still
-      judged and reported, but counts as no producer. An output that is not
-      listed is found by its bytes and by its rendered header.
-    - The generator's version is descriptive. Replay and binding use its module
-      and its code or closure digest, never the version label.
-    - Each record is judged three ways:
-      - **replayed:** regeneration gives the committed bytes, and rendering the
-        README again reproduces it. The outputs of a rehearsal never count;
-      - **bound:** it names the supplied inventory, its revision is the source,
-        an ancestor, its repository is the audited one, and its README is the
-        regular blob it names in the source tree's own object format, with the
-        digest its metadata holds. An addendum record binds when its files are
-        exactly the ones its document declares, `pylock.toml` included when the
-        source revision has one. Each must be the regular blob it names at the
-        source revision, and the same blob at the audited commit, except
-        `README.md`, which the generator rewrites;
-      - **owner:** the audit holds no verified owner of the repository, so every
-        record's owner is unverified;
-      - **authorised:** no audit input verifies the recorded lock, receipts or
-        claims yet, so it is never true.
-    - The `-sha256` pins pair one to one with the documents and are admitted only
-      in a dry run, because RIGOR pins no inventory or record yet.
-    - **An ORDINANTIA receipt.** `--ordinantia-receipt` takes a signed
-      `rigor.standards.ordinantia-regeneration.v1` receipt and needs
-      `--surface-inventory`. `--ordinantia-receipt-sha256` must be its digest and,
-      like the other pins, is admitted only in a dry run.
-      - A receipt not in the frozen shape refuses the run. This covers a closed
-        object, every member present (nullable ones as an explicit null), I-JSON,
-        sorted unique lists and a recomputed generator closure.
-      - Its signature is authenticated against the review trust policy and
-        reviewer roster given for the control assessments, and against the
-        receipt signer roster committed in RIGOR. That roster enrols no signer,
-        and without a trust policy the authority is missing.
-      - Its payload is held against the audited commit, the source revision (a
-        held ancestor), the supplied inventory and the repository's name. The
-        capture may not precede the audited commit. The covered outputs must be
-        exactly the inventory's `ordinantia-export` entries with their digests
-        and their bytes, and each must carry the generation headers of its kind.
-        The generator must be an entry of RIGOR's reviewed generator list, which
-        is empty, so every generator is unassessed.
-      - **Evidence for its inputs.**
-        - `--ordinantia-profile` takes ORDINANTIA's repository profile, the
-          document whose RFC 8785 digest is the receipt's profile lock. It must be
-          a strict I-JSON object. Its `repository` must name the audited
-          repository, either by the bare name or by the receipt's `owner/name`,
-          ignoring case, and its `production_k2_release_attested` must be exactly
-          `false`. RIGOR does not interpret its other members, but the digest
-          binds them.
-        - `--public-inventory` takes the P12 public repository inventory. It must
-          be the receipt's bytes, the RFC 8785 form of a sorted array of unique
-          bare names, as many as the receipt's count.
-        - Their `-sha256` pins are admitted only in a dry run. Neither document
-          may be given without a receipt.
-      - **Each input is `verified`, `mismatch` or `unverified`.**
-        - The lock is held against the profile. The existing text, README and
-          `REUSE.toml` inputs are held against the regular blobs at the source
-          revision; a null input means the file is absent there. The decision
-          digests must be among the audit's owner decisions.
-        - A mismatch is a refusal. Missing evidence leaves an input unverified.
-        - The P12 profile locks, the ecosystem aggregate and the standards URL
-          have no independent evidence yet and stay unverified. So no P12 receipt
-          is accepted.
-      - **Acceptance.** A receipt is accepted only with no signature problem, no
-        refusal, an assessed generator and every input verified. Only then do the
-        `ordinantia-export` outputs it lists move from `unassessed` to
-        `receipt_covered`.
-      - `surfaces.generated.receipt` reports the receipt's digest, whether a pin
-        was given, the signature problems, the refusals, the generator's
-        assessment, the owner's status, every input's verdict and `accepted`.
-      - The receipt signer roster and the reviewed generator list committed in
-        RIGOR are empty, so the audit accepts no receipt yet. The receipt is
-        diagnostic until a receipt pin, a signer and a generator are committed in
-        RIGOR.
-  - **RIGOR's own commit.** The block also records RIGOR's commit, when it runs
-    from a clean Git checkout.
-  - **Never complete yet.** No supplied inventory or record is pinned, and no
-    record's authority is verified, so the block is never complete.
+    - **Visibility** comes from the settings snapshot (`--snapshot`), which is not
+      authenticated host evidence. Without it the coverage is unknown.
+    - **A public repository** has every tracked file at the commit as a public
+      surface, and every file is read, binary or not. Each rule is a POSIX extended
+      expression that Git evaluates over the committed bytes. The rules cover agent
+      vendor and model names, transcript identifiers, private coordination paths,
+      preview markers, internal work identifiers and self-asserted conformance
+      badges.
+    - **Exceptions** are exact strings scoped to a repository and paths, each with
+      its reason and the reading that admitted it.
+        - Each match is judged on its own. A literal exception covers a match only
+          when an occurrence of its text contains the whole match. An exception
+          marked as a namespace prefix, ending in `-`, needs only to hold the
+          match's first character.
+        - An exception still pending a decision is reported, line by line, and keeps
+          the block incomplete.
+        - A badge exception must be one whole badge on a verifier's badge route.
+        - A finding reports the rule, path and line, never the text. A path that is
+          not UTF-8 is read under its exact bytes, reported as their hexadecimal
+          (`path_bytes`), and keeps the block incomplete.
+    - **A README table row** that lists a `planned` or `aligned` claim is a finding,
+      in a GitHub table with or without outer pipes.
+    - **Test evidence.** For every promoted claim, on any surface and in a private
+      repository too, the block reports whether the claim has test evidence. It has
+      it only when its evidence routes raise no reason at all.
+    - **Generated outputs.** `--surface-inventory`
+      (`rigor.standards.surface-inventory.v1`) lists every expected output with its
+      path, kind and SHA-256 for the audited repository and commit.
+      `--generation-record` (`rigor.standards.generation-record.v1`, repeatable)
+      states how RIGOR's conformance generator produced its six outputs: the source
+      revision, the generator's module, version and code digest, and every declared
+      input. The 14 metadata keys must all be present, none may be added, and
+      annotation lines are kept in numeric order. A record of the addendum generator
+      (`rigor.standards.addendum-generation-record.v1`) is given the same way. It
+      holds the scanner document and the Git blob id of every committed file the
+      generator read, not the files' bytes. Its generator code digest covers the
+      generator's whole package-internal import closure.
+        - Coverage is exact. Every tracked generated output has one producing record
+          and every record output is inventoried. Only a bound record produces: a
+          record that names another inventory or fails any binding check is still
+          judged and reported, but counts as no producer. An output that is not
+          listed is found by its bytes and by its rendered header.
+        - The generator's version is descriptive. Replay and binding use its module
+          and its code or closure digest, never the version label.
+        - Each record is judged three ways:
+            - **replayed:** regeneration gives the committed bytes, and rendering the
+              README again reproduces it. The outputs of a rehearsal never count;
+            - **bound:** it names the supplied inventory, its revision is the source,
+              an ancestor, its repository is the audited one, and its README is the
+              regular blob it names in the source tree's own object format, with the
+              digest its metadata holds. An addendum record binds when its files are
+              exactly the ones its document declares, `pylock.toml` included when the
+              source revision has one. Each must be the regular blob it names at the
+              source revision, and the same blob at the audited commit, except
+              `README.md`, which the generator rewrites;
+            - **owner:** the audit holds no verified owner of the repository, so every
+              record's owner is unverified;
+            - **authorised:** no audit input verifies the recorded lock, receipts or
+              claims yet, so it is never true.
+        - The `-sha256` pins pair one to one with the documents and are admitted only
+          in a dry run, because RIGOR pins no inventory or record yet.
+        - **An ORDINANTIA receipt.** `--ordinantia-receipt` takes a signed
+          `rigor.standards.ordinantia-regeneration.v1` receipt and needs
+          `--surface-inventory`. `--ordinantia-receipt-sha256` must be its digest and,
+          like the other pins, is admitted only in a dry run.
+            - A receipt not in the frozen shape refuses the run. This covers a closed
+              object, every member present (nullable ones as an explicit null), I-JSON,
+              sorted unique lists and a recomputed generator closure.
+            - Its signature is authenticated against the review trust policy and
+              reviewer roster given for the control assessments, and against the
+              receipt signer roster committed in RIGOR. That roster enrols no signer,
+              and without a trust policy the authority is missing.
+            - Its payload is held against the audited commit, the source revision (a
+              held ancestor), the supplied inventory and the repository's name. The
+              capture may not precede the audited commit. The covered outputs must be
+              exactly the inventory's `ordinantia-export` entries with their digests
+              and their bytes, and each must carry the generation headers of its kind.
+              The generator must be an entry of RIGOR's reviewed generator list, which
+              is empty, so every generator is unassessed.
+            - **Evidence for its inputs.**
+                - `--ordinantia-profile` takes ORDINANTIA's repository profile, the
+                  document whose RFC 8785 digest is the receipt's profile lock. It must be
+                  a strict I-JSON object. Its `repository` must name the audited
+                  repository, either by the bare name or by the receipt's `owner/name`,
+                  ignoring case, and its `production_k2_release_attested` must be exactly
+                  `false`. RIGOR does not interpret its other members, but the digest
+                  binds them.
+                - `--public-inventory` takes the P12 public repository inventory. It must
+                  be the receipt's bytes, the RFC 8785 form of a sorted array of unique
+                  bare names, as many as the receipt's count.
+                - Their `-sha256` pins are admitted only in a dry run. Neither document
+                  may be given without a receipt.
+            - **Each input is `verified`, `mismatch` or `unverified`.**
+                - The lock is held against the profile. The existing text, README and
+                  `REUSE.toml` inputs are held against the regular blobs at the source
+                  revision; a null input means the file is absent there. The decision
+                  digests must be among the audit's owner decisions.
+                - A mismatch is a refusal. Missing evidence leaves an input unverified.
+                - The P12 profile locks, the ecosystem aggregate and the standards URL
+                  have no independent evidence yet and stay unverified. So no P12 receipt
+                  is accepted.
+            - **Acceptance.** A receipt is accepted only with no signature problem, no
+              refusal, an assessed generator and every input verified. Only then do the
+              `ordinantia-export` outputs it lists move from `unassessed` to
+              `receipt_covered`.
+            - `surfaces.generated.receipt` reports the receipt's digest, whether a pin
+              was given, the signature problems, the refusals, the generator's
+              assessment, the owner's status, every input's verdict and `accepted`.
+            - The receipt signer roster and the reviewed generator list committed in
+              RIGOR are empty, so the audit accepts no receipt yet. The receipt is
+              diagnostic until a receipt pin, a signer and a generator are committed in
+              RIGOR.
+    - **RIGOR's own commit.** The block also records RIGOR's commit, when it runs
+      from a clean Git checkout.
+    - **Never complete yet.** No supplied inventory or record is pinned, and no
+      record's authority is verified, so the block is never complete.
 - **The `eligibility` block.** It is recomputed after every gate and lists every
   blocker with its gate and code, so no blocker hides another. The blockers are:
-  - a dry run;
-  - an open Tier 0 row;
-  - an incomplete publication, headers, release or surfaces block;
-  - an unknown release scope, or a historical assessment;
-  - unknown surface coverage;
-  - a control whose applicability is unknown, that nobody claims, that is a gap,
-    or that has not passed;
-  - the absent pack-signing authority.
+    - a dry run;
+    - an open row of `tier0-audit`;
+    - an incomplete publication, headers, release or surfaces block;
+    - an unknown release scope, or a historical assessment;
+    - unknown surface coverage;
+    - a control whose applicability is unknown, that nobody claims, that is a gap,
+      or that has not passed;
+    - the absent pack-signing authority.
 
-  The last means it is never eligible yet.
+    The last means it is never eligible yet.
+
 - **The audit's instant.** The command reads the UTC clock once when it starts,
   records it as `audited_at`, and uses it for every time check, the header year
   included.

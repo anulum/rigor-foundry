@@ -322,19 +322,19 @@ Cargo 0.101.0 reads them (`find_path_deps`, `is_excluded`, `find_root`):
   `[workspace.package] version`, and a missing version is `0.0.0`. A rename is
   matched by its `package`.
 - **Matching a sourceless entry** by name and version:
-  - one crate in the repository: `local`, noted `path` with its
-    repository-relative directory, and `member: true` for a workspace member,
-    implicit ones included;
-  - a candidate outside the repository: `path-escape`, noted `path`. Its
-    manifest cannot be read, so it is known by the dependency's package name and
-    matches any version of it; its own path dependencies are not followed;
-  - two crates in the repository with one name and version (a member and a
-    vendored copy): the lockfile cannot say which it locked, so the entry stays
-    `local`, noted `path_unverified: manifest` and
-    `path_ambiguous: <dir>,<dir>`, with no finding;
-  - none, with every manifest read: Cargo `--locked` refuses such an entry
-    (exit 101) and Cargo otherwise resolves it again, so it is `unpinned`,
-    `missing-digest`, noted `path_unmatched: manifest`.
+    - one crate in the repository: `local`, noted `path` with its
+      repository-relative directory, and `member: true` for a workspace member,
+      implicit ones included;
+    - a candidate outside the repository: `path-escape`, noted `path`. Its
+      manifest cannot be read, so it is known by the dependency's package name and
+      matches any version of it; its own path dependencies are not followed;
+    - two crates in the repository with one name and version (a member and a
+      vendored copy): the lockfile cannot say which it locked, so the entry stays
+      `local`, noted `path_unverified: manifest` and
+      `path_ambiguous: <dir>,<dir>`, with no finding;
+    - none, with every manifest read: Cargo `--locked` refuses such an entry
+      (exit 101) and Cargo otherwise resolves it again, so it is `unpinned`,
+      `missing-digest`, noted `path_unmatched: manifest`.
 - **What cannot be read decides nothing.** When the root `Cargo.toml` is
   missing, untracked, not text or unparseable, when a manifest on a path is, or
   a glob member has none, when a member is named only by a path outside the
@@ -378,33 +378,34 @@ Cargo 0.101.0 reads them (`find_path_deps`, `is_excluded`, `find_root`):
   not read, and `module`, `godebug`, `retract`, `tool` and `ignore` may be
   blocks, as in Go. Versions are kept as written. A `go.mod` is `unparseable`
   when it holds any of these:
-  - a directive Go does not know;
-  - a `/*` comment, or a character Go's lexer refuses (a byte-order mark
-    included);
-  - a quote inside a word, or a back-quoted string;
-  - a double-quoted string with a backslash escape (Go accepts some; this
-    reader does not decode them);
-  - a line ending in `(` other than a block directive followed by `(` alone
-    (Go's "unknown block type"), or a block that is never closed;
-  - `require`, `exclude` or `replace` arguments Go refuses.
+    - a directive Go does not know;
+    - a `/*` comment, or a character Go's lexer refuses (a byte-order mark
+      included);
+    - a quote inside a word, or a back-quoted string;
+    - a double-quoted string with a backslash escape (Go accepts some; this
+      reader does not decode them);
+    - a line ending in `(` other than a block directive followed by `(` alone
+      (Go's "unknown block type"), or a block that is never closed;
+    - `require`, `exclude` or `replace` arguments Go refuses.
 
-  Two different replacements of one module version are `conflicting-entries`,
-  as Go refuses them.
+    Two different replacements of one module version are `conflicting-entries`,
+    as Go refuses them.
+
 - **Entries and lines.** Each module version is one entry, keyed
   `<module> <version>` exactly as written (pseudo-versions and `+incompatible`
   included), at its `h1:` line, else at its `/go.mod` line.
-  - With both lines it is `artifact-pinned`, with `digest_scope` `module-tree`:
-    `h1:` is Go's `dirhash.Hash1`, a SHA-256 over the module's files, not over an
-    archive. Only a lower-case `h1:` followed by standard base64 of exactly 32
-    bytes pins; any other prefix or shape is `malformed-digest`.
-  - With only its `/go.mod` line it is `graph-only`, noted
-    `go_mod_digest: present`: that hash covers only the module's `go.mod`, a
-    graph digest, and Go needs the module's files only when it builds a package
-    from it.
-  - A version that `go.mod` requires needs both lines; without either it is
-    `missing-digest`. A required version with no line at all stands at line 1,
-    which stands for the file, noted `required_at: go.mod:<line>`, and its
-    candidate's evidence ends with `; required_at=go.mod:<line>`.
+    - With both lines it is `artifact-pinned`, with `digest_scope` `module-tree`:
+      `h1:` is Go's `dirhash.Hash1`, a SHA-256 over the module's files, not over an
+      archive. Only a lower-case `h1:` followed by standard base64 of exactly 32
+      bytes pins; any other prefix or shape is `malformed-digest`.
+    - With only its `/go.mod` line it is `graph-only`, noted
+      `go_mod_digest: present`: that hash covers only the module's `go.mod`, a
+      graph digest, and Go needs the module's files only when it builds a package
+      from it.
+    - A version that `go.mod` requires needs both lines; without either it is
+      `missing-digest`. A required version with no line at all stands at line 1,
+      which stands for the file, noted `required_at: go.mod:<line>`, and its
+      candidate's evidence ends with `; required_at=go.mod:<line>`.
 - **`replace`.** A replacement Go reads as a directory (`modfile.IsDirectoryPath`)
   makes the required version `local`, noted `replaced_by` with the directory;
   the directory is read from the directory of `go.mod`, and one outside the
@@ -451,15 +452,15 @@ member `go.sum` files for the fixtures, so `format_version` is `go.work.sum`.
   version in `go.work.sum` is one entry, classified as in `go.sum` from the
   union of its lines across all these files, and a line taken from a member is
   noted `also_in: <path>:<line>`.
-  - A member with no `go.sum` reads as empty, as in Go.
-  - A member `go.sum` that is present but untracked, or not text, and a member
-    outside the repository, are `unreadable`: the union is the workspace's
-    tracked files, so the whole `go.work.sum` is refused.
-  - Any two of these files with different hashes for one line of one module
-    version are `conflicting-entries`, a member against a member included,
-    because Go reads every one of them. The refusal names both files in
-    `refusal_detail` as `conflict_between=<path>,<path>`.
-  - A malformed line in any of them is `unparseable`.
+    - A member with no `go.sum` reads as empty, as in Go.
+    - A member `go.sum` that is present but untracked, or not text, and a member
+      outside the repository, are `unreadable`: the union is the workspace's
+      tracked files, so the whole `go.work.sum` is refused.
+    - Any two of these files with different hashes for one line of one module
+      version are `conflicting-entries`, a member against a member included,
+      because Go reads every one of them. The refusal names both files in
+      `refusal_detail` as `conflict_between=<path>,<path>`.
+    - A malformed line in any of them is `unparseable`.
 - **What the workspace requires.** The targets of `go.work`'s module
   replacements are required, whether the replacement names a version on its
   left (`replace m v1.0.0 => t v1.2.3`) or applies to every version
@@ -502,44 +503,44 @@ member `go.sum` files for the fixtures, so `format_version` is `go.work.sum`.
   (Poetry also knows `sha224` and the `sha3`, `shake` and `blake2` families) is
   `malformed-digest`, noted `unrecognised_algorithm`.
 - **Sources.**
-  - no `[package.source]`: PyPI, `artifact-pinned` through `files`, with origin
-    `pypi.org`;
-  - `legacy`: an index, `artifact-pinned` through `files`, with its URL's host
-    as origin, compared with the declared sources (below);
-  - `url`: a direct archive, `artifact-pinned` through `files`, with its URL's
-    host as origin; the URL is the dependency itself, so nothing is compared;
-  - `file` and `directory`: `local`, read from the lockfile's directory, and
-    `path-escape` outside the repository; a file's hash is recorded as the
-    note `file_hash`, and a developed directory as `develop`;
-  - `git`: `commit-pinned` by a full `resolved_reference`, with
-    `commit_hash_algorithm`, `git_reference` and any `subdirectory`; a missing
-    or short one is `floating-ref`;
-  - any other type, or a known one without its URL, is `unclassified` with
-    `unknown-form`.
+    - no `[package.source]`: PyPI, `artifact-pinned` through `files`, with origin
+      `pypi.org`;
+    - `legacy`: an index, `artifact-pinned` through `files`, with its URL's host
+      as origin, compared with the declared sources (below);
+    - `url`: a direct archive, `artifact-pinned` through `files`, with its URL's
+      host as origin; the URL is the dependency itself, so nothing is compared;
+    - `file` and `directory`: `local`, read from the lockfile's directory, and
+      `path-escape` outside the repository; a file's hash is recorded as the
+      note `file_hash`, and a developed directory as `develop`;
+    - `git`: `commit-pinned` by a full `resolved_reference`, with
+      `commit_hash_algorithm`, `git_reference` and any `subdirectory`; a missing
+      or short one is `floating-ref`;
+    - any other type, or a known one without its URL, is `unclassified` with
+      `unknown-form`.
 - **Declared sources.** They are the `[[tool.poetry.source]]` entries of the
   tracked `pyproject.toml` beside `poetry.lock`.
-  - An index package must name a declared source by `reference`, compared
-    without case, at that source's URL, ignoring the trailing slash Poetry
-    strips; otherwise it is `origin-mismatch`.
-  - A PyPI package is `origin-mismatch` when the declaration deactivates PyPI
-    for the Poetry generation that wrote the lockfile, and no source is named
-    `pypi`:
-    - for `lock-version` 2.0 (Poetry 1.3 to 1.8), a source with
-      `default = true` (1.3.2), or with `priority = "default"` or `"primary"`
-      (1.8.5); `secondary = true` and the other priorities keep PyPI;
-    - for `lock-version` 2.1 (Poetry 2), a source whose `priority` is
-      `"primary"` or absent.
-  - A `pyproject.toml` that is absent, untracked, not text, not TOML or not
-    the shape Poetry writes gives `origin-unknown` on every PyPI and index
-    entry.
-  - A declaration that cannot be judged for the generation that wrote the
-    lockfile gives `origin-unknown` on every PyPI entry: a priority that
-    generation does not know; a `default` or `secondary` key beside a Poetry 2 lockfile
-    (Poetry 2's schema refuses them); or, beside a 2.0 lockfile, a source with
-    none of `default = true`, `secondary = true` or a priority, which 1.8.5
-    counts as primary and so deactivates PyPI, while 1.3.2 keeps PyPI, and the
-    lockfile cannot tell which wrote it.
-  - Neither is ever a refusal.
+    - An index package must name a declared source by `reference`, compared
+      without case, at that source's URL, ignoring the trailing slash Poetry
+      strips; otherwise it is `origin-mismatch`.
+    - A PyPI package is `origin-mismatch` when the declaration deactivates PyPI
+      for the Poetry generation that wrote the lockfile, and no source is named
+      `pypi`:
+        - for `lock-version` 2.0 (Poetry 1.3 to 1.8), a source with
+          `default = true` (1.3.2), or with `priority = "default"` or `"primary"`
+          (1.8.5); `secondary = true` and the other priorities keep PyPI;
+        - for `lock-version` 2.1 (Poetry 2), a source whose `priority` is
+          `"primary"` or absent.
+    - A `pyproject.toml` that is absent, untracked, not text, not TOML or not
+      the shape Poetry writes gives `origin-unknown` on every PyPI and index
+      entry.
+    - A declaration that cannot be judged for the generation that wrote the
+      lockfile gives `origin-unknown` on every PyPI entry: a priority that
+      generation does not know; a `default` or `secondary` key beside a Poetry 2 lockfile
+      (Poetry 2's schema refuses them); or, beside a 2.0 lockfile, a source with
+      none of `default = true`, `secondary = true` or a priority, which 1.8.5
+      counts as primary and so deactivates PyPI, while 1.3.2 keeps PyPI, and the
+      lockfile cannot tell which wrote it.
+    - Neither is ever a refusal.
 - **Not read:** `groups`, `category`, `markers`, `extras`, `dependencies`,
   `optional`, `python-versions` and `description`, even when malformed; they
   play no part in the pin.
@@ -567,23 +568,23 @@ member `go.sum` files for the fixtures, so `format_version` is `go.work.sum`.
   is `malformed-digest`, noted `unrecognised_algorithm`; pip refuses an unknown
   one.
 - **Forms.**
-  - an exact `version`, one `==<version>` with no `*`, `,`, `;` or space:
-    `artifact-pinned` through its hashes, from the source its `index` names
-    (below); `===`, prefix matches such as `==1.*`, ranges, several specifiers
-    and `*` pin no artifact and are `unclassified` with `unknown-form`;
-  - a `file` with an `http` or `https` URL: `artifact-pinned` through its
-    hashes, with the URL's host as origin; Pipenv 2026.12.1 writes no hash for
-    such an entry, which is `missing-digest`;
-  - a `file` with a local path, and a `path`: `local`, read from the lockfile's
-    directory, and `path-escape` outside the repository; a local file's hashes
-    are recorded as the note `file_hash`, and `editable: true` as `editable`.
-    A local `file` can also yield `digest-mismatch` under the
-    [local archive rules](#local-python-archives);
-  - `git`: `commit-pinned` by a 40- or 64-hex `ref`, with
-    `commit_hash_algorithm` and any `subdirectory`; any other `ref` is
-    `floating-ref`, with the URL's host as origin;
-  - `hg`, `svn`, `bzr`, a `file` with another scheme, or an entry with none of
-    these keys: `unclassified` with `unknown-form`.
+    - an exact `version`, one `==<version>` with no `*`, `,`, `;` or space:
+      `artifact-pinned` through its hashes, from the source its `index` names
+      (below); `===`, prefix matches such as `==1.*`, ranges, several specifiers
+      and `*` pin no artifact and are `unclassified` with `unknown-form`;
+    - a `file` with an `http` or `https` URL: `artifact-pinned` through its
+      hashes, with the URL's host as origin; Pipenv 2026.12.1 writes no hash for
+      such an entry, which is `missing-digest`;
+    - a `file` with a local path, and a `path`: `local`, read from the lockfile's
+      directory, and `path-escape` outside the repository; a local file's hashes
+      are recorded as the note `file_hash`, and `editable: true` as `editable`.
+      A local `file` can also yield `digest-mismatch` under the
+      [local archive rules](#local-python-archives);
+    - `git`: `commit-pinned` by a 40- or 64-hex `ref`, with
+      `commit_hash_algorithm` and any `subdirectory`; any other `ref` is
+      `floating-ref`, with the URL's host as origin;
+    - `hg`, `svn`, `bzr`, a `file` with another scheme, or an entry with none of
+      these keys: `unclassified` with `unknown-form`.
 - **Origins.** An exact-version entry's `index` must name a source in
   `_meta.sources`, compared exactly as written, and its origin is that source's
   host; any other name is `origin-mismatch`. Two sources with one name leave
@@ -689,52 +690,57 @@ The rule follows one principle: a false drift is worse than a missing one.
 - **The manifest.** It is `pyproject.toml` beside `poetry.lock` and `Pipfile`
   beside `Pipfile.lock`, as both tools read them.
 - **The states.** Each file's `manifest_check` records one:
-  - `fresh` or `drift`;
-  - `manifest-missing`, when no manifest sits beside the lockfile;
-  - `manifest-uncertain`, when the manifest is present but untracked, or
-    tracked but not text (reason `manifest-untracked-or-not-text`). It is also
-    the state when a Poetry writer newer than the newest release mirrored here,
-    2.5.2, matches no F1 (reason `writer-newer-than-mirrored`);
-  - `manifest-unparseable`, when the TOML does not parse, a hashed table has
-    another type, or a hashed value has no JSON form, such as a TOML date.
-    Poetry 1.8.5 and 2.5.2 refuse such a manifest as invalid, and Pipenv
-    2025.0.4 and 2026.12.1 fail with `TypeError`.
+    - `fresh` or `drift`;
+    - `manifest-missing`, when no manifest sits beside the lockfile;
+    - `manifest-uncertain`, when the manifest is present but untracked, or
+      tracked but not text (reason `manifest-untracked-or-not-text`). It is also
+      the state when a Poetry writer newer than the newest release mirrored here,
+      2.5.2, matches no F1 (reason `writer-newer-than-mirrored`);
+    - `manifest-unparseable`, when the TOML does not parse, a hashed table has
+      another type, or a hashed value has no JSON form, such as a TOML date.
+      Poetry 1.8.5 and 2.5.2 refuse such a manifest as invalid, and Pipenv
+      2025.0.4 and 2026.12.1 fail with `TypeError`.
 
-  Only `drift` gives SC011.
+    Only `drift` gives SC011.
+
 - **Poetry's forms,** read in `packages/locker.py` at each release's tag:
-  - **F1, from 2.3.0,** hashes `[project]`'s `requires-python`, `dependencies`
-    and `optional-dependencies`, a non-empty `[dependency-groups]`, and
-    `[tool.poetry]`'s `dependencies`, `source`, `extras`, `dev-dependencies` and
-    `group`;
-  - **F2, 2.0 to 2.2,** is F1 without the groups;
-  - **F3, 1.x,** is the `[tool.poetry]` part alone.
+    - **F1, from 2.3.0,** hashes `[project]`'s `requires-python`, `dependencies`
+      and `optional-dependencies`, a non-empty `[dependency-groups]`, and
+      `[tool.poetry]`'s `dependencies`, `source`, `extras`, `dev-dependencies` and
+      `group`;
+    - **F2, 2.0 to 2.2,** is F1 without the groups;
+    - **F3, 1.x,** is the `[tool.poetry]` part alone.
 - **The writer** is the version that line 1 names (`@generated by Poetry
   <version>`), ordered as PEP 440 orders versions, so `2.3.0b1` comes before
   `2.3.0`. The accepted forms are the union of the writer's own verdict and that
   of Poetry 2.5.2, which recomputes without the groups for a writer before 2.3.0:
-  - from 2.3.0 to 2.5.2: F1;
-  - from 2.0 to before 2.3.0: F1 or F2;
-  - before 2.0, or a line 1 without a parseable version: F1, F2 or F3;
-  - after 2.5.2: F1, and a mismatch is `manifest-uncertain`, because a later
-    Poetry may hash differently.
+    - from 2.3.0 to 2.5.2: F1;
+    - from 2.0 to before 2.3.0: F1 or F2;
+    - before 2.0, or a line 1 without a parseable version: F1, F2 or F3;
+    - after 2.5.2: F1, and a mismatch is `manifest-uncertain`, because a later
+      Poetry may hash differently.
 
-  Two consequences, both as Poetry itself reports them:
-  - a `[dependency-groups]` table added after a 2.5.2 lock is drift, although
-    the hash without the groups still matches;
-  - a group changed after a pre-2.3.0 lock is not detected.
+    Two consequences, both as Poetry itself reports them:
+
+    - a `[dependency-groups]` table added after a 2.5.2 lock is drift, although
+      the hash without the groups still matches;
+    - a group changed after a pre-2.3.0 lock is not detected.
+
 - **Pipenv's forms:**
-  - **plette's,** used from 2022.12.19 to 2025.x, and by 2020.11.15 over
-    `default` and `develop`;
-  - **the PEP 503 canonical form** of 2026.12.1.
+    - **plette's,** used from 2022.12.19 to 2025.x, and by 2020.11.15 over
+      `default` and `develop`;
+    - **the PEP 503 canonical form** of 2026.12.1.
 
-  `Pipfile.lock` names no writer, and each current release calls the other's
-  fresh lock of a Pipfile with a non-canonical package name stale, so either
-  form is accepted.
-  - PyPI is inserted as the source when `[[source]]` is absent, as every
-    release does.
-  - A `${VAR}` in a source URL is hashed as written, never expanded, by both
-    current releases.
-  - A changed source is drift through the hash.
+    `Pipfile.lock` names no writer, and each current release calls the other's
+    fresh lock of a Pipfile with a non-canonical package name stale, so either
+    form is accepted.
+
+    - PyPI is inserted as the source when `[[source]]` is absent, as every
+      release does.
+    - A `${VAR}` in a source URL is hashed as written, never expanded, by both
+      current releases.
+    - A changed source is drift through the hash.
+
 - **A lockfile without its hash,** with no `content-hash` or no `_meta.hash`,
   is drift with `recorded=none`. Both tools call such a lock stale.
 - **Not read:** environment variables, the manifest's other keys, its layout and
@@ -742,9 +748,9 @@ The rule follows one principle: a false drift is worse than a missing one.
 - **The fixtures.** There are 34 real cases (`manifest-*`), generated by
   `tests/fixtures/lockfiles/generate-manifest-drift.sh` with Poetry 1.8.5, 2.2.1
   and 2.5.2 and Pipenv 2020.11.15, 2025.0.4 and 2026.12.1.
-  - Each case keeps the tool's own freshness check in `verdict.txt`: its
-    command, its exit status and its final message.
-  - Two complete runs wrote identical bytes.
+    - Each case keeps the tool's own freshness check in `verdict.txt`: its
+      command, its exit status and its final message.
+    - Two complete runs wrote identical bytes.
 
 ## The declared registry
 
@@ -796,12 +802,12 @@ and global npm configuration are not repository content.
   a scope twice, or holds `${…}` is uncertain.
 - Every artifact's origin is `origin-unknown`, never a pass, when the
   declaration cannot be read with certainty:
-  - an `.npmrc` that is present but untracked, or tracked but not text;
-  - a registry set through `${…}` interpolation;
-  - a `replace-registry-host` other than `npmjs`;
-  - a section header;
-  - a repeated registry key with a different value;
-  - a registry that is not an HTTP(S) URL.
+    - an `.npmrc` that is present but untracked, or tracked but not text;
+    - a registry set through `${…}` interpolation;
+    - a `replace-registry-host` other than `npmjs`;
+    - a section header;
+    - a repeated registry key with a different value;
+    - a registry that is not an HTTP(S) URL.
 
 ## Refused files
 

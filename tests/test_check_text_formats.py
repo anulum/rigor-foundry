@@ -25,9 +25,12 @@ from tools.check_text_formats import (
     files_of,
     format_reports,
     main,
+    nesting_reports,
 )
 from tools.lint_executables import TAPLO, default_path
 
+_LEVELS = "the site needs 4 spaces for each list level"
+_ITEM = "the site needs an empty line before this item"
 _UNREAD = "PyMarkdown does not read this file; its suffix must be .md"
 _DIFFERENT = "Taplo formats this file differently\n--- settings.toml\n+++ accepted\n"
 _ACCEPTED = {
@@ -118,6 +121,10 @@ def test_a_repository_without_one_kind_is_reported(tmp_path: Path, missing: str)
         ("settings.toml", "key = [\n  1,\n]\n", f"settings.toml: {_DIFFERENT}"),
         ("settings.toml", "key = 1\r\n", f"{_DIFFERENT}@@ -1,2 +1,2 @@\n-key = 1\\r\n+key = 1\n"),
         ("settings.toml", "key = 1", f"{_DIFFERENT}@@ -1 +1,2 @@\n key = 1\n+"),
+        ("docs/page.md", "# Title\n\n- a\n    - b\n\n        c\n\n- d\n", ""),
+        ("README.md", "# Title\n\n- a\n    - b\n", "README.md:4:5: MD007"),
+        ("docs/page.md", "# Title\n\n- a\n\n  b\n", f"docs/page.md:5: {_LEVELS}"),
+        ("README.md", "# Title\n\n- a\n  - b\n\n    c\n- d\n", ""),
         ("UP.YAML", "key:  value\n", "UP.YAML:1:6: [error] too many spaces after colon"),
         ("UP.TOML", "key=1\n", "UP.TOML: Taplo formats this file differently"),
         ("UP.MD", "# Title\n## Next\n", f"UP.MD: {_UNREAD}"),
@@ -146,6 +153,45 @@ def test_each_linter_reports_its_file(tmp_path: Path, name: str, text: str, expe
     (report,) = reports
     assert expected in report
     assert f"{root}/" not in report
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("- a\n  continued\n    - b\n      continued\n    - c\n- d\n", ()),
+        ("1. a\n\n    b\n    continued\n\n2. c\n", ()),
+        ("- a\n\n    | b | c |\n    |---|---|\n", ()),
+        ("- a\n  - b\n", (f"2: {_LEVELS}",)),
+        ("- a\n   1. b\n", (f"2: {_LEVELS}",)),
+        ("1. a\n\n   b\n   continued\n", (f"3: {_LEVELS}",)),
+        ("- a\n    - b\n\n      c\n", (f"4: {_LEVELS}",)),
+        ("- a\n\n    b\n- c\n", (f"4: {_ITEM}",)),
+        ("- a\n\n    - b\n- c\n", (f"4: {_ITEM}",)),
+        ("a\n- b\n", (f"2: {_ITEM}",)),
+        ("a\n1) b\n", (f"2: {_ITEM}",)),
+        ("a -b\n*b*\n1.5\n", ()),
+        ("- a\n\n  ```sh\n  - b\n  ```\n", ("3: the site reads no fence inside a list",)),
+        ("- a\n\n    ~~~\n    b\n    ~~~\n- c\n", ("3: the site reads no fence inside a list",)),
+        ("a\n```sh\nb\n```\n- c\n", ()),
+        ("```sh\n- a\n  - b\n\n  c\n```\n- d\n  - e\n", (f"8: {_LEVELS}",)),
+        ("````\n```\n  - a\n````\n\n  b\n", (f"6: {_LEVELS}",)),
+        ("```\n``` sh\n  - a\n```\n\n  b\n", (f"6: {_LEVELS}",)),
+        ("~~~\n```\n  - a\n~~~\n\n  b\n", (f"6: {_LEVELS}",)),
+    ],
+)
+def test_a_list_that_the_site_breaks_is_named_by_line(
+    text: str, expected: tuple[str, ...]
+) -> None:
+    """Nested blocks have four spaces for each level and an empty line after a block.
+
+    Parameters
+    ----------
+    text : str
+        The text of a page.
+    expected : tuple[str, ...]
+        The line and the reason of each report.
+    """
+    assert nesting_reports("docs/page.md", text) == [f"docs/page.md:{end}" for end in expected]
 
 
 def test_a_repository_without_a_readable_page_is_reported(tmp_path: Path) -> None:

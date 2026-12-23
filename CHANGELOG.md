@@ -28,6 +28,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     does not read and a repository without a file of one kind fail.
   - The findings are fixed. Lists that the documentation site showed as running text
     have their blank line, and this file has one heading of each kind per release.
+  - The pages of the documentation site are also held to the list rules of
+    Python-Markdown. Three pages showed nested lists, a command and a table as running
+    text or at another level.
 - `python -m tools.check_shell_and_containers` (`make lint-shell`) covers Tier 0 v2
   rows F22 and F23 with ShellCheck 0.12.0 and Hadolint 2.17.0.
   - It reads every shell script, the shell steps of composite actions and every

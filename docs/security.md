@@ -217,19 +217,19 @@ the lock is made with them, and the dependency audit reads this lock like every
 other one. Semgrep's own metadata refuses the two versions, so the lock is
 installed with `--no-deps`. The scanner tests show that Semgrep works with them.
 
-- **The repository policy scan** runs the official image
-  `docker.io/semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40`
-  without network access, with a read-only root and a read-only workspace, an
-  explicit finite stack limit, and metrics and the version check off:
+**The repository policy scan** runs the official image
+`docker.io/semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40`
+without network access, with a read-only root and a read-only workspace, an
+explicit finite stack limit, and metrics and the version check off:
 
-  ```sh
-  docker run --rm --network none --read-only --tmpfs /tmp:rw,size=256m \
-    --ulimit stack=8388608:8388608 --user "$(id -u):$(id -g)" --env HOME=/tmp \
-    --env SEMGREP_SEND_METRICS=off --env SEMGREP_ENABLE_VERSION_CHECK=0 \
-    --volume "$PWD:/src:ro" --workdir /src \
-    docker.io/semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 \
-    semgrep scan --error --metrics off --config .semgrep.yml src tools
-  ```
+```sh
+docker run --rm --network none --read-only --tmpfs /tmp:rw,size=256m \
+  --ulimit stack=8388608:8388608 --user "$(id -u):$(id -g)" --env HOME=/tmp \
+  --env SEMGREP_SEND_METRICS=off --env SEMGREP_ENABLE_VERSION_CHECK=0 \
+  --volume "$PWD:/src:ro" --workdir /src \
+  docker.io/semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 \
+  semgrep scan --error --metrics off --config .semgrep.yml src tools
+```
 
 - **The scanner tests** use the hash-locked `requirements/semgrep.txt`,
   installed into its own environment at `$pythonLocation/rigor-semgrep-venv`.
@@ -255,15 +255,15 @@ installed with `--no-deps`. The scanner tests show that Semgrep works with them.
   A test refuses a row whose version the audited lock pins, a row of another
   Semgrep version and a row whose review-by date has passed.
 
-  | Advisory | Package | Version in the image | Semgrep | Review by |
-  |---|---|---|---|---|
-  | GHSA-qx49-fqc8-xw99 | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
-  | GHSA-rwrf-2pqf-9j8j | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
-  | GHSA-w4fh-qvv9-3v23 | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
-  | GHSA-5h93-6whr-6q8j | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
-  | GHSA-84m7-p3x7-pcfv | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
-  | GHSA-53pm-wgxf-c6qf | wcmatch | 8.5.2 | 1.189.0 | 2027-01-22 |
-  | GHSA-5fhc-4v76-7q52 | wcmatch | 8.5.2 | 1.189.0 | 2027-01-22 |
+    | Advisory | Package | Version in the image | Semgrep | Review by |
+    |---|---|---|---|---|
+    | GHSA-qx49-fqc8-xw99 | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
+    | GHSA-rwrf-2pqf-9j8j | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
+    | GHSA-w4fh-qvv9-3v23 | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
+    | GHSA-5h93-6whr-6q8j | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
+    | GHSA-84m7-p3x7-pcfv | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
+    | GHSA-53pm-wgxf-c6qf | wcmatch | 8.5.2 | 1.189.0 | 2027-01-22 |
+    | GHSA-5fhc-4v76-7q52 | wcmatch | 8.5.2 | 1.189.0 | 2027-01-22 |
 
 The security job uses Python `3.15.2` and installs the hash-locked security and
 test profiles and the isolated Semgrep environment. Before dependency audits,

@@ -204,6 +204,10 @@ Markdown and TOML file in the repository.
   read it. TOML files are compared byte for byte, so other line ends than LF and a
   missing final newline fail too.
 - A repository without a file of one of the three kinds fails.
+- The pages under `docs/` are also held to the rules of Python-Markdown, which builds the
+  site. A block inside a list has four spaces for each level, an item after a paragraph or
+  a deeper block has an empty line before it, and a fence is never inside a list. Text in
+  a code block that is made by indentation is not judged; the pages use fences.
 
 To rewrite a TOML file in the accepted format, run
 `taplo fmt --config .taplo.toml FILE`.
