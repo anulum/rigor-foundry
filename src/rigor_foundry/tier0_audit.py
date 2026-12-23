@@ -12,7 +12,7 @@ PyPI state from a captured snapshot file (it makes no network call), reads the
 repository's own ``v*`` tags, and evaluates all 133 rows: foundation, core,
 publication, target and release. Owner decision records and sealed SLSA
 verification packets enter only when the caller names them. The result is a
-``rigor.tier0.v1`` document whose cells cover the profile exactly.
+``rigor.tier0.v2`` document whose cells cover the profile exactly.
 """
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ from .tier0_profile import Tier0Profile
 from .tier0_repository import CommittedTree, RemoteFacts, Tier0Snapshot
 from .tier0_result import Tier0Result, build_result
 from .tier0_rules_c import evaluate_core_rows
+from .tier0_rules_digest import audit_rules_sha256
 from .tier0_rules_f import evaluate_foundation_rows
 from .tier0_rules_p import evaluate_publication_rows, evaluate_target_rows
 from .tier0_rules_r import evaluate_release_rows
@@ -270,7 +271,7 @@ def audit_repository(
     Returns
     -------
     Tier0Result
-        The ``rigor.tier0.v1`` result. Its evidence digests name every decision
+        The ``rigor.tier0.v2`` result. Its evidence digests name every decision
         record (``decision:<name>``) and every further input.
     """
     named = dict(decisions or {})
@@ -286,11 +287,14 @@ def audit_repository(
     )
     evidence = {f"decision:{name}": digest for name, digest in named.items()}
     evidence.update(input_digests or {})
+    view = build_view(committed, snapshot)
     return build_result(
         profile,
         committed.name,
         committed.kind,
         committed.revision,
-        evaluate_tier0_rows(build_view(committed, snapshot)),
+        evaluate_tier0_rows(view),
         evidence,
+        core_stage=view.core_stage,
+        rules_sha256=audit_rules_sha256(),
     )

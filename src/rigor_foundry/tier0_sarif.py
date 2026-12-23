@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Tier 0 v2 results as SARIF
-"""Render one ``rigor.tier0.v1`` result as SARIF 2.1.0.
+"""Render one ``rigor.tier0.v2`` result as SARIF 2.1.0.
 
 A ``gap`` becomes an error, a ``check`` a warning and an ``owner`` row a note;
 the other statuses are not findings. Each profile row is a rule ``tier0/<row>``.
@@ -32,7 +32,7 @@ from typing import Final
 from .render_output import json_document
 from .sarif import SARIF_SCHEMA_URI, SARIF_VERSION
 from .tier0_profile import Tier0Profile, Tier0Row
-from .tier0_result import Tier0Result
+from .tier0_result import TIER0_RESULT_SCHEMA, Tier0Result
 from .version import __version__
 
 TIER0_HELP_URI: Final = (
@@ -184,7 +184,7 @@ def tier0_sarif(
                 },
                 "results": findings,
                 "properties": {
-                    "schema": "rigor.tier0.v1",
+                    "schema": TIER0_RESULT_SCHEMA,
                     "profile_revision": result.profile_revision,
                     "profile_sha256": result.profile_sha256,
                     "repository": result.repository,

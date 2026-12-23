@@ -47,6 +47,7 @@ from rigor_foundry.tier0_repository import (
     read_committed_tree,
 )
 from rigor_foundry.tier0_rules_c import C_ROWS
+from rigor_foundry.tier0_rules_digest import audit_rules_sha256
 from rigor_foundry.tier0_rules_f import F_ROWS
 from rigor_foundry.tier0_rules_p import P_ROWS, T_ROWS
 from rigor_foundry.tier0_rules_r import R_ROWS
@@ -297,7 +298,7 @@ def _write(path: Path, data: bytes) -> Path:
 def test_the_command_audits_a_repository_and_prints_its_result(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """``rigor tier0-audit`` prints the ``rigor.tier0.v1`` result, or writes it to a new file."""
+    """``rigor tier0-audit`` prints the ``rigor.tier0.v2`` result, or writes it to a new file."""
     root = tmp_path / "Demo-Repo"
     _repository(root, {"README.md": "# x\n"}, tag="v0.1.0")
     profile = _write(tmp_path / "profile.json", PROFILE)
@@ -329,7 +330,9 @@ def test_the_command_audits_a_repository_and_prints_its_result(
     ]
     assert main(arguments) == 0
     printed = json.loads(capsys.readouterr().out)
-    assert printed["schema_version"] == "rigor.tier0.v1"
+    assert printed["schema_version"] == "rigor.tier0.v2"
+    assert printed["rules_sha256"] == audit_rules_sha256()
+    assert printed["core_stage"] == {"started_by": None, "languages": []}
     assert printed["repository"] == "Demo-Repo" and printed["kind"] == "member"
     assert printed["profile_sha256"] == PROFILE_SHA256
     assert len(printed["cells"]) == 133

@@ -8,9 +8,11 @@
 """Hold one repository's Tier 0 v2 cells and render the audit outputs.
 
 A result records every profile row's checker status for one repository at one
-committed revision, together with the profile it was measured against and the
-digests of the evidence it read. The JSON form carries schema
-``rigor.tier0.v1``. The tabular forms keep the established parity contract:
+committed revision, together with the profile and the audit rules it was measured
+with, what started the core stage, the languages of the source, and the digests of
+the evidence it read. The JSON form carries schema ``rigor.tier0.v2``; the first
+schema had neither the rules nor the core stage. The tabular forms keep the
+established parity contract:
 ``profile_check.tsv`` (one row per repository, one column per profile row),
 ``summary.tsv`` (status counts per row) and ``gaps.json`` (the ``gap``,
 ``check`` and ``owner`` rows of each repository).
@@ -26,11 +28,13 @@ from typing import Final
 
 from rigor_foundry.tier0_profile import STATUSES, Tier0Profile
 from rigor_foundry.tier0_repository import RepoKind
+from rigor_foundry.tier0_source import CoreStage
 
-TIER0_RESULT_SCHEMA: Final = "rigor.tier0.v1"
+TIER0_RESULT_SCHEMA: Final = "rigor.tier0.v2"
 """Schema identifier of the JSON result."""
 
-_GAP_STATUSES: Final = ("gap", "check", "owner")
+OPEN_STATUSES: Final = ("gap", "check", "owner")
+"""The statuses of a row that is still open."""
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 _COMMIT = re.compile(r"[0-9a-f]{40}\Z")
 
@@ -49,6 +53,8 @@ class Tier0Result:
     kind: RepoKind
     commit_sha: str
     cells: tuple[tuple[str, str], ...]
+    core_stage: CoreStage
+    rules_sha256: str
     evidence_digests: tuple[tuple[str, str], ...] = ()
 
     @property
@@ -66,15 +72,20 @@ class Tier0Result:
         return {status: statuses.count(status) for status in STATUSES}
 
     def to_dict(self) -> dict[str, object]:
-        """Return the ``rigor.tier0.v1`` mapping."""
+        """Return the ``rigor.tier0.v2`` mapping."""
         return {
             "schema_version": TIER0_RESULT_SCHEMA,
             "profile_revision": self.profile_revision,
             "profile_sha256": self.profile_sha256,
+            "rules_sha256": self.rules_sha256,
             "repository": self.repository,
             "kind": self.kind.value,
             "commit_sha": self.commit_sha,
             "unborn_head": self.unborn_head,
+            "core_stage": {
+                "started_by": self.core_stage.started_by,
+                "languages": list(self.core_stage.languages),
+            },
             "cells": dict(self.cells),
             "summary_counts": self.summary_counts(),
             "evidence_digests": dict(self.evidence_digests),
@@ -92,6 +103,9 @@ def build_result(
     commit_sha: str,
     statuses: Mapping[str, str],
     evidence_digests: Mapping[str, str] | None = None,
+    *,
+    core_stage: CoreStage,
+    rules_sha256: str,
 ) -> Tier0Result:
     """Return a result after checking that it covers the profile exactly.
 
@@ -100,7 +114,8 @@ def build_result(
     ResultError
         When the repository name is empty, the commit is neither a full commit id
         nor empty (unborn), a row is missing or unknown, a status is outside the
-        vocabulary, or an evidence digest is malformed.
+        vocabulary, or the digest of an evidence file or of the audit rules is
+        malformed.
     """
     if not repository:
         raise ResultError("result lacks a repository name")
@@ -121,6 +136,8 @@ def build_result(
     for name, digest in digests.items():
         if not name or not _DIGEST.match(digest):
             raise ResultError(f"evidence digest {name!r} is not a SHA-256 hex digest")
+    if not _DIGEST.match(rules_sha256):
+        raise ResultError("the digest of the audit rules is not a SHA-256 hex digest")
     return Tier0Result(
         profile_revision=profile.revision,
         profile_sha256=profile.sha256,
@@ -128,6 +145,8 @@ def build_result(
         kind=kind,
         commit_sha=commit_sha,
         cells=tuple((row_id, statuses[row_id]) for row_id in profile.row_ids),
+        core_stage=core_stage,
+        rules_sha256=rules_sha256,
         evidence_digests=tuple(sorted(digests.items())),
     )
 
@@ -165,7 +184,7 @@ def render_gaps(results: Sequence[Tier0Result], row_ids: tuple[str, ...]) -> str
     gaps = {
         result.repository: {
             status: [row for row, cell in result.cells if cell == status]
-            for status in _GAP_STATUSES
+            for status in OPEN_STATUSES
         }
         for result in results
     }

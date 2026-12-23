@@ -18,7 +18,8 @@ from repository_audit_git_repository import GitRepository
 from rigor_foundry.git_provenance import GitRunner
 from rigor_foundry.tier0_repository import RepoKind, Tier0Snapshot, read_committed_tree
 from rigor_foundry.tier0_rules_c import C_ROWS, evaluate_core_rows
-from rigor_foundry.tier0_view import build_view
+from rigor_foundry.tier0_source import CoreStage, CoreStart
+from rigor_foundry.tier0_view import Tier0View, build_view
 
 PROJECT = '[project]\nname = "demo"\nrequires-python = ">=3.12"\n'
 PYTHON = {"src/demo/rank.py": "RANK = 1\n"}
@@ -67,6 +68,30 @@ def _runner() -> GitRunner:
     return GitRunner()
 
 
+def _view(root: Path, *parts: dict[str, str]) -> Tier0View:
+    """Commit the files into a new repository and return what the rules read.
+
+    Parameters
+    ----------
+    root : Path
+        The new repository's directory.
+    *parts : dict[str, str]
+        Relative paths with their text; a later part wins.
+
+    Returns
+    -------
+    Tier0View
+        The view of the committed tree.
+    """
+    repository = GitRepository.create(root)
+    for part in parts:
+        for relative, text in part.items():
+            repository.write_text(relative, text)
+    repository.commit()
+    committed = read_committed_tree(_runner(), root.name, repository.root, RepoKind.MEMBER)
+    return build_view(committed, Tier0Snapshot())
+
+
 def _rows(root: Path, *parts: dict[str, str]) -> dict[str, str]:
     """Commit the files into a new repository and return its core rows.
 
@@ -82,13 +107,39 @@ def _rows(root: Path, *parts: dict[str, str]) -> dict[str, str]:
     dict[str, str]
         Row id to status.
     """
-    repository = GitRepository.create(root)
-    for part in parts:
-        for relative, text in part.items():
-            repository.write_text(relative, text)
-    repository.commit()
-    committed = read_committed_tree(_runner(), root.name, repository.root, RepoKind.MEMBER)
-    return evaluate_core_rows(build_view(committed, Tier0Snapshot()))
+    return evaluate_core_rows(_view(root, *parts))
+
+
+@pytest.mark.parametrize(
+    ("parts", "stage"),
+    [
+        (({"README.md": "# Demo\n"},), CoreStage(None, ())),
+        ((SHELL, PYTHON), CoreStage(CoreStart.SOURCE, ("python", "shell"))),
+        (({"pyproject.toml": PROJECT},), CoreStage(CoreStart.PROJECT_TABLE, ())),
+        (
+            ({"pyproject.toml": PROJECT}, RUST, PYTHON),
+            CoreStage(CoreStart.PROJECT_TABLE, ("python", "rust")),
+        ),
+    ],
+    ids=["nothing", "source", "table", "table-and-source"],
+)
+def test_the_view_names_what_started_the_stage(
+    tmp_path: Path, parts: tuple[dict[str, str], ...], stage: CoreStage
+) -> None:
+    """The packaging table comes before the source, and every language is named.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    parts : tuple[dict[str, str], ...]
+        The files of the repository.
+    stage : CoreStage
+        What started the stage, and the languages.
+    """
+    view = _view(tmp_path / "repository", *parts)
+    assert view.core_stage == stage
+    assert view.implemented is (stage.started_by is not None)
 
 
 @pytest.mark.parametrize("language", sorted(OTHERS))

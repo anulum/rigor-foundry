@@ -27,7 +27,7 @@ from rigor_foundry.language_capabilities import LanguageName
 from rigor_foundry.tier0_commit_hooks import TOOL_SCRIPT_RE
 from rigor_foundry.tier0_make_recipes import recipes_run_by, with_included_files
 from rigor_foundry.tier0_repository import CommittedTree, RemoteFacts, Tier0Snapshot
-from rigor_foundry.tier0_source import source_languages
+from rigor_foundry.tier0_source import CoreStage, CoreStart, source_languages
 
 Status = str
 """One cell status of the profile's vocabulary (``y``, ``gap``, ``pending``, ``n/a``, ...)."""
@@ -173,10 +173,18 @@ class Tier0View:
         """Return the languages of the repository's first-party source."""
         return source_languages(self.committed)
 
+    @cached_property
+    def core_stage(self) -> CoreStage:
+        """Return what started the core stage, a ``[project]`` table before source."""
+        start = CoreStart.SOURCE if self.languages else None
+        if self.project:
+            start = CoreStart.PROJECT_TABLE
+        return CoreStage(start, tuple(sorted(self.languages)))
+
     @property
     def implemented(self) -> bool:
-        """Return whether the core stage has started, by a ``[project]`` table or by source."""
-        return self.project or bool(self.languages)
+        """Return whether the core stage has started."""
+        return self.core_stage.started_by is not None
 
     @property
     def released(self) -> bool:

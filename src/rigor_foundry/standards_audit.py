@@ -7,7 +7,7 @@
 # RigorFoundry — the standards audit of one repository commit
 """Audit one repository commit against the StandardPacks of the pinned registry.
 
-The result, ``rigor.standards.v1``, joins the ``rigor.tier0.v1`` result of the same
+The result, ``rigor.standards.v1``, joins the ``rigor.tier0.v2`` result of the same
 repository and full commit and names every input by its digest. It covers every
 control of the pinned registry, whether or not its pack was supplied, so a
 missing pack cannot shrink the audit.

@@ -150,6 +150,7 @@ PROVISIONAL_CLI_COMMANDS: Mapping[str, CliCommandContract] = MappingProxyType(
         ),
         "tier0-audit": _command(
             "--allowed-signers",
+            "--baseline",
             "--code-scanning-sarif-out",
             "--decision-record",
             "--evidence-root",

@@ -39,6 +39,7 @@ from rigor_foundry.tier0_rules_c import C_ROWS
 from rigor_foundry.tier0_rules_f import F_ROWS
 from rigor_foundry.tier0_rules_p import P_ROWS, T_ROWS
 from rigor_foundry.tier0_rules_r import R_ROWS
+from rigor_foundry.tier0_source import CoreStage, CoreStart
 
 DECISION_TEXT = b"Owner decision record for a decision-backed pack licence.\n"
 DECISION_SHA256 = hashlib.sha256(DECISION_TEXT).hexdigest()
@@ -262,7 +263,15 @@ def tier0_result_for(
     """Return a Tier 0 result value for one commit: every row y unless ``cells`` says otherwise."""
     profile = parse_tier0_profile(TIER0_PROFILE_BYTES, expected_sha256=TIER0_PROFILE_SHA256)
     statuses = dict.fromkeys(ROW_IDS, "y") | dict(cells or {})
-    return build_result(profile, repository, RepoKind.FLAGSHIP, commit, statuses)
+    return build_result(
+        profile,
+        repository,
+        RepoKind.FLAGSHIP,
+        commit,
+        statuses,
+        core_stage=CoreStage(CoreStart.SOURCE, ("python",)),
+        rules_sha256="d" * 64,
+    )
 
 
 def profile(**changes: Any) -> dict[str, Any]:

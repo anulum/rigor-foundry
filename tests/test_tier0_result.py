@@ -24,9 +24,12 @@ from rigor_foundry.tier0_result import (
     render_profile_check,
     render_summary,
 )
+from rigor_foundry.tier0_source import CoreStage, CoreStart
 
 COMMIT = "a" * 40
 DIGEST = "b" * 64
+RULES = "d" * 64
+STAGE = CoreStage(CoreStart.PROJECT_TABLE, ("python", "rust"))
 
 
 def _profile(*row_ids: str) -> Tier0Profile:
@@ -46,7 +49,13 @@ def _result(
 ) -> Tier0Result:
     """Return a result for ``name`` with the three statuses in profile order."""
     return build_result(
-        PROFILE, name, kind, commit, dict(zip(PROFILE.row_ids, statuses, strict=True))
+        PROFILE,
+        name,
+        kind,
+        commit,
+        dict(zip(PROFILE.row_ids, statuses, strict=True)),
+        core_stage=STAGE,
+        rules_sha256=RULES,
     )
 
 
@@ -59,6 +68,8 @@ def test_a_result_covers_the_profile_in_order_and_serialises() -> None:
         COMMIT,
         {"C01": "n/a", "F02": "gap", "F01": "y"},
         {"profile": DIGEST},
+        core_stage=STAGE,
+        rules_sha256=RULES,
     )
     assert result.cells == (("F01", "y"), ("F02", "gap"), ("C01", "n/a"))
     assert result.status("F02") == "gap"
@@ -71,10 +82,12 @@ def test_a_result_covers_the_profile_in_order_and_serialises() -> None:
         "schema_version": TIER0_RESULT_SCHEMA,
         "profile_revision": "test-v1",
         "profile_sha256": "c" * 64,
+        "rules_sha256": RULES,
         "repository": "ALPHA",
         "kind": "flagship",
         "commit_sha": COMMIT,
         "unborn_head": False,
+        "core_stage": {"started_by": "project-table", "languages": ["python", "rust"]},
         "cells": {"F01": "y", "F02": "gap", "C01": "n/a"},
         "summary_counts": result.summary_counts(),
         "evidence_digests": {"profile": DIGEST},
@@ -118,7 +131,30 @@ def test_malformed_results_are_refused(
 ) -> None:
     """A result that does not cover the profile exactly, or is malformed, is refused."""
     with pytest.raises(ResultError, match=message):
-        build_result(PROFILE, repository, RepoKind.MEMBER, commit, statuses, digests)
+        build_result(
+            PROFILE,
+            repository,
+            RepoKind.MEMBER,
+            commit,
+            statuses,
+            digests,
+            core_stage=STAGE,
+            rules_sha256=RULES,
+        )
+
+
+def test_a_malformed_digest_of_the_rules_is_refused() -> None:
+    """The digest of the audit rules has the form of every other digest."""
+    with pytest.raises(ResultError, match="digest of the audit rules"):
+        build_result(
+            PROFILE,
+            "A",
+            RepoKind.MEMBER,
+            COMMIT,
+            dict.fromkeys(PROFILE.row_ids, "y"),
+            core_stage=STAGE,
+            rules_sha256="d" * 63,
+        )
 
 
 def test_the_tabular_renderings_follow_the_parity_contract() -> None:
@@ -153,6 +189,8 @@ def test_renderings_refuse_results_out_of_profile_order(renderer: object) -> Non
         RepoKind.MEMBER,
         COMMIT,
         {"F01": "y", "F02": "y", "C01": "y"},
+        core_stage=STAGE,
+        rules_sha256=RULES,
     )
     assert callable(renderer)
     with pytest.raises(ResultError, match="does not follow the profile row order"):

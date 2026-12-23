@@ -21,6 +21,7 @@ from __future__ import annotations
 import ast
 import re
 from collections.abc import Mapping
+from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import PurePosixPath
 from types import MappingProxyType
@@ -79,6 +80,30 @@ _BARE_REMAINDER: Final[Mapping[LanguageName, str]] = MappingProxyType(
     }
 )
 """What a file without content still has to say in some languages, comments removed."""
+
+
+class CoreStart(StrEnum):
+    """What started the core stage of a repository."""
+
+    PROJECT_TABLE = "project-table"
+    SOURCE = "first-party-source"
+
+
+@dataclass(frozen=True)
+class CoreStage:
+    """What started a repository's core stage and which languages its source has.
+
+    Attributes
+    ----------
+    started_by : CoreStart | None
+        The ``[project]`` table of ``pyproject.toml`` when there is one, else the
+        first-party source; none before the stage starts.
+    languages : tuple[LanguageName, ...]
+        The languages of the first-party source, sorted.
+    """
+
+    started_by: CoreStart | None
+    languages: tuple[LanguageName, ...]
 
 
 class SourceExclusion(StrEnum):

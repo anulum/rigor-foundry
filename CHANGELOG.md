@@ -7,6 +7,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rigor tier0-audit --baseline FILE` compares the run with an earlier result of the same
+  repository and exits 1 when a met row is lost or not measured, or when the number of
+  open rows rose. It names every changed row and says which stage started. The result
+  has the new schema `rigor.tier0.v2` with the digest of the audit rules, what started
+  the core rows and the languages of the source. Results of the first schema can still
+  be the baseline.
 - `rigor import-sarif --producer architectura` imports the findings of an ARCHITECTURA
   map: dependency cycles, language boundaries and the order of layers. A file with
   another rule, or a run with an exit code other than 0 and 1, is refused.
@@ -285,7 +291,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   refuses links, submodules, directories and path aliases.
 - `rigor standards-audit` audits one repository commit against the StandardPacks
   of the pinned standards registry and emits a `rigor.standards.v1` result joined
-  to the commit's `rigor.tier0.v1` result. RIGOR recomputes each pack's source
+  to the commit's `rigor.tier0.v2` result. RIGOR recomputes each pack's source
   digest and exact controls from the registry, admits a pack only when it matches
   them, carries an admitted licence and verifies against the supplied trust store;
   without a trust store every pack is refused. It decides each control's
@@ -307,7 +313,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the audited revision commits the profile, with a fingerprint from the rule and
   path only; `--code-scanning-sarif-out` writes just those anchored findings.
 - `rigor tier0-audit` audits one repository against the pinned Tier 0 v2 profile and
-  emits a `rigor.tier0.v1` result covering all 133 rows. The GitHub mirror's
+  emits a `rigor.tier0.v2` result covering all 133 rows. The GitHub mirror's
   settings and the PyPI state come from a captured `rigor.tier0.snapshot.v1` file,
   so the command makes no network call. The repository's own `v*` tags decide
   whether it is released, owner decision records and an evidence folder of
@@ -391,7 +397,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   pinned commit, read-only, with an unborn head as an explicit empty state;
   evidence from outside the tree enters only through a captured snapshot.
   `rigor_foundry.tier0_result` holds one repository's cells in schema
-  `rigor.tier0.v1` and renders `profile_check.tsv`, `summary.tsv` and
+  `rigor.tier0.v2` and renders `profile_check.tsv`, `summary.tsv` and
   `gaps.json` in the established parity format.
 - A dependency review runs on every pull request to `main`
   (`.github/workflows/dependency-review.yml`, `actions/dependency-review-action` v5.0.1
@@ -1054,7 +1060,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - Scaffolds stay `pending`: documentation, licences, CI files, tests alone, vendored
     or generated code and bare package markers start nothing.
   - A repository with a `[project]` table keeps every cell. Known limit: its code in
-    other languages is not judged by these rows, and the result does not say so.
+    other languages is not judged by these rows. The result names the languages.
 - An executed SARIF import no longer launches through util-linux `prlimit`.
   - Bubblewrap reports its sandbox child on an info descriptor and waits on a block
     descriptor. RigorFoundry confirms that child as Bubblewrap's own, the first

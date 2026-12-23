@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
@@ -29,6 +30,7 @@ from .tier0_audit import (
     parse_snapshot_facts,
     parse_snapshot_source,
 )
+from .tier0_baseline import Tier0Comparison, compare_with_baseline, parse_tier0_baseline
 from .tier0_profile import PINNED_PROFILE_SHA256, Tier0Profile, parse_tier0_profile
 from .tier0_repository import CommittedTree, RemoteFacts, RepoKind, read_committed_tree
 from .tier0_result import Tier0Result
@@ -37,6 +39,7 @@ from .tier0_sarif import ProfileAnchor, profile_anchor, render_tier0_sarif, tier
 MAX_PROFILE_BYTES: Final = 4 * 1024 * 1024
 MAX_SNAPSHOT_BYTES: Final = 1024 * 1024
 MAX_DECISION_BYTES: Final = 1024 * 1024
+MAX_BASELINE_BYTES: Final = 1024 * 1024
 
 
 # The pattern and the refusal below name the tag; REUSE must not read them as this file's licence.
@@ -176,10 +179,24 @@ def tier0_run(
     return Tier0Run(profile, profile_bytes, committed, result, remote)
 
 
+def _comparison(baseline: Path, result: Tier0Result) -> Tier0Comparison:
+    """Compare the result with the stored one in the file ``baseline``."""
+    payload = read_import_file(
+        baseline, maximum_bytes=MAX_BASELINE_BYTES, label="stored baseline"
+    )[0]
+    return compare_with_baseline(
+        parse_tier0_baseline(load_json_document(payload, label="stored baseline")), result
+    )
+
+
 def _run(
     args: argparse.Namespace, *, git_policy: Callable[[argparse.Namespace], GitTrustPolicy]
 ) -> int:
-    """Audit the repository and print or write its ``rigor.tier0.v1`` result."""
+    """Audit the repository and print or write its ``rigor.tier0.v2`` result.
+
+    With a baseline the comparison goes to standard error, and the status is 1 when
+    the repository did not hold it.
+    """
     run = tier0_run(args, git_policy)
     profile, profile_bytes, committed, result = (
         run.profile,
@@ -187,6 +204,7 @@ def _run(
         run.committed,
         run.result,
     )
+    comparison = _comparison(args.baseline, result) if args.baseline is not None else None
     sarif_paths = ((args.sarif_out, False), (args.code_scanning_sarif_out, True))
     wanted = [(path, anchored_only) for path, anchored_only in sarif_paths if path is not None]
     licence = _profile_licence(args.profile) if wanted and args.sarif_profile_text else None
@@ -208,7 +226,10 @@ def _run(
             anchored_only=anchored_only,
         )
         write_new_output(path, render_tier0_sarif(document))
-    return 0
+    if comparison is None:
+        return 0
+    print(comparison.report(), end="", file=sys.stderr)
+    return 1 if comparison.failures else 0
 
 
 def add_tier0_audit_command(
@@ -225,6 +246,14 @@ def add_tier0_audit_command(
         ),
     )
     add_tier0_input_arguments(parser)
+    parser.add_argument(
+        "--baseline",
+        type=Path,
+        help=(
+            "Compare the run with this earlier result of the repository and end with status 1 "
+            "when a met row is lost or the number of open rows rose."
+        ),
+    )
     parser.add_argument("--out", type=Path)
     parser.add_argument("--sarif-out", type=Path)
     parser.add_argument("--code-scanning-sarif-out", type=Path)

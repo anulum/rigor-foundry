@@ -162,12 +162,14 @@ prohibition.
 rigor tier0-audit --profile enterprise_repository_tier0_profile.json \
   --repository path/to/repository --kind flagship \
   --snapshot mirror-snapshot.json --decision-record OWNER_DECISION_x.md \
-  --evidence-root path/to/evidence --out tier0.json
+  --evidence-root path/to/evidence --baseline earlier-tier0.json --out tier0.json
 ```
 
 The provisional `tier0-audit` command audits one repository against the ratified
-Tier 0 v2 profile and emits a `rigor.tier0.v1` result. The result has one cell per
-profile row (all 133), the status counts, and the digests of the inputs it used.
+repository profile and emits a `rigor.tier0.v2` result. The result has one cell per
+profile row (all 133), the status counts, and the digests of the inputs it used. It
+also has the digest of the audit rules (`rules_sha256`) and, under `core_stage`, what
+started the core rows and the languages of the first-party source.
 
 - **The profile** is read from the path given and refused unless its SHA-256 is the
   pinned digest. `--profile-sha256` names another digest for another revision.
@@ -210,8 +212,37 @@ Dockerfile and no workflow pushes an image. ClusterFuzzLite builds that image fo
 job and nobody receives it (ruling of 2026-12-22). The audit does not check that its base
 image is pinned by digest.
 
-The result is printed, or written to a new file with `--out`. The command exits 0
-once the audit is complete, whatever the cells say.
+The result is printed, or written to a new file with `--out`. Without `--baseline` the
+command exits 0 once the audit is complete, whatever the cells say.
+
+### Comparing with an earlier result
+
+`--baseline FILE` compares the run with an earlier result of the same repository. The
+command prints the comparison on standard error and exits 1 in three cases:
+
+- **Lost:** a row that was `y` is now `gap`, `check`, `owner` or `target`.
+- **Not measured:** a row that was `y` is now `pending`, for example because a shallow
+  clone has no release tags.
+- **More open rows:** the number of `gap`, `check` and `owner` rows rose. The number is
+  taken over the rows that both runs measured.
+
+The comparison names every other changed row too, and none of these changes fails by
+itself. A row that becomes `n/a` needs a written reason, which the command cannot check.
+When a stage starts between the two runs, its rows were `pending` before. They are open
+now and not lost, and the output says which stage started.
+
+The file is a `rigor.tier0.v1` or `rigor.tier0.v2` result that this command wrote. The
+command exits 2 and writes no result in these cases:
+
+- The file is of another repository, kind or profile. The name comes from the directory
+  unless `--name` sets it.
+- The earlier run had a settings snapshot and this one has none. The missing settings
+  would read as lost rows.
+
+A different `rules_sha256` does not stop the comparison. The output then says that a
+changed rule can be the reason for a changed row. To tell the two apart, audit the
+baseline's commit again with the present version. A `rigor.tier0.v1` file does not name
+its rules, so the output always says it there.
 
 ### Capturing the facts of a commit
 
@@ -269,7 +300,8 @@ C46 and C47 are about a Python package. They are `check` when `pyproject.toml` o
 configures tools and nothing else declares a package.
 
 **Known limit.** A repository with a `[project]` table keeps the answers it always had.
-Its code in other languages is not judged by these rows, and the result does not say so.
+Its code in other languages is not judged by these rows. The result names these
+languages under `core_stage`.
 
 `--sarif-out` writes the result as SARIF 2.1.0 as well. A `gap` becomes an error,
 a `check` a warning and an `owner` row a note; other statuses are not findings.
@@ -304,7 +336,7 @@ rigor standards-audit --profile enterprise_repository_tier0_profile.json \
 The provisional `standards-audit` command audits one repository commit against
 the StandardPacks that ORDINANTIA compiles from its standards registry. It emits a
 `rigor.standards.v1` result for the commit and names every input by its digest.
-It computes the commit's `rigor.tier0.v1` result in the same run, with the same
+It computes the commit's `rigor.tier0.v2` result in the same run, with the same
 inputs as `tier0-audit` (`--profile`, `--repository`, `--revision`, `--snapshot`,
 `--decision-record`, `--evidence-root`, `--allowed-signers` and the Git trust
 options), and embeds it, so the Tier 0 cells it relies on are its own.

@@ -23,6 +23,7 @@ from rigor_foundry.tier0_sarif import (
     render_tier0_sarif,
     tier0_sarif,
 )
+from rigor_foundry.tier0_source import CoreStage, CoreStart
 
 ROWS = ("F01", "C01", "P01", "R01", "T01", "F02", "C02")
 STATUS_OF = {
@@ -71,7 +72,14 @@ def _profile() -> Tier0Profile:
 def _result(commit: str = "a" * 40) -> Tier0Result:
     """Return a result with one row of every status."""
     return build_result(
-        _profile(), "demo", RepoKind.FLAGSHIP, commit, STATUS_OF, {"snapshot": "b" * 64}
+        _profile(),
+        "demo",
+        RepoKind.FLAGSHIP,
+        commit,
+        STATUS_OF,
+        {"snapshot": "b" * 64},
+        core_stage=CoreStage(CoreStart.SOURCE, ("python",)),
+        rules_sha256="d" * 64,
     )
 
 
