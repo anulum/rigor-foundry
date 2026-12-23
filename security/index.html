@@ -2144,10 +2144,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#semgrep-outside-the-dependency-audit" class="md-nav__link">
+  <a href="#semgrep-in-its-own-environment" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Semgrep outside the dependency audit
+        Semgrep in its own environment
       
     </span>
   </a>
@@ -2299,10 +2299,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#semgrep-outside-the-dependency-audit" class="md-nav__link">
+  <a href="#semgrep-in-its-own-environment" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Semgrep outside the dependency audit
+        Semgrep in its own environment
       
     </span>
   </a>
@@ -2436,11 +2436,11 @@ and archive members as adversarial input.</p>
   same-named published GitHub Release assets before signing.</li>
 </ul>
 <h2 id="dependency-advisory-audits">Dependency advisory audits<a class="headerlink" href="#dependency-advisory-audits" title="Permanent link">&para;</a></h2>
-<p>The Security workflow audits all ten hash-locked Python profiles (bootstrap,
-build, CI, fuzz, native, provenance, runtime, security, test and test-windows) and
-the VS Code extension's committed npm lock on every push and pull request to <code>main</code>.
-The isolated Semgrep lock is the one committed lock outside this audit; see
-<a href="#semgrep-outside-the-dependency-audit">Semgrep outside the dependency audit</a>. Python audits
+<p>The Security workflow audits all eleven hash-locked Python profiles (bootstrap,
+build, CI, fuzz, native, provenance, runtime, security, Semgrep, test and
+test-windows) and the VS Code extension's committed npm lock on every push and pull
+request to <code>main</code>. Semgrep has its own lock and environment; see
+<a href="#semgrep-in-its-own-environment">Semgrep in its own environment</a>. Python audits
 require hashes, avoid installation and fail when dependency collection fails.
 The npm audit includes development dependencies and uses the default failure
 threshold. Advisory findings and registry errors block the jobs, except a finding
@@ -2474,9 +2474,9 @@ so renewing it needs a new grant in the register. Python locks accept no waivers
 lock inventory, exact scanner commands, event enrolment and the aggregate
 <code>security-gate</code>. Both scanner jobs must succeed, including when one is skipped
 or cancelled. Adding another lock requires explicit audit enrolment; an
-unsupported lock fails the guard. The guard names the isolated Semgrep lock as
-the only exception. The guard accepts only the expiring npm development
-waivers described above and rejects any <code>--ignore-vuln</code> workflow option.
+unsupported lock fails the guard. The guard accepts only the expiring npm
+development waivers described above and rejects any <code>--ignore-vuln</code> workflow
+option.
 These source checks do not prove that hosted branch protection requires the
 gate or that the current head has passed a hosted audit.</p>
 <h2 id="github-hosted-apparmor-boundary">GitHub-hosted AppArmor boundary<a class="headerlink" href="#github-hosted-apparmor-boundary" title="Permanent link">&para;</a></h2>
@@ -2504,30 +2504,36 @@ host root.</p>
 <a href="https://github.com/anulum/rigor-foundry/security/policy">security policy</a>.</p>
 <h2 id="security-tool-lock-maintenance">Security-tool lock maintenance<a class="headerlink" href="#security-tool-lock-maintenance" title="Permanent link">&para;</a></h2>
 <p>The security lock pins Bandit, pip-audit and PyYAML. Semgrep has its own
-isolated lock, <code>requirements/semgrep.txt</code>, which pins Semgrep <code>1.184.0</code>.
-Both retained generation headers name <code>pip-compile</code> on Python 3.11, matching
-the repository lock target. Use a Python 3.11 environment with the <code>pip-tools</code>
-version pinned in <code>requirements/ci.txt</code> and retain the complete CI constraints
-and SHA-256 hashes. Regenerate from the repository root:</p>
+isolated lock, <code>requirements/semgrep.txt</code>, which pins Semgrep <code>1.189.0</code>.
+The security lock is made with <code>pip-compile</code> on Python 3.11: use an environment
+with the <code>pip-tools</code> version pinned in <code>requirements/ci.txt</code> and retain the
+complete CI constraints. The Semgrep lock is made with <code>uv</code>, because <code>pip-tools</code>
+cannot replace a version that Semgrep itself demands. It shares no environment
+with the CI lock and takes no constraint from it. Both keep SHA-256 hashes and
+the command in their header. Regenerate from the repository root, as <code>make lock</code>
+does:</p>
 <pre><code class="language-sh">python3.11 -m piptools compile --allow-unsafe --generate-hashes --strip-extras \
   --upgrade --constraint requirements/ci.txt \
   --output-file requirements/security.txt requirements/security.in
-python3.11 -m piptools compile --allow-unsafe --generate-hashes --strip-extras \
-  --upgrade --constraint requirements/ci.txt \
-  --output-file requirements/semgrep.txt requirements/semgrep.in
+uv pip compile requirements/semgrep.in \
+  --override requirements/semgrep-overrides.in --generate-hashes \
+  --python-version 3.11.5 --exclude-newer &quot;7 days&quot; --upgrade \
+  --output-file requirements/semgrep.txt
 </code></pre>
 <p>Keep the canonical seven-line licence header above the generated header.
 After regeneration, run the strict audit and install the entire hash-locked
 security profile in a fresh environment, then run pip check and Bandit.</p>
-<h3 id="semgrep-outside-the-dependency-audit">Semgrep outside the dependency audit<a class="headerlink" href="#semgrep-outside-the-dependency-audit" title="Permanent link">&para;</a></h3>
-<p>Semgrep <code>1.184.0</code> runs outside <code>pip-audit</code>. Every Semgrep release up to
-<code>1.186.0</code> pins <code>mcp==1.29.0</code>, the OpenTelemetry <code>1.37</code> line and <code>wcmatch</code> <code>8.x</code>,
-and no compatible release resolves their advisories. The repository refuses
-audit waivers, so the owner decided on 2026-11-23 to keep Semgrep and the
-packages only it needs out of every audited profile instead.</p>
+<h3 id="semgrep-in-its-own-environment">Semgrep in its own environment<a class="headerlink" href="#semgrep-in-its-own-environment" title="Permanent link">&para;</a></h3>
+<p>Semgrep <code>1.189.0</code> and the packages only it needs stay out of every other
+profile, as the owner decided on 2026-11-23, because every Semgrep release
+demands versions with published advisories. This one asks for <code>mcp==1.29.0</code> and
+<code>wcmatch~=8.3</code>. <code>requirements/semgrep-overrides.in</code> names the repaired releases,
+the lock is made with them, and the dependency audit reads this lock like every
+other one. Semgrep's own metadata refuses the two versions, so the lock is
+installed with <code>--no-deps</code>. The scanner tests show that Semgrep works with them.</p>
 <ul>
 <li><strong>The repository policy scan</strong> runs the official image
-  <code>docker.io/semgrep/semgrep:1.184.0@sha256:cc1b68266f267878b39739373ea9985b9a78e5d64497dd875c8de100b22695ed</code>
+  <code>docker.io/semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40</code>
   without network access, with a read-only root and a read-only workspace, an
   explicit finite stack limit, and metrics and the version check off:</li>
 </ul>
@@ -2536,7 +2542,7 @@ packages only it needs out of every audited profile instead.</p>
     --ulimit stack=8388608:8388608 --user "$(id -u):$(id -g)" --env HOME=/tmp \
     --env SEMGREP_SEND_METRICS=off --env SEMGREP_ENABLE_VERSION_CHECK=0 \
     --volume "$PWD:/src:ro" --workdir /src \
-    docker.io/semgrep/semgrep:1.184.0@sha256:cc1b68266f267878b39739373ea9985b9a78e5d64497dd875c8de100b22695ed \
+    docker.io/semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 \
     semgrep scan --error --metrics off --config .semgrep.yml src tools</code></p>
 <ul>
 <li><strong>The scanner tests</strong> use the hash-locked <code>requirements/semgrep.txt</code>,
@@ -2550,24 +2556,25 @@ packages only it needs out of every audited profile instead.</p>
   lock pins.</li>
 <li><strong>One version in both places.</strong> The dependency audit guard requires the image
   tag to equal the isolated lock's Semgrep pin, the image to carry a digest,
-  and no audited lock to pin Semgrep. Move the image digest and the isolated
+  and no other lock to pin Semgrep. Move the image digest and the isolated
   lock in the same change.</li>
-<li><strong>The advisories this leaves unaudited.</strong> Each one is named here with its
-  package, the version that the isolated lock pins and a review-by date. The
-  reason is the same for every row: Semgrep releases up to <code>1.186.0</code> pin the
-  package to a vulnerable version, and the lock is outside the dependency audit
-  by the owner decision of 2026-11-23. Review every row by its date, or at the
-  next Semgrep release if that comes first. When a compatible Semgrep release
-  resolves an advisory, update the lock and remove its row in the same change.
-  A test refuses a row whose package the isolated lock no longer pins at the
-  listed version, and a row whose review-by date has passed.</li>
+<li><strong>The advisories only the image still carries.</strong> The official image brings
+  Semgrep's own versions of <code>mcp</code> and <code>wcmatch</code>, and <code>pip-audit</code> does not read
+  it. The scan starts no MCP server and has no network. <code>wcmatch</code> compares the
+  paths of the scanned commit, which on a pull request can come from outside:
+  hostile paths can make the scan slow, and the job's time limit then ends it.
+  Each advisory is named here with its package, the version in the image and a
+  review-by date. Review every row by its date, or at the next Semgrep release if
+  that comes first, and remove it when the image no longer carries that version.
+  A test refuses a row whose version the audited lock pins, a row of another
+  Semgrep version and a row whose review-by date has passed.</li>
 </ul>
 <table>
 <thead>
 <tr>
 <th>Advisory</th>
 <th>Package</th>
-<th>Pinned version</th>
+<th>Version in the image</th>
 <th>Semgrep</th>
 <th>Review by</th>
 </tr>
@@ -2577,57 +2584,50 @@ packages only it needs out of every audited profile instead.</p>
 <td>GHSA-qx49-fqc8-xw99</td>
 <td>mcp</td>
 <td>1.29.0</td>
-<td>1.184.0</td>
-<td>2026-12-24</td>
+<td>1.189.0</td>
+<td>2027-01-22</td>
 </tr>
 <tr>
 <td>GHSA-rwrf-2pqf-9j8j</td>
 <td>mcp</td>
 <td>1.29.0</td>
-<td>1.184.0</td>
-<td>2026-12-24</td>
+<td>1.189.0</td>
+<td>2027-01-22</td>
 </tr>
 <tr>
 <td>GHSA-w4fh-qvv9-3v23</td>
 <td>mcp</td>
 <td>1.29.0</td>
-<td>1.184.0</td>
-<td>2026-12-24</td>
+<td>1.189.0</td>
+<td>2027-01-22</td>
 </tr>
 <tr>
 <td>GHSA-5h93-6whr-6q8j</td>
 <td>mcp</td>
 <td>1.29.0</td>
-<td>1.184.0</td>
-<td>2026-12-24</td>
+<td>1.189.0</td>
+<td>2027-01-22</td>
 </tr>
 <tr>
 <td>GHSA-84m7-p3x7-pcfv</td>
 <td>mcp</td>
 <td>1.29.0</td>
-<td>1.184.0</td>
-<td>2026-12-24</td>
-</tr>
-<tr>
-<td>GHSA-xcq7-p3pf-p88h</td>
-<td>opentelemetry-api</td>
-<td>1.37.0</td>
-<td>1.184.0</td>
-<td>2026-12-24</td>
-</tr>
-<tr>
-<td>GHSA-mf5v-w3w3-f6cg</td>
-<td>opentelemetry-api</td>
-<td>1.37.0</td>
-<td>1.184.0</td>
-<td>2026-12-24</td>
+<td>1.189.0</td>
+<td>2027-01-22</td>
 </tr>
 <tr>
 <td>GHSA-53pm-wgxf-c6qf</td>
 <td>wcmatch</td>
 <td>8.5.2</td>
-<td>1.184.0</td>
-<td>2026-12-24</td>
+<td>1.189.0</td>
+<td>2027-01-22</td>
+</tr>
+<tr>
+<td>GHSA-5fhc-4v76-7q52</td>
+<td>wcmatch</td>
+<td>8.5.2</td>
+<td>1.189.0</td>
+<td>2027-01-22</td>
 </tr>
 </tbody>
 </table>
