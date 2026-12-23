@@ -31,8 +31,11 @@ the full check and the actual single-folder and multi-root Extension Development
 statement, branch, function and line requirement for all production editor
 modules, scripts and tool configurations. Use `xvfb-run -a make preflight` on
 headless Linux. Fast Make preflight includes native checks and unit tests.
-Both preflights run the pinned Typos release (`make typos`), which
-`python -m tools.install_typos` installs.
+Both preflights run every static check of the hosted quality job, with the arguments of
+its workflow. A hosted command that `tools/hosted_checks.py` neither runs nor excludes
+with a reason stops them. `python -m tools.install_typos` installs the pinned Typos, and
+[CI testing](ci-testing.md#workflows-shell-scripts-and-container-definitions) shows how
+to install the linters.
 Full Python preflight builds the documentation and validates a fresh wheel and
 source distribution in a temporary directory using the distribution CI checks.
 Make adds Node and VS Code verification. See

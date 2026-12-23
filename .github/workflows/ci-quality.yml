@@ -71,11 +71,6 @@ jobs:
             echo "nested user namespace unexpectedly succeeded" >&2
             exit 1
           fi
-      - name: Install and run verified Typos
-        run: |
-          python3 -m tools.install_typos --destination "$RUNNER_TEMP/typos"
-          "$RUNNER_TEMP/typos" --version
-          "$RUNNER_TEMP/typos"
       - name: Security Insights schema (pinned CUE)
         run: |
           set -euo pipefail
@@ -97,6 +92,10 @@ jobs:
           python -m pip install --require-hashes -r requirements/bootstrap.txt
           python -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt -r requirements/provenance.txt
           python -m pip install --no-build-isolation --no-deps .
+      - name: Spelling (pinned Typos)
+        run: |
+          python -m tools.install_typos
+          python -m tools.check_typos
       - name: Audit repository contracts
         run: python -m tools.audit
       - name: Validate distributed CI workflows

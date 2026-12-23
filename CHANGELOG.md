@@ -22,6 +22,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `python -m tools.capture_release_facts` writes that snapshot and the results of every
   workflow job of the commit (`rigor.github.jobs.v1`) from GitHub's and PyPI's answers.
   An answer that it cannot read ends it without a file.
+- `python -m tools.preflight` runs every static check of the hosted quality job, read
+  from its workflow. Six of them ran only after the push before, among them the workflow
+  guard and the format check. A hosted command without a decision stops the preflight.
 - `python -m tools.check_typos` (`make typos`) runs the pinned Typos release, and the
   local preflight includes it. The hosted quality job alone ran it before, so a
   misspelt word was found only after the push. It also holds the prose of every

@@ -144,10 +144,17 @@ documentation and unit checks. The commit hook runs that same target; the
 pre-push hook uses `make preflight-fast`, which combines Python checks with
 the editor checks. These commands require the locked editor dependencies.
 
-Both preflights check the spelling with the Typos release that the hosted quality
-job runs. Install it once with `python -m tools.install_typos`; it is a Linux x86-64
-program. `make typos` runs this check alone. Prose in Markdown is written in British
-English; code, addresses and link targets keep their own spelling.
+Both preflights run every static check of the hosted quality job, with the arguments
+that stand in its workflow. `tools/hosted_checks.py` names the steps that do not run
+locally, each with the reason. A new hosted step or command that it does not know stops
+the preflight, so whoever adds one decides whether it runs before a push.
+
+Typos and the four linters are Linux x86-64 programs. Install Typos once with
+`python -m tools.install_typos`, and the linters with the commands in
+[CI testing](docs/ci-testing.md#workflows-shell-scripts-and-container-definitions).
+`make typos`, `make lint-shell` and `make lint-formats` run these checks alone. Prose in
+Markdown is written in British English; code, addresses and link targets keep their own
+spelling.
 
 The full `make preflight` additionally runs native editor coverage, including
 the actual single-folder and multi-root Extension Development Hosts. On a Linux machine without a display,

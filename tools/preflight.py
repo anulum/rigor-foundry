@@ -17,6 +17,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from tools._repository import ROOT
+from tools.command_limit import COMMAND_SECONDS
+from tools.hosted_checks import hosted_checks
 
 
 @dataclass(frozen=True)
@@ -29,7 +31,7 @@ class PreflightStep:
 
 
 def preflight_commands(
-    *, fast: bool, distribution_directory: Path = Path("dist")
+    *, fast: bool, distribution_directory: Path = Path("dist"), root: Path = ROOT
 ) -> tuple[PreflightStep, ...]:
     """Return the explicit, shell-free preflight command contract.
 
@@ -39,43 +41,22 @@ def preflight_commands(
         Omit documentation and distribution builds when true.
     distribution_directory:
         Output directory supplied to the build and artifact checks.
+    root:
+        Existing repository root, whose hosted quality job names the static checks.
 
     Returns
     -------
     tuple[PreflightStep, ...]
         Ordered gate commands, each using the current interpreter and a finite
-        wall-clock budget. Static Python gates include every maintained root.
+        wall-clock budget. They hold every static check of the hosted quality job.
     """
     python = sys.executable
-    python_roots = ("src", "tools", "tests", "fuzz", "benchmarks")
     commands = [
         PreflightStep((python, "-m", "tools.check_descriptive_production_naming"), 60),
-        PreflightStep((python, "-m", "tools.check_typos"), 60),
-        PreflightStep((python, "-m", "tools.audit"), 180),
-        PreflightStep((python, "-m", "ruff", "check", *python_roots), 180),
-        PreflightStep(
-            (python, "-m", "ruff", "format", "--check", *python_roots),
-            180,
+        *(
+            PreflightStep((python, "-m", *arguments), COMMAND_SECONDS)
+            for arguments in hosted_checks(root)
         ),
-        PreflightStep(
-            (python, "-m", "mypy", "--strict", *python_roots),
-            300,
-        ),
-        PreflightStep(
-            (
-                python,
-                "-m",
-                "bandit",
-                "-q",
-                "-c",
-                "pyproject.toml",
-                "-r",
-                "src/rigor_foundry",
-                "tools",
-            ),
-            300,
-        ),
-        PreflightStep((python, "-m", "reuse", "lint"), 180),
     ]
     if not fast:
         commands.extend(
@@ -163,10 +144,10 @@ def run_preflight(root: Path = ROOT, *, fast: bool = False) -> int:
         Omit documentation and distribution builds when true.
     """
     if fast:
-        return run_preflight_steps(preflight_commands(fast=True), root)
+        return run_preflight_steps(preflight_commands(fast=True, root=root), root)
     with TemporaryDirectory(prefix="rigor-foundry-preflight-") as distribution_directory:
         commands = preflight_commands(
-            fast=False, distribution_directory=Path(distribution_directory)
+            fast=False, distribution_directory=Path(distribution_directory), root=root
         )
         return run_preflight_steps(commands, root)
 
