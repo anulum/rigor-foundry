@@ -13,6 +13,10 @@ reads the committed tree through a :class:`~rigor_foundry.tier0_view.Tier0View`
 and returns ``y``, ``gap``, ``check``, ``n/a``, ``owner`` or ``pending``. The
 module stays AGPL-3.0-or-later as one of RIGOR-FOUNDRY's hybrid modules, by the
 rights holder's decision recorded in ``REUSE.toml``.
+
+The checker started these rows only at a ``[project]`` table. Here first-party source in
+any registered language starts them too, and :func:`source_status` keeps a marker that
+knows only some languages from answering for the others.
 """
 
 from __future__ import annotations
@@ -20,20 +24,23 @@ from __future__ import annotations
 import ast
 import re
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
+from .language_capabilities import LanguageName
 from .tier0_core_evidence import (
     ARM_RUNNER,
     MUTATION_NAME,
     NEXT_PYTHON,
-    PROPERTY_TOOL,
     SANITIZER,
     TEST_PATH,
-    UNPINNED_PROPERTY_TOOL,
     WARNINGS_ARE_ERRORS,
     benchmarks,
     fuzz_targets,
     notebooks,
+    python_mutation_tests,
+    python_property_tests,
+    rust_mutation_tests,
+    rust_property_tests,
 )
 from .tier0_rules_f import docker
 from .tier0_view import Rule, Status, Tier0View, always, at, stage
@@ -66,10 +73,7 @@ def mutation_testing_status(view: Tier0View) -> Status:
     return stage(
         view,
         "C",
-        lambda: (
-            view.has(r"mutmut|cosmic.?ray|cargo.?mutants")
-            or view.file(rf"^(\.github|tools|scripts)/.*{MUTATION_NAME}")
-        ),
+        lambda: python_mutation_tests(view) or rust_mutation_tests(view),
         True,
         "check" if view.file(TEST_PATH + MUTATION_NAME) else "gap",
     )
@@ -153,7 +157,7 @@ def has_python_api_break_gate(view: Tier0View) -> bool:
 
 def trained_weights_status(view: Tier0View) -> Status:
     """C48: no unsafe pickle/PyTorch weights in releases; signed safetensors; test fixtures emit ``check``."""
-    if not view.project:
+    if not view.implemented:
         return "pending"
     weight_files = [f for f in view.tracked_files() if WEIGHT_FILE_RE.search(f)]
     if not weight_files:
@@ -312,16 +316,37 @@ def _c(
     return at("C", ok, applies, absent)
 
 
+def has_python_package(view: Tier0View) -> bool:
+    """Return whether the repository builds a Python package, however it declares one."""
+    return (
+        view.project
+        or view.has(r"^\[build-system\]", view.pyproject)
+        or view.file(r"^setup\.py$")
+        or view.has(r"^\[metadata\]", view.committed.show("setup.cfg"))
+    )
+
+
+def _packaged(ok: Callable[[Tier0View], bool]) -> Rule:
+    """Return the rule of a row about a Python package's own files.
+
+    A ``pyproject.toml`` that only configures tools declares no package, so its absent
+    status is ``check``. The row does not apply to a repository with neither.
+    """
+
+    def check(view: Tier0View) -> Status:
+        package = has_python_package(view)
+        applies = package or bool(view.pyproject)
+        return stage(view, "C", lambda: ok(view), applies, "gap" if package else "check")
+
+    return check
+
+
 C_ROWS: tuple[tuple[str, Rule], ...] = (
     ("C01", _c(lambda view: view.project and view.file(r"py\.typed$"))),
     (
         "C02",
         _c(
-            lambda view: (
-                view.has(PROPERTY_TOOL)
-                or view.has(UNPINNED_PROPERTY_TOOL, view.pyproject)
-                or view.file(TEST_PATH + "hypothesis")
-            )
+            lambda view: python_property_tests(view) or rust_property_tests(view),
         ),
     ),
     ("C03", _c(lambda view: view.file(r"(^|/)fuzz/") or view.has(r"atheris|cargo[- ]fuzz"))),
@@ -492,18 +517,14 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
     ),
     (
         "C46",
-        _c(
+        _packaged(
             lambda view: (
                 view.has(r"^\s*license\s*=", view.pyproject)
                 and view.has(r"^\s*license-files\s*=", view.pyproject)
-            ),
-            lambda view: bool(view.pyproject),
+            )
         ),
     ),
-    (
-        "C47",
-        _c(lambda view: view.file(r"(^|/)pylock[^/]*\.toml$"), lambda view: bool(view.pyproject)),
-    ),
+    ("C47", _packaged(lambda view: view.file(r"(^|/)pylock[^/]*\.toml$"))),
     ("C48", trained_weights_status),
     (
         "C49",
@@ -526,6 +547,82 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
 )
 
 
+PYTHON_PRACTICES = frozenset({"C15", "C25", "C27", "C33"})
+"""Rows whose practice has no meaning without Python code."""
+
+PYTHON_MARKERS = frozenset(
+    {
+        "C01",
+        "C07",
+        "C18",
+        "C19",
+        "C20",
+        "C21",
+        "C22",
+        "C23",
+        "C24",
+        "C29",
+        "C31",
+        "C32",
+        "C34",
+    }
+)
+"""Rows whose practice fits every language while their marker knows only Python."""
+
+LANGUAGE_MARKERS: Mapping[str, Mapping[LanguageName, Callable[[Tier0View], bool]]] = {
+    "C02": {
+        "python": python_property_tests,
+        "rust": rust_property_tests,
+    },
+    "C05": {
+        "python": python_mutation_tests,
+        "rust": rust_mutation_tests,
+    },
+    "C08": {
+        "python": has_python_api_break_gate,
+        "rust": lambda view: view.has(r"cargo[- ]semver-checks"),
+    },
+}
+"""Rows whose marker knows Python and Rust, each language with its own part of the marker."""
+
+
+def source_status(view: Tier0View, row_id: str, rule: Rule) -> Status:
+    """Return a core row's status in a repository that has source but no ``[project]`` table.
+
+    Parameters
+    ----------
+    view : Tier0View
+        The repository, with first-party source.
+    row_id : str
+        The core row.
+    rule : Rule
+        The row's own rule.
+
+    Returns
+    -------
+    Status
+        ``n/a`` for a Python practice without Python code, ``check`` when the row's
+        marker does not know one of the repository's languages, otherwise the answer of
+        the marker. Shell counts only when it is the only language, so one helper script
+        does not hide the gaps of a Python or Rust repository.
+    """
+    languages = view.languages - {"shell"} or view.languages
+    if row_id in PYTHON_PRACTICES and "python" not in languages:
+        return "n/a"
+    if row_id in PYTHON_MARKERS and languages != {"python"}:
+        return "check"
+    markers = LANGUAGE_MARKERS.get(row_id)
+    if markers is None:
+        return rule(view)
+    if not languages <= markers.keys():
+        return "check"
+    if all(markers[language](view) for language in languages):
+        return "y"
+    status = rule(view)
+    # One language's tool closes the rule, never the row for the other language.
+    return "gap" if status == "y" else status
+
+
 def evaluate_core_rows(view: Tier0View) -> dict[str, Status]:
     """Return the status of every core row for one repository.
 
@@ -539,4 +636,6 @@ def evaluate_core_rows(view: Tier0View) -> dict[str, Status]:
     dict[str, Status]
         Row id to status, in profile order.
     """
-    return {row_id: rule(view) for row_id, rule in C_ROWS}
+    if view.project or not view.languages:
+        return {row_id: rule(view) for row_id, rule in C_ROWS}
+    return {row_id: source_status(view, row_id, rule) for row_id, rule in C_ROWS}

@@ -21,9 +21,12 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from functools import cached_property
 
+from rigor_foundry.language_capabilities import LanguageName
 from rigor_foundry.tier0_commit_hooks import TOOL_SCRIPT_RE
 from rigor_foundry.tier0_repository import CommittedTree, RemoteFacts, Tier0Snapshot
+from rigor_foundry.tier0_source import source_languages
 
 Status = str
 """One cell status of the profile's vocabulary (``y``, ``gap``, ``pending``, ``n/a``, ...)."""
@@ -160,6 +163,16 @@ class Tier0View:
     def project(self) -> bool:
         """Return whether ``pyproject.toml`` declares a ``[project]`` table."""
         return self.has(r"^\[project\]", self.pyproject)
+
+    @cached_property
+    def languages(self) -> frozenset[LanguageName]:
+        """Return the languages of the repository's first-party source."""
+        return source_languages(self.committed)
+
+    @property
+    def implemented(self) -> bool:
+        """Return whether the core stage has started, by a ``[project]`` table or by source."""
+        return self.project or bool(self.languages)
 
     @property
     def released(self) -> bool:
@@ -321,7 +334,7 @@ def stage(
     """
     if letter == "P" and not view.public:
         return "pending"
-    if letter == "C" and not view.project:
+    if letter == "C" and not view.implemented:
         return "pending"
     if letter == "R" and not view.released:
         return "pending"

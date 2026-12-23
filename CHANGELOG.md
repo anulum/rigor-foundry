@@ -960,6 +960,17 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `rigor tier0-audit` starts the core rows C01 to C50 at first-party source in any
+  language it knows, and no longer only at a `[project]` table.
+  - A repository with code and without that table goes from 50 `pending` cells to `gap`,
+    `check`, `n/a` or `y`. Its code did not change; the rows were not evaluated before.
+  - A row whose marker does not know one of the languages is `check`, never `y`. C15,
+    C25, C27 and C33 are `n/a` without Python code. C46 and C47 are `check` where
+    `pyproject.toml` only configures tools and nothing declares a package.
+  - Scaffolds stay `pending`: documentation, licences, CI files, tests alone, vendored
+    or generated code and bare package markers start nothing.
+  - A repository with a `[project]` table keeps every cell. Known limit: its code in
+    other languages is not judged by these rows, and the result does not say so.
 - An executed SARIF import no longer launches through util-linux `prlimit`.
   - Bubblewrap reports its sandbox child on an info descriptor and waits on a block
     descriptor. RigorFoundry confirms that child as Bubblewrap's own, the first

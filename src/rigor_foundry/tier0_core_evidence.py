@@ -22,15 +22,18 @@ _INSTALLED_HYPOTHESIS = words_in_order(r"(?:\binstall|--with)\b", r"\bhypothesis
 PROPERTY_TOOL = (
     rf"\bhypothesis(?:\[[\w,-]+\])?\s*[<>=~!]=?\s*\d|{_INSTALLED_HYPOTHESIS}"
     r"|^[ \t]*(?:-\s+)?hypothesis\s*\\?$|(?-i:\bHYPOTHESIS_)|--hypothesis"
-    r"|\bfrom\s+hypothesis[\w.]*\s+import\b|\bimport\s+hypothesis\b|\bproptest\b"
+    r"|\bfrom\s+hypothesis[\w.]*\s+import\b|\bimport\s+hypothesis\b"
 )
-"""The hypothesis package or proptest in use, never the word ``hypothesis`` in a text."""
+"""The hypothesis package in use, never the word ``hypothesis`` in a text."""
 
 UNPINNED_PROPERTY_TOOL = r"[\"']hypothesis(?:\[[\w,-]+\])?[\"']"
 """The package without a version, which only ``pyproject.toml`` can tell from a word."""
 
 MUTATION_NAME = r"(?<![A-Za-z])muta(?:nt|tion)"
 """Either word in the name of a repository's own mutation tool, never a ``permutation``."""
+
+OWN_MUTATION_TOOL = rf"^(\.github|tools|scripts)/.*{MUTATION_NAME}"
+"""A mutation tool or workflow of the repository, by its path."""
 
 SANITIZER = (
     r"sanitizers?[\"']?\s*[=:]\s*(?:\[[^\[\]]*?|(?:-\s+\S+\s+){0,9}-\s+)?"
@@ -77,6 +80,30 @@ ARM_RUNNER = (
 
 TEST_PATH = r"^(?>.*?(?<![^/\n])tests?/).*"
 """A path from its start past its first test directory, for the name that has to follow."""
+
+
+def python_property_tests(view: Tier0View) -> bool:
+    """Return whether the repository uses hypothesis."""
+    return (
+        view.has(PROPERTY_TOOL)
+        or view.has(UNPINNED_PROPERTY_TOOL, view.pyproject)
+        or view.file(TEST_PATH + "hypothesis")
+    )
+
+
+def rust_property_tests(view: Tier0View) -> bool:
+    """Return whether the repository uses proptest."""
+    return view.has(r"\bproptest\b")
+
+
+def python_mutation_tests(view: Tier0View) -> bool:
+    """Return whether the repository uses a Python mutation tool or has its own."""
+    return view.has(r"mutmut|cosmic.?ray") or view.file(OWN_MUTATION_TOOL)
+
+
+def rust_mutation_tests(view: Tier0View) -> bool:
+    """Return whether the repository uses cargo-mutants or has its own mutation tool."""
+    return view.has(r"cargo.?mutants") or view.file(OWN_MUTATION_TOOL)
 
 
 def notebooks(view: Tier0View) -> bool:

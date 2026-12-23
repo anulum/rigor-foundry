@@ -205,6 +205,7 @@ class CommittedTree:
     files: tuple[str, ...]
     runner: GitRunner = field(compare=False, repr=False)
     gitlinks: frozenset[str] = frozenset()
+    symlinks: frozenset[str] = frozenset()
 
     @property
     def unborn_head(self) -> bool:
@@ -628,22 +629,11 @@ def resolve_committed_revision(runner: GitRunner, path: Path) -> str:
     return _resolve_head(runner, _repository_root(runner, path))
 
 
-def _list_tree(
-    runner: GitRunner, root: Path, revision: str
-) -> tuple[tuple[str, ...], frozenset[str]]:
-    """Return the tracked paths at ``revision`` and the subset that are submodule gitlinks."""
+def _list_tree(runner: GitRunner, root: Path, revision: str) -> dict[str, bytes]:
+    """Return the tracked paths at ``revision`` in tree order, each with its Git file mode."""
     _code, listing = _run(runner, root, "ls-tree", "-rz", revision)
-    files: list[str] = []
-    gitlinks: set[str] = set()
-    for entry in listing.split(b"\0"):
-        if not entry:
-            continue
-        meta, _tab, raw_name = entry.partition(b"\t")
-        name = os.fsdecode(raw_name)
-        files.append(name)
-        if meta.split(b" ")[1:2] == [b"commit"]:
-            gitlinks.add(name)
-    return tuple(files), frozenset(gitlinks)
+    entries = (entry.partition(b"\t") for entry in listing.split(b"\0") if entry)
+    return {os.fsdecode(name): meta.split(b" ")[0] for meta, _tab, name in entries}
 
 
 def read_committed_tree(
@@ -686,13 +676,14 @@ def read_committed_tree(
         if code != 0:
             raise RepositoryError(f"pinned revision {revision} is not a commit of {name}")
         resolved = revision
-    files, gitlinks = _list_tree(runner, root, resolved) if resolved else ((), frozenset())
+    modes = _list_tree(runner, root, resolved) if resolved else {}
     return CommittedTree(
         name=name,
         path=root,
         kind=kind,
         revision=resolved,
-        files=files,
+        files=tuple(modes),
         runner=runner,
-        gitlinks=gitlinks,
+        gitlinks=frozenset(name for name, mode in modes.items() if mode == b"160000"),
+        symlinks=frozenset(name for name, mode in modes.items() if mode == b"120000"),
     )

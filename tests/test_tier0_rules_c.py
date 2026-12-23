@@ -111,8 +111,8 @@ def test_a_complete_repository_satisfies_every_core_row(tmp_path: Path) -> None:
     assert {row: status for row, status in statuses.items() if status != "y"} == {}
 
 
-def test_core_rows_wait_for_a_python_project(tmp_path: Path) -> None:
-    """Without a ``[project]`` table every core row is still ``pending``."""
+def test_core_rows_wait_for_a_project_or_source(tmp_path: Path) -> None:
+    """Without a ``[project]`` table and without source every core row is ``pending``."""
     statuses = evaluate_core_rows(_view(tmp_path / "unprojected", {"README.md": "# x\n"}))
     assert set(statuses.values()) == {"pending"}
 
@@ -175,8 +175,8 @@ def test_trained_weights_separate_fixtures_unsafe_files_and_signed_safetensors(
     assert _row(_view(tmp_path / "weights", {"pyproject.toml": PROJECT, **files}), "C48") == status
 
 
-def test_trained_weights_wait_for_a_project_table(tmp_path: Path) -> None:
-    """C48 waits for a ``[project]`` table like every core row."""
+def test_trained_weights_wait_for_the_core_stage(tmp_path: Path) -> None:
+    """C48 waits for a ``[project]`` table or source like every core row."""
     files = {"pyproject.toml": "[tool.ruff]\nline-length = 99\n", "models/w.pkl": "w\n"}
     assert _row(_view(tmp_path / "tool-only", files), "C48") == "pending"
 

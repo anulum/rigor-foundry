@@ -201,6 +201,40 @@ practice where it configures or runs it. It does not prove that the last run pas
 The result is printed, or written to a new file with `--out`. The command exits 0
 once the audit is complete, whatever the cells say.
 
+### When the core rows start
+
+The C rows leave `pending` when `pyproject.toml` has a `[project]` table, or when the
+commit holds first-party source. That is a file in C or C++, Go, JavaScript, Julia,
+Lean, Mojo, Python, Rust, shell, SystemVerilog, TypeScript or Verilog, repository tools
+and scripts included. These files do not count:
+
+- **By place:** anything below `.github/`, `docs/` or `doc/`, in a test directory, or in
+  a directory for vendored code such as `vendor` or `node_modules`, and symbolic links.
+  `external` counts as such a directory at the top of the repository only.
+- **By name:** test files such as `rank_test.go`, and generated files such as
+  `rank_pb2.py`, `rank.pb.go` and `rank.min.js`.
+- **By text:** a file that says `@generated` or `DO NOT EDIT` in a comment before its
+  first statement, and a bare package marker such as an `__init__.py` with only a
+  docstring.
+
+In a repository without a `[project]` table, a row answers only for languages that its
+marker knows:
+
+| Rows | Marker knows | Otherwise |
+| --- | --- | --- |
+| C15, C25, C27, C33 | practices of Python itself | `n/a` without Python code |
+| C01, C07, C18 to C24, C29, C31, C32, C34 | Python | `check` when there is another language |
+| C02, C05, C08 | Python and Rust, each with its own tool | `check` when there is a third language |
+
+Shell counts here only when it is the only language, so a helper script does not turn
+the rows of a Python repository into `check`.
+
+C46 and C47 are about a Python package. They are `check` when `pyproject.toml` only
+configures tools and nothing else declares a package.
+
+**Known limit.** A repository with a `[project]` table keeps the answers it always had.
+Its code in other languages is not judged by these rows, and the result does not say so.
+
 `--sarif-out` writes the result as SARIF 2.1.0 as well. A `gap` becomes an error,
 a `check` a warning and an `owner` row a note; other statuses are not findings.
 Each profile row is a rule `tier0/<row>`.
