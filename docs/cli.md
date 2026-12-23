@@ -182,6 +182,8 @@ profile row (all 133), the status counts, and the digests of the inputs it used.
   - The command refuses a snapshot whose `revision` is not the audited commit. It does
     not compare `repository`, because a local checkout does not prove its name on
     GitHub.
+  - `python -m tools.capture_release_facts` writes such a file from a checkout of this
+    repository. See [Capturing the facts of a commit](#capturing-the-facts-of-a-commit).
 - **Owner decision records** (`--decision-record`, repeatable) are hashed. Their
   digests are the decisions the AGPL baseline row accepts.
 - **The evidence folder** (`--evidence-root`) is searched for sealed SLSA
@@ -210,6 +212,30 @@ image is pinned by digest.
 
 The result is printed, or written to a new file with `--out`. The command exits 0
 once the audit is complete, whatever the cells say.
+
+### Capturing the facts of a commit
+
+```bash
+python -m tools.capture_release_facts \
+  --repository owner/name --revision FULL_COMMIT_ID --pypi-project name \
+  --output NEW_DIRECTORY
+```
+
+This program is part of the repository and not of the package, because the package opens
+no network connection. It reads from `api.github.com` and `pypi.org`, changes nothing
+there and writes two files:
+
+- `snapshot.json` (`rigor.tier0.snapshot.v2`) has the repository's settings and whether
+  PyPI has a release of the project. `tag_verified` is `true` when GitHub verified the
+  signature of every `v*` tag of the commit, `false` when it did not, and empty for a
+  commit without such a tag.
+- `ci-jobs.json` (`rigor.github.jobs.v1`) has every workflow run of the commit with its
+  workflow file, event and attempt, and the last result and address of each job.
+
+The program takes a token from the environment variable `GITHUB_TOKEN`. It has to belong
+to an account that administers the repository, because GitHub hides settings from others.
+An answer that is refused or has another form ends the program with status 2 and no file.
+It is never read as a setting that is switched off.
 
 ### When the core rows start
 

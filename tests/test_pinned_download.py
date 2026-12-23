@@ -13,25 +13,22 @@ import contextlib
 import dataclasses
 import io
 import itertools
-import os
 import select
 import socket
-import ssl
 import struct
 import subprocess
 import sys
-import threading
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 import pytest
 from hang_guard import HANG_GUARD_SECONDS
-from tls_origin import issue_certificate
+from tls_origin import issue_certificate, serve_https
 
-from tools.pinned_download import PinnedAsset, download, fetch
+from tools.pinned_download import PinnedAsset, RefusedRequest, download, fetch
 
 _BODY = bytes(range(256)) * 16
 _RETRY_LINE = "retrying the download of the test asset after a transport failure"
@@ -45,6 +42,7 @@ class Origin:
     answers: list[Callable[[BaseHTTPRequestHandler], None]] = field(default_factory=list)
     requests: list[str] = field(default_factory=list)
     arrivals: list[float] = field(default_factory=list)
+    headers: list[dict[str, str]] = field(default_factory=list)
 
     def asset(
         self, *, size: int = len(_BODY), exact: bool = False, pause: float = 2.0
@@ -216,52 +214,23 @@ def origin(certificate: tuple[Path, Path]) -> Iterator[Origin]:
     Origin
         The server's port, its answers and its requests.
     """
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.minimum_version = ssl.TLSVersion.TLSv1_2
-    context.load_cert_chain(*certificate)
     state = Origin(0)
 
-    class Handler(BaseHTTPRequestHandler):
-        """Give the next answer to each request."""
+    def respond(handler: BaseHTTPRequestHandler) -> None:
+        """Record the request and give the next answer.
 
-        def setup(self) -> None:
-            """Negotiate TLS on the accepted connection."""
-            self.request = context.wrap_socket(self.request, server_side=True)
-            super().setup()
+        Parameters
+        ----------
+        handler : BaseHTTPRequestHandler
+            The request's handler.
+        """
+        state.arrivals.append(time.monotonic())
+        state.requests.append(handler.path)
+        state.headers.append(dict(handler.headers.items()))
+        state.answers.pop(0)(handler)
 
-        def do_GET(self) -> None:
-            """Record the request and give the next answer."""
-            state.arrivals.append(time.monotonic())
-            state.requests.append(self.path)
-            state.answers.pop(0)(self)
-
-        def log_message(self, format: str, *args: object) -> None:
-            """Keep the request lines out of the test's output.
-
-            Parameters
-            ----------
-            format : str
-                The message format the base class passes.
-            *args : object
-                Its arguments.
-            """
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    server.daemon_threads = True
-    state.port = server.server_port
-    worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
-    worker.start()
-    settings = {"SSL_CERT_FILE": str(certificate[0]), "no_proxy": "*", "NO_PROXY": "*"}
-    before = dict(os.environ)
-    os.environ.update(settings)
-    try:
+    with serve_https(certificate, respond) as state.port:
         yield state
-    finally:
-        os.environ.clear()
-        os.environ.update(before)
-        server.shutdown()
-        server.server_close()
-        worker.join()
 
 
 @pytest.mark.parametrize("exact", [False, True])
@@ -274,6 +243,52 @@ def test_a_whole_body_is_fetched_once(
     assert fetch(origin.asset(exact=exact)) == _BODY
     assert origin.requests == ["/asset"]
     assert capsys.readouterr().err == ""
+
+
+def test_further_headers_are_sent_after_a_redirect_too_and_never_shown(origin: Origin) -> None:
+    """An asset's own headers reach its hosts, and its text form leaves them out."""
+    asset = dataclasses.replace(origin.asset(), headers=(("Authorization", "Bearer hidden"),))
+    origin.answers = [_status(302, Location=f"https://localhost:{origin.port}/moved"), _WHOLE]
+    assert fetch(asset) == _BODY
+    assert [sent["Authorization"] for sent in origin.headers] == ["Bearer hidden"] * 2
+    assert "hidden" not in repr(asset) and "headers" not in repr(asset)
+
+
+def test_a_client_error_carries_its_status_and_the_start_of_its_body(origin: Origin) -> None:
+    """The caller learns why the server refused; a body that does not arrive is empty."""
+
+    def refuse(handler: BaseHTTPRequestHandler) -> None:
+        """Refuse with a body that is longer than the part kept.
+
+        Parameters
+        ----------
+        handler : BaseHTTPRequestHandler
+            The request's handler.
+        """
+        handler.send_response(403)
+        handler.end_headers()
+        handler.wfile.write(b"why" * 30_000)
+
+    def refuse_and_stall(handler: BaseHTTPRequestHandler) -> None:
+        """Send the head of a refusal, then nothing until the client hangs up.
+
+        Parameters
+        ----------
+        handler : BaseHTTPRequestHandler
+            The request's handler.
+        """
+        handler.send_response(404)
+        handler.send_header("Content-Length", "100")
+        handler.end_headers()
+        select.select([handler.connection], [], [], 20.0)
+
+    origin.answers = [refuse, refuse_and_stall]
+    refusals = []
+    for _attempt in range(2):
+        with pytest.raises(RefusedRequest) as refusal:
+            fetch(dataclasses.replace(origin.asset(), timeout=4.0))
+        refusals.append((refusal.value.status, refusal.value.body))
+    assert refusals == [(403, (b"why" * 30_000)[: 64 * 1024]), (404, b"")]
 
 
 def test_a_shorter_body_is_whole_when_the_size_is_a_bound(origin: Origin) -> None:

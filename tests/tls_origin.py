@@ -16,9 +16,14 @@ authentication purpose that strict verification (Python 3.13 and later) requires
 
 from __future__ import annotations
 
+import contextlib
 import datetime
 import ipaddress
-from collections.abc import Sequence
+import os
+import ssl
+import threading
+from collections.abc import Callable, Iterator, Sequence
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from cryptography import x509
@@ -92,3 +97,67 @@ def issue_certificate(
         )
     )
     return certificate_file, key_file
+
+
+@contextlib.contextmanager
+def serve_https(
+    certificate: tuple[Path, Path], respond: Callable[[BaseHTTPRequestHandler], None]
+) -> Iterator[int]:
+    """Run an HTTPS server on the loopback address that this process trusts until the end.
+
+    The trust and the way around a proxy come from the process's environment, which is
+    put back afterwards.
+
+    Parameters
+    ----------
+    certificate : tuple[Path, Path]
+        The server's certificate and key.
+    respond : Callable[[BaseHTTPRequestHandler], None]
+        What answers each GET request.
+
+    Yields
+    ------
+    int
+        The server's port.
+    """
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(*certificate)
+
+    class Handler(BaseHTTPRequestHandler):
+        """Hand each request over TLS to ``respond``."""
+
+        def setup(self) -> None:
+            """Negotiate TLS on the accepted connection."""
+            self.request = context.wrap_socket(self.request, server_side=True)
+            super().setup()
+
+        def do_GET(self) -> None:
+            """Answer the request."""
+            respond(self)
+
+        def log_message(self, format: str, *args: object) -> None:
+            """Keep the request lines out of the test's output.
+
+            Parameters
+            ----------
+            format : str
+                The message format the base class passes.
+            *args : object
+                Its arguments.
+            """
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.daemon_threads = True
+    worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
+    worker.start()
+    before = dict(os.environ)
+    os.environ.update({"SSL_CERT_FILE": str(certificate[0]), "no_proxy": "*", "NO_PROXY": "*"})
+    try:
+        yield server.server_port
+    finally:
+        os.environ.clear()
+        os.environ.update(before)
+        server.shutdown()
+        server.server_close()
+        worker.join()

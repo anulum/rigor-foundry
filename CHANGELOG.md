@@ -11,6 +11,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `rigor.tier0.snapshot.v2`. It also names the GitHub repository and the commit it was
   captured for, both required. A snapshot of another commit is refused. The first form
   is still read.
+- `python -m tools.capture_release_facts` writes that snapshot and the results of every
+  workflow job of the commit (`rigor.github.jobs.v1`) from GitHub's and PyPI's answers.
+  An answer that it cannot read ends it without a file.
 - `python -m tools.check_typos` (`make typos`) runs the pinned Typos release, and the
   local preflight includes it. The hosted quality job alone ran it before, so a
   misspelt word was found only after the push.

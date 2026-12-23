@@ -21,7 +21,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import IO, BinaryIO
 from urllib.parse import urlparse
 
@@ -32,6 +32,7 @@ GITHUB_RELEASE_HOSTS = frozenset({"github.com", "release-assets.githubuserconten
 # five attempts add up to thirty seconds, and each such answer took ten seconds or more.
 _ATTEMPTS = 5
 _CHUNK_BYTES = 1024 * 1024
+_REFUSAL_BYTES = 64 * 1024
 
 
 @dataclass(frozen=True)
@@ -54,6 +55,9 @@ class PinnedAsset:
         The seconds one network operation may take.
     pause : float
         The seconds before the second attempt. Every later wait is twice as long.
+    headers : tuple[tuple[str, str], ...]
+        Further request headers, which the asset's text form leaves out because they
+        may hold a token. Every host of the asset receives them after a redirect.
     """
 
     name: str
@@ -63,11 +67,31 @@ class PinnedAsset:
     exact: bool = False
     timeout: float = 30.0
     pause: float = 2.0
+    headers: tuple[tuple[str, str], ...] = field(default=(), repr=False)
 
     @property
     def waits(self) -> tuple[float, ...]:
         """The seconds between one attempt and the next, in their order."""
         return tuple(self.pause * 2**step for step in range(_ATTEMPTS - 1))
+
+
+class RefusedRequest(RuntimeError):
+    """The server answered with a client error, which is final.
+
+    Parameters
+    ----------
+    name : str
+        The asset's name in messages.
+    status : int
+        The answer's HTTP status.
+    body : bytes
+        The first part of the answer's body.
+    """
+
+    def __init__(self, name: str, status: int, body: bytes) -> None:
+        super().__init__(f"cannot retrieve pinned {name}")
+        self.status = status
+        self.body = body
 
 
 class _TransferFailure(Exception):
@@ -173,6 +197,29 @@ def _expected_size(asset: PinnedAsset, declared: str | None) -> int | None:
     return size
 
 
+def _refusal(asset: PinnedAsset, answer: urllib.error.HTTPError) -> RefusedRequest:
+    """Return the refusal that an HTTP client error stands for.
+
+    Parameters
+    ----------
+    asset : PinnedAsset
+        The asset that is fetched.
+    answer : urllib.error.HTTPError
+        The answer.
+
+    Returns
+    -------
+    RefusedRequest
+        The refusal, with as much of the body as arrived.
+    """
+    try:
+        with answer:
+            body = answer.read(_REFUSAL_BYTES)
+    except (OSError, http.client.HTTPException):
+        body = b""
+    return RefusedRequest(asset.name, answer.code, body)
+
+
 def _transfer(asset: PinnedAsset) -> Iterator[bytes]:
     """Yield the asset's bytes from one attempt.
 
@@ -189,14 +236,14 @@ def _transfer(asset: PinnedAsset) -> Iterator[bytes]:
     Raises
     ------
     RuntimeError
-        The server refuses the request, or it or the asset names an address or a size
-        that the asset does not allow.
+        The server or the asset names an address or a size that the asset does not
+        allow. A client error is the subclass :class:`RefusedRequest`.
     _TransferFailure
         The connection or the server failed, or the body ended early.
     """
     _require_trusted(asset, asset.url)
     opener = urllib.request.build_opener(_TrustedRedirects(asset))
-    opener.addheaders = [("User-Agent", "rigor-foundry-installer/1")]
+    opener.addheaders = [("User-Agent", "rigor-foundry-installer/1"), *asset.headers]
     try:
         with opener.open(asset.url, timeout=asset.timeout) as response:
             expected = _expected_size(asset, response.headers.get("Content-Length"))
@@ -214,7 +261,7 @@ def _transfer(asset: PinnedAsset) -> Iterator[bytes]:
             )
     except (OSError, http.client.HTTPException) as exc:
         if isinstance(exc, urllib.error.HTTPError) and exc.code < 500:
-            raise RuntimeError(f"cannot retrieve pinned {asset.name}") from exc
+            raise _refusal(asset, exc) from exc
         raise _TransferFailure from exc
 
 
