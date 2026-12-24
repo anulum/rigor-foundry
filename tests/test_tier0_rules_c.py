@@ -402,6 +402,7 @@ def measure(tree):
     return visitor.violations
 """
 CEILINGS = "[ceilings]\nDOC101 = 2\n"
+FINDINGS = '[findings."src/a.py"]\n"Shape.scale" = ["DOC101", "DOC103"]\n'
 
 
 @pytest.mark.parametrize(
@@ -410,6 +411,13 @@ CEILINGS = "[ceilings]\nDOC101 = 2\n"
         ("python -m tools.budget", VISITOR_GATE, CEILINGS, "y"),
         ("python -m tools.check_docstring_budget", VISITOR_GATE, CEILINGS, "y"),
         ("python -m tools.budget", VISITOR_GATE, "[ceilings]", "y"),
+        ("python -m tools.budget", VISITOR_GATE, FINDINGS, "y"),
+        ("python -m tools.budget", VISITOR_GATE, "[findings]", "y"),
+        ('python -m tools.budget --base "$BASE"', VISITOR_GATE, FINDINGS, "y"),
+        ("python -m tools.budget --base=HEAD~1  # compare", VISITOR_GATE, FINDINGS, "y"),
+        ("python -m tools.budget --base x --help", VISITOR_GATE, FINDINGS, "gap"),
+        ("python -m tools.budget --write docstrings.json", VISITOR_GATE, FINDINGS, "gap"),
+        ("python -m tools.budget --base x || true", VISITOR_GATE, FINDINGS, "gap"),
         ("python -m tools.budget --help", VISITOR_GATE, CEILINGS, "gap"),
         ("python -m tools.budget_more", VISITOR_GATE, CEILINGS, "gap"),
         ("python -m tools.budget || true", VISITOR_GATE, CEILINGS, "gap"),
@@ -435,6 +443,14 @@ CEILINGS = "[ceilings]\nDOC101 = 2\n"
         ("python -m tools.budget", VISITOR_GATE, "[ceilings", "gap"),
         ("python -m tools.budget", VISITOR_GATE, "[ceilings]\nDOC101 = true", "gap"),
         ("python -m tools.budget", VISITOR_GATE, "[ceilings]\nDOC101 = -1", "gap"),
+        ("python -m tools.budget", VISITOR_GATE, "[ceilings]\nD101 = 1", "gap"),
+        ("python -m tools.budget", VISITOR_GATE, "ceilings = 1", "gap"),
+        ("python -m tools.budget", VISITOR_GATE, "findings = 1", "gap"),
+        ("python -m tools.budget", VISITOR_GATE, "[findings]\nadd = 1", "gap"),
+        ("python -m tools.budget", VISITOR_GATE, "[findings.a]\nadd = 1", "gap"),
+        ("python -m tools.budget", VISITOR_GATE, "[findings.a]\nadd = [1]", "gap"),
+        ("python -m tools.budget", VISITOR_GATE, '[findings.a]\nadd = ["D101"]', "gap"),
+        ("python -m tools.budget", VISITOR_GATE, "[limits]\nDOC101 = 1", "gap"),
     ],
 )
 def test_docstring_visitor_in_committed_ci(

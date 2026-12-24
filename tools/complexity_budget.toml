@@ -378,7 +378,7 @@ _script_enforces_conventional_commits = 20
 [ceilings."src/rigor_foundry/tier0_rules_c.py"]
 _runs_pydoclint = 12
 _script_calls_griffe_breaking = 15
-_visitor_budget = 12
+_visitor_budget = 11
 has_docstring_enforcement = 12
 
 [ceilings."src/rigor_foundry/tier0_slsa_packets.py"]

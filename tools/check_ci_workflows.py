@@ -62,19 +62,25 @@ python -m pytest tests/test_context_source_resolution.py tests/test_context_sour
 """,
 }
 
-# Tier 0 v2 row C23: pydoclint holds the package's docstrings to the recorded budget.
-DOCSTRING_BUDGET_STEP = {
-    "name": "Docstring consistency budget (pydoclint)",
-    "run": "python -m tools.check_docstring_budget",
+# The commit whose records a change may not exceed: the last pushed one, or the pull
+# request's base.
+BUDGET_BASE = {
+    "BASE": "${{ github.event.pull_request.base.sha || github.event.before || github.sha }}"
 }
 
-# Every function keeps to the complexity limit or to its own ceiling,
-# and the record allows no more than the last pushed commit or the pull request's base.
+# Audit row C23: pydoclint finds nothing in the package's docstrings beyond the record.
+DOCSTRING_BUDGET_STEP = {
+    "name": "Docstring consistency budget (pydoclint)",
+    "env": BUDGET_BASE,
+    "run": """git fetch --no-tags --depth=1 origin "$BASE"
+python -m tools.check_docstring_budget --base "$BASE"
+""",
+}
+
+# Every function keeps to the complexity limit or to its own ceiling.
 COMPLEXITY_BUDGET_STEP = {
     "name": "Complexity budget (Ruff C901)",
-    "env": {
-        "BASE": "${{ github.event.pull_request.base.sha || github.event.before || github.sha }}"
-    },
+    "env": BUDGET_BASE,
     "run": """git fetch --no-tags --depth=1 origin "$BASE"
 python -m tools.check_complexity_budget --base "$BASE"
 """,

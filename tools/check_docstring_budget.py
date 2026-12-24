@@ -5,154 +5,101 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — pydoclint docstring consistency budget
-"""Hold the package's pydoclint findings to the ceilings recorded per rule.
+"""Hold the package's pydoclint findings to the ones recorded for each definition.
 
 Ruff's pydocstyle rules already require a NumPy docstring on every public object.
 pydoclint checks that each docstring agrees with its signature: the documented
 arguments with their types and defaults, returns, yields, raised exceptions and
 class attributes. This gate runs pydoclint's visitor in process over every module
-of the package, with the options in ``[tool.pydoclint]``, and compares the number
-of findings per rule with the ceilings in ``tools/docstring_budget.toml``.
+of the package, with the options in ``[tool.pydoclint]``, and compares the rules
+that each class or function breaks with ``tools/docstring_budget.toml``.
 
-A count above its ceiling fails. So does a count below it, until the ceiling is
-lowered in the same change, and a rule with no findings left must lose its entry.
-Ceilings therefore only fall.
+A finding that is not recorded fails. So does a recorded one that is gone, until its
+entry is removed in the same change. The record is also compared with the one in a base
+commit: a change cannot add to it, nor can it loosen the options. The record therefore
+only shrinks, and a new, renamed or moved definition agrees with its signature.
 """
 
 from __future__ import annotations
 
+import argparse
 import ast
 import re
 import sys
 import tomllib
 from collections import Counter
+from collections.abc import Sequence
 from importlib import import_module
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+from tools._repository import ROOT
+from tools.budget_record import Definition, definition_names, text_at
+
+CONFIGURATION = "pyproject.toml"
 BUDGET = "tools/docstring_budget.toml"
 PACKAGE = "src/rigor_foundry"
-# The [tool.pydoclint] keys this gate applies, and the visitor argument each one sets.
 OPTIONS = {
-    "style": "style",
-    "skip-checking-short-docstrings": "skipCheckingShortDocstrings",
-    "check-arg-defaults": "checkArgDefaults",
+    "style": "numpy",
+    "skip-checking-short-docstrings": True,
+    "check-arg-defaults": True,
 }
+"""What ``[tool.pydoclint]`` has to say, so that every run of the tool agrees with the gate."""
+
 _RULE = re.compile(r"DOC[0-9]+")
 
 
-def visitor_arguments(pyproject: Path) -> dict[str, object]:
-    """Return pydoclint's visitor arguments from ``[tool.pydoclint]``.
+def require_options(configuration: str) -> None:
+    """Refuse a configuration that pydoclint reads otherwise than this gate.
 
     Parameters
     ----------
-    pyproject : Path
-        The project's ``pyproject.toml``.
-
-    Returns
-    -------
-    dict[str, object]
-        The visitor's keyword arguments.
+    configuration : str
+        The text of the project's ``pyproject.toml``.
 
     Raises
     ------
     ValueError
-        If the table is missing, does not set the NumPy style, or names an option
-        this gate does not apply.
+        Unless ``[tool.pydoclint]`` sets exactly the options of the gate.
     """
-    options = tomllib.loads(pyproject.read_text(encoding="utf-8")).get("tool", {}).get("pydoclint")
-    if not isinstance(options, dict) or options.get("style") != "numpy":
-        raise ValueError('[tool.pydoclint] must set style = "numpy"')
-    unknown = sorted(set(options) - set(OPTIONS))
-    if unknown:
-        raise ValueError(f"[tool.pydoclint] sets options this gate does not apply: {unknown}")
-    return {OPTIONS[key]: value for key, value in options.items()}
+    if tomllib.loads(configuration).get("tool", {}).get("pydoclint") != OPTIONS:
+        raise ValueError(f"[tool.pydoclint] must set exactly {OPTIONS}")
 
 
-def read_ceilings(budget: Path) -> dict[str, int]:
-    """Return the recorded ceilings.
+def read_record(files: object) -> dict[Definition, Counter[str]]:
+    """Return the recorded findings.
 
     Parameters
     ----------
-    budget : Path
-        The budget file.
+    files : object
+        The value of ``findings`` in the budget file.
 
     Returns
     -------
-    dict[str, int]
-        The ceiling of each pydoclint rule.
+    dict[Definition, Counter[str]]
+        The rules that each recorded definition breaks.
 
     Raises
     ------
     ValueError
-        Unless ``[ceilings]`` maps pydoclint rule codes to positive integers.
+        Unless it maps files to tables of definitions, each with a list of rule codes.
     """
-    ceilings = tomllib.loads(budget.read_text(encoding="utf-8")).get("ceilings")
-    if not isinstance(ceilings, dict) or not all(
-        _RULE.fullmatch(code) and type(limit) is int and limit > 0
-        for code, limit in ceilings.items()
-    ):
-        raise ValueError(f"{BUDGET} must map pydoclint rule codes to positive integers")
-    return ceilings
+    if not isinstance(files, dict) or not all(isinstance(table, dict) for table in files.values()):
+        raise ValueError(f"{BUDGET} must map each file to a table of its definitions")
+    record: dict[Definition, Counter[str]] = {}
+    for path, table in files.items():
+        for name, codes in table.items():
+            if (
+                not isinstance(codes, list)
+                or not codes
+                or not all(isinstance(code, str) and _RULE.fullmatch(code) for code in codes)
+            ):
+                raise ValueError(f"{BUDGET}: {path} {name} needs a list of pydoclint rule codes")
+            record[path, name] = Counter(codes)
+    return record
 
 
-def findings(package: Path, arguments: dict[str, object]) -> Counter[str]:
-    """Count pydoclint's findings per rule over every module of the package.
-
-    Parameters
-    ----------
-    package : Path
-        The package directory.
-    arguments : dict[str, object]
-        pydoclint's visitor arguments.
-
-    Returns
-    -------
-    Counter[str]
-        The number of findings of each rule.
-    """
-    visitor_class = import_module("pydoclint.visitor").Visitor
-    counts: Counter[str] = Counter()
-    for path in sorted(package.rglob("*.py")):
-        visitor = visitor_class(**arguments)
-        visitor.visit(ast.parse(path.read_bytes(), filename=str(path)))
-        counts.update(violation.fullErrorCode for violation in visitor.violations)
-    return counts
-
-
-def budget_errors(counts: Counter[str], ceilings: dict[str, int]) -> list[str]:
-    """Return every way the counts depart from the recorded ceilings.
-
-    Parameters
-    ----------
-    counts : Counter[str]
-        The findings of each rule.
-    ceilings : dict[str, int]
-        The recorded ceiling of each rule.
-
-    Returns
-    -------
-    list[str]
-        One message per departing rule, in rule order; empty when the counts and
-        the ceilings agree.
-    """
-    errors: list[str] = []
-    for code in sorted(set(counts) | set(ceilings)):
-        found = counts[code]
-        ceiling = ceilings.get(code)
-        if ceiling is None:
-            errors.append(f"{code}: {found} findings and no recorded ceiling")
-        elif found > ceiling:
-            errors.append(f"{code}: {found} findings, above the ceiling of {ceiling}")
-        elif found == 0:
-            errors.append(f"{code}: no findings left; remove its ceiling")
-        elif found < ceiling:
-            errors.append(f"{code}: {found} findings, below the ceiling of {ceiling}; lower it")
-    return errors
-
-
-def main(root: Path = ROOT) -> int:
-    """Check the package's findings against the recorded ceilings.
+def findings(root: Path) -> dict[Definition, Counter[str]]:
+    """Return the rules that each definition of the package breaks.
 
     Parameters
     ----------
@@ -161,25 +108,118 @@ def main(root: Path = ROOT) -> int:
 
     Returns
     -------
-    int
-        0 when the counts equal the ceilings, 1 when they depart, and 2 when the
-        configuration or the budget cannot be read.
+    dict[Definition, Counter[str]]
+        The number of findings of each rule, for each definition that has one.
     """
+    visitor_class = import_module("pydoclint.visitor").Visitor
+    found: dict[Definition, Counter[str]] = {}
+    for path in sorted((root / PACKAGE).rglob("*.py")):
+        source = path.read_bytes()
+        visitor = visitor_class(
+            style="numpy", skipCheckingShortDocstrings=True, checkArgDefaults=True
+        )
+        visitor.visit(ast.parse(source))
+        names = definition_names(source) if visitor.violations else {}
+        for violation in visitor.violations:
+            definition = (path.relative_to(root).as_posix(), names[violation.line])
+            found.setdefault(definition, Counter())[violation.fullErrorCode] += 1
+    return found
+
+
+def departures(
+    actual: dict[Definition, Counter[str]], allowed: dict[Definition, Counter[str]], verdict: str
+) -> list[str]:
+    """Return what the first findings hold beyond the second.
+
+    Parameters
+    ----------
+    actual : dict[Definition, Counter[str]]
+        The findings to judge.
+    allowed : dict[Definition, Counter[str]]
+        The findings to compare them with.
+    verdict : str
+        What a message says before the rules.
+
+    Returns
+    -------
+    list[str]
+        One message per definition with a further finding, in order of file and name.
+    """
+    messages: list[str] = []
+    for definition in sorted(actual):
+        further = actual[definition] - allowed.get(definition, Counter())
+        if further:
+            rules = ", ".join(sorted(further.elements()))
+            messages.append(f"{' '.join(definition)}: {verdict}: {rules}")
+    return messages
+
+
+def record_errors(root: Path, base: str, record: dict[Definition, Counter[str]]) -> list[str]:
+    """Return every finding that the record of a base commit does not hold.
+
+    Parameters
+    ----------
+    root : Path
+        The repository root.
+    base : str
+        The commit whose record is trusted.
+    record : dict[Definition, Counter[str]]
+        The recorded findings.
+
+    Returns
+    -------
+    list[str]
+        One message per definition; empty when nothing was added, or when the base commit
+        does not record single findings yet.
+    """
+    trusted = tomllib.loads(text_at(root, base, BUDGET) or "").get("findings")
+    if trusted is None:
+        return []
+    return departures(record, read_record(trusted), f"added to the record of {base}")
+
+
+def main(arguments: Sequence[str] = (), root: Path = ROOT) -> int:
+    """Check the package's findings against the record, and the record against the base.
+
+    Parameters
+    ----------
+    arguments : Sequence[str]
+        The command line, which may name the base commit with ``--base``.
+    root : Path
+        The repository root.
+
+    Returns
+    -------
+    int
+        0 when the findings equal the record, 1 when they depart or the record allows more
+        than the base, and 2 when the configuration, the record, the base or a module
+        cannot be read.
+    """
+    parser = argparse.ArgumentParser(
+        prog="check_docstring_budget", description="Check the docstring budget."
+    )
+    parser.add_argument("--base", default="HEAD", help="commit whose record must not be exceeded")
+    base = parser.parse_args(arguments).base
     try:
-        arguments = visitor_arguments(root / "pyproject.toml")
-        ceilings = read_ceilings(root / BUDGET)
-    except (OSError, ValueError) as exc:
+        require_options((root / CONFIGURATION).read_text(encoding="utf-8"))
+        record = read_record(
+            tomllib.loads((root / BUDGET).read_text(encoding="utf-8")).get("findings")
+        )
+        errors = record_errors(root, base, record)
+        found = findings(root)
+    except (OSError, ValueError, SyntaxError) as exc:
         print(f"docstring budget: {exc}", file=sys.stderr)
         return 2
-    counts = findings(root / PACKAGE, arguments)
-    errors = budget_errors(counts, ceilings)
+    errors += departures(found, record, "not recorded, repair the docstring")
+    errors += departures(record, found, "repaired, remove from the record")
     for error in errors:
         print(f"docstring budget: {error}", file=sys.stderr)
     if errors:
         return 1
-    print(f"docstring budget: {sum(counts.values())} findings at {len(ceilings)} ceilings")
+    total = sum(rules.total() for rules in found.values())
+    print(f"docstring budget: {total} findings in {len(found)} definitions, all recorded")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

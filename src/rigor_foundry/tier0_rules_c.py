@@ -176,6 +176,36 @@ def trained_weights_status(view: Tier0View) -> Status:
     )
 
 
+_DOCSTRING_RULE = re.compile(r"DOC[0-9]+")
+
+
+def _breaks_docstring_rules(codes: object) -> bool:
+    """Recognise the list of pydoclint rules that one definition breaks."""
+    return isinstance(codes, list) and all(
+        isinstance(code, str) and _DOCSTRING_RULE.fullmatch(code) for code in codes
+    )
+
+
+def _is_docstring_record(text: str) -> bool:
+    """Recognise a ceiling for each pydoclint rule, or the rules that each definition breaks."""
+    try:
+        record = tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return False
+    match record:
+        case {"ceilings": dict(ceilings)}:
+            return all(
+                _DOCSTRING_RULE.fullmatch(code) and type(limit) is int and limit >= 0
+                for code, limit in ceilings.items()
+            )
+        case {"findings": dict(files)}:
+            return all(
+                isinstance(table, dict) and all(map(_breaks_docstring_rules, table.values()))
+                for table in files.values()
+            )
+    return False
+
+
 def _visitor_budget(tree: ast.Module, view: Tier0View) -> bool:
     """Recognise a committed budget and a pydoclint visitor used to collect findings."""
     budget = "tools/docstring_budget.toml"
@@ -183,14 +213,7 @@ def _visitor_budget(tree: ast.Module, view: Tier0View) -> bool:
         isinstance(node, ast.Constant) and node.value == budget for node in ast.walk(tree)
     ):
         return False
-    try:
-        ceilings = tomllib.loads(view.committed.show(budget)).get("ceilings")
-    except tomllib.TOMLDecodeError:
-        return False
-    if not isinstance(ceilings, dict) or not all(
-        re.fullmatch(r"DOC[0-9]+", code) and type(limit) is int and limit >= 0
-        for code, limit in ceilings.items()
-    ):
+    if not _is_docstring_record(view.committed.show(budget)):
         return False
     for function in tree.body:
         if not isinstance(function, ast.FunctionDef):
@@ -237,7 +260,8 @@ def _runs_pydoclint(view: Tier0View) -> bool:
     for path, source in view.tool_scripts.items():
         module = re.escape(path[:-3].replace("/", "."))
         invocation = re.compile(
-            rf"(?m)^[ \t]*(?:uv run )?(?:[\w./-]+/)?python[0-9.]*[ \t]+-m[ \t]+{module}[ \t]*(?:#.*)?$"
+            rf"(?m)^[ \t]*(?:uv run )?(?:[\w./-]+/)?python[0-9.]*[ \t]+-m[ \t]+{module}"
+            r"(?:[ \t]+--base[ \t=][\w\"\'${}./~^@-]+)?[ \t]*(?:#.*)?$"
         )
         if not any(invocation.search(run) or run_invokes_python_script(run, path) for run in runs):
             continue

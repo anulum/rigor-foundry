@@ -44,6 +44,7 @@ STEPS_NOT_RUN: Final = {
 }
 STEPS_WITHOUT_THEIR_BASE: Final = {
     "Complexity budget (Ruff C901)": ("tools.check_complexity_budget",),
+    "Docstring consistency budget (pydoclint)": ("tools.check_docstring_budget",),
 }
 """Steps that fetch a base commit first, and the command that runs here without it.
 

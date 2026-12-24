@@ -4,34 +4,878 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# RigorFoundry — recorded pydoclint ceilings
+# RigorFoundry — recorded pydoclint findings
 #
-# The number of pydoclint findings per rule over src/rigor_foundry, measured with
-# the options in [tool.pydoclint] by tools/check_docstring_budget.py. A count may
-# only fall, and a fall lowers its ceiling in the same change; a rule with no
-# findings left loses its entry.
+# The pydoclint rules that each class or function of src/rigor_foundry breaks, measured
+# with the options in [tool.pydoclint] by tools/check_docstring_budget.py. An entry goes in
+# the same change that repairs its docstring. The gate refuses an added one: a new, renamed
+# or moved definition agrees with its signature.
 #
-# The starting counts of 2026-12-18 were 1,120 findings in 242 modules, recorded
-# when the gate was added for Tier 0 v2 row C23. Later changes lower them rule by
-# rule, fixing each docstring to its signature, never the reverse. The same day,
-# typing 309 bare parameter entries from their signatures lowered DOC105 from 151
-# to 52, DOC109 from 128 to 10 and DOC110 from 128 to 29 (804 findings left).
+# The gate started on 2026-12-18 with 1,120 findings, counted per rule. The record per
+# definition starts on 2026-12-23 with 802 findings in 440 definitions.
 
-[ceilings]
-DOC101 = 81
-DOC103 = 81
-DOC104 = 1
-DOC105 = 52
-DOC109 = 10
-DOC110 = 29
-DOC201 = 19
-DOC203 = 54
-DOC301 = 22
-DOC501 = 27
-DOC502 = 101
-DOC503 = 120
-DOC601 = 97
-DOC602 = 3
-DOC603 = 100
-DOC604 = 1
-DOC605 = 4
+[findings."src/rigor_foundry/_permit_ledger_records_v2.py"]
+LedgerFileIdentityV2 = ["DOC601", "DOC603"]
+LedgerRecordV2 = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/adapter_catalogue.py"]
+AdapterCatalogue = ["DOC601", "DOC603"]
+CatalogueEntry = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/adapter_runtime.py"]
+stream_process = ["DOC105", "DOC503"]
+
+[findings."src/rigor_foundry/addendum_g.py"]
+collect_addendum_inputs = ["DOC105"]
+generate_inputs = ["DOC502"]
+
+[findings."src/rigor_foundry/adopter_doctor.py"]
+diagnose_adopter = ["DOC203"]
+
+[findings."src/rigor_foundry/assessment_evidence_validation.py"]
+validate_original_reviewers = ["DOC105"]
+
+[findings."src/rigor_foundry/assisted_review.py"]
+ReviewDraft = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/candidate_anchor.py"]
+RelatedAnchor = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/claim_isolation.py"]
+ExecutionClaim = ["DOC601", "DOC603"]
+assert_claim_isolation = ["DOC502"]
+
+[findings."src/rigor_foundry/clause_scope_registry_expansion_v2.py"]
+expand_clause_scope_v2 = ["DOC503"]
+
+[findings."src/rigor_foundry/clause_selector_match_v2.py"]
+match_clause_selector_v2 = ["DOC101", "DOC103", "DOC110"]
+
+[findings."src/rigor_foundry/clause_semantics_binding_v2.py"]
+ClauseSemanticsBindingV2 = ["DOC601", "DOC603"]
+bind_clause_semantics_v2 = ["DOC101", "DOC103", "DOC503"]
+
+[findings."src/rigor_foundry/clause_semantics_ratification_v2.py"]
+verify_clause_semantics_ratification_v2 = ["DOC503"]
+
+[findings."src/rigor_foundry/clause_semantics_scope_v2.py"]
+bind_clause_scope_groups_v2 = ["DOC503"]
+validate_clause_scope_v2 = ["DOC503"]
+
+[findings."src/rigor_foundry/compliance_maps.py"]
+ComplianceMapTemplate = ["DOC601", "DOC603"]
+ComplianceStandard = ["DOC601", "DOC603"]
+ControlReference = ["DOC601", "DOC603"]
+DomainMapping = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/condition_evaluation.py"]
+evaluate_condition_state = ["DOC502"]
+
+[findings."src/rigor_foundry/condition_evaluation_cli.py"]
+main = ["DOC105", "DOC502"]
+
+[findings."src/rigor_foundry/condition_facts.py"]
+ConditionFact = ["DOC601", "DOC603"]
+"ConditionFact.from_dict" = ["DOC502"]
+"ConditionFact.known" = ["DOC502"]
+"ConditionFact.to_dict" = ["DOC502"]
+
+[findings."src/rigor_foundry/configured_inventory_inputs.py"]
+observe_configured_inventory_inputs = ["DOC101", "DOC103", "DOC110", "DOC501", "DOC503"]
+
+[findings."src/rigor_foundry/conformance.py"]
+render = ["DOC502"]
+
+[findings."src/rigor_foundry/constraint_evaluation_boundary_v2.py"]
+evaluate_selected_constraint_v2 = ["DOC101", "DOC103", "DOC110"]
+
+[findings."src/rigor_foundry/constraint_evaluator_registry_v2.py"]
+"ConstraintEvaluatorRegistryV2.has_subject_evaluator" = ["DOC101", "DOC103"]
+
+[findings."src/rigor_foundry/constraint_evaluators_v2.py"]
+RateContextV2 = ["DOC601", "DOC603"]
+RouteContextV2 = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/context_source_lease.py"]
+"RetainedContextSource.__init__" = ["DOC301"]
+
+[findings."src/rigor_foundry/control_definition_v2.py"]
+"ControlDefinition2.verify_rule_binding" = ["DOC501", "DOC503"]
+
+[findings."src/rigor_foundry/coverage_residuals.py"]
+coverage_residual_errors = ["DOC201", "DOC203"]
+
+[findings."src/rigor_foundry/cra_payloads.py"]
+prepare_user_notice = ["DOC501", "DOC503"]
+
+[findings."src/rigor_foundry/cra_store.py"]
+"CraRepository.__init__" = ["DOC301"]
+
+[findings."src/rigor_foundry/cross_repository_campaign.py"]
+CrossRepositoryCampaign = ["DOC601", "DOC603"]
+InterRepositoryEdge = ["DOC601", "DOC603"]
+RepositorySnapshot = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/cross_repository_capture.py"]
+CrossRepositoryCapture = ["DOC601", "DOC603"]
+RepositoryCaptureRequest = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/cross_repository_execution.py"]
+CrossRepositoryExecutionPlan = ["DOC601", "DOC603"]
+HistoricalExecutionTarget = ["DOC601", "DOC603"]
+HistoricalRepositoryExecution = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/cross_repository_runtime.py"]
+"CampaignCancellation.__init__" = ["DOC301"]
+
+[findings."src/rigor_foundry/cwe_mapping.py"]
+cwe_catalogue = ["DOC502"]
+
+[findings."src/rigor_foundry/deployment_profile.py"]
+"DeploymentProfile.parent_paths" = ["DOC203"]
+"DeploymentProfile.to_bytes" = ["DOC502"]
+
+[findings."src/rigor_foundry/digest_dependencies.py"]
+direct_dependents = ["DOC501", "DOC503"]
+
+[findings."src/rigor_foundry/directory_file_inputs.py"]
+observe_directory_file_inputs = ["DOC503"]
+
+[findings."src/rigor_foundry/discovery_progress.py"]
+replay_discovery_progress = ["DOC501", "DOC503"]
+
+[findings."src/rigor_foundry/discovery_source_receipt.py"]
+DiscoverySourceReceipt1 = ["DOC601", "DOC603"]
+"DiscoverySourceReceipt1.to_dict" = ["DOC203"]
+
+[findings."src/rigor_foundry/effect_intent_token_v2.py"]
+EffectIntentTokenV2 = ["DOC602", "DOC603"]
+"EffectIntentTokenV2.binding" = ["DOC502"]
+"EffectIntentTokenV2.require_current" = ["DOC105"]
+
+[findings."src/rigor_foundry/effect_journal_rate_v2.py"]
+EffectJournalRateSourceV2 = ["DOC601", "DOC603"]
+"EffectJournalRateSourceV2.__call__" = ["DOC101", "DOC103", "DOC109", "DOC110"]
+"EffectJournalRateSourceV2.for_part" = ["DOC101", "DOC103", "DOC109", "DOC110", "DOC502"]
+"EffectJournalRateSourceV2.for_part.context_for" = ["DOC101", "DOC103", "DOC109", "DOC110", "DOC503"]
+
+[findings."src/rigor_foundry/effect_journal_records_v2.py"]
+EffectJournalRecordV2 = ["DOC601", "DOC603"]
+build_effect_journal_frame_v2 = ["DOC503"]
+parse_effect_journal_frame_v2 = ["DOC503"]
+
+[findings."src/rigor_foundry/effect_journal_state_v2.py"]
+OperationReplayV2 = ["DOC601", "DOC603"]
+_Progress = ["DOC601", "DOC603"]
+replay_effect_journal_v2 = ["DOC503"]
+
+[findings."src/rigor_foundry/effect_journal_tail_v2.py"]
+scan_journal_tail_v21 = ["DOC503"]
+
+[findings."src/rigor_foundry/effect_journal_v2.py"]
+EffectJournalFileIdentityV2 = ["DOC601", "DOC603"]
+EffectJournalLeaseV2 = ["DOC601", "DOC603"]
+"EffectJournalLeaseV2.append_effect_intent_from_host" = ["DOC101", "DOC103", "DOC109", "DOC110", "DOC502"]
+"EffectJournalLeaseV2.append_from_host" = ["DOC101", "DOC103", "DOC110", "DOC503"]
+"EffectJournalLeaseV2.export_effect_intent_receipt_for_handler" = ["DOC101", "DOC103", "DOC110", "DOC503"]
+"EffectJournalLeaseV2.prepare_effect_failure" = ["DOC101", "DOC103", "DOC109", "DOC110", "DOC502"]
+"EffectJournalLeaseV2.verified_snapshot" = ["DOC503"]
+EffectJournalRecoveryLeaseV2 = ["DOC601", "DOC603"]
+"EffectJournalRecoveryLeaseV2.check" = ["DOC503"]
+EffectJournalSnapshotV2 = ["DOC601", "DOC603"]
+"EffectJournalStoreV2.initialize" = ["DOC502"]
+"EffectJournalStoreV2.locked" = ["DOC503"]
+"EffectJournalStoreV2.locked_recovery" = ["DOC101", "DOC103", "DOC109", "DOC110", "DOC503"]
+"EffectJournalStoreV2.snapshot" = ["DOC101", "DOC103", "DOC109", "DOC110", "DOC502"]
+
+[findings."src/rigor_foundry/effect_operations_v3.py"]
+"EffectOperationsV3.build" = ["DOC101", "DOC103", "DOC502"]
+"EffectOperationsV3.from_dict" = ["DOC101", "DOC103"]
+
+[findings."src/rigor_foundry/effect_target_overlap_v2.py"]
+parsed_effect_targets_overlap_v2 = ["DOC101", "DOC103", "DOC109", "DOC110", "DOC502"]
+
+[findings."src/rigor_foundry/effect_target_table_v2.py"]
+"EffectTargetTableV2.build" = ["DOC502"]
+
+[findings."src/rigor_foundry/effect_vocabulary_v2.py"]
+"EffectVocabularyV2.build" = ["DOC502"]
+
+[findings."src/rigor_foundry/enforcement.py"]
+evaluate_enforcement = ["DOC104", "DOC501", "DOC503"]
+
+[findings."src/rigor_foundry/evidence_reference_v2.py"]
+"EvidenceReference2.verify_requirement_binding" = ["DOC501", "DOC503"]
+evidence_subject_digest = ["DOC101", "DOC103"]
+
+[findings."src/rigor_foundry/extractor_registry_v3.py"]
+"ExtractorRegistryV3.build" = ["DOC502"]
+
+[findings."src/rigor_foundry/fact_context.py"]
+FactContext1 = ["DOC601", "DOC603"]
+"FactContext1.build" = ["DOC101", "DOC103"]
+"FactContext1.to_dict" = ["DOC203"]
+FactObservation1 = ["DOC601", "DOC603"]
+"FactObservation1.build" = ["DOC101", "DOC103"]
+"FactObservation1.to_dict" = ["DOC203"]
+
+[findings."src/rigor_foundry/fleet_view.py"]
+FleetView = ["DOC601", "DOC603"]
+fleet_view = ["DOC501", "DOC503"]
+
+[findings."src/rigor_foundry/freshness_proof.py"]
+"FreshnessProof1.verify_policy_binding" = ["DOC501", "DOC503"]
+freshness_reference_count = ["DOC501", "DOC503"]
+
+[findings."src/rigor_foundry/git_inventory.py"]
+TrackedFile = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/git_provenance.py"]
+"GitRunner.__init__" = ["DOC301"]
+"GitRunner.run" = ["DOC201", "DOC203", "DOC501", "DOC503"]
+GitTrustPolicy = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/group_workspace.py"]
+allocate_group_workspace = ["DOC203", "DOC503"]
+
+[findings."src/rigor_foundry/handler_effect_intent_receipt_v1.py"]
+"HandlerEffectIntentReceiptV1.from_bytes" = ["DOC502"]
+"HandlerEffectIntentReceiptV1.from_record" = ["DOC101", "DOC103", "DOC110", "DOC503"]
+"HandlerEffectIntentReceiptV1.receipt_digest" = ["DOC502"]
+"HandlerEffectIntentReceiptV1.require_binding" = ["DOC101", "DOC103", "DOC110"]
+"HandlerEffectIntentReceiptV1.require_effect_intent" = ["DOC101", "DOC103", "DOC110", "DOC503"]
+"HandlerEffectIntentReceiptV1.to_record" = ["DOC502"]
+
+[findings."src/rigor_foundry/incremental_scan.py"]
+require_git_revision = ["DOC201", "DOC203"]
+
+[findings."src/rigor_foundry/instruction_dispatch_permit_v2.py"]
+"DispatchPermitBodyV2.from_dict" = ["DOC502"]
+"SignedDispatchPermitV2.build" = ["DOC502"]
+"SignedDispatchPermitV2.to_dict" = ["DOC502"]
+
+[findings."src/rigor_foundry/internal_storage.py"]
+resolve_ignored_path = ["DOC203"]
+
+[findings."src/rigor_foundry/inventory_baseline.py"]
+InventoryBaseline1 = ["DOC601", "DOC603"]
+"InventoryBaseline1.build" = ["DOC101", "DOC103"]
+"InventoryBaseline1.reference" = ["DOC203", "DOC502"]
+"InventoryBaseline1.to_dict" = ["DOC203"]
+InventoryBaselineRoot = ["DOC605"]
+"InventoryBaselineRoot.to_dict" = ["DOC203"]
+
+[findings."src/rigor_foundry/inventory_classification.py"]
+"InventoryFileClassifier.classify" = ["DOC203", "DOC501", "DOC503"]
+classify_inventory_file_rows = ["DOC203"]
+classify_repository_file_inputs = ["DOC501", "DOC503"]
+
+[findings."src/rigor_foundry/inventory_source_observations.py"]
+observe_classified_git_root = ["DOC101", "DOC103", "DOC110", "DOC501", "DOC503"]
+
+[findings."src/rigor_foundry/inventory_source_owner.py"]
+"InventorySourceOwner.__init__" = ["DOC101", "DOC103", "DOC301"]
+"InventorySourceOwner.close" = ["DOC502"]
+"InventorySourceOwner.observe" = ["DOC503"]
+"InventorySourceOwner.verify" = ["DOC503"]
+OwnedMaintainedInventory = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/inventory_source_selection.py"]
+read_inventory_domain_selection = ["DOC101", "DOC103", "DOC110", "DOC501", "DOC503"]
+
+[findings."src/rigor_foundry/jcs.py"]
+canonical_json_bytes = ["DOC502"]
+load_json_document = ["DOC502"]
+
+[findings."src/rigor_foundry/language_capabilities.py"]
+LanguageCapability = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/lockfile_archive.py"]
+"LocalArchiveDigests.__init__" = ["DOC301"]
+
+[findings."src/rigor_foundry/lockfile_cargo.py"]
+CargoLockfile = ["DOC601", "DOC603"]
+classify_cargo_lockfile = ["DOC105", "DOC502"]
+
+[findings."src/rigor_foundry/lockfile_cargo_manifest.py"]
+CargoPaths = ["DOC601", "DOC603"]
+PathCrate = ["DOC601", "DOC603"]
+PathMatch = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/lockfile_digests.py"]
+DigestReading = ["DOC601", "DOC603"]
+read_base64_digest = ["DOC502"]
+read_hex_digest = ["DOC502"]
+
+[findings."src/rigor_foundry/lockfile_forms.py"]
+ListedHashes = ["DOC601", "DOC603"]
+artifact_entry = ["DOC105"]
+local_entry = ["DOC105"]
+vcs_entry = ["DOC105"]
+
+[findings."src/rigor_foundry/lockfile_go.py"]
+GoLockfile = ["DOC601", "DOC603"]
+MemberSums = ["DOC601", "DOC603"]
+classify_go_lockfile = ["DOC502"]
+classify_go_work_sum = ["DOC502"]
+
+[findings."src/rigor_foundry/lockfile_gomod.py"]
+GoModule = ["DOC601", "DOC603"]
+GoReplacement = ["DOC601", "DOC603"]
+GoRequirement = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/lockfile_kinds.py"]
+lockfile_kind = ["DOC503"]
+
+[findings."src/rigor_foundry/lockfile_model.py"]
+LockedEntry = ["DOC601", "DOC603"]
+"LockfileRefusal.__init__" = ["DOC105"]
+LockfileResult = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/lockfile_npm.py"]
+classify_npm_lockfile = ["DOC105"]
+
+[findings."src/rigor_foundry/lockfile_npmrc.py"]
+NpmRegistryDeclaration = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/lockfile_pipenv.py"]
+PipenvLockfile = ["DOC601", "DOC603"]
+classify_pipenv_lockfile = ["DOC105", "DOC502"]
+
+[findings."src/rigor_foundry/lockfile_pnpm.py"]
+"_Patches.__init__" = ["DOC301"]
+classify_pnpm_lockfile = ["DOC502"]
+
+[findings."src/rigor_foundry/lockfile_pnpm_config.py"]
+PnpmRegistryDeclaration = ["DOC601", "DOC603"]
+PnpmWorkspace = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/lockfile_pnpm_resolution.py"]
+classify_resolution = ["DOC105", "DOC502"]
+git_hosted_reference = ["DOC502"]
+
+[findings."src/rigor_foundry/lockfile_poetry.py"]
+PoetryLockfile = ["DOC601", "DOC603"]
+classify_poetry_lockfile = ["DOC502"]
+
+[findings."src/rigor_foundry/lockfile_poetry_sources.py"]
+PoetryDeclaration = ["DOC601", "DOC603"]
+PoetrySource = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/lockfile_pylock.py"]
+PylockLockfile = ["DOC601", "DOC603"]
+classify_pylock_lockfile = ["DOC105"]
+
+[findings."src/rigor_foundry/lockfile_report.py"]
+LockfileIntegrityReport = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/lockfile_yarn1.py"]
+classify_yarn1_lockfile = ["DOC502"]
+
+[findings."src/rigor_foundry/lockfile_yarn1_syntax.py"]
+Yarn1Entry = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/lockfile_yarnrc.py"]
+YarnRegistryDeclaration = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/lockfile_yarnrc_yml.py"]
+BerryRegistryDeclaration = ["DOC601", "DOC603"]
+YarnrcYml = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/maintained_inventory.py"]
+MaintainedInventory1 = ["DOC601", "DOC603"]
+"MaintainedInventory1.build" = ["DOC101", "DOC103"]
+"MaintainedInventory1.to_dict" = ["DOC203"]
+
+[findings."src/rigor_foundry/maintained_surface.py"]
+MaintainedSurface1 = ["DOC601", "DOC603"]
+"MaintainedSurface1.build" = ["DOC101", "DOC103"]
+"MaintainedSurface1.to_dict" = ["DOC203"]
+
+[findings."src/rigor_foundry/model_primitives.py"]
+WorkEvidence = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/operator_keys.py"]
+load_ed25519_private_key = ["DOC105"]
+load_ml_dsa_65_private_key = ["DOC105"]
+
+[findings."src/rigor_foundry/owner_confirmation_v2.py"]
+OwnerConfirmationRecordV2 = ["DOC601", "DOC603"]
+verify_owner_confirmation_v2 = ["DOC101", "DOC103", "DOC503"]
+
+[findings."src/rigor_foundry/pack_source_host.py"]
+HostPackSourceVerifier = ["DOC601", "DOC603"]
+"HostPackSourceVerifier.verify" = ["DOC503"]
+
+[findings."src/rigor_foundry/permit_anchor_store_v2.py"]
+"PermitLedgerAnchorStoreV2.current" = ["DOC503"]
+"PermitLedgerAnchorStoreV2.initialize" = ["DOC503"]
+
+[findings."src/rigor_foundry/permit_anchor_tail_v2.py"]
+scan_anchor_tail_v24 = ["DOC503"]
+
+[findings."src/rigor_foundry/permit_consumption_ledger_v2.py"]
+ConsumedPermitLedgerV2 = ["DOC601", "DOC603"]
+"ConsumedPermitLedgerV2.consume" = ["DOC101", "DOC103", "DOC503"]
+"ConsumedPermitLedgerV2.initialize" = ["DOC502"]
+"ConsumedPermitLedgerV2.locked_admission" = ["DOC503"]
+"ConsumedPermitLedgerV2.locked_snapshot" = ["DOC503"]
+"ConsumedPermitLedgerV2.recover_torn_tail" = ["DOC503"]
+"ConsumedPermitLedgerV2.verify_anchor" = ["DOC502"]
+"ConsumedPermitLedgerV2.verify_anchor_with_identity" = ["DOC503"]
+LedgerAdmissionLeaseV2 = ["DOC605"]
+"LedgerAdmissionLeaseV2.consume" = ["DOC101", "DOC103", "DOC503"]
+
+[findings."src/rigor_foundry/plan_admission.py"]
+AdmissionClaim = ["DOC601", "DOC603"]
+changeset_jcs_sha256 = ["DOC502"]
+emit_plan_admission = ["DOC502"]
+
+[findings."src/rigor_foundry/policy_hold.py"]
+"PolicyHold1.build" = ["DOC502"]
+
+[findings."src/rigor_foundry/policy_model_inputs.py"]
+policy_owner_proof = ["DOC501", "DOC503"]
+policy_wire_size = ["DOC502"]
+
+[findings."src/rigor_foundry/policy_source_reads.py"]
+read_policy_document = ["DOC502"]
+read_policy_source_payloads = ["DOC503"]
+
+[findings."src/rigor_foundry/policy_source_records.py"]
+PolicySourceRecord1 = ["DOC601", "DOC603"]
+"PolicySourceRecord1.reference" = ["DOC203", "DOC502"]
+"PolicySourceRecord1.to_dict" = ["DOC203"]
+parse_policy_source_record = ["DOC502"]
+
+[findings."src/rigor_foundry/policy_source_regions.py"]
+verify_policy_source_regions = ["DOC503"]
+
+[findings."src/rigor_foundry/policy_source_selection.py"]
+"DiscoverySourceSelection.verify" = ["DOC503"]
+"PolicySourceSelection.read" = ["DOC503"]
+
+[findings."src/rigor_foundry/policy_source_spans.py"]
+verify_policy_source_spans = ["DOC503"]
+
+[findings."src/rigor_foundry/polyglot_capability_matrix.py"]
+LanguageCapabilityRow = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/profile_source_verification.py"]
+ProfileSourceVerifierV3 = ["DOC601", "DOC603"]
+"ProfileSourceVerifierV3.verified_context" = ["DOC101", "DOC103", "DOC503"]
+
+[findings."src/rigor_foundry/project_memory_activation_content.py"]
+prepare_project_memory_activation_content = ["DOC101", "DOC103", "DOC110"]
+
+[findings."src/rigor_foundry/project_memory_activation_plan.py"]
+validate_project_memory_activation_plan = ["DOC503"]
+
+[findings."src/rigor_foundry/project_memory_models.py"]
+"ProjectMemoryManifest.build" = ["DOC101", "DOC103", "DOC109", "DOC110", "DOC503"]
+"ProjectMemoryManifest.from_bytes" = ["DOC503"]
+project_memory_profile_parents = ["DOC203", "DOC503"]
+
+[findings."src/rigor_foundry/project_memory_store.py"]
+commit_project_memory_generation = ["DOC203"]
+read_project_memory_record = ["DOC503"]
+write_project_memory_record = ["DOC203"]
+
+[findings."src/rigor_foundry/provenance_attestation.py"]
+verify_attestation = ["DOC101", "DOC103", "DOC203"]
+
+[findings."src/rigor_foundry/python_architecture_observations.py"]
+observe_python_architecture = ["DOC203"]
+
+[findings."src/rigor_foundry/recovery_anchor_intent_chain_v2.py"]
+pending_anchor_intents_v24 = ["DOC502"]
+
+[findings."src/rigor_foundry/recovery_evidence_fields_v2.py"]
+bounded_int = ["DOC105"]
+canonical_object_bytes = ["DOC502"]
+digest = ["DOC502"]
+principal = ["DOC502"]
+
+[findings."src/rigor_foundry/recovery_evidence_schema_v2.py"]
+exact_recovery_stamp_us_v2 = ["DOC502"]
+
+[findings."src/rigor_foundry/recovery_evidence_store_v2.py"]
+"RecoveryEvidenceStoreV2.publish" = ["DOC503"]
+"RecoveryEvidenceStoreV2.read" = ["DOC503"]
+"RecoveryEvidenceStoreV2.scan" = ["DOC502"]
+
+[findings."src/rigor_foundry/release_quorum.py"]
+ReleaseArtefacts = ["DOC601", "DOC603"]
+ReleaseCandidateAnchor = ["DOC601", "DOC603"]
+"ReleaseQuorumCertificate.build" = ["DOC101", "DOC103", "DOC110"]
+ReleaseSurfaceReferences = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/remediation_authority.py"]
+ExecutionAuthority = ["DOC601", "DOC603"]
+ExecutionBudget = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/remediation_executor.py"]
+LaneExecution = ["DOC601", "DOC603"]
+StepOutcome = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/remediation_task_binding.py"]
+RemediationSources = ["DOC601", "DOC603"]
+"RemediationSources.observe" = ["DOC503"]
+RemediationTaskBinding1 = ["DOC601", "DOC603"]
+"RemediationTaskBinding1.build" = ["DOC101", "DOC103"]
+"RemediationTaskBinding1.to_dict" = ["DOC203"]
+
+[findings."src/rigor_foundry/render_output.py"]
+display_text = ["DOC105"]
+json_document = ["DOC105"]
+
+[findings."src/rigor_foundry/report_diff_related.py"]
+compare_related_anchors = ["DOC101", "DOC103"]
+
+[findings."src/rigor_foundry/repository_file_inputs.py"]
+observe_repository_file_inputs = ["DOC503"]
+
+[findings."src/rigor_foundry/repository_git_inputs.py"]
+observe_repository_git_inputs = ["DOC503"]
+
+[findings."src/rigor_foundry/repository_state_observations.py"]
+capture_inventory_baseline = ["DOC101", "DOC103", "DOC110", "DOC502"]
+observe_repository_state = ["DOC101", "DOC103", "DOC110", "DOC503"]
+
+[findings."src/rigor_foundry/retained_policy_source.py"]
+"RetainedPolicySource.__init__" = ["DOC301", "DOC503"]
+"RetainedPolicySource.read" = ["DOC503"]
+directory_entry_digest = ["DOC502"]
+parent_directory_identity = ["DOC502"]
+
+[findings."src/rigor_foundry/rule_catalogue.py"]
+rule_guidance = ["DOC502"]
+
+[findings."src/rigor_foundry/rule_chain_candidate.py"]
+inspect_rule_chain_candidate = ["DOC101", "DOC103", "DOC503"]
+
+[findings."src/rigor_foundry/rule_chain_candidate_v2.py"]
+inspect_rule_chain_candidate_v2 = ["DOC503"]
+
+[findings."src/rigor_foundry/rule_chain_lock_v2.py"]
+EffectiveProfileLockV2 = ["DOC604"]
+"EffectiveProfileLockV2.verify_structural_lock" = ["DOC502"]
+
+[findings."src/rigor_foundry/rule_chain_pack_v3.py"]
+"StandardPackV3.body" = ["DOC101", "DOC103", "DOC501", "DOC503"]
+
+[findings."src/rigor_foundry/rule_chain_profile_v3.py"]
+"ProjectProfileV3.body" = ["DOC101", "DOC103", "DOC501", "DOC503"]
+
+[findings."src/rigor_foundry/rule_chain_trust_v3.py"]
+"TrustRolesV3.build" = ["DOC101", "DOC103"]
+"TrustRolesV3.policy_for" = ["DOC502"]
+rule_chain_v3_signature_boundary = ["DOC203"]
+
+[findings."src/rigor_foundry/rule_corpus_acceptance.py"]
+"RuleCorpusAcceptance1.build" = ["DOC101", "DOC103", "DOC502"]
+
+[findings."src/rigor_foundry/rule_corpus_native.py"]
+"RuleCorpusNativeOwner.__init__" = ["DOC101", "DOC103", "DOC301", "DOC501", "DOC503"]
+"RuleCorpusNativeOwner.verify" = ["DOC503"]
+rule_corpus_native_binding_digest = ["DOC101", "DOC103"]
+
+[findings."src/rigor_foundry/rule_corpus_ratification.py"]
+"RuleCorpusRatification1.build" = ["DOC101", "DOC103", "DOC502"]
+
+[findings."src/rigor_foundry/rule_corpus_verification.py"]
+RuleCorpusVerifier = ["DOC601", "DOC603"]
+"RuleCorpusVerifier.verified_context" = ["DOC105", "DOC503"]
+
+[findings."src/rigor_foundry/rule_guidance.py"]
+RuleGuidance = ["DOC601", "DOC603"]
+RuleGuidanceCase = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/rule_maturity.py"]
+"RuleMaturityPolicy.build" = ["DOC201", "DOC203"]
+"RuleMaturityReport.assessment_for" = ["DOC101", "DOC103", "DOC201", "DOC203"]
+"RuleReviewEvidence.build" = ["DOC201", "DOC203", "DOC501", "DOC503"]
+
+[findings."src/rigor_foundry/rule_maturity_manifest.py"]
+evaluate_rule_maturity_manifest = ["DOC201", "DOC203", "DOC501", "DOC503"]
+
+[findings."src/rigor_foundry/rule_source_compiler.py"]
+compile_rule_source_document = ["DOC101", "DOC103", "DOC503"]
+verify_rule_source_document = ["DOC105", "DOC503"]
+
+[findings."src/rigor_foundry/rules.py"]
+RuleDefinition = ["DOC601", "DOC603"]
+rule_pack_digest = ["DOC201", "DOC203"]
+validate_rule_registry = ["DOC201", "DOC203"]
+
+[findings."src/rigor_foundry/safe_output.py"]
+write_new_output = ["DOC105", "DOC503"]
+
+[findings."src/rigor_foundry/sarif_import.py"]
+import_executed_sarif = ["DOC502"]
+import_sarif = ["DOC105", "DOC502"]
+
+[findings."src/rigor_foundry/sarif_import_bounds.py"]
+"ResultSkipped.__init__" = ["DOC301"]
+
+[findings."src/rigor_foundry/sarif_import_channel.py"]
+"SecondOutputChannel.__init__" = ["DOC301"]
+_sealing = ["DOC503"]
+
+[findings."src/rigor_foundry/sarif_import_document.py"]
+"SarifImportRefused.__init__" = ["DOC301"]
+
+[findings."src/rigor_foundry/sarif_import_execution.py"]
+"SecondOutputRun.__init__" = ["DOC301"]
+"SecondOutputRun.started" = ["DOC503"]
+_sandbox_child = ["DOC503"]
+run_import_profile = ["DOC105", "DOC503"]
+
+[findings."src/rigor_foundry/sarif_import_locations.py"]
+LocationRoots = ["DOC601", "DOC603"]
+
+[findings."src/rigor_foundry/sarif_import_rules.py"]
+"ImportedRule.build" = ["DOC105"]
+imported_rule_id = ["DOC501", "DOC503"]
+
+[findings."src/rigor_foundry/selected_clause_semantics_host_v2.py"]
+"HostSelectedClauseSemanticsVerifierV2.verified_context" = ["DOC503"]
+"HostSelectedClauseSemanticsVerifierV2.verified_lease" = ["DOC502"]
+"HostSelectedClauseSemanticsVerifierV2.verify" = ["DOC502"]
+
+[findings."src/rigor_foundry/selected_control_assessment_v2.py"]
+validate_selected_legacy_pass = ["DOC105"]
+
+[findings."src/rigor_foundry/selected_dispatch_applicability_v2.py"]
+evaluate_selected_dispatch_applicability_v2 = ["DOC502"]
+
+[findings."src/rigor_foundry/selected_dispatch_extraction_v2.py"]
+ExtractedDispatchPartV2 = ["DOC601", "DOC603"]
+SelectedDispatchExtractionV2 = ["DOC601", "DOC603"]
+extract_selected_dispatch_request_v2 = ["DOC101", "DOC103", "DOC110"]
+
+[findings."src/rigor_foundry/selected_rule_chain_host_v2.py"]
+HostSelectedRuleChainStateV2 = ["DOC605"]
+"HostSelectedRuleChainVerifierV2.verified_lease" = ["DOC503"]
+"HostSelectedRuleChainVerifierV2.verify" = ["DOC503"]
+
+[findings."src/rigor_foundry/selected_stage_b_results_v3.py"]
+derive_selected_stage_b_pins_v3 = ["DOC101", "DOC103", "DOC109", "DOC110"]
+evaluate_selected_stage_b_results_v3 = ["DOC101", "DOC103", "DOC110", "DOC503"]
+"evaluate_selected_stage_b_results_v3.context_for_operation" = ["DOC101", "DOC103", "DOC110"]
+
+[findings."src/rigor_foundry/semantic_acceptance_host_v2.py"]
+"HostSemanticAcceptanceVerifierV2.verify" = ["DOC503"]
+
+[findings."src/rigor_foundry/semantic_acceptance_policy.py"]
+"ReviewerIdentityBinding.from_dict" = ["DOC502"]
+"ReviewerIdentityPolicy.reviewer_for" = ["DOC203", "DOC502"]
+
+[findings."src/rigor_foundry/semantic_ratification_source.py"]
+verify_full_text_ratification_source = ["DOC101", "DOC103", "DOC503"]
+
+[findings."src/rigor_foundry/semantic_transition_acceptance_v2.py"]
+"SemanticAcceptanceBodyV2.from_dict" = ["DOC502"]
+"SignedSemanticAcceptanceV2.build" = ["DOC502"]
+"SignedSemanticAcceptanceV2.to_dict" = ["DOC502"]
+
+[findings."src/rigor_foundry/semantic_transition_review.py"]
+"SemanticTransitionReview.verified_acceptance_digest" = ["DOC101", "DOC103", "DOC203"]
+
+[findings."src/rigor_foundry/signed_clause_semantics_set_v2.py"]
+"SignedClauseSemanticsSetV2.from_bytes" = ["DOC101", "DOC103"]
+
+[findings."src/rigor_foundry/signed_rule_chain_v2.py"]
+"RuleChainV2TrustRoles.build" = ["DOC101", "DOC103"]
+
+[findings."src/rigor_foundry/signed_rule_chain_v3.py"]
+"RuleChainV3Signature.build" = ["DOC101", "DOC103", "DOC502"]
+"RuleChainV3Signature.verify" = ["DOC101", "DOC103"]
+
+[findings."src/rigor_foundry/source_fact_context.py"]
+evaluate_source_fact_condition = ["DOC101", "DOC103", "DOC502"]
+observe_source_fact_context = ["DOC101", "DOC103", "DOC503"]
+verify_source_fact_context = ["DOC101", "DOC103", "DOC503"]
+
+[findings."src/rigor_foundry/source_task_context.py"]
+evaluate_source_task_condition = ["DOC101", "DOC103", "DOC502"]
+observe_source_task_context = ["DOC101", "DOC103", "DOC503"]
+verify_source_task_context = ["DOC101", "DOC103", "DOC503"]
+
+[findings."src/rigor_foundry/source_universe.py"]
+SourceUniverseEntry1 = ["DOC601", "DOC603"]
+"SourceUniverseEntry1.build" = ["DOC101", "DOC103"]
+"SourceUniverseEntry1.to_dict" = ["DOC203"]
+
+[findings."src/rigor_foundry/source_universe_owner.py"]
+"SourceUniverseOwner.__init__" = ["DOC101", "DOC103", "DOC301", "DOC503"]
+"SourceUniverseOwner.observe" = ["DOC203", "DOC502"]
+"SourceUniverseOwner.verify" = ["DOC105", "DOC503"]
+"SourceUniverseOwner.verify_partitions" = ["DOC105", "DOC203", "DOC503"]
+
+[findings."src/rigor_foundry/stable_reads.py"]
+read_stable_regular_file_at = ["DOC101", "DOC103"]
+
+[findings."src/rigor_foundry/stage_b_evaluator_v2.py"]
+evaluate_stage_b_part_v2 = ["DOC101", "DOC103", "DOC110"]
+"evaluate_stage_b_part_v2.matches" = ["DOC101", "DOC103", "DOC110", "DOC502"]
+
+[findings."src/rigor_foundry/standards_addendum_record.py"]
+addendum_binding = ["DOC502"]
+addendum_conformance_inputs = ["DOC502"]
+
+[findings."src/rigor_foundry/standards_audit.py"]
+audit_standards = ["DOC503"]
+
+[findings."src/rigor_foundry/standards_generation.py"]
+evaluate_generated = ["DOC502"]
+
+[findings."src/rigor_foundry/standards_record_fields.py"]
+record_text = ["DOC105"]
+
+[findings."src/rigor_foundry/standards_registry.py"]
+parse_registry = ["DOC105"]
+
+[findings."src/rigor_foundry/standards_release.py"]
+evaluate_release = ["DOC503"]
+
+[findings."src/rigor_foundry/standards_release_records.py"]
+parse_gh_verification_record = ["DOC502"]
+parse_release_assets = ["DOC502"]
+
+[findings."src/rigor_foundry/standards_reviewer_roster.py"]
+"ReviewerRoster.check_policy" = ["DOC101", "DOC103"]
+
+[findings."src/rigor_foundry/standards_surface_policy.py"]
+packaged_surface_policy = ["DOC502"]
+surface_findings = ["DOC502"]
+
+[findings."src/rigor_foundry/standards_surfaces.py"]
+evaluate_surfaces = ["DOC105", "DOC502"]
+
+[findings."src/rigor_foundry/task_context.py"]
+TaskContext1 = ["DOC601", "DOC603"]
+"TaskContext1.build" = ["DOC101", "DOC103"]
+"TaskContext1.to_dict" = ["DOC203"]
+
+[findings."src/rigor_foundry/task_registry_source_owners.py"]
+"TaskRegistrySourceOwners.__init__" = ["DOC301"]
+"TaskRegistrySourceOwners.root_bindings" = ["DOC203", "DOC502"]
+
+[findings."src/rigor_foundry/tier0_audit.py"]
+audit_repository = ["DOC105"]
+
+[findings."src/rigor_foundry/tier0_builtin/atomic_file_replace_extraction.py"]
+extract_atomic_file_replace_v2 = ["DOC503"]
+
+[findings."src/rigor_foundry/tier0_builtin/atomic_replace_refusal_v2.py"]
+PreEffectRefusalV2 = ["DOC602", "DOC603"]
+"PreEffectRefusalV2.__init__" = ["DOC301"]
+
+[findings."src/rigor_foundry/tier0_builtin/extract_content_byte_count.py"]
+extract = ["DOC502"]
+
+[findings."src/rigor_foundry/tier0_builtin/extract_fixed_variant.py"]
+extract = ["DOC502"]
+
+[findings."src/rigor_foundry/tier0_builtin/extract_path_target.py"]
+extract = ["DOC503"]
+
+[findings."src/rigor_foundry/tier0_builtin/linux_openat2_v2.py"]
+open_absolute_directory_nofollow_v2 = ["DOC502"]
+open_child_directory_nofollow_v2 = ["DOC105", "DOC503"]
+open_child_file_nofollow_v2 = ["DOC105", "DOC503"]
+
+[findings."src/rigor_foundry/tier0_builtin/path_admission_v2.py"]
+PinnedPathScopeV2 = ["DOC605"]
+RegisteredRootUnavailableV2 = ["DOC602", "DOC603"]
+"RegisteredRootUnavailableV2.__init__" = ["DOC301"]
+canonicalize_atomic_path_v2 = ["DOC502"]
+is_bare_repository_layout = ["DOC502"]
+open_admitted_parent_v2 = ["DOC503"]
+
+[findings."src/rigor_foundry/tier0_profile.py"]
+parse_tier0_profile = ["DOC105"]
+
+[findings."src/rigor_foundry/tier0_repository.py"]
+"CommittedTree.blob" = ["DOC101", "DOC103", "DOC201", "DOC203"]
+"CommittedTree.grep" = ["DOC105", "DOC201", "DOC203"]
+"CommittedTree.is_ancestor" = ["DOC101", "DOC103"]
+"CommittedTree.matching_lines" = ["DOC105"]
+"CommittedTree.signature_status" = ["DOC105"]
+read_committed_tree = ["DOC105", "DOC201", "DOC203"]
+resolve_committed_revision = ["DOC101", "DOC103", "DOC201", "DOC203", "DOC502"]
+
+[findings."src/rigor_foundry/tier0_result.py"]
+build_result = ["DOC101", "DOC103", "DOC201", "DOC203"]
+
+[findings."src/rigor_foundry/tier0_rules_f.py"]
+agpl_baseline_status = ["DOC101", "DOC103"]
+
+[findings."src/rigor_foundry/tier0_rules_p.py"]
+generated = ["DOC105"]
+
+[findings."src/rigor_foundry/tier0_sarif.py"]
+tier0_sarif = ["DOC105"]
+
+[findings."src/rigor_foundry/tier0_view.py"]
+Tier0View = ["DOC601", "DOC603"]
+"Tier0View.has" = ["DOC105", "DOC201", "DOC203"]
+"Tier0View.tree" = ["DOC105", "DOC201", "DOC203"]
+at = ["DOC105", "DOC201", "DOC203"]
+remote_row = ["DOC201", "DOC203"]
+stage = ["DOC105"]
+
+[findings."src/rigor_foundry/trusted_executable.py"]
+"TrustedExecutable.__init__" = ["DOC301"]
+run_trusted_command = ["DOC201", "DOC203", "DOC501", "DOC503"]
+
+[findings."src/rigor_foundry/verification_policy.py"]
+"VerificationKeyPolicy.build" = ["DOC101", "DOC103"]
+
+[findings."src/rigor_foundry/windows_bootstrap.py"]
+bootstrap_windows_repository = ["DOC101", "DOC103", "DOC503"]
+
+[findings."src/rigor_foundry/windows_directory_inventory.py"]
+file_change_token = ["DOC501", "DOC503"]
+list_directory_entries = ["DOC503"]
+
+[findings."src/rigor_foundry/windows_file_io.py"]
+read_regular_file = ["DOC105"]
+write_new_file = ["DOC502"]
+write_new_file_at = ["DOC105", "DOC503"]
+
+[findings."src/rigor_foundry/windows_git.py"]
+run_windows_git = ["DOC105", "DOC503"]
+snapshot_windows_git = ["DOC203", "DOC502"]
+
+[findings."src/rigor_foundry/windows_handles.py"]
+"WindowsDirectory.__init__" = ["DOC301"]
+"WindowsDirectory.inspect_child" = ["DOC501", "DOC503"]
+"WindowsDirectory.list_entries" = ["DOC502"]
+"WindowsDirectory.open_directory" = ["DOC503"]
+"WindowsDirectory.open_file" = ["DOC105", "DOC501", "DOC503"]
+"WindowsFile.__init__" = ["DOC301"]
+
+[findings."src/rigor_foundry/windows_ignored_inventory.py"]
+collect_windows_ignored_inventory = ["DOC501", "DOC503"]
+
+[findings."src/rigor_foundry/windows_permissions.py"]
+private_security_descriptor = ["DOC503"]
+
+[findings."src/rigor_foundry/windows_process.py"]
+run_windows_process = ["DOC503"]
+wait_windows_job_empty = ["DOC105", "DOC503"]
+
+[findings."src/rigor_foundry/work_context_sources.py"]
+WorkRecordSource1 = ["DOC601", "DOC603"]
+"WorkRecordSource1.reference" = ["DOC203", "DOC502"]
+"WorkRecordSource1.to_dict" = ["DOC203", "DOC502"]
+parse_work_context_source = ["DOC203"]
+work_context_source_data = ["DOC105", "DOC203"]
+work_context_source_reference = ["DOC105", "DOC502"]
+
+[findings."src/rigor_foundry/workflow_yaml.py"]
+"WorkflowFormatError.__init__" = ["DOC301"]
+YamlLimits = ["DOC601", "DOC603"]
+"_EventReader.__init__" = ["DOC301"]

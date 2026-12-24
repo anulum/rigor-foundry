@@ -64,10 +64,11 @@ profiles.
 - Public Python symbols use complete typing and NumPy-convention docstrings.
 - pydoclint checks that each docstring in `src/rigor_foundry` agrees with its
   signature, with the options in `[tool.pydoclint]`.
-  `python -m tools.check_docstring_budget` holds its findings per rule to the
-  ceilings in `tools/docstring_budget.toml`, in CI and as a pre-commit hook.
-  A count may only fall. When a change lowers one, lower its ceiling in the
-  same change, and fix the docstring to the signature, never the reverse.
+  `python -m tools.check_docstring_budget` holds its findings to the ones recorded
+  for each class and function in `tools/docstring_budget.toml`, in CI and as a
+  pre-commit hook. The record only shrinks. When a change repairs a docstring, remove
+  its entry in the same change, and fix the docstring to the signature, never the
+  reverse. A new, renamed or moved definition has to agree with its signature.
 - A function has a cyclomatic complexity of at most 10, which is `max-complexity` in
   `pyproject.toml`. `python -m tools.check_complexity_budget` holds the older functions
   above it to their own ceilings in `tools/complexity_budget.toml`, in CI and as a

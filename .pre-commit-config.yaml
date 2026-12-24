@@ -62,7 +62,7 @@ repos:
         entry: .venv/bin/python -m tools.check_docstring_budget
         language: system
         pass_filenames: false
-        files: ^(src/rigor_foundry/.*\.py|pyproject\.toml|tools/(check_docstring_budget\.py|docstring_budget\.toml))$
+        files: ^(src/rigor_foundry/.*\.py|pyproject\.toml|tools/(budget_record\.py|check_docstring_budget\.py|docstring_budget\.toml))$
       - id: complexity-budget
         name: Ruff complexity budget
         entry: .venv/bin/python -m tools.check_complexity_budget

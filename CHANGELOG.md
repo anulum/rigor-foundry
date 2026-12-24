@@ -180,11 +180,14 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - `[tool.pydoclint]` sets the NumPy style, skips short docstrings, and checks
     argument defaults.
   - `tools/check_docstring_budget.py` runs pydoclint's visitor over
-    `src/rigor_foundry` and compares the findings per rule with the ceilings in
-    `tools/docstring_budget.toml`.
-  - A count above its ceiling fails. So does a count below it until the ceiling
-    is lowered, and a rule with no findings left must lose its entry.
-  - The starting ceilings are the 1,120 findings of 2026-12-18.
+    `src/rigor_foundry` and compares the findings with the rules recorded for each
+    class and function in `tools/docstring_budget.toml`.
+  - A finding that is not recorded fails. So does a recorded one that is gone, until
+    its entry is removed. A change cannot add to the record, compared with a base
+    commit, so a repaired docstring does not pay for a new finding elsewhere.
+  - The gate started with 1,120 findings on 2026-12-18. The record holds 802.
+  - The audit's row C23 accepts this record as well as a ceiling for each rule, and a
+    gate that is called with a `--base` commit.
   - The gate runs as a pinned step of the quality workflow and as a pre-commit
     hook. The CI workflow guard refuses removing or weakening the step.
   - pydoclint 0.12.0 joins the hash-locked CI requirements.

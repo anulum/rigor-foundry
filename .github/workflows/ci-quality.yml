@@ -132,7 +132,11 @@ jobs:
           python -m ruff check src tools tests fuzz benchmarks
           python -m ruff format --check src tools tests fuzz benchmarks
       - name: Docstring consistency budget (pydoclint)
-        run: python -m tools.check_docstring_budget
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          python -m tools.check_docstring_budget --base "$BASE"
       - name: Complexity budget (Ruff C901)
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
