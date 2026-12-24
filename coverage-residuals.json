@@ -107,7 +107,7 @@
       "source_path": "src/rigor_foundry/trusted_executable.py",
       "symbol": "run_trusted_command",
       "guard": "trusted executable output pipes were not created",
-      "source_digest": "7c13081578dd0c6635c1a46d39121d0b2383b07acfc1d87512102d7c29a8d493",
+      "source_digest": "fd2bf73164c4b3a531ff03758f50e32903d066480525370e3f99fcf960ce149e",
       "owner": "runtime-security",
       "rationale": "subprocess.PIPE makes both streams non-null under the supported Python contract; monkeypatching Popen to return an invalid process shape would not exercise the real descriptor-pinned command boundary",
       "public_verification": [
@@ -118,8 +118,8 @@
         "a supported Python runtime permits null PIPE streams",
         "trusted command process transport changes"
       ],
-      "reviewed_on": "2026-12-18",
-      "review_by": "2027-01-17"
+      "reviewed_on": "2026-12-23",
+      "review_by": "2027-01-22"
     },
     {
       "residual_id": "CR-WORKFLOW-EXPRESSION-QUOTE-INVARIANT",

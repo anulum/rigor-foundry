@@ -27,6 +27,7 @@ from pathlib import Path
 
 from rigor_foundry.git_provenance import GitRunner
 from rigor_foundry.tier0_row_exceptions import RowException
+from rigor_foundry.trusted_executable import CommandOutputLimit
 
 _HEX40 = frozenset("0123456789abcdef")
 AUTHORSHIP_TRAILERS = ("Seat", "Co-authored-by", "Signed-off-by")
@@ -55,6 +56,10 @@ _LINE_GREP = (
 
 class RepositoryError(RuntimeError):
     """Raised when a repository's committed tree cannot be read as stated."""
+
+
+class OversizedReadError(RepositoryError):
+    """Raised when Git would return more than one read may hold, such as a very large file."""
 
 
 class RepoKind(StrEnum):
@@ -172,7 +177,8 @@ def _run(runner: GitRunner, root: Path, *arguments: str, check: bool = True) -> 
     try:
         completed = runner.run(root, "-c", f"safe.directory={root}", *arguments, check=check)
     except (RuntimeError, ValueError) as error:
-        raise RepositoryError(f"git {arguments[0]} failed in {root}: {error}") from error
+        kind = OversizedReadError if isinstance(error, CommandOutputLimit) else RepositoryError
+        raise kind(f"git {arguments[0]} failed in {root}: {error}") from error
     return completed.returncode, completed.stdout
 
 

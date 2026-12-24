@@ -18,6 +18,7 @@ from ctypes import wintypes as w
 from functools import partial
 from pathlib import Path
 
+from .trusted_executable import CommandOutputLimit
 from .windows_abi import windows_error, windows_last_error, windows_library
 
 
@@ -455,7 +456,7 @@ def run_windows_process(
                 if not k.ReadFile(reader, block, len(block), ctypes.byref(read), None):
                     raise windows_error()
                 if read.value > remaining:
-                    raise RuntimeError("native command exceeded its output limit")
+                    raise CommandOutputLimit("native command exceeded its output limit")
                 buffers[index].extend(block.raw[: read.value])
                 progress = True
             if not progress and (pipes or not done):

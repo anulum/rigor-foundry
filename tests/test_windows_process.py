@@ -17,6 +17,7 @@ import unittest
 from pathlib import Path
 from typing import TypedDict
 
+from rigor_foundry.trusted_executable import CommandOutputLimit
 from rigor_foundry.windows_handles import WindowsDirectory
 from rigor_foundry.windows_process import run_windows_process
 
@@ -135,7 +136,7 @@ class WindowsProcessTests(unittest.TestCase):
 
     def test_actual_output_bound_and_deadline(self) -> None:
         """Bound actual child output and elapsed execution without substituting clock or pipe results."""
-        with self.assertRaisesRegex(RuntimeError, "output limit"):
+        with self.assertRaisesRegex(CommandOutputLimit, "output limit"):
             self.run_python("import sys;sys.stdout.buffer.write(b'x'*4096)", limit=32)
         with self.assertRaisesRegex(TimeoutError, "deadline"):
             self.run_python("import time;time.sleep(10)", timeout=1)

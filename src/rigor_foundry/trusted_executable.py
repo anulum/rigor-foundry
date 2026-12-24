@@ -29,6 +29,10 @@ class TrustedCommandTimeout(RuntimeError):
     """The pinned process group exceeded its single wall-clock deadline."""
 
 
+class CommandOutputLimit(RuntimeError):
+    """A command wrote more than its caller reads, so none of its output is used."""
+
+
 @dataclass(frozen=True)
 class ExecutableSnapshot:
     """Stable filesystem and content identity for one trusted executable."""
@@ -330,7 +334,7 @@ def run_trusted_command(
     if timed_out:
         raise TrustedCommandTimeout("trusted executable metadata query timed out")
     if exceeded:
-        raise RuntimeError("trusted executable metadata query exceeded output limit")
+        raise CommandOutputLimit("trusted executable metadata query exceeded output limit")
     return BoundedProcessResult(
         returncode=int(process.returncode),
         stdout=bytes(buffers["stdout"]),

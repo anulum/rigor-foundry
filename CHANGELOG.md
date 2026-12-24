@@ -1134,6 +1134,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     `pyproject.toml` only configures tools and nothing declares a package.
   - Scaffolds stay `pending`: documentation, licences, CI files, tests alone, vendored
     or generated code and bare package markers start nothing.
+  - A source file too large to read (above 8 MiB) counts as source, unless its path
+    takes it out.
   - A repository with a `[project]` table keeps every cell. Known limit: its code in
     other languages is not judged by these rows. The result names the languages.
 - An executed SARIF import no longer launches through util-linux `prlimit`.

@@ -17,7 +17,13 @@ from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.git_provenance import GitRunner
 from rigor_foundry.language_capabilities import LANGUAGE_CAPABILITIES
-from rigor_foundry.tier0_repository import CommittedTree, RepoKind, read_committed_tree
+from rigor_foundry.tier0_repository import (
+    CommittedTree,
+    OversizedReadError,
+    RepoKind,
+    RepositoryError,
+    read_committed_tree,
+)
 from rigor_foundry.tier0_source import (
     SourceExclusion,
     source_exclusion,
@@ -308,6 +314,44 @@ def test_a_symbolic_link_is_not_a_source_file(tmp_path: Path) -> None:
     assert committed.gitlinks == frozenset()
     assert source_exclusion(committed, "rank.py") == SourceExclusion.LINK
     assert source_languages(committed) == frozenset()
+
+
+def test_a_file_too_large_to_read_counts_as_source(tmp_path: Path) -> None:
+    """Its text cannot take it out, not even a claim to be generated; its path still can.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    """
+    large = "// @generated\nexport const rank = 1;\n" + "/" * (8 * 1024 * 1024)
+    committed = _commit(
+        tmp_path / "repository", {"vendor/data.js": large, "web/data.js": large, "a.go": ""}
+    )
+    with pytest.raises(OversizedReadError, match=r"git show failed in .*output limit"):
+        committed.show("web/data.js")
+    assert source_exclusion(committed, "vendor/data.js") == SourceExclusion.VENDORED
+    assert source_exclusion(committed, "web/data.js") is None
+    assert source_languages(committed) == {"javascript"}
+
+
+def test_a_file_that_git_cannot_read_stops_the_audit(tmp_path: Path) -> None:
+    """Only the size of a file is a reason to count it unread; a damaged repository is not.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    """
+    committed = _commit(tmp_path / "repository", {"web/app.js": "export const rank = 1;\n"})
+    blob = GitRepository(root=committed.path, git="git").git_command(
+        "rev-parse", "HEAD:web/app.js"
+    )
+    name = blob.stdout.strip()
+    (committed.path / ".git" / "objects" / name[:2] / name[2:]).unlink()
+    with pytest.raises(RepositoryError, match="git show failed") as refused:
+        source_languages(committed)
+    assert not isinstance(refused.value, OversizedReadError)
 
 
 def test_a_language_is_read_past_its_excluded_files(tmp_path: Path) -> None:

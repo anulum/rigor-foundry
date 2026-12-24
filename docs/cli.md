@@ -311,7 +311,7 @@ and scripts included. These files do not count:
   `rank_pb2.py`, `rank.pb.go` and `rank.min.js`.
 - **By text:** a file that says `@generated` or `DO NOT EDIT` in a comment before its
   first statement, and a bare package marker such as an `__init__.py` with only a
-  docstring.
+  docstring. The text of a file above 8 MiB is not read, so such a file counts.
 
 In a repository without a `[project]` table, a row answers only for languages that its
 marker knows:

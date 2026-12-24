@@ -34,7 +34,7 @@ from rigor_foundry.language_capabilities import (
     repository_path_has_root,
     repository_path_under_roots,
 )
-from rigor_foundry.tier0_repository import CommittedTree
+from rigor_foundry.tier0_repository import CommittedTree, OversizedReadError
 
 _TEST_ROOTS: Final = ("tests", "test", "__tests__")
 _VENDORED_ROOTS: Final = (
@@ -202,7 +202,8 @@ def source_exclusion(committed: CommittedTree, path: str) -> SourceExclusion | N
     Returns
     -------
     SourceExclusion | None
-        The first reason that applies, or ``None`` for first-party source.
+        The first reason that applies, or ``None`` for first-party source. A file too
+        large to read gives none by its text, so it is source unless its path excludes it.
 
     Raises
     ------
@@ -214,7 +215,14 @@ def source_exclusion(committed: CommittedTree, path: str) -> SourceExclusion | N
         raise ValueError(f"{path!r} is in no source language")
     if path in committed.symlinks:
         return SourceExclusion.LINK
-    return _path_exclusion(path) or _text_exclusion(language, committed.show(path))
+    by_path = _path_exclusion(path)
+    if by_path is not None:
+        return by_path
+    try:
+        text = committed.show(path)
+    except OversizedReadError:
+        return None
+    return _text_exclusion(language, text)
 
 
 def source_languages(committed: CommittedTree) -> frozenset[LanguageName]:
