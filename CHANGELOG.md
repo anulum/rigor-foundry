@@ -883,6 +883,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A list or an object where a document names its schema version, state, decision or
+  similar choice is refused like any other unknown value. The readers of the audit
+  policy, the profile lock, the project registry, the release records and six other
+  documents ended with an unauthored `TypeError` instead.
 - The `tier0-audit` row about the commit-message hook joins a folded `entry: >` as YAML does.
   A command that only names the checking script on a line of its own counted as one that
   runs it. The readers of hooks and of workflows now share one module for YAML lines.

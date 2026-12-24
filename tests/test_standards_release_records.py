@@ -95,6 +95,7 @@ def test_an_unknown_repository_designates_nothing() -> None:
         (scope(repositories=[]), "non-empty list"),
         (scope(repositories=[1]), "each repository must have exactly"),
         (scope(repositories=[_entry(state="gone")]), "released or unknown"),
+        (scope(repositories=[_entry(state=["released"])]), "released or unknown"),
         (scope(repositories=[_entry(latest_applicable_release=None)]), "only a released"),
         (scope(repositories=[_entry(state="unknown")]), "only a released"),
         (scope(repositories=[_entry(), _entry()]), "names build twice"),
@@ -136,6 +137,7 @@ def test_a_malformed_scope_is_refused(data: bytes, message: str) -> None:
     ("data", "message"),
     [
         (packet(assessment="recent"), "current or historical"),
+        (packet(assessment=["current"]), "current or historical"),
         (packet(bundles=[]), "non-empty list"),
         (packet(bundles=["a" * 64, "a" * 64]), "one bundle twice"),
         (packet(bundles=["A" * 64]), "lowercase SHA-256"),
@@ -175,7 +177,7 @@ def test_a_malformed_gh_record_is_refused(change: dict[str, Any], message: str) 
         records.parse_gh_verification_record(json.dumps(document).encode())
 
 
-def _policy(*callees: dict[str, str]) -> bytes:
+def _policy(*callees: dict[str, Any]) -> bytes:
     """Return a callee policy listing ``callees``."""
     return json.dumps(
         {"schema_version": "rigor.standards.callee-policy.v1", "callees": list(callees)}
@@ -212,7 +214,9 @@ def test_a_callee_policy_keys_each_reviewed_workflow() -> None:
         (_policy(CALLEE | {"repository": "builder"}), "owner/name pair"),
         (_policy(CALLEE | {"workflow_sha256": "c"}), "lowercase SHA-256"),
         (_policy(CALLEE | {"attest_action": "sign"}), "attest_action must be"),
+        (_policy(CALLEE | {"attest_action": ["attest"]}), "attest_action must be"),
         (_policy(CALLEE | {"permissions": "all"}), "permissions must be"),
+        (_policy(CALLEE | {"permissions": ["exact"]}), "permissions must be"),
     ],
 )
 def test_a_malformed_callee_policy_is_refused(data: bytes, message: str) -> None:

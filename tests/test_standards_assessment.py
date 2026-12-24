@@ -71,6 +71,7 @@ def test_the_signed_body_leaves_out_the_reviews_and_binds_the_subject() -> None:
         (b"[]", "must have exactly"),
         (_changed(schema_version="other"), "schema_version is not"),
         (_changed(decision="approved"), "decision is unsupported"),
+        (_changed(decision=["pass"]), "decision is unsupported"),
         (_changed(subject={"repository": "demo"}), "subject must have exactly"),
         (_changed(subject=SUBJECT.to_dict() | {"control_id": " "}), "subject.control_id"),
         (_changed(assessor=""), "assessor must be a non-empty string"),

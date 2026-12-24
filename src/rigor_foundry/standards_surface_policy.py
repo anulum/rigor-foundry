@@ -252,7 +252,7 @@ def _exception(item: object, rules: frozenset[str]) -> SurfaceException:
     if _REVIEW.fullmatch(review) is None:
         raise SurfacePolicyError(f"exception review {review!r} does not name a reading")
     state = raw["state"]
-    if state not in _STATES:
+    if not isinstance(state, str) or state not in _STATES:
         raise SurfacePolicyError(f"exception state {state!r} is not admitted or pending")
     text = _text(raw["text"], "an exception's text")
     prefix = raw["prefix"]

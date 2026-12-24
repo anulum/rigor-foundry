@@ -399,6 +399,7 @@ _DELETE = object()
         (("rules", 0, "ignore_case"), "no", "true or false"),
         (("rules", 0, "ignore_case"), _DELETE, "exactly"),
         (("exceptions", 0, "state"), "maybe", "not admitted or pending"),
+        (("exceptions", 0, "state"), ["pending"], "not admitted or pending"),
         (("exceptions", 0, "prefix"), "yes", "prefix is true only"),
         (("exceptions", 0, "prefix"), True, "prefix is true only"),
         (("exceptions", 0, "rule"), "unknown-rule", "unknown rule"),

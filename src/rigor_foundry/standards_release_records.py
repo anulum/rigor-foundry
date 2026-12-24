@@ -297,7 +297,7 @@ def parse_release_scope(data: bytes) -> ReleaseScope:
         )
         repository = _text(entry_fields["repository"], "repository")
         state = entry_fields["state"]
-        if state not in {"released", "unknown"}:
+        if not isinstance(state, str) or state not in {"released", "unknown"}:
             raise ValueError("state must be released or unknown")
         raw = entry_fields["latest_applicable_release"]
         designated = None if raw is None else _designated(raw)
@@ -354,7 +354,7 @@ def parse_release_verification(data: bytes) -> ReleaseVerification:
         ),
     )
     assessment = fields["assessment"]
-    if assessment not in {"current", "historical"}:
+    if not isinstance(assessment, str) or assessment not in {"current", "historical"}:
         raise ValueError("assessment must be current or historical")
     bundles = [
         _match(item, _DIGEST, "bundles[]", "a lowercase SHA-256")
@@ -539,9 +539,9 @@ def parse_callee_policy(data: bytes) -> CalleePolicy:
             ),
         )
         action, permissions = entry["attest_action"], entry["permissions"]
-        if action not in {"attest-build-provenance", "attest"}:
+        if not isinstance(action, str) or action not in {"attest-build-provenance", "attest"}:
             raise ValueError("attest_action must be attest-build-provenance or attest")
-        if permissions not in {"exact", "extended"}:
+        if not isinstance(permissions, str) or permissions not in {"exact", "extended"}:
             raise ValueError("permissions must be exact or extended")
         callee = Callee(
             repository=_match(entry["repository"], _GITHUB, "repository", "an owner/name pair"),

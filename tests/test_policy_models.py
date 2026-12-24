@@ -57,6 +57,7 @@ def test_policy_round_trip_and_digest_are_deterministic(tmp_path: Path) -> None:
     "change, message",
     [
         ({"schema_version": "9"}, "schema"),
+        ({"schema_version": [], "cra": None}, "unsupported repository audit-policy schema"),
         ({"enforcement_mode": "weaker"}, "unsupported"),
         ({"maturity_policy_digest": "not-a-digest"}, "lowercase hexadecimal"),
         ({"canonical_todo": "../TODO.md"}, "repository-relative"),

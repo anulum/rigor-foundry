@@ -433,6 +433,17 @@ def test_profile_interpreter_prioritises_timeout_and_truncation() -> None:
         },
         {
             "SchemaVersion": 2,
+            "Results": [
+                {
+                    "Target": "x",
+                    "Class": "x",
+                    "Type": "x",
+                    "Misconfigurations": [{"Status": ["PASS"]}],
+                }
+            ],
+        },
+        {
+            "SchemaVersion": 2,
             "Results": [{"Target": "x", "Class": "x", "Type": "x", "Secrets": ["invalid"]}],
         },
     ],

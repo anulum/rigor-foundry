@@ -238,6 +238,7 @@ def test_registry_round_trip_is_canonical_and_content_addressed() -> None:
     ("mutation", "match"),
     [
         (lambda value: value.update(schema_version="gotm-project-registry.v2"), "version"),
+        (lambda value: value.update(schema_version=[]), "version is unsupported"),
         (lambda value: value.update(extra=True), "fields"),
         (lambda value: value.update(registry_sha256="0" * 64), "digest"),
         (lambda value: value["groups"].append(value["groups"][0]), "sorted"),

@@ -103,10 +103,11 @@ class ProjectRegistryConsumerOutput:
     def from_dict(cls, value: object) -> ProjectRegistryConsumerOutput:
         """Parse and validate one exact consumer output."""
         data = _mapping(value, "consumer output")
-        profiled = data.get("schema_version") == PROFILED_REGISTRY_CONSUMER_SCHEMA_VERSION
+        schema_version = data.get("schema_version")
+        profiled = schema_version == PROFILED_REGISTRY_CONSUMER_SCHEMA_VERSION
         if set(data) != _OUTPUT_FIELDS | ({"profile_sha256"} if profiled else set()):
             raise ProjectRegistryInvalid("consumer output fields do not match its schema")
-        if data.get("schema_version") not in {
+        if not isinstance(schema_version, str) or schema_version not in {
             PROJECT_REGISTRY_CONSUMER_SCHEMA_VERSION,
             PROFILED_REGISTRY_CONSUMER_SCHEMA_VERSION,
         }:

@@ -273,7 +273,10 @@ class AuditPolicy:
         )
         if frozenset(data) != expected_fields:
             raise ValueError("repository audit-policy fields do not match schema")
-        if schema_version not in {LEGACY_POLICY_SCHEMA_VERSION, POLICY_SCHEMA_VERSION}:
+        if not isinstance(schema_version, str) or schema_version not in {
+            LEGACY_POLICY_SCHEMA_VERSION,
+            POLICY_SCHEMA_VERSION,
+        }:
             raise ValueError("unsupported repository audit-policy schema version")
         cra = (
             None

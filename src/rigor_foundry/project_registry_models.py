@@ -458,11 +458,12 @@ class ProjectRegistry:
     def from_dict(cls, value: object) -> ProjectRegistry:
         """Parse and cross-check one exact registry generation."""
         data = _mapping(value, "registry")
-        profiled = data.get("schema_version") == PROFILED_PROJECT_REGISTRY_SCHEMA_VERSION
+        schema_version = data.get("schema_version")
+        profiled = schema_version == PROFILED_PROJECT_REGISTRY_SCHEMA_VERSION
         _exact_fields(
             data, _REGISTRY_FIELDS | ({"deployment_profile"} if profiled else set()), "registry"
         )
-        if data.get("schema_version") not in {
+        if not isinstance(schema_version, str) or schema_version not in {
             PROJECT_REGISTRY_SCHEMA_VERSION,
             PROFILED_PROJECT_REGISTRY_SCHEMA_VERSION,
         }:

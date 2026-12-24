@@ -609,6 +609,7 @@ def test_event_parser_and_record_chain_edges_are_revalidated() -> None:
         ("schema_version", "9.0", "schema"),
         ("state", "unknown", "unsupported work state"),
         ("previous_state", "unknown", "previous work state"),
+        ("previous_state", ["claimed"], "previous work state"),
         ("evidence", "all", "array"),
     ):
         encoded = first.to_dict()

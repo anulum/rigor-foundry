@@ -453,7 +453,7 @@ def _trivy_counts(document: object) -> tuple[int, int]:
         for finding in misconfigurations:
             item = require_mapping(finding, "Trivy misconfiguration")
             status = item.get("Status")
-            if status not in {"PASS", "FAIL", "EXCEPTION"}:
+            if not isinstance(status, str) or status not in {"PASS", "FAIL", "EXCEPTION"}:
                 raise ValueError("Trivy misconfiguration status is invalid")
             if status == "FAIL":
                 finding_count += 1

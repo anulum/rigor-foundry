@@ -220,6 +220,7 @@ def test_manifest_round_trip_is_canonical_and_content_addressed() -> None:
     "mutate, message",
     [
         (lambda value: value.update(schema_version="project-memory.v99"), "unsupported"),
+        (lambda value: value.update(schema_version=[]), "version is unsupported"),
         (lambda value: value.update(canonical_serializer="json"), "unsupported"),
         (lambda value: value.update(index_sha256="0" * 64), "index_sha256"),
         (lambda value: value.update(manifest_sha256="0" * 64), "manifest_sha256"),

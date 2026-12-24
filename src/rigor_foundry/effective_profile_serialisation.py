@@ -317,7 +317,7 @@ def effective_profile_lock_from_dict(value: object) -> EffectiveProfileLock:
 
     data = require_mapping(value, "lock")
     schema_version = data.get("schema_version")
-    if schema_version not in {
+    if not isinstance(schema_version, str) or schema_version not in {
         LEGACY_LOCK_SCHEMA_VERSION,
         LOCK_SCHEMA_VERSION,
         REPOSITORY_LOCK_SCHEMA_VERSION,

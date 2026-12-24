@@ -308,9 +308,10 @@ def test_schema_version_rejects() -> None:
 
     lock, _controls = two_control_lock()
     payload = lock.to_dict()
-    payload["schema_version"] = "9.9"
-    with pytest.raises(ValueError, match="unsupported effective-profile lock schema"):
-        EffectiveProfileLock.from_dict(payload)
+    for version in ("9.9", ["1.0"]):
+        payload["schema_version"] = version
+        with pytest.raises(ValueError, match="unsupported effective-profile lock schema"):
+            EffectiveProfileLock.from_dict(payload)
     payload = lock.to_dict()
     payload["resolver_version"] = "9.9.9"
     with pytest.raises(ValueError, match="unsupported effective-profile resolver"):

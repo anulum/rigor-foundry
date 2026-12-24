@@ -169,7 +169,7 @@ def parse_control_assessment(data: bytes) -> SignedAssessment:
             f"the control assessment's schema_version is not {CONTROL_ASSESSMENT_SCHEMA}"
         )
     decision = fields["decision"]
-    if decision not in _DECISIONS:
+    if not isinstance(decision, str) or decision not in _DECISIONS:
         raise ValueError("the control assessment's decision is unsupported")
     return SignedAssessment(
         subject=_subject(fields["subject"]),

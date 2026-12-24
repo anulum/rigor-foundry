@@ -523,13 +523,14 @@ class ProjectMemoryManifest:
         if len(payload) > PROJECT_MEMORY_MAX_MANIFEST_BYTES:
             raise ProjectMemoryInvalid("canonical project-memory manifest exceeds its byte bound")
         data = _mapping(_strict_json(payload), "manifest")
-        profiled = data.get("schema_version") == PROFILED_PROJECT_MEMORY_SCHEMA_VERSION
+        schema_version = data.get("schema_version")
+        profiled = schema_version == PROFILED_PROJECT_MEMORY_SCHEMA_VERSION
         _exact_fields(
             data,
             _MANIFEST_FIELDS | ({"deployment_profile", "group_id"} if profiled else set()),
             "manifest",
         )
-        if data.get("schema_version") not in {
+        if not isinstance(schema_version, str) or schema_version not in {
             PROJECT_MEMORY_SCHEMA_VERSION,
             PROFILED_PROJECT_MEMORY_SCHEMA_VERSION,
         }:

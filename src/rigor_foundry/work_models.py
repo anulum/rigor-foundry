@@ -468,7 +468,9 @@ class WorkEvent:
         if state not in ALLOWED_TRANSITIONS:
             raise ValueError("unsupported work state")
         previous_raw = data.get("previous_state")
-        if previous_raw is not None and previous_raw not in ALLOWED_TRANSITIONS:
+        if previous_raw is not None and (
+            not isinstance(previous_raw, str) or previous_raw not in ALLOWED_TRANSITIONS
+        ):
             raise ValueError("unsupported previous work state")
         raw_evidence = data.get("evidence")
         if not isinstance(raw_evidence, list):

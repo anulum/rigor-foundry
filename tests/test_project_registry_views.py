@@ -260,6 +260,7 @@ def test_consumer_output_rejects_schema_kind_generation_and_encoding_drift() -> 
     cases = (
         ({**output.to_dict(), "extra": True}, "fields"),
         ({**output.to_dict(), "schema_version": "v2"}, "version"),
+        ({**output.to_dict(), "schema_version": []}, "version is unsupported"),
         ({**output.to_dict(), "consumer_kind": "unknown"}, "kind"),
         ({**output.to_dict(), "registry_generation_id": "bad"}, "generation"),
     )
