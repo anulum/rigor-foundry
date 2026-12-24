@@ -153,16 +153,18 @@ def serve_https(
             """
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    server.daemon_threads = True
+    # Closing the server waits for the threads of its requests only if they are no daemons.
+    server.daemon_threads = False
     worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
-    worker.start()
     before = dict(os.environ)
     os.environ.update({"SSL_CERT_FILE": str(certificate[0]), "no_proxy": "*", "NO_PROXY": "*"})
+    worker.start()
     try:
         yield server.server_port
     finally:
-        os.environ.clear()
-        os.environ.update(before)
         server.shutdown()
         server.server_close()
         worker.join()
+        # C code reads the environment without a lock, so it changes only while no thread runs.
+        os.environ.clear()
+        os.environ.update(before)

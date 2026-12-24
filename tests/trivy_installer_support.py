@@ -168,7 +168,6 @@ def release_transport(
     server = ThreadingHTTPServer(("127.0.0.1", 0), ProxyHandler)
     server.daemon_threads = False
     worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
-    worker.start()
     proxy = f"http://127.0.0.1:{server.server_port}"
     before = dict(os.environ)
     os.environ.update(
@@ -178,14 +177,16 @@ def release_transport(
         NO_PROXY="",
         SSL_CERT_FILE=str(certificate),
     )
+    worker.start()
     try:
         yield requests
     finally:
-        os.environ.clear()
-        os.environ.update(before)
         server.shutdown()
         worker.join(timeout=HANG_GUARD_SECONDS)
         server.server_close()
+        # C code reads the environment without a lock, so it changes only while no thread runs.
+        os.environ.clear()
+        os.environ.update(before)
         assert not worker.is_alive()
 
 
