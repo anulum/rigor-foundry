@@ -14,6 +14,7 @@ from dataclasses import replace
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_project_memory_activation_plan import proposal
 
 from rigor_foundry.project_memory_models import ProjectMemoryManifest
@@ -73,10 +74,14 @@ def test_shared_sources_and_different_snapshots_are_not_confused() -> None:
 
 
 @pytest.mark.parametrize("budget", [False, 0, -1, 1.5, 2**53])
-def test_invalid_budget_types(budget: object) -> None:
+def test_invalid_budget_types(pytestconfig: pytest.Config, budget: object) -> None:
     """Reject capacities outside the positive exact-integer range."""
     manifest, contents = memory((b"source",))
-    with pytest.raises(ValueError, match="positive exact"):
+    wrong = [] if isinstance(budget, int) else ["max_source_bytes"]
+    with (
+        pytest.raises(ValueError, match="positive exact"),
+        invalid_arguments(pytestconfig, "project_memory_sources", *wrong),
+    ):
         verify_project_memory_sources(manifest, contents, max_source_bytes=cast(int, budget))
 
 
@@ -119,11 +124,17 @@ def test_exact_reference_set_is_required(case: str) -> None:
 
 
 @pytest.mark.parametrize("payload", [bytearray(b"source"), memoryview(b"source"), "source"])
-def test_mutable_and_non_byte_payloads_are_refused(payload: object) -> None:
+def test_mutable_and_non_byte_payloads_are_refused(
+    pytestconfig: pytest.Config, payload: object
+) -> None:
     """Reject mutable or non-byte source payloads before digest verification."""
     manifest, contents = memory((b"source",))
     contents[next(iter(contents))] = cast(bytes, payload)
-    with pytest.raises(ValueError, match="immutable"):
+    wrong = ["source_contents"] if isinstance(payload, str) else []
+    with (
+        pytest.raises(ValueError, match="immutable"),
+        invalid_arguments(pytestconfig, "project_memory_sources", *wrong),
+    ):
         verify_project_memory_sources(manifest, contents, max_source_bytes=100)
 
 

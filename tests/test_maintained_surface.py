@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_context_owner_implementation import implementation_budget
 from test_context_producer_contract import contract
 from test_repository_state import state
@@ -136,7 +137,9 @@ def test_surface_proof_must_name_the_independent_repository_state(fault: str) ->
         replace(value, inventory_proof=proof)
 
 
-def test_surface_closed_fields_direct_proof_types_and_digest_refuse() -> None:
+def test_surface_closed_fields_direct_proof_types_and_digest_refuse(
+    pytestconfig: pytest.Config,
+) -> None:
     """Direct construction and decoding apply the same complete contract."""
     value = surface()
     with pytest.raises(ValueError):
@@ -147,7 +150,10 @@ def test_surface_closed_fields_direct_proof_types_and_digest_refuse() -> None:
         replace(value, content_digest="f" * 64)
     with pytest.raises(ValueError, match="actual inventory proof"):
         replace(value, inventory_proof=cast(OwnerProof1, {}))
-    with pytest.raises(ValueError, match="actual inventory proof"):
+    with (
+        pytest.raises(ValueError, match="actual inventory proof"),
+        invalid_arguments(pytestconfig, "maintained_surface", "inventory_proof"),
+    ):
         MaintainedSurface1.build(
             surface_id="surface",
             root_id="code",

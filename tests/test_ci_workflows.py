@@ -105,6 +105,7 @@ def test_category_projection_reads_all_actual_jobs_and_caller_needs(tmp_path: Pa
                         "native-quality",
                         "shard-plan",
                         "test",
+                        "test-types",
                         "test-coverage",
                         "shard-timings",
                     ],

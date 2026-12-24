@@ -14,6 +14,7 @@ from copy import deepcopy
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from signing_fixtures import pack_signature
 
 from rigor_foundry.audit_primitives import Severity
@@ -213,7 +214,9 @@ def test_nested_pack_schemas_and_digests_fail_closed() -> None:
             parser(value)
 
 
-def test_control_and_pack_validation_rejects_unsupported_or_ambiguous_inputs() -> None:
+def test_control_and_pack_validation_rejects_unsupported_or_ambiguous_inputs(
+    pytestconfig: pytest.Config,
+) -> None:
     """Unsupported maturity/severity/domain/mode and ambiguous pack payloads are rejected."""
     expected = pack()
     item = expected.controls[0]
@@ -223,7 +226,11 @@ def test_control_and_pack_validation_rejects_unsupported_or_ambiguous_inputs() -
         ({"domain": "architecture"}, "domain"),
         ({"mode": "allow"}, "mode"),
     ):
-        with pytest.raises(ValueError, match=message):
+        wrong = [] if message == "domain" else [message]
+        with (
+            pytest.raises(ValueError, match=message),
+            invalid_arguments(pytestconfig, "standard_pack", *wrong),
+        ):
             ControlDefinition.build(
                 control_id=item.control_id,
                 version=item.version,

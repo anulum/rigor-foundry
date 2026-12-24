@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.adapter_catalogue import (
     NON_VERDICT_NOTICE,
@@ -73,9 +74,12 @@ def test_entry_status_variants_round_trip() -> None:
     assert superseded.superseded_by == "trivy-like"
 
 
-def test_entry_build_rejects_inconsistent_status() -> None:
+def test_entry_build_rejects_inconsistent_status(pytestconfig: pytest.Config) -> None:
     """Domain, status, and cross-field status inconsistencies fail closed."""
-    with pytest.raises(ValueError, match="evidence_domain is unsupported"):
+    with (
+        pytest.raises(ValueError, match="evidence_domain is unsupported"),
+        invalid_arguments(pytestconfig, "adapter_catalogue", "evidence_domain"),
+    ):
         CatalogueEntry.build(
             tool_id="t",
             evidence_domain=cast(EvidenceDomain, "space-lasers"),
@@ -85,7 +89,10 @@ def test_entry_build_rejects_inconsistent_status() -> None:
             status="candidate",
             risk_profiles=("r",),
         )
-    with pytest.raises(ValueError, match="status is unsupported"):
+    with (
+        pytest.raises(ValueError, match="status is unsupported"),
+        invalid_arguments(pytestconfig, "adapter_catalogue", "status"),
+    ):
         CatalogueEntry.build(
             tool_id="t",
             evidence_domain="secret",

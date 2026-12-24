@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from signing_fixtures import sign_message
 from test_rule_chain_trust_v3 import ATTRIBUTES, KINDS, role_inputs, role_policy, selected_roles
 
@@ -224,7 +225,9 @@ def test_closed_wire_and_real_budgets_refuse_partial_or_extra_data() -> None:
         "malformed-selected-digest",
     ],
 )
-def test_lifecycle_type_domain_and_direct_forgery_controls(fault: str) -> None:
+def test_lifecycle_type_domain_and_direct_forgery_controls(
+    pytestconfig: pytest.Config, fault: str
+) -> None:
     """Current policy and signature checks refuse real lifecycle and forgery failures."""
     signature = signed_fixture("standard-pack")
     roles = selected_roles()
@@ -269,15 +272,18 @@ def test_lifecycle_type_domain_and_direct_forgery_controls(fault: str) -> None:
         roles = cast(TrustRolesV3, "caller-dict")
     else:
         selected_digest = "not-a-digest"
-    assert not signature.verify(
-        object_kind=kind,
-        body_schema_version="3.0",
-        body_digest=BODY,
-        roles=roles,
-        trust_roles_digest=selected_digest,
-        now=now,
-        budget=BUDGET,
-    )
+    wrong = {"wrong-time-type": ["now"], "wrong-roles-type": ["roles"]}.get(fault, [])
+    with invalid_arguments(pytestconfig, "signed_rule_chain_v3", *wrong):
+        verified = signature.verify(
+            object_kind=kind,
+            body_schema_version="3.0",
+            body_digest=BODY,
+            roles=roles,
+            trust_roles_digest=selected_digest,
+            now=now,
+            budget=BUDGET,
+        )
+    assert not verified
 
 
 @pytest.mark.parametrize("attribute", ATTRIBUTES)
@@ -347,7 +353,9 @@ def test_rotated_real_key_verifies_only_under_complete_new_selection() -> None:
     )
 
 
-def test_signature_subclass_and_corrupt_original_policy_are_not_authority() -> None:
+def test_signature_subclass_and_corrupt_original_policy_are_not_authority(
+    pytestconfig: pytest.Config,
+) -> None:
     """Exact metadata and all original policies are reparsed at the public verification call."""
 
     class DerivedSignature(RuleChainV3Signature):
@@ -361,7 +369,10 @@ def test_signature_subclass_and_corrupt_original_policy_are_not_authority() -> N
         signature,
         roles=replace(roles, pack_issuers=replace(roles.pack_issuers, policy_digest="b" * 64)),
     )
-    with pytest.raises(ValueError):
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(pytestconfig, "signed_rule_chain_v3", "object_kind"),
+    ):
         RuleChainV3Signature.build(
             object_kind=cast(RuleObjectKindV3, "unknown"),
             body_schema_version="3.0",

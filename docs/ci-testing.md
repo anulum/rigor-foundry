@@ -143,6 +143,31 @@ python -m pytest tests/test_cli.py --randomly-seed=51500268987 --randomly-dont-r
 The Windows and macOS jobs run in the order of the files. Their command switches the plugin off,
 so an environment that holds it gives the same order.
 
+## Declared types at run time
+
+The job `test-types` runs every partition a second time on Python 3.12, with
+[Typeguard](https://typeguard.readthedocs.io/) over the package. It compares each argument,
+each result and each assigned value with its annotation, every item of a collection included.
+A wrong type fails the test that reached it. A type checker reads the code and cannot see a
+wrong value that comes from a parser or a cast. An annotation that Typeguard cannot check
+fails the run too. The job measures no coverage, because Typeguard changes the modules of the
+package while they are imported.
+
+Some tests pass a wrong type on purpose, to show that the package refuses it by itself. They
+make the call inside `invalid_arguments` from `tests/invalid_arguments.py`, with the module and
+the name of each wrong argument. The call then goes on to the package's own check. An argument
+that is wrong without being named still fails the test, and so does a named one that is right.
+
+To repeat it for one file:
+
+```bash
+python -m pytest tests/test_source_provenance.py --typeguard-packages=rigor_foundry \
+  --typeguard-collection-check-strategy=ALL_ITEMS
+```
+
+A list that a long loop fills is extended with `extend` and not with `+=`. After each
+assignment Typeguard reads the whole list again, so `+=` takes quadratic time there.
+
 ## Interpreters for the sealed second-output tests
 
 The tests of the sealed second-output channel, and of `import-sarif --execute`

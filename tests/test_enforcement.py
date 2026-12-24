@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from repository_audit_git_repository import sample_git_provenance, sample_tree_anchor
 
 from rigor_foundry.adapters import AdapterResult
@@ -465,7 +466,9 @@ def test_probation_candidates_remain_visible_without_affecting_ratchet() -> None
         )
 
 
-def test_enforcement_rejects_non_utc_expiry_and_unknown_runtime_mode() -> None:
+def test_enforcement_rejects_non_utc_expiry_and_unknown_runtime_mode(
+    pytestconfig: pytest.Config,
+) -> None:
     """Decision time and review expiry stay UTC while runtime mode input fails closed."""
     maturity = _maturity()
     report = _report(maturity_policy_digest=maturity.policy.policy_digest)
@@ -482,5 +485,8 @@ def test_enforcement_rejects_non_utc_expiry_and_unknown_runtime_mode() -> None:
             now=datetime(2026, 7, 16, tzinfo=UTC),
         )
 
-    with pytest.raises(ValueError, match="unsupported enforcement mode"):
+    with (
+        pytest.raises(ValueError, match="unsupported enforcement mode"),
+        invalid_arguments(pytestconfig, "enforcement", "mode"),
+    ):
         evaluate_enforcement(report, (), cast(EnforcementMode, "unsupported"))

@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
 
+from .cli_parsers import SubParsers
 from .cra_protocol import json_text
 from .cra_sbom import read_import_file
 from .jcs import jcs_sha256, load_json_document
@@ -116,9 +117,7 @@ def _plan_admission_command(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_plan_admission_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_plan_admission_command(subparsers: SubParsers) -> None:
     """Register the plan admission emitter."""
     parser = subparsers.add_parser(
         "plan-admission",

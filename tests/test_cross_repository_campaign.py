@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.cross_repository_campaign import (
     Availability,
@@ -71,9 +72,12 @@ def test_available_and_unavailable_snapshots_round_trip() -> None:
     assert RepositorySnapshot.from_dict(missing.to_dict()) == missing
 
 
-def test_snapshot_build_rejects_inconsistent_availability() -> None:
+def test_snapshot_build_rejects_inconsistent_availability(pytestconfig: pytest.Config) -> None:
     """Availability, reason, digest, and version inconsistencies fail closed."""
-    with pytest.raises(ValueError, match="availability is unsupported"):
+    with (
+        pytest.raises(ValueError, match="availability is unsupported"),
+        invalid_arguments(pytestconfig, "cross_repository_campaign", "availability"),
+    ):
         RepositorySnapshot.build(repository_id="r", availability=cast(Availability, "maybe"))
     with pytest.raises(ValueError, match="must not carry an unavailable reason"):
         RepositorySnapshot.build(

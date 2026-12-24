@@ -33,6 +33,7 @@
         "native-quality",
         "shard-plan",
         "test",
+        "test-types",
         "test-coverage",
         "shard-timings"
       ]

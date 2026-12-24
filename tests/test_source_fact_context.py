@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_fact_context import context as declared_context
 from test_inventory_source_owner import owner_selection
 
@@ -147,15 +148,19 @@ def test_unclassified_actual_scope_cannot_be_waived_by_a_false_sibling(tmp_path:
 
 
 def test_actual_owner_types_budget_and_rehashed_context_identity_are_required(
+    pytestconfig: pytest.Config,
     tmp_path: Path,
 ) -> None:
     """Only the current actual fixed source entries can verify a context's claims."""
     with owner_selection(tmp_path / "case") as chosen:
-        for tasks, inventory in [
-            (cast(TaskRegistrySourceOwners, {}), chosen.owner),
-            (chosen.tasks, cast(InventorySourceOwner, {})),
+        for tasks, inventory, wrong in [
+            (cast(TaskRegistrySourceOwners, {}), chosen.owner, "task_owners"),
+            (chosen.tasks, cast(InventorySourceOwner, {}), "inventory_owner"),
         ]:
-            with pytest.raises(ValueError, match="actual fixed source owner"):
+            with (
+                pytest.raises(ValueError, match="actual fixed source owner"),
+                invalid_arguments(pytestconfig, "source_fact_context", wrong),
+            ):
                 observe_source_fact_context(
                     task_owners=tasks,
                     inventory_owner=inventory,
@@ -163,7 +168,10 @@ def test_actual_owner_types_budget_and_rehashed_context_identity_are_required(
                     root_id="core",
                     budget=chosen.budget,
                 )
-        with pytest.raises(ValueError, match="policy read budget"):
+        with (
+            pytest.raises(ValueError, match="policy read budget"),
+            invalid_arguments(pytestconfig, "source_fact_context", "budget"),
+        ):
             observe_source_fact_context(
                 task_owners=chosen.tasks,
                 inventory_owner=chosen.owner,
@@ -171,7 +179,10 @@ def test_actual_owner_types_budget_and_rehashed_context_identity_are_required(
                 root_id="core",
                 budget=cast(PolicyReadBudget1, {}),
             )
-        with pytest.raises(ValueError, match="actual fact context"):
+        with (
+            pytest.raises(ValueError, match="actual fact context"),
+            invalid_arguments(pytestconfig, "source_fact_context", "value"),
+        ):
             verify_source_fact_context(
                 cast(FactContext1, {}),
                 task_owners=chosen.tasks,

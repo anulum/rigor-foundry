@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_scope_bound_selected_chain_v2 import _signature
 from test_selected_clause_semantics_host_v2 import _native_ratification, _state
 
@@ -324,7 +325,9 @@ def test_rate_constraint_pass_and_refusal_use_host_context(tmp_path: Path) -> No
             )
 
 
-def test_malformed_host_constraint_context_yields_no_result(tmp_path: Path) -> None:
+def test_malformed_host_constraint_context_yields_no_result(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """A malformed host context cannot produce an admitted Stage B part."""
     with _state(tmp_path) as selected:
         changed, _proof = _changed_body(selected, subject="rate")
@@ -332,6 +335,7 @@ def test_malformed_host_constraint_context_yields_no_result(tmp_path: Path) -> N
         with (
             verifier.verified_lease() as (leased, proof),
             pytest.raises(PermissionError, match="constraint refuses"),
+            invalid_arguments(pytestconfig, "constraint_evaluators_v2", "value"),
         ):
             evaluate_stage_b_part_v2(
                 selected=leased,

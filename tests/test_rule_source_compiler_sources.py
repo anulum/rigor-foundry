@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_rule_source_compiler import (
     changed_document,
     changed_rule,
@@ -150,12 +151,16 @@ def test_unknown_region_and_citation_links_cannot_borrow_valid_source_bytes(
 
 
 def test_actual_owner_contract_identity_closure_and_source_mutation_are_rechecked(
+    pytestconfig: pytest.Config,
     tmp_path: Path,
 ) -> None:
     """A valid detached document does not replace current original source or code custody."""
     from test_policy_model_inputs import budget
 
-    with pytest.raises(ValueError, match="actual original source owner"):
+    with (
+        pytest.raises(ValueError, match="actual original source owner"),
+        invalid_arguments(pytestconfig, "rule_source_compiler", "source_owner"),
+    ):
         compile_rule_source_document(
             corpus_id="corpus",
             source_owner=cast(SourceUniverseOwner, {}),
@@ -172,11 +177,14 @@ def test_actual_owner_contract_identity_closure_and_source_mutation_are_rechecke
         )
     with universe_selection(tmp_path / "selected") as selected, owner(selected) as actual:
         doc, targets = compiled_document(selected, actual)
-        for wrong_doc, wrong_owner in [
-            (cast(RuleSourceDocument1, {}), actual),
-            (doc, cast(SourceUniverseOwner, {})),
+        for wrong_doc, wrong_owner, argument in [
+            (cast(RuleSourceDocument1, {}), actual, "document"),
+            (doc, cast(SourceUniverseOwner, {}), "source_owner"),
         ]:
-            with pytest.raises(ValueError, match="actual document and original source owner"):
+            with (
+                pytest.raises(ValueError, match="actual document and original source owner"),
+                invalid_arguments(pytestconfig, "rule_source_compiler", argument),
+            ):
                 verify_rule_source_document(
                     wrong_doc, source_owner=wrong_owner, targets=targets, budget=selected.budget
                 )

@@ -37,6 +37,7 @@ from tools.ci_workflows import (
     SHARD_STEP,
     SHARD_TIMINGS_JOB,
     SHARD_UPLOAD,
+    TYPED_SHARD_STEP,
     UNION_DOWNLOAD,
     UNION_STEP,
     ci_jobs,
@@ -346,6 +347,22 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
             SHARD_STEP,
             SHARD_UPLOAD,
         ]
+    )
+    # The run with the types checked differs in its interpreter, its limit and its last step.
+    _require(
+        test_jobs["test-types"]
+        == {
+            **execution,
+            "timeout-minutes": 60,
+            "strategy": {
+                "fail-fast": False,
+                "matrix": {
+                    "python-version": [PRIMARY_PYTHON],
+                    "shard": list(range(SHARD_COUNT)),
+                },
+            },
+            "steps": [*execution["steps"][:-2], TYPED_SHARD_STEP],
+        }
     )
     _require(test_jobs["shard-plan"] == SHARD_PLAN_JOB)
     _require(test_jobs["shard-timings"] == SHARD_TIMINGS_JOB)

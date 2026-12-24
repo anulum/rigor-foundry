@@ -12,11 +12,9 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from types import SimpleNamespace
-from typing import cast
 
 import pytest
-from repository_audit_git_repository import GitRepository, sample_tree_anchor
+from repository_audit_git_repository import GitRepository
 from syscall_stop import StopRule, run_stopped
 
 from rigor_foundry import scan_repository
@@ -24,9 +22,9 @@ from rigor_foundry.campaign_identity import InferenceIdentity
 from rigor_foundry.campaign_store import load_runs
 from rigor_foundry.campaign_workflow import create_campaign, execute_campaign
 from rigor_foundry.cli import main
+from rigor_foundry.cra_models import ProductRegistration
 from rigor_foundry.cra_policy import CraPolicy
-from rigor_foundry.cra_rules import _started_stages, _timeline_candidates
-from rigor_foundry.cra_store import CraEventState, CraRepository
+from rigor_foundry.cra_store import CraRepository
 
 NOW = "2026-07-20T10:00:00Z"
 
@@ -447,85 +445,108 @@ def test_scan_rejects_tracked_change_between_inventory_and_cra_replay(
     assert "tracked repository state changed" in completed.stdout.splitlines()[-1]
 
 
-def test_timeline_rule_branches_preserve_product_stage_and_track_boundaries() -> None:
-    """Pure timeline selection ignores other products and respects covered/started stages."""
-    notification = SimpleNamespace(stage="notification")
-    final_report = SimpleNamespace(stage="final-report")
-    incident = SimpleNamespace(
-        product_key="widget",
-        event_key="INCIDENT-1",
-        revision_digest="1" * 64,
-        track="incident",
-        status="triaged",
-        corrective_measure_available_at=None,
-        intermediate_due_at="2026-07-21T10:00:00Z",
+def run_event(repository: GitRepository, command: str, event: str, *options: str) -> None:
+    """Run one public CRA command for an event and require that it succeeds."""
+    assert main([command, event, "--root", str(repository.root), *options]) == 0
+
+
+def register_second_product(repository: GitRepository) -> None:
+    """Store the registration of a second product beside that of the audited one."""
+    store = CraRepository.open(repository.root)
+    second = ProductRegistration.build(
+        product_key="other",
+        product_name="Other",
+        manufacturer_name="Manufacturer",
+        main_establishment_ms="SK",
+        establishment_basis="decisions",
+        csirt_endpoint_id="CSIRT-SK",
+        user_notice_channel="security-page",
+        support_period_months=60,
+        expected_use_months=None,
+        expected_use_evidence_ref=None,
+        registered_at=NOW,
     )
-    incident_state = cast(
-        CraEventState,
-        SimpleNamespace(
-            event=incident,
-            drafts=(final_report,),
-            receipts=(notification,),
-            skips=(),
-        ),
-    )
-    assert _started_stages(incident_state) == (
-        "early-warning",
-        "notification",
-        "final-report",
-        "intermediate",
-    )
-    skipped_incident = cast(
-        CraEventState,
-        SimpleNamespace(
-            event=incident,
-            drafts=(),
-            receipts=(),
-            skips=(notification,),
-        ),
-    )
-    assert "final-report" in _started_stages(skipped_incident)
-    other = cast(
-        CraEventState,
-        SimpleNamespace(
-            event=SimpleNamespace(
-                product_key="other",
-                event_key="OTHER-1",
-                revision_digest="2" * 64,
-                track="vulnerability",
-                status="triaged",
-                corrective_measure_available_at=None,
-                intermediate_due_at=None,
-            ),
-            drafts=(),
-            receipts=(),
-            skips=(),
-        ),
+    directory = store.storage_root / "registrations" / "other"
+    directory.mkdir(mode=0o700)
+    path = directory / f"{second.registration_digest}.json"
+    path.write_text(second.to_json(), encoding="utf-8")
+    assert [item.product_key for item in store.registrations()] == ["other", "widget"]
+
+
+def register_incident(repository: GitRepository, event: str, product: str, *options: str) -> None:
+    """Register one severe incident of a product through the public command."""
+    run_event(
+        repository,
+        "vuln-register",
+        event,
+        *("--product-key", product, "--track", "incident", "--aware-at", NOW),
+        *("--aware-evidence", "evidence/aware.json", "--severe-prong", "data-or-functions"),
+        *("--severe-evidence", "evidence/severe.json", "--suspected-cause", "unknown"),
+        *("--recorded-at", NOW, *options),
     )
 
-    class FakeRepository:
-        """Existing isolated timeline fixture; not native repository evidence."""
 
-        def event_keys(self) -> tuple[str, ...]:
-            """List the fixture's unrelated and selected incident identities."""
-            return ("OTHER-1", "INCIDENT-1")
+def submit_stage(repository: GitRepository, event: str, stage: str) -> str:
+    """Draft one stage, bind its submission evidence and return the digest of the receipt."""
+    run_event(repository, "cra-draft", event, "--stage", stage, "--generated-at", NOW)
+    draft = CraRepository.open(repository.root).event_state(event).drafts[-1]
+    evidence = repository.write_text("submission-evidence.txt", "operator supplied evidence\n")
+    run_event(
+        repository,
+        "cra-receipt",
+        event,
+        *("--stage", stage, "--draft-digest", draft.draft_digest, "--submitted-at", NOW),
+        *("--platform-ref", "operator-reference", "--csirt-endpoint-id", "CSIRT-SK"),
+        *("--evidence", str(evidence), "--bound-at", NOW),
+    )
+    return CraRepository.open(repository.root).event_state(event).receipts[-1].receipt_digest
 
-        def event_state(self, event_key: str) -> CraEventState:
-            """Return the explicit fixture state for the requested event."""
-            return other if event_key == "OTHER-1" else incident_state
 
-        def advisory(self, _event_key: str) -> None:
-            """Represent the fixture's deliberately absent advisory."""
-            return None
-
-    candidates = _timeline_candidates(
-        cast(CraRepository, FakeRepository()),
-        sample_tree_anchor("rigor-foundry-policy.json"),
+def test_timeline_rule_branches_preserve_product_stage_and_track_boundaries(
+    tmp_path: Path,
+) -> None:
+    """The audit of a product names the started and uncovered stages of its own incidents."""
+    repository = GitRepository.create(tmp_path / "repository")
+    activate(repository)
+    bootstrap(repository)
+    register_second_product(repository)
+    register_incident(repository, "OTHER-1", "other")
+    register_incident(repository, "EVENT-UNREPORTED", "widget")
+    register_incident(
+        repository,
+        "EVENT-NOTIFIED",
         "widget",
+        *("--intermediate-requested-at", NOW, "--intermediate-due-at", "2026-07-21T10:00:00Z"),
+        *("--intermediate-evidence", "evidence/request.json"),
     )
-    assert {item.symbol for item in candidates} == {
-        "INCIDENT-1:early-warning",
-        "INCIDENT-1:intermediate",
+    submit_stage(repository, "EVENT-NOTIFIED", "notification")
+    register_incident(repository, "EVENT-SKIPPED", "widget")
+    receipt = submit_stage(repository, "EVENT-SKIPPED", "early-warning")
+    run_event(
+        repository,
+        "cra-skip",
+        "EVENT-SKIPPED",
+        *("--stage", "notification", "--provided-in-stage", "early-warning"),
+        *("--provided-in-receipt-digest", receipt, "--reason", "already provided"),
+        *("--evidence-ref", "evidence/operator-decision.json", "--skipped-at", NOW),
+    )
+    assert {
+        item.symbol
+        for item in scan_repository(repository.root).candidates
+        if item.rule_id == "CR004-untracked-reporting-timeline"
+    } == {
+        "EVENT-UNREPORTED:early-warning",
+        "EVENT-UNREPORTED:notification",
+        "EVENT-NOTIFIED:early-warning",
+        "EVENT-NOTIFIED:final-report",
+        "EVENT-NOTIFIED:intermediate",
+        "EVENT-SKIPPED:final-report",
+    }
+    run_event(
+        repository, "cra-draft", "EVENT-NOTIFIED", "--stage", "final-report", "--generated-at", NOW
+    )
+    assert "EVENT-NOTIFIED:final-report" not in {
+        item.symbol for item in scan_repository(repository.root).candidates
     }
 
 

@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from remediation_execution_support import (
     EVIDENCE_DIGEST,
     FINISHED_AT,
@@ -51,14 +52,17 @@ def _outcome(step_id: str, key: str, wall: int) -> StepOutcome:
     )
 
 
-def test_step_outcome_status_invariants_hold() -> None:
+def test_step_outcome_status_invariants_hold(pytestconfig: pytest.Config) -> None:
     """Each status binds exactly its own attempts, evidence, and rollback shape."""
     step = approved_plan().lanes[0].steps[0]
     assert outcome(step, status="succeeded").status == "succeeded"
     assert outcome(step, status="failed").status == "failed"
     assert outcome(step, status="rolled-back", rollback_ran=True).rollback_ran is True
     assert outcome(step, status="skipped").attempts == 0
-    with pytest.raises(ValueError, match="status is unsupported"):
+    with (
+        pytest.raises(ValueError, match="status is unsupported"),
+        invalid_arguments(pytestconfig, "remediation_executor", "status"),
+    ):
         StepOutcome.build(step_id="s", idempotency_key="k", status=cast(StepStatus, "queued"))
     with pytest.raises(ValueError, match="at least one attempt"):
         StepOutcome.build(
@@ -90,9 +94,12 @@ def test_step_outcome_status_invariants_hold() -> None:
         )
 
 
-def test_step_outcome_evidence_and_serialisation() -> None:
+def test_step_outcome_evidence_and_serialisation(pytestconfig: pytest.Config) -> None:
     """Evidence pairs are validated and the record round-trips and detects tampering."""
-    with pytest.raises(ValueError, match="pairs"):
+    with (
+        pytest.raises(ValueError, match="pairs"),
+        invalid_arguments(pytestconfig, "remediation_executor", "evidence", "evidence"),
+    ):
         StepOutcome.build(
             step_id="s",
             idempotency_key="k",
@@ -124,14 +131,17 @@ def test_step_outcome_evidence_and_serialisation() -> None:
         StepOutcome.from_dict(bad_digest)
 
 
-def test_lane_execution_status_is_derived_from_step_outcomes() -> None:
+def test_lane_execution_status_is_derived_from_step_outcomes(pytestconfig: pytest.Config) -> None:
     """The lane status is the only one consistent with its step outcomes."""
     lane = approved_plan().lanes[0]
     step = lane.steps[0]
     assert lane_execution(lane, status="succeeded").status == "succeeded"
     assert lane_execution(lane, status="skipped").status == "skipped"
     assert lane_execution(lane, status="failed").status == "failed"
-    with pytest.raises(ValueError, match="status is unsupported"):
+    with (
+        pytest.raises(ValueError, match="status is unsupported"),
+        invalid_arguments(pytestconfig, "remediation_executor", "status"),
+    ):
         LaneExecution.build(
             lane_id="lane",
             claim_id="claim",

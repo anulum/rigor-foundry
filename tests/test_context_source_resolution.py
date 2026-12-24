@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_component_source_resolution import target_records
 from test_context_producer_contract import contract
 from test_inventory_baseline import baseline
@@ -194,14 +195,23 @@ def test_target_mismatch_or_forgery_refuses(change: str) -> None:
         parse_context_source_target(ref, data, budget=budget(max_references=64))
 
 
-def test_invalid_direct_reference_refuses_before_target_lookup() -> None:
+def test_invalid_direct_reference_refuses_before_target_lookup(
+    pytestconfig: pytest.Config,
+) -> None:
     """Unsupported and non-record references cannot choose a fallback parser."""
     ref = reference()
     object.__setattr__(ref, "kind", "unknown")
-    for invalid in (ref, cast(TypedObjectRef1, {})):
-        with pytest.raises(ValueError):
-            parse_context_source_target(invalid, None, budget=budget())
-    with pytest.raises(ValueError, match="budget is required"):
+    with pytest.raises(ValueError):
+        parse_context_source_target(ref, None, budget=budget())
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(pytestconfig, "context_source_resolution", "reference"),
+    ):
+        parse_context_source_target(cast(TypedObjectRef1, {}), None, budget=budget())
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "context_source_resolution", "budget"),
+    ):
         parse_context_source_target(reference(), None, budget=cast(PolicyReadBudget1, {}))
     with pytest.raises(ValueError):
         parse_context_source_target(reference(), None, budget=budget())

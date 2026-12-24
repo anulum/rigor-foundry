@@ -20,6 +20,7 @@ from typing import cast
 
 import pytest
 from hang_guard import HANG_GUARD_SECONDS
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.constraint_evaluation_boundary_v2 import (
     ConstraintDecisionV2,
@@ -210,7 +211,7 @@ def test_unrepresentable_rate_window_refuses() -> None:
     assert result == ConstraintDecisionV2("refuse", "context-invalid")
 
 
-def test_builtin_exception_refuses() -> None:
+def test_builtin_exception_refuses(pytestconfig: pytest.Config) -> None:
     """A runtime-invalid public context cannot make an evaluator exception escape the boundary."""
     ctx = RateContextV2(cast(datetime, None), "local-file-write", "x", (), True)
     params: dict[str, object] = {
@@ -218,7 +219,9 @@ def test_builtin_exception_refuses() -> None:
         "window_seconds": 60,
         "count_basis": "operation-intent",
     }
-    assert _check("rate", ctx, params) == ConstraintDecisionV2("refuse", "evaluator-error")
+    with invalid_arguments(pytestconfig, "constraint_evaluators_v2", "value"):
+        decision = _check("rate", ctx, params)
+    assert decision == ConstraintDecisionV2("refuse", "evaluator-error")
 
 
 def test_real_module_reload_refuses_a_changed_result_class(tmp_path: Path) -> None:

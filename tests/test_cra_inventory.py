@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.cra_inventory import (
@@ -207,7 +208,9 @@ def test_component_and_binding_validation_rejects_ambiguity() -> None:
         RepositoryBinding.from_dict({**binding.to_dict(), "object_format": "sha512"})
 
 
-def test_inventory_and_drift_schema_guards_reject_invalid_envelopes() -> None:
+def test_inventory_and_drift_schema_guards_reject_invalid_envelopes(
+    pytestconfig: pytest.Config,
+) -> None:
     """Version, array, Boolean, empty-set, format, and drift digests are fail-closed."""
     component = InventoryComponent.build(name="alpha", version="1", purl=None)
     binding = RepositoryBinding(
@@ -226,9 +229,15 @@ def test_inventory_and_drift_schema_guards_reject_invalid_envelopes() -> None:
         "covers_top_level_only": True,
         "tree_binding": binding,
     }
-    with pytest.raises(ValueError, match="unsupported"):
+    with (
+        pytest.raises(ValueError, match="unsupported"),
+        invalid_arguments(pytestconfig, "cra_inventory", "sbom_format"),
+    ):
         ComponentInventory.build(**{**arguments, "sbom_format": "unknown"})  # type: ignore[arg-type]
-    with pytest.raises(ValueError, match="boolean"):
+    with (
+        pytest.raises(ValueError, match="boolean"),
+        invalid_arguments(pytestconfig, "cra_inventory", "covers_top_level_only"),
+    ):
         ComponentInventory.build(**{**arguments, "covers_top_level_only": 1})  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="at least one"):
         ComponentInventory.build(**{**arguments, "top_level_components": ()})  # type: ignore[arg-type]

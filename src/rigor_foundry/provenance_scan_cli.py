@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from .cli_parsers import SubParsers
 from .git_inventory import load_git_inventory
 from .provenance_scan import build_provenance_scan
 from .render_output import json_document
@@ -19,9 +20,7 @@ from .safe_output import write_new_output
 from .scanner import scan_repository
 
 
-def add_provenance_scan_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_provenance_scan_command(subparsers: SubParsers) -> None:
     """Add opt-in offline provenance scanning with an independently pinned profile."""
     parser = subparsers.add_parser(
         "scan-provenance", help="Scan with retained distribution provenance."

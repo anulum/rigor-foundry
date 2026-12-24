@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_context_owner_implementation import implementation_budget
 
 from rigor_foundry.policy_read_budget import PolicyReadBudget1
@@ -122,7 +123,9 @@ def test_unsupported_real_selections_refuse_without_descriptor_leak(
     assert len(os.listdir("/proc/self/fd")) == before
 
 
-def test_exact_original_count_digest_and_explicit_limits_refuse(tmp_path: Path) -> None:
+def test_exact_original_count_digest_and_explicit_limits_refuse(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """A supplied label/hash or too-small budget cannot replace actual complete bytes."""
     path = tmp_path / "original"
     path.write_bytes(b"original")
@@ -133,7 +136,10 @@ def test_exact_original_count_digest_and_explicit_limits_refuse(tmp_path: Path) 
         retained(path, b"original", max_source_bytes=1)
     with pytest.raises(StableReadError):
         retained(path, b"x", max_source_bytes=1)
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "retained_policy_source", "budget"),
+    ):
         RetainedPolicySource(
             path, byte_digest="a" * 64, byte_count=8, budget=cast(PolicyReadBudget1, {})
         )

@@ -39,6 +39,7 @@ syrupy==7.0.4
 tomli==2.5.0
 towncrier==26.9.0
 twine==7.0.0
+typeguard==4.7.0
 types-atheris==3.1.0.20261119
 types-PyYAML==6.0.12.20261206
 uv==0.13.15

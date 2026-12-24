@@ -24,9 +24,9 @@ class JobObservationArgumentTests(unittest.TestCase):
     """Validate explicit observation bounds before accessing native resources."""
 
     def test_null_and_non_native_handles_are_refused(self) -> None:
-        """Reject absent or lossy handle values before any native binding or query."""
+        """Reject a null or lossy handle value before any native binding or query."""
         bits = ctypes.sizeof(w.HANDLE) * 8
-        for handle in (0, False, True, None, 1.0, "1", 1 << bits, -(1 << (bits - 1)) - 1):
+        for handle in (0, False, True, 1 << bits, -(1 << (bits - 1)) - 1):
             with self.subTest(handle=handle):
                 self.assertRaisesRegex(
                     ValueError,

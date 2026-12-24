@@ -34,6 +34,7 @@ CI_CATEGORY_JOBS["test"] = (
     "native-quality",
     "shard-plan",
     "test",
+    "test-types",
     "test-coverage",
     "shard-timings",
 )
@@ -125,6 +126,12 @@ SHARD_STEP = {
         **NATIVE_METADATA_ENV,
     },
     "run": "python -m tools.run_test_shard --index ${{ matrix.shard }} --count 8 "
+    '--random-order-seed "$GITHUB_RUN_ID"',
+}
+TYPED_SHARD_STEP = {
+    "name": "Run the same suite with the declared types checked",
+    "env": SHARD_STEP["env"],
+    "run": "python -m tools.run_typed_shard --index ${{ matrix.shard }} --count 8 "
     '--random-order-seed "$GITHUB_RUN_ID"',
 }
 SHARD_UPLOAD = {

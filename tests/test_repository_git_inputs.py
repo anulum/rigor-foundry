@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.git_provenance import GitRunner, GitTrustPolicy
@@ -254,6 +255,7 @@ def test_repository_inputs_close_root_descriptor_after_failed_observations(tmp_p
 
 
 def test_baseline_format_parser_consumes_actual_git_output_and_refuses_corruption(
+    pytestconfig: pytest.Config,
     tmp_path: Path,
 ) -> None:
     """Retained baseline-format bytes are checked independently of process invocation."""
@@ -278,11 +280,15 @@ def test_baseline_format_parser_consumes_actual_git_output_and_refuses_corruptio
         parse_git_baseline_entries(payload, budget=_budget(document=1))
     with pytest.raises(ValueError, match="reference budget"):
         parse_git_baseline_entries(payload, budget=_budget(references=1))
-    with pytest.raises(ValueError, match="policy read budget"):
+    with (
+        pytest.raises(ValueError, match="policy read budget"),
+        invalid_arguments(pytestconfig, "repository_git_inputs", "budget"),
+    ):
         parse_git_baseline_entries(payload, budget=cast(PolicyReadBudget1, None))
 
 
 def test_untracked_format_parser_consumes_actual_git_output_and_refuses_corruption(
+    pytestconfig: pytest.Config,
     tmp_path: Path,
 ) -> None:
     """No retained untracked-format row is truncated, deduplicated or omitted silently."""
@@ -302,11 +308,16 @@ def test_untracked_format_parser_consumes_actual_git_output_and_refuses_corrupti
         parse_git_untracked_paths(payload, budget=_budget(document=1))
     with pytest.raises(ValueError, match="reference budget"):
         parse_git_untracked_paths(payload, budget=_budget(references=1))
-    with pytest.raises(ValueError, match="policy read budget"):
+    with (
+        pytest.raises(ValueError, match="policy read budget"),
+        invalid_arguments(pytestconfig, "repository_git_inputs", "budget"),
+    ):
         parse_git_untracked_paths(payload, budget=cast(PolicyReadBudget1, None))
 
 
-def test_repository_inputs_refuse_relative_roots_and_noncommit_baselines(tmp_path: Path) -> None:
+def test_repository_inputs_refuse_relative_roots_and_noncommit_baselines(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """A relative root and a tag object's identity cannot substitute for exact inputs."""
     repository = GitRepository.create(tmp_path / "repository")
     baseline = repository.commit()
@@ -321,7 +332,10 @@ def test_repository_inputs_refuse_relative_roots_and_noncommit_baselines(tmp_pat
         observe_repository_git_inputs(
             repository.root, baseline_head=tag, runner=runner, budget=_budget()
         )
-    with pytest.raises(ValueError, match="actual Git runner"):
+    with (
+        pytest.raises(ValueError, match="actual Git runner"),
+        invalid_arguments(pytestconfig, "repository_git_inputs", "runner"),
+    ):
         observe_repository_git_inputs(
             repository.root, baseline_head=baseline, runner=cast(GitRunner, None), budget=_budget()
         )

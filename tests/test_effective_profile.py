@@ -13,6 +13,7 @@ from dataclasses import replace
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from signing_fixtures import pack_signature, trust_store
 
 from rigor_foundry.cra_policy import CraPolicy
@@ -389,14 +390,19 @@ def test_resolved_variable_explicit_assignment_and_unresolved_default_edges() ->
         ResolvedVariable.build(unresolved, None)
 
 
-def test_effective_control_and_lock_uniqueness_edges_fail_closed() -> None:
+def test_effective_control_and_lock_uniqueness_edges_fail_closed(
+    pytestconfig: pytest.Config,
+) -> None:
     """Unsupported effective values, duplicate identities, and unlocked sources are rejected."""
     project, pack, verification, adapter, variable, control = components()
     for target, mode, message in (
         ("ultimate", "require", "target_level"),
         ("production", "allow", "mode"),
     ):
-        with pytest.raises(ValueError, match=message):
+        with (
+            pytest.raises(ValueError, match=message),
+            invalid_arguments(pytestconfig, "effective_profile", message),
+        ):
             EffectiveControl.build(
                 source_pack=pack,
                 control=pack.controls[0],

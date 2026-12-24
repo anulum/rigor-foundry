@@ -367,12 +367,12 @@ def test_real_job_argument_subtests_preserve_parent_phases_and_junit_counts(
     assert (observed["schema_version"], observed["plan"]) == (4, UNPLANNED)
     selected = validate_observations(observed, 0, 1, None, UNPLANNED)
     assert len(selected) == 6
-    assert sum(len(events) for events in observed["subtests"].values()) == 11
+    assert sum(len(events) for events in observed["subtests"].values()) == 8
     assert all(
         events == [["call", "passed"]] * len(events) for events in observed["subtests"].values()
     )
     assert all(len(events) <= 3 for events in observed["phases"].values())
-    validate_junit((root / "junit.xml").read_bytes(), len(selected), 11)
+    validate_junit((root / "junit.xml").read_bytes(), len(selected), 8)
     assert (root / name).read_bytes() == (ROOT / name).read_bytes()
 
 

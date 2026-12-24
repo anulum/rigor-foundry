@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_rule_chain_pack_v2 import _clause, _freshness, _host_source, _pack
 from test_rule_chain_pack_v2 import _roles as pack_roles
 from test_rule_chain_profile_v2 import _profile
@@ -187,10 +188,16 @@ def test_unselected_pack_source_verifier_refuses(tmp_path: Path) -> None:
         _inspect(_chain(tmp_path), source_id="other-pack")
 
 
-def test_caller_cannot_substitute_unrecognised_acceptance_verifier(tmp_path: Path) -> None:
+def test_caller_cannot_substitute_unrecognised_acceptance_verifier(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """The candidate API requires the typed host verifier, not a caller object."""
     proposal, _state, inputs, pack, profile, roles = _chain(tmp_path)
-    with _host_source() as source, pytest.raises(PermissionError, match="host verifier"):
+    with (
+        _host_source() as source,
+        pytest.raises(PermissionError, match="host verifier"),
+        invalid_arguments(pytestconfig, "rule_chain_candidate_v2", "acceptance_verifier"),
+    ):
         inspect_rule_chain_candidate_v2(
             proposal=proposal,
             proposal_artifact=cast(bytes, inputs["proposal_artifact"]),

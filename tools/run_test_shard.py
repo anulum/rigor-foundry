@@ -31,8 +31,8 @@ from tools.test_shard_schedule import lane_plan_path, load_plan
 SHARD_DIRECTORY = Path(".rigor-test-shard")
 
 
-def pytest_command(index: int, count: int, seed: int | None = None) -> list[str]:
-    """Construct the complete fixed invocation without inherited selection flags.
+def partition_command(index: int, count: int, seed: int | None, directory: Path) -> list[str]:
+    """Construct the call that runs one planned partition and observes its tests.
 
     Parameters
     ----------
@@ -42,11 +42,13 @@ def pytest_command(index: int, count: int, seed: int | None = None) -> list[str]
         Complete partition count.
     seed : int | None
         The seed of pytest-randomly's order, or ``None`` for the order of the files.
+    directory : Path
+        Where the observations go.
 
     Returns
     -------
     list[str]
-        Exact subprocess arguments recorded by producer and union consumer.
+        The arguments that every run of a partition has in common.
     """
     # Every partition has to collect in one order, so an installed plugin never picks a seed.
     order = ["-p", "no:randomly"]
@@ -73,7 +75,29 @@ def pytest_command(index: int, count: int, seed: int | None = None) -> list[str]
         "--test-shard-plan",
         str(lane_plan_path(Path("."), platform.python_version())),
         "--test-shard-observations",
-        str(SHARD_DIRECTORY / "observations.json"),
+        str(directory / "observations.json"),
+    ]
+
+
+def pytest_command(index: int, count: int, seed: int | None = None) -> list[str]:
+    """Construct the complete fixed invocation without inherited selection flags.
+
+    Parameters
+    ----------
+    index : int
+        Zero-based partition index.
+    count : int
+        Complete partition count.
+    seed : int | None
+        The seed of pytest-randomly's order, or ``None`` for the order of the files.
+
+    Returns
+    -------
+    list[str]
+        Exact subprocess arguments recorded by producer and union consumer.
+    """
+    return [
+        *partition_command(index, count, seed, SHARD_DIRECTORY),
         "--junitxml",
         str(SHARD_DIRECTORY / "junit.xml"),
         "--cov=src/rigor_foundry",

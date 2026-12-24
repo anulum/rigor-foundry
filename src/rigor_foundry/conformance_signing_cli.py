@@ -13,6 +13,7 @@ import argparse
 from pathlib import Path
 from typing import Final
 
+from .cli_parsers import SubParsers
 from .conformance import OUTPUTS
 from .conformance_signing import sign_conformance
 from .cra_protocol import json_text
@@ -56,9 +57,7 @@ def _conformance_sign_command(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_conformance_sign_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_conformance_sign_command(subparsers: SubParsers) -> None:
     """Register the signer of conformance statements."""
     parser = subparsers.add_parser(
         "conformance-sign",

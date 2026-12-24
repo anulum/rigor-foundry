@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import TypedDict, Unpack, cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.model_primitives import JsonScalar
 from rigor_foundry.source_capture import (
@@ -277,10 +278,14 @@ def test_claim_policy_capture_and_verification_round_trip_and_tamper() -> None:
     ],
 )
 def test_claim_rejects_ambiguous_kind_uri_and_selector(
-    changes: ClaimArguments, message: str
+    pytestconfig: pytest.Config, changes: ClaimArguments, message: str
 ) -> None:
     """Claims cannot broaden source identity or use non-deterministic extraction."""
-    with pytest.raises(ValueError, match=message):
+    wrong = list(changes) if message == "unsupported" else []
+    with (
+        pytest.raises(ValueError, match=message),
+        invalid_arguments(pytestconfig, "source_provenance", *wrong),
+    ):
         claim(**changes)
 
 
@@ -475,7 +480,9 @@ def test_json_pointer_escapes_are_supported_exactly() -> None:
     assert result.verified_value == "exact"
 
 
-def test_real_file_read_is_no_follow_single_link_stable_and_bounded(tmp_path: Path) -> None:
+def test_real_file_read_is_no_follow_single_link_stable_and_bounded(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """The public reader accepts one real file and fails closed on unsafe aliases."""
     payload = tmp_path / "source.json"
     payload.write_bytes(PAYLOAD)
@@ -499,7 +506,10 @@ def test_real_file_read_is_no_follow_single_link_stable_and_bounded(tmp_path: Pa
     with pytest.raises(RuntimeError, match="cannot access"):
         read_source_payload(payload, maximum_bytes=len(PAYLOAD))
 
-    with pytest.raises(ValueError, match="JSON scalar"):
+    with (
+        pytest.raises(ValueError, match="JSON scalar"),
+        invalid_arguments(pytestconfig, "source_provenance", "expected_value"),
+    ):
         claim(expected_value=cast(JsonScalar, {}))
 
 

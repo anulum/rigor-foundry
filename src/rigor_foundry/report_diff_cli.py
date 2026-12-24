@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 
 from .audit_primitives import require_mapping
+from .cli_parsers import SubParsers
 from .report_diff import (
     LEGACY_REPORT_DIFF_SCHEMA_VERSION,
     CandidateAnchorMatch,
@@ -69,9 +70,7 @@ def _report_diff_command(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_report_diff_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_report_diff_command(subparsers: SubParsers) -> None:
     """Add the evidence-only report-diff command to the root parser."""
     parser = subparsers.add_parser(
         "report-diff",

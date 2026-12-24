@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_rule_chain_pack_v2 import _clause, _host_source, _pack
 from test_rule_chain_pack_v2 import _roles as pack_roles
 from test_rule_chain_profile_v2 import _profile
@@ -146,7 +147,9 @@ def test_crossed_candidate_dependency_refuses(tmp_path: Path, fault: str) -> Non
         _inspect(candidate, source)
 
 
-def test_caller_cannot_supply_an_unrecognised_review_provider(tmp_path: Path) -> None:
+def test_caller_cannot_supply_an_unrecognised_review_provider(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """An arbitrary provider object is not a host semantic-review verifier."""
     proposal, artifact, _, pack, profile, roles = _candidate(tmp_path)
     candidate = (
@@ -157,5 +160,9 @@ def test_caller_cannot_supply_an_unrecognised_review_provider(tmp_path: Path) ->
         profile,
         roles,
     )
-    with _host_source() as source, pytest.raises(PermissionError, match="verifier is required"):
+    with (
+        _host_source() as source,
+        pytest.raises(PermissionError, match="verifier is required"),
+        invalid_arguments(pytestconfig, "rule_chain_candidate", "review_verifier"),
+    ):
         _inspect(candidate, source)

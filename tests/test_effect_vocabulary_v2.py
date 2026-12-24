@@ -17,6 +17,7 @@ from typing import cast
 
 import pytest
 from hang_guard import HANG_GUARD_SECONDS
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.effect_journal_records_v2 import canonical_journal_json_v2
 from rigor_foundry.effect_vocabulary_v2 import (
@@ -70,7 +71,9 @@ def test_changed_v2_class_list_refuses_even_with_new_digest(classes: list[str]) 
         EffectVocabularyV2.from_bytes(_wire(classes))
 
 
-def test_unknown_key_schema_alias_and_noncanonical_wire_refuse() -> None:
+def test_unknown_key_schema_alias_and_noncanonical_wire_refuse(
+    pytestconfig: pytest.Config,
+) -> None:
     """A second spelling or JSON encoding does not create a valid vocabulary."""
     with pytest.raises(ValueError, match="fields differ"):
         EffectVocabularyV2.from_bytes(_wire(list(EFFECT_CLASSES_V2), alias="read"))
@@ -84,7 +87,10 @@ def test_unknown_key_schema_alias_and_noncanonical_wire_refuse() -> None:
         EffectVocabularyV2.from_bytes(EffectVocabularyV2.build().body_bytes + b"\n")
     with pytest.raises(ValueError, match="strict JSON"):
         EffectVocabularyV2.from_bytes(b'{"schema":"v2","schema":"other"}')
-    with pytest.raises(ValueError, match="must be bytes"):
+    with (
+        pytest.raises(ValueError, match="must be bytes"),
+        invalid_arguments(pytestconfig, "effect_vocabulary_v2", "payload"),
+    ):
         EffectVocabularyV2.from_bytes(cast(bytes, "not bytes"))
 
 

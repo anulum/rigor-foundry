@@ -17,6 +17,7 @@ from functools import partial
 from pathlib import Path
 from typing import Final
 
+from .cli_parsers import SubParsers
 from .cra_sbom import read_import_file
 from .git_provenance import GitTrustPolicy
 from .jcs import load_json_document
@@ -370,7 +371,7 @@ def _run(
 
 
 def add_standards_audit_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: SubParsers,
     add_git_arguments: Callable[[argparse.ArgumentParser], None],
     git_policy: Callable[[argparse.Namespace], GitTrustPolicy],
 ) -> None:

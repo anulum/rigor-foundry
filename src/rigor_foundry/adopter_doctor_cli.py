@@ -17,6 +17,7 @@ from functools import partial
 from pathlib import Path
 
 from .adopter_doctor import diagnose_adopter
+from .cli_parsers import SubParsers
 from .git_provenance import GitTrustPolicy
 
 
@@ -30,7 +31,7 @@ def _run(
 
 
 def add_doctor_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: SubParsers,
     add_git_arguments: Callable[[argparse.ArgumentParser], None],
     git_policy: Callable[[argparse.Namespace], GitTrustPolicy],
 ) -> None:

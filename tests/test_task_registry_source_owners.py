@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_context_owner_implementation import implementation_budget
 from test_project_registry_models import registry
 
@@ -287,7 +288,9 @@ def test_actual_wrong_source_contract_code_and_registry_bindings_refuse(
         stack.enter_context(selection(tmp_path / "sources", fault=fault))
 
 
-def test_identity_only_membership_unknown_owner_and_wrong_runtime_objects(tmp_path: Path) -> None:
+def test_identity_only_membership_unknown_owner_and_wrong_runtime_objects(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Declared empty domains are retained, while membership and installed roles stay closed."""
     with selection(tmp_path / "sources", fault="identity-only") as chosen:
         assert (
@@ -303,7 +306,10 @@ def test_identity_only_membership_unknown_owner_and_wrong_runtime_objects(tmp_pa
         ]:
             with pytest.raises(ValueError):
                 chosen.owners.observe(actor_id=actor, root_id=root, owner_class=role)
-        with pytest.raises(ValueError, match="actual owned"):
+        with (
+            pytest.raises(ValueError, match="actual owned"),
+            invalid_arguments(pytestconfig, "task_registry_source_owners", "value"),
+        ):
             chosen.owners.verify(
                 cast(OwnedSourceObservations, {}),
                 actor_id="actor",
@@ -338,10 +344,22 @@ def test_complete_root_bindings_revalidate_the_original_selected_sources(tmp_pat
             chosen.owners.root_bindings()
 
 
-def test_constructor_has_no_budget_source_or_implementation_fallback(tmp_path: Path) -> None:
+def test_constructor_has_no_budget_source_or_implementation_fallback(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Each invalid host input refuses before it can appoint a source owner."""
-    for budget in (cast(PolicyReadBudget1, {}), implementation_budget()):
-        with pytest.raises(ValueError):
+    owners = [
+        *("task_source", "registry_source", "task_contract", "registry_contract"),
+        "implementation",
+    ]
+    for budget, wrong in (
+        (cast(PolicyReadBudget1, {}), [*owners, "budget"]),
+        (implementation_budget(), owners),
+    ):
+        with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "task_registry_source_owners", *wrong),
+        ):
             TaskRegistrySourceOwners(
                 task_source=cast(RetainedContextSource, {}),
                 registry_source=cast(RetainedContextSource, {}),
@@ -353,6 +371,7 @@ def test_constructor_has_no_budget_source_or_implementation_fallback(tmp_path: P
     with (
         selection(tmp_path / "sources") as chosen,
         pytest.raises(ValueError, match="complete implementation"),
+        invalid_arguments(pytestconfig, "task_registry_source_owners", "implementation"),
     ):
         TaskRegistrySourceOwners(
             task_source=chosen.sources[0],

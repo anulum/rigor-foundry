@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_context_owner_implementation import implementation_budget
 from test_maintained_surface import rehashed
 from test_task_definition import definition
@@ -130,7 +131,9 @@ def test_actual_original_source_role_or_definition_disagreement_refuses(
             RemediationSources(*held).observe(budget=implementation_budget())
 
 
-def test_remediation_binding_versions_types_reference_roles_and_budgets_refuse() -> None:
+def test_remediation_binding_versions_types_reference_roles_and_budgets_refuse(
+    pytestconfig: pytest.Config,
+) -> None:
     """Closed parsing does not enrol a provider or accept unrelated original task identities."""
     value = binding()
     for data in [
@@ -167,21 +170,33 @@ def test_remediation_binding_versions_types_reference_roles_and_budgets_refuse()
         RemediationTaskBinding1.from_dict(
             value.to_dict(), budget=implementation_budget(max_references=1)
         )
-    for limits in (cast(PolicyReadBudget1, {}), implementation_budget(max_references=1)):
-        with pytest.raises(ValueError):
+    for limits, named in (
+        (cast(PolicyReadBudget1, {}), ["budget"]),
+        (implementation_budget(max_references=1), []),
+    ):
+        with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "remediation_task_binding", *named),
+        ):
             RemediationTaskBinding1.build(
                 task=value.task,
                 record=value.record,
                 closure=value.closure,
                 budget=limits,
             )
-    with pytest.raises(ValueError):
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(pytestconfig, "remediation_task_binding", "budget"),
+    ):
         RemediationTaskBinding1.from_dict(value.to_dict(), budget=cast(PolicyReadBudget1, {}))
-    for wrong_pair in [
-        (cast(TypedObjectRef1, {}), None),
-        (value.task, cast(TypedObjectRef1, {})),
+    for wrong_pair, argument in [
+        ((cast(TypedObjectRef1, {}), None), "task"),
+        ((value.task, cast(TypedObjectRef1, {})), "record"),
     ]:
-        with pytest.raises(ValueError, match="actual remediation"):
+        with (
+            pytest.raises(ValueError, match="actual remediation"),
+            invalid_arguments(pytestconfig, "remediation_task_binding", argument),
+        ):
             RemediationTaskBinding1.build(
                 task=wrong_pair[0],
                 record=wrong_pair[1],

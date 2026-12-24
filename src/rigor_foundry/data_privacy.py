@@ -152,8 +152,12 @@ def _assignment_targets(node: ast.AST) -> list[ast.expr]:
     return []
 
 
-def _string_value(node: ast.expr | None) -> str | None:
-    """Return the string value of a constant expression, if it is a string."""
+def _string_value(node: object) -> str | None:
+    """Return the string of a constant expression, or ``None`` for anything else.
+
+    The field ``value`` that a syntax node may have is an expression in an assignment, but
+    the bare text or number in a constant.
+    """
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     return None

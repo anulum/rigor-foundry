@@ -148,6 +148,8 @@ after the test lock with `--require-hashes`.
 - Tests exercise real package, CLI, Git, filesystem, serialisation, and process
   boundaries. Mock-only claims, import-only tests, assertion-free smoke tests,
   generic coverage files, and private-helper-only tests are not accepted.
+- A test that passes a wrong type on purpose names the argument with `invalid_arguments`.
+  `docs/ci-testing.md` says why, under "Declared types at run time".
 - Three tests compare a text that people read with its approved form in
   `tests/__snapshots__`: the published conformance files, the lockfile summary and the task
   of a verified finding. When a change alters one on purpose, run its test file with

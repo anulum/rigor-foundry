@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.effect_journal_records_v2 import canonical_journal_json_v2
 from rigor_foundry.tier0_builtin import (
@@ -162,9 +163,12 @@ def test_malformed_declarations_refuse(
         AtomicFileReplaceInvocationV2.from_bytes(_payload(body))
 
 
-def test_closed_and_canonical_json_refuses(tmp_path: Path) -> None:
+def test_closed_and_canonical_json_refuses(pytestconfig: pytest.Config, tmp_path: Path) -> None:
     """Missing, extra, duplicate and alternate whitespace bytes do not parse."""
-    with pytest.raises(ValueError, match="must be bytes"):
+    with (
+        pytest.raises(ValueError, match="must be bytes"),
+        invalid_arguments(pytestconfig, "tier0_builtin.atomic_file_replace_invocation", "payload"),
+    ):
         AtomicFileReplaceInvocationV2.from_bytes(cast(bytes, "not bytes"))
     body = _body(tmp_path / "result.txt")
     with pytest.raises(ValueError, match="fields differ"):

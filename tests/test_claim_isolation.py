@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.claim_isolation import (
     ClaimStatus,
@@ -74,9 +75,12 @@ def test_claim_round_trips_and_reports_lifecycle_state() -> None:
     assert active.roll_back().status == "rolled-back"
 
 
-def test_build_and_transition_reject_invalid_input() -> None:
+def test_build_and_transition_reject_invalid_input(pytestconfig: pytest.Config) -> None:
     """Invalid status, self-prerequisite, expiry, and paths fail closed."""
-    with pytest.raises(ValueError, match="status is unsupported"):
+    with (
+        pytest.raises(ValueError, match="status is unsupported"),
+        invalid_arguments(pytestconfig, "claim_isolation", "status"),
+    ):
         claim("c1", status="paused")
     with pytest.raises(ValueError, match="must not include the claim itself"):
         claim("c1", prerequisite_claim_ids=("c1",))

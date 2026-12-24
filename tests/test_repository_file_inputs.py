@@ -22,6 +22,7 @@ from typing import cast
 
 import pytest
 from hang_guard import HANG_GUARD_SECONDS
+from invalid_arguments import invalid_arguments
 from project_registry_syscall_scheduler import (
     PATH_STAT_SYSCALLS,
     SyscallStop,
@@ -334,18 +335,25 @@ def test_file_inputs_refuse_changed_git_state_during_actual_blob_capture(tmp_pat
 
 
 def test_file_inputs_refuse_unvalidated_runner_and_budget_before_root_access(
+    pytestconfig: pytest.Config,
     tmp_path: Path,
 ) -> None:
     """Malformed explicit inputs do not create a path or select an alternate root."""
     absent = tmp_path / "absent"
-    with pytest.raises(ValueError, match="actual Git runner"):
+    with (
+        pytest.raises(ValueError, match="actual Git runner"),
+        invalid_arguments(pytestconfig, "repository_file_inputs", "runner"),
+    ):
         observe_repository_file_inputs(
             absent,
             baseline_head="1" * 40,
             runner=cast(GitRunner, object()),
             budget=_budget(),
         )
-    with pytest.raises(ValueError, match="policy read budget"):
+    with (
+        pytest.raises(ValueError, match="policy read budget"),
+        invalid_arguments(pytestconfig, "repository_file_inputs", "budget"),
+    ):
         observe_repository_file_inputs(
             absent,
             baseline_head="1" * 40,

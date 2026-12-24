@@ -13,6 +13,7 @@ from dataclasses import replace
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_context_owner_implementation import implementation_budget
 from test_context_producer_contract import contract
 from test_source_provenance import capture
@@ -156,7 +157,9 @@ def test_source_proof_subject_class_and_original_reference_must_agree() -> None:
             )
 
 
-def test_direct_runtime_types_closed_fields_and_explicit_limits_refuse() -> None:
+def test_direct_runtime_types_closed_fields_and_explicit_limits_refuse(
+    pytestconfig: pytest.Config,
+) -> None:
     """Actual child classes and bounded nested parsing remain mandatory for builders too."""
     actual = entry()
     invalid_children: tuple[dict[str, object], ...] = ({"existing_source": {}}, {"provenance": {}})
@@ -174,9 +177,15 @@ def test_direct_runtime_types_closed_fields_and_explicit_limits_refuse() -> None
     for limits in (implementation_budget(max_references=3), implementation_budget(max_depth=2)):
         with pytest.raises(ValueError, match="parser budget"):
             SourceUniverseEntry1.from_dict(data, budget=limits)
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "source_universe", "budget"),
+    ):
         SourceUniverseEntry1.from_dict(data, budget=cast(PolicyReadBudget1, {}))
-    with pytest.raises(ValueError, match="actual reference"):
+    with (
+        pytest.raises(ValueError, match="actual reference"),
+        invalid_arguments(pytestconfig, "source_universe", "existing_source"),
+    ):
         SourceUniverseEntry1.build(
             source_id=actual.source_id,
             existing_source=cast(TypedObjectRef1, {}),

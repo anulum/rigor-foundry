@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import TypedDict, cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from repository_audit_git_repository import sample_git_provenance, sample_tree_anchor
 
 from rigor_foundry.model_primitives import WorkEvidence
@@ -542,10 +543,15 @@ def event_kwargs() -> EventIdentity:
     }
 
 
-def test_state_specific_event_requirements_cover_every_clearance_boundary() -> None:
+def test_state_specific_event_requirements_cover_every_clearance_boundary(
+    pytestconfig: pytest.Config,
+) -> None:
     """Creation, ownership, resolution, verification, and terminal reasons are mandatory."""
     common = event_kwargs()
-    with pytest.raises(ValueError, match="unsupported work state"):
+    with (
+        pytest.raises(ValueError, match="unsupported work state"),
+        invalid_arguments(pytestconfig, "work_models", "state"),
+    ):
         WorkEvent.build(
             sequence=1,
             previous_state=None,

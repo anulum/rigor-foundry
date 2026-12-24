@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.policy_read_budget import PolicyReadBudget1
@@ -214,12 +215,18 @@ def test_explicit_reference_budget_and_fixed_ceiling_refuse() -> None:
         replace(definition(), actor_ids=tuple("actor" for _ in range(65537)))
 
 
-def test_invalid_budget_refuses_both_parser_and_builder() -> None:
+def test_invalid_budget_refuses_both_parser_and_builder(pytestconfig: pytest.Config) -> None:
     """A raw mapping cannot appoint a parser budget in Python calls."""
     invalid = cast(PolicyReadBudget1, {})
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "task_definition", "budget"),
+    ):
         TaskDefinition1.from_dict(definition().to_dict(), budget=invalid)
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "task_definition", "budget"),
+    ):
         TaskDefinition1.build(
             task_id="task",
             revision="1",

@@ -13,6 +13,7 @@ from dataclasses import replace
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from signing_fixtures import public_key_hex
 
 from rigor_foundry.models import canonical_digest
@@ -144,7 +145,9 @@ def test_rotation_binds_all_original_keys_and_canonical_order() -> None:
         "foreign-type",
     ],
 )
-def test_original_policy_violations_cannot_enter_v3_roles(fault: str) -> None:
+def test_original_policy_violations_cannot_enter_v3_roles(
+    pytestconfig: pytest.Config, fault: str
+) -> None:
     """Role titles and new enclosing versions cannot bypass original key ownership."""
     inputs = role_inputs()
     if fault == "duplicate-id":
@@ -161,16 +164,26 @@ def test_original_policy_violations_cannot_enter_v3_roles(fault: str) -> None:
         inputs["lock_resolvers"] = replace(inputs["lock_resolvers"], policy_digest="a" * 64)
     else:
         inputs["lock_resolvers"] = cast(OfflineTrustPolicy, "caller-policy")
-    with pytest.raises(ValueError):
+    wrong = ["lock_resolvers"] if fault == "foreign-type" else []
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(pytestconfig, "rule_chain_trust_v3", *wrong),
+    ):
         TrustRolesV3.build(**inputs)
 
 
 @pytest.mark.parametrize(
     "kind", ["clause-semantics-set", "audit-receipt", "STANDARD-PACK", "", None]
 )
-def test_old_alias_and_unknown_kind_have_no_selected_policy(kind: object) -> None:
+def test_old_alias_and_unknown_kind_have_no_selected_policy(
+    pytestconfig: pytest.Config, kind: object
+) -> None:
     """Neither old semantic-kind names nor malformed identities borrow a new role."""
     with pytest.raises(ValueError):
         rule_chain_v3_signature_boundary(kind)
-    with pytest.raises(ValueError):
-        selected_roles().policy_for(cast(RuleObjectKindV3, kind))
+    roles = selected_roles()
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(pytestconfig, "rule_chain_trust_v3", "object_kind"),
+    ):
+        roles.policy_for(cast(RuleObjectKindV3, kind))

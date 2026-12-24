@@ -20,6 +20,7 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
+from .cli_parsers import SubParsers
 from .git_inventory import load_git_inventory
 from .git_provenance import GitTrustPolicy
 from .lockfile_report import lockfile_integrity_report
@@ -39,7 +40,7 @@ def _run(
 
 
 def add_lockfile_integrity_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: SubParsers,
     add_git_arguments: Callable[[argparse.ArgumentParser], None],
     git_policy: Callable[[argparse.Namespace], GitTrustPolicy],
 ) -> None:
@@ -47,7 +48,7 @@ def add_lockfile_integrity_command(
 
     Parameters
     ----------
-    subparsers : argparse._SubParsersAction[argparse.ArgumentParser]
+    subparsers : SubParsers
         The top-level command set.
     add_git_arguments : Callable[[argparse.ArgumentParser], None]
         Adds the shared Git provenance options.

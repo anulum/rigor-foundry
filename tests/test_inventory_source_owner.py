@@ -21,6 +21,7 @@ from typing import TypedDict, cast
 
 import pytest
 from hang_guard import HANG_GUARD_SECONDS
+from invalid_arguments import invalid_arguments
 from test_configured_inventory_inputs import arguments, declared, private_tree
 from test_context_owner_implementation import implementation_budget, package
 from test_inventory_source_observations import SelectedInventory, selection
@@ -436,12 +437,15 @@ def test_changed_real_root_refuses_a_previously_retained_state_and_proof(tmp_pat
 
 @pytest.mark.parametrize("field", ("budget", "runner", "domain_source", "implementation"))
 def test_constructor_requires_actual_borrowed_source_runner_code_and_budget_types(
-    tmp_path: Path, field: str
+    pytestconfig: pytest.Config, tmp_path: Path, field: str
 ) -> None:
     """Request metadata cannot replace a fixed source object or executable owner."""
     with owner_selection(tmp_path / "case") as chosen:
         invalid = cast(OwnerArguments, {**owner_arguments(chosen), field: {}})
-        with pytest.raises(ValueError):
+        with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "inventory_source_owner", field),
+        ):
             InventorySourceOwner(**invalid)
 
 
@@ -461,12 +465,16 @@ def test_wrong_state_kind_and_other_real_implementation_selection_refuse(tmp_pat
 
 
 def test_inventory_metadata_forgery_foreign_entry_and_context_lifetime_refuse(
+    pytestconfig: pytest.Config,
     tmp_path: Path,
 ) -> None:
     """Public verification recomputes actual sources and retains owner-entry identity."""
     with owner_selection(tmp_path / "case") as chosen:
         original = chosen.owner.observe()
-        with pytest.raises(ValueError, match="actual owned maintained"):
+        with (
+            pytest.raises(ValueError, match="actual owned maintained"),
+            invalid_arguments(pytestconfig, "inventory_source_owner", "value"),
+        ):
             chosen.owner.verify(cast(OwnedMaintainedInventory, {}))
         invalid_values = (
             replace(original, inventory=cast(MaintainedInventory1, {})),

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from repository_audit_git_repository import GitRepository
 from test_inventory_domain import domain, domain_budget
 
@@ -116,7 +117,9 @@ def test_classification_keeps_gitlinks_unsupported_types_and_empty_rules_unknown
     assert unknown == raw
 
 
-def test_classification_refuses_invalid_sources_roots_and_row_budgets(tmp_path: Path) -> None:
+def test_classification_refuses_invalid_sources_roots_and_row_budgets(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Caller metadata cannot bypass the complete configured or row preimage parsers."""
     repository = GitRepository.create(tmp_path / "repository")
     repository.write_text("src/source.py", "VALUE = 1\n")
@@ -129,20 +132,37 @@ def test_classification_refuses_invalid_sources_roots_and_row_budgets(tmp_path: 
             classify_repository_file_inputs(
                 raw, root_id=selected, domain=domain(), budget=domain_budget()
             )
-    with pytest.raises(ValueError, match="actual inventory domain"):
+    with (
+        pytest.raises(ValueError, match="actual inventory domain"),
+        invalid_arguments(pytestconfig, "inventory_classification", "domain"),
+    ):
         classify_repository_file_inputs(
             raw, root_id="core", domain=cast(InventoryDomain1, {}), budget=domain_budget()
         )
-    with pytest.raises(ValueError, match="policy read budget"):
+    with (
+        pytest.raises(ValueError, match="policy read budget"),
+        invalid_arguments(pytestconfig, "inventory_classification", "budget"),
+    ):
         classify_repository_file_inputs(
             raw, root_id="core", domain=domain(), budget=cast(PolicyReadBudget1, {})
         )
-    for value in (cast(RepositoryFileInputs, {}), replace(raw, git=cast(RepositoryGitInputs, {}))):
-        with pytest.raises(ValueError, match="actual repository file"):
+    for value, wrong in (
+        (cast(RepositoryFileInputs, {}), ["inputs"]),
+        (replace(raw, git=cast(RepositoryGitInputs, {})), []),
+    ):
+        with (
+            pytest.raises(ValueError, match="actual repository file"),
+            invalid_arguments(pytestconfig, "inventory_classification", *wrong),
+        ):
             classify_repository_file_inputs(
                 value, root_id="core", domain=domain(), budget=domain_budget()
             )
-    with pytest.raises(ValueError):
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(
+            pytestconfig, "inventory_classification", "rows", "repository_inventory_rows:rows"
+        ),
+    ):
         classify_repository_file_inputs(
             replace(raw, baseline_files=cast(tuple[RepositoryFileRow, ...], [])),
             root_id="core",

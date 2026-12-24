@@ -15,6 +15,7 @@ from dataclasses import replace
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.condition_language import ConditionExpression
@@ -95,12 +96,17 @@ def test_cyclic_and_excessively_nested_wire_refuses_within_explicit_depth() -> N
         policy_wire_size({"x": [None]}, budget=budget(depth=1))
 
 
-def test_budget_snapshot_requires_the_actual_revalidated_record() -> None:
+def test_budget_snapshot_requires_the_actual_revalidated_record(
+    pytestconfig: pytest.Config,
+) -> None:
     """A same-shaped dictionary or mutated immutable budget carries no valid limits."""
     limits = budget()
     assert checked_policy_budget(limits) == limits
     assert checked_policy_budget(limits) is not limits
-    with pytest.raises(ValueError, match="exact policy read budget"):
+    with (
+        pytest.raises(ValueError, match="exact policy read budget"),
+        invalid_arguments(pytestconfig, "policy_model_inputs", "value"),
+    ):
         checked_policy_budget(cast(PolicyReadBudget1, limits.to_dict()))
     object.__setattr__(limits, "max_depth", 0)
     with pytest.raises(ValueError):

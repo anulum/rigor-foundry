@@ -15,6 +15,7 @@ from dataclasses import replace
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_project_memory_activation_plan import proposal
 
 from rigor_foundry.project_memory_activation_content import (
@@ -132,9 +133,14 @@ def test_new_lock_can_use_an_explicitly_new_directory_but_existing_lock_cannot()
 
 
 @pytest.mark.parametrize("declarations", [[], [lock()], (object(),)])
-def test_lock_declarations_are_immutable_and_exact(declarations: object) -> None:
+def test_lock_declarations_are_immutable_and_exact(
+    pytestconfig: pytest.Config, declarations: object
+) -> None:
     """Reject mutable sequences and foreign objects at the lock declaration boundary."""
-    with pytest.raises(ValueError, match="immutable exact tuple"):
+    with (
+        pytest.raises(ValueError, match="immutable exact tuple"),
+        invalid_arguments(pytestconfig, "protected_file_publication", "locks", "locks"),
+    ):
         snapshot_plan((file(),), {}, locks=cast(tuple[ProtectedFileLock, ...], declarations))
 
 
@@ -257,9 +263,16 @@ def test_directory_at_enrolled_root_level_has_explicit_cross_root_parent() -> No
 
 
 @pytest.mark.parametrize("declarations", [[], [directory()], (object(),)])
-def test_directory_input_is_immutable_and_exact(declarations: object) -> None:
+def test_directory_input_is_immutable_and_exact(
+    pytestconfig: pytest.Config, declarations: object
+) -> None:
     """Reject mutable or incorrectly typed directory declaration collections."""
-    with pytest.raises(ValueError, match="immutable exact tuple"):
+    with (
+        pytest.raises(ValueError, match="immutable exact tuple"),
+        invalid_arguments(
+            pytestconfig, "protected_file_publication", "directories", "directories"
+        ),
+    ):
         snapshot_plan(
             (new_child(),),
             {},
@@ -309,9 +322,14 @@ def test_existing_file_cannot_claim_a_new_parent() -> None:
         snapshot_plan((replace(new_child(), parent_mode="0755"),), {}, directories=(directory(),))
 
 
-def test_directory_fields_are_checked_before_use_as_mapping_keys() -> None:
+def test_directory_fields_are_checked_before_use_as_mapping_keys(
+    pytestconfig: pytest.Config,
+) -> None:
     """Validate root identifier types before using directory declarations as hash keys."""
-    with pytest.raises(ValueError, match="identifier"):
+    with (
+        pytest.raises(ValueError, match="identifier"),
+        invalid_arguments(pytestconfig, "protected_file_publication", "value"),
+    ):
         snapshot_plan(
             (new_child(),), {}, directories=(replace(directory(), root_id=cast(str, [])),)
         )
@@ -401,9 +419,15 @@ def test_missing_extra_or_wrong_snapshot_target_is_refused(
         cast(ProtectedFilePublication, object()),
     ],
 )
-def test_snapshot_is_exclusive_exact_and_immutable(copy: ProtectedFilePublication) -> None:
+def test_snapshot_is_exclusive_exact_and_immutable(
+    pytestconfig: pytest.Config, copy: ProtectedFilePublication
+) -> None:
     """Require immutable exact original bytes at exclusive-create snapshot destinations."""
-    with pytest.raises(ValueError, match="exclusively create exact"):
+    wrong: list[str] = [] if isinstance(copy, ProtectedFilePublication) else ["snapshots"]
+    with (
+        pytest.raises(ValueError, match="exclusively create exact"),
+        invalid_arguments(pytestconfig, "protected_file_publication", *wrong),
+    ):
         snapshot_plan((file(b"old"),), {("root", "memory/index"): copy})
 
 
@@ -595,9 +619,14 @@ def test_cross_root_parent_and_zero_bytes() -> None:
 
 @pytest.mark.parametrize("budget", [False, 0, -1, 1.5, 2**53])
 @pytest.mark.parametrize("side", ["operations", "bytes"])
-def test_budget_types(budget: object, side: str) -> None:
+def test_budget_types(pytestconfig: pytest.Config, budget: object, side: str) -> None:
     """Reject invalid operation and byte capacities before compilation."""
-    with pytest.raises(ValueError, match="positive exact"):
+    argument = "max_operations" if side == "operations" else "max_content_bytes"
+    wrong = [argument] if isinstance(budget, float) else []
+    with (
+        pytest.raises(ValueError, match="positive exact"),
+        invalid_arguments(pytestconfig, "protected_file_publication", *wrong),
+    ):
         prepare(
             file(),
             operations=cast(int, budget) if side == "operations" else 100,
@@ -619,10 +648,14 @@ def test_empty_and_underbudget_refusal() -> None:
 
 @pytest.mark.parametrize("declarations", [[], [file()], (object(),)])
 def test_input_declarations_cannot_change_between_validation_and_expansion(
+    pytestconfig: pytest.Config,
     declarations: object,
 ) -> None:
     """Reject mutable or foreign file declarations before deriving the operation sequence."""
-    with pytest.raises(ValueError, match="immutable tuple"):
+    with (
+        pytest.raises(ValueError, match="immutable tuple"),
+        invalid_arguments(pytestconfig, "protected_file_publication", "files"),
+    ):
         prepare_protected_file_publication(
             cast(tuple[ProtectedFilePublication, ...], declarations),
             claim_task_id="test-task",

@@ -22,6 +22,7 @@ from typing import TypedDict, cast
 
 import pytest
 from hang_guard import HANG_GUARD_SECONDS
+from invalid_arguments import invalid_arguments
 from project_registry_syscall_scheduler import SyscallStop, run_traced, write_trace
 from repository_audit_git_repository import GitRepository
 from test_context_owner_implementation import implementation_budget
@@ -247,6 +248,7 @@ def test_actual_selected_source_or_registry_mismatch_refuses(tmp_path: Path, fau
 
 
 def test_root_identity_and_actual_input_types_cannot_choose_an_alternate_source(
+    pytestconfig: pytest.Config,
     tmp_path: Path,
 ) -> None:
     """Malformed host inputs refuse; a directory declaration is not coerced into Git."""
@@ -258,19 +260,31 @@ def test_root_identity_and_actual_input_types_cannot_choose_an_alternate_source(
                 observe_classified_git_root(**arguments)
         arguments = chosen.arguments.copy()
         arguments["budget"] = cast(PolicyReadBudget1, {})
-        with pytest.raises(ValueError, match="policy read budget"):
+        with (
+            pytest.raises(ValueError, match="policy read budget"),
+            invalid_arguments(pytestconfig, "inventory_source_observations", "budget"),
+        ):
             observe_classified_git_root(**arguments)
         arguments = chosen.arguments.copy()
         arguments["runner"] = cast(GitRunner, {})
-        with pytest.raises(ValueError, match="actual Git runner"):
+        with (
+            pytest.raises(ValueError, match="actual Git runner"),
+            invalid_arguments(pytestconfig, "inventory_source_observations", "runner"),
+        ):
             observe_classified_git_root(**arguments)
         arguments = chosen.arguments.copy()
         arguments["domain_source"] = cast(RetainedContextSource, {})
-        with pytest.raises(ValueError, match="actual retained"):
+        with (
+            pytest.raises(ValueError, match="actual retained"),
+            invalid_arguments(pytestconfig, "inventory_source_observations", "domain_source"),
+        ):
             observe_classified_git_root(**arguments)
         arguments = chosen.arguments.copy()
         arguments["implementation"] = cast(OwnerImplementationSnapshot, {})
-        with pytest.raises(ValueError, match="complete inventory implementation"):
+        with (
+            pytest.raises(ValueError, match="complete inventory implementation"),
+            invalid_arguments(pytestconfig, "inventory_source_observations", "implementation"),
+        ):
             observe_classified_git_root(**arguments)
 
 

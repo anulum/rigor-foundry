@@ -13,6 +13,7 @@ import argparse
 from pathlib import Path
 from typing import Final
 
+from .cli_parsers import SubParsers
 from .cra_protocol import json_text
 from .cra_sbom import read_import_file
 from .jcs import load_json_document
@@ -42,9 +43,7 @@ def _project_profile_seal_command(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_project_profile_seal_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_project_profile_seal_command(subparsers: SubParsers) -> None:
     """Register the command that seals a project profile."""
     parser = subparsers.add_parser(
         "project-profile-seal",

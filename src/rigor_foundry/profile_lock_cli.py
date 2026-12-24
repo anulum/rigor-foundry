@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
+from .cli_parsers import SubParsers
 from .cra_protocol import json_text
 from .cra_sbom import read_import_file
 from .effective_profile import EffectiveProfileLock
@@ -78,9 +79,7 @@ def _profile_lock_command(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_profile_lock_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_profile_lock_command(subparsers: SubParsers) -> None:
     """Register the command that makes a profile lock."""
     parser = subparsers.add_parser(
         "profile-lock",

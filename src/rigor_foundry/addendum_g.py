@@ -96,7 +96,7 @@ def _unique(pairs: list[tuple[str, object]]) -> Row:
     return dict(pairs)
 
 
-def _match(value: str, pattern: str) -> str:
+def _match(value: object, pattern: str) -> str:
     if not isinstance(value, str) or not re.fullmatch(pattern, value):
         raise ValueError("invalid release field")
     return value
@@ -237,13 +237,13 @@ def collect_addendum_inputs(
     return AddendumInputs(rev, dict(document), blobs)
 
 
-def _project_licenses(expression: str) -> tuple[str, ...]:
+def _project_licenses(expression: object) -> tuple[str, ...]:
     """Return the licences of a project, which an expression may join with ``AND``.
 
     Parameters
     ----------
-    expression : str
-        The project's licence, such as ``Apache-2.0 AND MIT``.
+    expression : object
+        The project's licence as the manifest holds it, such as ``Apache-2.0 AND MIT``.
 
     Returns
     -------

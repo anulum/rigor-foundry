@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.model_primitives import (
     VariableAssignment,
@@ -256,12 +257,20 @@ def test_nested_profile_integrity_failures_are_rejected() -> None:
         ProjectProfile.from_dict(unknown_assignment)
 
 
-def test_invalid_requirement_overlay_and_empty_pack_set_fail_closed() -> None:
+def test_invalid_requirement_overlay_and_empty_pack_set_fail_closed(
+    pytestconfig: pytest.Config,
+) -> None:
     """Unsupported categories/modes and profiles without packs are never accepted."""
     expected = profile()
-    with pytest.raises(ValueError, match="unsupported"):
+    with (
+        pytest.raises(ValueError, match="unsupported"),
+        invalid_arguments(pytestconfig, "project_profile", "category"),
+    ):
         RequirementBinding.build(cast(RequirementCategory, "unknown"), ("value",))
-    with pytest.raises(ValueError, match="unsupported"):
+    with (
+        pytest.raises(ValueError, match="unsupported"),
+        invalid_arguments(pytestconfig, "project_profile", "mode"),
+    ):
         ControlOverlay.build(
             control_id="core/no-godfiles",
             target_level="production",

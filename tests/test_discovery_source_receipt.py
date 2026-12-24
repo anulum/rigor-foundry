@@ -15,6 +15,7 @@ from typing import cast
 
 import pytest
 from discovery_source_support import limits, snapshot
+from invalid_arguments import invalid_arguments
 from test_context_owner_implementation import implementation_budget
 
 from rigor_foundry.audit_primitives import canonical_digest
@@ -123,7 +124,9 @@ def test_collection_order_closure_and_original_limits_refuse(tmp_path: Path) -> 
             DiscoverySourceReceipt1.from_dict(malformed, budget=implementation_budget())
 
 
-def test_explicit_parser_limits_do_not_rewrite_original_limits(tmp_path: Path) -> None:
+def test_explicit_parser_limits_do_not_rewrite_original_limits(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Allocation refusals occur even for a receipt with an otherwise valid original hash."""
     original = receipt(tmp_path)
     for changes in (
@@ -134,18 +137,23 @@ def test_explicit_parser_limits_do_not_rewrite_original_limits(tmp_path: Path) -
     ):
         with pytest.raises(ValueError):
             DiscoverySourceReceipt1.from_dict(original, budget=implementation_budget(**changes))
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "discovery_source_receipt", "budget"),
+    ):
         DiscoverySourceReceipt1.from_dict(original, budget=cast(PolicyReadBudget1, {}))
 
 
-def test_direct_instances_require_immutable_valid_original_children(tmp_path: Path) -> None:
+def test_direct_instances_require_immutable_valid_original_children(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Direct construction rejects mutable/oversized rows and inconsistent original identity."""
     actual = DiscoverySourceReceipt1.from_dict(receipt(tmp_path), budget=implementation_budget())
+    malformed_rows: tuple[object, ...] = ((("source0",),), (["source0", "a" * 64],))
     mutations: tuple[dict[str, object], ...] = (
         {"sources": []},
         {"sources": ()},
-        {"sources": (("source0",),)},
-        {"sources": (["source0", "a" * 64],)},
+        *({"sources": rows} for rows in malformed_rows),
         {"sources": actual.sources[::-1]},
         {"limits": {}},
         {"unused_source_ids": []},
@@ -154,7 +162,11 @@ def test_direct_instances_require_immutable_valid_original_children(tmp_path: Pa
         {"receipt_digest": "0" * 64},
     )
     for changed in mutations:
-        with pytest.raises(ValueError):
+        wrong = ["values"] if changed.get("sources") in malformed_rows else []
+        with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "discovery_source_receipt", *wrong),
+        ):
             DiscoverySourceReceipt1(
                 **{**asdict(actual), **changed, "limits": changed.get("limits", actual.limits)}
             )

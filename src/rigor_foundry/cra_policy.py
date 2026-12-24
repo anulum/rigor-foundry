@@ -11,13 +11,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import PurePosixPath
-from typing import Literal, cast
+from typing import Literal
 
 from .audit_primitives import _mapping, _string, canonical_digest, require_exact_fields
 from .model_primitives import require_identifier
 
 CRA_POLICY_SCHEMA_VERSION = "1.0"
 CraApplicability = Literal["required", "not-applicable"]
+_NO_EVIDENCE = "not-applicable CRA policy must not declare product evidence"
 
 _FIELDS = frozenset(
     {
@@ -48,6 +49,28 @@ def _tracked_path(value: object, field: str) -> str:
     return text
 
 
+def _applicability(value: object) -> CraApplicability:
+    """Return one of the two supported decisions."""
+    text = _string(value, "cra.applicability")
+    if text == "required":
+        return "required"
+    if text == "not-applicable":
+        return "not-applicable"
+    raise ValueError("cra.applicability is unsupported")
+
+
+def _activation_field(
+    data: dict[str, object], field: str, applicability: CraApplicability
+) -> str | None:
+    """Return the text of a field that only an applicable policy fills."""
+    value = data.get(field)
+    if value is None:
+        return None
+    if applicability == "not-applicable":
+        raise ValueError(_NO_EVIDENCE)
+    return _string(value, f"cra.{field}")
+
+
 @dataclass(frozen=True)
 class CraPolicy:
     """Explicitly scope CRA signals to one declared product and evidence root."""
@@ -70,8 +93,7 @@ class CraPolicy:
         state_evidence_id: str | None,
     ) -> CraPolicy:
         """Build one applicability decision without making a legal verdict."""
-        if applicability not in {"required", "not-applicable"}:
-            raise ValueError("cra.applicability is unsupported")
+        applicability = _applicability(applicability)
         rationale = _string(rationale, "cra.rationale")
         if applicability == "required":
             product_key = require_identifier(product_key, "cra.product_key")
@@ -86,7 +108,7 @@ class CraPolicy:
         elif any(
             value is not None for value in (product_key, disclosure_policy_path, state_evidence_id)
         ):
-            raise ValueError("not-applicable CRA policy must not declare product evidence")
+            raise ValueError(_NO_EVIDENCE)
         body: dict[str, object] = {
             "schema_version": CRA_POLICY_SCHEMA_VERSION,
             "applicability": applicability,
@@ -123,13 +145,15 @@ class CraPolicy:
         require_exact_fields(data, _FIELDS, "cra")
         if data.get("schema_version") != CRA_POLICY_SCHEMA_VERSION:
             raise ValueError("cra.schema_version is unsupported")
-        applicability = _string(data.get("applicability"), "cra.applicability")
+        applicability = _applicability(data.get("applicability"))
         expected = cls.build(
-            applicability=cast(CraApplicability, applicability),
+            applicability=applicability,
             rationale=_string(data.get("rationale"), "cra.rationale"),
-            product_key=cast(str | None, data.get("product_key")),
-            disclosure_policy_path=cast(str | None, data.get("disclosure_policy_path")),
-            state_evidence_id=cast(str | None, data.get("state_evidence_id")),
+            product_key=_activation_field(data, "product_key", applicability),
+            disclosure_policy_path=_activation_field(
+                data, "disclosure_policy_path", applicability
+            ),
+            state_evidence_id=_activation_field(data, "state_evidence_id", applicability),
         )
         if data.get("cra_policy_digest") != expected.cra_policy_digest:
             raise ValueError("CRA policy digest does not match its content")

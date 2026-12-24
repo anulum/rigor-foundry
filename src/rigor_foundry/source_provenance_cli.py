@@ -13,6 +13,7 @@ import argparse
 import json
 from pathlib import Path
 
+from .cli_parsers import SubParsers
 from .source_capture import SourceCapture, SourceRetrievalPolicy, read_source_payload
 from .source_provenance import (
     ExternalSourceClaim,
@@ -73,9 +74,7 @@ def _verify_command(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_source_provenance_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_source_provenance_commands(subparsers: SubParsers) -> None:
     """Add source-capture and source-verify commands to the root parser."""
     capture = subparsers.add_parser(
         "source-capture",

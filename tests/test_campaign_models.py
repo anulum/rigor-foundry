@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import TypedDict, cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from repository_audit_git_repository import GitRepository
 
 import rigor_foundry
@@ -255,7 +256,9 @@ def test_campaign_contract_enforces_purpose_witness_counts_and_outer_digest(
         )
 
 
-def test_attestation_build_rejects_reversed_time_and_unknown_status(tmp_path: Path) -> None:
+def test_attestation_build_rejects_reversed_time_and_unknown_status(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Runtime construction enforces monotonic time and the closed status vocabulary."""
     campaign, _attestation, report = _protocol_records(tmp_path)
 
@@ -267,7 +270,10 @@ def test_attestation_build_rejects_reversed_time_and_unknown_status(tmp_path: Pa
             started_at="2026-07-15T12:01:00Z",
             finished_at="2026-07-15T12:00:00Z",
         )
-    with pytest.raises(ValueError, match="unsupported audit run status"):
+    with (
+        pytest.raises(ValueError, match="unsupported audit run status"),
+        invalid_arguments(pytestconfig, "campaign_models", "status"),
+    ):
         _build_attestation(
             campaign,
             report,

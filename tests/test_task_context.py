@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_context_owner_implementation import implementation_budget
 from test_context_producer_contract import contract
 from test_maintained_inventory import inventory
@@ -290,16 +291,18 @@ def test_integrity_valid_fact_values_must_agree_with_the_original_context(
         replace(value, facts=replace_fact(value, reference, literal=literal))
 
 
-def test_direct_types_claim_roles_remediation_identity_and_budgets_refuse() -> None:
+def test_direct_types_claim_roles_remediation_identity_and_budgets_refuse(
+    pytestconfig: pytest.Config,
+) -> None:
     """Direct instances use the same closed type and complete-allocation boundaries."""
     value = context()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError), invalid_arguments(pytestconfig, "task_context", "inventory"):
         replace(value, inventory=cast(MaintainedInventory1, {}))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError), invalid_arguments(pytestconfig, "task_context", "facts"):
         replace(value, facts=cast(FactContext1, {}))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError), invalid_arguments(pytestconfig, "task_context", "claim"):
         replace(value, claim_proof=cast(OwnerProof1, {}))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError), invalid_arguments(pytestconfig, "task_context", "remediation"):
         replace(value, remediation=cast(RemediationTaskBinding1, {}))
     with pytest.raises(ValueError):
         replace(value, task_definition=cast(TypedObjectRef1, {}))
@@ -311,11 +314,17 @@ def test_direct_types_claim_roles_remediation_identity_and_budgets_refuse() -> N
         replace(value, remediation=binding())
     with pytest.raises(ValueError, match="context digest differs"):
         replace(value, context_digest="f" * 64)
-    with pytest.raises(ValueError):
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(pytestconfig, "task_context", "task_definition"),
+    ):
         context(task_reference=cast(TypedObjectRef1, {}))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError), invalid_arguments(pytestconfig, "task_context", "task_proof"):
         context(task_proof=cast(OwnerProof1, {}))
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "task_context", "budget", "value"),
+    ):
         context(budget=cast(PolicyReadBudget1, {}))
     with pytest.raises(ValueError, match="aggregate reference"):
         context(budget=implementation_budget(max_references=8))
@@ -399,7 +408,9 @@ def test_task_and_inventory_proofs_must_belong_to_the_same_full_fact_context() -
 
 
 @pytest.mark.parametrize("collision", (False, True))
-def test_registry_domain_cannot_mix_entries_or_alias_another_source_owner(collision: bool) -> None:
+def test_registry_domain_cannot_mix_entries_or_alias_another_source_owner(
+    pytestconfig: pytest.Config, collision: bool
+) -> None:
     """One original registry proof and distinct actual producer roles remain required."""
     value = context()
     original = next(
@@ -439,7 +450,10 @@ def test_registry_domain_cannot_mix_entries_or_alias_another_source_owner(collis
     with pytest.raises(ValueError, match="one registry proof and distinct"):
         replace(value, facts=facts)
 
-    with pytest.raises(ValueError):
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(pytestconfig, "task_context", "budget", "value"),
+    ):
         TaskContext1.from_dict(value.to_dict(), budget=cast(PolicyReadBudget1, {}))
     with pytest.raises(ValueError, match="aggregate reference"):
         TaskContext1.from_dict(value.to_dict(), budget=implementation_budget(max_references=8))

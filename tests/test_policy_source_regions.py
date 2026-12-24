@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.policy_read_budget import PolicyReadBudget1
@@ -212,7 +213,9 @@ def test_closed_fields_and_rehashed_unknown_disposition_refuse() -> None:
         SourceRegion1.from_dict({**body, "region_digest": canonical_digest(body)})
 
 
-def test_forged_record_and_wrong_runtime_types_cannot_cross_verifier(tmp_path: Path) -> None:
+def test_forged_record_and_wrong_runtime_types_cannot_cross_verifier(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """The public boundary revalidates direct Python instances before performing IO."""
     row = region(b"a", 0, 1)
     with pytest.raises(ValueError, match="digest"):
@@ -220,7 +223,13 @@ def test_forged_record_and_wrong_runtime_types_cannot_cross_verifier(tmp_path: P
     object.__setattr__(row, "region_digest", "0" * 64)
     with pytest.raises(ValueError, match="digest"):
         verify_policy_source_regions({"source": tmp_path / "absent"}, (row,), budget=budget())
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "policy_source_regions", "budget"),
+    ):
         verify_policy_source_regions({}, (), budget=cast(PolicyReadBudget1, {}))
-    with pytest.raises(ValueError, match="region record is required"):
+    with (
+        pytest.raises(ValueError, match="region record is required"),
+        invalid_arguments(pytestconfig, "policy_source_regions", "regions"),
+    ):
         verify_policy_source_regions({}, (cast(SourceRegion1, {}),), budget=budget())

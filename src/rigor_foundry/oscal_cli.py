@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 from typing import cast
 
+from .cli_parsers import SubParsers
 from .compliance_maps import NON_CERTIFICATION_NOTICE, builtin_template, builtin_template_ids
 from .control_assessment import ControlAssessment
 from .effective_profile import EffectiveProfileLock
@@ -48,9 +49,7 @@ def _oscal_command(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_oscal_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_oscal_commands(subparsers: SubParsers) -> None:
     """Add the OSCAL export command to the root parser."""
     known = ", ".join(builtin_template_ids())
     oscal = subparsers.add_parser(

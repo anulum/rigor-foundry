@@ -13,6 +13,7 @@ from dataclasses import replace
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_context_producer_contract import contract
 from test_task_definition import budget, definition
 from test_typed_object_reference import reference
@@ -71,7 +72,9 @@ def test_rehashed_malformed_proof_refuses(field: str, invalid: object) -> None:
         OwnerProof1.from_dict({**data, "proof_digest": canonical_digest(data)}, budget=budget())
 
 
-def test_closed_fields_direct_forgery_and_explicit_budget_refuse() -> None:
+def test_closed_fields_direct_forgery_and_explicit_budget_refuse(
+    pytestconfig: pytest.Config,
+) -> None:
     """Later consumers reject changed records and cannot substitute a caller budget."""
     actual = proof()
     data = actual.to_dict()
@@ -84,11 +87,17 @@ def test_closed_fields_direct_forgery_and_explicit_budget_refuse() -> None:
             OwnerProof1.from_dict(bad, budget=budget())
     with pytest.raises(ValueError, match="reference budget"):
         OwnerProof1.from_dict(data, budget=budget(max_references=1))
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "context_owner_proof", "budget"),
+    ):
         OwnerProof1.from_dict(data, budget=cast(PolicyReadBudget1, {}))
     with pytest.raises(ValueError, match="actual typed"):
         replace(actual, source_object=cast(TypedObjectRef1, {}))
-    with pytest.raises(ValueError, match="actual typed"):
+    with (
+        pytest.raises(ValueError, match="actual typed"),
+        invalid_arguments(pytestconfig, "context_owner_proof", "owner_contract"),
+    ):
         OwnerProof1.build(
             owner_id="owner",
             owner_class="task",

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.effect_class_authority_requirement_v2 import EffectClassAuthorityRequirementV2
 from rigor_foundry.effect_journal_records_v2 import canonical_journal_json_v2
@@ -99,7 +100,7 @@ def test_changed_transcript_fields_refuse(field: str, value: object, error: str)
         OwnerConfirmationRecordV2.from_bytes(canonical_journal_json_v2(body))
 
 
-def test_unknown_missing_or_noncanonical_fields_refuse() -> None:
+def test_unknown_missing_or_noncanonical_fields_refuse(pytestconfig: pytest.Config) -> None:
     """Reject open field sets, malformed JSON, non-byte inputs and noncanonical confirmation bytes."""
     body = _record()
     body["extra"] = "x"
@@ -117,7 +118,10 @@ def test_unknown_missing_or_noncanonical_fields_refuse() -> None:
         OwnerConfirmationRecordV2.from_bytes(b"  " + canonical_journal_json_v2(_record()))
     with pytest.raises(ValueError, match="strict JSON"):
         OwnerConfirmationRecordV2.from_bytes(b"not json")
-    with pytest.raises(ValueError, match="must be bytes"):
+    with (
+        pytest.raises(ValueError, match="must be bytes"),
+        invalid_arguments(pytestconfig, "owner_confirmation_v2", "payload"),
+    ):
         OwnerConfirmationRecordV2.from_bytes(cast(bytes, "not bytes"))
     with pytest.raises(ValueError, match="fields differ"):
         OwnerConfirmationRecordV2.from_bytes(b"[]")
@@ -272,7 +276,9 @@ def test_native_owner_confirmation_is_integrity_only(tmp_path: Path) -> None:
     assert proof["owner_confirmation_digest"] == record.record_digest
 
 
-def test_changed_selected_record_or_manifest_refuses(tmp_path: Path) -> None:
+def test_changed_selected_record_or_manifest_refuses(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Reject changed selected record digests, altered manifests and missing capture bytes."""
     record, requirement, manifest, question, reply = _native(tmp_path)
     with pytest.raises(PermissionError, match="selected records"):
@@ -290,7 +296,10 @@ def test_changed_selected_record_or_manifest_refuses(tmp_path: Path) -> None:
         )
     with pytest.raises(PermissionError, match="manifest differs"):
         _verify(record, requirement, manifest + b" ", question, reply)
-    with pytest.raises(PermissionError, match="captures are missing"):
+    with (
+        pytest.raises(PermissionError, match="captures are missing"),
+        invalid_arguments(pytestconfig, "owner_confirmation_v2", "manifest_bytes"),
+    ):
         _verify(record, requirement, cast(bytes, None), question, reply)
 
 

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_deployment_profile import encode_profile
 from test_project_registry_models import profiled_registry, project, resign
 from test_project_registry_models import registry as sample_registry
@@ -131,7 +132,9 @@ def test_inactive_roots_remain_registered_but_cannot_be_selected(tmp_path: Path)
         "noncanonical-root",
     ),
 )
-def test_selected_scope_refuses_missing_or_different_custody(tmp_path: Path, fault: str) -> None:
+def test_selected_scope_refuses_missing_or_different_custody(
+    pytestconfig: pytest.Config, tmp_path: Path, fault: str
+) -> None:
     """A caller root or changed registry generation cannot form this scope."""
     selected = sample_registry()
     values: dict[str, object] = {
@@ -159,7 +162,11 @@ def test_selected_scope_refuses_missing_or_different_custody(tmp_path: Path, fau
         values["monorepo_root"] = f"{tmp_path}/../other"
     else:
         values["monorepo_root"] = "/"
-    with pytest.raises((PermissionError, ValueError)):
+    wrong = ["registry_bytes"] if fault == "missing-body" else []
+    with (
+        pytest.raises((PermissionError, ValueError)),
+        invalid_arguments(pytestconfig, "tier0_builtin.selected_path_scope_v2", *wrong),
+    ):
         derive_selected_path_scope_v2(
             registry_bytes=cast(bytes, values["registry_bytes"]),
             monorepo_root=cast(str, values["monorepo_root"]),

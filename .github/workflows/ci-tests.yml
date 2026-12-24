@@ -237,7 +237,7 @@ jobs:
         retention-days: 14
         overwrite: true
   test:
-    env:
+    env: &test-env
       PYTHONPATH: ${{ github.workspace }}/src
       RIGOR_REQUIRE_FULL_SIZE_SARIF: '1'
       RIGOR_REQUIRE_PWSH: '1'
@@ -261,18 +261,23 @@ jobs:
         - 6
         - 7
     steps:
-    - name: Harden the runner (egress audit)
+    - &test-harden
+      name: Harden the runner (egress audit)
       uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
       with:
         egress-policy: audit
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+    - &test-checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
         persist-credentials: false
-    - name: Install native audit sandbox
+    - &test-sandbox
+      name: Install native audit sandbox
       run: "set -euo pipefail\npython3 -m tools.install_bubblewrap \\\n  --destination \"$RUNNER_TEMP/bubblewrap.deb\"\nsudo dpkg -i \"$RUNNER_TEMP/bubblewrap.deb\"\nsudo install -m 0644 /dev/stdin /etc/apparmor.d/bwrap <<'APPARMOR'\nabi <abi/4.0>,\ninclude <tunables/global>\n\n# Ubuntu 24.04 globally mediates unprivileged user namespaces. This\n# attachment grants userns only to the root-owned bwrap path; it does\n# not provide the native-audit sandbox. RigorFoundry's attested bwrap\n# argument contract provides that boundary and disables nested userns.\nprofile bwrap /usr/bin/bwrap flags=(unconfined) {\n  userns,\n}\nAPPARMOR\nsudo apparmor_parser --replace /etc/apparmor.d/bwrap\ntest \"$(/usr/bin/cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)\" = 1\n/usr/bin/bwrap --version\n/usr/bin/dpkg-query --show \\\n  --showformat='${binary:Package}|${Version}|${Architecture}|${Status}\\n' \\\n  bubblewrap\ntest \"$(/usr/bin/dpkg-query --showformat='${Version}' --show bubblewrap)\" = \\\n  0.9.0-1ubuntu0.3\nprintf '%s  %s\\n' \\\n  e318903862396f96de3df57264e0158682b952fd3fb53ac23d876413e7b30f71 \\\n  /usr/bin/bwrap | sha256sum --check --strict\n/usr/bin/bwrap --die-with-parent --new-session --unshare-all \\\n  --unshare-user --disable-userns --assert-userns-disabled \\\n  --uid 65534 --gid 65534 --ro-bind /usr /usr \\\n  --symlink usr/bin /bin --symlink usr/lib /lib \\\n  --symlink usr/lib64 /lib64 --proc /proc --dev /dev \\\n  --tmpfs /tmp --clearenv -- /usr/bin/true\nif /usr/bin/bwrap --die-with-parent --new-session --unshare-all \\\n  --unshare-user --disable-userns --assert-userns-disabled \\\n  --uid 65534 --gid 65534 --ro-bind /usr /usr \\\n  --symlink usr/bin /bin --symlink usr/lib /lib \\\n  --symlink usr/lib64 /lib64 --proc /proc --dev /dev \\\n  --tmpfs /tmp --clearenv -- \\\n  /usr/bin/unshare --user -- /usr/bin/true; then\n  echo \"nested user namespace unexpectedly succeeded\" >&2\n  exit 1\nfi\n"
-    - name: Install pinned strace
+    - &test-strace
+      name: Install pinned strace
       run: "set -euo pipefail\npython3 -m tools.install_strace --destination-dir \"$RUNNER_TEMP/strace\"\nsudo dpkg -i \"$RUNNER_TEMP\"/strace/*.deb\npython3 -m tools.install_strace --verify-installed\n"
-    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+    - &test-python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
       with:
         python-version: ${{ matrix.python-version }}
         cache: pip
@@ -285,7 +290,8 @@ jobs:
           requirements/native.txt
           requirements/random-order.txt
           requirements/provenance.txt
-    - name: Install hash-locked test environment
+    - &test-install
+      name: Install hash-locked test environment
       run: |
         python -m venv "$RUNNER_TEMP/rigor-docs-venv"
         "$RUNNER_TEMP/rigor-docs-venv/bin/python" -m pip install --require-hashes -r requirements/bootstrap.txt
@@ -308,7 +314,8 @@ jobs:
         python -m tools.install_osv_scanner
     - *id003
     - *id004
-    - name: Install the pinned linters
+    - &test-linters
+      name: Install the pinned linters
       shell: bash
       run: |
         set -euo pipefail
@@ -316,26 +323,29 @@ jobs:
           curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 120 --retry 5 --retry-all-errors --output "$RUNNER_TEMP/$name.download" "$(python -m tools.lint_executables url "$name")"
           python -m tools.lint_executables install "$name" --download "$RUNNER_TEMP/$name.download"
         done
-    - name: Fetch the pinned Security Insights schema
+    - &test-insights
+      name: Fetch the pinned Security Insights schema
       shell: bash
       run: |
         set -euo pipefail
         schema="$RUNNER_TEMP/security-insights-2.2.0.cue"
         curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 60 --retry 5 --retry-all-errors --output "$schema" "$(python -m tools.check_security_insights url)"
         printf '%s  %s\n' "$(python -m tools.check_security_insights sha256)" "$schema" | sha256sum --check --strict
-    - name: Fetch the pinned SARIF schema
+    - &test-sarif
+      name: Fetch the pinned SARIF schema
       shell: bash
       run: |
         set -euo pipefail
         schema="$RUNNER_TEMP/sarif-schema-2.1.0.json"
         curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 60 --retry 5 --retry-all-errors --output "$schema" "$(python -m tools.sarif_schema_pin url)"
         printf '%s  %s\n' "$(python -m tools.sarif_schema_pin sha256)" "$schema" | sha256sum --check --strict
-    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+    - &test-plan
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
         name: test-shard-plan-${{ github.run_id }}
         path: .rigor-test-shard-plan
     - name: Run exhaustive CI-owned suite
-      env:
+      env: &test-paths
         RIGOR_DOCUMENTATION_PYTHON: ${{ runner.temp }}/rigor-docs-venv/bin/python
         RIGOR_SARIF_SCHEMA_PATH: ${{ runner.temp }}/sarif-schema-2.1.0.json
         RIGOR_SECURITY_INSIGHTS_SCHEMA_PATH: ${{ runner.temp }}/security-insights-2.2.0.cue
@@ -349,6 +359,44 @@ jobs:
         include-hidden-files: true
         if-no-files-found: error
         retention-days: 14
+    needs:
+    - native
+    - native-primary
+    - shard-plan
+  test-types:
+    env: *test-env
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version:
+        - 3.12.16
+        shard:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+    steps:
+    - *test-harden
+    - *test-checkout
+    - *test-sandbox
+    - *test-strace
+    - *test-python
+    - *test-install
+    - *id003
+    - *id004
+    - *test-linters
+    - *test-insights
+    - *test-sarif
+    - *test-plan
+    - name: Run the same suite with the declared types checked
+      env: *test-paths
+      run: python -m tools.run_typed_shard --index ${{ matrix.shard }} --count 8 --random-order-seed "$GITHUB_RUN_ID"
     needs:
     - native
     - native-primary

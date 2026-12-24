@@ -22,6 +22,7 @@ from typing import TypedDict, cast
 
 import pytest
 from hang_guard import HANG_GUARD_SECONDS
+from invalid_arguments import invalid_arguments
 
 import rigor_foundry.semantic_ratification_source as ratification_source
 from rigor_foundry.semantic_ratification_source import verify_full_text_ratification_source
@@ -256,10 +257,14 @@ def test_manifest_path_and_file_kind_refuse(tmp_path: Path) -> None:
     ],
 )
 def test_malformed_public_inputs_refuse(
-    tmp_path: Path, change: dict[str, object], match: str
+    pytestconfig: pytest.Config, tmp_path: Path, change: dict[str, object], match: str
 ) -> None:
     """Public inputs must not choose malformed capture or source shapes."""
-    with pytest.raises((ValueError, PermissionError), match=match):
+    wrong = ["question_capture", "capture"] if match == "capture type" else []
+    with (
+        pytest.raises((ValueError, PermissionError), match=match),
+        invalid_arguments(pytestconfig, "semantic_ratification_source", *wrong),
+    ):
         _verify(_fixture(tmp_path), change)
 
 

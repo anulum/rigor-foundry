@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_context_owner_implementation import implementation_budget
 from test_inventory_source_owner import owner_arguments, owner_selection
 from test_maintained_surface import rehashed
@@ -226,13 +227,19 @@ def test_incomplete_or_conflicting_actual_scope_cannot_make_a_task_context(
                 chosen.owner.close()
 
 
-def test_declared_events_metadata_owners_and_malformed_contexts_have_no_fallback() -> None:
+def test_declared_events_metadata_owners_and_malformed_contexts_have_no_fallback(
+    pytestconfig: pytest.Config,
+) -> None:
     """Caller labels or malformed data never appoint a source reader or claim authority."""
-    for event, remediation in [
-        ("unsupported", None),
-        ("start", cast(RemediationSources, {})),
+    owners = ["task_owners", "inventory_owner"]
+    for event, remediation, wrong in [
+        ("unsupported", None, owners),
+        ("start", cast(RemediationSources, {}), [*owners, "remediation_sources"]),
     ]:
-        with pytest.raises(ValueError):
+        with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "source_task_context", *wrong),
+        ):
             observe_source_task_context(
                 task_owners=cast(TaskRegistrySourceOwners, {}),
                 inventory_owner=cast(InventorySourceOwner, {}),
@@ -242,7 +249,12 @@ def test_declared_events_metadata_owners_and_malformed_contexts_have_no_fallback
                 budget=implementation_budget(),
                 remediation_sources=remediation,
             )
-    with pytest.raises(ValueError, match="actual complete task context"):
+    with (
+        pytest.raises(ValueError, match="actual complete task context"),
+        invalid_arguments(
+            pytestconfig, "source_task_context", "value", "task_owners", "inventory_owner"
+        ),
+    ):
         verify_source_task_context(
             cast(TaskContext1, {}),
             task_owners=cast(TaskRegistrySourceOwners, {}),

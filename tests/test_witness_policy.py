@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry import witness_policy as policy
 from rigor_foundry import witness_policy_inputs as inputs
@@ -244,10 +245,14 @@ def test_registry_order_and_newline() -> None:
         (canonical_json_bytes({**PROFILES[0], "witness_key": True}), "profile-malformed"),
     ],
 )
-def test_profile_refusals(data: object, code: str) -> None:
+def test_profile_refusals(pytestconfig: pytest.Config, data: object, code: str) -> None:
     """Refuse non-bytes, repeated names, other spellings, members and values."""
     offered: Any = data
-    with pytest.raises(inputs.WitnessPolicyError) as raised:
+    wrong = [] if isinstance(data, bytes) else ["data"]
+    with (
+        pytest.raises(inputs.WitnessPolicyError) as raised,
+        invalid_arguments(pytestconfig, "witness_policy_inputs", *wrong),
+    ):
         inputs.parse_witness_profile(offered)
     assert raised.value.code == code
 

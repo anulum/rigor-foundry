@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from signing_fixtures import trust_store
 from test_assessment_evidence_validation import attestation
 from test_control_assessment import adapter_lock, evidence, pack
@@ -213,7 +214,9 @@ def test_rehashed_unknown_fields_and_invalid_contexts_never_become_selected_asse
         )
 
 
-def test_reference_generations_order_and_whole_allocation_limits_are_closed() -> None:
+def test_reference_generations_order_and_whole_allocation_limits_are_closed(
+    pytestconfig: pytest.Config,
+) -> None:
     """Supporting records cannot substitute control/evidence/review owners or bypass aggregate bounds."""
     value = assessment()
     for changed in [
@@ -231,7 +234,11 @@ def test_reference_generations_order_and_whole_allocation_limits_are_closed() ->
         ),
         replace(value, reviews=(reference("review-attestation", "2.0"),) * 129),
     ]:
-        with pytest.raises(ValueError):
+        wrong: list[str] = [] if isinstance(changed.evidence, tuple) else ["value"]
+        with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "selected_control_assessment_v2", *wrong),
+        ):
             changed.to_dict(budget=budget())
     with pytest.raises(ValueError, match="aggregate reference budget"):
         value.to_dict(budget=budget(references=1))
@@ -468,12 +475,20 @@ def test_selected_legacy_consumer_never_infers_signature_trust_identity_or_cover
         )
 
 
-def test_selected_legacy_consumer_revalidates_all_direct_owners_and_budgets() -> None:
+def test_selected_legacy_consumer_revalidates_all_direct_owners_and_budgets(
+    pytestconfig: pytest.Config,
+) -> None:
     """Direct mutated dataclasses, duplicate owners and aggregate allocations cannot bypass parsing."""
     value, row, original, reviews = legacy_pass()
     instant = datetime(2026, 7, 15, 12, tzinfo=UTC)
-    for candidate in [cast(SelectedControlAssessment2, {}), assessment()]:
-        with pytest.raises(ValueError):
+    for candidate, wrong in [
+        (cast(SelectedControlAssessment2, {}), ["assessment", "control"]),
+        (assessment(), ["control"]),
+    ]:
+        with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "selected_control_assessment_v2", *wrong),
+        ):
             validate_selected_legacy_pass(
                 candidate,
                 projection() if candidate is not value else row,
@@ -487,8 +502,14 @@ def test_selected_legacy_consumer_revalidates_all_direct_owners_and_budgets() ->
                 instant=instant,
                 budget=budget(),
             )
-    for moment in [datetime(2026, 7, 15, 12), cast(datetime, {})]:
-        with pytest.raises(ValueError, match="actual aware instant"):
+    for moment, wrong in [
+        (datetime(2026, 7, 15, 12), []),
+        (cast(datetime, {}), ["instant"]),
+    ]:
+        with (
+            pytest.raises(ValueError, match="actual aware instant"),
+            invalid_arguments(pytestconfig, "selected_control_assessment_v2", *wrong),
+        ):
             validate_selected_legacy_pass(
                 value,
                 row,
@@ -501,15 +522,18 @@ def test_selected_legacy_consumer_revalidates_all_direct_owners_and_budgets() ->
                 budget=budget(),
             )
 
-    for adapters in [
-        cast(tuple[AdapterLock, ...], []),
-        cast(tuple[AdapterLock, ...], ({},)),
-        (adapter_lock(), adapter_lock()),
-        (adapter_lock(),) * 129,
+    for adapters, wrong in [
+        (cast(tuple[AdapterLock, ...], []), ["adapters"]),
+        (cast(tuple[AdapterLock, ...], ({},)), ["adapters"]),
+        ((adapter_lock(), adapter_lock()), []),
+        ((adapter_lock(),) * 129, []),
     ]:
-        with pytest.raises(
-            ValueError,
-            match=r"immutable original|actual complete original|duplicate identity|aggregate owner reference",
+        with (
+            pytest.raises(
+                ValueError,
+                match=r"immutable original|actual complete original|duplicate identity|aggregate owner reference",
+            ),
+            invalid_arguments(pytestconfig, "selected_control_assessment_v2", *wrong),
         ):
             validate_selected_legacy_pass(
                 value,
@@ -529,7 +553,11 @@ def test_selected_legacy_consumer_revalidates_all_direct_owners_and_budgets() ->
         replace(trust_store("key-a"), trust_store_digest="0" * 64),
         replace(trust_store("key-a"), keys=trust_store("key-a").keys * 129),
     ]:
-        with pytest.raises(ValueError, match=r"original public trust store|public keys exceed"):
+        wrong = [] if isinstance(store, VerificationTrustStore) else ["review_trust_store"]
+        with (
+            pytest.raises(ValueError, match=r"original public trust store|public keys exceed"),
+            invalid_arguments(pytestconfig, "selected_control_assessment_v2", *wrong),
+        ):
             validate_selected_legacy_pass(
                 value,
                 row,

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from signing_fixtures import sign_message
 from test_rule_chain_trust_v3 import selected_roles
 from test_rule_corpus_native import changed_ratification, corpus_budget, corpus_native_selection
@@ -168,15 +169,23 @@ def test_actual_document_binding_refuses_rehashed_native_subset_or_other_subject
             rule_corpus_acceptance_body(document, changed, budget=limits)
 
 
-def test_body_derivation_requires_actual_new_records(tmp_path: Path) -> None:
+def test_body_derivation_requires_actual_new_records(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Caller dictionaries cannot stand in for the complete source or new native record."""
     document, limits = source_document(), corpus_budget()
     with corpus_native_selection(tmp_path / "native", document, budget=limits):
-        with pytest.raises(ValueError):
+        with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "rule_corpus_acceptance", "document"),
+        ):
             rule_corpus_document_digests(
                 cast(RuleSourceDocument1, "caller-document"), budget=limits
             )
-        with pytest.raises(ValueError):
+        with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "rule_corpus_acceptance", "ratification"),
+        ):
             rule_corpus_acceptance_body(
                 document, cast(RuleCorpusRatification1, "caller-ratification"), budget=limits
             )

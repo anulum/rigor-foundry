@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from repository_audit_git_repository import sample_git_provenance, sample_tree_anchor
 from signing_fixtures import trust_store
 from test_effective_profile import profile as project_profile
@@ -754,7 +755,10 @@ def test_policy_and_review_identities_bind_complete_canonical_records() -> None:
     assert source_records()[0].policy_digest == source_records()[0].policy.policy_digest
 
 
-def test_digest_query_rejects_an_unknown_runtime_node() -> None:
+def test_digest_query_rejects_an_unknown_runtime_node(pytestconfig: pytest.Config) -> None:
     """Runtime graph queries fail closed for values outside the declared schema."""
-    with pytest.raises(ValueError, match="unsupported digest node"):
+    with (
+        pytest.raises(ValueError, match="unsupported digest node"),
+        invalid_arguments(pytestconfig, "digest_dependencies", "node"),
+    ):
         direct_dependents(cast(DigestNode, "unknown"))

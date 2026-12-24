@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from offline_verification_fixtures import EVALUATED_AT, verification_bundle
 
 from rigor_foundry.offline_verification_models import VerificationStatus
@@ -61,11 +62,14 @@ def test_aggregate_status_preserves_failure_precedence(
     assert aggregate.to_json().endswith("\n")
 
 
-def test_result_round_trip_and_validation_failures() -> None:
+def test_result_round_trip_and_validation_failures(pytestconfig: pytest.Config) -> None:
     """Per-evidence result shape, status, and digest are strict."""
     current = result("verified")
     assert EvidenceVerificationResult.from_dict(current.to_dict()) == current
-    with pytest.raises(ValueError, match="unsupported"):
+    with (
+        pytest.raises(ValueError, match="unsupported"),
+        invalid_arguments(pytestconfig, "offline_verification_report", "status"),
+    ):
         result("unknown")
     for mutation, message in (
         ({**current.to_dict(), "extra": True}, "fields"),

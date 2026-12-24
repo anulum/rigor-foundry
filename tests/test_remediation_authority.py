@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from remediation_execution_support import (
     EXPIRES_AT,
     GRANTED_AT,
@@ -95,10 +96,13 @@ def test_authority_requires_an_independently_approved_plan() -> None:
     assert grant.authorises(advisory()) is False
 
 
-def test_authority_rejects_bad_mode_and_expiry() -> None:
+def test_authority_rejects_bad_mode_and_expiry(pytestconfig: pytest.Config) -> None:
     """An unknown mode or a non-increasing validity window fails closed."""
     plan = approved_plan()
-    with pytest.raises(ValueError, match="mode is unsupported"):
+    with (
+        pytest.raises(ValueError, match="mode is unsupported"),
+        invalid_arguments(pytestconfig, "remediation_authority", "mode", "mode"),
+    ):
         ExecutionAuthority.build(
             plan,
             budget(),

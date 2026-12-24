@@ -19,6 +19,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from invalid_arguments import invalid_arguments
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.adapter_profiles import (
@@ -150,7 +151,7 @@ def test_profile_evidence_round_trip_rejects_static_contradictions() -> None:
         )
 
 
-def test_profile_registry_and_evidence_schema_fail_closed() -> None:
+def test_profile_registry_and_evidence_schema_fail_closed(pytestconfig: pytest.Config) -> None:
     """Unsupported profiles and every contradictory evidence relation are rejected."""
     with pytest.raises(ValueError, match="unsupported"):
         profile_by_name("unknown-profile")
@@ -244,7 +245,11 @@ def test_profile_registry_and_evidence_schema_fail_closed() -> None:
         ),
     )
     for changes, message in invalid_relations:
-        with pytest.raises(ValueError, match=message):
+        wrong = ["status"] if changes.get("status") == "unsupported" else []
+        with (
+            pytest.raises(ValueError, match=message),
+            invalid_arguments(pytestconfig, "adapter_profiles", *wrong),
+        ):
             AdapterProfileEvidence.build(**{**base, **changes})  # type: ignore[arg-type]
 
     evidence = AdapterProfileEvidence.build(**base)  # type: ignore[arg-type]

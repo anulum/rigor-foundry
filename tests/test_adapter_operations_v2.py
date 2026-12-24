@@ -14,6 +14,7 @@ from dataclasses import replace
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.adapter_operations_v2 import AdapterOperationsV2
 from rigor_foundry.effect_journal_records_v2 import canonical_journal_json_v2
@@ -162,7 +163,7 @@ def test_changed_body_refuses(field: str, value: object) -> None:
         )
 
 
-def test_noncanonical_and_nonbytes_operations_refuse() -> None:
+def test_noncanonical_and_nonbytes_operations_refuse(pytestconfig: pytest.Config) -> None:
     """A caller cannot launder malformed bytes through canonical parsing."""
     vocabulary, table, registry = _inputs()
     operations = AdapterOperationsV2.empty(
@@ -175,7 +176,10 @@ def test_noncanonical_and_nonbytes_operations_refuse() -> None:
             target_table=table,
             extractors=registry,
         )
-    with pytest.raises(ValueError):
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(pytestconfig, "adapter_operations_v2", "payload"),
+    ):
         AdapterOperationsV2.from_bytes(
             cast(bytes, "{}"),
             vocabulary=vocabulary,

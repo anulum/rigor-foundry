@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_policy_model_inputs import budget
 from test_rule_scope import scoped
 from test_source_component_reader import components
@@ -147,17 +148,23 @@ def test_scoped_aggregate_reference_limits_and_direct_scope_types_refuse() -> No
         replace(value, dependency_rule_ids=("rule",)).to_dict(budget=budget())
 
 
-def test_component_set_requires_actual_sorted_unique_supported_original_references() -> None:
+def test_component_set_requires_actual_sorted_unique_supported_original_references(
+    pytestconfig: pytest.Config,
+) -> None:
     """Source metadata, a duplicated target or caller list cannot become an enforcement component."""
     value = rule()
-    for invalid in [
-        tuple(reversed(value.component_refs)),
-        (value.component_refs[0],) * 2,
-        (reference(),),
-        ({},),
-        list(value.component_refs),
+    supported: list[str] = []
+    for invalid, wrong in [
+        (tuple(reversed(value.component_refs)), supported),
+        ((value.component_refs[0],) * 2, supported),
+        ((reference(),), supported),
+        (({},), ["value"]),
+        (list(value.component_refs), ["value"]),
     ]:
-        with pytest.raises(ValueError):
+        with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "atomic_rule", *wrong),
+        ):
             replace(value, component_refs=cast(tuple[TypedObjectRef1, ...], invalid)).to_dict(
                 budget=budget()
             )

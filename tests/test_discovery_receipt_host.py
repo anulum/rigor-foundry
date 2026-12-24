@@ -18,6 +18,7 @@ from typing import cast
 
 import pytest
 from discovery_source_support import limits as source_limits
+from invalid_arguments import invalid_arguments
 from test_semantic_transition import (
     _HOST_QUESTION,
     _HOST_REPLY,
@@ -239,7 +240,9 @@ def test_host_selected_receipt_binds_exact_limits_and_manifest(tmp_path: Path) -
         ("source_limits", cast(object, None)),
     ],
 )
-def test_host_selection_refuses_invalid_state(tmp_path: Path, field: str, value: object) -> None:
+def test_host_selection_refuses_invalid_state(
+    pytestconfig: pytest.Config, tmp_path: Path, field: str, value: object
+) -> None:
     """Reject invalid roots, collections, duplicate names and absent limits."""
     proposal, selection = _host_evidence(tmp_path)
     altered = replace(
@@ -266,7 +269,11 @@ def test_host_selection_refuses_invalid_state(tmp_path: Path, field: str, value:
         ),
     )
     state = HostDiscoveryReceiptState(altered, selection.selection_digest, frozenset())
-    with pytest.raises(ValueError):
+    wrong = [field] if value is None or isinstance(value, list) else []
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(pytestconfig, "discovery_receipt_host", *wrong),
+    ):
         _verify_host(_host_verifier(state), proposal)
 
 

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from signing_fixtures import sign_message
 from test_rule_chain_candidate_v2 import _chain
 from test_rule_chain_pack_v2 import _clause, _freshness, _host_source, _pack
@@ -410,10 +411,15 @@ def test_invalid_host_inputs_key_lifecycle_and_source_proof_refuse(tmp_path: Pat
         assert not _verify(case, lock=replace(case.lock, rule_projection_digest="0" * 64))
 
 
-def test_invalid_build_status_and_signed_hold_remain_non_admissible(tmp_path: Path) -> None:
+def test_invalid_build_status_and_signed_hold_remain_non_admissible(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Only typed held locks with blocking contradictions can be retained."""
     with _case(tmp_path) as case:
-        with pytest.raises(ValueError, match="resolution status"):
+        with (
+            pytest.raises(ValueError, match="resolution status"),
+            invalid_arguments(pytestconfig, "_rule_chain_lock_body_v2", "resolution_status"),
+        ):
             _lock(
                 case.report,
                 case.pack,

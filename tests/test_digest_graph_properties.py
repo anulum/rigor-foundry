@@ -24,7 +24,7 @@ _PROPERTY_SETTINGS = settings(max_examples=100, deadline=None)
 
 
 @_PROPERTY_SETTINGS
-@given(st.permutations(DIGEST_NODES), st.permutations(DIGEST_DEPENDENCIES))
+@given(st.permutations(DIGEST_NODES).map(tuple), st.permutations(DIGEST_DEPENDENCIES).map(tuple))
 def test_valid_graph_is_invariant_under_declaration_permutation(
     nodes: tuple[DigestNodeSpec, ...],
     dependencies: tuple[DigestDependency, ...],

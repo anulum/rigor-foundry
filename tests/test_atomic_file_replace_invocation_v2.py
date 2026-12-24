@@ -14,6 +14,7 @@ import json
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.tier0_builtin.atomic_file_replace_invocation import (
     AtomicFileReplaceInvocationV2,
@@ -57,9 +58,12 @@ def test_closed_wire_refuses_missing_fields_and_duplicate_keys(payload: bytes) -
         AtomicFileReplaceInvocationV2.from_bytes(payload)
 
 
-def test_text_alias_and_noncanonical_wire_refuse() -> None:
+def test_text_alias_and_noncanonical_wire_refuse(pytestconfig: pytest.Config) -> None:
     """The parser accepts bytes with a single canonical JSON spelling."""
-    with pytest.raises(ValueError, match="must be bytes"):
+    with (
+        pytest.raises(ValueError, match="must be bytes"),
+        invalid_arguments(pytestconfig, "tier0_builtin.atomic_file_replace_invocation", "payload"),
+    ):
         AtomicFileReplaceInvocationV2.from_bytes(cast(bytes, _payload().decode()))
     with pytest.raises(ValueError, match="canonical JSON"):
         AtomicFileReplaceInvocationV2.from_bytes(b" " + _payload())

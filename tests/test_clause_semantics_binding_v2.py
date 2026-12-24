@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_clause_semantics_set_v2 import _body, _entry
 from test_owner_confirmation_v2 import _native
 from test_project_registry_models import group, project
@@ -479,14 +480,17 @@ def test_layered_shared_ancestors_and_self_cycle() -> None:
         _bind(body, clauses)
 
 
-def test_empty_semantics_and_non_tuple_clause_input() -> None:
+def test_empty_semantics_and_non_tuple_clause_input(pytestconfig: pytest.Config) -> None:
     """An empty selected set grants no admit; a mutable clause container refuses."""
     body, clauses = _fixture(())
     proof = _bind(body, clauses)
     assert proof.guard_admissible is False
     assert proof.active_admit_clause_digests == ()
     body, clauses = _fixture()
-    with pytest.raises(PermissionError, match="authority clause list differs"):
+    with (
+        pytest.raises(PermissionError, match="authority clause list differs"),
+        invalid_arguments(pytestconfig, "clause_semantics_binding_v2", "clauses"),
+    ):
         _bind(body, cast(tuple[AuthorityClauseV2, ...], list(clauses)))
 
 

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_context_source_resolution import sources
 from test_policy_source_records import records
 from test_task_definition import budget, definition
@@ -235,14 +236,22 @@ def test_registry_uses_its_original_canonical_bytes(tmp_path: Path) -> None:
     assert source_handles(directory) == 0
 
 
-def test_invalid_budget_and_reference_refuse_before_opening(tmp_path: Path) -> None:
+def test_invalid_budget_and_reference_refuse_before_opening(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Host source selection has no permissive budget or reference fallback."""
     path = tmp_path / "missing"
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "context_source_lease", "budget"),
+    ):
         RetainedContextSource(
             path, reference=reference(), raw_digest="a" * 64, budget=cast(PolicyReadBudget1, {})
         )
-    with pytest.raises(ValueError, match="reference is required"):
+    with (
+        pytest.raises(ValueError, match="reference is required"),
+        invalid_arguments(pytestconfig, "context_source_lease", "reference"),
+    ):
         RetainedContextSource(
             path, reference=cast(TypedObjectRef1, {}), raw_digest="a" * 64, budget=budget()
         )

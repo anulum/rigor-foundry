@@ -13,6 +13,7 @@ from dataclasses import replace
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.condition_evaluation import evaluate_condition_state
@@ -93,9 +94,15 @@ def test_scoped_round_trip_uses_the_original_explicit_tristate_evaluator() -> No
         ["commit"],
     ],
 )
-def test_event_set_is_exact_nonempty_sorted_unique_and_bounded(events: object) -> None:
+def test_event_set_is_exact_nonempty_sorted_unique_and_bounded(
+    pytestconfig: pytest.Config, events: object
+) -> None:
     """No omitted default, coercion, duplicate, unknown or silent reordering is accepted."""
-    with pytest.raises(ValueError):
+    wrong = ["events", "events"] if events in ((True,), ["commit"]) else []
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(pytestconfig, "rule_scope", *wrong),
+    ):
         RuleScope1.build(
             scope_kind="scoped",
             condition=scoped().condition,
@@ -105,9 +112,12 @@ def test_event_set_is_exact_nonempty_sorted_unique_and_bounded(events: object) -
 
 
 @pytest.mark.parametrize("kind", ["other", "", 1, None, []])
-def test_scope_kind_does_not_accept_lookalikes(kind: object) -> None:
+def test_scope_kind_does_not_accept_lookalikes(pytestconfig: pytest.Config, kind: object) -> None:
     """Unsupported kinds refuse before selecting a condition interpretation."""
-    with pytest.raises(ValueError, match="scope kind"):
+    with (
+        pytest.raises(ValueError, match="scope kind"),
+        invalid_arguments(pytestconfig, "rule_scope", "scope_kind"),
+    ):
         RuleScope1.build(
             scope_kind=cast(RuleScopeKind, kind),
             condition=None,

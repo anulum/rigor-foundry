@@ -22,6 +22,7 @@ from typing import cast
 
 import pytest
 from hang_guard import HANG_GUARD_SECONDS
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.context_owner_implementation import (
@@ -94,7 +95,9 @@ def test_entire_package_and_actual_interpreter_have_stable_identities(tmp_path: 
         "byte-budget",
     ],
 )
-def test_unsupported_or_incomplete_package_observation_refuses(tmp_path: Path, case: str) -> None:
+def test_unsupported_or_incomplete_package_observation_refuses(
+    pytestconfig: pytest.Config, tmp_path: Path, case: str
+) -> None:
     """Real unsupported inputs and exhausted ceilings refuse a complete observation."""
     root = package(tmp_path / "package")
     limits = implementation_budget()
@@ -114,7 +117,10 @@ def test_unsupported_or_incomplete_package_observation_refuses(tmp_path: Path, c
         limits = implementation_budget(max_source_bytes=1)
     with pytest.raises(ValueError):
         observe_owner_implementation(root, budget=limits)
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "context_owner_implementation", "budget"),
+    ):
         observe_owner_implementation(root, budget=cast(PolicyReadBudget1, {}))
 
 

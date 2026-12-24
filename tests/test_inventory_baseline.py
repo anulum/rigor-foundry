@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import TypedDict, cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_inventory_domain import domain, domain_budget
 from test_project_registry_models import registry
 
@@ -207,7 +208,9 @@ def test_root_direct_construction_refuses_contradictory_before_images(fault: str
         )
 
 
-def test_root_parser_enforces_closed_fields_and_explicit_budgets() -> None:
+def test_root_parser_enforces_closed_fields_and_explicit_budgets(
+    pytestconfig: pytest.Config,
+) -> None:
     """Array types and reference ceilings are checked before retaining preimages."""
     value = baseline().roots[1].to_dict()
     for invalid in (
@@ -219,7 +222,10 @@ def test_root_parser_enforces_closed_fields_and_explicit_budgets() -> None:
             InventoryBaselineRoot.from_dict(invalid, budget=domain_budget())
     with pytest.raises(ValueError, match="reference budget"):
         InventoryBaselineRoot.from_dict(value, budget=domain_budget(max_references=1))
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "inventory_baseline", "budget"),
+    ):
         InventoryBaselineRoot.from_dict(value, budget=cast(PolicyReadBudget1, {}))
     empty = replace(baseline().roots[1], files=(), directories=())
     assert InventoryBaselineRoot.from_dict(empty.to_dict(), budget=domain_budget()) == empty
@@ -292,7 +298,9 @@ def test_complete_baseline_refuses_rehashed_semantic_or_header_changes(fault: st
         )
 
 
-def test_baseline_build_parse_and_direct_instance_resource_boundaries() -> None:
+def test_baseline_build_parse_and_direct_instance_resource_boundaries(
+    pytestconfig: pytest.Config,
+) -> None:
     """Direct and decoded entrypoints enforce aggregate bounds without truncation."""
     value = baseline()
     args: BaselineArguments = {
@@ -321,18 +329,30 @@ def test_baseline_build_parse_and_direct_instance_resource_boundaries() -> None:
         replace(value, roots=(value.roots[0], large))
     for field in ("domain_reference", "registry_reference"):
         invalid_args = cast(BaselineArguments, {**args, field: {}})
-        with pytest.raises(ValueError):
+        with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "inventory_baseline", field),
+        ):
             InventoryBaseline1.build(**invalid_args, budget=domain_budget())
     with pytest.raises(ValueError):
         replace(value, domain_reference=cast(TypedObjectRef1, {}))
     with pytest.raises(ValueError):
         replace(value, registry_reference=cast(TypedObjectRef1, {}))
     invalid_args = {**args, "roots": cast(tuple[InventoryBaselineRoot, ...], [])}
-    with pytest.raises(ValueError, match="source/reference"):
+    with (
+        pytest.raises(ValueError, match="source/reference"),
+        invalid_arguments(pytestconfig, "inventory_baseline", "roots"),
+    ):
         InventoryBaseline1.build(**invalid_args, budget=domain_budget())
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "inventory_baseline", "budget"),
+    ):
         InventoryBaseline1.build(**args, budget=cast(PolicyReadBudget1, {}))
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "inventory_baseline", "budget"),
+    ):
         InventoryBaseline1.from_dict(value.to_dict(), budget=cast(PolicyReadBudget1, {}))
     changed = replace(value.roots[1], directories=("scripts",))
     with pytest.raises(ValueError, match="digest differs"):

@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from signing_fixtures import sign_message
 from test_semantic_ratification_source import _fixture as ratification_fixture
 from test_semantic_source_host import _fixture as source_fixture
@@ -242,12 +243,16 @@ def test_crossed_or_revoked_semantic_dependency_refuses(
     ],
 )
 def test_bounded_exact_artifact_and_findings_are_required(
-    tmp_path: Path, field: str, value: object, match: str
+    pytestconfig: pytest.Config, tmp_path: Path, field: str, value: object, match: str
 ) -> None:
     """Review cannot bind missing proposal bytes or an unbounded findings file."""
     proposal, _, state, inputs = _fixture(tmp_path)
     inputs[field] = value
-    with pytest.raises(ValueError, match=match):
+    wrong = [] if isinstance(value, bytes) else [field]
+    with (
+        pytest.raises(ValueError, match=match),
+        invalid_arguments(pytestconfig, "semantic_acceptance_host_v2", *wrong),
+    ):
         _verify(proposal, state, inputs)
 
 

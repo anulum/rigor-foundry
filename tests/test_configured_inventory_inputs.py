@@ -20,6 +20,7 @@ from typing import TypedDict, cast
 
 import pytest
 from hang_guard import HANG_GUARD_SECONDS
+from invalid_arguments import invalid_arguments
 from project_registry_syscall_scheduler import SyscallStop, run_traced, write_trace
 from repository_audit_git_repository import GitRepository
 from test_context_owner_implementation import implementation_budget
@@ -226,34 +227,50 @@ def test_every_disjoint_git_root_requires_its_own_actual_baseline(tmp_path: Path
 
 
 def test_invalid_explicit_selection_inputs_refuse_before_an_alternate_domain_can_be_chosen(
+    pytestconfig: pytest.Config,
     tmp_path: Path,
 ) -> None:
     """Malformed complete baseline sets, host/code and actual source types cannot fall back."""
     with selection(tmp_path / "selection") as chosen:
         private_tree(chosen)
         valid = arguments(chosen)
-        for baselines in (
-            cast(tuple[InventoryGitBaseline, ...], []),
-            cast(tuple[InventoryGitBaseline, ...], ({},)),
-            (),
-            valid["baselines"] + valid["baselines"],
-            valid["baselines"] + (InventoryGitBaseline("other", valid["baselines"][0].head),),
+        for baselines, wrong in (
+            (cast(tuple[InventoryGitBaseline, ...], []), ["baselines"]),
+            (cast(tuple[InventoryGitBaseline, ...], ({},)), ["baselines"]),
+            ((), []),
+            (valid["baselines"] + valid["baselines"], []),
+            (
+                valid["baselines"] + (InventoryGitBaseline("other", valid["baselines"][0].head),),
+                [],
+            ),
         ):
             args = valid.copy()
             args["baselines"] = baselines
-            with pytest.raises(ValueError):
+            with (
+                pytest.raises(ValueError),
+                invalid_arguments(pytestconfig, "configured_inventory_inputs", *wrong),
+            ):
                 observe_configured_inventory_inputs(**args)
         args = valid.copy()
         args["budget"] = cast(PolicyReadBudget1, {})
-        with pytest.raises(ValueError, match="policy read budget"):
+        with (
+            pytest.raises(ValueError, match="policy read budget"),
+            invalid_arguments(pytestconfig, "configured_inventory_inputs", "budget"),
+        ):
             observe_configured_inventory_inputs(**args)
         args = valid.copy()
         args["runner"] = cast(GitRunner, {})
-        with pytest.raises(ValueError, match="actual Git runner"):
+        with (
+            pytest.raises(ValueError, match="actual Git runner"),
+            invalid_arguments(pytestconfig, "configured_inventory_inputs", "runner"),
+        ):
             observe_configured_inventory_inputs(**args)
         args = valid.copy()
         args["implementation"] = cast(OwnerImplementationSnapshot, {})
-        with pytest.raises(ValueError, match="complete inventory implementation"):
+        with (
+            pytest.raises(ValueError, match="complete inventory implementation"),
+            invalid_arguments(pytestconfig, "configured_inventory_inputs", "implementation"),
+        ):
             observe_configured_inventory_inputs(**args)
         args = valid.copy()
         args["implementation"] = replace(valid["implementation"], implementation_digest="0" * 64)
@@ -265,7 +282,15 @@ def test_invalid_explicit_selection_inputs_refuse_before_an_alternate_domain_can
             observe_configured_inventory_inputs(**args)
         args = valid.copy()
         args["domain_source"] = cast(RetainedContextSource, {})
-        with pytest.raises(ValueError, match="actual retained"):
+        with (
+            pytest.raises(ValueError, match="actual retained"),
+            invalid_arguments(
+                pytestconfig,
+                "configured_inventory_inputs",
+                "domain_source",
+                "inventory_source_selection:domain_source",
+            ),
+        ):
             observe_configured_inventory_inputs(**args)
         with pytest.raises(ValueError):
             InventoryGitBaseline("core", "abbreviated")

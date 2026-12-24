@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from signing_fixtures import pack_signature, sign_message, trust_store
 
 from rigor_foundry.control_assessment import (
@@ -625,9 +626,12 @@ def test_not_applicable_control_must_remain_unassessed() -> None:
         )
 
 
-def test_evidence_and_reviewer_metadata_edges_fail_closed() -> None:
+def test_evidence_and_reviewer_metadata_edges_fail_closed(pytestconfig: pytest.Config) -> None:
     """Classification, time windows, opaque references, proof levels, and digests are strict."""
-    with pytest.raises(ValueError, match="classification"):
+    with (
+        pytest.raises(ValueError, match="classification"),
+        invalid_arguments(pytestconfig, "control_assessment", "classification"),
+    ):
         EvidenceReference.build(
             evidence_id="bad",
             evidence_type="loc-report",
@@ -683,7 +687,10 @@ def test_evidence_and_reviewer_metadata_edges_fail_closed() -> None:
             rationale="invalid proof level",
             proof_level="anonymous",
         )
-    with pytest.raises(ValueError, match="decision"):
+    with (
+        pytest.raises(ValueError, match="decision"),
+        invalid_arguments(pytestconfig, "review_attestation", "decision", "decision"),
+    ):
         review(
             lock,
             control,
@@ -721,10 +728,15 @@ def test_evidence_and_reviewer_metadata_edges_fail_closed() -> None:
         ReviewerAttestation.from_dict(tampered_review)
 
 
-def test_remaining_assessment_state_and_coverage_edges_are_explicit() -> None:
+def test_remaining_assessment_state_and_coverage_edges_are_explicit(
+    pytestconfig: pytest.Config,
+) -> None:
     """Unknown state/control, hidden limits, missing coverage, and clearance on unassessed fail."""
     lock, control = locked_control()
-    with pytest.raises(ValueError, match="status"):
+    with (
+        pytest.raises(ValueError, match="status"),
+        invalid_arguments(pytestconfig, "control_assessment", "status", "status"),
+    ):
         ControlAssessment.build(
             lock,
             control,

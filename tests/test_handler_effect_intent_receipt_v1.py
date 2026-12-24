@@ -19,6 +19,7 @@ from typing import cast
 from uuid import uuid4
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.effect_intent_token_v2 import EffectIntentBindingV2, EffectIntentTokenV2
 from rigor_foundry.effect_journal_records_v2 import (
@@ -58,7 +59,9 @@ def receipt_fixture(
         )
 
 
-def test_real_export_retains_actual_frame_and_independent_bindings(tmp_path: Path) -> None:
+def test_real_export_retains_actual_frame_and_independent_bindings(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Returned bytes match the durable frame and are not a mutation token."""
     receipt = receipt_fixture(tmp_path)
     record = receipt.to_record()
@@ -73,7 +76,10 @@ def test_real_export_retains_actual_frame_and_independent_bindings(tmp_path: Pat
     )
     assert receipt.receipt_digest == sha256(receipt.canonical_bytes).hexdigest()
     assert not isinstance(receipt, EffectIntentTokenV2)
-    with pytest.raises(PermissionError, match="issued by the journal"):
+    with (
+        pytest.raises(PermissionError, match="issued by the journal"),
+        invalid_arguments(pytestconfig, "effect_intent_token_v2", "token"),
+    ):
         EffectIntentTokenV2.require_current(
             cast(EffectIntentTokenV2, receipt),
             EffectIntentBindingV2(cast(str, record.body["permit_id"]), 0, record.record_digest),
@@ -194,16 +200,26 @@ def test_altered_actual_receipt_wire_refuses(tmp_path: Path, case: str) -> None:
 
 
 @pytest.mark.parametrize("payload", [b"", b"x" * 65537, cast(bytes, "text")])
-def test_wrong_receipt_type_and_budget_refuse(payload: bytes) -> None:
+def test_wrong_receipt_type_and_budget_refuse(pytestconfig: pytest.Config, payload: bytes) -> None:
     """No direct input bypasses the exact bytes and complete body ceiling."""
-    with pytest.raises(ValueError, match="bounded exact bytes"):
+    wrong: list[str] = [] if isinstance(payload, bytes) else ["payload", "payload"]
+    with (
+        pytest.raises(ValueError, match="bounded exact bytes"),
+        invalid_arguments(pytestconfig, "handler_effect_intent_receipt_v1", *wrong),
+    ):
         HandlerEffectIntentReceiptV1.from_bytes(payload)
 
 
 @pytest.mark.parametrize("identity", [cast(tuple[int, int], [0, 1]), (True, 1), (0, 1, 2)])
-def test_builder_rejects_invalid_identity_shape(tmp_path: Path, identity: tuple[int, int]) -> None:
+def test_builder_rejects_invalid_identity_shape(
+    pytestconfig: pytest.Config, tmp_path: Path, identity: tuple[int, int]
+) -> None:
     """Malformed builder identity fails without an assumed selected source."""
-    with pytest.raises(ValueError, match="journal identity"):
+    wrong = [] if identity == (True, 1) else ["journal_identity"]
+    with (
+        pytest.raises(ValueError, match="journal identity"),
+        invalid_arguments(pytestconfig, "handler_effect_intent_receipt_v1", *wrong),
+    ):
         HandlerEffectIntentReceiptV1.from_record(
             receipt_fixture(tmp_path).to_record(),
             journal_identity=identity,
@@ -213,9 +229,14 @@ def test_builder_rejects_invalid_identity_shape(tmp_path: Path, identity: tuple[
         )
 
 
-def test_builder_rejects_wrong_record_and_non_intent_frame(tmp_path: Path) -> None:
+def test_builder_rejects_wrong_record_and_non_intent_frame(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Even a structurally valid journal outcome cannot supply intent receipt data."""
-    with pytest.raises(ValueError, match="exact journal record"):
+    with (
+        pytest.raises(ValueError, match="exact journal record"),
+        invalid_arguments(pytestconfig, "handler_effect_intent_receipt_v1", "record"),
+    ):
         HandlerEffectIntentReceiptV1.from_record(
             cast(EffectJournalRecordV2, None),
             journal_identity=(0, 1),
@@ -248,10 +269,16 @@ def test_builder_rejects_wrong_record_and_non_intent_frame(tmp_path: Path) -> No
 
 
 @pytest.mark.parametrize("nonce", [b"", cast(bytes, "n" * 32)])
-def test_wrong_nonce_types_refuse_at_builder_and_binding(tmp_path: Path, nonce: bytes) -> None:
+def test_wrong_nonce_types_refuse_at_builder_and_binding(
+    pytestconfig: pytest.Config, tmp_path: Path, nonce: bytes
+) -> None:
     """A nonce must be the original32 exact bytes, never caller text or an empty default."""
     receipt = receipt_fixture(tmp_path)
-    with pytest.raises(ValueError, match="nonce"):
+    wrong: list[str] = [] if isinstance(nonce, bytes) else ["ready_nonce"]
+    with (
+        pytest.raises(ValueError, match="nonce"),
+        invalid_arguments(pytestconfig, "handler_effect_intent_receipt_v1", *wrong),
+    ):
         HandlerEffectIntentReceiptV1.from_record(
             receipt.to_record(),
             journal_identity=(0, 1),
@@ -259,7 +286,10 @@ def test_wrong_nonce_types_refuse_at_builder_and_binding(tmp_path: Path, nonce: 
             effect_context_digest=_CONTEXT,
             ready_nonce=nonce,
         )
-    with pytest.raises(ValueError, match="nonce"):
+    with (
+        pytest.raises(ValueError, match="nonce"),
+        invalid_arguments(pytestconfig, "handler_effect_intent_receipt_v1", *wrong),
+    ):
         receipt.require_binding(
             handler_operation_digest=_HEADER, effect_context_digest=_CONTEXT, ready_nonce=nonce
         )

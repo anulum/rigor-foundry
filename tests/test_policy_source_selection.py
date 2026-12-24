@@ -19,6 +19,7 @@ from typing import cast
 
 import pytest
 from discovery_source_support import limits, snapshot
+from invalid_arguments import invalid_arguments
 from test_context_owner_implementation import implementation_budget
 from test_native_source_pin import _pin
 from test_source_provenance import capture, policy
@@ -226,7 +227,9 @@ def test_current_host_revocation_is_rechecked_and_not_replaced_by_metadata(tmp_p
             actual.source.read(budget=implementation_budget())
 
 
-def test_selection_types_read_states_and_original_source_ids_refuse(tmp_path: Path) -> None:
+def test_selection_types_read_states_and_original_source_ids_refuse(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Host composition requires actual concrete readers and exact original source roles."""
     with selection(tmp_path / "selected", "native") as actual:
         mutations: tuple[dict[str, object], ...] = (
@@ -256,7 +259,10 @@ def test_selection_types_read_states_and_original_source_ids_refuse(tmp_path: Pa
             replace(actual.source, question_capture=b"caller").read(budget=implementation_budget())
         with pytest.raises(ValueError, match="processing byte budget"):
             actual.source.read(budget=implementation_budget(max_source_bytes=1))
-        with pytest.raises(ValueError, match="budget is required"):
+        with (
+            pytest.raises(ValueError, match="budget is required"),
+            invalid_arguments(pytestconfig, "policy_source_selection", "budget"),
+        ):
             actual.source.read(budget=cast(PolicyReadBudget1, {}))
     with selection(tmp_path / "discovery", "discovery") as actual:
         with pytest.raises(ValueError, match="source identity is absent"):
@@ -273,6 +279,7 @@ def test_selection_types_read_states_and_original_source_ids_refuse(tmp_path: Pa
 
 
 def test_original_discovery_processing_is_bounded_without_normalizing_receipt(
+    pytestconfig: pytest.Config,
     tmp_path: Path,
 ) -> None:
     """Whole original validator limits must fit explicit current processing ceilings."""
@@ -311,14 +318,20 @@ def test_original_discovery_processing_is_bounded_without_normalizing_receipt(
                 receipt=record.record,
                 budget=implementation_budget(),
             )
-        with pytest.raises(ValueError, match="budget is required"):
+        with (
+            pytest.raises(ValueError, match="budget is required"),
+            invalid_arguments(pytestconfig, "policy_source_selection", "budget"),
+        ):
             selected.verify(
                 source_id=source.source_id,
                 source=source.payload,
                 receipt=record.record,
                 budget=cast(PolicyReadBudget1, {}),
             )
-        with pytest.raises(ValueError, match="actual original discovery"):
+        with (
+            pytest.raises(ValueError, match="actual original discovery"),
+            invalid_arguments(pytestconfig, "policy_source_selection", "source"),
+        ):
             selected.verify(
                 source_id=source.source_id,
                 source=cast(RetainedPolicySource, {}),

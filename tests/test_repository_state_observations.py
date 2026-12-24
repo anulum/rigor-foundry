@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import TypedDict, cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from repository_audit_git_repository import GitRepository
 from test_configured_inventory_inputs import CollectionArguments, arguments, declared, private_tree
 from test_context_owner_implementation import implementation_budget
@@ -300,7 +301,9 @@ def test_state_selection_refuses_a_missing_or_non_git_root(tmp_path: Path, root_
             observe_repository_state(**state_args)
 
 
-def test_missing_baseline_format_and_wrong_source_kinds_refuse(tmp_path: Path) -> None:
+def test_missing_baseline_format_and_wrong_source_kinds_refuse(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """The installed source-format relation remains mandatory even for valid bytes."""
     with selected_state(tmp_path / "case", baseline_format=False) as chosen:
         with pytest.raises(ValueError, match="excludes the selected baseline"):
@@ -310,11 +313,17 @@ def test_missing_baseline_format_and_wrong_source_kinds_refuse(tmp_path: Path) -
         with pytest.raises(ValueError, match="wrong owning kind"):
             observe_repository_state(**state_args)
         state_args["baseline_source"] = cast(RetainedContextSource, {})
-        with pytest.raises(ValueError, match="actual retained baseline"):
+        with (
+            pytest.raises(ValueError, match="actual retained baseline"),
+            invalid_arguments(pytestconfig, "repository_state_observations", "baseline_source"),
+        ):
             observe_repository_state(**state_args)
         state_args = chosen.arguments.copy()
         state_args["budget"] = cast(PolicyReadBudget1, {})
-        with pytest.raises(ValueError, match="actual retained baseline"):
+        with (
+            pytest.raises(ValueError, match="actual retained baseline"),
+            invalid_arguments(pytestconfig, "repository_state_observations", "budget"),
+        ):
             observe_repository_state(**state_args)
         chosen.arguments["baseline_source"].close()
         with pytest.raises(ValueError, match="lease is closed"):

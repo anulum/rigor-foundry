@@ -14,6 +14,7 @@ import json
 from typing import Literal, cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.cra_events import SecurityEventRevision
 from rigor_foundry.cra_payloads import (
@@ -166,17 +167,20 @@ def test_intermediate_requires_explicit_request_and_keeps_it_separate() -> None:
     assert minimum["csirt_request_due_at"] == "2026-07-20T02:00:00Z"
 
 
-def test_payload_rejects_cross_product_and_unsupported_stage() -> None:
+def test_payload_rejects_cross_product_and_unsupported_stage(pytestconfig: pytest.Config) -> None:
     """Reject events belonging to another registered product and unknown reporting stages."""
     with pytest.raises(ValueError, match="does not match"):
         prepare_stage_payload(
             registration("other"), event(), stage="notification", generated_at=NOW
         )
-    with pytest.raises(ValueError, match="unsupported"):
+    with (
+        pytest.raises(ValueError, match="unsupported"),
+        invalid_arguments(pytestconfig, "cra_payloads", "stage"),
+    ):
         prepare_stage_payload(registration(), event(), stage=cast(Stage, "bad"), generated_at=NOW)
 
 
-def test_user_notice_is_prepare_only_and_strict() -> None:
+def test_user_notice_is_prepare_only_and_strict(pytestconfig: pytest.Config) -> None:
     """Prepare an incomplete notice without submission and reject invalid audiences, flags or products."""
     selected = event()
     payload = prepare_user_notice(
@@ -190,7 +194,10 @@ def test_user_notice_is_prepare_only_and_strict() -> None:
     assert data["operator_input_required"]["impact_and_risk_explanation"] is None
     assert data["machine_readable"] is True
     assert "prepare" not in data
-    with pytest.raises(ValueError, match="audience"):
+    with (
+        pytest.raises(ValueError, match="audience"),
+        invalid_arguments(pytestconfig, "cra_payloads", "audience"),
+    ):
         prepare_user_notice(
             registration(),
             selected,
@@ -198,7 +205,10 @@ def test_user_notice_is_prepare_only_and_strict() -> None:
             machine_readable=True,
             generated_at=NOW,
         )
-    with pytest.raises(ValueError, match="machine_readable"):
+    with (
+        pytest.raises(ValueError, match="machine_readable"),
+        invalid_arguments(pytestconfig, "cra_payloads", "machine_readable"),
+    ):
         prepare_user_notice(
             registration(),
             selected,

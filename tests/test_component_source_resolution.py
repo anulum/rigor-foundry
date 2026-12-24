@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from signing_fixtures import sign_message
 from test_assessment_evidence_validation import attestation
 from test_control_assessment import evidence as original_evidence
@@ -125,11 +126,16 @@ def test_fixed_pairs_resolve_actual_owning_models_with_complete_identity(index: 
             parse_policy_component_target(wrong, data, budget=budget(size=65536))
 
 
-def test_unsupported_pair_and_nonreference_refuse_before_target_interpretation() -> None:
+def test_unsupported_pair_and_nonreference_refuse_before_target_interpretation(
+    pytestconfig: pytest.Config,
+) -> None:
     """A closed context reference cannot appoint a policy parser or inspect a hostile target."""
     with pytest.raises(ValueError, match="unsupported policy component target pair"):
         parse_policy_component_target(reference(), object(), budget=budget())
-    with pytest.raises(ValueError, match="actual typed policy target"):
+    with (
+        pytest.raises(ValueError, match="actual typed policy target"),
+        invalid_arguments(pytestconfig, "component_source_resolution", "reference"),
+    ):
         parse_policy_component_target(cast(TypedObjectRef1, {}), object(), budget=budget())
 
 

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_context_owner_implementation import implementation_budget
 from test_work_models import lifecycle, task
 
@@ -119,15 +120,23 @@ def test_original_definition_changes_propagate_to_complete_record_source_identit
     assert original.object_digest != changed.object_digest
 
 
-def test_work_source_allocation_types_and_complete_object_integrity_refuse() -> None:
+def test_work_source_allocation_types_and_complete_object_integrity_refuse(
+    pytestconfig: pytest.Config,
+) -> None:
     """Budgets precede child materialisation and no arbitrary source kind chooses a parser."""
     limits = implementation_budget()
     original = sources()[1]
     with pytest.raises(ValueError, match="unsupported"):
         parse_work_context_source("caller", {}, budget=limits)
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "work_context_sources", "budget", "value"),
+    ):
         parse_work_context_source("work-task", {}, budget=cast(PolicyReadBudget1, {}))
-    with pytest.raises(ValueError, match="actual original"):
+    with (
+        pytest.raises(ValueError, match="actual original"),
+        invalid_arguments(pytestconfig, "work_context_sources", "value"),
+    ):
         work_context_source_data(cast(WorkSource, {}), budget=limits)
     with pytest.raises(ValueError, match="actual original work record"):
         WorkRecordSource1(cast(WorkRecord, {}), limits)

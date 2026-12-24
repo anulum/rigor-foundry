@@ -14,6 +14,7 @@ import json
 import sys
 from pathlib import Path
 
+from .cli_parsers import SubParsers
 from .policy_diagnostic_rows import repository_path
 from .policy_diagnostics import diagnose_repository_policy
 from .policy_read_budget import PolicyReadBudget1
@@ -31,9 +32,7 @@ _DOCUMENT_BUDGET = PolicyReadBudget1.build(
 )
 
 
-def add_policy_check_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_policy_check_command(subparsers: SubParsers) -> None:
     """Expose the provisional read-only policy-check command."""
     parser = subparsers.add_parser(
         "policy-check", help="Diagnose repository policy fields and scoped declarations."

@@ -14,6 +14,7 @@ from itertools import product
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.condition_evaluation import MAX_CONDITION_FACTS, evaluate_condition_state
 from rigor_foundry.condition_facts import ConditionFact, ConditionTruth
@@ -233,10 +234,15 @@ def test_an_unobserved_parent_does_not_reject_a_known_descendant() -> None:
     )
 
 
-def test_raw_mappings_do_not_masquerade_as_observation_objects() -> None:
+def test_raw_mappings_do_not_masquerade_as_observation_objects(
+    pytestconfig: pytest.Config,
+) -> None:
     """Every value, including unused ones, has the actual public observation contract."""
     expression = ConditionExpression.build("exists", reference="valid")
-    with pytest.raises(ValueError, match="ConditionFact"):
+    with (
+        pytest.raises(ValueError, match="ConditionFact"),
+        invalid_arguments(pytestconfig, "condition_evaluation", "facts", "facts"),
+    ):
         evaluate_condition_state(
             expression, {"unused": cast(ConditionFact, {"state": "known", "value": True})}
         )
@@ -252,12 +258,17 @@ def test_the_observation_budget_accepts_its_boundary_and_refuses_an_overflow() -
         evaluate_condition_state(expression, facts)
 
 
-def test_direct_expression_digest_and_object_shape_are_revalidated() -> None:
+def test_direct_expression_digest_and_object_shape_are_revalidated(
+    pytestconfig: pytest.Config,
+) -> None:
     """Public direct construction cannot bypass grammar or integrity checking."""
     expression = ConditionExpression.build("exists", reference="flag")
     with pytest.raises(ValueError, match="digest"):
         evaluate_condition_state(replace(expression, expression_digest="0" * 64), {})
-    with pytest.raises(ValueError, match="immutable expression"):
+    with (
+        pytest.raises(ValueError, match="immutable expression"),
+        invalid_arguments(pytestconfig, "condition_evaluation", "expression", "expression"),
+    ):
         evaluate_condition_state(cast(ConditionExpression, None), {})
     invalid_children = replace(expression, children=cast(tuple[ConditionExpression, ...], []))
     with pytest.raises(ValueError, match="immutable expression"):

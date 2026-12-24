@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from signing_fixtures import public_key_hex, sign_message
 
 from rigor_foundry.signed_rule_chain_v2 import (
@@ -216,13 +217,16 @@ def test_v2_wire_parser_refuses_unknown_or_missing_fields() -> None:
         RuleChainV2Signature.from_dict(wire)
 
 
-def test_v2_wire_parser_refuses_unknown_object_kind() -> None:
+def test_v2_wire_parser_refuses_unknown_object_kind(pytestconfig: pytest.Config) -> None:
     """An unsupported kind cannot borrow another kind's domain or role."""
     wire = _signature("standard-pack").to_dict()
     wire["object_kind"] = "audit-receipt"
     with pytest.raises(ValueError, match="unsupported rule-chain v2 object kind"):
         RuleChainV2Signature.from_dict(wire)
-    with pytest.raises(ValueError, match="unsupported rule-chain v2 object kind"):
+    with (
+        pytest.raises(ValueError, match="unsupported rule-chain v2 object kind"),
+        invalid_arguments(pytestconfig, "signed_rule_chain_v2", "object_kind"),
+    ):
         _roles().policy_for(cast(RuleObjectKind, "audit-receipt"))
 
 

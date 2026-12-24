@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from signing_fixtures import sign_message
 from test_component_source_resolution import original_pack
 from test_rule_chain_trust_v3 import role_policy, selected_roles
@@ -552,12 +553,15 @@ def test_actual_original_transition_and_full_pack_identity_are_not_interchangeab
             )
 
 
-def test_only_actual_complete_original_states_and_profile_owners_can_enter(tmp_path: Path) -> None:
+def test_only_actual_complete_original_states_and_profile_owners_can_enter(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Actual outer corpus approval does not make foreign profile objects or absent old sources valid."""
     with profile_world(tmp_path) as world:
         with (
             pytest.raises(ValueError, match="actual complete project profile3"),
             ExitStack() as stack,
+            invalid_arguments(pytestconfig, "profile_source_verification", "profile", "profile"),
         ):
             enter_profile(stack, world, profile=cast(ProjectProfileV3, {}))
         with pytest.raises(PermissionError, match="old-pack cohort"), ExitStack() as stack:

@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import TypedDict, cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_policy_source_selection import selection
 from test_rule_source_document import source_document
 
@@ -403,7 +404,7 @@ def test_actual_native_messages_do_not_gain_approval_from_near_matches(
     ],
 )
 def test_actual_native_owner_requires_whole_selected_host_and_source_contracts(
-    tmp_path: Path, fault: str
+    pytestconfig: pytest.Config, tmp_path: Path, fault: str
 ) -> None:
     """Caller-selected aliases, malformed originals and missing explicit native bounds refuse."""
     document, limits = source_document(), corpus_budget()
@@ -450,11 +451,22 @@ def test_actual_native_owner_requires_whole_selected_host_and_source_contracts(
             args["state"] = replace(state, selected_pin=cast(NativeSourcePin, "not-a-pin"))
         else:
             args["reply_capture"] = cast(bytes, "not-byte-capture")
-        with pytest.raises((ValueError, PermissionError)):
+        wrong = {
+            "foreign-metadata-type": ["metadata"],
+            "foreign-transcript-type": ["transcript"],
+            "foreign-state-type": ["state"],
+            "capture-type": ["reply_capture"],
+        }.get(fault, [])
+        with (
+            pytest.raises((ValueError, PermissionError)),
+            invalid_arguments(pytestconfig, "rule_corpus_native", *wrong),
+        ):
             RuleCorpusNativeOwner(**args)
 
 
-def test_complete_question_budget_and_model_type_are_checked(tmp_path: Path) -> None:
+def test_complete_question_budget_and_model_type_are_checked(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """A complete render exceeding its bound refuses even when the document alone fits."""
     doc = source_document()
     size = len(
@@ -467,7 +479,12 @@ def test_complete_question_budget_and_model_type_are_checked(tmp_path: Path) -> 
     )
     with pytest.raises(ValueError, match="complete corpus question"):
         render_rule_corpus_question(doc, budget=corpus_budget(size=size))
-    with pytest.raises(ValueError):
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(
+            pytestconfig, "rule_corpus_native", "document", "rule_corpus_acceptance:document"
+        ),
+    ):
         rule_corpus_ratification_statement(
             cast(RuleSourceDocument1, "not-a-document"), budget=corpus_budget()
         )
@@ -475,6 +492,7 @@ def test_complete_question_budget_and_model_type_are_checked(tmp_path: Path) -> 
         corpus_native_selection(tmp_path / "native", doc, budget=corpus_budget()) as selected,
         RuleCorpusNativeOwner(**selected.arguments) as actual,
         pytest.raises(ValueError, match="actual corpus ratification"),
+        invalid_arguments(pytestconfig, "rule_corpus_native", "ratification"),
     ):
         actual.verify(doc, cast(RuleCorpusRatification1, "not-a-ratification"))
 

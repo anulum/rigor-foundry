@@ -14,6 +14,7 @@ from dataclasses import replace
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_atomic_rule import rule
 from test_policy_model_inputs import budget
 from test_rule_scope import scoped
@@ -220,22 +221,27 @@ def test_cartesian_supersession_allocation_is_bounded_before_edges_are_materiali
         source_rule_dependency_order(rules, (split,), budget=budget(size=131072, references=200))
 
 
-def test_direct_cohorts_reject_foreign_mutable_duplicate_and_reordered_owners() -> None:
+def test_direct_cohorts_reject_foreign_mutable_duplicate_and_reordered_owners(
+    pytestconfig: pytest.Config,
+) -> None:
     """The entire actual cohort validates before any order is returned, including unselected corrupt rows."""
     a, b = graph_rule("a"), graph_rule("b")
     d, e = graph_decision("d"), graph_decision("e")
-    for rules, declarations in [
-        (cast(tuple[AtomicRule1, ...], [a]), ()),
-        ((a,), cast(tuple[SemanticDecision1, ...], [])),
-        (cast(tuple[AtomicRule1, ...], ({},)), ()),
-        ((a, b), cast(tuple[SemanticDecision1, ...], ({},))),
-        ((a, a), ()),
-        ((b, a), ()),
-        ((a, b), (d, d)),
-        ((a, b), (e, d)),
+    for rules, declarations, wrong in [
+        (cast(tuple[AtomicRule1, ...], [a]), (), ["rules"]),
+        ((a,), cast(tuple[SemanticDecision1, ...], []), ["decisions"]),
+        (cast(tuple[AtomicRule1, ...], ({},)), (), ["rules"]),
+        ((a, b), cast(tuple[SemanticDecision1, ...], ({},)), ["decisions"]),
+        ((a, a), (), []),
+        ((b, a), (), []),
+        ((a, b), (d, d), []),
+        ((a, b), (e, d), []),
     ]:
-        with pytest.raises(
-            ValueError, match=r"bounded immutable|actual complete|sorted and unique"
+        with (
+            pytest.raises(
+                ValueError, match=r"bounded immutable|actual complete|sorted and unique"
+            ),
+            invalid_arguments(pytestconfig, "source_semantic_graph", *wrong),
         ):
             source_rule_dependency_order(rules, declarations, budget=budget(size=65536))
     corrupt = replace(b, rule_digest="0" * 64)

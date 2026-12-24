@@ -20,6 +20,7 @@ from .adapter_locking import (
     statement_differences,
 )
 from .adapter_statement import parse_adapter_statement, statement_bytes
+from .cli_parsers import SubParsers
 from .cra_protocol import json_text
 from .cra_sbom import read_import_file
 from .gate_commands import GATE_TOOLS
@@ -65,9 +66,7 @@ def _locks_command(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_adapter_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_adapter_commands(subparsers: SubParsers) -> None:
     """Register the commands that state and lock the gate tools."""
     statement = subparsers.add_parser(
         "adapter-statement",

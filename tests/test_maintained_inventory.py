@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import TypedDict, cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_context_owner_implementation import implementation_budget
 from test_maintained_surface import inventory_proofs, rehashed, surface
 from test_repository_state import state
@@ -126,7 +127,9 @@ def test_baseline_completeness_proof_must_share_the_exact_selected_owner(fault: 
         replace(value, completeness_proof=wrong)
 
 
-def test_inventory_direct_collections_proofs_and_aggregate_budgets() -> None:
+def test_inventory_direct_collections_proofs_and_aggregate_budgets(
+    pytestconfig: pytest.Config,
+) -> None:
     """Count/type checks precede allocation and later semantic or hash acceptance."""
     value = inventory()
     for roots in [[], (), ("bad root",), ("code",) * 4097]:
@@ -150,7 +153,10 @@ def test_inventory_direct_collections_proofs_and_aggregate_budgets() -> None:
     for limits in [implementation_budget(max_sources=1), implementation_budget(max_references=8)]:
         with pytest.raises(ValueError, match="reference budget"):
             MaintainedInventory1.from_dict(value.to_dict(), budget=limits)
-    with pytest.raises(ValueError, match="policy read budget"):
+    with (
+        pytest.raises(ValueError, match="policy read budget"),
+        invalid_arguments(pytestconfig, "maintained_inventory", "budget"),
+    ):
         MaintainedInventory1.from_dict(value.to_dict(), budget=cast(PolicyReadBudget1, {}))
     data = value.to_dict()
     data["surfaces"] = [surface().to_dict(), surface().to_dict()]
@@ -160,7 +166,9 @@ def test_inventory_direct_collections_proofs_and_aggregate_budgets() -> None:
         )
 
 
-def test_inventory_builder_applies_its_actual_types_and_explicit_budgets() -> None:
+def test_inventory_builder_applies_its_actual_types_and_explicit_budgets(
+    pytestconfig: pytest.Config,
+) -> None:
     """Builder validation precedes serialization just as direct/parser validation does."""
     value = inventory()
     args: InventoryArguments = {
@@ -176,9 +184,15 @@ def test_inventory_builder_applies_its_actual_types_and_explicit_budgets() -> No
     }
     for field in ("root_ids", "surfaces", "change_inventory_proof", "completeness_proof"):
         invalid = cast(InventoryArguments, {**args, field: []})
-        with pytest.raises(ValueError, match="immutable actual"):
+        with (
+            pytest.raises(ValueError, match="immutable actual"),
+            invalid_arguments(pytestconfig, "maintained_inventory", field),
+        ):
             MaintainedInventory1.build(**invalid, budget=implementation_budget())
-    with pytest.raises(ValueError, match="policy read budget"):
+    with (
+        pytest.raises(ValueError, match="policy read budget"),
+        invalid_arguments(pytestconfig, "maintained_inventory", "budget"),
+    ):
         MaintainedInventory1.build(**args, budget=cast(PolicyReadBudget1, {}))
     with pytest.raises(ValueError, match="reference budget"):
         MaintainedInventory1.build(**args, budget=implementation_budget(max_references=8))

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from selected_applicability_support import applicability_fixture
 
 from rigor_foundry.constraint_evaluators_v2 import EvaluatorContextV2, PreconditionContextV2
@@ -30,7 +31,9 @@ from rigor_foundry.selected_stage_b_results_v3 import (
 
 
 @pytest.mark.parametrize("case", ["carrier", "list", "empty", "part-type", "part-order"])
-def test_actual_extraction_shape_refusals(tmp_path: Path, case: str) -> None:
+def test_actual_extraction_shape_refusals(
+    pytestconfig: pytest.Config, tmp_path: Path, case: str
+) -> None:
     """Malformed classifiers cannot omit, reorder or replace actual result parts."""
     with applicability_fixture(tmp_path) as fixture:
         selected = fixture
@@ -57,7 +60,11 @@ def test_actual_extraction_shape_refusals(tmp_path: Path, case: str) -> None:
             )
         else:
             extraction = replace(extraction, parts=(replace(extraction.parts[0], part_index=1),))
-        with pytest.raises(ValueError, match="complete exact ordered"):
+        wrong = ["extraction"] if case == "carrier" else []
+        with (
+            pytest.raises(ValueError, match="complete exact ordered"),
+            invalid_arguments(pytestconfig, "selected_stage_b_results_v3", *wrong),
+        ):
             evaluate_selected_stage_b_results_v3(
                 extraction,
                 semantics=selected.semantics,

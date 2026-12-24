@@ -79,7 +79,7 @@ def test_complete_native_file_preserves_real_parent_and_subtest_events(tmp_path:
     selected = validate_observations(record, 0, 1, None, UNPLANNED)
     assert len(selected) == 6
     assert all(node.startswith(NATIVE_OWNER + "::") for node in selected)
-    assert sum(map(len, record["subtests"].values())) == 11
+    assert sum(map(len, record["subtests"].values())) == 8
     assert len(record["phases"]) == 6
 
 

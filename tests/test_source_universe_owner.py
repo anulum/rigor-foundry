@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import TypedDict, cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_context_owner_implementation import implementation_budget
 from test_context_producer_contract import contract
 from test_policy_source_selection import SelectedPolicy, selection
@@ -304,7 +305,9 @@ def test_whole_original_registry_source_and_discovery_cohort_bindings_refuse(
         owner(selected)
 
 
-def test_owner_requires_actual_complete_host_types_order_and_limits(tmp_path: Path) -> None:
+def test_owner_requires_actual_complete_host_types_order_and_limits(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """No mutable cohort, duplicate source, forged code snapshot or caller reader is installed."""
     with universe_selection(tmp_path / "selected") as selected:
         mutations: tuple[dict[str, object], ...] = (
@@ -326,7 +329,11 @@ def test_owner_requires_actual_complete_host_types_order_and_limits(tmp_path: Pa
             {"sources": selected.sources * 2, "budget": implementation_budget(max_sources=1)},
         )
         for changed in mutations:
-            with pytest.raises(ValueError):
+            wrong = [name for name, value in changed.items() if value in ([], {}, ({},))]
+            with (
+                pytest.raises(ValueError),
+                invalid_arguments(pytestconfig, "source_universe_owner", *wrong),
+            ):
                 owner(selected, **changed)
         original = cast(OwnerImplementationSnapshot, selected.arguments["implementation"])
         with pytest.raises(ValueError, match="implementation or lifetime changed"):
@@ -334,6 +341,7 @@ def test_owner_requires_actual_complete_host_types_order_and_limits(tmp_path: Pa
 
 
 def test_complete_entry_verification_refuses_self_digested_foreign_metadata(
+    pytestconfig: pytest.Config,
     tmp_path: Path,
 ) -> None:
     """Subsets, wrong concrete entries and a valid rehashed foreign locator cannot pass."""
@@ -341,7 +349,11 @@ def test_complete_entry_verification_refuses_self_digested_foreign_metadata(
         entries = actual.observe()
         malformed_cohorts: tuple[object, ...] = ([], (), ({},))
         for malformed in malformed_cohorts:
-            with pytest.raises(ValueError, match="complete actual entry"):
+            wrong = [] if malformed == () else ["entries"]
+            with (
+                pytest.raises(ValueError, match="complete actual entry"),
+                invalid_arguments(pytestconfig, "source_universe_owner", *wrong),
+            ):
                 actual.verify(cast(tuple[SourceUniverseEntry1, ...], malformed))
         data = entries[0].to_dict()
         data.pop("entry_digest")
@@ -354,6 +366,7 @@ def test_complete_entry_verification_refuses_self_digested_foreign_metadata(
 
 
 def test_partitions_refuse_missing_reordered_foreign_overlapping_and_false_bytes(
+    pytestconfig: pytest.Config,
     tmp_path: Path,
 ) -> None:
     """Each actual byte must belong to exactly one source-ordered original region."""
@@ -407,12 +420,23 @@ def test_partitions_refuse_missing_reordered_foreign_overlapping_and_false_bytes
             ({},),
         )
         for changed in mutations:
-            with pytest.raises(ValueError):
+            named = ["regions"] if changed == ({},) else []
+            with (
+                pytest.raises(ValueError),
+                invalid_arguments(pytestconfig, "source_universe_owner", *named),
+            ):
                 actual.verify_partitions(
                     entries, regions=cast(tuple[SourceRegion1, ...], changed), spans=()
                 )
-        for changed_regions, changed_spans in (([], ()), ((), []), ((first,) * 65537, ())):
-            with pytest.raises(ValueError, match="immutable reference budget"):
+        for changed_regions, changed_spans, named in (
+            ([], (), ["regions"]),
+            ((), [], ["spans"]),
+            ((first,) * 65537, (), []),
+        ):
+            with (
+                pytest.raises(ValueError, match="immutable reference budget"),
+                invalid_arguments(pytestconfig, "source_universe_owner", *named),
+            ):
                 actual.verify_partitions(
                     entries,
                     regions=cast(tuple[SourceRegion1, ...], changed_regions),
@@ -426,7 +450,11 @@ def test_partitions_refuse_missing_reordered_foreign_overlapping_and_false_bytes
         )
         malformed_spans: tuple[object, ...] = ((span, span), (foreign_span,), ({},))
         for spans in malformed_spans:
-            with pytest.raises(ValueError):
+            named = ["spans"] if spans == ({},) else []
+            with (
+                pytest.raises(ValueError),
+                invalid_arguments(pytestconfig, "source_universe_owner", *named),
+            ):
                 actual.verify_partitions(
                     entries, regions=regions, spans=cast(tuple[SourceSpan1, ...], spans)
                 )
@@ -522,7 +550,7 @@ def test_actual_closing_failure_closes_owner_and_preserves_host_release_checks(
 
 @pytest.mark.parametrize("kind", ["capture", "native", "discovery"])
 def test_external_native_approval_remains_outside_complete_original_source_inputs(
-    tmp_path: Path, kind: str
+    pytestconfig: pytest.Config, tmp_path: Path, kind: str
 ) -> None:
     """A real separately retained native carrier can be checked without copying source inventory."""
     with (
@@ -534,7 +562,10 @@ def test_external_native_approval_remains_outside_complete_original_source_input
     ):
         actual.verify_external_native_source(external.pin)
         assert actual.observe()
-        with pytest.raises(ValueError, match="actual original external native pin"):
+        with (
+            pytest.raises(ValueError, match="actual original external native pin"),
+            invalid_arguments(pytestconfig, "source_universe_owner", "native"),
+        ):
             actual.verify_external_native_source(cast(NativeSourcePin, "caller-pin"))
         original = selected.actual.source.metadata.read()
         assert type(original) is PolicySourceRecord1

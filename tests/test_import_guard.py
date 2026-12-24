@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.import_guard import forbidden_imports
 
@@ -89,9 +90,12 @@ def test_forbid_syntax_ignores_comments_plain_strings_and_other_names(source: st
     assert forbidden_imports(source, PREFIXES, "forbid-syntax") == ()
 
 
-def test_relative_and_invalid_policy_inputs_fail_closed() -> None:
+def test_relative_and_invalid_policy_inputs_fail_closed(pytestconfig: pytest.Config) -> None:
     """Package context and policy vocabulary cannot be guessed by the guard."""
     with pytest.raises(ValueError, match="relative import cannot be resolved"):
         forbidden_imports("from . import private", PREFIXES, "allow")
-    with pytest.raises(ValueError, match="unsupported dynamic import policy"):
+    with (
+        pytest.raises(ValueError, match="unsupported dynamic import policy"),
+        invalid_arguments(pytestconfig, "import_guard", "dynamic_import_policy"),
+    ):
         forbidden_imports("pass", PREFIXES, "semantic")  # type: ignore[arg-type]

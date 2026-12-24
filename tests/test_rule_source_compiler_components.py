@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_rule_source_compiler import (
     Targets,
     changed_document,
@@ -34,6 +35,7 @@ from rigor_foundry.typed_object_reference import TypedObjectRef1
 
 
 def test_invalid_complete_target_cohorts_and_global_identity_changes_refuse(
+    pytestconfig: pytest.Config,
     tmp_path: Path,
 ) -> None:
     """Unused targets are still parsed, exact duplicate identities refuse and no loader is appointed."""
@@ -44,13 +46,15 @@ def test_invalid_complete_target_cohorts_and_global_identity_changes_refuse(
             (None,),
             ((targets[0][0],),),
             (({}, {}),),
-            (*targets, targets[0]),
         ]
         for wrong in malformed_targets:
-            with pytest.raises(
-                ValueError, match=r"immutable external|complete target pairs|duplicated"
+            with (
+                pytest.raises(ValueError, match=r"immutable external|complete target pairs"),
+                invalid_arguments(pytestconfig, "rule_source_compiler", "targets", "targets"),
             ):
                 verify(doc, cast(Targets, wrong), selected, actual)
+        with pytest.raises(ValueError, match="duplicated"):
+            verify(doc, (*targets, targets[0]), selected, actual)
         with pytest.raises(ValueError, match="unresolved exact"):
             verify(doc, targets[1:], selected, actual)
         control = doc.qualitative_controls[0]

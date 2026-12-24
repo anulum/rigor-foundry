@@ -14,6 +14,7 @@ from copy import deepcopy
 from typing import TypedDict, cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.model_primitives import (
     VARIABLE_ASSIGNMENT_SCHEMA_VERSION,
@@ -261,7 +262,9 @@ def test_all_constraint_failure_modes_are_explicit() -> None:
         VariableConstraints.build(maximum_items=1).validate(("a", "b"), "string-list")
 
 
-def test_definition_and_assignment_schema_edges_are_digest_bound() -> None:
+def test_definition_and_assignment_schema_edges_are_digest_bound(
+    pytestconfig: pytest.Config,
+) -> None:
     """Invalid scope/sensitivity/secret use and serialized bindings fail closed."""
     reference = SecretReference.build(provider="vault", reference="kv/token", version="1")
     kwargs: DefinitionArguments = {
@@ -277,11 +280,17 @@ def test_definition_and_assignment_schema_edges_are_digest_bound() -> None:
     }
     invalid_scope = kwargs.copy()
     invalid_scope["scope"] = cast(VariableScope, "global")
-    with pytest.raises(ValueError, match="scope"):
+    with (
+        pytest.raises(ValueError, match="scope"),
+        invalid_arguments(pytestconfig, "model_primitives", "scope"),
+    ):
         VariableDefinition.build(**invalid_scope)
     invalid_sensitivity = kwargs.copy()
     invalid_sensitivity["sensitivity"] = cast(Sensitivity, "classified")
-    with pytest.raises(ValueError, match="sensitivity"):
+    with (
+        pytest.raises(ValueError, match="sensitivity"),
+        invalid_arguments(pytestconfig, "model_primitives", "sensitivity"),
+    ):
         VariableDefinition.build(**invalid_sensitivity)
     raw_secret_default = kwargs.copy()
     raw_secret_default["sensitivity"] = "secret"

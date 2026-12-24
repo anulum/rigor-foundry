@@ -13,6 +13,7 @@ from copy import deepcopy
 from typing import TypedDict, cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.condition_language import (
@@ -125,7 +126,7 @@ def test_depth_budget_and_context_types_fail_closed() -> None:
         )
 
 
-def test_parser_and_remaining_shape_branches_fail_closed() -> None:
+def test_parser_and_remaining_shape_branches_fail_closed(pytestconfig: pytest.Config) -> None:
     """Malformed serialized shapes, duplicate sets, and unsupported operators are rejected."""
     leaf = ConditionExpression.build("exists", reference="project.enabled")
     with pytest.raises(ValueError, match="unique"):
@@ -134,7 +135,10 @@ def test_parser_and_remaining_shape_branches_fail_closed() -> None:
         ConditionExpression.build("all", reference="project.enabled", children=(leaf,))
     with pytest.raises(ValueError, match="exactly one"):
         ConditionExpression.build("not", reference="project.enabled", children=(leaf,))
-    with pytest.raises(ValueError, match="unsupported"):
+    with (
+        pytest.raises(ValueError, match="unsupported"),
+        invalid_arguments(pytestconfig, "condition_language", "operator"),
+    ):
         ConditionExpression.build(cast(ConditionOperator, "execute"))
 
     overdeep_child = leaf

@@ -15,6 +15,7 @@ import os
 import stat
 from pathlib import Path
 
+from .cli_parsers import SubParsers
 from .offline_verification import verify_evidence_bundle
 from .offline_verification_models import VerificationBundle
 from .safe_output import write_new_output
@@ -75,9 +76,7 @@ def _verify_command(args: argparse.Namespace) -> int:
     return 0 if report.status == "verified" else 1
 
 
-def add_offline_verify_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_offline_verify_command(subparsers: SubParsers) -> None:
     """Add the free, network-independent verification command."""
     parser = subparsers.add_parser(
         "verify",

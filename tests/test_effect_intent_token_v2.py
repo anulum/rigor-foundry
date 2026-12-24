@@ -18,6 +18,7 @@ from typing import cast
 from uuid import uuid4
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.effect_intent_token_v2 import EffectIntentBindingV2, EffectIntentTokenV2
 from rigor_foundry.effect_journal_v2 import EffectJournalLeaseV2, EffectJournalStoreV2
@@ -79,7 +80,7 @@ def test_actual_fsync_returns_before_issuance_and_frame_binding_is_immutable(
 
 @pytest.mark.parametrize("field", ["permit", "part", "digest"])
 def test_actual_issued_token_requires_exact_current_handler_binding(
-    tmp_path: Path, field: str
+    pytestconfig: pytest.Config, tmp_path: Path, field: str
 ) -> None:
     """Another valid permit, part or intent digest refuses despite genuine issuance."""
     store, head = _store(tmp_path / "custody")
@@ -93,11 +94,15 @@ def test_actual_issued_token_requires_exact_current_handler_binding(
     )
     with pytest.raises(PermissionError, match="current handler part"):
         token.require_current(wrong)
-    with pytest.raises(PermissionError, match="current handler part"):
+    with (
+        pytest.raises(PermissionError, match="current handler part"),
+        invalid_arguments(pytestconfig, "effect_intent_token_v2", "current"),
+    ):
         token.require_current(cast(EffectIntentBindingV2, None))
 
 
 def test_no_public_constructor_or_structural_copy_supplies_journal_issuance(
+    pytestconfig: pytest.Config,
     tmp_path: Path,
 ) -> None:
     """Actual opaque identities cannot be reconstructed from a valid binding."""
@@ -110,7 +115,10 @@ def test_no_public_constructor_or_structural_copy_supplies_journal_issuance(
             with pytest.raises(PermissionError, match="journal issuance"):
                 copier(token)
         token.require_current(binding)
-    with pytest.raises(PermissionError, match="issued by the journal"):
+    with (
+        pytest.raises(PermissionError, match="issued by the journal"),
+        invalid_arguments(pytestconfig, "effect_intent_token_v2", "token"),
+    ):
         EffectIntentTokenV2.require_current(cast(EffectIntentTokenV2, None), binding)
 
 

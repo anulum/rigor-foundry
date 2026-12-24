@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.policy_read_budget import PolicyReadBudget1
 from rigor_foundry.policy_source_reads import (
@@ -25,14 +26,20 @@ from rigor_foundry.policy_source_reads import (
 from rigor_foundry.stable_reads import StableReadError
 
 
-def test_retained_payload_parser_preserves_exact_json_semantics() -> None:
+def test_retained_payload_parser_preserves_exact_json_semantics(
+    pytestconfig: pytest.Config,
+) -> None:
     """Retained bytes use the same bounded decoder without reopening their source path."""
     payload = b'{"known":null,"empty":[],"nested":{"x":1}}'
     assert parse_policy_document_payload(
         payload, budget=budget(max_document_bytes=len(payload))
     ) == json.loads(payload)
     for invalid in [cast(bytes, "{}"), b"x" * 1025, b'{"x":1,"x":2}', b"[[[[[]]]]]"]:
-        with pytest.raises(ValueError):
+        wrong: list[str] = [] if isinstance(invalid, bytes) else ["payload"]
+        with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "policy_source_reads", *wrong),
+        ):
             parse_policy_document_payload(invalid, budget=budget())
 
 
@@ -207,10 +214,18 @@ def test_dataclass_replace_is_not_an_authority_to_change_budget() -> None:
         replace(budget(), max_sources=1)
 
 
-def test_invalid_budget_and_source_path_types_refuse_before_io(tmp_path: Path) -> None:
+def test_invalid_budget_and_source_path_types_refuse_before_io(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Runtime records cannot substitute a mapping or string for typed input owners."""
     invalid_budget = cast(PolicyReadBudget1, {})
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "policy_source_reads", "budget", "budget"),
+    ):
         read_policy_document(tmp_path / "absent", budget=invalid_budget)
-    with pytest.raises(ValueError, match="Path"):
+    with (
+        pytest.raises(ValueError, match="Path"),
+        invalid_arguments(pytestconfig, "policy_source_reads", "paths"),
+    ):
         read_policy_source_payloads({"a": cast(Path, "source")}, budget=budget())

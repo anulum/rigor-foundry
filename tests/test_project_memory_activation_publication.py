@@ -15,6 +15,7 @@ from dataclasses import replace
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_project_memory_activation_plan import Proposal
 from test_project_memory_activation_plan import profiled_proposal as model_profiled_proposal
 from test_project_memory_activation_plan import proposal as model_proposal
@@ -207,17 +208,24 @@ def test_longest_root_binding_keeps_parent_explicit_and_input_maps_detached() ->
 
 
 @pytest.mark.parametrize("budget", [False, 0, -1, 1.5, 2**53])
-def test_invalid_operation_budget(budget: object) -> None:
+def test_invalid_operation_budget(pytestconfig: pytest.Config, budget: object) -> None:
     """Reject boolean, fractional and out-of-range operation capacities."""
     p = proposal()
-    with pytest.raises(ValueError, match="positive exact"):
+    wrong = ["max_operations"] if isinstance(budget, float) else []
+    with (
+        pytest.raises(ValueError, match="positive exact"),
+        invalid_arguments(pytestconfig, "project_memory_activation_publication", *wrong),
+    ):
         prepare(p, layout_for(p), operations=cast(int, budget))
 
 
-def test_layout_type_and_tuple_bounds() -> None:
+def test_layout_type_and_tuple_bounds(pytestconfig: pytest.Config) -> None:
     """Reject foreign layout objects and mutable or oversized root declarations."""
     p = proposal()
-    with pytest.raises(ValueError, match="exact publication layout"):
+    with (
+        pytest.raises(ValueError, match="exact publication layout"),
+        invalid_arguments(pytestconfig, "project_memory_activation_publication", "layout"),
+    ):
         prepare(p, cast(ActivationPublicationLayout, object()))
     layout = layout_for(p)
     with pytest.raises(ValueError, match="layout tuple"):

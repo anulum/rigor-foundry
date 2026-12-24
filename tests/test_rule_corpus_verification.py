@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_rule_chain_trust_v3 import selected_roles
 from test_rule_corpus_acceptance import signed_corpus_acceptance
 from test_rule_corpus_native import CorpusNativeSelection, corpus_native_selection
@@ -252,6 +253,7 @@ def test_complete_source_compiler_and_original_target_custody_are_mandatory(
 
 
 def test_actual_verifier_configuration_and_exact_metadata_classes_are_closed(
+    pytestconfig: pytest.Config,
     tmp_path: Path,
 ) -> None:
     """Caller strings and substitute implementations cannot appoint a source/native/trust owner."""
@@ -262,14 +264,21 @@ def test_actual_verifier_configuration_and_exact_metadata_classes_are_closed(
             lambda: replace(world.verifier, roles=cast(TrustRolesV3, "roles")),
             lambda: replace(world.verifier, clock=cast(Callable[[], datetime], None)),
             lambda: replace(world.verifier, trust_roles_digest="invalid"),
-            lambda: replace(world.verifier, budget=cast(PolicyReadBudget1, "budget")),
         )
         for invalid in invalid_configs:
             with pytest.raises(ValueError):
                 invalid()
         with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "policy_model_inputs", "value"),
+        ):
+            replace(world.verifier, budget=cast(PolicyReadBudget1, "budget"))
+        with (
             pytest.raises(ValueError, match="actual complete corpus acceptance"),
             ExitStack() as attempted,
+            invalid_arguments(
+                pytestconfig, "rule_corpus_verification", "acceptance", "acceptance"
+            ),
         ):
             attempted.enter_context(
                 world.verifier.verified_context(

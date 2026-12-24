@@ -15,6 +15,7 @@ from dataclasses import FrozenInstanceError, replace
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_project_memory_activation_plan import Proposal, profiled_proposal, proposal
 
 from rigor_foundry.project_memory_activation_content import (
@@ -133,9 +134,13 @@ def test_rejects_noncanonical_predecessor_instead_of_silently_normalizing(side: 
 
 
 @pytest.mark.parametrize("budget", [0, -1, True, 1.5, 2**53, "1000"])
-def test_rejects_invalid_budgets(budget: object) -> None:
+def test_rejects_invalid_budgets(pytestconfig: pytest.Config, budget: object) -> None:
     """Reject capacities outside the positive exactly representable integer contract."""
-    with pytest.raises(ValueError, match="positive exact integer"):
+    wrong = [] if isinstance(budget, int) else ["max_content_bytes"]
+    with (
+        pytest.raises(ValueError, match="positive exact integer"),
+        invalid_arguments(pytestconfig, "project_memory_activation_content", *wrong),
+    ):
         prepare(proposal(), limit=cast(int, budget))
 
 
@@ -168,9 +173,13 @@ def test_rejects_supplied_and_expanded_budget_overflow() -> None:
 
 
 @pytest.mark.parametrize("mutable", [bytearray(b"# Project identity\n"), memoryview(b"x"), "text"])
-def test_refuses_non_immutable_content(mutable: object) -> None:
+def test_refuses_non_immutable_content(pytestconfig: pytest.Config, mutable: object) -> None:
     """Reject mutable buffers and text at the immutable byte boundary."""
-    with pytest.raises(ValueError, match="immutable bytes"):
+    wrong = ["record_contents"] if isinstance(mutable, str) else []
+    with (
+        pytest.raises(ValueError, match="immutable bytes"),
+        invalid_arguments(pytestconfig, "project_memory_activation_content", *wrong),
+    ):
         prepare(proposal(), content=cast(bytes, mutable))
 
 

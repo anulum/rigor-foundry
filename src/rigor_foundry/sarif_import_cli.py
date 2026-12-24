@@ -15,6 +15,7 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
+from .cli_parsers import SubParsers
 from .git_inventory import GitInventory, load_git_inventory
 from .git_provenance import GitTrustPolicy
 from .safe_output import write_new_output
@@ -144,7 +145,7 @@ def _verify(args: argparse.Namespace) -> int:
 
 
 def add_import_sarif_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: SubParsers,
     add_git_arguments: Callable[[argparse.ArgumentParser], None],
     git_policy: Callable[[argparse.Namespace], GitTrustPolicy],
 ) -> None:
@@ -152,7 +153,7 @@ def add_import_sarif_command(
 
     Parameters
     ----------
-    subparsers : argparse._SubParsersAction[argparse.ArgumentParser]
+    subparsers : SubParsers
         The root parser's command registry.
     add_git_arguments : Callable[[argparse.ArgumentParser], None]
         Adds the shared Git trust options.

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_selected_clause_semantics_host_v2 import _state
 
 from rigor_foundry.adapter_operations_v2 import AdapterOperationsV2
@@ -141,6 +142,16 @@ def test_public_extraction_preserves_target_and_exact_selected_digests(tmp_path:
         assert part.target_ref["value"] == str(target)
 
 
+# The argument that a fault replaces by a value of another type.
+_WRONG_TYPES = {
+    "request": ["request"],
+    "chain-type": ["selected_chain"],
+    "proof-type": ["chain_proof"],
+    "semantics-type": ["selected_semantics"],
+    "semantics-proof-type": ["semantics_proof"],
+}
+
+
 @pytest.mark.parametrize(
     "fault",
     [
@@ -183,7 +194,9 @@ def test_public_extraction_preserves_target_and_exact_selected_digests(tmp_path:
         "symlink",
     ],
 )
-def test_public_extraction_refuses_drift_without_target_effect(tmp_path: Path, fault: str) -> None:
+def test_public_extraction_refuses_drift_without_target_effect(
+    pytestconfig: pytest.Config, tmp_path: Path, fault: str
+) -> None:
     """Refuse altered public request or selection before target preparation."""
     with _selection(tmp_path) as (request, chain, proof, semantics, semantic_proof, target):
         before = target.read_bytes()
@@ -294,7 +307,12 @@ def test_public_extraction_refuses_drift_without_target_effect(tmp_path: Path, f
             outside.write_bytes(before)
             target.unlink()
             target.symlink_to(outside)
-        with pytest.raises((ValueError, PermissionError)) as refusal:
+        with (
+            pytest.raises((ValueError, PermissionError)) as refusal,
+            invalid_arguments(
+                pytestconfig, "selected_dispatch_extraction_v2", *_WRONG_TYPES.get(fault, ())
+            ),
+        ):
             extract_selected_dispatch_request_v2(
                 request,
                 selected_chain=chain,

@@ -15,7 +15,7 @@ from typing import Literal, NoReturn, cast
 
 from .audit_primitives import require_exact_fields
 from .condition_language import ConditionValue
-from .model_primitives import JsonScalar, require_json_scalar
+from .model_primitives import require_json_scalar
 from .models import canonical_digest, require_mapping, require_string
 
 ObservationState = Literal["known", "absent", "unknown"]
@@ -162,11 +162,8 @@ class ConditionFact:
         require_exact_fields(data, frozenset({"state", "value"}), "condition fact")
         state = require_string(data["state"], "condition fact state")
         raw = data["value"]
-        if isinstance(raw, list):
-            parsed: ConditionValue = tuple(cast(list[JsonScalar], raw))
-        else:
-            parsed = cast(JsonScalar, raw)
-        return cls(cast(ObservationState, state), parsed)
+        observed = tuple(raw) if isinstance(raw, list) else raw
+        return cls(cast(ObservationState, state), cast(ConditionValue, observed))
 
     def to_dict(self) -> dict[str, object]:
         """Return the complete supplied observation after revalidation.

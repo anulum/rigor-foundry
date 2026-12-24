@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_atomic_file_replace_invocation_v2 import _payload
 from test_project_registry_models import registry as sample_registry
 from test_rule_chain_lock_v2 import _case, _lock
@@ -263,13 +264,18 @@ def test_lock_serialiser_refuses_changed_derived_projection(tmp_path: Path, fiel
             lock.to_dict()
 
 
-def test_lock_status_is_refused_by_parser_and_public_projection(tmp_path: Path) -> None:
+def test_lock_status_is_refused_by_parser_and_public_projection(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Both entry points refuse status outside the shared effective/held vocabulary."""
     with _case(tmp_path) as case:
         wire = {**case.lock.to_dict(), "resolution_status": "unsupported"}
         with pytest.raises(ValueError, match=r"^lock resolution status is unsupported$"):
             EffectiveProfileLockV2.from_dict(wire)
-        with pytest.raises(ValueError, match=r"^lock resolution status is unsupported$"):
+        with (
+            pytest.raises(ValueError, match=r"^lock resolution status is unsupported$"),
+            invalid_arguments(pytestconfig, "_rule_chain_lock_body_v2", "resolution_status"),
+        ):
             _projection(
                 replace(case.lock, resolution_status=cast(ResolutionStatus, "unsupported"))
             )
@@ -302,11 +308,17 @@ def test_acceptance_refuses_coherent_duplicate_statement_mapping() -> None:
 
 
 @pytest.mark.parametrize("body", [None, "{}", bytearray(b"{}")])
-def test_selected_scope_requires_actual_registry_bytes(tmp_path: Path, body: object) -> None:
+def test_selected_scope_requires_actual_registry_bytes(
+    pytestconfig: pytest.Config, tmp_path: Path, body: object
+) -> None:
     """Missing or aliased source bodies refuse before invoking registry parsing."""
     registry = sample_registry()
-    with pytest.raises(
-        PermissionError, match=r"^selected path scope registry body is unavailable$"
+    wrong = [] if isinstance(body, bytearray) else ["registry_bytes"]
+    with (
+        pytest.raises(
+            PermissionError, match=r"^selected path scope registry body is unavailable$"
+        ),
+        invalid_arguments(pytestconfig, "tier0_builtin.selected_path_scope_v2", *wrong),
     ):
         derive_selected_path_scope_v2(
             registry_bytes=cast(bytes, body),
@@ -318,10 +330,16 @@ def test_selected_scope_requires_actual_registry_bytes(tmp_path: Path, body: obj
 
 
 @pytest.mark.parametrize("project_id", [None, "", 0])
-def test_selected_scope_requires_a_project_identity(tmp_path: Path, project_id: object) -> None:
+def test_selected_scope_requires_a_project_identity(
+    pytestconfig: pytest.Config, tmp_path: Path, project_id: object
+) -> None:
     """Unavailable identity is distinct from a named inactive or unknown project."""
     registry = sample_registry()
-    with pytest.raises(ValueError, match=r"^selected path scope project id is unavailable$"):
+    wrong = [] if isinstance(project_id, str) else ["selected_project_id"]
+    with (
+        pytest.raises(ValueError, match=r"^selected path scope project id is unavailable$"),
+        invalid_arguments(pytestconfig, "tier0_builtin.selected_path_scope_v2", *wrong),
+    ):
         derive_selected_path_scope_v2(
             registry_bytes=registry.to_bytes(),
             monorepo_root=str(tmp_path),

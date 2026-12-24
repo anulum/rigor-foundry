@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 from typing import Final
 
+from .cli_parsers import SubParsers
 from .conformance import encode
 from .cra_sbom import read_import_file
 from .release_export import ReleaseFiles, export_release, read_release_commit
@@ -56,9 +57,7 @@ def _release_export_command(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_release_export_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_release_export_command(subparsers: SubParsers) -> None:
     """Register the command that derives the claims of a release."""
     parser = subparsers.add_parser(
         "release-export",

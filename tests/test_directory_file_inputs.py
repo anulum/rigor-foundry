@@ -19,6 +19,7 @@ from typing import cast
 
 import pytest
 from hang_guard import HANG_GUARD_SECONDS
+from invalid_arguments import invalid_arguments
 from project_registry_syscall_scheduler import (
     PATH_STAT_SYSCALLS,
     SyscallStop,
@@ -76,7 +77,9 @@ def test_actual_directory_retains_every_leaf_empty_directory_and_link_bytes(
     assert tuple(rows) == tuple(sorted(rows))
 
 
-def test_actual_empty_root_is_distinct_from_missing_or_unsafe_root(tmp_path: Path) -> None:
+def test_actual_empty_root_is_distinct_from_missing_or_unsafe_root(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Only an existing opened empty directory produces an empty observation."""
     root = tmp_path / "empty"
     root.mkdir()
@@ -89,7 +92,10 @@ def test_actual_empty_root_is_distinct_from_missing_or_unsafe_root(tmp_path: Pat
     for path in (Path("relative"), root / ".." / "empty"):
         with pytest.raises(ValueError):
             observe_directory_file_inputs(path, budget=domain_budget())
-    with pytest.raises(ValueError, match="policy read budget"):
+    with (
+        pytest.raises(ValueError, match="policy read budget"),
+        invalid_arguments(pytestconfig, "directory_file_inputs", "budget"),
+    ):
         observe_directory_file_inputs(root, budget=cast(PolicyReadBudget1, {}))
 
 

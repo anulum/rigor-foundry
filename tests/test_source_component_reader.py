@@ -14,6 +14,7 @@ from dataclasses import replace
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_assessment_evidence_validation import attestation
 from test_control_assessment import evidence
 from test_policy_model_inputs import budget
@@ -63,7 +64,9 @@ def test_original_evidence_and_signed_review_keep_complete_owner_wire(signed_rev
         assert "schema_version" not in source.to_dict() and "object_kind" not in source.to_dict()
 
 
-def test_fixed_legacy_evidence_reader_closes_the_permissive_original_before_parsing() -> None:
+def test_fixed_legacy_evidence_reader_closes_the_permissive_original_before_parsing(
+    pytestconfig: pytest.Config,
+) -> None:
     """An actual original positive control demonstrates why header/extra keys must refuse first."""
     original = evidence()
     data = original.to_dict()
@@ -86,7 +89,11 @@ def test_fixed_legacy_evidence_reader_closes_the_permissive_original_before_pars
         ("artifact_size", True),
         ("classification", "caller"),
     ]:
-        with pytest.raises(ValueError):
+        wrong = ["classification"] if field == "classification" else []
+        with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "control_assessment", *wrong),
+        ):
             PolicyComponent1.from_dict(
                 "evidence-reference", {**data, field: value}, budget=budget()
             )
@@ -202,7 +209,9 @@ def test_original_component_bytes_ids_and_owning_digests_are_preserved(index: in
     assert cohort[0].to_dict()["condition"] == condition.to_dict()
 
 
-def test_missing_foreign_kind_wrong_digest_and_duplicate_targets_all_refuse() -> None:
+def test_missing_foreign_kind_wrong_digest_and_duplicate_targets_all_refuse(
+    pytestconfig: pytest.Config,
+) -> None:
     """A same-looking reference or duplicate cohort cannot substitute the original owner."""
     cohort = components()
     ref = cohort[0].reference()
@@ -221,19 +230,27 @@ def test_missing_foreign_kind_wrong_digest_and_duplicate_targets_all_refuse() ->
         resolve_policy_component(ref, (*cohort, cohort[0]), budget=budget())
     with pytest.raises(ValueError, match="unsupported original"):
         resolve_policy_component(reference(), cohort, budget=budget())
-    with pytest.raises(ValueError, match="actual typed"):
+    with (
+        pytest.raises(ValueError, match="actual typed"),
+        invalid_arguments(pytestconfig, "source_component_reader", "reference"),
+    ):
         resolve_policy_component(cast(TypedObjectRef1, {}), cohort, budget=budget())
     with pytest.raises(ValueError, match="unsupported policy component kind"):
         PolicyComponent1.from_dict("appointed-reader", {}, budget=budget())
 
 
-def test_unselected_corruption_and_nonowner_readers_refuse_before_returning_a_match() -> None:
+def test_unselected_corruption_and_nonowner_readers_refuse_before_returning_a_match(
+    pytestconfig: pytest.Config,
+) -> None:
     """The target's early match never hides a malformed later member of the supplied cohort."""
     cohort = components()
     object.__setattr__(cohort[-1].record, "policy_digest", "0" * 64)
     with pytest.raises(ValueError, match="digest"):
         resolve_policy_component(cohort[0].reference(), cohort, budget=budget())
-    with pytest.raises(ValueError, match="actual original readers"):
+    with (
+        pytest.raises(ValueError, match="actual original readers"),
+        invalid_arguments(pytestconfig, "source_component_reader", "records"),
+    ):
         resolve_policy_component(
             cohort[0].reference(), (cast(PolicyComponent1, {}),), budget=budget()
         )
@@ -241,11 +258,14 @@ def test_unselected_corruption_and_nonowner_readers_refuse_before_returning_a_ma
         PolicyComponent1(cast(PolicyComponent, {}), budget())
 
 
-def test_exact_collection_and_aggregate_cohort_budgets_apply() -> None:
+def test_exact_collection_and_aggregate_cohort_budgets_apply(pytestconfig: pytest.Config) -> None:
     """Count and whole-cohort bytes are bounded even when each original record fits."""
     cohort = components()
     ref = cohort[0].reference()
-    with pytest.raises(ValueError, match="immutable reference budget"):
+    with (
+        pytest.raises(ValueError, match="immutable reference budget"),
+        invalid_arguments(pytestconfig, "source_component_reader", "records"),
+    ):
         resolve_policy_component(
             ref, cast(tuple[PolicyComponent1, ...], list(cohort)), budget=budget()
         )

@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 
 from .addendum_g import add_stage_arguments, stage_files
+from .cli_parsers import SubParsers
 
 
 def _release_stage_command(args: argparse.Namespace) -> int:
@@ -23,9 +24,7 @@ def _release_stage_command(args: argparse.Namespace) -> int:
     return stage_files(args.root, args.input, args.output)
 
 
-def add_release_stage_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_release_stage_command(subparsers: SubParsers) -> None:
     """Register the command that stages the release documents."""
     parser = subparsers.add_parser(
         "release-stage",

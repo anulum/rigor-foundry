@@ -13,6 +13,7 @@ import argparse
 from pathlib import Path
 from typing import cast
 
+from .cli_parsers import SubParsers
 from .cra_component_evidence_store import CraComponentEvidenceStore
 from .cra_inventory import (
     SBOM_FORMATS,
@@ -142,9 +143,7 @@ def bind_osv_awareness(
     return f"osv-awareness:{evidence.awareness_digest}", external_ids, components
 
 
-def add_component_evidence_commands(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_component_evidence_commands(subparsers: SubParsers) -> None:
     """Register the CRA component-inventory command surface."""
     sbom_import = subparsers.add_parser(
         "sbom-import",

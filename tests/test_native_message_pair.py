@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import TypedDict, cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from syscall_stop import StopRule, run_stopped
 
 from rigor_foundry.native_message_pair import (
@@ -232,11 +233,17 @@ def test_changed_or_unbounded_native_source_is_refused(tmp_path: Path, fault: st
 
 
 @pytest.mark.parametrize("value", [0, -1, True, 2**31, "1"])
-def test_invalid_budgets_and_selectors_are_refused(value: object) -> None:
+def test_invalid_budgets_and_selectors_are_refused(
+    pytestconfig: pytest.Config, value: object
+) -> None:
     """Do not accept bools or implicit integer coercions for limits."""
     with pytest.raises(ValueError):
         NativeReadLimits(total_bytes=cast(int, value), line_bytes=1, intervening_lines=1)
-    with pytest.raises(ValueError):
+    wrong = [] if isinstance(value, int) else ["line_number"]
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(pytestconfig, "native_message_pair", *wrong),
+    ):
         NativeMessageSelector.build(
             line_number=cast(int, value),
             message_id=QUESTION_ID,
@@ -253,7 +260,9 @@ def test_line_limit_must_fit_total_limit() -> None:
 
 
 @pytest.mark.parametrize("fault", ["wrong-native-session", "nonbytes", "large-capture"])
-def test_invalid_session_or_capture_is_refused(tmp_path: Path, fault: str) -> None:
+def test_invalid_session_or_capture_is_refused(
+    pytestconfig: pytest.Config, tmp_path: Path, fault: str
+) -> None:
     """Reject wrong session identity, non-byte captures and oversized capture bytes."""
     path, kwargs = _fixture(tmp_path)
     if fault == "wrong-native-session":
@@ -262,7 +271,11 @@ def test_invalid_session_or_capture_is_refused(tmp_path: Path, fault: str) -> No
         kwargs["question_capture"] = cast(bytes, "Exact question?\n")
     else:
         kwargs["question_capture"] = b"X" * 1001
-    with pytest.raises(ValueError):
+    wrong = ["question_capture"] if fault == "nonbytes" else []
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(pytestconfig, "native_message_pair", *wrong),
+    ):
         verify_native_message_pair(**kwargs)
 
 

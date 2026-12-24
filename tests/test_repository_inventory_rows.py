@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from repository_audit_git_repository import GitRepository
 from test_task_definition import budget
 
@@ -188,7 +189,7 @@ def test_deleted_gitlink_and_missing_bytes_relations_refuse() -> None:
             RepositoryFileRow.from_dict(value)
 
 
-def test_file_array_order_duplicates_types_and_budgets_refuse() -> None:
+def test_file_array_order_duplicates_types_and_budgets_refuse(pytestconfig: pytest.Config) -> None:
     """Array ceilings apply before conversion and public hashing rechecks direct rows."""
     first, second = row("a"), row("b")
     for value in [
@@ -203,12 +204,18 @@ def test_file_array_order_duplicates_types_and_budgets_refuse() -> None:
         parse_repository_file_rows([second.to_dict(), first.to_dict()], budget=budget())
     with pytest.raises(ValueError, match="sorted"):
         repository_file_rows_digest((first, first), budget=budget())
-    for invalid in [[], ({},), (first, second)]:
-        with pytest.raises(ValueError):
+    for invalid, wrong in [([], ["rows"]), (({},), ["rows"]), ((first, second), [])]:
+        with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "repository_inventory_rows", *wrong),
+        ):
             repository_file_rows_digest(
                 cast(tuple[RepositoryFileRow, ...], invalid), budget=budget(max_references=1)
             )
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "repository_inventory_rows", "budget", "budget"),
+    ):
         parse_repository_file_rows([], budget=cast(PolicyReadBudget1, {}))
     object.__setattr__(first, "byte_count", True)
     with pytest.raises(ValueError):
@@ -297,12 +304,16 @@ def test_malformed_raw_git_output_refuses(payload: bytes) -> None:
         parse_git_index_state(payload, budget=budget())
 
 
-def test_raw_git_empty_output_and_allocation_limits() -> None:
+def test_raw_git_empty_output_and_allocation_limits(pytestconfig: pytest.Config) -> None:
     """Empty indexes are observed values; type, byte and row limits still apply."""
     assert parse_git_index_state(b"", budget=budget()).to_dict() == {
         "entries": [],
         "unmerged_paths": [],
     }
     for payload in [cast(bytes, ""), b"x" * 65537, b"\0\0"]:
-        with pytest.raises(ValueError):
+        wrong: list[str] = [] if isinstance(payload, bytes) else ["payload"]
+        with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "repository_inventory_rows", *wrong),
+        ):
             parse_git_index_state(payload, budget=budget(max_references=1))

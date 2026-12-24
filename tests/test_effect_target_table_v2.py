@@ -18,6 +18,7 @@ from typing import cast
 
 import pytest
 from hang_guard import HANG_GUARD_SECONDS
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.effect_target_table_v2 import (
     EFFECT_TARGET_TABLE_DIGEST_V2,
@@ -69,14 +70,17 @@ def test_changed_table_refuses(change: str) -> None:
         EffectTargetTableV2.from_bytes(payload)
 
 
-def test_noncanonical_and_nonbytes_table_refuse() -> None:
+def test_noncanonical_and_nonbytes_table_refuse(pytestconfig: pytest.Config) -> None:
     """Only exact canonical bytes are accepted at the selection boundary."""
     payload = EffectTargetTableV2.build().body_bytes
     with pytest.raises(ValueError, match="not canonical"):
         EffectTargetTableV2.from_bytes(payload + b" ")
     with pytest.raises(ValueError, match="not strict JSON"):
         EffectTargetTableV2.from_bytes(b"{broken")
-    with pytest.raises(ValueError, match="must be bytes"):
+    with (
+        pytest.raises(ValueError, match="must be bytes"),
+        invalid_arguments(pytestconfig, "effect_target_table_v2", "payload"),
+    ):
         EffectTargetTableV2.from_bytes(cast(bytes, "not bytes"))
 
 

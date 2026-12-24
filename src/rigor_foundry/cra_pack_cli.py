@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from .cli_parsers import SubParsers
 from .cra_pack import build_cra_pack, cra_pack_payload_digest
 from .cra_protocol import json_text
 from .internal_storage import write_new_text
@@ -44,9 +45,7 @@ def _cra_pack_command(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_cra_pack_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
+def add_cra_pack_command(subparsers: SubParsers) -> None:
     """Register the externally keyed CRA StandardPack emitter."""
     parser = subparsers.add_parser(
         "cra-pack",

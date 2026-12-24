@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from signing_fixtures import public_key_hex, sign_message
 
 from rigor_foundry.models import canonical_digest
@@ -309,15 +310,19 @@ def test_untrusted_or_changed_review_cannot_yield_acceptance(fault: str) -> None
         "review_digest",
     ],
 )
-def test_changed_wire_field_refuses_parse(field: str) -> None:
+def test_changed_wire_field_refuses_parse(pytestconfig: pytest.Config, field: str) -> None:
     """No signed or derived review field may be rewritten in transit."""
     wire = _review().to_dict()
     wire[field] = "0" * 64
-    with pytest.raises(ValueError):
+    wrong = ["verdict", "verdict"] if field == "verdict" else []
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(pytestconfig, "semantic_transition_review", *wrong),
+    ):
         SemanticTransitionReview.from_dict(wire)
 
 
-def test_unknown_missing_and_self_review_fields_refuse() -> None:
+def test_unknown_missing_and_self_review_fields_refuse(pytestconfig: pytest.Config) -> None:
     """Deny extensions, omissions, unsupported decisions and author aliases."""
     wire = _review().to_dict()
     with pytest.raises(ValueError):
@@ -338,7 +343,10 @@ def test_unknown_missing_and_self_review_fields_refuse() -> None:
             findings_digest=_FINDINGS,
             reviewed_at=_SIGNED_AT,
         )
-    with pytest.raises(ValueError, match="unsupported"):
+    with (
+        pytest.raises(ValueError, match="unsupported"),
+        invalid_arguments(pytestconfig, "semantic_transition_review", "verdict"),
+    ):
         SemanticTransitionReview.payload(
             proposal_digest=_PROPOSAL,
             proposal_artifact_digest=_ARTIFACT,

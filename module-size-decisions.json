@@ -51,7 +51,7 @@
     },
     {
       "dependency_boundary": "Public built-in adapter-profile, adapter-runtime, Git inventory, campaign, and candidate contracts; real Git repositories, executable fixtures, offline vulnerability databases, and sandbox provenance exercise Semgrep, Trivy, and OSV integration without reaching CLI or remediation authority. The expected native Trivy version comes from the installer-owned TRIVY_VERSION pin.",
-      "lines": 1006,
+      "lines": 1011,
       "path": "tests/test_adapter_profiles.py",
       "reassess_when": "The file exceeds 1100 lines, one adapter family adds an independent lifecycle or storage protocol, shared executable/database fixture construction moves beyond this owner, or a fourth built-in profile is introduced.",
       "responsibility": "Built-in adapter profile integration owner for availability, version and evidence parsing, scoped execution, offline database provenance, sandboxing, truncation and timeout failure, and campaign binding across Semgrep, Trivy, and OSV-Scanner."
@@ -65,7 +65,7 @@
     },
     {
       "dependency_boundary": "Public ControlAssessment, EvidenceReference, ReviewerAttestation, EffectiveProfileLock, EffectiveControl, project-profile, and standard-pack records; trust-domain and real signing fixtures construct verified inputs. No CLI, campaign, filesystem, or remediation execution.",
-      "lines": 846,
+      "lines": 858,
       "path": "tests/test_control_assessment.py",
       "reassess_when": "The file exceeds 950 lines, evidence or reviewer records gain a lifecycle independent of assessment acceptance, another protocol owner is added, or its builders become shared by another test module.",
       "responsibility": "ControlAssessment aggregate protocol owner for assessment states, nested evidence acceptance, independent reviewer acceptance, risk waivers, strict parsing, identity binding, and round trips."
@@ -79,7 +79,7 @@
     },
     {
       "dependency_boundary": "Public content-addressed protocol constructors for inventory, Git provenance, policy, maturity, external sources, reports and report differences, reviews, campaigns, attestations, comparisons, adapters, StandardPacks, effective profiles, tasks, events, and closures. Normative graph schema/topology validation is owned separately by test_digest_dependency_graph.py; source-provenance, adapter-profile, and offline-verification mutation construction remain in their dedicated owners. This test directly uses repository_audit_git_repository, signing_fixtures, test_effective_profile, and test_work_models fixtures.",
-      "lines": 760,
+      "lines": 764,
       "path": "tests/test_digest_dependencies.py",
       "reassess_when": "The file exceeds 900 lines, the normative graph partitions into independently versioned registries, a node family cannot remain mutation-tested through its separate owner, or another test-owner fixture dependency is introduced.",
       "responsibility": "Cross-protocol digest-mutation owner proving exact propagation, stable non-edges, canonical identities, and runtime graph queries over established production records."
@@ -100,7 +100,7 @@
     },
     {
       "dependency_boundary": "Public protected-file, directory, lock and snapshot declarations compile canonical operation arrays and immutable payloads through prepare_protected_file_publication and prepare_protected_snapshot_publication. One activation-content composition case checks original-byte preservation. No filesystem operation, writer enrolment, permission grant, remote transport or durability execution is performed or certified.",
-      "lines": 733,
+      "lines": 766,
       "path": "tests/test_protected_file_publication.py",
       "reassess_when": "The file exceeds 850 lines, runtime execution or receipt validation enters this owner, or lock/directory/snapshot declarations acquire an independently versioned lifecycle rather than composing the same publication sequence.",
       "responsibility": "Protected publication compiler contract: complete create/replace effects, snapshot-before-write ordering, explicit parent creation and lock ordering, shared byte/operation budgets, immutable content references and cross-effect collision refusal."

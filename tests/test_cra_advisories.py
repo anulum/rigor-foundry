@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.cra_advisories import (
     FixedVulnerabilityAdvisory,
@@ -110,9 +111,15 @@ def test_advisory_round_trip_and_monotonic_successors() -> None:
         ({"advisory_path": "../escape"}, "repository-relative"),
     ],
 )
-def test_advisory_rejects_contradictory_states(changes: dict[str, object], message: str) -> None:
+def test_advisory_rejects_contradictory_states(
+    pytestconfig: pytest.Config, changes: dict[str, object], message: str
+) -> None:
     """Every impossible state/field relation fails closed."""
-    with pytest.raises(ValueError, match=message):
+    wrong = ["state"] if message == "unsupported" else []
+    with (
+        pytest.raises(ValueError, match=message),
+        invalid_arguments(pytestconfig, "cra_advisories", *wrong),
+    ):
         advisory(**changes)
 
 

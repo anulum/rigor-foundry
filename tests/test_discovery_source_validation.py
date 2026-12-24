@@ -23,6 +23,7 @@ from discovery_source_support import (
     write_manifest,
     write_shard,
 )
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.discovery_source_schema import DiscoveryLimits, DiscoveryValidationError
@@ -86,11 +87,15 @@ def test_required_candidate_membership_preserves_receipt(tmp_path: Path) -> None
     ],
 )
 def test_required_candidate_selection_rejects_invalid_inputs(
-    tmp_path: Path, required: tuple[str, ...], reason: str
+    pytestconfig: pytest.Config, tmp_path: Path, required: tuple[str, ...], reason: str
 ) -> None:
     """Reject unbounded, malformed and non-tuple selection at the public API."""
     snapshot(tmp_path)
-    with pytest.raises(DiscoveryValidationError, match=reason):
+    wrong: list[str] = [] if isinstance(required, tuple) else ["required_candidate_ids"]
+    with (
+        pytest.raises(DiscoveryValidationError, match=reason),
+        invalid_arguments(pytestconfig, "discovery_source_validation", *wrong),
+    ):
         validate_discovery_sources(
             tmp_path,
             "manifest.json",

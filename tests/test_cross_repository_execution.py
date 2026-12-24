@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.campaign_evidence import ToolchainIdentity
@@ -263,7 +264,9 @@ def test_plan_validation_rejects_every_substituted_identity(tmp_path: Path) -> N
             mutation.validate()
 
 
-def test_repository_outcome_validates_real_detached_report(tmp_path: Path) -> None:
+def test_repository_outcome_validates_real_detached_report(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Only a clean detached report matching every frozen input can succeed."""
     capture, requests, _plan = _capture(tmp_path)
     report = _detached_reports(requests)["app"]
@@ -288,7 +291,10 @@ def test_repository_outcome_validates_real_detached_report(tmp_path: Path) -> No
         HistoricalRepositoryExecution.build(snapshot=app_snapshot, status="succeeded")
     with pytest.raises(ValueError, match="stable reason"):
         HistoricalRepositoryExecution.build(snapshot=app_snapshot, status="failed")
-    with pytest.raises(ValueError, match="unsupported"):
+    with (
+        pytest.raises(ValueError, match="unsupported"),
+        invalid_arguments(pytestconfig, "cross_repository_execution", "status"),
+    ):
         HistoricalRepositoryExecution.build(
             snapshot=app_snapshot,
             status=cast(RepositoryExecutionStatus, "unknown"),

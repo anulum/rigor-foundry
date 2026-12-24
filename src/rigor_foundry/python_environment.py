@@ -137,7 +137,7 @@ def read_python_environment(prefix: Path) -> PythonEnvironment:
         if name in found:
             raise EnvironmentRefused(f"{name} is installed twice")
         found[name] = described
-        claimed |= files
+        claimed.update(files)
     unlisted = [
         {"path": path.relative_to(folder).as_posix(), "sha256": _sha256(path)}
         for path in _files(folder)

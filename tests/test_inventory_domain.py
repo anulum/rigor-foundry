@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.inventory_domain import (
@@ -231,16 +232,21 @@ def test_domain_builders_and_parsers_enforce_original_collection_budgets(
         )
 
 
-def test_direct_domain_mutations_and_wrong_record_types_refuse() -> None:
+def test_direct_domain_mutations_and_wrong_record_types_refuse(
+    pytestconfig: pytest.Config,
+) -> None:
     """Public serialization revalidates mutable Python forgery without a source lookup."""
     actual = domain()
-    for roots, rules in (
-        (cast(tuple[InventoryDomainRoot, ...], []), actual.rules),
-        (actual.roots, cast(tuple[InventoryClassificationRule, ...], [])),
-        (cast(tuple[InventoryDomainRoot, ...], ({},)), actual.rules),
-        (actual.roots, cast(tuple[InventoryClassificationRule, ...], ({},))),
+    for roots, rules, wrong in (
+        (cast(tuple[InventoryDomainRoot, ...], []), actual.rules, "roots"),
+        (actual.roots, cast(tuple[InventoryClassificationRule, ...], []), "rules"),
+        (cast(tuple[InventoryDomainRoot, ...], ({},)), actual.rules, "roots"),
+        (actual.roots, cast(tuple[InventoryClassificationRule, ...], ({},)), "rules"),
     ):
-        with pytest.raises(ValueError):
+        with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "inventory_domain", wrong),
+        ):
             InventoryDomain1.build(
                 domain_id="domain",
                 project_id="PROJECT-A",
@@ -256,9 +262,15 @@ def test_direct_domain_mutations_and_wrong_record_types_refuse() -> None:
         replace(actual, roots=actual.roots * 2049)
     with pytest.raises(ValueError):
         replace(actual, rules=actual.rules * 1366)
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "inventory_domain", "budget"),
+    ):
         InventoryDomain1.from_dict(None, budget=cast(PolicyReadBudget1, {}))
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "inventory_domain", "budget"),
+    ):
         InventoryDomain1.build(
             domain_id="domain",
             project_id="PROJECT-A",

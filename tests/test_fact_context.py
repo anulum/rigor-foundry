@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_context_owner_implementation import implementation_budget
 from test_context_owner_proof import proof
 from test_maintained_surface import rehashed
@@ -109,12 +110,15 @@ def test_rehashed_fact_semantics_and_provenance_refuse(field: str, invalid: obje
         )
 
 
-def test_direct_fact_types_integrity_and_allocation_bounds() -> None:
+def test_direct_fact_types_integrity_and_allocation_bounds(pytestconfig: pytest.Config) -> None:
     """Direct records retain exact unknown/provenance relations and explicit limits."""
     value = observation()
     with pytest.raises(ValueError, match="unknown facts"):
         replace(value, state="unknown", value=None)
-    with pytest.raises(ValueError, match="fact provenance"):
+    with (
+        pytest.raises(ValueError, match="fact provenance"),
+        invalid_arguments(pytestconfig, "fact_context", "provenance"),
+    ):
         FactObservation1.build(
             reference="task.id",
             state="known",
@@ -131,7 +135,10 @@ def test_direct_fact_types_integrity_and_allocation_bounds() -> None:
         FactObservation1.from_dict(
             observation(value=(1, 2, 3)).to_dict(), budget=implementation_budget(max_references=5)
         )
-    with pytest.raises(ValueError, match="policy read budget"):
+    with (
+        pytest.raises(ValueError, match="policy read budget"),
+        invalid_arguments(pytestconfig, "fact_context", "budget", "budget"),
+    ):
         FactObservation1.from_dict(value.to_dict(), budget=cast(PolicyReadBudget1, {}))
     with pytest.raises(ValueError):
         FactObservation1.from_dict(
@@ -194,7 +201,9 @@ def test_observed_parent_conflicts_and_foreign_provenance_refuse() -> None:
         context(observations=(foreign_fact,))
 
 
-def test_context_immutable_collections_digests_and_aggregate_limits() -> None:
+def test_context_immutable_collections_digests_and_aggregate_limits(
+    pytestconfig: pytest.Config,
+) -> None:
     """Direct and parser boundaries reject duplicate records and combined value overflow."""
     value = context()
     for proofs in [[], (None,), (proof(), proof()), (proof(),) * 32769]:
@@ -228,7 +237,10 @@ def test_context_immutable_collections_digests_and_aggregate_limits() -> None:
         FactContext1.from_dict(
             {**value.to_dict(), "verified": True}, budget=implementation_budget()
         )
-    with pytest.raises(ValueError, match="record/reference budget"):
+    with (
+        pytest.raises(ValueError, match="record/reference budget"),
+        invalid_arguments(pytestconfig, "fact_context", "observations"),
+    ):
         context(observations=cast(tuple[FactObservation1, ...], []))
 
 

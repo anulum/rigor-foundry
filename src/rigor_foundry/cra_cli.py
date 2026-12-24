@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal, cast
 
+from .cli_parsers import SubParsers
 from .cra_advisories import FixedVulnerabilityAdvisory
 from .cra_component_evidence_cli import (
     add_component_evidence_commands,
@@ -410,12 +411,12 @@ def _root(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--root", type=Path, required=True)
 
 
-def add_cra_commands(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_cra_commands(subparsers: SubParsers) -> None:
     """Register the complete offline CRA reporting command surface.
 
     Parameters
     ----------
-    subparsers : argparse._SubParsersAction[argparse.ArgumentParser]
+    subparsers : SubParsers
         Main RIGOR-FOUNDRY argparse subparser collection.
 
     """

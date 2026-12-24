@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_policy_model_inputs import budget
 from test_rule_chain_pack_v3 import qualitative_pack
 from test_rule_chain_trust_v3 import selected_roles
@@ -183,7 +184,9 @@ def test_exclusion_requires_decision_and_never_proves_its_acceptance() -> None:
     )
 
 
-def test_mandatory_floor_full_identity_and_current_corpus_cannot_be_weakened_by_profile() -> None:
+def test_mandatory_floor_full_identity_and_current_corpus_cannot_be_weakened_by_profile(
+    pytestconfig: pytest.Config,
+) -> None:
     """A fresh signature cannot repair ambiguous metadata, duplicate rules or declared floor removal."""
     actual, limits = project_profile(), budget(size=30000)
     invalid = (
@@ -194,7 +197,6 @@ def test_mandatory_floor_full_identity_and_current_corpus_cannot_be_weakened_by_
         replace(actual, rule_dispositions=()),
         replace(actual, rule_dispositions=(disposition(), disposition())),
         replace(actual, rule_dispositions=(disposition(identity="z"), disposition(identity="a"))),
-        replace(actual, target_maturity=cast(TargetLevel, "caller-choice")),
         replace(actual, local_constraint_digests=("4" * 64, "3" * 64)),
         replace(actual, local_constraint_digests=("3" * 64, "3" * 64)),
         replace(actual, signature=cast(RuleChainV3Signature, "caller-signature")),
@@ -211,11 +213,17 @@ def test_mandatory_floor_full_identity_and_current_corpus_cannot_be_weakened_by_
     for invalid_profile in invalid:
         with pytest.raises(ValueError):
             invalid_profile.to_dict(budget=limits)
+    unknown_level = replace(actual, target_maturity=cast(TargetLevel, "caller-choice"))
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(pytestconfig, "rule_chain_profile_v3", "target_maturity"),
+    ):
+        unknown_level.to_dict(budget=limits)
 
 
-def test_closed_profile_refuses_unknown_fields_body_changes_and_mutable_or_excessive_arrays() -> (
-    None
-):
+def test_closed_profile_refuses_unknown_fields_body_changes_and_mutable_or_excessive_arrays(
+    pytestconfig: pytest.Config,
+) -> None:
     """Both public parser and direct serialization apply complete fixed child owners and bounds."""
     actual, limits = project_profile(), budget(size=30000)
     wire = actual.to_dict(budget=limits)
@@ -228,22 +236,31 @@ def test_closed_profile_refuses_unknown_fields_body_changes_and_mutable_or_exces
     ):
         with pytest.raises(ValueError):
             ProjectProfileV3.from_dict(changed, budget=limits)
-    invalid = (
-        replace(actual, selected_packs=cast(tuple[PackSelectionV3, ...], [selection()])),
-        replace(actual, selected_packs=cast(tuple[PackSelectionV3, ...], ("caller-pack",))),
-        replace(
-            actual, rule_dispositions=cast(tuple[ProfileRuleDisposition1, ...], [disposition()])
-        ),
-        replace(
-            actual, rule_dispositions=cast(tuple[ProfileRuleDisposition1, ...], ("caller-rule",))
-        ),
-        replace(actual, rule_dispositions=(disposition(),) * 33),
-        replace(actual, selected_packs=(selection(),) * 129),
-        replace(actual, local_constraint_digests=cast(tuple[str, ...], [])),
-        replace(actual, local_constraint_digests=("3" * 64,) * 129),
+    packs = (
+        cast(tuple[PackSelectionV3, ...], [selection()]),
+        cast(tuple[PackSelectionV3, ...], ("caller-pack",)),
     )
-    for invalid_profile in invalid:
-        with pytest.raises(ValueError):
+    rules = (
+        cast(tuple[ProfileRuleDisposition1, ...], [disposition()]),
+        cast(tuple[ProfileRuleDisposition1, ...], ("caller-rule",)),
+    )
+    constraints = cast(tuple[str, ...], [])
+    invalid = (
+        *((replace(actual, selected_packs=value), ["selected_packs"]) for value in packs),
+        *((replace(actual, rule_dispositions=value), ["rule_dispositions"]) for value in rules),
+        (replace(actual, rule_dispositions=(disposition(),) * 33), []),
+        (replace(actual, selected_packs=(selection(),) * 129), []),
+        (
+            replace(actual, local_constraint_digests=constraints),
+            ["local_constraint_digests"],
+        ),
+        (replace(actual, local_constraint_digests=("3" * 64,) * 129), []),
+    )
+    for invalid_profile, wrong in invalid:
+        with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "rule_chain_profile_v3", *wrong),
+        ):
             invalid_profile.to_dict(budget=limits)
     for bounds in (budget(size=1), budget(size=30000, references=5)):
         with pytest.raises(ValueError):

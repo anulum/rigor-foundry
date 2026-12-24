@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_context_owner_proof import proof
 from test_task_definition import budget
 from test_typed_object_reference import reference
@@ -92,7 +93,7 @@ def test_observation_identity_preserves_boolean_numeric_separation(
         "observation_digest",
     ],
 )
-def test_rehashed_foreign_proof_refuses(field: str) -> None:
+def test_rehashed_foreign_proof_refuses(pytestconfig: pytest.Config, field: str) -> None:
     """Valid enclosing metadata cannot replace the selected source, snapshot or owner."""
     observed = preimage()
     data = bound_proof(observed).to_dict()
@@ -107,7 +108,10 @@ def test_rehashed_foreign_proof_refuses(field: str) -> None:
     )
     with pytest.raises(ValueError, match="differs"):
         observed.verify_proof_binding(changed, budget=budget())
-    with pytest.raises(ValueError, match="actual owner proof"):
+    with (
+        pytest.raises(ValueError, match="actual owner proof"),
+        invalid_arguments(pytestconfig, "context_owner_observations", "proof"),
+    ):
         observed.verify_proof_binding(cast(OwnerProof1, {}), budget=budget())
 
 
@@ -132,7 +136,7 @@ def test_malformed_inline_observation_refuses(data: object) -> None:
         OwnerObservation.from_dict(data)
 
 
-def test_subject_order_collections_headers_and_budgets_refuse() -> None:
+def test_subject_order_collections_headers_and_budgets_refuse(pytestconfig: pytest.Config) -> None:
     """Complete preimages refuse omitted/extra fields, repeated names and foreign subjects."""
     row = OwnerObservation("task.id", "known", "task", "a" * 64)
     for bad in [
@@ -159,5 +163,8 @@ def test_subject_order_collections_headers_and_budgets_refuse() -> None:
             ContextProducerObservation1.from_dict(bad_value, budget=budget())
     with pytest.raises(ValueError, match="reference budget"):
         ContextProducerObservation1.from_dict(data, budget=budget(max_references=2))
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "context_owner_observations", "budget"),
+    ):
         ContextProducerObservation1.from_dict(data, budget=cast(PolicyReadBudget1, {}))

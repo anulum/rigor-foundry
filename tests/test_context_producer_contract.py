@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.context_producer_contract import (
@@ -364,14 +365,26 @@ def test_closed_contract_and_forged_records_refuse() -> None:
         declared.reference()
 
 
-def test_invalid_budget_and_builder_runtime_types_refuse() -> None:
+def test_invalid_budget_and_builder_runtime_types_refuse(pytestconfig: pytest.Config) -> None:
     """Runtime input cannot appoint a budget or substitute an arbitrary root object."""
     declared = contract()
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "context_producer_contract", "budget"),
+    ):
         ContextProducerContract1.from_dict(declared.to_dict(), budget=cast(PolicyReadBudget1, {}))
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "context_producer_contract", "budget"),
+    ):
         contract(limits=cast(PolicyReadBudget1, {}))
-    with pytest.raises(ValueError, match="immutable"):
+    with (
+        pytest.raises(ValueError, match="immutable"),
+        invalid_arguments(pytestconfig, "context_producer_contract", "root_bindings"),
+    ):
         contract(bindings=cast(tuple[ContextRootBinding, ...], []))
-    with pytest.raises(ValueError, match="root binding record"):
+    with (
+        pytest.raises(ValueError, match="root binding record"),
+        invalid_arguments(pytestconfig, "context_producer_contract", "root_bindings"),
+    ):
         contract(bindings=(cast(ContextRootBinding, {}),))

@@ -20,6 +20,7 @@ from tempfile import TemporaryDirectory
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from signing_fixtures import public_key_hex, sign_message
 from test_semantic_transition import _evidence
 
@@ -229,12 +230,18 @@ def test_pack_round_trip_and_exact_external_source_dependencies() -> None:
         ("freshness_policies", "policy_digest", "9" * 64),
     ],
 )
-def test_nested_tamper_is_rejected(component: str, field: str, replacement: str) -> None:
+def test_nested_tamper_is_rejected(
+    pytestconfig: pytest.Config, component: str, field: str, replacement: str
+) -> None:
     """Reject altered clause/freshness component fields within a canonical pack wire."""
     wire = deepcopy(_pack().to_dict())
     entries = cast(list[dict[str, object]], wire[component])
     entries[0][field] = replacement
-    with pytest.raises(ValueError):
+    wrong = ["mode"] if field == "mode" else []
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(pytestconfig, "rule_chain_pack_v2", *wrong),
+    ):
         StandardPackV2.from_dict(wire)
 
 
@@ -414,7 +421,7 @@ def test_clause_links_exact_successor_statement_and_receipt(tmp_path: Path) -> N
     assert not replace(linked, successor_id="forged").matches_proposal_source(proposal)
 
 
-def test_immutable_and_mutable_policy_modes_are_explicit() -> None:
+def test_immutable_and_mutable_policy_modes_are_explicit(pytestconfig: pytest.Config) -> None:
     """Round-trip explicit immutable-object policy data and reject unsupported freshness modes."""
     immutable = FreshnessPolicyV2.build(
         policy_id="core/immutable",
@@ -426,7 +433,10 @@ def test_immutable_and_mutable_policy_modes_are_explicit() -> None:
         proof_adapter_id="object-adapter",
     )
     assert FreshnessPolicyV2.from_dict(immutable.to_dict()) == immutable
-    with pytest.raises(ValueError, match="unsupported"):
+    with (
+        pytest.raises(ValueError, match="unsupported"),
+        invalid_arguments(pytestconfig, "rule_chain_pack_v2", "mode"),
+    ):
         FreshnessPolicyV2.build(
             policy_id="core/bad",
             claim_type="file-state",

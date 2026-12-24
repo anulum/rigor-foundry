@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.effect_journal_records_v2 import canonical_journal_json_v2
 from rigor_foundry.extractor_registry_v2 import ExtractorRegistryV2
@@ -127,7 +128,7 @@ def test_unreviewed_registry_bodies_refuse(body: dict[str, object]) -> None:
         ExtractorRegistryV2.from_bytes(canonical_journal_json_v2(body))
 
 
-def test_noncanonical_and_nonbytes_registry_refuse() -> None:
+def test_noncanonical_and_nonbytes_registry_refuse(pytestconfig: pytest.Config) -> None:
     """The registry parser does not normalise a forged byte representation."""
     with pytest.raises(ValueError):
         ExtractorRegistryV2.from_bytes(
@@ -137,5 +138,8 @@ def test_noncanonical_and_nonbytes_registry_refuse() -> None:
         ExtractorRegistryV2.from_bytes(
             b'{"schema":"rigor.extractor-registry.v2","extractors":[],"extractors":[]}'
         )
-    with pytest.raises(ValueError):
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(pytestconfig, "extractor_registry_v2", "payload"),
+    ):
         ExtractorRegistryV2.from_bytes(cast(bytes, "{}"))

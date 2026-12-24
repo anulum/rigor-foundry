@@ -374,6 +374,7 @@ def test_ci_grants_user_namespaces_only_to_bubblewrap() -> None:
         "native-quality",
         "shard-plan",
         "test",
+        "test-types",
         "test-coverage",
         "shard-timings",
         "coverage",
@@ -393,8 +394,8 @@ def test_ci_grants_user_namespaces_only_to_bubblewrap() -> None:
     assert jobs["vscode-host"]["runs-on"] == "${{ matrix.runner }}"
     host_profiles = json.loads((ROOT / "editors/vscode/native/editor-hosts.json").read_text())
     assert jobs["vscode-host"]["strategy"]["matrix"]["include"] == host_profiles["profiles"]
-    assert workflow.count("profile bwrap /usr/bin/bwrap flags=(unconfined)") == 2
-    assert workflow.count("sudo apparmor_parser --replace /etc/apparmor.d/bwrap") == 2
+    assert workflow.count("profile bwrap /usr/bin/bwrap flags=(unconfined)") == 3
+    assert workflow.count("sudo apparmor_parser --replace /etc/apparmor.d/bwrap") == 3
     profiles = [
         body.strip()
         for body in re.findall(
@@ -403,29 +404,29 @@ def test_ci_grants_user_namespaces_only_to_bubblewrap() -> None:
             re.DOTALL,
         )
     ]
-    assert profiles == ["userns,", "userns,"]
-    assert workflow.count('apparmor_restrict_unprivileged_userns)" = 1') == 2
-    assert workflow.count("/usr/bin/bwrap --version") == 2
-    assert workflow.count("/usr/bin/dpkg-query --show") == 4
-    assert workflow.count("0.9.0-1ubuntu0.3") == 2
-    assert workflow.count("python3 -m tools.install_bubblewrap") == 2
-    assert workflow.count("e318903862396f96de3df57264e0158682b952fd3fb53ac23d876413e7b30f71") == 2
+    assert profiles == ["userns,"] * 3
+    assert workflow.count('apparmor_restrict_unprivileged_userns)" = 1') == 3
+    assert workflow.count("/usr/bin/bwrap --version") == 3
+    assert workflow.count("/usr/bin/dpkg-query --show") == 6
+    assert workflow.count("0.9.0-1ubuntu0.3") == 3
+    assert workflow.count("python3 -m tools.install_bubblewrap") == 3
+    assert workflow.count("e318903862396f96de3df57264e0158682b952fd3fb53ac23d876413e7b30f71") == 3
     assert "apt-get install" not in workflow
     # The test shards install the pinned strace by its own verified installer only.
-    assert workflow.count("python3 -m tools.install_strace --destination-dir") == 1
-    assert workflow.count("python3 -m tools.install_strace --verify-installed") == 1
-    assert workflow.count("--disable-userns --assert-userns-disabled") == 4
-    assert workflow.count("/usr/bin/unshare --user -- /usr/bin/true") == 2
-    assert workflow.count("--symlink usr/bin /bin --symlink usr/lib /lib") == 4
-    assert workflow.count("--symlink usr/lib64 /lib64") == 4
-    assert workflow.count("--clearenv -- /usr/bin/true") == 2
-    assert workflow.count("python -m tools.install_trivy") == 1
-    assert workflow.count("python -m tools.install_osv_scanner") == 1
+    assert workflow.count("python3 -m tools.install_strace --destination-dir") == 2
+    assert workflow.count("python3 -m tools.install_strace --verify-installed") == 2
+    assert workflow.count("--disable-userns --assert-userns-disabled") == 6
+    assert workflow.count("/usr/bin/unshare --user -- /usr/bin/true") == 3
+    assert workflow.count("--symlink usr/bin /bin --symlink usr/lib /lib") == 6
+    assert workflow.count("--symlink usr/lib64 /lib64") == 6
+    assert workflow.count("--clearenv -- /usr/bin/true") == 3
+    assert workflow.count("python -m tools.install_trivy") == 2
+    assert workflow.count("python -m tools.install_osv_scanner") == 2
     assert (
         workflow.count(
             "python -m pip install --require-hashes --no-build-isolation -r requirements/security.txt"
         )
-        == 1
+        == 2
     )
     assert workflow.index("python -m tools.install_trivy") < workflow.index(
         "python -m tools.run_test_shard --index"

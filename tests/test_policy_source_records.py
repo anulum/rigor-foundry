@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_context_owner_implementation import implementation_budget
 from test_discovery_source_receipt import receipt
 from test_native_source_pin import _pin
@@ -116,12 +117,17 @@ def test_closed_original_record_fields_and_fixed_versions_refuse(tmp_path: Path)
             parse_context_source_target(foreign, data, budget=implementation_budget())
 
 
-def test_original_record_budgets_types_and_noncanonical_instances_refuse(tmp_path: Path) -> None:
+def test_original_record_budgets_types_and_noncanonical_instances_refuse(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Whole decoded limits and original revalidation precede retained record use."""
     limits = implementation_budget()
     with pytest.raises(ValueError, match="unsupported"):
         parse_policy_source_record("caller", {}, budget=limits)
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "policy_source_records", "budget", "budget"),
+    ):
         parse_policy_source_record("source-capture", {}, budget=cast(PolicyReadBudget1, {}))
     for payload in [{"large": [0] * 8}, {"nested": {"deeper": []}}, {"tuple": (0,) * 8}]:
         with pytest.raises(ValueError, match="budget"):

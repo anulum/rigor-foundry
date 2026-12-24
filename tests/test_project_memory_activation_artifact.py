@@ -15,6 +15,7 @@ from dataclasses import replace
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_project_memory_activation_publication import (
     layout_for,
     prepare,
@@ -66,10 +67,14 @@ def test_complete_intent_artifact_matches_independent_model_preparation(version:
 
 
 @pytest.mark.parametrize("budget", [True, 0, -1, 1.5, 2**53])
-def test_invalid_exact_budget(budget: object) -> None:
+def test_invalid_exact_budget(pytestconfig: pytest.Config, budget: object) -> None:
     """Reject non-integral, boolean and out-of-range artifact capacity declarations."""
     p = proposal()
-    with pytest.raises(ValueError, match="positive exact"):
+    wrong = ["max_artifact_bytes"] if isinstance(budget, float) else []
+    with (
+        pytest.raises(ValueError, match="positive exact"),
+        invalid_arguments(pytestconfig, "project_memory_activation_artifact", *wrong),
+    ):
         encode_project_memory_activation_artifact(
             prepare(p, layout_for(p)), max_artifact_bytes=cast(int, budget)
         )

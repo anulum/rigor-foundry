@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.cra_policy import CraPolicy
 from rigor_foundry.ignored_inventory import IgnoredInventoryDeclaration
@@ -88,7 +89,9 @@ def test_not_applicable_is_inert_and_required_scope_rejects_ambiguous_evidence()
         {"state_evidence_id": "bad id"},
     ],
 )
-def test_required_policy_rejects_invalid_fields(changes: dict[str, object]) -> None:
+def test_required_policy_rejects_invalid_fields(
+    pytestconfig: pytest.Config, changes: dict[str, object]
+) -> None:
     """Activation fields are exact and portable."""
     values: dict[str, object] = {
         "applicability": "required",
@@ -98,8 +101,27 @@ def test_required_policy_rejects_invalid_fields(changes: dict[str, object]) -> N
         "state_evidence_id": "cra-state",
     }
     values.update(changes)
-    with pytest.raises(ValueError):
+    wrong = ["applicability"] if "applicability" in changes else []
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(pytestconfig, "cra_policy", *wrong),
+    ):
         CraPolicy.build(**values)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("value", ["widget", "", 4, ["widget"]])
+@pytest.mark.parametrize("field", ["product_key", "disclosure_policy_path", "state_evidence_id"])
+def test_a_document_without_a_scope_declares_no_evidence(field: str, value: object) -> None:
+    """The reason stays the same whatever stands in the field."""
+    inactive = CraPolicy.build(
+        applicability="not-applicable",
+        rationale="No product with digital elements is placed on the market.",
+        product_key=None,
+        disclosure_policy_path=None,
+        state_evidence_id=None,
+    )
+    with pytest.raises(ValueError, match="must not declare product evidence"):
+        CraPolicy.from_dict({**inactive.to_dict(), field: value})
 
 
 def test_policy_schema_versions_reject_unknown_or_mixed_shapes() -> None:

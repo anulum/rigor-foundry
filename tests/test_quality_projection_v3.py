@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_atomic_rule import rule
 from test_control_definition_v2 import qualitative_control
 from test_policy_model_inputs import budget
@@ -290,7 +291,9 @@ def test_complete_mixed_projection_preserves_every_selected_control(conditional:
     validate_quality_projection((), (), budget=budget())
 
 
-def test_missing_extra_duplicate_or_reordered_rows_cannot_hide_a_selected_control() -> None:
+def test_missing_extra_duplicate_or_reordered_rows_cannot_hide_a_selected_control(
+    pytestconfig: pytest.Config,
+) -> None:
     """The complete supplied selected cohort is validated, including unselected malformed children."""
     old, new = projection(qualitative=False), projection()
     rows = (old, new)
@@ -307,13 +310,20 @@ def test_missing_extra_duplicate_or_reordered_rows_cannot_hide_a_selected_contro
             ValueError, match=r"missing|no actual selected|sorted and unique|duplicate identity"
         ):
             validate_quality_projection(submitted, owners, budget=budget(size=65536))
-    for bad_rows, bad_controls in [
-        (cast(tuple[QualityProjectionRowV3, ...], list(rows)), selected),
-        (rows, cast(tuple[ControlDefinition | ControlDefinition2, ...], list(selected))),
-        (cast(tuple[QualityProjectionRowV3, ...], ({},)), selected),
-        (rows, cast(tuple[ControlDefinition | ControlDefinition2, ...], ({},))),
+    for bad_rows, bad_controls, wrong in [
+        (cast(tuple[QualityProjectionRowV3, ...], list(rows)), selected, "rows"),
+        (
+            rows,
+            cast(tuple[ControlDefinition | ControlDefinition2, ...], list(selected)),
+            "controls",
+        ),
+        (cast(tuple[QualityProjectionRowV3, ...], ({},)), selected, "rows"),
+        (rows, cast(tuple[ControlDefinition | ControlDefinition2, ...], ({},)), "controls"),
     ]:
-        with pytest.raises(ValueError, match=r"bounded immutable|actual complete"):
+        with (
+            pytest.raises(ValueError, match=r"bounded immutable|actual complete"),
+            invalid_arguments(pytestconfig, "quality_projection_v3", wrong),
+        ):
             validate_quality_projection(bad_rows, bad_controls, budget=budget(size=65536))
     corrupted = replace(control(), evidence=replace(control().evidence, freshness_seconds=0))
     with pytest.raises(ValueError):

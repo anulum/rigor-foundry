@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from signing_fixtures import public_key_hex
 
 from rigor_foundry.semantic_acceptance_policy import (
@@ -110,14 +111,17 @@ def test_reviewer_identity_is_bound_to_policy_key_not_review_claim() -> None:
         ReviewerIdentityPolicy.from_dict(altered)
 
 
-def test_reviewer_policy_rejects_unbound_or_duplicate_keys() -> None:
+def test_reviewer_policy_rejects_unbound_or_duplicate_keys(pytestconfig: pytest.Config) -> None:
     """Every trusted key has one and only one protected reviewer identity."""
     with pytest.raises(ValueError, match="bind each key once"):
         ReviewerIdentityPolicy.build(trust_policy=_policy(), bindings=())
     binding = ReviewerIdentityBinding("fixture-semantic-reviewer", _REVIEWER)
     with pytest.raises(ValueError, match="bind each key once"):
         ReviewerIdentityPolicy.build(trust_policy=_policy(), bindings=(binding, binding))
-    with pytest.raises(ValueError, match="bindings must be a tuple"):
+    with (
+        pytest.raises(ValueError, match="bindings must be a tuple"),
+        invalid_arguments(pytestconfig, "semantic_acceptance_policy", "bindings"),
+    ):
         ReviewerIdentityPolicy.build(
             trust_policy=_policy(), bindings=cast(tuple[ReviewerIdentityBinding, ...], [binding])
         )

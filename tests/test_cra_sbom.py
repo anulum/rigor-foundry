@@ -13,6 +13,7 @@ import json
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_cra_inventory import cyclonedx, spdx
 
 from rigor_foundry.cra_inventory import SbomFormat
@@ -150,7 +151,7 @@ def test_spdx_external_reference_rules_and_duplicate_package_ids() -> None:
         parse_sbom(encoded(duplicate), "spdx-2.3")
 
 
-def test_component_and_format_bounds_are_enforced() -> None:
+def test_component_and_format_bounds_are_enforced(pytestconfig: pytest.Config) -> None:
     """The public parser enforces its real item bound and closed format vocabulary."""
     document = json.loads(cyclonedx())
     # The count is checked before any component is read, so the bound holds for
@@ -162,7 +163,10 @@ def test_component_and_format_bounds_are_enforced() -> None:
     with pytest.raises(ValueError) as below:
         parse_sbom(encoded(document), "cyclonedx-1.5")
     assert "component limit" not in str(below.value)
-    with pytest.raises(ValueError, match="unsupported"):
+    with (
+        pytest.raises(ValueError, match="unsupported"),
+        invalid_arguments(pytestconfig, "cra_sbom", "sbom_format", "sbom_format"),
+    ):
         parse_sbom(b"{}", cast(SbomFormat, "unknown"))
 
 

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 from test_control_definition_v2 import qualitative_control
 from test_policy_model_inputs import budget
 from test_rule_chain_trust_v3 import selected_roles
@@ -243,7 +244,9 @@ def test_closed_pack_wire_refuses_mixed_versions_unknown_fields_and_detached_bod
             StandardPackV3.from_dict(wire, budget=limits)
 
 
-def test_direct_child_owner_and_complete_identity_invariants_refuse_before_serialization() -> None:
+def test_direct_child_owner_and_complete_identity_invariants_refuse_before_serialization(
+    pytestconfig: pytest.Config,
+) -> None:
     """Direct constructors cannot inject legacy controls, duplicate IDs or mutable cohorts."""
     value = qualitative_pack()
     limits = budget(size=30000)
@@ -263,8 +266,13 @@ def test_direct_child_owner_and_complete_identity_invariants_refuse_before_seria
         ),
         replace(value, pack_digest="d" * 64),
     )
-    for changed in invalid:
-        with pytest.raises(ValueError):
+    for position, changed in enumerate(invalid):
+        # The first two hold controls of another type.
+        wrong = ["controls"] if position < 2 else []
+        with (
+            pytest.raises(ValueError),
+            invalid_arguments(pytestconfig, "rule_chain_pack_v3", *wrong),
+        ):
             changed.to_dict(budget=limits)
 
 

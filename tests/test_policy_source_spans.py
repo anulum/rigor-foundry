@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.policy_read_budget import PolicyReadBudget1
@@ -147,11 +148,19 @@ def test_missing_extra_and_forged_direct_records_refuse() -> None:
         item.verify(b"a")
 
 
-def test_public_verifier_rejects_wrong_runtime_record_types(tmp_path: Path) -> None:
+def test_public_verifier_rejects_wrong_runtime_record_types(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
     """Unparsed objects cannot reach the source reader as accepted span records."""
-    with pytest.raises(ValueError, match="budget is required"):
+    with (
+        pytest.raises(ValueError, match="budget is required"),
+        invalid_arguments(pytestconfig, "policy_source_spans", "budget"),
+    ):
         verify_policy_source_spans({}, (), budget=cast(PolicyReadBudget1, {}))
-    with pytest.raises(ValueError, match="span record is required"):
+    with (
+        pytest.raises(ValueError, match="span record is required"),
+        invalid_arguments(pytestconfig, "policy_source_spans", "spans"),
+    ):
         verify_policy_source_spans(
             {"source": tmp_path / "absent"},
             (cast(SourceSpan1, {}),),

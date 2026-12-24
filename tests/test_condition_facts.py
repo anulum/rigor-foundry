@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.condition_facts import ConditionFact, ConditionTruth, ObservationState
 from rigor_foundry.condition_language import ConditionValue
@@ -77,9 +78,15 @@ def test_absent_and_unknown_cannot_carry_a_hidden_value(state: str, value: objec
 
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf"), {}, [[1]]])
-def test_nonfinite_and_nested_values_refuse_at_both_entrypoints(value: object) -> None:
+def test_nonfinite_and_nested_values_refuse_at_both_entrypoints(
+    pytestconfig: pytest.Config, value: object
+) -> None:
     """Only finite scalar values or flat scalar arrays cross the observation boundary."""
-    with pytest.raises(ValueError):
+    wrong = [] if isinstance(value, float) else ["value"]
+    with (
+        pytest.raises(ValueError),
+        invalid_arguments(pytestconfig, "condition_facts", *wrong),
+    ):
         ConditionFact.known(cast(ConditionValue, value))
     with pytest.raises(ValueError):
         ConditionFact.from_dict({"state": "known", "value": value})

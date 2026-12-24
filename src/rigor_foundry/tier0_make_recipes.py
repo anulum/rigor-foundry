@@ -55,8 +55,8 @@ class _Variables:
     values: dict[str, str] = field(default_factory=dict)
     left: int = LONGEST_EXPANSION
 
-    def set(self, name: str, operator: str, value: str) -> None:
-        """Set a variable as ``=``, ``:=``, ``::=``, ``?=`` or ``+=`` does."""
+    def set(self, name: str, operator: str | None, value: str) -> None:
+        """Set a variable as ``=`` (operator ``None``), ``:=``, ``::=``, ``?=`` or ``+=`` does."""
         if name in self.values and operator == "?":
             return
         if name in self.values and operator == "+":
@@ -112,7 +112,7 @@ def _called_targets(commands: str, default: str) -> list[str]:
         if any(word.startswith(_ANOTHER_MAKEFILE) for word in words):
             continue
         targets = [word for word in words if not word.startswith("-") and "=" not in word]
-        called += targets or [default]
+        called.extend(targets or [default])
     return called
 
 
@@ -164,7 +164,7 @@ def recipes_run_by(commands: str, makefile: str) -> str:
     for target in waiting:
         for rule in rules.pop(target, []):
             recipe = "\n".join(rule.recipe)
-            lines += rule.recipe
+            lines.extend(rule.recipe)
             waiting += [*rule.prerequisites, *_called_targets(recipe, default)]
             rule.recipe, rule.prerequisites = [], []
     return "\n".join(lines)

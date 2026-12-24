@@ -13,6 +13,7 @@ from copy import deepcopy
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.clause_semantics_set_v2 import ClauseSemanticsSetV2
 from rigor_foundry.effect_journal_records_v2 import canonical_journal_json_v2
@@ -339,9 +340,12 @@ def test_inbox_and_read_roots_are_effect_specific() -> None:
     assert _parse(body).to_dict() == body
 
 
-def test_body_types_and_successor_replay_refuse() -> None:
+def test_body_types_and_successor_replay_refuse(pytestconfig: pytest.Config) -> None:
     """A signed body cannot smuggle alternate versions or successor aliases."""
-    with pytest.raises(ValueError, match="must be bytes"):
+    with (
+        pytest.raises(ValueError, match="must be bytes"),
+        invalid_arguments(pytestconfig, "clause_semantics_set_v2", "payload"),
+    ):
         ClauseSemanticsSetV2.from_bytes(cast(bytes, "not bytes"))
     body = _body()
     body["schema"] = "rigor.clause-semantics-set.v1"

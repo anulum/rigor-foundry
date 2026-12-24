@@ -2699,6 +2699,11 @@ version = "7.0.0"
 wheels = [{ url = "https://files.pythonhosted.org/packages/96/08/ddcdc06225eaad6de0e48e1002b06d919dbde20582d0662c7af51308e5d6/twine-7.0.0-py3-none-any.whl", upload-time = 2026-07-27T15:58:59Z, size = 43204, hashes = { sha256 = "b854164df26db268af05f49aa5c0344b10e27a494343ff05b1e0bad3b135f5a7" } }]
 
 [[packages]]
+name = "typeguard"
+version = "4.7.0"
+wheels = [{ url = "https://files.pythonhosted.org/packages/d3/1e/c766744774d5cdf7733f183b52941ca80e201e9f523900aceb00d832bdb1/typeguard-4.7.0-py3-none-any.whl", upload-time = 2026-12-06T16:49:26Z, size = 38022, hashes = { sha256 = "18464521f97ed12123218be0feaa0ede5ec4e55c09ee30ebe3ada7b2266d5674" } }]
+
+[[packages]]
 name = "types-atheris"
 version = "3.1.0.20261119"
 wheels = [{ url = "https://files.pythonhosted.org/packages/b0/0d/b727672941fa18ed46d648676139386b0b175b558bb6f85f321680ac8587/types_atheris-3.1.0.20261119-py3-none-any.whl", upload-time = 2026-11-19T09:36:11Z, size = 10743, hashes = { sha256 = "5ca523a7e61511ef49bd67e4f54d7c635e33f547b3d91bf7dda974448b07421f" } }]

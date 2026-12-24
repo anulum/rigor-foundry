@@ -11,6 +11,7 @@ import json
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.effect_class_authority_requirement_v2 import (
     AUTHORITY_REQUIREMENT_SCHEMA_V2,
@@ -73,7 +74,10 @@ def test_any_sorted_subset_is_valid_without_implying_selection() -> None:
     )
 
 
-def test_non_bytes_refuse() -> None:
+def test_non_bytes_refuse(pytestconfig: pytest.Config) -> None:
     """Reject non-byte authority-requirement input instead of coercing its type."""
-    with pytest.raises(ValueError, match="must be bytes"):
+    with (
+        pytest.raises(ValueError, match="must be bytes"),
+        invalid_arguments(pytestconfig, "effect_class_authority_requirement_v2", "payload"),
+    ):
         EffectClassAuthorityRequirementV2.from_bytes(cast(bytes, "{}"))

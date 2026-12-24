@@ -13,6 +13,7 @@ from dataclasses import replace
 from typing import cast
 
 import pytest
+from invalid_arguments import invalid_arguments
 
 from rigor_foundry.constraint_evaluator_registry_v2 import (
     BUILTIN_EVALUATORS_V2,
@@ -63,7 +64,9 @@ def test_incomplete_unsorted_or_duplicate_evaluators_refuse(value: list[object])
         ConstraintEvaluatorRegistryV2.from_bytes(_changed(evaluators=value))
 
 
-def test_legacy_fields_wrong_subject_code_or_noncanonical_bytes_refuse() -> None:
+def test_legacy_fields_wrong_subject_code_or_noncanonical_bytes_refuse(
+    pytestconfig: pytest.Config,
+) -> None:
     """Only the fixed evaluator registry shape and canonical encoding are accepted."""
     with pytest.raises(ValueError, match="fields differ"):
         ConstraintEvaluatorRegistryV2.from_bytes(_changed(code_digest="b" * 64))
@@ -76,6 +79,9 @@ def test_legacy_fields_wrong_subject_code_or_noncanonical_bytes_refuse() -> None
         ConstraintEvaluatorRegistryV2.from_bytes(registry.body_bytes + b"\n")
     with pytest.raises(ValueError, match="strict JSON"):
         ConstraintEvaluatorRegistryV2.from_bytes(b'{"schema":"a","schema":"b"}')
-    with pytest.raises(ValueError, match="must be bytes"):
+    with (
+        pytest.raises(ValueError, match="must be bytes"),
+        invalid_arguments(pytestconfig, "constraint_evaluator_registry_v2", "payload"),
+    ):
         ConstraintEvaluatorRegistryV2.from_bytes(cast(bytes, "not bytes"))
     assert replace(registry, registry_digest="b" * 64) != registry
