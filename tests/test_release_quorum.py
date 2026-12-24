@@ -204,8 +204,13 @@ class _Inputs:
     surface: ReleaseSurfaceReferences
 
 
-def _inputs(tmp_path: Path) -> _Inputs:
-    """Assemble every real input a fully evidenced certificate requires."""
+@pytest.fixture(scope="module")
+def inputs(tmp_path_factory: pytest.TempPathFactory) -> _Inputs:
+    """Assemble once every real input a fully evidenced certificate requires.
+
+    The replay takes seconds, and no test can change its frozen records.
+    """
+    tmp_path = tmp_path_factory.mktemp("release")
     candidate = ReleaseCandidateAnchor.build(commit=COMMIT, tree=TREE, version="1.0.0")
     artefacts = _artefacts()
     assessment_digest = canonical_digest(
@@ -246,9 +251,8 @@ def _certify(inputs: _Inputs, **overrides: object) -> ReleaseQuorumCertificate:
     return ReleaseQuorumCertificate.build(**arguments)  # type: ignore[arg-type]
 
 
-def test_full_evidence_seals_a_content_addressed_certificate(tmp_path: Path) -> None:
+def test_full_evidence_seals_a_content_addressed_certificate(inputs: _Inputs) -> None:
     """A candidate with every gate met produces a stable, verifiable certificate."""
-    inputs = _inputs(tmp_path)
     certificate = _certify(inputs)
 
     assert certificate.schema_version == RELEASE_QUORUM_SCHEMA_VERSION
@@ -261,46 +265,40 @@ def test_full_evidence_seals_a_content_addressed_certificate(tmp_path: Path) -> 
     assert ReleaseQuorumCertificate.from_dict(certificate.to_dict()) == certificate
 
 
-def test_replay_that_did_not_fully_succeed_is_rejected(tmp_path: Path) -> None:
+def test_replay_that_did_not_fully_succeed_is_rejected(inputs: _Inputs) -> None:
     """Any non-succeeded historical resolution cannot be certified."""
-    inputs = _inputs(tmp_path)
     degraded = replace(inputs.execution, resolution="partial")
     with pytest.raises(ValueError, match="fully succeeded historical replay"):
         _certify(inputs, execution=degraded)
 
 
-def test_missing_rollback_proof_is_rejected(tmp_path: Path) -> None:
+def test_missing_rollback_proof_is_rejected(inputs: _Inputs) -> None:
     """A replay that retained its temporary workspace cannot be certified."""
-    inputs = _inputs(tmp_path)
     unrolled = replace(inputs.execution, temporary_workspaces_removed=False)
     with pytest.raises(ValueError, match="proven temporary rollback"):
         _certify(inputs, execution=unrolled)
 
 
-def test_observed_runs_below_the_campaign_floor_are_rejected(tmp_path: Path) -> None:
+def test_observed_runs_below_the_campaign_floor_are_rejected(inputs: _Inputs) -> None:
     """Fewer independent runs than the campaign requires fail the quorum."""
-    inputs = _inputs(tmp_path)
     with pytest.raises(ValueError, match="observed runs to meet the campaign floor"):
         _certify(inputs, observed_runs=1)
 
 
-def test_observed_witnesses_below_the_floor_are_rejected(tmp_path: Path) -> None:
+def test_observed_witnesses_below_the_floor_are_rejected(inputs: _Inputs) -> None:
     """Fewer distinct model witnesses than required fail the quorum."""
-    inputs = _inputs(tmp_path)
     with pytest.raises(ValueError, match="observed model witnesses to meet the floor"):
         _certify(inputs, observed_model_witnesses=1)
 
 
-def test_reviewer_quorum_short_of_unique_trusted_keys_is_rejected(tmp_path: Path) -> None:
+def test_reviewer_quorum_short_of_unique_trusted_keys_is_rejected(inputs: _Inputs) -> None:
     """One trusted signature cannot satisfy a two-reviewer quorum."""
-    inputs = _inputs(tmp_path)
     with pytest.raises(ValueError, match="more unique trusted reviewer signatures"):
         _certify(inputs, reviewer_attestations=(inputs.attestations[0],))
 
 
-def test_duplicate_reviewer_key_counts_once(tmp_path: Path) -> None:
+def test_duplicate_reviewer_key_counts_once(inputs: _Inputs) -> None:
     """Two signatures from one key are one vote, not a forged quorum."""
-    inputs = _inputs(tmp_path)
     duplicate = _attestation("reviewer-a", inputs.assessment_digest)
     with pytest.raises(ValueError, match="more unique trusted reviewer signatures"):
         _certify(
@@ -310,9 +308,8 @@ def test_duplicate_reviewer_key_counts_once(tmp_path: Path) -> None:
         )
 
 
-def test_untrusted_or_wrong_decision_signatures_do_not_count(tmp_path: Path) -> None:
+def test_untrusted_or_wrong_decision_signatures_do_not_count(inputs: _Inputs) -> None:
     """Untrusted keys and non-pass decisions never reach the reviewer quorum."""
-    inputs = _inputs(tmp_path)
     untrusted = _attestation("reviewer-c", inputs.assessment_digest)
     blocked = _attestation("reviewer-b", inputs.assessment_digest, decision="blocked")
     with pytest.raises(ValueError, match="more unique trusted reviewer signatures"):
@@ -322,33 +319,29 @@ def test_untrusted_or_wrong_decision_signatures_do_not_count(tmp_path: Path) -> 
         )
 
 
-def test_expired_reviewer_signature_does_not_count(tmp_path: Path) -> None:
+def test_expired_reviewer_signature_does_not_count(inputs: _Inputs) -> None:
     """A review that has lapsed by the evaluation instant is not current."""
-    inputs = _inputs(tmp_path)
     late = datetime(2026, 9, 1, tzinfo=UTC)
     with pytest.raises(ValueError, match="more unique trusted reviewer signatures"):
         _certify(inputs, instant=late)
 
 
-def test_forged_candidate_anchor_is_rejected(tmp_path: Path) -> None:
+def test_forged_candidate_anchor_is_rejected(inputs: _Inputs) -> None:
     """A candidate anchor whose digest was substituted cannot be certified."""
-    inputs = _inputs(tmp_path)
     forged = replace(inputs.candidate, commit="0" * 40)
     with pytest.raises(ValueError, match="candidate anchor digest"):
         _certify(inputs, candidate=forged)
 
 
-def test_forged_artefacts_are_rejected(tmp_path: Path) -> None:
+def test_forged_artefacts_are_rejected(inputs: _Inputs) -> None:
     """An artefact set whose digest was substituted cannot be certified."""
-    inputs = _inputs(tmp_path)
     forged = replace(inputs.artefacts, wheel_sha256=canonical_digest({"artefact": "swap"}))
     with pytest.raises(ValueError, match="release artefacts digest"):
         _certify(inputs, artefacts=forged)
 
 
-def test_forged_surface_is_rejected(tmp_path: Path) -> None:
+def test_forged_surface_is_rejected(inputs: _Inputs) -> None:
     """A surface reference set whose digest was substituted cannot be certified."""
-    inputs = _inputs(tmp_path)
     forged = replace(inputs.surface, pages_digest=canonical_digest({"pages": "swap"}))
     with pytest.raises(ValueError, match="release surface references digest"):
         _certify(inputs, surface=forged)
@@ -381,103 +374,91 @@ def test_candidate_anchor_rejects_a_non_semantic_version() -> None:
         ReleaseCandidateAnchor.build(commit=COMMIT, tree=TREE, version="not-a-version")
 
 
-def test_validate_rejects_a_tampered_certificate_digest(tmp_path: Path) -> None:
+def test_validate_rejects_a_tampered_certificate_digest(inputs: _Inputs) -> None:
     """A certificate whose sealed digest was swapped fails validation."""
-    inputs = _inputs(tmp_path)
     certificate = _certify(inputs)
     tampered = replace(certificate, certificate_digest=canonical_digest({"swap": True}))
     with pytest.raises(ValueError, match="certificate digest does not match"):
         tampered.validate()
 
 
-def test_validate_rejects_a_downgraded_observed_count(tmp_path: Path) -> None:
+def test_validate_rejects_a_downgraded_observed_count(inputs: _Inputs) -> None:
     """Editing an observed count below the floor is caught by validation."""
-    inputs = _inputs(tmp_path)
     certificate = _certify(inputs)
     downgraded = replace(certificate, observed_runs=1)
     with pytest.raises(ValueError, match="observed counts fall below the floor"):
         downgraded.validate()
 
 
-def test_validate_rejects_an_unsupported_schema_version(tmp_path: Path) -> None:
+def test_validate_rejects_an_unsupported_schema_version(inputs: _Inputs) -> None:
     """A certificate carrying an unknown schema version is rejected."""
-    inputs = _inputs(tmp_path)
     certificate = _certify(inputs)
     with pytest.raises(ValueError, match="unsupported release-quorum schema version"):
         replace(certificate, schema_version="9.9").validate()
 
 
-def test_validate_rejects_non_unique_reviewer_keys(tmp_path: Path) -> None:
+def test_validate_rejects_non_unique_reviewer_keys(inputs: _Inputs) -> None:
     """A duplicated reviewer key in the sealed evidence fails validation."""
-    inputs = _inputs(tmp_path)
     certificate = _certify(inputs)
     with pytest.raises(ValueError, match="reviewer keys must be unique"):
         replace(certificate, verified_reviewer_keys=("reviewer-a", "reviewer-a")).validate()
 
 
-def test_validate_rejects_a_reviewer_count_below_threshold(tmp_path: Path) -> None:
+def test_validate_rejects_a_reviewer_count_below_threshold(inputs: _Inputs) -> None:
     """Dropping a sealed reviewer key below the threshold fails validation."""
-    inputs = _inputs(tmp_path)
     certificate = _certify(inputs)
     with pytest.raises(ValueError, match="below the reviewer quorum"):
         replace(certificate, verified_reviewer_keys=("reviewer-a",)).validate()
 
 
-def test_validate_rejects_a_degraded_resolution(tmp_path: Path) -> None:
+def test_validate_rejects_a_degraded_resolution(inputs: _Inputs) -> None:
     """A certificate edited to a non-succeeded resolution fails validation."""
-    inputs = _inputs(tmp_path)
     certificate = _certify(inputs)
     with pytest.raises(ValueError, match="requires a succeeded replay"):
         replace(certificate, execution_resolution="partial").validate()
 
 
-def test_validate_rejects_a_cleared_rollback_flag(tmp_path: Path) -> None:
+def test_validate_rejects_a_cleared_rollback_flag(inputs: _Inputs) -> None:
     """A certificate edited to drop rollback proof fails validation."""
-    inputs = _inputs(tmp_path)
     certificate = _certify(inputs)
     with pytest.raises(ValueError, match="requires proven rollback"):
         replace(certificate, rollback_proven=False).validate()
 
 
-def test_from_dict_rejects_missing_fields(tmp_path: Path) -> None:
+def test_from_dict_rejects_missing_fields(inputs: _Inputs) -> None:
     """A serialised certificate missing a field cannot be parsed."""
-    inputs = _inputs(tmp_path)
     payload = _certify(inputs).to_dict()
     payload.pop("artefacts")
     with pytest.raises(ValueError, match="fields do not match schema"):
         ReleaseQuorumCertificate.from_dict(payload)
 
 
-def test_from_dict_rejects_an_unsupported_schema_version(tmp_path: Path) -> None:
+def test_from_dict_rejects_an_unsupported_schema_version(inputs: _Inputs) -> None:
     """A serialised certificate with an unknown schema version is rejected."""
-    inputs = _inputs(tmp_path)
     payload = _certify(inputs).to_dict()
     payload["schema_version"] = "9.9"
     with pytest.raises(ValueError, match="unsupported release-quorum schema version"):
         ReleaseQuorumCertificate.from_dict(payload)
 
 
-def test_from_dict_rejects_a_non_succeeded_resolution(tmp_path: Path) -> None:
+def test_from_dict_rejects_a_non_succeeded_resolution(inputs: _Inputs) -> None:
     """A serialised certificate with a degraded resolution is rejected."""
-    inputs = _inputs(tmp_path)
     payload = _certify(inputs).to_dict()
     payload["execution_resolution"] = "partial"
     with pytest.raises(ValueError, match="requires a succeeded replay"):
         ReleaseQuorumCertificate.from_dict(payload)
 
 
-def test_from_dict_rejects_a_cleared_rollback_flag(tmp_path: Path) -> None:
+def test_from_dict_rejects_a_cleared_rollback_flag(inputs: _Inputs) -> None:
     """A serialised certificate that dropped rollback proof is rejected."""
-    inputs = _inputs(tmp_path)
     payload = _certify(inputs).to_dict()
     payload["rollback_proven"] = False
     with pytest.raises(ValueError, match="requires proven rollback"):
         ReleaseQuorumCertificate.from_dict(payload)
 
 
-def test_from_dict_rejects_non_list_reviewer_keys(tmp_path: Path) -> None:
+def test_from_dict_rejects_non_list_reviewer_keys(inputs: _Inputs) -> None:
     """The serialised reviewer-key evidence must be a list."""
-    inputs = _inputs(tmp_path)
     payload = _certify(inputs).to_dict()
     payload["verified_reviewer_keys"] = "reviewer-a"
     with pytest.raises(ValueError, match="verified_reviewer_keys must be a list"):
@@ -491,9 +472,8 @@ def test_require_resolution_rejects_a_non_succeeded_literal() -> None:
         _require_resolution("failed")
 
 
-def test_anchor_from_dict_rejects_field_and_digest_drift(tmp_path: Path) -> None:
+def test_anchor_from_dict_rejects_field_and_digest_drift(inputs: _Inputs) -> None:
     """The anchor parser rejects unexpected fields and substituted digests."""
-    inputs = _inputs(tmp_path)
     body = inputs.candidate.to_dict()
     with pytest.raises(ValueError, match="anchor fields do not match schema"):
         _anchor_from_dict({**body, "extra": "x"})
