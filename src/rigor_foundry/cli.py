@@ -53,6 +53,7 @@ from .offline_verification_cli import add_offline_verify_command
 from .oscal_cli import add_oscal_commands
 from .plan_admission_cli import add_plan_admission_command
 from .policy_check_cli import add_policy_check_command
+from .profile_lock_cli import add_profile_lock_command
 from .project_profile_cli import add_project_profile_seal_command
 from .provenance_scan_cli import add_provenance_scan_command
 from .render_output import display_text, json_document, markdown_code_span
@@ -696,6 +697,7 @@ def _parser() -> argparse.ArgumentParser:
     add_plan_admission_command(subparsers)
     add_conformance_sign_command(subparsers)
     add_project_profile_seal_command(subparsers)
+    add_profile_lock_command(subparsers)
     add_doctor_command(subparsers, _add_git_trust_arguments, _git_trust_policy)
     add_tier0_audit_command(subparsers, _add_git_trust_arguments, _git_trust_policy)
     add_standards_audit_command(subparsers, _add_git_trust_arguments, _git_trust_policy)

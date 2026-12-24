@@ -23,6 +23,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `python -m tools.check_registers`, also a commit hook, holds the size decisions and
   the coverage residuals against the files as they are. It also refuses a file above the
   number of lines at which its own size decision asks for a new one.
+- `rigor profile-lock` writes the profile lock that the release documents need, from the
+  project profile, the repository's standards profile, the registry and the signed
+  packs. Contradictions are listed and leave no file. Before, only a Python program
+  could make a lock.
 - `rigor project-profile-seal` computes the digests of a project profile that was
   written by hand. Before, only a Python program could make one.
 - `resolve_effective_profile` can take the facts of a repository: its standards

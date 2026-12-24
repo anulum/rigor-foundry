@@ -844,6 +844,40 @@ A whole draft:
 }
 ```
 
+## Profile lock (provisional)
+
+```bash
+rigor profile-lock --project-profile project-profile.json \
+  --repository-profile repository-profile.json --kind flagship \
+  --registry standards.json --pack core.json --pack practices.json \
+  --trust-store trust.json --adapter-locks adapters.json \
+  --toolchain pylock.toml --out profile-lock.json
+```
+
+The provisional `profile-lock` command writes the `EffectiveProfileLock` that the
+[release documents](addendum-g.md) need. It reads files alone and opens no connection.
+
+| Argument | File |
+| --- | --- |
+| project-profile | The sealed project profile, see above |
+| repository-profile, registry, pack, trust-store, owner-decision, kind | The same files and kind as for `rigor standards-audit` |
+| adapter-locks | The locked tools (`rigor.standards.adapter-locks.v1`). Without the file every tool that a control needs is missing, and the lock says so |
+| toolchain | The file that pins the project's tools, such as its dependency lock. The lock holds its SHA-256 |
+
+A pack is admitted, and a control applies, by the same rules as in the standards audit.
+The lock has schema `1.2` and names the repository, its kind and the digests of the
+repository profile and the registry. A CRA policy is not part of it.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | The lock is written. The output counts its controls, those that apply and the missing tools |
+| 1 | Nothing is written. The output lists each contradiction, such as a fact that the repository profile leaves open or a weakening without a waiver |
+| 2 | Nothing is written. A file is malformed, a pack is refused or the output file exists |
+
+`--dry-run` admits dry-run packs and another registry than the pinned one, named by
+`--registry-sha256`. The standards audit of such packs is a dry run too, so release
+documents from this lock say that they are a rehearsal.
+
 ## Check a repository policy
 
 ```bash
