@@ -25,6 +25,8 @@ becomes an implicit pass.
   export against a Git commit and prepare six files for review.
 - [Locking the gate tools](adapter-statements.md) defines the four digests of an
   adapter lock and how a release host checks them.
+- [Record folders of registered projects](record-folders.md) describes the file that
+  names them and what a registry cutover checks.
 - [Validation](validation.md) distinguishes focused local evidence from the
   exhaustive remote gates.
 - [Security](security.md) defines the adversarial repository boundary.

@@ -165,7 +165,7 @@ def validate_project_memory_activation_plan(
         raise ProjectMemoryActivationPlanInvalid("activation requires every predecessor consumer")
     by_id = {p.consumer_id: p for p in prior}
     for output in prior:
-        validate_consumer_output_for_registry(previous, output)
+        validate_consumer_output_for_registry(previous, output, installed=True)
     for update in cutover.updates:
         old = by_id[update.consumer_id]
         if update.expected_sha256 != old.output_sha256:

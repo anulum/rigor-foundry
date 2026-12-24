@@ -10,9 +10,11 @@
 from __future__ import annotations
 
 import argparse
+import json
 from collections.abc import Sequence
 from pathlib import Path
 
+from rigor_foundry.project_record_survey import RecordFoldersInvalid, survey_record_folders
 from rigor_foundry.project_registry_cutover import (
     ProjectRegistryConsumerUpdate,
     ProjectRegistryCutoverPlan,
@@ -99,10 +101,26 @@ def _build_plan(arguments: argparse.Namespace) -> ProjectRegistryCutoverPlan:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Validate or apply one plan while emitting only fixed status lines."""
+    """Validate or apply one plan, and list what the record folders and it do not share.
+
+    A failure prints a fixed line. Only a missing record folder is named, because its name
+    comes from the registry. The names of unregistered folders come from the file system
+    and are printed as JSON strings.
+
+    Parameters
+    ----------
+    argv : Sequence[str] | None, default=None
+        The arguments; without them those of the process.
+
+    Returns
+    -------
+    int
+        0 when the plan is valid or committed, 1 otherwise.
+    """
     arguments = build_parser().parse_args(argv)
     try:
         plan = _build_plan(arguments)
+        survey = survey_record_folders(arguments.monorepo.resolve(strict=True), plan.candidate)
         if arguments.apply:
             apply_project_registry_cutover(
                 arguments.monorepo,
@@ -110,11 +128,18 @@ def main(argv: Sequence[str] | None = None) -> int:
                 arguments.transaction_root,
                 plan,
             )
+    except RecordFoldersInvalid as error:
+        print(f"project-registry-cutover: FAIL: {error}")
+        return 1
     except (OSError, RuntimeError, ValueError):
         print("project-registry-cutover: FAIL")
         return 1
     outcome = "COMMITTED" if arguments.apply else "VALID"
     print(f"project-registry-cutover: {outcome}")
+    for folder in survey.absent:
+        print(f"no record folder yet: {json.dumps(folder)}")
+    for folder in survey.unregistered:
+        print(f"record folder of no registered group or project: {json.dumps(folder)}")
     return 0
 
 

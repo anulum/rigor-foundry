@@ -61,6 +61,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   binding `project-memory-activation-plan-binding.v3` read the session logs and
   handovers of a project from a folder of the owning group. The earlier versions keep
   their folders.
+- The `coordination-resolver` file of a project registry is computed from the registry and
+  names the folders of the grouped records (`gotm-project-coordination-resolver.v2`).
+  `build_registry_consumer_outputs` takes no payload for it any more. A cutover refuses a
+  missing folder of an area or of a group, and lists the folders that only the registry or
+  only the file system has. The earlier version can be replaced and restored, but not
+  installed again; see [Record folders](docs/record-folders.md).
 - `python -m tools.preflight` runs every static check of the hosted quality job, read
   from its workflow. Six of them ran only after the push before, among them the workflow
   guard and the format check. A hosted command without a decision stops the preflight.

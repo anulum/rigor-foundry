@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from .internal_storage import atomic_replace_text, exclusive_lock, fsync_directory, write_new_text
+from .project_record_survey import RecordFoldersInvalid, survey_record_folders
 from .project_registry_models import (
     PROJECT_REGISTRY_MAX_BYTES,
     PROJECT_REGISTRY_MAX_CONSUMER_BYTES,
@@ -469,6 +470,14 @@ def _verify_live_state(
             raise ProjectRegistryCutoverInvalid("current consumer does not match the candidate")
 
 
+def _require_record_folders(root: Path, candidate: ProjectRegistry) -> None:
+    """Refuse to install a coordination resolver for another layout of the record folders."""
+    try:
+        survey_record_folders(root, candidate)
+    except RecordFoldersInvalid as exc:
+        raise ProjectRegistryCutoverInvalid(str(exc)) from exc
+
+
 def apply_project_registry_cutover(
     monorepo_root: Path,
     registry_path: str,
@@ -497,7 +506,9 @@ def apply_project_registry_cutover(
     Raises
     ------
     ProjectRegistryCutoverInvalid
-        If validation, application, verification or rollback fails.
+        If validation, application, verification or rollback fails, or if the registry
+        declares a coordination resolver and a record folder of an area or of a group is
+        missing. Nothing is written in that case, and no folder is created.
     """
     root = _validate_root(monorepo_root, "monorepo root")
     transactions = _validate_root(transaction_root, "transaction root", owner_only=True)
@@ -537,6 +548,7 @@ def apply_project_registry_cutover(
                         "current registry digest precondition failed"
                     )
             validate_project_registry_transition(previous, plan.candidate)
+            _require_record_folders(root, plan.candidate)
             priors: list[_PriorTarget] = []
             total = len(plan.candidate.to_bytes()) + len(registry_prior or b"")
             for path, update in zip(consumer_paths, plan.updates, strict=True):
@@ -552,7 +564,9 @@ def apply_project_registry_cutover(
                     try:
                         current_output = ProjectRegistryConsumerOutput.from_bytes(payload)
                         if previous is not None:
-                            validate_consumer_output_for_registry(previous, current_output)
+                            validate_consumer_output_for_registry(
+                                previous, current_output, installed=True
+                            )
                     except ProjectRegistryInvalid as exc:
                         raise ProjectRegistryCutoverInvalid(
                             "current consumer output is invalid"
@@ -642,7 +656,7 @@ def load_project_registry_state(monorepo_root: Path, registry_path: str) -> Proj
             if output_payload is None:
                 raise ProjectRegistryCutoverInvalid("current consumer output is absent")
             output = ProjectRegistryConsumerOutput.from_bytes(output_payload)
-            validate_consumer_output_for_registry(registry, output)
+            validate_consumer_output_for_registry(registry, output, installed=True)
     except ProjectRegistryInvalid as exc:
         raise ProjectRegistryCutoverInvalid("registry state is invalid") from exc
     return registry

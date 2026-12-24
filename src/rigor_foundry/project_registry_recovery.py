@@ -281,7 +281,7 @@ def _load_bundle(
             if prior_consumer is None or previous is None:
                 raise ProjectRegistryCutoverInvalid("required prior consumer snapshot is absent")
             prior_output = ProjectRegistryConsumerOutput.from_bytes(prior_consumer)
-            validate_consumer_output_for_registry(previous, prior_output)
+            validate_consumer_output_for_registry(previous, prior_output, installed=True)
             if prior_output.output_sha256 != record.expected_sha256:
                 raise ProjectRegistryCutoverInvalid("prior consumer digest does not match journal")
         elif prior_consumer is not None:

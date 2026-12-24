@@ -224,6 +224,12 @@ _SCHEMA_DISCOVERY_EXCLUSIONS = {
     "project_registry_models.PROJECT_REGISTRY_SCHEMA_VERSION": (
         "private monorepo coordination format, not a consumer-facing 1.0 interchange identifier"
     ),
+    "project_registry_views.PROJECT_COORDINATION_RESOLVER_SCHEMA_VERSION": (
+        "private generated record-folder view, not a consumer-facing 1.0 interchange identifier"
+    ),
+    "project_registry_views.REPLACED_COORDINATION_RESOLVER_SCHEMA_VERSION": (
+        "earlier private record-folder view, read only as the state that a cutover replaces"
+    ),
     "project_registry_views.PROJECT_GROUP_VIEW_SCHEMA_VERSION": (
         "private generated group-memory view, not a consumer-facing 1.0 interchange identifier"
     ),

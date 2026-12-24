@@ -17,6 +17,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final
 
+COORDINATION_FOLDER: Final = ".coordination"
+"""The coordination folder of a deployment, which holds the areas of its records."""
+
 
 @dataclass(frozen=True)
 class RecordLayout:

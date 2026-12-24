@@ -13,7 +13,9 @@ import hashlib
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Final
 
+from .project_record_folders import COORDINATION_FOLDER, GROUPED_RECORDS
 from .project_registry_models import (
     PROJECT_REGISTRY_CONSUMER_KINDS,
     PROJECT_REGISTRY_MAX_CONSUMER_BYTES,
@@ -39,6 +41,10 @@ PROFILED_MEMORY_REGISTRY_BINDING_SCHEMA_VERSION = "project-memory-registry-bindi
 PROJECT_REGISTRY_CONSUMER_SCHEMA_VERSION = "gotm-project-registry-consumer.v1"
 PROJECT_GROUP_VIEW_SCHEMA_VERSION = "gotm-project-group-view.v1"
 PROJECT_MEMORY_REGISTRY_BINDING_SCHEMA_VERSION = "gotm-project-memory-registry-binding.v1"
+PROJECT_COORDINATION_RESOLVER_SCHEMA_VERSION = "gotm-project-coordination-resolver.v2"
+REPLACED_COORDINATION_RESOLVER_SCHEMA_VERSION = "gotm-project-coordination-resolver.v1"
+"""The version whose payload the caller supplied. It is read, but not installed again."""
+
 _GENERATION_ID = re.compile(r"[0-9]{8}T[0-9]{12}Z")
 
 _OUTPUT_FIELDS = frozenset(
@@ -227,31 +233,106 @@ def build_project_index_output(
     return ProjectRegistryConsumerOutput.build(registry, consumer, payload)
 
 
+def build_coordination_resolver_output(
+    registry: ProjectRegistry,
+    consumer: ProjectRegistryConsumer,
+) -> ProjectRegistryConsumerOutput:
+    """Name the folder of the session logs and that of the handovers of each project.
+
+    A path says where the records of a project stand or will stand. It is no proof that
+    the folder exists.
+
+    Parameters
+    ----------
+    registry : ProjectRegistry
+        The registry whose projects are named.
+    consumer : ProjectRegistryConsumer
+        Its declared coordination resolver.
+
+    Returns
+    -------
+    ProjectRegistryConsumerOutput
+        The output, computed from the registry alone.
+
+    Raises
+    ------
+    ProjectRegistryInvalid
+        If the consumer is of another kind, or the registry has a deployment profile,
+        which names its own layers.
+    """
+    if consumer.kind != "coordination-resolver":
+        raise ProjectRegistryInvalid("consumer is not a coordination resolver")
+    if registry.profile is not None:
+        raise ProjectRegistryInvalid("a profiled registry has no coordination resolver yet")
+    projects: list[dict[str, object]] = []
+    for project in registry.projects:
+        sessions, handovers = GROUPED_RECORDS.folders(
+            group_id=project.owning_group_id, project_id=project.project_id
+        )
+        projects.append(
+            {
+                "project_id": project.project_id,
+                "owning_group_id": project.owning_group_id,
+                "sessions_path": f"{COORDINATION_FOLDER}/{sessions}",
+                "handovers_path": f"{COORDINATION_FOLDER}/{handovers}",
+            }
+        )
+    payload: dict[str, object] = {
+        "schema_version": PROJECT_COORDINATION_RESOLVER_SCHEMA_VERSION,
+        "projects": projects,
+    }
+    return ProjectRegistryConsumerOutput.build(registry, consumer, payload)
+
+
+_COMPUTED_OUTPUTS: Final = {
+    "coordination-resolver": build_coordination_resolver_output,
+    "group-view": build_group_view_output,
+    "project-index": build_project_index_output,
+}
+"""The kinds of consumers whose output follows from the registry alone."""
+
+
 def build_registry_consumer_outputs(
     registry: ProjectRegistry,
     global_payloads: Mapping[str, Mapping[str, object]],
 ) -> tuple[ProjectRegistryConsumerOutput, ...]:
-    """Build every declared consumer output or fail on an incomplete plan."""
+    """Build every declared consumer output or fail on an incomplete plan.
+
+    Parameters
+    ----------
+    registry : ProjectRegistry
+        The registry that declares the consumers.
+    global_payloads : Mapping[str, Mapping[str, object]]
+        The payload of each consumer whose output does not follow from the registry,
+        by its identity.
+
+    Returns
+    -------
+    tuple[ProjectRegistryConsumerOutput, ...]
+        The outputs, in the order of the consumers.
+
+    Raises
+    ------
+    ProjectRegistryInvalid
+        If a payload is missing, or belongs to no such consumer.
+    """
     declared_global = {
         consumer.consumer_id
         for consumer in registry.consumers
-        if consumer.kind not in {"group-view", "project-index"}
+        if consumer.kind not in _COMPUTED_OUTPUTS
     }
     if set(global_payloads) != declared_global:
         raise ProjectRegistryInvalid("global consumer payloads do not match the registry graph")
     outputs: list[ProjectRegistryConsumerOutput] = []
     for consumer in registry.consumers:
-        if consumer.kind == "group-view":
-            output = build_group_view_output(registry, consumer)
-        elif consumer.kind == "project-index":
-            output = build_project_index_output(registry, consumer)
-        else:
-            output = ProjectRegistryConsumerOutput.build(
-                registry,
-                consumer,
-                global_payloads[consumer.consumer_id],
+        build = _COMPUTED_OUTPUTS.get(consumer.kind)
+        outputs.append(
+            ProjectRegistryConsumerOutput.build(
+                registry, consumer, global_payloads[consumer.consumer_id]
             )
-        outputs.append(output)
+            if build is None
+            else build(registry, consumer)
+        )
     return tuple(outputs)
 
 
@@ -310,8 +391,33 @@ def compare_registered_group_paths(
 def validate_consumer_output_for_registry(
     registry: ProjectRegistry,
     output: ProjectRegistryConsumerOutput,
+    *,
+    installed: bool = False,
 ) -> ProjectRegistryConsumer:
-    """Return the exact declaration matched by a digest-bound output."""
+    """Return the exact declaration matched by a digest-bound output.
+
+    Parameters
+    ----------
+    registry : ProjectRegistry
+        The registry that the output is bound to.
+    output : ProjectRegistryConsumerOutput
+        The output.
+    installed : bool, default=False
+        Whether the output is the state that a cutover replaces or a recovery restores.
+        Only then can a coordination resolver have its earlier version, whose payload the
+        caller supplied.
+
+    Returns
+    -------
+    ProjectRegistryConsumer
+        The declaration.
+
+    Raises
+    ------
+    ProjectRegistryInvalid
+        If no declaration matches, or the payload differs from the one that follows from
+        the registry.
+    """
     consumer = next(
         (item for item in registry.consumers if item.consumer_id == output.consumer_id),
         None,
@@ -327,12 +433,14 @@ def validate_consumer_output_for_registry(
     ):
         raise ProjectRegistryInvalid("consumer output does not match its registry declaration")
     ProjectRegistryConsumerOutput.from_bytes(output.to_bytes())
-    if registry.profile is not None:
-        expected = None
-        if consumer.kind == "group-view":
-            expected = build_group_view_output(registry, consumer)
-        elif consumer.kind == "project-index":
-            expected = build_project_index_output(registry, consumer)
-        if expected is not None and output.payload != expected.payload:
+    if consumer.kind == "coordination-resolver":
+        version = output.payload.get("schema_version")
+        if installed and version == REPLACED_COORDINATION_RESOLVER_SCHEMA_VERSION:
+            return consumer
+        if output.payload != build_coordination_resolver_output(registry, consumer).payload:
+            raise ProjectRegistryInvalid("coordination resolver payload differs from registry")
+    elif registry.profile is not None and consumer.kind in _COMPUTED_OUTPUTS:
+        expected = _COMPUTED_OUTPUTS[consumer.kind](registry, consumer)
+        if output.payload != expected.payload:
             raise ProjectRegistryInvalid("profiled consumer payload differs from registry")
     return consumer
