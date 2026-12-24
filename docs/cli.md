@@ -738,6 +738,20 @@ Emission grants nothing. The verifier resolves the signer's key bundle from its 
 trust records and checks namespace approvals separately. The keys are never
 retained.
 
+## Release documents (provisional)
+
+```bash
+rigor release-export --root CHECKOUT --claims conformance/claims.json \
+  --audit STANDARDS.json --lock LOCK.json --snapshot snapshot.json --jobs ci-jobs.json \
+  --profile PROFILE.json --registry REGISTRY.json --receipt RECEIPT.json --output INPUT.json
+rigor release-stage --root CHECKOUT --input INPUT.json --output NEW_DIR
+```
+
+The provisional `release-export` command derives every claim of a release from files, and
+the provisional `release-stage` command writes the six documents from that export into a
+new folder. Both open no connection and end with 2 when an input is refused.
+[Staging conformance evidence](addendum-g.md) describes each file.
+
 ## Conformance statement signature (provisional)
 
 ```bash

@@ -64,7 +64,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `python -m tools.preflight` runs every static check of the hosted quality job, read
   from its workflow. Six of them ran only after the push before, among them the workflow
   guard and the format check. A hosted command without a decision stops the preflight.
-- `python -m rigor_foundry.release_export` writes the input of `rigor_foundry.addendum_g`
+- `rigor release-stage` stages the six release files, as `python -m
+  rigor_foundry.addendum_g` does, without Python's warning about an imported module.
+- `rigor release-export` writes the input of `rigor release-stage`
   from the audit result, the profile lock, the captured settings and CI jobs, and a
   committed claims file. The claims file cannot state a status: each one follows from the
   audit, the standards profile and the newest push run of the commit.

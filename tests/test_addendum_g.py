@@ -134,6 +134,15 @@ def test_stage(checkout: tuple[Path, Row], tmp_path: Path) -> None:
     completed = subprocess.run(command, check=False, capture_output=True, text=True)
     assert completed.returncode == 2
     assert completed.stderr.endswith(" refused input or destination\n")
+    again = tmp_path / "again"
+    command = [sys.executable, "-W", "error", "-m", "rigor_foundry", "release-stage", *args]
+    refused = subprocess.run(command, check=False, capture_output=True, text=True)
+    assert refused.returncode == 2
+    assert refused.stderr == completed.stderr.splitlines(keepends=True)[-1]
+    command[-1] = str(again)
+    completed = subprocess.run(command, check=False, capture_output=True, text=True)
+    assert (completed.returncode, completed.stderr) == (0, "")
+    assert {p.name: p.read_bytes() for p in again.iterdir()} == staged
     assert (root / "README.md").read_bytes() == b"dirty"
 
     assert staged["README.md"].startswith(b"![badge]")

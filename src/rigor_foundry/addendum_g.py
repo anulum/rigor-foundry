@@ -540,27 +540,38 @@ def conformance_inputs(inputs: AddendumInputs) -> ConformanceInputs:
     )
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Publish no files on refusal and never overwrite a repository."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", required=True, type=Path)
-    parser.add_argument("--input", required=True, type=Path)
-    parser.add_argument("--output", required=True, type=Path)
-    args = parser.parse_args(argv)
+def _require_new_folder(root: Path, output: Path) -> None:
+    """Refuse a destination that exists or lies in the checkout."""
+    if output.exists() or output.is_symlink() or output.resolve().is_relative_to(root.resolve()):
+        raise ValueError("new external directory required")
+
+
+def stage_files(root: Path, source: Path, output: Path) -> int:
+    """Stage the six files; publish none on refusal and never overwrite a repository.
+
+    Parameters
+    ----------
+    root : Path
+        The checkout.
+    source : Path
+        The scanner export.
+    output : Path
+        The new folder, outside the checkout.
+
+    Returns
+    -------
+    int
+        0 when the files are staged, 2 when the input or the destination is refused.
+    """
     try:
-        if (
-            args.output.exists()
-            or args.output.is_symlink()
-            or args.output.resolve().is_relative_to(args.root.resolve())
-        ):
-            raise ValueError("new external directory required")
-        files = generate(args.root, json.loads(args.input.read_bytes(), object_pairs_hook=_unique))
-        with TemporaryDirectory(dir=args.output.parent) as stage:
+        _require_new_folder(root, output)
+        files = generate(root, json.loads(source.read_bytes(), object_pairs_hook=_unique))
+        with TemporaryDirectory(dir=output.parent) as stage:
             target = Path(stage) / "outputs"
             target.mkdir(mode=0o700)
             for name, data in files.items():
                 (target / name).write_bytes(data)
-            target.rename(args.output)
+            target.rename(output)
     except (
         ValueError,
         AttributeError,
@@ -574,6 +585,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     print("Staged only. A trusted hybrid signature and release verification are required.")
     return 0
+
+
+def add_stage_arguments(parser: argparse.ArgumentParser) -> None:
+    """Add the checkout, the scanner export and the new folder to a parser."""
+    parser.add_argument("--root", required=True, type=Path)
+    parser.add_argument("--input", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Stage the files that the arguments name; ``rigor release-stage`` does the same."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_stage_arguments(parser)
+    args = parser.parse_args(argv)
+    return stage_files(args.root, args.input, args.output)
 
 
 if __name__ == "__main__":

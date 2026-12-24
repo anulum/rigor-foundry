@@ -4,19 +4,20 @@ Run from an installed environment with a reviewed scanner export and a checkout
 at the exact commit under review. Use a private output parent outside the checkout.
 
 ```sh
-python -m rigor_foundry.addendum_g --root CHECKOUT --input INPUT.json --output NEW_DIR
+rigor release-stage --root CHECKOUT --input INPUT.json --output NEW_DIR
 ```
 
 Exit 0 stages six files. Exit 2 refuses invalid input or an occupied destination.
 The command reads committed Git objects. It never contacts a CI provider, edits
-the checkout, signs, publishes, or changes package metadata.
+the checkout, signs, publishes, or changes package metadata. The older call
+`python -m rigor_foundry.addendum_g` with the same arguments still works.
 
 ## Making the scanner export
 
 This command writes INPUT.json from files. It opens no connection.
 
 ```sh
-python -m rigor_foundry.release_export --root CHECKOUT \
+rigor release-export --root CHECKOUT \
   --claims conformance/claims.json --audit STANDARDS.json --lock LOCK.json \
   --snapshot snapshot.json --jobs ci-jobs.json --profile PROFILE.json \
   --registry REGISTRY.json --standards-profile STANDARDS_PROFILE.json \

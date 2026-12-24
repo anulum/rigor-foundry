@@ -7,15 +7,15 @@
 # RigorFoundry — the input of the release tables, derived from files
 """Write the input of ``rigor_foundry.addendum_g`` for one release.
 
-The command reads files and the commit and opens no connection. Every file has to name
-the same commit. No status is stated by hand: ``release_claims`` derives each one.
+``rigor release-export`` reads files and the commit and opens no connection. Every file has
+to name the same commit. No status is stated by hand: ``release_claims`` derives each one.
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -288,32 +288,8 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
     return ReleaseExport(document, derived)
 
 
-def _parser() -> argparse.ArgumentParser:
-    """Return the parser of the command."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", required=True, type=Path)
-    parser.add_argument("--claims", required=True, metavar="COMMITTED_PATH")
-    for name in ("audit", "lock", "jobs", "snapshot", "profile", "registry", "output"):
-        parser.add_argument(f"--{name}", required=True, type=Path)
-    parser.add_argument("--standards-profile", type=Path)
-    parser.add_argument("--receipt", required=True, type=Path, action="append")
-    return parser
-
-
-def main(argv: Sequence[str] | None = None) -> int:
-    """Write the adapter's input to a new file and print the reason for every status.
-
-    Parameters
-    ----------
-    argv : Sequence[str] | None, default=None
-        The arguments, or ``None`` for those of the process.
-
-    Returns
-    -------
-    int
-        0 when the file was written, 2 when the files were refused and nothing was.
-    """
-    args = _parser().parse_args(argv)
+def _release_export_command(args: argparse.Namespace) -> int:
+    """Write the generator's input to a new file and print the reason for every status."""
     try:
         claimed = args.standards_profile
         files = ReleaseFiles(
@@ -344,5 +320,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     return 0
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+def add_release_export_command(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    """Register the command that derives the claims of a release."""
+    parser = subparsers.add_parser(
+        "release-export",
+        help="Derive the claims of a release from the files of one commit.",
+    )
+    parser.add_argument("--root", required=True, type=Path)
+    parser.add_argument("--claims", required=True, metavar="COMMITTED_PATH")
+    for name in ("audit", "lock", "jobs", "snapshot", "profile", "registry", "output"):
+        parser.add_argument(f"--{name}", required=True, type=Path)
+    parser.add_argument("--standards-profile", type=Path)
+    parser.add_argument("--receipt", required=True, type=Path, action="append")
+    parser.set_defaults(handler=_release_export_command)

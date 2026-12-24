@@ -39,10 +39,11 @@ from release_export_support import (
 )
 
 from rigor_foundry.addendum_g import generate
+from rigor_foundry.cli import main
 from rigor_foundry.effective_profile import AdapterLock
 from rigor_foundry.jcs import jcs_sha256
 from rigor_foundry.release_claims import parse_release_claims
-from rigor_foundry.release_export import ReleaseExport, ReleaseFiles, export_release, main
+from rigor_foundry.release_export import ReleaseExport, ReleaseFiles, export_release
 
 
 def _claims(**changes: Mapping[str, str] | None) -> dict[str, Mapping[str, str]]:
@@ -436,7 +437,7 @@ def test_a_claim_cannot_state_a_status_or_half_a_job(
 def _arguments(release: Release, folder: Path) -> list[str]:
     """Write the files of a release and return the arguments of the command."""
     folder.mkdir()
-    arguments = ["--root", str(release.tree.path), "--claims", CLAIMS]
+    arguments = ["release-export", "--root", str(release.tree.path), "--claims", CLAIMS]
     for name in ("audit", "lock", "jobs", "snapshot", "profile", "registry", "standards_profile"):
         (folder / name).write_bytes(getattr(release.files, name))
         arguments += [f"--{name.replace('_', '-')}", str(folder / name)]
@@ -471,10 +472,10 @@ def test_the_command_without_a_standards_profile_refuses_an_audit_that_had_one(
     assert "the audit used another standards profile" in capsys.readouterr().err
 
 
-def test_the_module_runs_as_a_program(release: Release, tmp_path: Path) -> None:
+def test_the_command_runs_as_a_program(release: Release, tmp_path: Path) -> None:
     """The documented command exits with the status of the export."""
     output = tmp_path / "input.json"
-    command = [sys.executable, "-m", "rigor_foundry.release_export"]
+    command = [sys.executable, "-W", "error", "-m", "rigor_foundry"]
     command += [*_arguments(release, tmp_path / "in"), "--output", str(output)]
     completed = subprocess.run(command, check=False, capture_output=True, text=True)
     assert (completed.returncode, completed.stderr) == (0, "")

@@ -36,6 +36,20 @@ def _command(*options: str, positionals: tuple[str, ...] = ()) -> CliCommandCont
 # New commands remain explicitly checked outside the frozen 1.0 manifest.
 PROVISIONAL_CLI_COMMANDS: Mapping[str, CliCommandContract] = MappingProxyType(
     {
+        "release-export": _command(
+            "--audit",
+            "--claims",
+            "--jobs",
+            "--lock",
+            "--output",
+            "--profile",
+            "--receipt",
+            "--registry",
+            "--root",
+            "--snapshot",
+            "--standards-profile",
+        ),
+        "release-stage": _command("--input", "--output", "--root"),
         "conformance-sign": _command(
             "--ed25519-key",
             "--key-epoch",
