@@ -90,6 +90,9 @@ def test_invalid_documents_refuse_without_partial_value(tmp_path: Path, payload:
         read_policy_document(path, budget=budget())
 
 
+NESTED: dict[str, object] = {"text": '[ ] { } " \\ \\"', "children": [[{}]]}
+
+
 @pytest.mark.parametrize(
     "value",
     [
@@ -101,7 +104,7 @@ def test_invalid_documents_refuse_without_partial_value(tmp_path: Path, payload:
         "astral \U0001f9e0",
         [],
         {},
-        {"text": '[ ] { } " \\ \\"', "children": [[{}]]},
+        NESTED,
     ],
 )
 def test_depth_scanner_respects_escaped_strings_and_json_scalars(

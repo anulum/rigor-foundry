@@ -157,6 +157,7 @@ def _classify(
 ) -> LockedEntry:
     """Classify one entry by its form."""
     hashes = _hashes(entry)
+    notes: tuple[tuple[str, str], ...]
     editable = (("editable", "true"),) if entry.get("editable") is True else ()
     if "git" in entry:
         url = _text(entry, "git") or ""
