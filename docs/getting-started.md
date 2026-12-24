@@ -107,6 +107,28 @@ than being converted into a clean result. Use `review-template`,
 `validate-review`, and an independent campaign before promoting a verified
 finding into the canonical TODO.
 
+## Use the package from Python
+
+The same scan returns a report object. `review_templates` prepares one record per
+candidate, and each stays `needs-evidence` until a reviewer decides:
+
+```python
+from pathlib import Path
+
+from rigor_foundry import report_markdown, review_templates, scan_repository, validate_reviews
+
+report = scan_repository(Path.cwd())
+print(report_markdown(report))
+
+reviews = review_templates(report)
+assert len(reviews) == len(report.candidates)
+assert {review.decision for review in reviews} == {"needs-evidence"}
+assert validate_reviews(report, reviews) == ()
+```
+
+[API stability](api-stability.md) lists the names that stay compatible within a major
+release.
+
 ## Compare reports across an upgrade
 
 Keep the original report and write the new scan to a separate path. Use

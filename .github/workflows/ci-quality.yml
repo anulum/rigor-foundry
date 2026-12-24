@@ -119,6 +119,8 @@ jobs:
         run: python -m tools.check_text_formats
       - name: Wording of the Markdown pages (Vale)
         run: python -m tools.check_prose
+      - name: Documented Python examples
+        run: python -m tools.check_doc_examples
       - name: Links of the Markdown pages (Lychee)
         run: python -m tools.check_links
       - name: Dependency locks against their inputs

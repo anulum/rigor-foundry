@@ -215,7 +215,46 @@ class AdapterSpec:
 
 @dataclass(frozen=True)
 class AuditPolicy:
-    """Repository-local roots, thresholds, enforcement, domains, and native audits."""
+    """Repository-local roots, thresholds, enforcement, domains, and native audits.
+
+    Attributes
+    ----------
+    source_line_threshold : int, default=1000
+        Line count above which a production module becomes a candidate.
+    test_line_threshold : int, default=1000
+        The same bound for a test module.
+    source_roots : tuple[str, ...], default=("src", "lib", "tools", "scripts")
+        Repository-relative folders of the production code.
+    test_roots : tuple[str, ...], default=("tests", "test")
+        Folder names of the tests, matched below any prefix.
+    production_packages : tuple[str, ...], default=()
+        Import names of the production code; read from the folders below ``src`` when empty.
+    module_size_registries : tuple[str, ...], default=()
+        Files that record a decision for each oversized module.
+    canonical_todo : str, default=".rigor/TODO.md"
+        The task list into which accepted candidates are promoted.
+    review_ledger : str, default=".rigor/reviews.json"
+        The file that holds the review records.
+    enforcement_mode : EnforcementMode, default="observe"
+        ``observe`` records, ``ratchet`` refuses new unreviewed debt and ``zero`` also
+        refuses reviewed valid debt.
+    maturity_policy_digest : str | None, default=None
+        Digest of the rule-maturity policy that enforcement expects.
+    audit_domains : tuple[AuditDomainSpec, ...], default=()
+        The declared applicability of each audit domain.
+    native_audits : tuple[AdapterSpec, ...], default=()
+        The external tools that an audit may start.
+    ignored_inventory : tuple[IgnoredInventoryDeclaration, ...], default=()
+        Ignored paths whose content is bound to the report.
+    cra : CraPolicy | None, default=None
+        Scope of the Cyber Resilience Act rules.
+
+    Examples
+    --------
+    >>> policy = AuditPolicy(source_line_threshold=700)
+    >>> AuditPolicy.from_dict(policy.to_dict()) == policy
+    True
+    """
 
     source_line_threshold: int = 1000
     test_line_threshold: int = 1000

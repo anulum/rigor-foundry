@@ -24,8 +24,9 @@ from rigor_foundry.permit_anchor_store_v2 import PermitLedgerAnchorStoreV2
 from rigor_foundry.permit_consumption_ledger_v2 import ConsumedPermitLedgerV2
 from rigor_foundry.recovery_evidence_store_v2 import RecoveryEvidenceStoreV2
 
-# The caller has already provisioned custody and custody/evidence at mode 0700.
-custody = Path("/srv/rigor/custody")
+custody = Path.cwd() / "custody"
+custody.mkdir(mode=0o700)
+(custody / "evidence").mkdir(mode=0o700)
 ledger = ConsumedPermitLedgerV2(custody / "consumed.bin")
 journal = EffectJournalStoreV2(custody / "effect.journal")
 anchor = PermitLedgerAnchorStoreV2(custody / "anchor.bin")

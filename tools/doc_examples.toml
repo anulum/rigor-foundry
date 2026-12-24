@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — types of the values that only a calling application has
+
+# A page with a table here is checked by mypy and not run. Without a table its examples run.
+# Each entry names a value that the examples read and do not make.
+
+["docs/assisted-review.md"]
+report = "rigor_foundry.AuditReport"
+
+["docs/claim-isolation.md"]
+all_claims = "tuple[rigor_foundry.claim_isolation.ExecutionClaim, ...]"
+instant = "datetime.datetime"
+
+["docs/clause-semantics.md"]
+retained_body_bytes = "bytes"
+trusted_state_provider = "collections.abc.Callable[[], contextlib.AbstractContextManager[rigor_foundry.selected_clause_semantics_host_v2.HostSelectedClauseSemanticsStateV2]]"
+
+["docs/compliance-maps.md"]
+assessments = "tuple[rigor_foundry.control_assessment.ControlAssessment, ...]"
+lock = "rigor_foundry.effective_profile.EffectiveProfileLock"
+
+["docs/context-source-models.md"]
+budget = "rigor_foundry.policy_read_budget.PolicyReadBudget1"
+
+["docs/context-source-ownership.md"]
+budget = "rigor_foundry.policy_read_budget.PolicyReadBudget1"
+selected_path = "str"
+selected_raw_sha256 = "str"
+selected_reference = "dict[str, object]"
+
+["docs/cross-repository-campaigns.md"]
+app_snapshot = "rigor_foundry.cross_repository_campaign.RepositorySnapshot"
+capture = "rigor_foundry.cross_repository_capture.CrossRepositoryCapture"
+library_snapshot = "rigor_foundry.cross_repository_campaign.RepositorySnapshot"
+requests = "tuple[rigor_foundry.cross_repository_capture.RepositoryCaptureRequest, ...]"
+
+["docs/dispatch-permit-candidates.md"]
+selected_chain_policies = "rigor_foundry.signed_rule_chain_v2.RuleChainV2TrustRoles"
+selected_permit_issuer_policy = "rigor_foundry.verification_policy.OfflineTrustPolicy"
+selected_utc_time = "datetime.datetime"
+signed_wire_mapping = "dict[str, object]"
+
+["docs/remediation-executor.md"]
+approved_plan = "rigor_foundry.remediation_plan.RemediationPlan"
+base_claim = "rigor_foundry.claim_isolation.ExecutionClaim"
+base_execution = "rigor_foundry.remediation_executor.LaneExecution"
+dependent_claim = "rigor_foundry.claim_isolation.ExecutionClaim"
+dependent_execution = "rigor_foundry.remediation_executor.LaneExecution"
+
+["docs/selected-dispatch-applicability.md"]
+installed_constraint_reader = "collections.abc.Callable[[str, str], rigor_foundry.constraint_evaluators_v2.EvaluatorContextV2]"
+installed_semantics_verifier = "rigor_foundry.selected_clause_semantics_host_v2.HostSelectedClauseSemanticsVerifierV2"
+request = "rigor_foundry.instruction_dispatch.DispatchRequest"
+task_lock_digest = "str"
+task_projection_digest = "str"
+
+["docs/source-universe.md"]
+budget = "rigor_foundry.policy_read_budget.PolicyReadBudget1"
+declared_regions = "tuple[rigor_foundry.policy_source_regions.SourceRegion1, ...]"
+declared_statement_spans = "tuple[rigor_foundry.policy_source_spans.SourceSpan1, ...]"
+observed_code = "rigor_foundry.context_owner_implementation.OwnerImplementationSnapshot"
+original_path = "pathlib.Path"
+selected_byte_count = "int"
+selected_byte_sha256 = "str"
+selected_registry = "rigor_foundry.context_source_lease.RetainedContextSource"
+selected_source_contract = "rigor_foundry.context_source_lease.RetainedContextSource"
+selected_sources = "tuple[rigor_foundry.policy_source_selection.PolicySourceSelection, ...]"
+
+["docs/task-registry-source-owners.md"]
+budget = "rigor_foundry.policy_read_budget.PolicyReadBudget1"
+retained_registry = "rigor_foundry.context_source_lease.RetainedContextSource"
+retained_registry_contract = "rigor_foundry.context_source_lease.RetainedContextSource"
+retained_task = "rigor_foundry.context_source_lease.RetainedContextSource"
+retained_task_contract = "rigor_foundry.context_source_lease.RetainedContextSource"
+selected_actor = "str"
+selected_implementation = "rigor_foundry.context_owner_implementation.OwnerImplementationSnapshot"
+selected_root = "str"

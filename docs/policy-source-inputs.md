@@ -20,7 +20,9 @@ budget = PolicyReadBudget1.build(
     max_references=2_048,
     max_depth=16,
 )
+Path("rules.json").write_text('{"rules": []}', encoding="utf-8")
 document = read_policy_document(Path("rules.json"), budget=budget)
+assert document == {"rules": []}
 ```
 
 The reader rejects duplicate JSON keys, nonfinite numbers, invalid UTF8,

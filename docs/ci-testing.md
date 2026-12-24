@@ -241,6 +241,16 @@ before the site is published.
 
 To run it here, build the site with `make docs-build` first.
 
+## Documented Python examples
+
+`python -m tools.check_doc_examples` holds every example to the code:
+
+- The examples of one page are one program. It runs in a new repository with one committed
+  source file.
+- A page may read values that only the calling application has. `tools/doc_examples.toml`
+  declares their types, and mypy checks such a page instead of running it.
+- The examples in docstrings run through `pytest --doctest-modules`.
+
 ## Links
 
 `python -m tools.check_links` checks the links of every Markdown page with Lychee 0.24.2.

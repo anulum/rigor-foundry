@@ -593,7 +593,19 @@ def _payload() -> dict[str, object]:
 
 
 def stable_contract_manifest() -> dict[str, object]:
-    """Return the deterministic, digest-bound 1.0 compatibility contract."""
+    """Return the deterministic, digest-bound 1.0 compatibility contract.
+
+    Returns
+    -------
+    dict[str, object]
+        The contract; ``contract_digest`` covers every other field.
+
+    Examples
+    --------
+    >>> manifest = stable_contract_manifest()
+    >>> manifest["target_release"], sorted(manifest)[1]
+    ('1.0.0', 'compatibility')
+    """
     payload = _payload()
     encoded = json.dumps(
         payload, allow_nan=False, ensure_ascii=True, separators=(",", ":"), sort_keys=True

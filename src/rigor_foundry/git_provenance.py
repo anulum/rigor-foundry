@@ -114,6 +114,15 @@ class GitTrustPolicy:
         Inclusive three-part Git version lower bound.
     maximum_version_exclusive:
         Exclusive three-part Git version upper bound.
+
+    Examples
+    --------
+    >>> GitTrustPolicy(trusted_roots=("/usr/bin",)).executable
+    'git'
+    >>> GitTrustPolicy(executable="bin/git")
+    Traceback (most recent call last):
+    ...
+    ValueError: relative git executable must be one basename
     """
 
     executable: str = "git"
