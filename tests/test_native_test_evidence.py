@@ -42,13 +42,13 @@ from tools.test_shard_evidence import (
 @pytest.mark.parametrize(
     ("native_platform", "python_version", "hosted", "primary"),
     [
-        ("win32", "3.12.13", True, True),
-        ("win32", "3.12.13", False, False),
-        ("win32", "3.12.13", True, False),
-        ("win32", "3.11.15", True, False),
-        ("win32", "3.13.14", True, False),
-        ("linux", "3.12.13", True, False),
-        ("darwin", "3.12.13", True, False),
+        ("win32", "3.12.16", True, True),
+        ("win32", "3.12.16", False, False),
+        ("win32", "3.12.16", True, False),
+        ("win32", "3.11.18", True, False),
+        ("win32", "3.13.18", True, False),
+        ("linux", "3.12.16", True, False),
+        ("darwin", "3.12.16", True, False),
     ],
 )
 def test_actual_native_inventory_preserves_primary_platform_and_interpreter_boundary(
@@ -96,9 +96,9 @@ def test_empty_or_unsupported_native_inventory_is_refused(tmp_path: Path) -> Non
         Actual empty directory.
     """
     with pytest.raises(ValueError):
-        native_test_files(tmp_path, "linux", "3.12.13", hosted=False)
+        native_test_files(tmp_path, "linux", "3.12.16", hosted=False)
     with pytest.raises(ValueError):
-        native_test_files(ROOT, "unsupported", "3.12.13", hosted=False)
+        native_test_files(ROOT, "unsupported", "3.12.16", hosted=False)
 
 
 def test_hosted_primary_profile_refuses_an_actual_local_source_subset(
@@ -113,7 +113,7 @@ def test_hosted_primary_profile_refuses_an_actual_local_source_subset(
         and actual successful local producer evidence.
     """
     with pytest.raises(ValueError):
-        native_test_files(completed_native, "win32", "3.12.13", hosted=True, role="primary")
+        native_test_files(completed_native, "win32", "3.12.16", hosted=True, role="primary")
 
 
 def test_local_receipt_requires_explicit_local_admission(completed_native: Path) -> None:

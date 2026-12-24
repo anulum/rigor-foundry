@@ -241,7 +241,7 @@ commit in `SOURCE_COMMIT`, and a `SHA256SUMS` manifest. Run
 `sha256sum --check SHA256SUMS` from the extracted artifact to check its files.
 
 The Python documents cover the RigorFoundry wheel installed in fresh
-Python 3.12.13 Linux x64 environments. One uses the base runtime lock and
+Python 3.12.16 Linux x64 environments. One uses the base runtime lock and
 the other uses the lock for the optional provenance extra. The SBOM
 generator and build tools are installed in a separate environment.
 The editor document inventories the production npm lock graph, including
@@ -252,7 +252,7 @@ artifacts require their own inventory evidence.
 ## Tagged release assets
 
 The release assembly workflow inventories the wheel installed with the base
-runtime lock in a fresh Python 3.12.13 Linux x64 environment. Its
+runtime lock in a fresh Python 3.12.16 Linux x64 environment. Its
 `rigor-foundry.cdx.json` uses CycloneDX 1.6 and describes that installation.
 The pre-release workflow supplies the separate optional provenance inventory.
 

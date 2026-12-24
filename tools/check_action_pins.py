@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from pathlib import Path
 
 from tools._repository import ROOT, redacted_guard_exit_code
@@ -20,6 +21,8 @@ CHECKOUT_PREFIX = "actions/checkout@"
 SETUP_PYTHON_PREFIX = "actions/setup-python@"
 PYTHON_VERSION_PATTERN = re.compile(r"^3\.\d+\.\d+$")
 DOCKER_IMAGE_PATTERN = re.compile(r'^\s*image:\s*"?(docker://[^"\s]+)"?\s*$', re.MULTILINE)
+RELEASE_PATTERN = re.compile(r"(?<![\w.])(3\.1[1-9])\.(\d+)(?!\w|\.\d)")
+PAGE_RELEASE_PATTERN = re.compile(r"\bPython\s+`?(3\.1[1-9])\.(\d+)(?!\w|\.\d)")
 OCI_DIGEST_PATTERN = re.compile(r"^docker://[^@\s]+@sha256:[0-9a-f]{64}$")
 
 
@@ -141,6 +144,36 @@ def action_metadata_errors(path: Path) -> list[str]:
     return errors
 
 
+def interpreter_release_errors(sources: Iterable[Path], pages: Iterable[Path]) -> list[str]:
+    """Return each Python version that is used or described in more than one patch release.
+
+    Parameters
+    ----------
+    sources : Iterable[Path]
+        Workflows and action definitions, where each release of a Python version counts.
+    pages : Iterable[Path]
+        Pages, where a release counts when the text names it as ``Python 3.12.16``. The
+        CPython build of a measurement is no statement about the workflows.
+
+    Returns
+    -------
+    list[str]
+        One finding for each version with several releases, with a file for each of them.
+    """
+    found: dict[str, dict[str, str]] = {}
+    for paths, pattern in ((sources, RELEASE_PATTERN), (pages, PAGE_RELEASE_PATTERN)):
+        for path in paths:
+            for match in pattern.finditer(path.read_text(encoding="utf-8")):
+                version, patch = match.groups()
+                found.setdefault(version, {}).setdefault(f"{version}.{patch}", path.name)
+    return [
+        f"Python {version} stands in several patch releases: "
+        + ", ".join(f"{release} in {name}" for release, name in sorted(releases.items()))
+        for version, releases in sorted(found.items())
+        if len(releases) > 1
+    ]
+
+
 def action_pin_errors(root: Path = ROOT) -> list[str]:
     """Return deterministic failures across workflows and action metadata."""
     workflows = sorted(
@@ -166,6 +199,8 @@ def action_pin_errors(root: Path = ROOT) -> list[str]:
     for action in action_files:
         for error in action_metadata_errors(action):
             errors.append(f"{action.relative_to(root).as_posix()}: {error}")
+    pages = sorted((root / "docs").glob("*.md"))
+    errors.extend(interpreter_release_errors([*workflows, *action_files], pages))
     from tools.check_ci_workflows import ci_workflow_errors
     from tools.workflow_downloads import download_errors
     from tools.workflow_hardening import hardening_errors

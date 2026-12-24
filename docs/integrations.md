@@ -48,7 +48,7 @@ jobs:
 The output parents must already exist and both output files must be absent; the
 Action never overwrites a file or creates repository directories. An output
 inside the adopter worktree must be Git-ignored and untracked. The Action
-installs the exact checked-out source revision with Python 3.12.11, the
+installs the exact checked-out source revision with Python 3.12.16, the
 hash-locked build requirements, and the hash-locked runtime requirements. The
 PEP 517 backend and all four of its build dependencies are exact requirements
 as well. Nested `setup-python` is itself pinned to a full commit. Inputs enter

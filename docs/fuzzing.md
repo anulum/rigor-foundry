@@ -33,7 +33,7 @@ in eight is made to the bytes, for the layer that decodes JSON.
 
 ## Running locally
 
-Use Python 3.14.10 for the hash-locked fuzzing environment. Atheris 3.1.0
+Use Python 3.14.11 for the hash-locked fuzzing environment. Atheris 3.1.0
 supports Python 3.11–3.14; the fuzzing toolchain is separate from the primary
 application interpreter. Install its build backends and runtime dependencies
 before running a target for a bounded time:
@@ -58,7 +58,7 @@ the file as an argument.
 ## Continuous integration
 
 The `Fuzz` workflow (`.github/workflows/fuzz.yml`) runs every target for one
-minute on Python 3.14.10 on each pull request, on `main`, and on a weekly schedule. The job
+minute on Python 3.14.11 on each pull request, on `main`, and on a weekly schedule. The job
 fails on any crash and on a target below its floor. The targets are not `pytest` tests and are not
 collected by the suite; they exercise the parsers as adversarial input handlers
 rather than as behavioural unit tests.

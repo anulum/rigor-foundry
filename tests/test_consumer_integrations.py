@@ -41,7 +41,7 @@ def test_consumer_action_is_hash_locked_explicit_and_read_only() -> None:
     assert "staged|full" in action
     assert "maturity-path is required for ratchet and zero modes" in action
     assert "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0" in action
-    assert 'python-version: "3.12.11"' in action
+    assert 'python-version: "3.12.16"' in action
     assert "Tracked policy path relative to repository-root." in action
     assert "absolute or relative to repository-root" not in action
     assert "--require-hashes" in action

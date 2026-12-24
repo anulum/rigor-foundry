@@ -16,7 +16,7 @@ import yaml
 
 from rigor_foundry.workflow_yaml import parse_workflow_yaml
 from tools._repository import ROOT
-from tools.ci_native_workflows import NATIVE_METADATA_ENV
+from tools.ci_native_workflows import NATIVE_METADATA_ENV, PRIMARY_PYTHON
 from tools.ci_native_workflows import PYTHON_VERSIONS as PYTHON_VERSIONS
 from tools.workflow_hardening import HARDEN_RUNNER_STEP
 
@@ -48,7 +48,11 @@ CI_CALL_NAMES = {
 SHARD_COUNT = 8
 REQUIRED_CONTEXTS = [
     {"context": name, "category": name} for name in ("quality", "distribution", "coverage")
-] + [{"context": f"test ({version})", "category": "test"} for version in PYTHON_VERSIONS]
+] + [
+    # The protected branch asks for these names, so they hold no patch release.
+    {"context": f"test ({version.rpartition('.')[0]})", "category": "test"}
+    for version in PYTHON_VERSIONS
+]
 REQUIRED_JOB = {
     "name": "${{ matrix.context }}",
     "if": "${{ always() }}",
@@ -198,7 +202,7 @@ SHARD_PLAN_JOB = {
     "steps": [
         HARDEN_RUNNER_STEP,
         CHECKOUT_STEP,
-        _setup_python("3.12.13"),
+        _setup_python(PRIMARY_PYTHON),
         INSTALL_CI_STEP,
         *(_restore_step(lane) for lane in PYTHON_VERSIONS),
         {

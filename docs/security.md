@@ -296,7 +296,7 @@ docker run --rm --network none --read-only --tmpfs /tmp:rw,size=256m \
     | GHSA-pr9p-wrrx-w388 | wcmatch | 8.5.2 | 1.189.0 | 2027-01-22 |
     | GHSA-q36h-9cxh-6vvp | wcmatch | 8.5.2 | 1.189.0 | 2027-01-22 |
 
-The security job uses Python `3.15.2` and installs the hash-locked security and
+The security job uses Python `3.15.3` and installs the hash-locked security and
 test profiles and the isolated Semgrep environment. Before dependency audits,
 it exercises the actual clean scan, both repository-rule refusals and a missing
 scanner through `tests/test_semgrep_runtime.py`, requiring 100% coverage of that

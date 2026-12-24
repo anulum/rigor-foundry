@@ -14,7 +14,8 @@ from typing import Any
 
 from tools.workflow_hardening import HARDEN_RUNNER_STEP
 
-PYTHON_VERSIONS = ["3.11.15", "3.12.13", "3.13.14"]
+PRIMARY_PYTHON = "3.12.16"
+PYTHON_VERSIONS = ["3.11.18", PRIMARY_PYTHON, "3.13.18"]
 NATIVE_METADATA_ENV = {
     "RIGOR_NATIVE_PRIMARY_EVIDENCE_DIR": "${{ runner.temp }}/rigor-native-primary",
     "RIGOR_NATIVE_WINDOWS_EVIDENCE_DIR": "${{ runner.temp }}/rigor-native-windows",
@@ -22,7 +23,7 @@ NATIVE_METADATA_ENV = {
 NATIVE_METADATA_DOWNLOAD = {
     "uses": "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
     "with": {
-        "name": "native-python-ordinary-win32-3.12.13-${{ github.run_attempt }}",
+        "name": f"native-python-ordinary-win32-{PRIMARY_PYTHON}-${{{{ github.run_attempt }}}}",
         "path": "${{ runner.temp }}/rigor-native-windows",
     },
 }
@@ -116,7 +117,7 @@ NATIVE_JOB: dict[str, Any] = {
 PRIMARY_METADATA_DOWNLOAD = {
     **NATIVE_METADATA_DOWNLOAD,
     "with": {
-        "name": "native-python-primary-win32-3.12.13-${{ github.run_attempt }}",
+        "name": f"native-python-primary-win32-{PRIMARY_PYTHON}-${{{{ github.run_attempt }}}}",
         "path": "${{ runner.temp }}/rigor-native-primary",
     },
 }
@@ -131,7 +132,7 @@ PRIMARY_JOB = {
             **NATIVE_JOB["steps"][2],
             "with": {
                 **NATIVE_JOB["steps"][2]["with"],
-                "python-version": "3.12.13",
+                "python-version": PRIMARY_PYTHON,
                 "cache-dependency-path": NATIVE_RUNTIME_CACHE_PATHS,
             },
         },
@@ -151,7 +152,7 @@ PRIMARY_JOB = {
             **NATIVE_JOB["steps"][-1],
             "with": {
                 **NATIVE_JOB["steps"][-1]["with"],
-                "name": "native-python-primary-win32-3.12.13-${{ github.run_attempt }}",
+                "name": f"native-python-primary-win32-{PRIMARY_PYTHON}-${{{{ github.run_attempt }}}}",
                 "path": ".rigor-native-primary/",
             },
         },
@@ -189,7 +190,7 @@ NATIVE_QUALITY_JOB = {
         {
             "uses": "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
             "with": {
-                "python-version": "3.12.13",
+                "python-version": PRIMARY_PYTHON,
                 "cache": "pip",
                 "cache-dependency-path": "requirements/bootstrap.txt\nrequirements/test.txt\nrequirements/runtime.txt\n",
             },
@@ -210,7 +211,7 @@ UNION_PREREQUISITE_STEP = {
 }
 NATIVE_WHOLE_FILE_STEP = {
     "name": "Enforce complete native backend and maintained-test coverage",
-    "if": "matrix.python-version == '3.12.13'",
+    "if": f"matrix.python-version == '{PRIMARY_PYTHON}'",
     "shell": "bash",
     "run": """set -euo pipefail
 ordinary=()

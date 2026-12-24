@@ -58,7 +58,7 @@ runs:
     - name: Select pinned Python
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
       with:
-        python-version: "3.12.11"
+        python-version: "3.12.16"
     - name: Install exact action and run evidence gate
       shell: bash
       env:

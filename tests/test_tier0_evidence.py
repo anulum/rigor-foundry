@@ -225,7 +225,7 @@ def _make(command: str) -> dict[str, str]:
         ("F22", {".pre-commit-config.yaml": "repos:\n  - hooks:\n      - id: shellcheck\n"}),
         ("F22", _step("uses: ludeeus/action-shellcheck@0")),
         ("F31", _step('with: {python-version: "3.15"}')),
-        ("F31", _step("with: {python-version: 3.15.2}")),
+        ("F31", _step("with: {python-version: 3.15.3}")),
         ("C02", {"pyproject.toml": PROJECT + 'dependencies = ["hypothesis>=6.0"]\n'}),
         ("C02", {"pyproject.toml": PROJECT + 'dependencies = ["hypothesis[numpy] ~= 6.0"]\n'}),
         ("C02", {"pyproject.toml": PROJECT + 'dependencies = ["hypothesis", "pytest"]\n'}),

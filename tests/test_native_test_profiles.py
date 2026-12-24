@@ -24,8 +24,8 @@ from tools.native_test_profiles import (
 
 def test_supported_windows_slot_has_two_disjoint_complete_profiles() -> None:
     """Keep all ordinary owners and exactly the separately required primary owners."""
-    ordinary = native_test_files(ROOT, "win32", "3.12.13", hosted=True)
-    primary = native_test_files(ROOT, "win32", "3.12.13", hosted=True, role="primary")
+    ordinary = native_test_files(ROOT, "win32", "3.12.16", hosted=True)
+    primary = native_test_files(ROOT, "win32", "3.12.16", hosted=True, role="primary")
     complete = {p.relative_to(ROOT).as_posix() for p in ROOT.glob("tests/test_windows_*.py")}
     assert set(ordinary).isdisjoint(primary)
     assert set(ordinary) | set(primary) == complete
@@ -45,29 +45,29 @@ def test_only_the_macos_profile_admits_its_named_modules(tmp_path: Path) -> None
     tmp_path : Path
         Checkout holding one ordinary Windows module and no macOS module.
     """
-    darwin = native_test_files(ROOT, "darwin", "3.12.13", hosted=True)
-    windows = native_test_files(ROOT, "win32", "3.12.13", hosted=True)
-    linux = native_test_files(ROOT, "linux", "3.12.13", hosted=True)
+    darwin = native_test_files(ROOT, "darwin", "3.12.16", hosted=True)
+    windows = native_test_files(ROOT, "win32", "3.12.16", hosted=True)
+    linux = native_test_files(ROOT, "linux", "3.12.16", hosted=True)
     assert darwin == sorted(darwin)
     assert set(darwin) - set(windows) == set(DARWIN_TEST_FILES)
     assert set(windows) <= set(darwin)
     assert linux == windows
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests/test_windows_ordinary.py").write_text("", encoding="utf-8")
-    assert native_test_files(tmp_path, "win32", "3.12.13", hosted=True) == [
+    assert native_test_files(tmp_path, "win32", "3.12.16", hosted=True) == [
         "tests/test_windows_ordinary.py"
     ]
     with pytest.raises(ValueError, match="darwin native test inventory is incomplete"):
-        native_test_files(tmp_path, "darwin", "3.12.13", hosted=True)
+        native_test_files(tmp_path, "darwin", "3.12.16", hosted=True)
 
 
 @pytest.mark.parametrize(
     ("native_platform", "version", "hosted"),
     [
-        ("linux", "3.12.13", True),
-        ("darwin", "3.12.13", True),
-        ("win32", "3.11.15", True),
-        ("win32", "3.12.13", False),
+        ("linux", "3.12.16", True),
+        ("darwin", "3.12.16", True),
+        ("win32", "3.11.18", True),
+        ("win32", "3.12.16", False),
     ],
 )
 def test_primary_role_is_refused_outside_its_admitted_slot(
@@ -110,4 +110,4 @@ def test_primary_role_refuses_linked_or_unrelated_actual_sources(
         else:
             path.write_bytes(actual.read_bytes())
     with pytest.raises(ValueError, match=r"linked|identity differs"):
-        native_test_files(tmp_path, "win32", "3.12.13", hosted=True, role="primary")
+        native_test_files(tmp_path, "win32", "3.12.16", hosted=True, role="primary")

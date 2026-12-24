@@ -16,6 +16,7 @@ from hang_guard import HANG_GUARD_SECONDS
 from tools.check_action_pins import (
     action_metadata_errors,
     action_pin_errors,
+    interpreter_release_errors,
     workflow_errors,
 )
 
@@ -32,7 +33,7 @@ def test_action_guard_rejects_mutable_python_toolchain_selectors(tmp_path: Path)
         "  test:\n"
         "    strategy:\n"
         "      matrix:\n"
-        "        python-version: ['3.11.15', '3.12']\n"
+        "        python-version: ['3.11.18', '3.12']\n"
         "    steps:\n"
         "- uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0\n"
         "  with:\n"
@@ -58,7 +59,7 @@ def test_action_guard_accepts_exact_python_matrix_selector(tmp_path: Path) -> No
         "  test:\n"
         "    strategy:\n"
         "      matrix:\n"
-        "        python-version: ['3.11.15', '3.12.13', '3.13.14']\n"
+        "        python-version: ['3.11.18', '3.12.16', '3.13.18']\n"
         "    steps:\n"
         "      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0\n"
         "        with:\n"
@@ -216,6 +217,32 @@ def test_action_guard_requires_digest_bound_docker_image(tmp_path: Path) -> None
     assert action_metadata_errors(action) == []
 
 
+def test_each_python_version_has_one_patch_release(tmp_path: Path) -> None:
+    """An interpreter that one file leaves behind is named with the files that differ."""
+    workflow = tmp_path / "ci.yml"
+    workflow.write_text(
+        "      - uses: owner/tool@" + "a" * 40 + " # v3.12.3\n"
+        "          python-version: '3.12.16'\n"
+        "          name: native-win32-3.13.18-attempt\n",
+        encoding="utf-8",
+    )
+    action = tmp_path / "action.yml"
+    action.write_text('        python-version: "3.12.11"\n', encoding="utf-8")
+    page = tmp_path / "page.md"
+    page.write_text(
+        "Use Python\n`3.13.17`. Measured on CPython 3.12.3 with protobuf 3.12.4.\n"
+        "It needs Python 3.11 or Python 3.12.16.\n",
+        encoding="utf-8",
+    )
+
+    assert interpreter_release_errors([workflow], [page]) == [
+        "Python 3.13 stands in several patch releases: 3.13.17 in page.md, 3.13.18 in ci.yml"
+    ]
+    assert interpreter_release_errors([workflow, action], []) == [
+        "Python 3.12 stands in several patch releases: 3.12.11 in action.yml, 3.12.16 in ci.yml"
+    ]
+
+
 def test_repository_guard_reports_absent_workflows_and_prefixes_nested_failures(
     tmp_path: Path,
 ) -> None:
@@ -236,17 +263,21 @@ def test_repository_guard_reports_absent_workflows_and_prefixes_nested_failures(
         "    steps:\n"
         "      - uses: owner/unversioned\n"
         "      - name: fetch\n"
-        "        run: curl https://example.org/a\n",
+        "        run: curl https://example.org/a\n"
+        "      - run: uv python install 3.12.16\n",
         encoding="utf-8",
     )
     (actions / "action.yaml").write_text(
         "runs:\n  using: node20\n",
         encoding="utf-8",
     )
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/guide.md").write_text("Use Python 3.12.13.\n", encoding="utf-8")
 
     assert action_pin_errors(tmp_path) == [
         ".github/workflows/ci.yaml: action has no immutable revision: owner/unversioned",
         ".github/actions/example/action.yaml: action must use the composite or Docker runtime",
+        "Python 3.12 stands in several patch releases: 3.12.13 in guide.md, 3.12.16 in ci.yaml",
         ".github/workflows/ci.yaml: job check must start by hardening the runner",
         ".github/workflows/ci.yaml: step fetch must call curl with --retry 5 --retry-all-errors, "
         "--connect-timeout and --max-time",

@@ -603,9 +603,9 @@ def test_stable_required_contexts_execute_the_actual_strict_shell(state: str) ->
         {"context": "quality", "category": "quality"},
         {"context": "distribution", "category": "distribution"},
         {"context": "coverage", "category": "coverage"},
-        {"context": "test (3.11.15)", "category": "test"},
-        {"context": "test (3.12.13)", "category": "test"},
-        {"context": "test (3.13.14)", "category": "test"},
+        {"context": "test (3.11)", "category": "test"},
+        {"context": "test (3.12)", "category": "test"},
+        {"context": "test (3.13)", "category": "test"},
     ]
     assert required["name"] == "${{ matrix.context }}"
     assert required["env"] == {"CATEGORY_RESULT": "${{ needs[matrix.category].result }}"}

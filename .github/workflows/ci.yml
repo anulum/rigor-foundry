@@ -63,11 +63,11 @@ jobs:
             category: distribution
           - context: coverage
             category: coverage
-          - context: test (3.11.15)
+          - context: test (3.11)
             category: test
-          - context: test (3.12.13)
+          - context: test (3.12)
             category: test
-          - context: test (3.13.14)
+          - context: test (3.13)
             category: test
     env:
       CATEGORY_RESULT: ${{ needs[matrix.category].result }}

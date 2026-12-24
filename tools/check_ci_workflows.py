@@ -19,6 +19,7 @@ from tools.ci_editor_workflows import check_editor_jobs
 from tools.ci_native_workflows import (
     NATIVE_COVERAGE_DOWNLOAD,
     NATIVE_WHOLE_FILE_STEP,
+    PRIMARY_PYTHON,
     UNION_PREREQUISITE_STEP,
     check_native_jobs,
 )
@@ -409,7 +410,7 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
         steps[10]
         == {
             "uses": SHARD_UPLOAD["uses"],
-            "if": "matrix.python-version == '3.12.13'",
+            "if": f"matrix.python-version == '{PRIMARY_PYTHON}'",
             "with": {
                 "name": "coverage-python-3.12",
                 "path": "coverage.xml",

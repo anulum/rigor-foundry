@@ -325,7 +325,7 @@ def test_a_planned_module_that_collects_nothing_is_reported_not_refused(tmp_path
 def test_planned_modules_without_items_are_named_in_path_order() -> None:
     """Name each planned module that collected nothing, and nothing when every one did."""
     plan = ShardPlan(
-        "3.12.13",
+        "3.12.16",
         2,
         "module-round-robin-v1",
         None,

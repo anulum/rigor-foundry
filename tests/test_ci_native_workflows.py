@@ -38,7 +38,7 @@ def test_actual_native_workflow_passes_the_public_graph_guard() -> None:
     assert result.returncode == 0, result.stdout + result.stderr
     actual = ci_jobs()
     matrix = actual["native"]["strategy"]["matrix"]
-    assert matrix["python-version"] == ["3.11.15", "3.12.13", "3.13.14"]
+    assert matrix["python-version"] == ["3.11.18", "3.12.16", "3.13.18"]
     assert matrix["platform"] == ["win32", "darwin"]
     assert (
         actual["native"]["steps"][4]["run"] == "python -m tools.run_native_tests --role ordinary"
@@ -88,9 +88,9 @@ def test_changed_native_job_or_consumer_input_is_refused(case: str) -> None:
             for step in jobs["test"]["steps"]
             if step.get("with", {}).get("name")
             != (
-                "native-python-primary-win32-3.12.13-${{ github.run_attempt }}"
+                "native-python-primary-win32-3.12.16-${{ github.run_attempt }}"
                 if case == "primary-metadata"
-                else "native-python-ordinary-win32-3.12.13-${{ github.run_attempt }}"
+                else "native-python-ordinary-win32-3.12.16-${{ github.run_attempt }}"
             )
         ]
     with pytest.raises(ValueError):

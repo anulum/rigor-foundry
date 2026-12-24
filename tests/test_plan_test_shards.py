@@ -39,7 +39,7 @@ from tools.test_shard_schedule import (
     validate_plan,
 )
 
-LANES = ["3.11.15", "3.12.13"]
+LANES = ["3.11.18", "3.12.16"]
 MODULES = [f"tests/test_{name}.py" for name in ("a", "b", "c", "d")]
 
 
@@ -120,8 +120,8 @@ def test_the_real_matrix_runs_exactly_the_planned_lanes_and_shards() -> None:
 
 def test_cache_keys_are_one_per_lane() -> None:
     """Read empty and restored keys, and refuse a pair without '=' or a repeated lane."""
-    assert _cache_keys(["3.12.13=", "3.11.15=k"]) == {"3.12.13": "", "3.11.15": "k"}
-    for pairs in (["3.12.13"], ["3.12.13=", "3.12.13=k"]):
+    assert _cache_keys(["3.12.16=", "3.11.18=k"]) == {"3.12.16": "", "3.11.18": "k"}
+    for pairs in (["3.12.16"], ["3.12.16=", "3.12.16=k"]):
         with pytest.raises(ValueError, match="once per lane"):
             _cache_keys(pairs)
 
@@ -165,17 +165,17 @@ def test_an_evicted_lane_uses_the_newest_other_record_and_says_so(tmp_path: Path
     """Fall back to the newest record of another lane before an even split, naming it."""
     root = suite(tmp_path)
     records = root / "records"
-    lanes = ["3.11.15", "3.12.13", "3.13.14"]
+    lanes = ["3.11.18", "3.12.16", "3.13.18"]
     keys = {
-        "3.11.15": record_file(records, "3.11.15", {"tests/test_a.py": 5.0}, run="8"),
-        "3.12.13": record_file(records, "3.12.13", {"tests/test_b.py": 5.0}, run="9"),
-        "3.13.14": "",
+        "3.11.18": record_file(records, "3.11.18", {"tests/test_a.py": 5.0}, run="8"),
+        "3.12.16": record_file(records, "3.12.16", {"tests/test_b.py": 5.0}, run="9"),
+        "3.13.18": "",
     }
     messages = plan_lanes(root, lanes, 2, records, keys)
-    assert messages["notice"] == ["lane 3.13.14 has no record; it uses lane 3.12.13's"]
-    plan = validate_plan(read_document(lane_plan_path(root, "3.13.14")))
-    assert plan.record is not None and plan.record["lane"] == "3.12.13"
-    assert plan.record["cache_key"] == keys["3.12.13"]
+    assert messages["notice"] == ["lane 3.13.18 has no record; it uses lane 3.12.16's"]
+    plan = validate_plan(read_document(lane_plan_path(root, "3.13.18")))
+    assert plan.record is not None and plan.record["lane"] == "3.12.16"
+    assert plan.record["cache_key"] == keys["3.12.16"]
 
 
 def test_a_record_with_no_current_module_gives_an_announced_even_split(tmp_path: Path) -> None:
@@ -206,7 +206,7 @@ def test_a_record_that_is_not_the_restored_one_is_refused(tmp_path: Path, case: 
         (records / f"{LANES[0]}.json").symlink_to(original)
     else:
         document = json.loads((records / f"{LANES[0]}.json").read_text())
-        document["lane"] = "3.12.13"
+        document["lane"] = "3.12.16"
         (records / f"{LANES[0]}.json").write_text(json.dumps(document))
     with pytest.raises(ValueError):
         plan_lanes(root, LANES[:1], 2, records, keys)

@@ -39,7 +39,7 @@ from tools.test_shard_schedule import (
     validate_timings,
 )
 
-LANE = "3.12.13"
+LANE = "3.12.16"
 MODULES = [f"tests/test_{name}.py" for name in ("a", "b", "c", "d", "e")]
 
 
@@ -166,7 +166,7 @@ def test_a_record_must_have_exactly_its_fields_and_lane() -> None:
     with pytest.raises(ValueError, match="fields"):
         validate_record({**record(), "extra": 1})
     with pytest.raises(ValueError, match="another lane"):
-        validate_record(record(), lane="3.13.14")
+        validate_record(record(), lane="3.13.18")
 
 
 def test_documents_are_bounded_unambiguous_regular_json_objects(tmp_path: Path) -> None:
@@ -279,7 +279,7 @@ def test_a_plan_must_have_exactly_its_fields_lane_and_count() -> None:
     with pytest.raises(ValueError, match="fields"):
         validate_plan({**plan_document(), "extra": 1})
     with pytest.raises(ValueError, match="another lane"):
-        validate_plan(plan_document(), lane="3.13.14")
+        validate_plan(plan_document(), lane="3.13.18")
     with pytest.raises(ValueError, match="count"):
         validate_plan(plan_document(), count=3)
 
