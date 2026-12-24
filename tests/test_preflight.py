@@ -8,6 +8,7 @@
 """Verify local preflight never embeds the exhaustive test suite."""
 
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -17,7 +18,12 @@ from hang_guard import HANG_GUARD_SECONDS
 
 from rigor_foundry.version import __version__
 from tools._repository import ROOT
-from tools.preflight import PreflightStep, preflight_commands, run_preflight_steps
+from tools.preflight import (
+    PreflightStep,
+    preflight_commands,
+    run_preflight,
+    run_preflight_steps,
+)
 
 
 def test_local_preflight_never_embeds_the_exhaustive_test_suite() -> None:
@@ -38,6 +44,31 @@ def test_fast_preflight_omits_distribution_and_documentation_builds() -> None:
     assert " build " not in rendered
     assert "tools.check_descriptive_production_naming" in rendered
     assert "tools.audit" in rendered
+
+
+def test_the_preflight_runs_the_checks_of_the_given_repository(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """The hosted job of that repository decides what runs, and its finding ends both forms."""
+    shutil.copytree(
+        ROOT / "tools", tmp_path / "tools", ignore=shutil.ignore_patterns("__pycache__")
+    )
+    workflow = tmp_path / ".github" / "workflows" / "ci-quality.yml"
+    workflow.parent.mkdir(parents=True)
+    workflow.write_text(
+        "jobs:\n  quality:\n    steps:\n      - run: python -m mypy --strict sample.py\n",
+        encoding="utf-8",
+    )
+    sample = tmp_path / "sample.py"
+    sample.write_text("VALUE: int = None\n", encoding="utf-8")
+    subprocess.run(
+        ["git", "init", "-q", "--template=", str(tmp_path)], check=True, timeout=HANG_GUARD_SECONDS
+    )
+    for fast in (True, False):
+        assert run_preflight(tmp_path, fast=fast) == 1
+        assert "Incompatible types in assignment" in capfd.readouterr().out
+    sample.write_text("VALUE = 1\n", encoding="utf-8")
+    assert run_preflight(tmp_path, fast=True) == 0
 
 
 def test_preflight_stops_when_an_executable_is_unavailable(tmp_path: Path) -> None:

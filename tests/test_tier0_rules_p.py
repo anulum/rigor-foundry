@@ -347,6 +347,9 @@ def test_badges_in_html_and_plain_logos() -> None:
     assert badge_entries('<img alt="no source">\n<img src="https://x/badge.svg">') == [
         ("", "https://x/badge.svg")
     ]
+    assert badge_entries("![a note] without an address, ![CI](https://x/badge.svg)") == [
+        ("CI", "https://x/badge.svg")
+    ]
 
 
 CI = '<img src="https://github.com/x/y/actions/workflows/ci.yml/badge.svg" alt="CI">\n'
