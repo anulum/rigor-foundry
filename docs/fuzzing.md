@@ -25,6 +25,12 @@ contractual failure modes — `ValueError` (its fail-closed contract, of which
 `RecursionError` (CPython's bounded response to deeply nested input). Any other
 exception propagates so the fuzzer records it as a genuine robustness finding.
 
+Random bytes are hardly ever a JSON object, so changed bytes alone never get past the first
+check of a parser. Each target therefore starts from a record that its parser accepts
+(`fuzz/seed_records.py`) and changes one to three of its values at a time: it replaces,
+removes, adds or edits them and keeps the input JSON (`fuzz/record_mutation.py`). One change
+in eight is made to the bytes, for the layer that decodes JSON.
+
 ## Running locally
 
 Use Python 3.14.10 for the hash-locked fuzzing environment. Atheris 3.1.0
@@ -39,15 +45,20 @@ python -m pip install --require-hashes -r requirements/bootstrap.txt
 python -m pip install --require-hashes --no-build-isolation -r requirements/runtime.txt -r requirements/fuzz.txt
 python -m pip install --no-build-isolation --no-deps .
 python fuzz/fuzz_audit_report.py -max_total_time=60
+python -m tools.run_fuzz_targets --seconds 60
 ```
+
+The last command runs every target. It fails when a target crashes, and also when it covers
+fewer points than its floor in `tools/run_fuzz_targets.py`, because a target that does not
+reach its parser ends without a crash as well.
 
 A crash writes a reproducer file to the working directory; replay it by passing
 the file as an argument.
 
 ## Continuous integration
 
-The `Fuzz` workflow (`.github/workflows/fuzz.yml`) runs every target for a
-bounded interval on Python 3.14.10 on each pull request, on `main`, and on a weekly schedule,
-failing the job on any crash. The targets are not `pytest` tests and are not
+The `Fuzz` workflow (`.github/workflows/fuzz.yml`) runs every target for one
+minute on Python 3.14.10 on each pull request, on `main`, and on a weekly schedule. The job
+fails on any crash and on a target below its floor. The targets are not `pytest` tests and are not
 collected by the suite; they exercise the parsers as adversarial input handlers
 rather than as behavioural unit tests.

@@ -52,11 +52,5 @@ jobs:
           python -m pip install --require-hashes --no-build-isolation -r requirements/runtime.txt
           python -m pip install --require-hashes --no-build-isolation -r requirements/fuzz.txt
           python -m pip install --no-build-isolation --no-deps .
-      - name: Run bounded Atheris fuzzing over the record parsers
-        run: |
-          set -euo pipefail
-          for target in fuzz/fuzz_*.py; do
-            echo "::group::${target}"
-            python "${target}" -max_total_time=60 -timeout=25 -error_exitcode=1
-            echo "::endgroup::"
-          done
+      - name: Run every target for a minute and check how far it gets
+        run: python -m tools.run_fuzz_targets --seconds 60

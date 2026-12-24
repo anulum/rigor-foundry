@@ -177,6 +177,8 @@ showcontent = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The records and changes of the fuzz targets have tests; the targets themselves need Atheris.
+pythonpath = ["fuzz"]
 # No test is asynchronous. Where pytest-asyncio is installed, it warns about its own setting.
 addopts = "--strict-config --strict-markers -p no:asyncio"
 xfail_strict = true
@@ -298,7 +300,7 @@ skips = ["B404", "B603"]
 # The second type checker beside mypy, with the standard rules of Pyright.
 [tool.basedpyright]
 include = ["src", "tools", "fuzz", "benchmarks", "tests"]
-extraPaths = ["src", ".", "tests"]
+extraPaths = ["src", ".", "tests", "fuzz"]
 pythonVersion = "3.11"
 typeCheckingMode = "standard"
 # Only the fuzzing image installs Atheris; the other environments hold its type stubs.

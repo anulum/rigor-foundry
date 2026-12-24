@@ -9,15 +9,15 @@
 
 from __future__ import annotations
 
-import sys
-
-import atheris
 from atheris.import_hook import instrument_imports
 
 with instrument_imports():
     from _record_fuzz import fuzz_text_parser
+    from seed_records import policy_record
 
     from rigor_foundry import AuditPolicy
+
+from record_loop import fuzz_records
 
 
 def _consume(data: bytes) -> None:
@@ -25,9 +25,8 @@ def _consume(data: bytes) -> None:
 
 
 def main() -> None:
-    """Configure Atheris and run the coverage-guided fuzzing loop."""
-    atheris.Setup(sys.argv, _consume)
-    atheris.Fuzz()
+    """Run the coverage-guided fuzzing loop."""
+    fuzz_records(_consume, policy_record())
 
 
 if __name__ == "__main__":
