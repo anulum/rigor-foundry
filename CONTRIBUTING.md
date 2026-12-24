@@ -52,8 +52,10 @@ Windows dependencies of the test environment and the complete runtime lock.
 `requirements/test-windows.in` names the one package that only Windows needs, so
 any machine with Python 3.11 can make the lock. When a tool gains another such
 dependency, `python -m pip check` fails in the native CI profiles: add it there.
-`python -m tools.check_lock_inputs` names every lock that was not made again after a
-change of its input files, in CI and as a pre-commit hook.
+`python -m deptry src` refuses an import of the package that `pyproject.toml` does not
+declare, and a declared package that nothing imports. A finding is read, and no declaration
+is removed automatically. `python -m tools.check_lock_inputs` names every lock that was not
+made again after a change of its input files, in CI and as a pre-commit hook.
 
 The runtime and test locks constrain it to the reviewed shared versions. Install
 the result after the bootstrap using

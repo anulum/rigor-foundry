@@ -221,6 +221,7 @@ packaging==26.4 \
     --hash=sha256:c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a
     # via
     #   -c requirements/ci.txt
+    #   -r requirements/provenance.in
     #   pypi-attestations
 platformdirs==4.15.1 \
     --hash=sha256:0240841bd188c9faa801d410c660650f3996f9e88c630ac94a3e7d9649f0b630 \

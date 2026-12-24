@@ -145,6 +145,10 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin "$BASE"
           python -m tools.check_complexity_budget --base "$BASE"
+      - name: Declared dependencies (deptry)
+        run: |
+          python -m deptry src
+          python -m deptry --ignore DEP002,DEP004 tools fuzz benchmarks tests
       - name: Reasons for unused code (Vulture)
         run: python -m tools.check_dead_code
       - name: Memory preparation test documentation

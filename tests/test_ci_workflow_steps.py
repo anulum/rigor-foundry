@@ -60,6 +60,9 @@ def test_context_source_coverage_cannot_be_removed_or_weakened(
     [
         ("quality", "Docstring consistency budget (pydoclint)"),
         ("quality", "Complexity budget (Ruff C901)"),
+        ("quality", "Dependency locks against their inputs"),
+        ("quality", "Declared dependencies (deptry)"),
+        ("quality", "Reasons for unused code (Vulture)"),
         ("quality", "Security Insights schema (pinned CUE)"),
         ("test", "Fetch the pinned Security Insights schema"),
         (

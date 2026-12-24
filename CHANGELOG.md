@@ -98,6 +98,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Five public names are recorded as open, because nothing here uses them yet.
 - The refusal of a profile with another digest names the revision that the pinned digest
   belongs to.
+- The quality job and the local preflight run deptry 0.25.1. The package may import only
+  declared packages, and no development tool. The extra `provenance` now declares
+  `packaging`, which its verifier imports.
 - `python -m tools.check_lock_inputs` compares every dependency lock with its input files
   and with the locks that constrain it. A lock that was not made again after a change of
   its input is named, in CI, in the local preflight and before a commit.

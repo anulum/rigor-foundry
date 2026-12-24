@@ -193,6 +193,7 @@ click==8.5.1 \
     --hash=sha256:9bbfada76703fd1d784b83eea012e3e8c6a001a876543ef104fa56aaaeb072b4
     # via
     #   -c requirements/test.txt
+    #   deptry
     #   pydoclint
 colorama==0.4.6 \
     --hash=sha256:08695f5cb7ed6e0531a20572697297273c47b8cae5a63ffc6d6ed5c201be6e44 \
@@ -326,6 +327,7 @@ coverage==7.18.0 \
     --hash=sha256:fef0517d326cc1010b5999af6d4940fc47b3d6e67fc8e4ff3b1430ba2f0cd312
     # via
     #   -c requirements/test.txt
+    #   -r requirements/test.in
     #   pytest-cov
 cryptography==51.0.1 \
     --hash=sha256:0555f595f0c11827b2560d7f426cb8e7f149647fea4c51c459145864aca46d4c \
@@ -394,6 +396,26 @@ cryptography==51.0.1 \
     #   -c requirements/runtime.txt
     #   -c requirements/test.txt
     #   -r requirements/runtime.in
+    #   -r requirements/test.in
+deptry==0.25.1 \
+    --hash=sha256:03c032c32492fde434736954fbcaff09c02bf207b0f793b77e9040300e34b344 \
+    --hash=sha256:14bfcc28b4326ed8c6abb30691b19077d4ef8613cfba6c37ef5b1f471775bf6f \
+    --hash=sha256:18d21b3545ab2bfec53f3f45c6f5f201d55f713323327f8d12674505469ae6b7 \
+    --hash=sha256:30d64d4df1c08bc69de56cb0b4ec1f4cd9fa2e42582347d5b1eb25fd0e401745 \
+    --hash=sha256:45c8cd982c85cd4faae573ddff6920de7eec735336db6973f26a765ae7950f7d \
+    --hash=sha256:555f5f9a487899ec9bf301eecba1745e14d212c4b354f4d3a5fd691e907366d3 \
+    --hash=sha256:58d39279828dbf4efc1abb40bf50a71b21499c36759bed5a8d8a3c0e3149b091 \
+    --hash=sha256:6efffd8116fb9d2c45a251382ce4ce1c38dbb17179f581ec9231ed5390f7fc12 \
+    --hash=sha256:80f31eb5c520651b102568dd91f738222b250a3e44c9e95d4941322109b8d40a \
+    --hash=sha256:87bcd90f99a98bb059c7580bc315c3f87d97fe2db725530030bc974176834735 \
+    --hash=sha256:a4dd1148db24a1ddacfa8b840836c6019c2f864fcb7579dd089fd217606338c8 \
+    --hash=sha256:b59a560cb7dffb21832a98bb80d33d614cfb5630ea36ce21833eabf4eae3df99 \
+    --hash=sha256:c67c666d916ef12013c0772e40d78be0f21577a495d8d99ec5fcb18c332d393d \
+    --hash=sha256:df88952a2bab7517ef23cb304b979199b28449e5d9db2e9ba9bc27a286ac852b \
+    --hash=sha256:e3fa3321078e11cd1ac3f10ce3ff0547731c53f9253b87c757a8749c76fe8fa9 \
+    --hash=sha256:e6f7b8fa72932e51e86799b10dcd29381b2132dc799c790dca3b28ab08dffb28
+    # via
+    #   -c requirements/test.txt
     #   -r requirements/test.in
 docstring-parser-fork==0.0.16 \
     --hash=sha256:9ecf861ceab8b87d1297a71001c15a1956ad02e87434ee6473643a5988094f7c \
@@ -696,8 +718,10 @@ packaging==26.4 \
     # via
     #   -c requirements/test.txt
     #   build
+    #   deptry
     #   hatchling
     #   pytest
+    #   requirements-parser
 pathspec==1.1.1 \
     --hash=sha256:17db5ecd524104a120e173814c90367a96a98d07c45b2e10c2f3919fff91bf5a \
     --hash=sha256:a00ce642f577bf7f473932318056212bc4f8bfdf53128c78bbd5af0b9b20b189
@@ -1032,6 +1056,12 @@ pyyaml==6.0.5 \
     #   -r requirements/test.in
     #   application-properties
     #   yamllint
+requirements-parser==0.13.1 \
+    --hash=sha256:6e385663eb32589d16e5b22bb6e5251a57908e73803ffff438b53cd6ea2056e0 \
+    --hash=sha256:78811383b2089b6c5197a1431bc2c12ff950245edca39a23eea3460782038dd3
+    # via
+    #   -c requirements/test.txt
+    #   deptry
 ruff==0.17.7 \
     --hash=sha256:07883a843afd3bc75e484363c0ea6d32e983cd87e40c58601f7792c064a9e12e \
     --hash=sha256:21434120bed4413219f624dc04125ba422a9fc9bf4cf1213531b97f1197a3d10 \
@@ -1135,6 +1165,7 @@ tomli==2.5.0 \
     # via
     #   -c requirements/test.txt
     #   application-properties
+    #   deptry
 tomlkit==0.15.3 \
     --hash=sha256:a83ce6de3b648e68dd9b50aabadad749ba823eb58b1d026f3c0a283c4767a9c1 \
     --hash=sha256:b3c3020ec1a4bd469d12e31fb4da938e7f6ba758cdbec3fd9047db63120eaf81

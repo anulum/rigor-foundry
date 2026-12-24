@@ -11,7 +11,9 @@ backports.tarfile==1.2.0; python_version < "3.12"
 build==1.6.1
 # Keep shared CI/security locks compatible with the pinned security scanner graph.
 click==8.5.1
+coverage==7.18.0
 cyclonedx-bom==9.0.2
+deptry==0.25.1
 editables==0.6
 hatchling==1.33.0
 hypothesis==6.174.0

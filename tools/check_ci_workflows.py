@@ -86,6 +86,24 @@ python -m tools.check_complexity_budget --base "$BASE"
 """,
 }
 
+# The locks, the declared packages and the unused code, each against its record.
+RECORD_STEPS = (
+    {
+        "name": "Dependency locks against their inputs",
+        "run": "python -m tools.check_lock_inputs",
+    },
+    {
+        "name": "Declared dependencies (deptry)",
+        "run": """python -m deptry src
+python -m deptry --ignore DEP002,DEP004 tools fuzz benchmarks tests
+""",
+    },
+    {
+        "name": "Reasons for unused code (Vulture)",
+        "run": "python -m tools.check_dead_code",
+    },
+)
+
 # Tier 0 v2 row F28: SECURITY-INSIGHTS.yml is vetted against the pinned v2.2.0 CUE schema,
 # naming the root definition, by the pinned CUE executable.
 SECURITY_INSIGHTS_STEP = {
@@ -256,6 +274,7 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
     _require(quality_steps.count(CONTEXT_SOURCE_VALIDATION_STEP) == 1)
     _require(quality_steps.count(DOCSTRING_BUDGET_STEP) == 1)
     _require(quality_steps.count(COMPLEXITY_BUDGET_STEP) == 1)
+    _require(all(quality_steps.count(step) == 1 for step in RECORD_STEPS))
     _require(quality_steps.count(SECURITY_INSIGHTS_STEP) == 1)
     _require(quality_steps.count(LINT_EXECUTABLES_STEP) == 1)
     _require(quality_steps.count(SHELL_AND_CONTAINER_STEP) == 1)

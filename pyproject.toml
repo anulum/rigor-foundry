@@ -50,11 +50,13 @@ dependencies = ["cryptography>=50,<52", "PyYAML>=6.0.3,<7"]
 rigor = "rigor_foundry.cli:main"
 
 [project.optional-dependencies]
-provenance = ["pypi-attestations==0.0.32", "sigstore==4.6.0"]
+provenance = ["packaging>=24,<27", "pypi-attestations==0.0.32", "sigstore==4.6.0"]
 dev = [
     "bandit>=1.7,<2.0",
     "build>=1.0,<2.0",
+    "coverage>=7.10,<8.0",
     "cyclonedx-bom>=9.0,<10.0",
+    "deptry>=0.25,<0.26",
     "editables>=0.6,<1.0",
     "hatchling>=1.27,<2.0",
     "hypothesis>=6,<7",
@@ -223,6 +225,18 @@ repository_tools = [
 fail_under = 98
 show_missing = true
 skip_covered = false
+
+# The quality job checks the package alone first, so an import of a development tool in it
+# is a finding. The other trees may import such tools. An empty `exclude` means deptry's
+# own list, which leaves out `tests`.
+[tool.deptry]
+exclude = ["\\.git/"]
+known_first_party = ["benchmarks", "fuzz", "rigor_foundry", "tools"]
+optional_dependencies_dev_groups = ["dev", "docs"]
+
+[tool.deptry.per_rule_ignores]
+# Only the fuzzing image installs it, from requirements/fuzz.txt.
+DEP001 = ["atheris"]
 
 [tool.bandit]
 exclude_dirs = ["tests", "tools/.internal"]

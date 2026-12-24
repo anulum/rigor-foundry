@@ -7,5 +7,6 @@
 # RigorFoundry — Optional attestation verifier lock inputs
 
 -r runtime.in
+packaging==26.4
 pypi-attestations==0.0.32
 sigstore==4.6.0
