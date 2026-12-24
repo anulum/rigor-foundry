@@ -17,7 +17,12 @@ import pytest
 from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
-from tools.check_dependency_audits import NODE_LOCK, PYTHON_LOCKS, SEMGREP_LOCK
+from tools.check_dependency_audits import (
+    EXPORTED_LOCK,
+    NODE_LOCK,
+    PYTHON_LOCKS,
+    SEMGREP_LOCK,
+)
 from tools.check_dependency_waivers import MAX_WAIVER_DAYS, dependency_waiver_errors, main
 from tools.ci_workflows import CI_WORKFLOWS
 
@@ -29,6 +34,7 @@ def _waiver_root(tmp_path: Path) -> Path:
         ".github/workflows/ci.yml",
         *CI_WORKFLOWS.values(),
         *PYTHON_LOCKS,
+        EXPORTED_LOCK,
         SEMGREP_LOCK,
         NODE_LOCK,
     ):

@@ -125,6 +125,8 @@ jobs:
         run: python -m tools.check_links
       - name: Dependency locks against their inputs
         run: python -m tools.check_lock_inputs
+      - name: Exported lock against the locks (PEP 751)
+        run: python -m tools.check_lock_export
       - name: Context source ownership and lifetime coverage
         shell: bash
         run: |

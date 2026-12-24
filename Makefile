@@ -12,7 +12,7 @@ UV ?= $(LOCK_PYTHON) -m uv
 NPM ?= npm
 EDITOR_DIR ?= editors/vscode
 
-.PHONY: bootstrap install lock lock-bootstrap lint fmt typecheck bandit typos lint-shell lint-formats audit audit-authoring residuals test test-file preflight preflight-fast build docs docs-build docker-build docker-smoke install-hooks clean editor-install editor-check editor-coverage editor-package
+.PHONY: bootstrap install lock lock-bootstrap lock-export lint fmt typecheck bandit typos lint-shell lint-formats audit audit-authoring residuals test test-file preflight preflight-fast build docs docs-build docker-build docker-smoke install-hooks clean editor-install editor-check editor-coverage editor-package
 
 install: bootstrap
 	$(PYTHON) -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt -r requirements/provenance.txt
@@ -58,10 +58,19 @@ lock:
 	$(LOCK_PYTHON) -m piptools compile --allow-unsafe --generate-hashes --strip-extras --upgrade --constraint requirements/ci.txt --output-file requirements/native.txt requirements/native.in
 	$(LOCK_PYTHON) -m piptools compile --allow-unsafe --generate-hashes --strip-extras --upgrade --constraint requirements/runtime.txt --constraint requirements/test.txt --output-file requirements/test-windows.txt requirements/test-windows.in
 	$(MAKE) lock-bootstrap
+	$(MAKE) lock-export
 
 lock-bootstrap:
 	@$(LOCK_PYTHON) -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 11) else "Lock generation requires Python 3.11; set LOCK_PYTHON to a verified 3.11 environment")'
 	$(LOCK_PYTHON) -m piptools compile --allow-unsafe --generate-hashes --strip-extras --upgrade --constraint requirements/ci.txt --output-file requirements/bootstrap.txt requirements/bootstrap.in
+
+# uv writes no licence header, so the header of the old export moves to the new one.
+lock-export:
+	$(UV) pip compile pyproject.toml --all-extras --group dev --group docs --universal --python-version 3.11.5 --only-binary :all: --constraint requirements/ci.txt --constraint requirements/native.txt --constraint requirements/provenance.txt --constraint requirements/runtime.txt --no-header --format pylock.toml --output-file pylock.new.toml
+	head -n 8 pylock.toml | cat - pylock.new.toml > pylock.next.toml
+	mv pylock.next.toml pylock.toml
+	rm pylock.new.toml
+	taplo fmt pylock.toml
 
 lint:
 	$(PYTHON) -m ruff check src tools tests fuzz benchmarks

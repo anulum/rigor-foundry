@@ -64,6 +64,7 @@ def test_context_source_coverage_cannot_be_removed_or_weakened(
         ("quality", "Complexity budget (Ruff C901)"),
         ("quality", "Breaks of the Python API (Griffe)"),
         ("quality", "Dependency locks against their inputs"),
+        ("quality", "Exported lock against the locks (PEP 751)"),
         ("quality", "Declared dependencies (deptry)"),
         ("quality", "Contracts for imports (import-linter)"),
         ("quality", "Change fragments (towncrier)"),

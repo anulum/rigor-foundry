@@ -23,6 +23,7 @@ from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
 from tools.check_dependency_audits import (
+    EXPORTED_LOCK,
     NODE_COMMAND,
     NODE_LOCK,
     PYTHON_COMMANDS,
@@ -55,6 +56,7 @@ def audit_root(tmp_path: Path) -> Path:
         *CI_WORKFLOWS.values(),
         ".github/dependency-waivers.json",
         *PYTHON_LOCKS,
+        EXPORTED_LOCK,
         SEMGREP_LOCK,
         NODE_LOCK,
         "tools/__init__.py",
@@ -107,7 +109,7 @@ def test_an_unmutated_rewrite_of_the_audit_workflow_is_accepted(audit_root: Path
     assert dependency_audit_errors(audit_root) == []
 
 
-@pytest.mark.parametrize("lock", [*PYTHON_LOCKS, SEMGREP_LOCK, NODE_LOCK])
+@pytest.mark.parametrize("lock", [*PYTHON_LOCKS, EXPORTED_LOCK, SEMGREP_LOCK, NODE_LOCK])
 def test_missing_and_linked_locks_refuse(audit_root: Path, lock: str) -> None:
     """Removing or linking an enrolled lock cannot erase its audit obligation.
 
@@ -133,6 +135,8 @@ def test_missing_and_linked_locks_refuse(audit_root: Path, lock: str) -> None:
     [
         "new/Cargo.lock",
         "new/pnpm-lock.yaml",
+        "new/pylock.toml",
+        "pylock.docs.toml",
         "new/pnpm-lock.yml",
         "new/bun.lockb",
         "new/go.sum",

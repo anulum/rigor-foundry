@@ -102,6 +102,10 @@ RECORD_STEPS = (
         "run": "python -m tools.check_lock_inputs",
     },
     {
+        "name": "Exported lock against the locks (PEP 751)",
+        "run": "python -m tools.check_lock_export",
+    },
+    {
         "name": "Declared dependencies (deptry)",
         "run": """python -m deptry src
 python -m deptry --ignore DEP002,DEP004 tools fuzz benchmarks tests

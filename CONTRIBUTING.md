@@ -62,6 +62,20 @@ declare, and a declared package that nothing imports. A finding is read, and no 
 is removed automatically. `python -m tools.check_lock_inputs` names every lock that was not
 made again after a change of its input files, in CI and as a pre-commit hook.
 
+The groups `dev` and `docs` of `pyproject.toml` name the tools of a contributor; no
+installation of the package offers them. `pylock.toml` holds these groups, the package's
+dependencies and its extras in one lock after PEP 751, for every supported system:
+
+```bash
+uv venv
+uv pip sync --require-hashes pylock.toml
+uv pip install --no-deps -e .
+```
+
+`make lock-export` makes it with the versions of the locks in `requirements/`, and `make
+lock` ends with it. `python -m tools.check_lock_export` names every version and every file
+that differs from those locks, in CI and in the local preflight.
+
 The runtime and test locks constrain it to the reviewed shared versions. Install
 the result after the bootstrap using
 `python -m pip install --require-hashes --no-build-isolation -r requirements/test-windows.txt`

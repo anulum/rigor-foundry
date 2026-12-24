@@ -22,7 +22,7 @@ from pathlib import Path
 from tools._repository import ROOT
 
 FOLDER = "requirements"
-_PIN = re.compile(r"(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)==(?P<version>[^\s;\\]+)")
+PIN = re.compile(r"(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)==(?P<version>[^\s;\\]+)")
 _COMMENT = re.compile(r"(?:^|\s)#.*")
 _ORIGIN = re.compile(r"^ +# +(?:via )?(?:-r|--override) (?P<path>\S+)$")
 _OPTION = re.compile(r"--(?P<name>constraint|override)[= ](?P<path>\S+)")
@@ -73,7 +73,7 @@ def read_input(root: Path, path: str) -> dict[Request, str]:
         if text.startswith("-r "):
             asked |= read_input(root, f"{FOLDER}/{text[3:].strip()}")
         elif text:
-            pin = _PIN.match(text)
+            pin = PIN.match(text)
             if pin is None:
                 raise ValueError(f"{path}: needs an exact version: {text}")
             asked[path, package(pin["name"])] = pin["version"]
@@ -101,7 +101,7 @@ def read_lock(root: Path, path: str) -> tuple[dict[str, str], set[Request], dict
     options: dict[str, str] = {}
     current = ""
     for line in (root / path).read_text(encoding="utf-8").splitlines():
-        pin = _PIN.match(line)
+        pin = PIN.match(line)
         origin = _ORIGIN.match(line)
         if pin is not None:
             current = package(pin["name"])

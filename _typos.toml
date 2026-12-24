@@ -21,6 +21,8 @@ extend-ignore-re = [
 
 [default.extend-words]
 argv = "argv"
+# The name of a package, in the exported lock.
+certifi = "certifi"
 gitlink = "gitlink"
 # in-toto statement file suffix, as in conformance.intoto.json.
 intoto = "intoto"

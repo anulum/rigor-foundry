@@ -34,6 +34,8 @@ PYTHON_LOCKS = tuple(
         "test-windows",
     )
 )
+# The export of four of these locks after PEP 751, which contributors install from.
+EXPORTED_LOCK = "pylock.toml"
 NODE_LOCK = "editors/vscode/package-lock.json"
 # The owner's 2026-11-23 decision keeps Semgrep and the packages only it needs out of every
 # other lock. This lock installs only into a separate environment, and the repository policy
@@ -46,8 +48,10 @@ SEMGREP_IMAGE = re.compile(
 )
 SEMGREP_PIN = re.compile(r"^semgrep==(?P<version>[0-9]+\.[0-9]+\.[0-9]+) \\$", re.MULTILINE)
 AUDIT_FLAGS = "--require-hashes --disable-pip --strict"
-PYTHON_COMMANDS = tuple(
-    f"python -m pip_audit -r {path} {AUDIT_FLAGS}" for path in (*PYTHON_LOCKS, SEMGREP_LOCK)
+PYTHON_COMMANDS = (
+    *(f"python -m pip_audit -r {path} {AUDIT_FLAGS}" for path in (*PYTHON_LOCKS, SEMGREP_LOCK)),
+    # pip-audit reads every pylock file of the project folder and takes no path of one.
+    "python -m pip_audit --locked . --strict",
 )
 # The npm audit runs unfiltered; the gate fails on every finding that no expiring development
 # waiver in .github/dependency-waivers.json covers (see tools/check_dependency_waivers.py).
@@ -80,6 +84,7 @@ def _lock_candidate(path: Path) -> bool:
     return (
         path.name in LOCK_NAMES
         or path.suffix == ".lock"
+        or re.fullmatch(r"pylock(?:\.[^.]+)?\.toml", path.name) is not None
         or path.name.endswith(("-lock.json", "-lock.yaml", "-lock.yml"))
         or ("requirements" in path.parts[:-1] and path.suffix == ".txt")
         or (
@@ -178,7 +183,7 @@ def dependency_audit_errors(root: Path = ROOT) -> list[str]:
         quality_job = ci_jobs(root)["quality"]
     except (OSError, UnicodeError, RepositoryError, yaml.YAMLError, ValueError):
         return ["cannot establish dependency lock inventory and audit workflow"]
-    supported = {*PYTHON_LOCKS, NODE_LOCK}
+    supported = {*PYTHON_LOCKS, EXPORTED_LOCK, NODE_LOCK}
     for path in sorted(visible):
         if _lock_candidate(Path(path)) and path not in {*supported, SEMGREP_LOCK}:
             errors.append(f"dependency lock has no qualified audit enrolment: {path}")

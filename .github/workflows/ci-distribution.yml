@@ -102,6 +102,17 @@ jobs:
           second_status=$?
           set -e
           test "$second_status" = 2
+      - name: Built wheel in the exported environment (PEP 751)
+        run: |
+          set -euo pipefail
+          exported="$(mktemp -d "$RUNNER_TEMP/rigor-exported.XXXXXX")"
+          python -m venv --without-pip "$exported"
+          python -m uv pip sync --python "$exported/bin/python" --require-hashes \
+            --only-binary :all: pylock.toml
+          python -m uv pip install --python "$exported/bin/python" --offline --no-deps dist/*.whl
+          python -m uv pip check --python "$exported/bin/python"
+          "$exported/bin/rigor" --version
+          "$exported/bin/python" -m pytest -p no:cacheprovider tests/test_check_lock_export.py
       - name: Verify installed offline evidence and replay
         env:
           RF_WHEEL_BIN: /tmp/rigor-wheel/bin

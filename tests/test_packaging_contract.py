@@ -277,12 +277,13 @@ def test_hash_locks_share_one_version_per_distribution() -> None:
 
 
 def test_declared_requirements_accept_the_locked_versions() -> None:
-    """The project's own dependencies and extras admit the versions the checks run with."""
+    """The project's dependencies, extras and groups admit the versions the checks run with."""
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     declared = {
         "build": project["build-system"]["requires"],
         "runtime": project["project"]["dependencies"],
         **project["project"]["optional-dependencies"],
+        **project["dependency-groups"],
     }
     locked = _locked_versions()
     refused = [
