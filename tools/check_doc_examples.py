@@ -28,7 +28,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Final
 
-from tools._repository import ROOT
+from tools._repository import ROOT, RepositoryError
 from tools.check_text_formats import MARKDOWN_SUFFIXES, files_of
 from tools.command_limit import COMMAND_SECONDS
 
@@ -212,7 +212,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check the documented Python examples.")
     parser.add_argument("--root", type=Path, default=ROOT)
     root = parser.parse_args(argv).root.resolve()
-    reports = page_reports(root) + docstring_reports(root)
+    try:
+        reports = page_reports(root) + docstring_reports(root)
+    except (OSError, ValueError, RepositoryError) as error:
+        print(error, file=sys.stderr)
+        return 1
     if reports:
         print("\n".join(reports), file=sys.stderr)
         return 1
