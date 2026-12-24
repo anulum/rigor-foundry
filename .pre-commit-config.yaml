@@ -63,6 +63,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^(src/rigor_foundry/.*\.py|pyproject\.toml|tools/(check_docstring_budget\.py|docstring_budget\.toml))$
+      - id: complexity-budget
+        name: Ruff complexity budget
+        entry: .venv/bin/python -m tools.check_complexity_budget
+        language: system
+        pass_filenames: false
+        files: ^((src|tools|tests|fuzz|benchmarks)/.*\.pyi?|pyproject\.toml|tools/complexity_budget\.toml)$
       - id: registers
         name: size and residual registers
         entry: .venv/bin/python -m tools.check_registers

@@ -68,6 +68,18 @@ DOCSTRING_BUDGET_STEP = {
     "run": "python -m tools.check_docstring_budget",
 }
 
+# Every function keeps to the complexity limit or to its own ceiling,
+# and the record allows no more than the last pushed commit or the pull request's base.
+COMPLEXITY_BUDGET_STEP = {
+    "name": "Complexity budget (Ruff C901)",
+    "env": {
+        "BASE": "${{ github.event.pull_request.base.sha || github.event.before || github.sha }}"
+    },
+    "run": """git fetch --no-tags --depth=1 origin "$BASE"
+python -m tools.check_complexity_budget --base "$BASE"
+""",
+}
+
 # Tier 0 v2 row F28: SECURITY-INSIGHTS.yml is vetted against the pinned v2.2.0 CUE schema,
 # naming the root definition, by the pinned CUE executable.
 SECURITY_INSIGHTS_STEP = {
@@ -237,6 +249,7 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
     _require(quality_steps.count(WORKFLOW_VALIDATION_STEP) == 1)
     _require(quality_steps.count(CONTEXT_SOURCE_VALIDATION_STEP) == 1)
     _require(quality_steps.count(DOCSTRING_BUDGET_STEP) == 1)
+    _require(quality_steps.count(COMPLEXITY_BUDGET_STEP) == 1)
     _require(quality_steps.count(SECURITY_INSIGHTS_STEP) == 1)
     _require(quality_steps.count(LINT_EXECUTABLES_STEP) == 1)
     _require(quality_steps.count(SHELL_AND_CONTAINER_STEP) == 1)

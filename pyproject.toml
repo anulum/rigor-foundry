@@ -144,6 +144,11 @@ ignore = [
 # `atheris.instrument_imports()`, which is not a top-of-file import (E402).
 "fuzz/**" = ["E402"]
 
+# Held by tools/check_complexity_budget.py: a function above this limit needs its own
+# falling ceiling in tools/complexity_budget.toml. The plain lint run does not select C901.
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
 [tool.ruff.lint.isort]
 known-first-party = ["rigor_foundry"]
 

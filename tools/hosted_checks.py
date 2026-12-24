@@ -8,9 +8,9 @@
 """Take the static checks of the hosted quality job over into the local preflight.
 
 The quality job is the list of what every push has to pass. Each of its commands either
-runs before the push, as it stands in the workflow, or is named below with the reason why
-it does not. A command in neither group is an error, so a new hosted check cannot be
-missed by the preflight.
+runs before the push, as it stands in the workflow or without its base commit, or is named
+below with the reason why it does not. A command in no group is an error, so a new hosted
+check cannot be missed by the preflight.
 """
 
 from __future__ import annotations
@@ -42,6 +42,14 @@ STEPS_NOT_RUN: Final = {
     ),
     "Security Insights schema (pinned CUE)": "it fetches the schema from the network",
 }
+STEPS_WITHOUT_THEIR_BASE: Final = {
+    "Complexity budget (Ruff C901)": ("tools.check_complexity_budget",),
+}
+"""Steps that fetch a base commit first, and the command that runs here without it.
+
+The command then compares with HEAD, and the commit hook has compared every commit with
+its parent.
+"""
 MODULES_NOT_RUN: Final = {
     "pytest": "the affected tests run before a push by another command, all of them hosted",
     "rigor_foundry gate": "it needs the native audit sandbox",
@@ -76,6 +84,9 @@ def hosted_checks(root: Path = ROOT) -> tuple[tuple[str, ...], ...]:
         action = str(step.get("uses", "")).partition("@")[0]
         name = str(step.get("name", action))
         if action in ACTIONS_NOT_RUN or name in STEPS_NOT_RUN:
+            continue
+        if name in STEPS_WITHOUT_THEIR_BASE:
+            checks.append(STEPS_WITHOUT_THEIR_BASE[name])
             continue
         if "run" not in step or set(step) - {"name", "run", "shell"}:
             raise ValueError(f"{name}: no decision whether this step runs before a push")

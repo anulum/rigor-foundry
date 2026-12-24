@@ -1,0 +1,543 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — recorded complexity ceilings
+#
+# The cyclomatic complexity of every function above the limit in
+# [tool.ruff.lint.mccabe], measured by tools/check_complexity_budget.py. A ceiling
+# may only fall, and it falls in the same change as the complexity; a function that
+# reaches the limit loses its entry. The gate refuses a raised or an added ceiling:
+# split a new, renamed or moved function that exceeds the limit.
+#
+# The starting record of 2026-12-23 holds 205 functions in 160 files, written when
+# the gate was added.
+
+[ceilings]
+
+[ceilings."src/rigor_foundry/_permit_ledger_records_v2.py"]
+_scan = 13
+
+[ceilings."src/rigor_foundry/adapter_profiles.py"]
+"AdapterProfileEvidence._from_fields" = 14
+_osv_counts = 12
+_trivy_counts = 11
+interpret_profile_output = 12
+
+[ceilings."src/rigor_foundry/adapter_runtime.py"]
+stream_process = 15
+
+[ceilings."src/rigor_foundry/adapters.py"]
+"AdapterResult._validate_profile_relation" = 14
+_run_profile_adapter = 13
+
+[ceilings."src/rigor_foundry/api_stability.py"]
+_stable_binding_errors = 14
+
+[ceilings."src/rigor_foundry/bootstrap.py"]
+bootstrap_repository = 24
+
+[ceilings."src/rigor_foundry/campaign_compare.py"]
+"AuditComparison.from_dict" = 20
+
+[ceilings."src/rigor_foundry/campaign_store.py"]
+load_runs = 16
+
+[ceilings."src/rigor_foundry/clause_semantics_binding_v2.py"]
+bind_clause_semantics_v2 = 26
+
+[ceilings."src/rigor_foundry/clause_semantics_scope_v2.py"]
+validate_clause_target_v2 = 22
+
+[ceilings."src/rigor_foundry/clause_semantics_set_v2.py"]
+"ClauseSemanticsSetV2.from_bytes" = 12
+_entry = 13
+
+[ceilings."src/rigor_foundry/condition_language.py"]
+"ConditionExpression.build" = 15
+"ConditionExpression.evaluate" = 14
+
+[ceilings."src/rigor_foundry/configured_inventory_inputs.py"]
+observe_configured_inventory_inputs = 16
+
+[ceilings."src/rigor_foundry/constraint_evaluation_boundary_v2.py"]
+evaluate_selected_constraint_v2 = 12
+
+[ceilings."src/rigor_foundry/context_producer_contract.py"]
+"ContextProducerContract1._body" = 13
+
+[ceilings."src/rigor_foundry/context_source_resolution.py"]
+parse_context_source_target = 21
+
+[ceilings."src/rigor_foundry/control_assessment.py"]
+"ControlAssessment.build" = 14
+
+[ceilings."src/rigor_foundry/coverage_residuals.py"]
+coverage_residual_errors = 18
+
+[ceilings."src/rigor_foundry/cra_advisories.py"]
+"FixedVulnerabilityAdvisory.build" = 12
+
+[ceilings."src/rigor_foundry/cra_osv.py"]
+_osv_findings = 11
+
+[ceilings."src/rigor_foundry/cra_store.py"]
+"CraRepository.event_state" = 13
+
+[ceilings."src/rigor_foundry/cross_repository_execution.py"]
+"CrossRepositoryExecution.build" = 14
+
+[ceilings."src/rigor_foundry/cross_repository_runtime.py"]
+execute_cross_repository_campaign = 11
+
+[ceilings."src/rigor_foundry/deployment_profile.py"]
+"DeploymentProfile.from_bytes" = 13
+
+[ceilings."src/rigor_foundry/digest_dependencies.py"]
+validate_digest_dependency_graph = 12
+
+[ceilings."src/rigor_foundry/directory_file_inputs.py"]
+"_DirectoryCapture.walk" = 11
+
+[ceilings."src/rigor_foundry/discovery_progress.py"]
+_apply = 12
+
+[ceilings."src/rigor_foundry/effect_journal_rate_v2.py"]
+"EffectJournalRateSourceV2.for_part" = 11
+
+[ceilings."src/rigor_foundry/effect_journal_records_v2.py"]
+_body = 29
+_canonical_value = 11
+parse_effect_journal_frame_v2 = 12
+
+[ceilings."src/rigor_foundry/effect_journal_state_v2.py"]
+replay_effect_journal_v2 = 23
+
+[ceilings."src/rigor_foundry/effect_journal_tail_v2.py"]
+scan_journal_tail_v21 = 13
+
+[ceilings."src/rigor_foundry/enforcement.py"]
+"EnforcementResult.from_dict" = 17
+evaluate_enforcement = 14
+
+[ceilings."src/rigor_foundry/git_inventory.py"]
+_read_tracked_file = 14
+
+[ceilings."src/rigor_foundry/git_provenance.py"]
+"GitRunner._execute" = 11
+
+[ceilings."src/rigor_foundry/github_actions.py"]
+_steps = 11
+
+[ceilings."src/rigor_foundry/group_workspace.py"]
+allocate_group_workspace = 15
+
+[ceilings."src/rigor_foundry/ignored_inventory.py"]
+"IgnoredInventoryEvidence._validate_relation" = 15
+_collect_one = 16
+_directory_entries = 18
+
+[ceilings."src/rigor_foundry/import_guard.py"]
+forbidden_imports = 11
+
+[ceilings."src/rigor_foundry/instruction_resolution.py"]
+resolve_instruction_action = 16
+
+[ceilings."src/rigor_foundry/internal_storage.py"]
+exclusive_lock = 14
+
+[ceilings."src/rigor_foundry/inventory_source_owner.py"]
+"InventorySourceOwner.observe" = 14
+
+[ceilings."src/rigor_foundry/inventory_source_selection.py"]
+read_inventory_domain_selection = 11
+
+[ceilings."src/rigor_foundry/jcs.py"]
+_serialise = 11
+
+[ceilings."src/rigor_foundry/lockfile_integrity.py"]
+_assess = 17
+
+[ceilings."src/rigor_foundry/lockfile_pnpm.py"]
+_links = 12
+
+[ceilings."src/rigor_foundry/lockfile_yarn1_syntax.py"]
+parse_yarn1 = 16
+
+[ceilings."src/rigor_foundry/lockfile_yarnrc.py"]
+yarnrc_registry_hosts = 11
+
+[ceilings."src/rigor_foundry/lockfile_yarnrc_yml.py"]
+read_yarnrc_yml = 13
+
+[ceilings."src/rigor_foundry/models.py"]
+"AuditReport.from_dict" = 12
+
+[ceilings."src/rigor_foundry/native_message_pair.py"]
+verify_native_message_pair = 17
+
+[ceilings."src/rigor_foundry/owner_confirmation_v2.py"]
+"OwnerConfirmationRecordV2.from_bytes" = 12
+
+[ceilings."src/rigor_foundry/performance.py"]
+_monkeypatch_controls = 11
+_scan_suite = 17
+
+[ceilings."src/rigor_foundry/permit_anchor_journal_binding_v2.py"]
+verify_anchor_journal_binding_v24 = 17
+
+[ceilings."src/rigor_foundry/permit_anchor_records_v2.py"]
+advance_anchor_selection_v24 = 13
+parse_anchor_record_v24 = 13
+
+[ceilings."src/rigor_foundry/policy_model_inputs.py"]
+_wire_size = 12
+
+[ceilings."src/rigor_foundry/policy_models.py"]
+"AuditPolicy.from_dict" = 13
+
+[ceilings."src/rigor_foundry/policy_source_reads.py"]
+_check_depth = 11
+
+[ceilings."src/rigor_foundry/policy_source_regions.py"]
+verify_policy_source_regions = 12
+
+[ceilings."src/rigor_foundry/policy_source_selection.py"]
+"PolicySourceSelection.read" = 14
+
+[ceilings."src/rigor_foundry/polyglot_architecture.py"]
+_components = 11
+
+[ceilings."src/rigor_foundry/profile_resolution.py"]
+resolve_effective_profile = 29
+
+[ceilings."src/rigor_foundry/profile_source_verification.py"]
+"ProfileSourceVerifierV3._verify" = 24
+
+[ceilings."src/rigor_foundry/project_memory_activation_content.py"]
+prepare_project_memory_activation_content = 11
+
+[ceilings."src/rigor_foundry/project_memory_activation_plan.py"]
+validate_project_memory_activation_plan = 27
+
+[ceilings."src/rigor_foundry/project_memory_activation_publication.py"]
+prepare_project_memory_activation_publication = 21
+
+[ceilings."src/rigor_foundry/project_memory_models.py"]
+"ProjectMemoryManifest.build" = 15
+"ProjectMemoryManifest.from_bytes" = 13
+"ProjectMemoryRecord.from_dict" = 14
+
+[ceilings."src/rigor_foundry/project_memory_store.py"]
+_validate_transition = 15
+verify_project_memory_history = 15
+
+[ceilings."src/rigor_foundry/project_registry_cutover.py"]
+apply_project_registry_cutover = 19
+validate_project_registry_transition = 17
+
+[ceilings."src/rigor_foundry/project_registry_models.py"]
+"ProjectRegistration.from_dict" = 12
+"ProjectRegistry._validate_relations" = 20
+"ProjectRegistry.from_dict" = 13
+
+[ceilings."src/rigor_foundry/project_registry_recovery.py"]
+_load_bundle = 14
+
+[ceilings."src/rigor_foundry/protected_file_publication.py"]
+_prepend_directories = 12
+prepare_protected_file_publication = 18
+
+[ceilings."src/rigor_foundry/python_output.py"]
+_bound_names = 12
+_name_resolves_to_builtin_module = 13
+_name_resolves_to_builtin_print = 13
+
+[ceilings."src/rigor_foundry/quality_projection_v3.py"]
+validate_quality_projection = 13
+
+[ceilings."src/rigor_foundry/recovery_anchor_intent_chain_v2.py"]
+verify_anchor_intent_chain_v24 = 17
+
+[ceilings."src/rigor_foundry/recovery_journal_intent_binding_v2.py"]
+unresolved_journal_intents_v21 = 22
+
+[ceilings."src/rigor_foundry/report_diff.py"]
+"ReportDiff.build" = 11
+
+[ceilings."src/rigor_foundry/repository_git_inputs.py"]
+observe_repository_git_inputs = 12
+
+[ceilings."src/rigor_foundry/repository_state_observations.py"]
+observe_repository_state = 11
+
+[ceilings."src/rigor_foundry/review.py"]
+_common_review_errors = 15
+
+[ceilings."src/rigor_foundry/review_policy.py"]
+"ReviewPolicy1._body" = 11
+
+[ceilings."src/rigor_foundry/rule_chain_profile_v3.py"]
+"ProjectProfileV3.body" = 11
+
+[ceilings."src/rigor_foundry/rule_source_compiler.py"]
+_component_joins = 24
+_index_targets = 12
+_source_joins = 19
+
+[ceilings."src/rigor_foundry/safe_output.py"]
+write_new_output = 16
+
+[ceilings."src/rigor_foundry/sarif_import_document.py"]
+parse_sarif_document = 11
+
+[ceilings."src/rigor_foundry/sarif_import_records.py"]
+"PreservedResult.build" = 13
+
+[ceilings."src/rigor_foundry/scientific.py"]
+_aliases = 20
+
+[ceilings."src/rigor_foundry/selected_control_assessment_v2.py"]
+validate_selected_legacy_pass = 17
+
+[ceilings."src/rigor_foundry/semantic_acceptance_host_v2.py"]
+"HostSemanticAcceptanceVerifierV2.verify" = 12
+
+[ceilings."src/rigor_foundry/semantic_ratification_source.py"]
+verify_full_text_ratification_source = 19
+
+[ceilings."src/rigor_foundry/source_component_reader.py"]
+"PolicyComponent1.to_dict" = 15
+_parse = 11
+resolve_policy_component = 11
+
+[ceilings."src/rigor_foundry/source_semantic_graph.py"]
+source_rule_dependency_order = 15
+
+[ceilings."src/rigor_foundry/source_universe_owner.py"]
+"SourceUniverseOwner._read" = 17
+"SourceUniverseOwner.verify_partitions" = 13
+
+[ceilings."src/rigor_foundry/stable_contract.py"]
+stable_contract_errors = 13
+
+[ceilings."src/rigor_foundry/stable_reads.py"]
+read_stable_regular_file_at = 21
+
+[ceilings."src/rigor_foundry/stage_b_evaluator_v2.py"]
+evaluate_stage_b_part_v2 = 15
+
+[ceilings."src/rigor_foundry/stage_b_result_v2.py"]
+"StageBResultV2.from_dict" = 12
+
+[ceilings."src/rigor_foundry/standards_claims.py"]
+parse_practice_mapping = 14
+
+[ceilings."src/rigor_foundry/standards_contract.py"]
+_evaluate = 14
+
+[ceilings."src/rigor_foundry/standards_eligibility.py"]
+evaluate_eligibility = 11
+
+[ceilings."src/rigor_foundry/standards_generation.py"]
+evaluate_generated = 24
+
+[ceilings."src/rigor_foundry/standards_publication.py"]
+_standard_reasons = 11
+
+[ceilings."src/rigor_foundry/standards_receipt_checks.py"]
+assess_receipt_payload = 11
+
+[ceilings."src/rigor_foundry/standards_receipt_signers.py"]
+parse_receipt_signer_roster = 11
+
+[ceilings."src/rigor_foundry/standards_release.py"]
+evaluate_release = 26
+
+[ceilings."src/rigor_foundry/standards_release_workflow.py"]
+callee_shape = 12
+
+[ceilings."src/rigor_foundry/task_context.py"]
+"TaskContext1._body" = 17
+
+[ceilings."src/rigor_foundry/task_registry_source_owners.py"]
+"TaskRegistrySourceOwners._read" = 12
+
+[ceilings."src/rigor_foundry/tier0_builtin/atomic_file_replace_invocation.py"]
+"AtomicFileReplaceInvocationV2.from_bytes" = 19
+
+[ceilings."src/rigor_foundry/tier0_builtin/path_admission_v2.py"]
+open_admitted_parent_v2 = 11
+
+[ceilings."src/rigor_foundry/tier0_commit_hooks.py"]
+_commit_msg_hook_entries = 27
+_script_enforces_conventional_commits = 20
+
+[ceilings."src/rigor_foundry/tier0_rules_c.py"]
+_runs_pydoclint = 12
+_script_calls_griffe_breaking = 15
+_visitor_budget = 12
+has_docstring_enforcement = 12
+
+[ceilings."src/rigor_foundry/tier0_slsa_packets.py"]
+packet_verifies_repo = 11
+parse_bundle_info = 16
+
+[ceilings."src/rigor_foundry/tier0_slsa_workflows.py"]
+_is_valid_reusable_build_attest_target = 11
+matching_l3_signer_workflows = 14
+
+[ceilings."src/rigor_foundry/tier0_workflow_yaml.py"]
+_consume_step_property = 15
+_parse_jobs_block = 15
+_parse_on_block = 11
+workflow_run_blocks = 11
+
+[ceilings."src/rigor_foundry/trusted_executable.py"]
+run_trusted_command = 16
+
+[ceilings."src/rigor_foundry/windows_file_io.py"]
+read_regular_file = 20
+
+[ceilings."src/rigor_foundry/windows_handles.py"]
+"WindowsDirectory.__init__" = 11
+
+[ceilings."src/rigor_foundry/windows_ignored_inventory.py"]
+_observe = 11
+
+[ceilings."src/rigor_foundry/windows_process.py"]
+run_windows_process = 55
+
+[ceilings."src/rigor_foundry/witness_policy.py"]
+assess_witness_transition = 13
+
+[ceilings."src/rigor_foundry/work_models.py"]
+"WorkRecord.build" = 15
+_validate_state_fields = 11
+
+[ceilings."src/rigor_foundry/workflow_yaml.py"]
+"_EventReader.value" = 18
+
+[ceilings."tests/test_check_ci_workflows.py"]
+test_actual_complete_shard_and_union_graph_refuses_partial_execution = 21
+test_actual_inventory_refuses_missing_sources_and_budget_or_graph_drift = 16
+
+[ceilings."tests/test_ci_editor_workflows.py"]
+test_real_editor_workflow_changes_refuse_api_and_cli = 38
+
+[ceilings."tests/test_combine_test_shards.py"]
+test_real_complete_union_refuses_missing_mixed_or_corrupt_inputs = 12
+
+[ceilings."tests/test_configured_inventory_inputs.py"]
+test_actual_configured_source_and_host_changes_refuse = 15
+
+[ceilings."tests/test_deployment_profile.py"]
+test_profile_rejects_ambiguous_or_unsupported_layout = 19
+
+[ceilings."tests/test_descriptive_production_naming.py"]
+test_real_guard_retains_naming_checks_around_integrity_values = 11
+
+[ceilings."tests/test_directory_file_inputs.py"]
+test_actual_native_directory_mutations_refuse_at_their_owning_boundaries = 11
+
+[ceilings."tests/test_git_provenance_lifetime.py"]
+test_constructor_observes_actual_executable_lifetime = 13
+
+[ceilings."tests/test_handler_effect_intent_receipt_v1.py"]
+test_altered_actual_receipt_wire_refuses = 26
+
+[ceilings."tests/test_install_editor_host.py"]
+serve = 12
+
+[ceilings."tests/test_inventory_baseline.py"]
+test_complete_baseline_refuses_rehashed_semantic_or_header_changes = 11
+test_root_direct_construction_refuses_contradictory_before_images = 19
+
+[ceilings."tests/test_inventory_domain.py"]
+test_rehashed_invalid_domain_sources_refuse = 17
+
+[ceilings."tests/test_inventory_source_observations.py"]
+test_actual_source_code_and_host_changes_refuse_at_native_boundaries = 11
+
+[ceilings."tests/test_inventory_source_owner.py"]
+owner_selection = 12
+
+[ceilings."tests/test_lockfile_archive_integrity.py"]
+test_unavailable_archive_is_explicit = 11
+
+[ceilings."tests/test_native_message_pair.py"]
+test_changed_or_unbounded_native_source_is_refused = 19
+
+[ceilings."tests/test_native_source_pin.py"]
+test_changed_source_or_selection_cannot_match_host_pin = 13
+
+[ceilings."tests/test_project_memory_activation_plan.py"]
+test_cross_object_inconsistency_is_refused = 19
+
+[ceilings."tests/test_rule_corpus_native.py"]
+test_actual_native_owner_requires_whole_selected_host_and_source_contracts = 14
+
+[ceilings."tests/test_rule_guidance_sources.py"]
+analyse_module = 15
+
+[ceilings."tests/test_selected_dispatch_extraction_v2.py"]
+test_public_extraction_refuses_drift_without_target_effect = 39
+
+[ceilings."tests/test_semantic_transition.py"]
+test_changed_evidence_refuses = 21
+test_malformed_proposal_refuses = 15
+
+[ceilings."tests/test_semantic_transition_review.py"]
+test_untrusted_or_changed_review_cannot_yield_acceptance = 17
+
+[ceilings."tests/test_signed_rule_chain_v2.py"]
+test_pack_signature_failures_never_authenticate = 12
+
+[ceilings."tests/test_signed_rule_chain_v3.py"]
+test_lifecycle_type_domain_and_direct_forgery_controls = 14
+
+[ceilings."tests/test_source_universe_owner.py"]
+universe_selection = 11
+
+[ceilings."tests/test_test_shard_evidence.py"]
+test_actual_junit_and_raw_database_must_be_readable_and_complete = 12
+
+[ceilings."tools/audit.py"]
+audit_errors = 21
+
+[ceilings."tools/check_consumer_outputs.py"]
+consumer_output_errors = 17
+
+[ceilings."tools/check_dependency_audits.py"]
+dependency_audit_errors = 13
+
+[ceilings."tools/check_dependency_waivers.py"]
+dependency_waiver_errors = 17
+waiver_errors = 11
+
+[ceilings."tools/check_distribution_metadata.py"]
+distribution_metadata_errors = 13
+
+[ceilings."tools/check_metadata.py"]
+metadata_errors = 19
+
+[ceilings."tools/check_project_memory_privacy.py"]
+_inventory_errors = 12
+_portable_ignore_errors = 11
+_private_tree_errors = 16
+
+[ceilings."tools/check_reactor_kernel_library.py"]
+_pin_findings = 11
+check_conformance = 14
+
+[ceilings."tools/ci_editor_workflows.py"]
+check_editor_jobs = 15
+
+[ceilings."tools/native_test_profiles.py"]
+native_test_files = 11
+
+[ceilings."tools/pypi_downloads.py"]
+daily_counts = 15
+read_csv = 11

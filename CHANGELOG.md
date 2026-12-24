@@ -87,6 +87,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `python -m tools.check_shell_and_containers` (`make lint-shell`) also runs the pinned
   Actionlint 1.7.12 over the workflow files. Only the hosted quality job ran it before,
   with whatever ShellCheck the runner had.
+- `python -m tools.check_complexity_budget` limits complexity with Ruff's rule C901. A
+  function has a cyclomatic complexity of at most 10. The 205 older functions
+  above it have their own ceilings in `tools/complexity_budget.toml`. A change can neither
+  raise nor add one, compared with a base commit.
 - `python -m tools.check_text_formats` (`make lint-formats`) runs yamllint 1.38.0,
   PyMarkdown 0.9.43 and Taplo 0.10.0 over every YAML, Markdown and TOML file.
   - Only the three policy files at the repository root apply. A file that its linter

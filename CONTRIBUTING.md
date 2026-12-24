@@ -68,6 +68,11 @@ profiles.
   ceilings in `tools/docstring_budget.toml`, in CI and as a pre-commit hook.
   A count may only fall. When a change lowers one, lower its ceiling in the
   same change, and fix the docstring to the signature, never the reverse.
+- A function has a cyclomatic complexity of at most 10, which is `max-complexity` in
+  `pyproject.toml`. `python -m tools.check_complexity_budget` holds the older functions
+  above it to their own ceilings in `tools/complexity_budget.toml`, in CI and as a
+  pre-commit hook. A change can neither raise nor add a ceiling, compared with the commit
+  before it. Split a new, renamed or moved function that exceeds the limit.
 - `python -m tools.check_registers` holds `module-size-decisions.json` and
   `coverage-residuals.json` against the files, as a pre-commit hook. After a change to
   a file or function that an entry names, read it again and renew the entry in the

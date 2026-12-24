@@ -59,6 +59,7 @@ def test_context_source_coverage_cannot_be_removed_or_weakened(
     ("workflow", "name"),
     [
         ("quality", "Docstring consistency budget (pydoclint)"),
+        ("quality", "Complexity budget (Ruff C901)"),
         ("quality", "Security Insights schema (pinned CUE)"),
         ("test", "Fetch the pinned Security Insights schema"),
         (

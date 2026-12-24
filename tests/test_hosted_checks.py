@@ -24,6 +24,7 @@ from tools.hosted_checks import (
     MODULES_NOT_RUN,
     RUN_BEFORE_A_PUSH,
     STEPS_NOT_RUN,
+    STEPS_WITHOUT_THEIR_BASE,
     hosted_checks,
 )
 from tools.preflight import preflight_commands
@@ -57,7 +58,13 @@ def test_every_decision_names_something_of_the_hosted_job() -> None:
     text = (ROOT / QUALITY).read_text(encoding="utf-8")
     steps = yaml.safe_load(text)["jobs"]["quality"]["steps"]
     assert {str(step.get("uses", "")).partition("@")[0] for step in steps} >= set(ACTIONS_NOT_RUN)
-    assert {step.get("name") for step in steps} >= set(STEPS_NOT_RUN)
+    names = {step.get("name"): step for step in steps}
+    assert set(names) >= set(STEPS_NOT_RUN) | set(STEPS_WITHOUT_THEIR_BASE)
+    for name, (module,) in STEPS_WITHOUT_THEIR_BASE.items():
+        assert names[name]["run"].splitlines() == [
+            'git fetch --no-tags --depth=1 origin "$BASE"',
+            f'python -m {module} --base "$BASE"',
+        ]
     for module in RUN_BEFORE_A_PUSH | set(MODULES_NOT_RUN):
         assert re.search(rf"python -m {re.escape(module)}(?: |$)", text, re.M), module
 
@@ -104,6 +111,18 @@ def test_what_is_decided_against_does_not_run(tmp_path: Path) -> None:
         },
     )
     assert hosted_checks(root) == (("rigor_foundry", "residuals-check", "--root", "."),)
+
+
+def test_a_step_that_fetches_its_base_runs_without_it(tmp_path: Path) -> None:
+    """The shell and the network stay in the hosted run, the check itself runs here."""
+    name, command = next(iter(STEPS_WITHOUT_THEIR_BASE.items()))
+    script = f'git fetch origin "$BASE"\npython -m {command[0]} --base "$BASE"\n'
+    root = _repository(
+        tmp_path,
+        {"name": name, "env": {"BASE": "0123"}, "run": script},
+        {"name": "Licences", "run": "python -m reuse lint"},
+    )
+    assert hosted_checks(root) == (command, ("reuse", "lint"))
 
 
 @pytest.mark.parametrize(
