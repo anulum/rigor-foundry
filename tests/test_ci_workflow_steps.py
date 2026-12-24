@@ -75,6 +75,7 @@ def test_context_source_coverage_cannot_be_removed_or_weakened(
             "Workflows, shell scripts and container definitions",
         ),
         ("quality", "YAML, Markdown and TOML formats"),
+        ("quality", "Wording of the Markdown pages (Vale)"),
         ("quality", "Links of the Markdown pages (Lychee)"),
         ("quality", "Install the pinned linters"),
         ("test", "Install the pinned linters"),

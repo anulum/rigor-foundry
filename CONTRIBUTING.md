@@ -93,6 +93,8 @@ profiles.
 - `python -m tools.check_links` needs the file and the heading of every local link in a
   Markdown page, in CI and in the local preflight. A weekly run asks the addresses of other
   sites as well (`--online`).
+- `python -m tools.check_prose` refuses phrases that say nothing in a Markdown page, in CI
+  and in the local preflight.
 - `python -m tools.check_registers` holds `module-size-decisions.json` and
   `coverage-residuals.json` against the files, as a pre-commit hook. After a change to
   a file or function that an entry names, read it again and renew the entry in the

@@ -109,7 +109,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for name in actionlint shellcheck hadolint lychee taplo; do
+          for name in actionlint shellcheck hadolint lychee taplo vale; do
             curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 120 --retry 5 --retry-all-errors --output "$RUNNER_TEMP/$name.download" "$(python -m tools.lint_executables url "$name")"
             python -m tools.lint_executables install "$name" --download "$RUNNER_TEMP/$name.download"
           done
@@ -117,6 +117,8 @@ jobs:
         run: python -m tools.check_shell_and_containers
       - name: YAML, Markdown and TOML formats
         run: python -m tools.check_text_formats
+      - name: Wording of the Markdown pages (Vale)
+        run: python -m tools.check_prose
       - name: Links of the Markdown pages (Lychee)
         run: python -m tools.check_links
       - name: Dependency locks against their inputs

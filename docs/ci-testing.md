@@ -181,7 +181,7 @@ for their tests. `tools/lint_executables.py` holds the release addresses and dig
 To install them locally:
 
 ```bash
-for name in actionlint shellcheck hadolint lychee taplo; do
+for name in actionlint shellcheck hadolint lychee taplo vale; do
   curl --proto '=https' --tlsv1.2 --fail --location --output "$name.download" \
     "$(python -m tools.lint_executables url "$name")"
   python -m tools.lint_executables install "$name" --download "$name.download"
@@ -211,6 +211,12 @@ Markdown and TOML file in the repository.
 
 To rewrite a TOML file in the accepted format, run
 `taplo fmt --config .taplo.toml FILE`.
+
+## Wording
+
+`python -m tools.check_prose` reads every Markdown page with Vale 3.30.0. The rule in
+`.vale/styles/House/PlainLanguage.yml` names phrases that say nothing. Code in a page is not
+read, and a comment that switches Vale off fails the check.
 
 ## Links
 
