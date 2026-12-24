@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — reasons for the findings of the search for dead code
+#
+# Every finding of Vulture stands here once, under the reason why the code is there;
+# tools/check_dead_code.py compares them. A finding is no proof that code is dead, and an
+# entry is no permission to leave work unfinished: what a finding shows is finished, removed
+# with a proof that nothing needs it, or named here. A file that has a finding twice names it
+# twice.
+
+[[reason]]
+text = "A library, the standard library or pytest calls or reads it by this name."
+findings = [
+    "benchmarks/adapter_profiles.py: unused attribute 'compress_type'",
+    "src/rigor_foundry/api_compatibility.py: unused method 'visit_AnnAssign'",
+    "src/rigor_foundry/api_compatibility.py: unused method 'visit_TypeAlias'",
+    "src/rigor_foundry/performance.py: unused method 'visit_MatchAs'",
+    "src/rigor_foundry/performance.py: unused method 'visit_MatchMapping'",
+    "src/rigor_foundry/performance.py: unused method 'visit_MatchStar'",
+    "src/rigor_foundry/python_environment.py: unused method 'optionxform'",
+    "tests/conftest.py: unused variable 'collect_ignore'",
+    "tests/test_adapter_profiles.py: unused attribute 'compress_type'",
+    "tests/test_campaign_adapter_profiles.py: unused attribute 'compress_type'",
+    "tests/test_git_inventory_protocol.py: unused variable 'pytestmark'",
+    "tests/test_ignored_inventory_lifecycle.py: unused variable 'pytestmark'",
+    "tests/test_install_cue.py: unused attribute 'linkname'",
+    "tests/test_install_editor_host.py: unused attribute 'close_connection'",
+    "tests/test_install_editor_host.py: unused attribute 'close_connection'",
+    "tests/test_install_editor_host.py: unused attribute 'daemon_threads'",
+    "tests/test_install_editor_host.py: unused method 'do_GET'",
+    "tests/test_install_editor_host.py: unused method 'log_message'",
+    "tests/test_install_editor_host.py: unused variable 'protocol_version'",
+    "tests/test_install_editor_host.py: unused variable 'pytestmark'",
+    "tests/test_install_strace.py: unused attribute 'close_connection'",
+    "tests/test_install_strace.py: unused attribute 'close_connection'",
+    "tests/test_install_strace.py: unused attribute 'close_connection'",
+    "tests/test_install_strace.py: unused attribute 'daemon_threads'",
+    "tests/test_install_strace.py: unused method 'do_CONNECT'",
+    "tests/test_install_strace.py: unused method 'do_GET'",
+    "tests/test_install_strace.py: unused method 'log_message'",
+    "tests/test_install_strace.py: unused method 'log_message'",
+    "tests/test_install_strace.py: unused variable 'protocol_version'",
+    "tests/test_install_trivy.py: unused attribute 'linkname'",
+    "tests/test_internal_storage_races.py: unused variable 'pytestmark'",
+    "tests/test_osv_database.py: unused attribute 'compress_type'",
+    "tests/test_sarif_import_channel.py: unused variable 'pytestmark'",
+    "tests/test_tool_authority_acceptance.py: unused method 'do_POST'",
+    "tests/test_tool_authority_acceptance.py: unused method 'log_message'",
+    "tests/test_windows_directory_inventory.py: unused variable 'pytestmark'",
+    "tests/test_windows_ignored_inventory.py: unused variable 'pytestmark'",
+    "tests/test_windows_ignored_inventory_lifecycle.py: unused variable 'pytestmark'",
+    "tests/tls_origin.py: unused attribute 'daemon_threads'",
+    "tests/tls_origin.py: unused method 'do_GET'",
+    "tests/tls_origin.py: unused method 'log_message'",
+    "tests/trivy_installer_support.py: unused attribute 'daemon_threads'",
+    "tests/trivy_installer_support.py: unused method 'do_CONNECT'",
+    "tests/trivy_installer_support.py: unused method 'do_GET'",
+    "tests/trivy_installer_support.py: unused method 'log_message'",
+    "tests/trivy_installer_support.py: unused method 'log_message'",
+    "tools/pinned_download.py: unused attribute 'addheaders'",
+    "tools/pytest_native_tests.py: unused function 'pytest_configure'",
+    "tools/pytest_test_shards.py: unused attribute 'testscollected'",
+    "tools/pytest_test_shards.py: unused function 'pytest_configure'",
+    "tools/pytest_test_shards.py: unused function 'pytest_ignore_collect'",
+    "tools/pytest_test_shards.py: unused method 'pytest_runtest_logreport'",
+    "tools/pytest_test_shards.py: unused method 'pytest_runtestloop'",
+    "tools/pytest_test_shards.py: unused method 'pytest_sessionfinish'",
+    "tools/record_test_timings.py: unused attribute 'StartDoctypeDeclHandler'",
+    "tools/record_test_timings.py: unused attribute 'StartElementHandler'",
+    "tools/test_shard_evidence.py: unused attribute 'EndElementHandler'",
+    "tools/test_shard_evidence.py: unused attribute 'StartDoctypeDeclHandler'",
+    "tools/test_shard_evidence.py: unused attribute 'StartElementHandler'",
+]
+
+[[reason]]
+text = "A field of a record that the program fills or checks; a reader of the record needs it."
+findings = [
+    "src/rigor_foundry/adapter_workspace.py: unused variable 'input_bytes'",
+    "src/rigor_foundry/cra_registration.py: unused variable 'operator_role'",
+    "src/rigor_foundry/effective_profile.py: unused variable 'resolution_digest'",
+    "src/rigor_foundry/remediation_plan.py: unused variable 'approval_digest'",
+    "src/rigor_foundry/remediation_plan.py: unused variable 'current_status'",
+    "src/rigor_foundry/remediation_plan.py: unused variable 'gap_digest'",
+    "src/rigor_foundry/rule_chain_candidate_v2.py: unused variable 'source_relation_digest'",
+    "src/rigor_foundry/semantic_ratification_source.py: unused variable 'jsonl_line'",
+    "src/rigor_foundry/semantic_ratification_source.py: unused variable 'native_line_sha256'",
+    "src/rigor_foundry/semantic_ratification_source.py: unused variable 'text_sha256'",
+    "src/rigor_foundry/standards_addendum_record.py: unused variable 'generator_version'",
+    "src/rigor_foundry/standards_generation.py: unused variable 'generator_version'",
+    "src/rigor_foundry/standards_release_records.py: unused variable 'witness_url'",
+]
+
+[[reason]]
+text = "Windows reads the structure that it belongs to."
+findings = [
+    "src/rigor_foundry/windows_process.py: unused attribute 'cb'",
+    "src/rigor_foundry/windows_process.py: unused attribute 'job_memory'",
+]
+
+[[reason]]
+text = "Python passes the argument; the method refuses every value of it."
+findings = [
+    "src/rigor_foundry/permit_consumption_ledger_v2.py: unused variable 'protocol'",
+]
+
+[[reason]]
+text = "The program text of a test imports and calls it in a child process."
+findings = [
+    "tests/kernel_errno_support_v2.py: unused function 'refuse_syscall'",
+]
+
+[[reason]]
+text = "OPEN: a public name of the package that nothing in this repository uses yet."
+findings = [
+    "src/rigor_foundry/remediation_authority.py: unused variable 'AUTHORITY_NOTICE'",
+    "src/rigor_foundry/remediation_executor.py: unused variable 'EXECUTION_NOTICE'",
+    "src/rigor_foundry/tier0_builtin/atomic_replace_refusal_v2.py: unused variable 'PRE_RENAME_CODES_V2'",
+    "src/rigor_foundry/work_models.py: unused variable 'ARCHIVABLE_STATES'",
+    "src/rigor_foundry/work_models.py: unused variable 'TERMINAL_STATES'",
+]

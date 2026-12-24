@@ -30,8 +30,6 @@ from tools.native_test_profiles import NATIVE_DIRECTORIES, NativeRole, native_co
 from tools.ordinary_coverage import require_role_coverage
 from tools.test_shard_evidence import digest, require, source_identity
 
-NATIVE_DIRECTORY = Path(".rigor-native-coverage")
-
 
 def native_source_identity(
     root: Path, identity_environment: Mapping[str, str] | None = None

@@ -326,6 +326,19 @@ def test_an_index_package_without_a_url_is_a_mismatch() -> None:
     assert (idna.findings, idna.origin) == (("origin-mismatch",), None)
 
 
+@pytest.mark.parametrize("url", ["", 'url = "http://127.0.0.1:19432/simple/"\n'])
+def test_a_declared_source_without_the_url_of_the_lock_never_matches(url: str) -> None:
+    """The name alone does not say which index the package came from.
+
+    Parameters
+    ----------
+    url : str
+        What the declaration says about the address of its source.
+    """
+    pyproject = _edit(_pyproject(P252), LOOP_URL, url)
+    assert _entries(_lock(P252), pyproject)["idna 3.4"].findings == ("origin-mismatch",)
+
+
 @pytest.mark.parametrize("pyproject", [None, "not toml = = =", "[tool]\npoetry = 3\n"])
 def test_without_a_readable_declaration_origins_are_unknown(pyproject: str | None) -> None:
     """PyPI and index packages need the declaration; URL, Git and local ones do not.

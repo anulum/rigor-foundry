@@ -1168,6 +1168,12 @@ typing-extensions==4.16.0 \
     #   application-properties
     #   mypy
     #   pymarkdownlnt
+vulture==2.16 \
+    --hash=sha256:6e0f1c312cef1c87856957e5c2ca9608834a7c794c2180477f30bf0e4cc58eee \
+    --hash=sha256:f8d9f6e2af03011664a3c6c240c9765b3f392917d3135fddca6d6a68d359f717
+    # via
+    #   -c requirements/test.txt
+    #   -r requirements/test.in
 wcwidth==0.9.6 \
     --hash=sha256:0b5a38cef327b072e608a27f2bbe6a5110c3ebe5e9afc353122dc8129d788b93 \
     --hash=sha256:12b8f1ff92432e94c5089c3a612eaaa1d1637be20409935b1ca19903cccab998 \

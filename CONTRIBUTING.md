@@ -76,6 +76,10 @@ profiles.
   above it to their own ceilings in `tools/complexity_budget.toml`, in CI and as a
   pre-commit hook. A change can neither raise nor add a ceiling, compared with the commit
   before it. Split a new, renamed or moved function that exceeds the limit.
+- `python -m tools.check_dead_code` runs Vulture and compares its findings with
+  `tools/dead_code.toml`, in CI and in the local preflight. A finding is no proof that code
+  is dead. Finish what should use the code, remove it with a proof that nothing needs it, or
+  record why it is there.
 - `python -m tools.check_registers` holds `module-size-decisions.json` and
   `coverage-residuals.json` against the files, as a pre-commit hook. After a change to
   a file or function that an entry names, read it again and renew the entry in the

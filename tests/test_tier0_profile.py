@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 
 from rigor_foundry.tier0_profile import (
+    PINNED_PROFILE_REVISION,
     PINNED_PROFILE_SHA256,
     STATUSES,
     ProfileError,
@@ -80,9 +81,20 @@ def test_a_well_formed_profile_is_read_in_profile_order() -> None:
 
 
 def test_bytes_with_another_digest_are_refused() -> None:
-    """Any byte change, even one that keeps the JSON valid, is refused."""
-    with pytest.raises(ProfileError, match="differs from the pinned"):
-        parse_tier0_profile(_bytes(_document()))
+    """Any byte change, even one that keeps the JSON valid, is refused.
+
+    The message names the revision that belongs to the pinned digest, and only to that one.
+    """
+    data = _bytes(_document())
+    with pytest.raises(ProfileError) as refused:
+        parse_tier0_profile(data)
+    digest = hashlib.sha256(data).hexdigest()
+    assert str(refused.value) == (
+        f"profile digest {digest} differs from the pinned {PINNED_PROFILE_SHA256} "
+        f"of revision {PINNED_PROFILE_REVISION}"
+    )
+    with pytest.raises(ProfileError, match=f"^profile digest {digest} .* pinned {'0' * 64}$"):
+        parse_tier0_profile(data, expected_sha256="0" * 64)
 
 
 @pytest.mark.parametrize(

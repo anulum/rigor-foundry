@@ -115,7 +115,11 @@ def parse_tier0_profile(
     """
     digest = hashlib.sha256(data).hexdigest()
     if digest != expected_sha256:
-        raise ProfileError(f"profile digest {digest} differs from the pinned {expected_sha256}")
+        pinned = expected_sha256 == PINNED_PROFILE_SHA256
+        named = f" of revision {PINNED_PROFILE_REVISION}" if pinned else ""
+        raise ProfileError(
+            f"profile digest {digest} differs from the pinned {expected_sha256}{named}"
+        )
     try:
         document = json.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as error:

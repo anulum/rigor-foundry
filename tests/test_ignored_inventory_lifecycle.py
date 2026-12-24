@@ -67,12 +67,6 @@ def _assert_recovered(observation: _Observation, healthy: IgnoredInventoryEviden
     assert observation.repository.git_command("status", "--porcelain").stdout == ""
 
 
-def _assert_refused(evidence: IgnoredInventoryEvidence, reason: str) -> None:
-    """Require the actual refusal reason and absence of byte or digest evidence."""
-    assert (evidence.status, evidence.reason) == ("unavailable", reason)
-    assert evidence.byte_size is None and evidence.content_sha256 is None
-
-
 # Scans the repository and reports its first ignored-inventory evidence in full.
 _SCAN_EVIDENCE = """
 import sys

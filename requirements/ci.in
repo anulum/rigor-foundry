@@ -35,4 +35,5 @@ twine==7.0.0
 types-atheris==3.1.0.20261119
 types-PyYAML==6.0.12.20261206
 uv==0.13.15
+vulture==2.16
 yamllint==1.38.0

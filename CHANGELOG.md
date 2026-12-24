@@ -87,6 +87,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `python -m tools.check_shell_and_containers` (`make lint-shell`) also runs the pinned
   Actionlint 1.7.12 over the workflow files. Only the hosted quality job ran it before,
   with whatever ShellCheck the runner had.
+- `python -m tools.check_dead_code` runs Vulture 2.16 and holds each finding to a reason in
+  `tools/dead_code.toml`. A new finding fails, and so does a reason whose code has gone.
+  Five public names are recorded as open, because nothing here uses them yet.
+- The refusal of a profile with another digest names the revision that the pinned digest
+  belongs to.
 - `python -m tools.check_lock_inputs` compares every dependency lock with its input files
   and with the locks that constrain it. A lock that was not made again after a change of
   its input is named, in CI, in the local preflight and before a commit.
