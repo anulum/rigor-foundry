@@ -286,6 +286,24 @@ def test_an_admission_that_was_refused_does_not_count(release: Release) -> None:
         _export(release, release.with_json("audit", packs=packs))
 
 
+@pytest.mark.parametrize(
+    ("facts", "message"),
+    [
+        (None, "resolved without the facts of the repository"),
+        ({"repository": "other"}, "for another repository than the audit"),
+        ({"kind": "website"}, "for another kind than the audit"),
+        ({"repository_profile_sha256": "a" * 64}, "another repository_profile_sha256 than"),
+        ({"registry_sha256": "a" * 64}, "for another registry_sha256 than the audit"),
+    ],
+)
+def test_a_lock_of_other_facts_is_refused(
+    tmp_path: Path, facts: dict[str, str] | None, message: str
+) -> None:
+    """A lock that applies the same controls still has to come from the same files."""
+    with pytest.raises(ValueError, match=message):
+        _export(build_release(tmp_path / "demo", Parts(facts=facts)))
+
+
 def test_a_lock_cannot_leave_out_what_the_audit_does_not_rule_out(release: Release) -> None:
     """A duty is not dropped without a word, nor one whose applicability is still open."""
     controls = json.loads(release.files.audit)["controls"]

@@ -143,8 +143,14 @@ def _visibility(files: ReleaseFiles, runs: HostedRuns, tree: CommittedTree) -> s
 
 
 def _lock(files: ReleaseFiles, audit: Document) -> EffectiveProfileLock:
-    """Return the lock, refusing one that rests on a pack the audit did not admit."""
+    """Return the lock, refusing one that rests on other packs or facts than the audit."""
     lock = EffectiveProfileLock.from_dict(_object(files.lock, "profile lock"))
+    if lock.repository_facts is None:
+        raise ReleaseExportError("the lock was resolved without the facts of the repository")
+    used = {**cast(Document, audit["inputs"]), **audit}
+    for name, value in lock.repository_facts.to_dict().items():
+        if value != used[name]:
+            raise ReleaseExportError(f"the lock was resolved for another {name} than the audit")
     admitted = {
         pack["pack_digest"] for pack in cast(list[Document], audit["packs"]) if pack["admitted"]
     }
@@ -217,9 +223,10 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
     Raises
     ------
     ReleaseExportError
-        When the files name different commits, repositories or inputs, the commit has no
-        annotated release tag of its version, the lock leaves out a control that the
-        audit applies or leaves open, or the claims do not cover the lock.
+        When the files name different commits, repositories or inputs, the lock was not
+        resolved with the facts that the audit used, the commit has no annotated release
+        tag of its version, the lock leaves out a control that the audit applies or
+        leaves open, or the claims do not cover the lock.
 
     Notes
     -----

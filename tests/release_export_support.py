@@ -36,6 +36,7 @@ from rigor_foundry.effective_profile import (
     PackVerification,
 )
 from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.locked_repository import LockedRepository
 from rigor_foundry.project_profile import (
     REQUIRED_INTENT_CATEGORIES,
     PackSelection,
@@ -123,7 +124,10 @@ CONTROLS = {
 
 @dataclass(frozen=True)
 class Parts:
-    """What a test changes; the defaults give a release that is exported."""
+    """What a test changes; the defaults give a release that is exported.
+
+    ``facts`` changes the repository facts of the lock; None leaves them out.
+    """
 
     claims: Mapping[str, Mapping[str, str]] = field(
         default_factory=lambda: {name: claim(name, **more) for name, more in CONTROLS.items()}
@@ -136,6 +140,7 @@ class Parts:
     waived: frozenset[str] = frozenset()
     accepted: frozenset[str] = frozenset()
     tag: str | None = "v1.2.0"
+    facts: Mapping[str, str] | None = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -168,6 +173,12 @@ def _lock(audit: Mapping[str, Any], packs: tuple[StandardPack, ...], parts: Part
     )
     store = trust_store("trusted-key")
     now = "2026-07-15T12:00:00Z"
+    facts = {
+        "repository": audit["repository"],
+        "kind": audit["kind"],
+        "repository_profile_sha256": audit["inputs"]["repository_profile_sha256"],
+        "registry_sha256": audit["inputs"]["registry_sha256"],
+    }
     lock = EffectiveProfileLock.build(
         profile=ProjectProfile.build(
             profile_id="demo",
@@ -229,6 +240,9 @@ def _lock(audit: Mapping[str, Any], packs: tuple[StandardPack, ...], parts: Part
         trust_store=store,
         toolchain_digest="9" * 64,
         resolved_at=now,
+        repository_facts=(
+            None if parts.facts is None else LockedRepository(**{**facts, **parts.facts})
+        ),
     )
     return json.dumps(lock.to_dict()).encode()
 

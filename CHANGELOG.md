@@ -57,6 +57,7 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   from the audit result, the profile lock, the captured settings and CI jobs, and a
   committed claims file. The claims file cannot state a status: each one follows from the
   audit, the standards profile and the newest push run of the commit.
+  The lock has to hold the repository facts that the audit used.
 - `rigor standards-audit` reads the engineering practices of the standards registry.
   The pinned registry is the one of ORDINANTIA `003b1f25`, which compiles 59 standards
   and 30 practices into five packs.
