@@ -28,6 +28,9 @@ observations for its missing descendants. A known descendant conflicting with
 an observed scalar or absent parent refuses. An unobserved parent permits a
 separately observed descendant; unknown is not evidence of a contradiction.
 
+An answer that is true or false while facts are unknown stays when they become known.
+This is [proved in Lean](formal-verification.md#conditions).
+
 Facts contain finite JSON scalars or immutable flat scalar tuples. Parsing an
 array copies its elements into a tuple. Nested objects, non-finite numbers,
 malformed references and a value attached to absent/unknown refuse.

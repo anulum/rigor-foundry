@@ -344,6 +344,14 @@ To run it here, build the site with `make docs-build` first.
 - A `lychee.toml` or a `.lycheeignore` in the repository has no effect, and a page that
   Lychee does not read fails the check.
 
+## Proofs in Lean
+
+`make proofs` builds the models in `formal/lean`, replays them through Lean's kernel, checks
+their axioms and computes the table of answers again. The workflow `formal.yml` runs it for
+every push with the release that `tools/lean_release.py` pins by its SHA-256. The tests hold
+the package to that table on every machine, also without Lean. See
+[Formal verification](formal-verification.md).
+
 ## Security Insights schema
 
 `SECURITY-INSIGHTS.yml` is checked twice.

@@ -23,6 +23,7 @@ htmlcov/
 build/
 dist/
 site/
+formal/lean/.lake/
 
 editors/vscode/node_modules/
 editors/vscode/out/

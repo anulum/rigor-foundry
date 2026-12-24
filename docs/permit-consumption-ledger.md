@@ -3,7 +3,9 @@
 `rigor_foundry.permit_consumption_ledger_v2.ConsumedPermitLedgerV2` records
 consumed permit UUIDs in a local file. It rejects replay across both the permit
 and optional single-use UUID fields, verifies the complete hash chain, and
-fsyncs each complete append before returning its head.
+fsyncs each complete append before returning its head. That no UUID is consumed
+twice and that no operation changes a complete row is
+[proved in Lean](formal-verification.md#ledger).
 
 This module-level Python API supplies storage mechanics. The consuming host
 separately verifies signatures, actual expiry, authority, selection and protected

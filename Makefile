@@ -12,7 +12,7 @@ UV ?= $(LOCK_PYTHON) -m uv
 NPM ?= npm
 EDITOR_DIR ?= editors/vscode
 
-.PHONY: bootstrap install lock lock-bootstrap lock-export lint fmt typecheck bandit typos lint-shell lint-formats audit audit-authoring residuals test test-file preflight preflight-fast build docs docs-build docker-build docker-smoke install-hooks clean editor-install editor-check editor-coverage editor-package
+.PHONY: bootstrap install lock lock-bootstrap lock-export lint fmt typecheck bandit typos lint-shell lint-formats audit audit-authoring residuals proofs test test-file preflight preflight-fast build docs docs-build docker-build docker-smoke install-hooks clean editor-install editor-check editor-coverage editor-package
 
 install: bootstrap
 	$(PYTHON) -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt -r requirements/provenance.txt
@@ -105,6 +105,16 @@ audit-authoring:
 
 residuals:
 	$(PYTHON) -m rigor_foundry residuals-check --root .
+
+# leanchecker 4.36 gave each module a task of its own and closed the files of one while another
+# still read them. With one thread the tasks run one after the other.
+proofs:
+	cd formal/lean && lake build RigorFormal conformance
+	cd formal/lean && LEAN_NUM_THREADS=1 lake env leanchecker RigorFormal
+	cd formal/lean && lake env lean Axioms.lean > .lake/axioms.txt
+	$(PYTHON) -m tools.check_lean_axioms --report formal/lean/.lake/axioms.txt
+	cd formal/lean && lake exe conformance > .lake/conformance.json
+	diff -u formal/lean/conformance.json formal/lean/.lake/conformance.json
 
 test:
 	@test "$(ALLOW_LOCAL_FULL_TESTS)" = "1" || { echo "Local full suite blocked; run a focused test-file or use CI."; exit 2; }

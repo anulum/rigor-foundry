@@ -125,6 +125,13 @@
         "setup"
       ]
     },
+    ".github/workflows/formal.yml": {
+      "owner": "@anulum",
+      "category": "test",
+      "jobs": [
+        "lean"
+      ]
+    },
     ".github/workflows/links.yml": {
       "owner": "@anulum",
       "category": "documentation",

@@ -100,6 +100,19 @@ def test_declared_hybrid_modules_carry_the_agpl_header_and_only_they_do(tmp_path
     ]
 
 
+def test_a_lean_file_carries_the_header_in_its_own_comments(tmp_path: Path) -> None:
+    """The same lines stand behind two dashes; behind a hash they are no comment in Lean."""
+    root = _unborn(tmp_path)
+    _write(root, "Proof.lean", APACHE)
+    proof = root / "Proof.lean"
+    hashes = proof.read_text(encoding="utf-8")
+    proof.write_text(hashes.replace("# ", "-- "), encoding="utf-8")
+    assert header_errors(root) == []
+
+    proof.write_text(hashes, encoding="utf-8")
+    assert header_errors(root) == ["Proof.lean: missing canonical Apache-2.0 header"]
+
+
 def test_an_agpl_annotation_must_list_exact_paths(tmp_path: Path) -> None:
     """A glob in the AGPL annotation is a finding, and it relicenses nothing."""
     root = _unborn(tmp_path)

@@ -31,6 +31,8 @@ becomes an implicit pass.
   names them and what a registry cutover checks.
 - [Validation](validation.md) distinguishes focused local evidence from the
   exhaustive remote gates.
+- [Formal verification](formal-verification.md) names the theorems about conditions, the permit
+  ledger and the count of reviewers, and what they leave out.
 - [Security](security.md) defines the adversarial repository boundary.
 - [Public API stability](api-stability.md) inventories stable, provisional, and
   deprecated top-level imports.

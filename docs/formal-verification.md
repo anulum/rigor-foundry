@@ -1,0 +1,99 @@
+<!--
+SPDX-License-Identifier: Apache-2.0
+Apache License 2.0; see LICENSE.
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+RigorFoundry — what is proved in Lean, and what is not
+-->
+
+# Formal verification
+
+Three rules of RigorFoundry are proved in Lean 4: the answer of a condition whose facts are
+partly unknown, the ledger of consumed permits and the count of independent reviewers. The
+proofs are in `formal/lean` and use Lean's own library alone.
+
+## What is proved, and what is not
+
+The theorems are about a **model** in Lean, not about the Python code. Each model follows one
+module statement by statement. A test joins the two, not a proof:
+
+- `lake exe conformance` lets the models answer over small complete domains and writes
+  `formal/lean/conformance.json`.
+- `tests/test_lean_conformance.py` asks the package the same questions and requires the same
+  answers.
+- The workflow `formal.yml` computes the table again and fails when it differs from the
+  committed one.
+
+A change on either side therefore fails. The domains are:
+
+| Model | Domain | Python |
+| --- | --- | --- |
+| Conditions | 324 conditions over two facts, each fact true, false, absent or unknown | `condition_evaluation.evaluate_condition_state` |
+| Ledger | 313 runs of two or three operations with three UUIDs, on real files, once through the ledger and once through admission leases | `consume` and `recover_torn_tail` of `permit_consumption_ledger_v2` |
+| Quorum | 794 sets of up to four reviews by four names and three keys, for one, two and three required reviewers, with real signatures | `assessment_evidence_validation.validate_original_reviewers` |
+
+Outside the models are files, locks, ownership, signatures, time and the parsing of documents.
+
+## Conditions
+
+| Theorem | Statement |
+| --- | --- |
+| `Rigor.Condition.decision_stays` | A condition that is true or false while some facts are unknown keeps that answer when they become known |
+| `Rigor.Condition.unknown_needs_an_unknown_fact` | An unknown answer names at least one fact of the condition that is unknown |
+| `Rigor.Condition.complete_facts_agree` | Without unknown facts the answer is the one of `ConditionExpression.evaluate` |
+
+An unknown answer can still have one possible outcome only: `any(a, not(a))` stays unknown
+while `a` is unknown, although each value of `a` makes it true.
+
+## Ledger
+
+| Theorem | Statement |
+| --- | --- |
+| `Rigor.Ledger.every_id_is_spent_once` | No UUID stands twice in a ledger that began empty, whichever of the two fields it stands in |
+| `Rigor.Ledger.replay_is_refused` | A UUID that one consumption used up is refused in every later one, in either field |
+| `Rigor.Ledger.history_stays` | Consumption and recovery keep every complete row |
+| `Rigor.Ledger.anchor_stays` | A row count with its head stays valid for every ledger that grows out of the first one |
+| `Rigor.Ledger.anchor_selects_one_history` | Two ledgers that satisfy the same anchor begin with the same rows, or the hash function has a collision |
+
+The last theorem does not assume that SHA-256 has no collisions, which would be false for a
+function with fixed output. It says that another history under the same anchor is one.
+
+## Quorum
+
+| Theorem | Statement |
+| --- | --- |
+| `Rigor.Quorum.enough_people` | Where every trusted key was enrolled for another person, an accepted assessment was signed by at least the required number of people |
+| `Rigor.Quorum.own_reviews_do_not_count` | Reviews under the assessor's name change nothing |
+| `Rigor.Quorum.one_key_is_one_reviewer` | One key never satisfies two required reviewers, whatever names it signs |
+| `Rigor.Quorum.more_reviews_keep_acceptance` | A further review never takes an acceptance away |
+
+The first theorem rests on the enrolment of the keys, and the package cannot check it. A name
+in a review is only what the signer states:
+
+- A person with two enrolled keys counts as two reviewers.
+- An assessor who holds an enrolled key and signs under another name counts as a reviewer.
+
+The owner of the trust store has to enrol one key for each person and none for the assessor.
+The [standards audit](cli.md) resolves keys and names through a roster of people instead.
+
+## Axioms and checkers
+
+Every theorem depends only on the three standard axioms of Lean: `propext`,
+`Classical.choice` and `Quot.sound`. `formal/lean/Axioms.lean` lists the theorems and
+`tools/check_lean_axioms.py` reads the answer of Lean. A `sorry`, `admit`, `native_decide` or
+an `axiom` of our own fails the check. `leanchecker` then replays the compiled modules through
+Lean's kernel.
+
+## Run it
+
+Install [elan](https://github.com/leanprover/elan), or unpack the release that
+`python -m tools.lean_release url` names and put its `bin` folder on the path. Then run:
+
+```bash
+make proofs
+```
+
+After a change of a model, write the table again with
+`lake exe conformance > conformance.json` in `formal/lean`.

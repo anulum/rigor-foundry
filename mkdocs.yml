@@ -130,6 +130,7 @@ nav:
   - Retained source universe: source-universe.md
   - Validation: validation.md
   - Interpreter CI tests: ci-testing.md
+  - Formal verification: formal-verification.md
   - Security: security.md
   - Threat model: THREAT_MODEL.md
   - Fuzzing: fuzzing.md

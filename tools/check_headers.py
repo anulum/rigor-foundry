@@ -52,7 +52,9 @@ AGPL_HEADER_LINES = (
 )
 _END_YEAR = re.compile(r"(© (?:Concepts 1996|Code 2020)–)[0-9]{4}")
 HEADER_TITLE_PREFIX = "# RigorFoundry — "
-COMMENT_SUFFIXES = {".cff", ".py", ".toml", ".yaml", ".yml"}
+COMMENT_SUFFIXES = {".cff", ".lean", ".py", ".toml", ".yaml", ".yml"}
+COMMENT_MARKERS = {".lean": "--"}
+"""The start of a comment line where it is not ``#``."""
 COMMENT_NAMES = {
     ".dockerignore",
     ".editorconfig",
@@ -211,14 +213,17 @@ def header_errors(root: Path = ROOT, now: datetime | None = None) -> list[str]:
             errors.append(f"{path.as_posix()}: expected text header")
             continue
         hybrid = path.as_posix() in agpl
-        expected = AGPL_HEADER_LINES if hybrid else HEADER_LINES
+        marker = COMMENT_MARKERS.get(path.suffix, "#")
+        header = AGPL_HEADER_LINES if hybrid else HEADER_LINES
+        expected = tuple(line.replace("#", marker, 1) for line in header)
+        title_prefix = HEADER_TITLE_PREFIX.replace("#", marker, 1)
         lines = tuple(text.splitlines()[: len(expected) + 1])
         common = tuple(_END_YEAR.sub(rf"\1{YEAR}", line) for line in lines[: len(expected)])
         title = lines[len(expected)] if len(lines) > len(expected) else ""
         if (
             common != expected
-            or not title.startswith(HEADER_TITLE_PREFIX)
-            or not title.removeprefix(HEADER_TITLE_PREFIX).strip()
+            or not title.startswith(title_prefix)
+            or not title.removeprefix(title_prefix).strip()
         ):
             licence = AGPL_IDENTIFIER if hybrid else "Apache-2.0"
             errors.append(f"{path.as_posix()}: missing canonical {licence} header")
