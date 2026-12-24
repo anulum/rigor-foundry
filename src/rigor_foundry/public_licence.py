@@ -22,7 +22,13 @@ import tomllib
 from collections.abc import Iterable, Mapping
 from typing import Final
 
-from .conformance import licence_text, own_licences
+from .conformance import (
+    STANDARDS_MARKERS,
+    brand_position,
+    licence_text,
+    own_licences,
+    readme_prefix,
+)
 from .settings_snapshot import snapshot_fields
 
 _OWN: Final = re.compile(r"LicenseRef-[A-Za-z0-9.-]+")
@@ -38,13 +44,15 @@ _OPEN_SOURCE: Final = re.compile(
 _OPEN_TOPICS: Final = frozenset({"open-source", "opensource"})
 
 
-def declared_licence_texts(manifest: bytes) -> frozenset[str]:
-    """Return the paths of the licence texts that a ``pyproject.toml`` asks for.
+def declared_licence_texts(manifest: bytes, *, table: str = "project") -> frozenset[str]:
+    """Return the paths of the licence texts that a committed manifest asks for.
 
     Parameters
     ----------
     manifest : bytes
-        The committed ``pyproject.toml``.
+        The committed project or package manifest.
+    table : str, default='project'
+        The manifest table containing the licence expression.
 
     Returns
     -------
@@ -53,7 +61,7 @@ def declared_licence_texts(manifest: bytes) -> frozenset[str]:
         identifier, which the generator refuses when it reads it.
     """
     try:
-        expression = tomllib.loads(manifest.decode())["project"]["license"]
+        expression = tomllib.loads(manifest.decode())[table]["license"]
     except (ValueError, KeyError, TypeError):
         return frozenset()
     if not isinstance(expression, str):
@@ -145,7 +153,12 @@ def refuse_open_source_claims(readme: str, topics: Iterable[str]) -> None:
     ValueError
         When the README or a topic says it.
     """
-    text = " ".join(re.sub(r"[*_`]+", "", _GENERATED.sub("", readme)).split())
+    if STANDARDS_MARKERS[0] in readme:
+        start, markers = brand_position(readme)
+        prose = readme_prefix(readme, start, *markers) + readme[start:]
+    else:
+        prose = _GENERATED.sub("", readme)
+    text = " ".join(re.sub(r"[*_`]+", "", prose).split())
     found = _OPEN_SOURCE.search(text)
     if found:
         raise ValueError(f"the README calls the project open source: {found.group()!r}")

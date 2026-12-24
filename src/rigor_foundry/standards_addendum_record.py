@@ -282,7 +282,10 @@ def addendum_binding(tree: CommittedTree, record: AddendumRecord, repository: st
     recorded = {path for path, _blob in record.blobs}
     pylock = tree_entry(tree, source, "pylock.toml") is not None
     manifest = tree.blob_at(source, "pyproject.toml") or b""
-    declared = declared_paths(record.document, pylock=pylock, manifest=manifest)
+    cargo = None
+    if tree_entry(tree, source, "Cargo.toml") is not None:
+        cargo = tree.blob_at(source, "Cargo.toml") or b""
+    declared = declared_paths(record.document, pylock=pylock, manifest=manifest, cargo=cargo)
     problems += [
         f"the declared input {path} is not recorded" for path in sorted(declared - recorded)
     ]

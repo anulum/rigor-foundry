@@ -147,7 +147,7 @@ def _blob(inputs: AddendumInputs, path: str) -> bytes:
 
 
 def declared_paths(
-    document: Mapping[str, Any], *, pylock: bool, manifest: bytes
+    document: Mapping[str, Any], *, pylock: bool, manifest: bytes, cargo: bytes | None = None
 ) -> frozenset[str]:
     """Return every committed file the generator reads for a document.
 
@@ -161,6 +161,8 @@ def declared_paths(
     manifest : bytes
         The committed ``pyproject.toml``, empty when there is none. For a public
         document the texts of its ``LicenseRef-`` licences are read too.
+    cargo : bytes | None, default=None
+        The committed root Cargo manifest, or None when the path is absent.
 
     Returns
     -------
@@ -171,6 +173,16 @@ def declared_paths(
     paths = set(_FIXED) | ({"pylock.toml"} if pylock else set())
     if document.get("visibility") == "public":
         paths |= declared_licence_texts(manifest)
+    if cargo is not None:
+        paths.add("Cargo.toml")
+        if document.get("visibility") == "public":
+            paths |= declared_licence_texts(cargo, table="package")
+    return frozenset(paths | _claim_paths(document))
+
+
+def _claim_paths(document: Mapping[str, Any]) -> set[str]:
+    """Collect proof files and workflows for the declared claims."""
+    paths: set[str] = set()
     scan = document.get("scan")
     jobs = document.get("ci")
     rows = scan.get("claims") if isinstance(scan, dict) else None
@@ -183,7 +195,7 @@ def declared_paths(
         workflow = job.get("workflow") if isinstance(job, dict) else None
         if row.get("status") in _CI_STATUSES and isinstance(workflow, str):
             paths.add(workflow)
-    return frozenset(paths)
+    return paths
 
 
 def _resolve(root: Path, revision: str | None) -> str:
@@ -227,8 +239,12 @@ def collect_addendum_inputs(
     manifest = b""
     with suppress(ValueError):
         manifest = _read(root, rev, "pyproject.toml")
+    cargo = None
+    if _git(root, "ls-tree", rev, "--", "Cargo.toml"):
+        cargo = _read(root, rev, "Cargo.toml")
     blobs: dict[str, bytes] = {}
-    for path in sorted(declared_paths(document, pylock=pylock, manifest=manifest)):
+    paths = declared_paths(document, pylock=pylock, manifest=manifest, cargo=cargo)
+    for path in sorted(paths):
         try:
             blobs[path] = _read(root, rev, path)
         except ValueError:
@@ -283,19 +299,74 @@ def _annotation_licenses(text: str, baseline: tuple[str, ...]) -> dict[str, str]
     return licenses
 
 
-def _project_key(name: str) -> str:
+def project_key(name: str) -> str:
+    """Return the comparison key shared by the scanner and the document generator.
+
+    Parameters
+    ----------
+    name : str
+        The package, binary or repository name without its owner.
+
+    Returns
+    -------
+    str
+        The lowercase name with each run of dots, underscores and hyphens
+        replaced by one hyphen.
+    """
     return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _release_table(data: Row, name: str) -> Row:
+    """Require literal release fields in the selected manifest table."""
+    row = data.get(name)
+    if not isinstance(row, dict) or not {"name", "version", "license"} <= row.keys():
+        raise ValueError("invalid release table")
+    return row
+
+
+def _release(inputs: AddendumInputs) -> Row:
+    """Use Python metadata when present and require agreement across manifests."""
+    python = tomllib.loads(_blob(inputs, "pyproject.toml").decode())
+    if "project" not in python:
+        return _release_table(tomllib.loads(_blob(inputs, "Cargo.toml").decode()), "package")
+    project = _release_table(python, "project")
+    if "Cargo.toml" in inputs.blobs:
+        cargo = tomllib.loads(inputs.blobs["Cargo.toml"].decode())
+        if "package" in cargo:
+            package = _release_table(cargo, "package")
+            if any(project[k] != package[k] for k in ("name", "version", "license")):
+                raise ValueError("conflicting release manifests")
+    return project
+
+
+def _repository_project(inputs: AddendumInputs, project: str) -> str:
+    """Bind a distinct package name to an explicit scanner field and one Cargo binary."""
+    if "package" not in inputs.document:
+        return project
+    if inputs.document["package"] != project:
+        raise ValueError("package mismatch")
+    cargo = tomllib.loads(_blob(inputs, "Cargo.toml").decode())
+    package = _release_table(cargo, "package")
+    binaries = cargo.get("bin")
+    if package["name"] != project or not isinstance(binaries, list) or len(binaries) != 1:
+        raise ValueError("ambiguous package repository")
+    binary = binaries[0]
+    if not isinstance(binary, dict):
+        raise ValueError("invalid binary")
+    return _match(binary.get("name", ""), r"[A-Za-z0-9_.-]+")
 
 
 def _metadata(inputs: AddendumInputs) -> Row:
     """Return the committed project metadata from the declared inputs."""
     manifest = _blob(inputs, "pyproject.toml")
-    project = tomllib.loads(manifest.decode())["project"]
+    project = _release(inputs)
     files = {
         name: digest(_blob(inputs, name))
         for name in ("README.md", "LICENSE", "SECURITY.md", "CONTRIBUTING.md")
     }
     files["pyproject.toml"] = digest(manifest)
+    if "Cargo.toml" in inputs.blobs:
+        files["Cargo.toml"] = digest(inputs.blobs["Cargo.toml"])
     if "pylock.toml" in inputs.blobs:
         files["pylock.toml"] = digest(inputs.blobs["pylock.toml"])
     reuse = _blob(inputs, "REUSE.toml")
@@ -507,12 +578,14 @@ def conformance_inputs(inputs: AddendumInputs) -> ConformanceInputs:
         document,
         pylock="pylock.toml" in inputs.blobs,
         manifest=inputs.blobs.get("pyproject.toml", b""),
+        cargo=inputs.blobs.get("Cargo.toml"),
     )
     if set(inputs.blobs) - declared:
         raise ValueError("the inputs hold a file the document does not declare")
     meta = _metadata(inputs)
     repo = _match(document["repository"], r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
-    if _project_key(repo.split("/")[1]) != _project_key(meta["project"]):
+    expected = _repository_project(inputs, meta["project"])
+    if project_key(repo.split("/")[1]) != project_key(expected):
         raise ValueError("repository mismatch")
     lock = EffectiveProfileLock.from_dict(document["lock"])
     scan = document["scan"]

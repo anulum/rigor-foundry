@@ -11,11 +11,14 @@ import ast
 import hashlib
 import json
 from importlib import resources
+from pathlib import Path
 from typing import Any
 
 import pytest
+from repository_audit_git_repository import GitRepository
 from syrupy.assertion import SnapshotAssertion
 
+from rigor_foundry.addendum_g import collect_addendum_inputs
 from rigor_foundry.conformance import (
     METADATA_KEYS,
     OUTPUTS,
@@ -29,6 +32,7 @@ from rigor_foundry.conformance import (
     render_inputs,
     verify_release,
 )
+from rigor_foundry.tier0_rules_p import readme_end_order
 
 LOGO = b'<p align="center">\r\n<a>\r\n<img src="protoscience_logo.png">\r\n'
 # The nine keys this generator was first tested with; the declaration now has 14.
@@ -155,6 +159,74 @@ def test_brand_preservation(original: bytes) -> None:
     """Do not guess at ambiguous placement or remove manual prose."""
     with pytest.raises(ValueError):
         render(META, original, [], [])
+
+
+BRAND = (
+    b"<!-- logo-block:start -->\n![A](a.jpg)\n\n![B](b.svg)\n<!-- logo-block:end -->\n\n"
+    b"## Text and data mining reservation\n\nReserved.\n"
+)
+
+
+@pytest.mark.parametrize("newline", [b"\n", b"\r\n"])
+def test_committed_brand_boundaries(tmp_path: Path, newline: bytes) -> None:
+    """Render the committed block with its reservation intact and verify the P10 order."""
+    repo = GitRepository.create(tmp_path / "brand")
+    prefix = b"## Licence" + newline * 2
+    tail = BRAND.replace(b"\n", newline)
+    repo.write_bytes("README.md", prefix + tail)
+    revision = repo.commit()
+    repo.write_bytes("README.md", b"uncommitted")
+    inputs = collect_addendum_inputs(repo.root, {}, revision=revision)
+    source = inputs.blobs["README.md"]
+    assert source == prefix + tail
+    metadata = META | {
+        "revision": revision,
+        "files": {"README.md": hashlib.sha256(source).hexdigest()},
+        "visibility": "public",
+        "license": "MPL-2.0",
+        "annotations": {"1": "MPL-2.0"},
+    }
+    files = render(metadata, source, ROWS, PRACTICES)
+    readme = files["README.md"]
+    assert readme.startswith(prefix + b"<!-- standards:start -->" + newline)
+    assert readme.endswith(b"<!-- standards:end -->" + newline * 2 + tail)
+    assert readme_end_order(readme.decode())
+    assert render(metadata, readme, ROWS, PRACTICES) == files
+    assert render(metadata, readme, [], []) == render(metadata, source, [], [])
+
+
+def test_marker_wrapped_html_preserves_the_public_licence_notice() -> None:
+    """Keep an existing HTML brand inside the markers and replace only the generated text."""
+    source = BRAND.replace(b"![A](a.jpg)\n\n![B](b.svg)", LOGO)
+    metadata = META | {"visibility": "public"}
+    readme = render(metadata, source, ROWS, PRACTICES)["README.md"]
+    assert readme.endswith(source)
+    assert readme_end_order(readme.decode())
+    assert readme.count(b"[LicenseRef-Example](LICENSES/LicenseRef-Example.txt)") == 1
+    assert render(metadata, readme, ROWS, PRACTICES)["README.md"] == readme
+
+
+@pytest.mark.parametrize(
+    ("original", "reason"),
+    [
+        (BRAND + BRAND, "ambiguous README markers"),
+        (BRAND.replace(b"logo-block:end", b"logo-block:start"), "ambiguous README markers"),
+        (BRAND.replace(b"<!-- logo-block:start -->", b""), "ambiguous README markers"),
+        (BRAND.replace(b"![A](a.jpg)\n\n![B](b.svg)", b""), "empty logo block"),
+        (LOGO + BRAND, "brand outside the declared logo block"),
+        (b"<!-- begin generated standards -->\n" + BRAND, "ambiguous README markers"),
+        (b"<!-- standards:start -->\n" + BRAND, "ambiguous README markers"),
+        (b"## Standards\nManual.\n" + BRAND, "ambiguous standards markers"),
+        (
+            b"<!-- standards:start -->\n## Standards\n<!-- standards:end -->\nManual.\n" + BRAND,
+            "non-generated material before logo",
+        ),
+    ],
+)
+def test_refuse_ambiguous_brand_markers(original: bytes, reason: str) -> None:
+    """Never erase manual material or choose between conflicting insertion points."""
+    with pytest.raises(ValueError, match=f"^{reason}$"):
+        render(META, original, ROWS, PRACTICES)
 
 
 def test_topic_limit() -> None:

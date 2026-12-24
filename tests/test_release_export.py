@@ -104,6 +104,7 @@ def test_the_document_holds_only_what_the_files_say(release: Release) -> None:
         "for-each-ref", "--format=%(taggerdate:unix)", "refs/tags"
     ).stdout
     assert document["repository"] == REPOSITORY
+    assert "package" not in document
     assert document["visibility"] == "public"
     assert document["date"] == datetime.fromtimestamp(int(made), UTC).date().isoformat()
     assert document["deployable_and_sellable"] is True
@@ -488,3 +489,35 @@ def test_a_profile_row_for_other_bytes_is_refused(tmp_path: Path) -> None:
     release = build_release(tmp_path / "demo", Parts(standards=rows))
     with pytest.raises(ValueError, match="does not name LICENSE with its present bytes"):
         _export(release)
+
+
+@pytest.mark.parametrize("package", ["anulum-demo", "demo"])
+def test_export_uses_the_committed_cargo_package(tmp_path: Path, package: str) -> None:
+    """Export the tagged version of a Rust binary even with a tool-only Python manifest."""
+    cargo = (
+        f'[package]\nname = "{package}"\nversion = "1.2.0"\nlicense = "Apache-2.0"\n'
+        '[[bin]]\nname = "demo"\npath = "src/main.rs"\n'
+    )
+    parts = Parts(sources={"pyproject.toml": "[tool.ruff]\n", "Cargo.toml": cargo})
+    release = build_release(tmp_path / "demo", parts)
+    release.repository.write_text("Cargo.toml", cargo.replace("1.2.0", "9.9.9"))
+    document = _export(release).document
+    assert document["repository"] == REPOSITORY
+    if package == "demo":
+        assert "package" not in document
+    else:
+        assert document["package"] == package
+    staged = generate(release.tree.path, document, revision=release.tree.revision)
+    assert len(staged) == 6
+    assert sha256(cargo) in staged["conformance.intoto.json"].decode()
+
+
+def test_export_requires_a_matching_cargo_binary(tmp_path: Path) -> None:
+    """A distinct package cannot claim an unrelated repository through the export."""
+    cargo = (
+        '[package]\nname = "anulum-demo"\nversion = "1.2.0"\nlicense = "Apache-2.0"\n'
+        '[[bin]]\nname = "another"\n'
+    )
+    parts = Parts(sources={"pyproject.toml": "[tool.ruff]\n", "Cargo.toml": cargo})
+    with pytest.raises(ValueError, match="repository mismatch"):
+        _export(build_release(tmp_path / "demo", parts))

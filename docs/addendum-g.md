@@ -36,8 +36,8 @@ rigor release-export --root CHECKOUT \
 Exit 0 writes the file and prints the status of every claim with its reason. Exit 2 writes
 nothing and says why. The export is refused when the files name different commits or
 repositories, or when a file is not the one that the audit read. The date is the UTC day of
-the annotated tag of the version in pyproject.toml. Without such a tag on the commit there
-is no export.
+the annotated tag for the release version in the selected manifest. Without such a tag
+on the commit there is no export.
 
 ### Claims file
 
@@ -90,7 +90,8 @@ SHA-256. Use the same repository and full Git commit ID throughout.
 
 | Key | Required value |
 | --- | --- |
-| repository | GitHub owner/name matching the project name |
+| repository | GitHub owner/name matching the project name or the single Cargo binary described below |
+| package | Required when the Cargo package and repository names differ. Use the exact package name from the manifest. The release exporter supplies this field automatically. |
 | visibility | public or private. A LicenseRef project needs private staging, see [below](#a-public-project-under-its-own-licence) |
 | settings_snapshot | The `rigor.tier0.snapshot.v2` document of the same repository and commit. It has to agree with visibility. Required for a public LicenseRef project |
 | date | ISO calendar date |
@@ -101,9 +102,26 @@ SHA-256. Use the same repository and full Git commit ID throughout.
 | scan | Object with repository, revision, lock_digest and claims |
 | ci | Object keyed by control for exactly the CI-backed claims |
 
-The checkout supplies pyproject.toml with project name, version and string
-licence, README.md with one centred logo block, LICENSE, SECURITY.md,
-CONTRIBUTING.md and REUSE.toml with explicit annotation sections. Each path
+The checkout supplies `pyproject.toml`. Its `[project]` table gives the name, version
+and string licence. If the table is absent, the generator reads these fields from
+`[package]` in the root `Cargo.toml`. When both tables exist, their names, versions
+and licences must agree. An incomplete table stops generation.
+
+The repository comparison ignores case and treats runs of hyphens, underscores
+and dots as one hyphen. If the package name still differs, declare exactly one
+`[[bin]]` in `Cargo.toml`. Its name must match the repository under the same rule.
+For example, a package named `example-atlas` can supply a binary named `atlas`
+for the repository `example/atlas`. The scanner export then records
+`"package": "example-atlas"`.
+
+In `README.md`, put `<!-- logo-block:start -->` before the logos and
+`<!-- logo-block:end -->` after them. The generator places the Standards section
+between `<!-- standards:start -->` and `<!-- standards:end -->` immediately
+before the logo block. Keep the text and data mining reservation after the logos.
+Older documents with one centred HTML logo block retain their existing format.
+
+The checkout also supplies `LICENSE`, `SECURITY.md`, `CONTRIBUTING.md` and
+`REUSE.toml` with explicit annotation sections. Each path
 rule links to its source line. Review the REUSE audit separately. A project under
 several licences joins them with AND, and an annotation has to declare each one. A
 choice with OR, an exception and brackets are refused. A LicenseRef licence counts
@@ -203,11 +221,11 @@ without inferring an SPDX operator or granting any additional permissions.
 ### Build inputs in the statement
 
 The statement records the SHA-256 of the exact committed `pyproject.toml`
-bytes in `predicate.files`. It also records `pylock.toml` when present in
-that commit. A tracked directory or symbolic link at either path stops
+bytes in `predicate.files`. It also records `Cargo.toml` and `pylock.toml` when
+present in that commit. A tracked directory or symbolic link at any of these paths stops
 generation. Uncommitted changes do not affect the statement.
 
 A consumer that requires a lock must reject an absent digest. Verify
-both digests against the bytes used for the build before accepting a pair.
+each digest against the bytes used for the build.
 Keep the independently authenticated wheel digest and installation tests.
 These source digests alone cannot establish which build produced a wheel.

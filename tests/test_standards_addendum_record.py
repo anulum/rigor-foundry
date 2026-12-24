@@ -581,3 +581,103 @@ def test_the_package_init_left_out_of_the_closure_runs_nothing_else() -> None:
 def test_any_other_statement_in_the_package_init_is_refused(source: bytes, outsider: str) -> None:
     """Report a statement the package ``__init__`` may not hold, by its first line."""
     assert _init_outsiders(source) == [outsider]
+
+
+def test_public_cargo_inputs_follow_the_source_commit(tmp_path: Path) -> None:
+    """Bind the package and its licence text to the source, even when a record omits them."""
+    text = "LICENSES/LicenseRef-Own.txt"
+    cargo = (
+        FILES["pyproject.toml"]
+        .replace(b"[project]", b"[package]")
+        .replace(b"Apache-2.0", b"LicenseRef-Own")
+    )
+    built = _build(
+        tmp_path,
+        {
+            "pyproject.toml": b"[tool.ruff]\n",
+            "Cargo.toml": cargo,
+            "REUSE.toml": FILES["REUSE.toml"].replace(b"Apache-2.0", b"LicenseRef-Own"),
+            text: b"All rights reserved.\n",
+        },
+    )
+    assert built.judge()[1]["replayed"] is True
+    blobs = built.record["inputs"]["blobs"]
+    for name in ("Cargo.toml", text):
+        original = list(blobs)
+        blobs[:] = [entry for entry in original if entry["path"] != name]
+        assert built.judge()[1]["problems"] == [f"the declared input {name} is not recorded"]
+        blobs[:] = original
+    built.repository.write_bytes("Cargo.toml", cargo + b"\n")
+    built.recommit()
+    assert "Cargo.toml changed after the source revision" in built.judge()[1]["problems"]
+
+
+def test_cargo_symlink_is_refused_at_collection_and_replay(addendum: Addendum) -> None:
+    """Refuse a linked Cargo manifest even when a Python project is present."""
+    repository = addendum.repository
+    repository.symlink("Cargo.toml", "pyproject.toml")
+    addendum.recommit()
+    with pytest.raises(ValueError, match="not a committed regular file"):
+        inspect_repository(repository.root)
+    addendum.record["source_revision"] = addendum.tree.revision
+    assert "the declared input Cargo.toml is not recorded" in addendum.judge()[1]["problems"]
+
+
+def test_cargo_binary_binds_the_repository_name(tmp_path: Path) -> None:
+    """Require an explicit package and a matching unique binary when the names differ."""
+    repository = GitRepository.create(tmp_path / "native")
+    for name, data in FILES.items():
+        repository.write_bytes(name, data)
+    repository.write_bytes("pyproject.toml", b"[tool.ruff]\n")
+    repository.commit()
+    with pytest.raises(ValueError, match="not a committed regular file"):
+        inspect_repository(repository.root)
+    package = b'[package]\nname="org-example"\nversion="0.0.0"\nlicense="Apache-2.0"\n'
+    cargo = package + b'[[bin]]\nname="example"\n'
+    repository.write_bytes("Cargo.toml", cargo)
+    source = repository.commit()
+    repository.write_bytes("Cargo.toml", b"[package]\n")
+    meta = inspect_repository(repository.root)
+    assert meta["files"]["Cargo.toml"] == digest(cargo)
+    assert (meta["project"], meta["version"]) == ("org-example", "0.0.0")
+    document = _document(repository.root)
+    with pytest.raises(ValueError, match="repository mismatch"):
+        generate_inputs(collect_addendum_inputs(repository.root, document))
+    document["package"] = "other"
+    with pytest.raises(ValueError, match="package mismatch"):
+        generate_inputs(collect_addendum_inputs(repository.root, document))
+    document["package"] = "org-example"
+    assert set(generate_inputs(collect_addendum_inputs(repository.root, document))) == set(OUTPUTS)
+    for manifest, reason in (
+        (package, "ambiguous package"),
+        (cargo + b'[[bin]]\nname="more"\n', "ambiguous package"),
+        (b'bin=["example"]\n' + package, "invalid binary"),
+        (package + b'[[bin]]\nname="other"\n', "repository mismatch"),
+    ):
+        repository.write_bytes("Cargo.toml", manifest)
+        repository.commit()
+        with pytest.raises(ValueError, match=reason):
+            generate_inputs(collect_addendum_inputs(repository.root, document))
+    assert inspect_repository(repository.root, revision=source) == meta
+
+
+def test_dual_manifests_must_agree(tmp_path: Path) -> None:
+    """Prefer the Python project while refusing conflicts and malformed release tables."""
+    repository = GitRepository.create(tmp_path / "dual")
+    for name, data in FILES.items():
+        repository.write_bytes(name, data)
+    cargo = FILES["pyproject.toml"].replace(b"[project]", b"[package]")
+    for native in (cargo, b"[workspace]\n"):
+        repository.write_bytes("Cargo.toml", native)
+        repository.commit()
+        assert inspect_repository(repository.root)["files"]["Cargo.toml"] == digest(native)
+    for field in (b"example", b"1.0.0", b"Apache-2.0"):
+        repository.write_bytes("Cargo.toml", cargo.replace(field, b"other"))
+        repository.commit()
+        with pytest.raises(ValueError, match="conflicting release manifests"):
+            inspect_repository(repository.root)
+    for python in (b"[project]\n", b"project = false\n"):
+        repository.write_bytes("pyproject.toml", python)
+        repository.commit()
+        with pytest.raises(ValueError, match="invalid release table"):
+            inspect_repository(repository.root)

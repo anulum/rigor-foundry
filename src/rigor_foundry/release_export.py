@@ -19,7 +19,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, cast
 
-from .addendum_g import collect_addendum_inputs, conformance_inputs, inspect_repository
+from .addendum_g import (
+    collect_addendum_inputs,
+    conformance_inputs,
+    inspect_repository,
+    project_key,
+)
 from .conformance import digest
 from .effective_profile import EffectiveProfileLock
 from .git_provenance import GitRunner
@@ -276,7 +281,7 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
     unknown = sorted(set(claims) - {item.control.control_id for item in lock.controls})
     if missing or unknown:
         raise ReleaseExportError(f"claims missing for {missing}, claims without control {unknown}")
-    version = inspect_repository(tree.path, revision=tree.revision)["version"]
+    metadata = inspect_repository(tree.path, revision=tree.revision)
     facts = _facts(files, tree, audit, runs)
     left_out = sorted(
         name
@@ -290,7 +295,7 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
         "repository": runs.repository,
         "visibility": visibility,
         "settings_snapshot": _object(files.snapshot, "settings snapshot"),
-        "date": _release_date(tree, version),
+        "date": _release_date(tree, metadata["version"]),
         "deployable_and_sellable": sellable,
         "rehearsal": audit["dry_run"],
         "receipts": [
@@ -305,5 +310,10 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
         },
         "ci": {str(claim.row["control"]): claim.ci for claim in derived if claim.ci is not None},
     }
+    package = metadata["project"]
+    if "Cargo.toml" in metadata["files"] and project_key(package) != project_key(
+        runs.repository.rsplit("/", 1)[-1]
+    ):
+        document["package"] = package
     conformance_inputs(collect_addendum_inputs(tree.path, document, revision=tree.revision))
     return ReleaseExport(document, derived)

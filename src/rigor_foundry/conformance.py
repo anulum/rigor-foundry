@@ -248,18 +248,81 @@ def encode(value: object) -> bytes:
     ).encode()
 
 
-def _readme(original: bytes, standards: Sequence[Claim], notices: Sequence[str]) -> bytes:
-    text = original.decode("utf-8")
+_LEGACY = ("<!-- begin generated standards -->", "<!-- end generated standards -->")
+STANDARDS_MARKERS = ("<!-- standards:start -->", "<!-- standards:end -->")
+"""Opening and closing comments for the generated Standards section of a marked README."""
+_LOGO = ("<!-- logo-block:start -->", "<!-- logo-block:end -->")
+
+
+def brand_position(text: str) -> tuple[int, tuple[str, str]]:
+    """Locate the logo block and select the matching Standards comments.
+
+    Parameters
+    ----------
+    text : str
+        The complete decoded README, including any existing Standards section.
+
+    Returns
+    -------
+    tuple[int, tuple[str, str]]
+        The character offset of the opening logo comment and the pair of Standards
+        comments. In an older unmarked README the offset points to the centred
+        HTML block and the pair uses the older generated section comments.
+
+    Raises
+    ------
+    ValueError
+        If the logo block is missing, empty or ambiguous, or the comments mix
+        formats or appear out of order.
+    """
     matches = list(
         re.finditer(r'(?m)^<p align="center">\r?\n[^\n]*\n[^\n]*protoscience_logo\.', text)
     )
+    markers = re.findall(r"<!--\s*(?:logo-block|standards):[^>]*-->", text)
+    if markers:
+        if markers not in (list(_LOGO), [*STANDARDS_MARKERS, *_LOGO]) or any(
+            m in text for m in _LEGACY
+        ):
+            raise ValueError("ambiguous README markers")
+        start, stop = (text.index(marker) for marker in _LOGO)
+        if any(not start < hit.start() < stop for hit in matches):
+            raise ValueError("brand outside the declared logo block")
+        if not text[start + len(_LOGO[0]) : stop].strip():
+            raise ValueError("empty logo block")
+        return start, STANDARDS_MARKERS
     if len(matches) != 1:
         raise ValueError("expected a single brand block")
-    start = matches[0].start()
-    before, after = text[:start], text[start:]
+    return matches[0].start(), _LEGACY
+
+
+def readme_prefix(text: str, start: int, begin: str, end: str) -> str:
+    """Return the README text preceding the Standards section or the logo block.
+
+    Parameters
+    ----------
+    text : str
+        The complete decoded README passed to :func:`brand_position`.
+    start : int
+        The character offset of the logo block returned by :func:`brand_position`.
+    begin : str
+        The opening Standards comment selected for this README.
+    end : str
+        The corresponding closing Standards comment.
+
+    Returns
+    -------
+    str
+        The original prefix, including its whitespace. With no generated section
+        this includes everything before the logo block.
+
+    Raises
+    ------
+    ValueError
+        If the heading and comments do not delimit a single generated section
+        immediately before the logo block, or removing it would discard prose.
+    """
+    before = text[:start]
     headings = list(re.finditer(r"(?im)^##[ \t]+Standards[ \t]*\r?$", text))
-    begin = "<!-- begin generated standards -->"
-    end = "<!-- end generated standards -->"
     if text.count(begin) != len(headings) or text.count(end) != len(headings):
         raise ValueError("ambiguous standards markers")
     if headings:
@@ -271,9 +334,17 @@ def _readme(original: bytes, standards: Sequence[Claim], notices: Sequence[str])
         ):
             raise ValueError("ambiguous existing standards section")
         replacement = before[heading.start() :]
-        if not replacement.rstrip().endswith("<!-- end generated standards -->"):
+        if not replacement.rstrip().endswith(end):
             raise ValueError("non-generated material before logo")
         before = before[: before.index(begin)]
+    return before
+
+
+def _readme(original: bytes, standards: Sequence[Claim], notices: Sequence[str]) -> bytes:
+    text = original.decode("utf-8")
+    start, (begin, end) = brand_position(text)
+    before = readme_prefix(text, start, begin, end)
+    after = text[start:]
     lines = [begin, "## Standards", "", *(line for text in notices for line in (text, ""))]
     for label, statuses in (
         ("Conforms (tested)", TESTED),
@@ -292,7 +363,7 @@ def _readme(original: bytes, standards: Sequence[Claim], notices: Sequence[str])
             "",
             "[Evidence](COMPLIANCE.md) · [Engineering practices](PRACTICES.md)",
             "",
-            "<!-- end generated standards -->",
+            end,
             "",
             "",
         ]

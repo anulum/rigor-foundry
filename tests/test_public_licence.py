@@ -260,3 +260,30 @@ def test_other_sentences_pass(text: str) -> None:
 def test_a_manifest_without_an_own_licence_asks_for_no_text(manifest: bytes) -> None:
     """A malformed manifest is left to the generator, which refuses it when it reads it."""
     assert declared_licence_texts(manifest) == frozenset()
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_public_licence_skips_only_the_replaceable_standards_section(newline: str) -> None:
+    """Keep official names in the generated block and check the prose on either side."""
+    section = newline.join(
+        [
+            "<!-- standards:start -->",
+            "## Standards",
+            "",
+            "[Open Source Project Security Baseline](COMPLIANCE.md)",
+            "<!-- standards:end -->",
+            "",
+            "<!-- logo-block:start -->",
+            "![Brand](brand.jpg)",
+            "<!-- logo-block:end -->",
+            "",
+        ]
+    )
+    refuse_open_source_claims(section, ())
+    for text in ("Demo is open source." + newline + section, section + "Demo is open source."):
+        with pytest.raises(ValueError, match="calls the project open source"):
+            refuse_open_source_claims(text, ())
+    with pytest.raises(ValueError, match="ambiguous standards markers"):
+        refuse_open_source_claims(section.replace("## Standards", "## Other"), ())
+    with pytest.raises(ValueError, match="ambiguous README markers"):
+        refuse_open_source_claims(section + section, ())
