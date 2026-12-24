@@ -845,6 +845,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `tier0-audit` rows C19, C24 and C25 ask that something runs or configures deptry,
   Vulture or Pyright. An entry in a list of dependencies, a lock file or a sentence that
   names the program no longer counts.
+- `rigor_foundry.addendum_g` accepts a project under several licences, such as
+  `Apache-2.0 AND AGPL-3.0-or-later`, when `REUSE.toml` declares each of them. It
+  refused this repository's own licence.
 - `rigor_foundry.addendum_g` reads a practice's `openssf` and `ssdf` as the standards
   registry writes them: `ids` with any number of identifiers, or `no_counterpart`
   with the reason that there is none. It took exactly one identifier of each and

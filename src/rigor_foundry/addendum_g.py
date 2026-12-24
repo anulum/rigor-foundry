@@ -214,7 +214,31 @@ def collect_addendum_inputs(
     return AddendumInputs(rev, dict(document), blobs)
 
 
-def _annotation_licenses(text: str, baseline: str) -> dict[str, str]:
+def _project_licenses(expression: str) -> tuple[str, ...]:
+    """Return the licences of a project, which an expression may join with ``AND``.
+
+    Parameters
+    ----------
+    expression : str
+        The project's licence, such as ``Apache-2.0 AND MIT``.
+
+    Returns
+    -------
+    tuple[str, ...]
+        The licences in their order.
+
+    Raises
+    ------
+    ValueError
+        When the value is not a text, or holds anything but licence identifiers and
+        ``AND``. A choice with ``OR``, an exception and brackets are refused.
+    """
+    if not isinstance(expression, str):
+        raise ValueError("invalid release field")
+    return tuple(_match(part, r"[a-zA-Z0-9._-]+") for part in expression.split(" AND "))
+
+
+def _annotation_licenses(text: str, baseline: tuple[str, ...]) -> dict[str, str]:
     annotations = tomllib.loads(text)["annotations"]
     lines = [
         n
@@ -222,16 +246,16 @@ def _annotation_licenses(text: str, baseline: str) -> dict[str, str]:
         if re.fullmatch(r"\s*\[\[\s*annotations\s*\]\]\s*(?:#.*)?", line)
     ]
     licenses: dict[str, str] = {}
-    found = False
+    found: set[str] = set()
     for line, item in zip(lines, annotations, strict=True):
         value = item["SPDX-License-Identifier"]
         parts = value if isinstance(value, list) else [value]
         if not parts:
             raise ValueError("empty licence list")
         identifiers = [_match(part, r"[a-zA-Z0-9._()+ -]+") for part in parts]
-        found |= baseline in identifiers
+        found.update(identifiers)
         licenses[str(line)] = ", ".join(identifiers)
-    if not found:
+    if not found.issuperset(baseline):
         raise ValueError("missing baseline in REUSE annotations")
     return licenses
 
@@ -253,13 +277,14 @@ def _metadata(inputs: AddendumInputs) -> Row:
         files["pylock.toml"] = digest(inputs.blobs["pylock.toml"])
     reuse = _blob(inputs, "REUSE.toml")
     files["REUSE.toml"] = digest(reuse)
-    licenses = _annotation_licenses(reuse.decode(), project["license"])
+    baseline = _project_licenses(project["license"])
+    licenses = _annotation_licenses(reuse.decode(), baseline)
     return {
         "annotations": licenses,
         "revision": inputs.revision,
         "project": _match(project["name"], r"[A-Za-z0-9_.-]+"),
         "version": _match(project["version"], r"[A-Za-z0-9.+-]+"),
-        "license": _match(project["license"], r"[a-zA-Z0-9._-]+"),
+        "license": " AND ".join(baseline),
         "files": files,
     }
 
@@ -423,7 +448,9 @@ def conformance_inputs(inputs: AddendumInputs) -> ConformanceInputs:
         raise ValueError("invalid stage")
     if type(document["rehearsal"]) is not bool:
         raise ValueError("the input does not say whether it is a rehearsal")
-    if meta["license"].startswith("LicenseRef-") and visibility != "private":
+    if visibility != "private" and any(
+        name.startswith("LicenseRef-") for name in _project_licenses(meta["license"])
+    ):
         raise ValueError("private licence requires private staging")
     meta.update(
         input_sha256=digest(encode(document)),

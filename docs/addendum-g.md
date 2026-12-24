@@ -31,7 +31,10 @@ SHA-256. Use the same repository and full Git commit ID throughout.
 The checkout supplies pyproject.toml with project name, version and string
 licence, README.md with one centred logo block, LICENSE, SECURITY.md,
 CONTRIBUTING.md and REUSE.toml with explicit annotation sections. Each path
-rule links to its source line. Review the REUSE audit separately.
+rule links to its source line. Review the REUSE audit separately. A project under
+several licences joins them with AND, and an annotation has to declare each one. A
+choice with OR, an exception and brackets are refused. A LicenseRef licence needs
+private visibility, also as one of several.
 
 Provide exactly one claim per applicable control. Each has control, category,
 name, topic, status, path and sha256. Use reviewed public names, lowercase

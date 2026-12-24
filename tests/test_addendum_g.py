@@ -337,6 +337,63 @@ def test_licence_boundary(checkout: tuple[Path, Row]) -> None:
             generate(root, doc)
 
 
+def _with_licences(root: Path, licence: str, declared: str) -> None:
+    """Commit a project licence and one annotation for each declared licence."""
+    (root / "pyproject.toml").write_text(
+        f'[project]\nname="example"\nversion="1.0.0"\nlicense={licence}\n', encoding="utf-8"
+    )
+    (root / "REUSE.toml").write_text(
+        "".join(
+            f'[[annotations]]\npath=["{name}/**"]\nSPDX-License-Identifier="{name}"\n'
+            for name in declared.split()
+        ),
+        encoding="utf-8",
+    )
+    identity = ["-c", "user.name=Test", "-c", "user.email=test@example.org"]
+    command = ["git", *identity, "-c", "commit.gpgSign=false", "commit", "-am", "test: licence"]
+    subprocess.run(command, cwd=root, check=True, capture_output=True)
+
+
+def test_a_project_may_join_several_licences(checkout: tuple[Path, Row]) -> None:
+    """The whole expression reaches the documents once REUSE declares each licence."""
+    root, doc = checkout
+    _with_licences(root, '"Apache-2.0 AND AGPL-3.0-or-later"', "MIT AGPL-3.0-or-later Apache-2.0")
+    meta = inspect_repository(root)
+    assert meta["license"] == "Apache-2.0 AND AGPL-3.0-or-later"
+    assert list(meta["annotations"].values()) == ["MIT", "AGPL-3.0-or-later", "Apache-2.0"]
+    doc["scan"]["revision"] = meta["revision"]
+    for job in doc["ci"].values():
+        job["revision"] = meta["revision"]
+    compliance = generate(root, doc)["COMPLIANCE.md"].decode()
+    assert "\nApache-2.0 AND AGPL-3.0-or-later\n" in compliance
+
+
+@pytest.mark.parametrize(
+    ("licence", "declared", "problem"),
+    [
+        ('"Apache-2.0 AND AGPL-3.0-or-later"', "Apache-2.0", "baseline"),
+        ('"Apache-2.0 AND AGPL-3.0-or-later"', "AGPL-3.0-or-later", "baseline"),
+        ('"Apache-2.0 AND LicenseRef-Closed"', "Apache-2.0 LicenseRef-Closed", "private staging"),
+        ('"LicenseRef-Closed AND Apache-2.0"', "Apache-2.0 LicenseRef-Closed", "private staging"),
+        ('"Apache-2.0 OR MIT"', "Apache-2.0 MIT", "invalid release field"),
+        ('"(Apache-2.0 AND MIT)"', "Apache-2.0 MIT", "invalid release field"),
+        ('"Apache-2.0 AND "', "Apache-2.0", "invalid release field"),
+        ('{text = "Apache-2.0"}', "Apache-2.0", "invalid release field"),
+    ],
+)
+def test_a_licence_expression_keeps_every_boundary(
+    checkout: tuple[Path, Row], licence: str, declared: str, problem: str
+) -> None:
+    """An undeclared or closed licence is refused wherever it stands in the expression."""
+    root, doc = checkout
+    _with_licences(root, licence, declared)
+    doc["scan"]["revision"] = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=root, text=True
+    ).strip()
+    with pytest.raises(ValueError, match=problem):
+        generate(root, doc)
+
+
 def test_explicit_revision_and_reuse_lists(checkout: tuple[Path, Row]) -> None:
     """A later HEAD cannot change a pinned render, even across package spelling changes."""
     root, doc = checkout
