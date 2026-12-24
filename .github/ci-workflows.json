@@ -103,6 +103,13 @@
         "atheris"
       ]
     },
+    ".github/workflows/devcontainer.yml": {
+      "owner": "@anulum",
+      "category": "container",
+      "jobs": [
+        "setup"
+      ]
+    },
     ".github/workflows/links.yml": {
       "owner": "@anulum",
       "category": "documentation",

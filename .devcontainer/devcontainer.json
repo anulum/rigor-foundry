@@ -1,0 +1,13 @@
+{
+  "name": "RigorFoundry",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "vscode",
+  "containerEnv": { "PYTHON": "/home/vscode/venv/bin/python" },
+  "remoteEnv": { "PATH": "/home/vscode/venv/bin:${containerEnv:PATH}" },
+  "postCreateCommand": "python3 -m venv /home/vscode/venv && make install",
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python", "charliermarsh.ruff"]
+    }
+  }
+}

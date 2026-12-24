@@ -39,6 +39,7 @@ REQUIRED_PATHS = (
     ".github/workflows/ci.yml",
     ".github/workflows/codeql.yml",
     ".github/workflows/dependency-review.yml",
+    ".github/workflows/devcontainer.yml",
     ".github/workflows/docker.yml",
     ".github/workflows/docs.yml",
     ".github/workflows/links.yml",

@@ -21,6 +21,11 @@ make install
 make install-hooks
 ```
 
+An editor that knows development containers offers `.devcontainer` instead. It has the same
+Python minor version and the same Node.js as CI and runs `make install` when it is created.
+Its Python environment is outside the checkout, so one that you made on the host stays as it
+is. Run `make install-hooks` where you commit.
+
 The installer first installs the hash-locked source-build backends from
 `requirements/bootstrap.txt`, then installs the development lock without
 build isolation and the verifier profile used by the signed provenance tests.

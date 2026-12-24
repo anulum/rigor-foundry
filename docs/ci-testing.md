@@ -218,6 +218,17 @@ To rewrite a TOML file in the accepted format, run
 `.vale/styles/House/PlainLanguage.yml` names phrases that say nothing. Code in a page is not
 read, and a comment that switches Vale off fails the check.
 
+## Development container
+
+The workflow `devcontainer.yml` builds the image of `.devcontainer`, sets it up with the
+command that an editor runs and calls `make lint typecheck` in it. It runs every week and
+after a change of the locks, the Makefile or the container. To run it here:
+
+```bash
+docker build --tag rigor-foundry:devcontainer .devcontainer
+bash tools/devcontainer_smoke.sh rigor-foundry:devcontainer
+```
+
 ## Accessibility
 
 `python -m tools.check_accessibility` loads every page of the built site in Chrome and asks
