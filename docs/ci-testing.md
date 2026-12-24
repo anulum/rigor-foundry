@@ -181,7 +181,7 @@ for their tests. `tools/lint_executables.py` holds the release addresses and dig
 To install them locally:
 
 ```bash
-for name in actionlint shellcheck hadolint lychee taplo vale; do
+for name in actionlint shellcheck hadolint lychee taplo vale axe.min.js; do
   curl --proto '=https' --tlsv1.2 --fail --location --output "$name.download" \
     "$(python -m tools.lint_executables url "$name")"
   python -m tools.lint_executables install "$name" --download "$name.download"
@@ -217,6 +217,18 @@ To rewrite a TOML file in the accepted format, run
 `python -m tools.check_prose` reads every Markdown page with Vale 3.30.0. The rule in
 `.vale/styles/House/PlainLanguage.yml` names phrases that say nothing. Code in a page is not
 read, and a comment that switches Vale off fails the check.
+
+## Accessibility
+
+`python -m tools.check_accessibility` loads every page of the built site in Chrome and asks
+axe-core 4.14.1 for violations of WCAG 2.2 A and AA. The documentation workflow runs it
+before the site is published.
+
+- A violation of any impact fails the check.
+- No host name can be resolved, and a page that asks for something from another site fails.
+- A page with two planted faults comes first, so a browser that reports nothing cannot pass.
+
+To run it here, build the site with `make docs-build` first.
 
 ## Links
 

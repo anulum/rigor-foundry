@@ -1,0 +1,19 @@
+<!--
+SPDX-License-Identifier: Apache-2.0
+Apache License 2.0; see LICENSE.
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+RigorFoundry — link to the repository in the header of the site
+-->
+{#-
+The partial of the theme asks api.github.com for the numbers of the repository on every
+visit. The attribute that starts the request is left out here.
+-#}
+<a href="{{ config.repo_url }}" title="{{ lang.t('source') }}" class="md-source">
+  <div class="md-source__icon md-icon">
+    {% include ".icons/fontawesome/brands/git-alt.svg" %}
+  </div>
+  <div class="md-source__repository">{{ config.repo_name }}</div>
+</a>

@@ -82,6 +82,8 @@ profiles.
   `tools/import_contracts.toml`, in CI and in the local preflight. An import that breaks a
   contract belongs into another module; an exception needs its reason in that file. An
   exception whose import has gone fails too.
+- `python -m tools.check_accessibility` checks every page of the built site in Chrome. Run
+  it after `make docs-build` when a change touches the look or the scripts of the site.
 - Record each change that a user, an operator or a contributor notices as a fragment in
   [`changelog.d`](changelog.d/README.md), not in `CHANGELOG.md`.
   `python -m tools.check_changelog` builds the section of the next release from the

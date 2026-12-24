@@ -37,6 +37,9 @@ validation:
 
 theme:
   name: material
+  custom_dir: overrides
+  # A visit asks no other site for anything, so the page uses the fonts of the reader.
+  font: false
   logo: assets/anulum_logo.png
   favicon: assets/anulum_logo_company.jpg
   features:

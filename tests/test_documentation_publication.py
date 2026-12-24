@@ -21,7 +21,7 @@ import yaml
 from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
-from tools.ci_workflows import ci_jobs
+from tools.ci_workflows import ci_jobs, read_workflow
 
 
 def test_documentation_build_preserves_private_records(tmp_path: Path) -> None:
@@ -29,7 +29,7 @@ def test_documentation_build_preserves_private_records(tmp_path: Path) -> None:
     repository = tmp_path / "repository"
     repository.mkdir()
     tracked = subprocess.run(
-        ["git", "-C", str(ROOT), "ls-files", "-z", "--", "docs", "mkdocs.yml"],
+        ["git", "-C", str(ROOT), "ls-files", "-z", "--", "docs", "mkdocs.yml", "overrides"],
         check=True,
         capture_output=True,
         timeout=HANG_GUARD_SECONDS,
@@ -170,6 +170,21 @@ def test_exhaustive_job_installs_documentation_dependencies() -> None:
     lock = (ROOT / "requirements/ci.txt").read_text()
     assert "\nmkdocs==" in lock
     assert "\nmkdocs-material==" in lock
+
+
+def test_every_page_is_checked_before_the_site_is_uploaded() -> None:
+    """The build job builds, installs axe-core, judges the pages and only then uploads."""
+    steps = read_workflow(ROOT / ".github/workflows/docs.yml")["jobs"]["build"]["steps"]
+    commands = [step.get("run", step.get("uses", "")) for step in steps]
+    order = (
+        "mkdocs build --strict",
+        "install axe.min.js",
+        "check_accessibility",
+        "upload-artifact",
+    )
+    places = [next(n for n, text in enumerate(commands) if part in text) for part in order]
+    assert places == sorted(places)
+    assert not any("if" in steps[place] for place in places[:-1])
 
 
 def test_documentation_upload_is_bounded_to_built_site() -> None:

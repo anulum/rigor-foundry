@@ -81,7 +81,7 @@ SECURITY_INSIGHTS_SCHEMA_STEP = {
 # quality job runs them over the repository; the shards test them over real defects.
 LINT_EXECUTABLES_COMMAND = (
     "set -euo pipefail\n"
-    "for name in actionlint shellcheck hadolint lychee taplo vale; do\n"
+    "for name in actionlint shellcheck hadolint lychee taplo vale axe.min.js; do\n"
     "  curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 120 "
     '--retry 5 --retry-all-errors --output "$RUNNER_TEMP/$name.download" '
     '"$(python -m tools.lint_executables url "$name")"\n'

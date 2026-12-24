@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — pinned linter executables
-"""Pin Actionlint, ShellCheck, Hadolint, Lychee, Taplo and Vale and install verified executables.
+"""Pin Actionlint, ShellCheck, Hadolint, Lychee, Taplo and Vale, and axe-core for the browser.
 
 The caller downloads the release file with ``curl`` from the address ``url`` prints.
 ``install`` accepts only the pinned bytes: it checks the download's SHA-256, takes the
@@ -32,7 +32,7 @@ from tools.install_cue import write_executable
 
 @dataclass(frozen=True)
 class ExecutablePin:
-    """One Linux x86-64 executable fixed by release address and digests."""
+    """One Linux x86-64 executable or one script, fixed by release address and digests."""
 
     name: str
     version: str
@@ -94,7 +94,15 @@ VALE: Final = ExecutablePin(
     executable_digest="822f87851b183dbc2734cae16ad12df02a4277cf67d1175b7b198d2960531629",
     member="vale",
 )
-# GitHub publishes the digests of the five release files above. The Taplo release has no
+AXE: Final = ExecutablePin(
+    name="axe.min.js",
+    version="4.14.1",
+    url="https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz",
+    download_digest="e6b0ce02b84d892e2e33e403485e7f3d6c29e2be6df65daf44d89ba564139745",
+    executable_digest="29348999450cdf2849a8e70b7912fc2da85a849da39c0d0d5394f51d4a9ed95c",
+    member="package/axe.min.js",
+)
+# GitHub publishes the digests of the five release files before axe-core. The Taplo release has no
 # published digest, checksum file, signature or attestation, so this pin is trust on first
 # use: it proves that the file has not changed since, not who published it.
 TAPLO: Final = ExecutablePin(
@@ -105,7 +113,9 @@ TAPLO: Final = ExecutablePin(
     executable_digest="dad2faf6377d2daa4f4fabf459fe7ccfb98a5448f0d4bca8270ca9acb0409bfe",
     compressed=True,
 )
-PINS: Final = {pin.name: pin for pin in (ACTIONLINT, SHELLCHECK, HADOLINT, LYCHEE, TAPLO, VALE)}
+PINS: Final = {
+    pin.name: pin for pin in (ACTIONLINT, SHELLCHECK, HADOLINT, LYCHEE, TAPLO, VALE, AXE)
+}
 
 
 class ExecutablePinError(ValueError):
