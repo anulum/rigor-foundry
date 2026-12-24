@@ -19,7 +19,6 @@ from repository_audit_git_repository import GitRepository
 from tools._repository import ROOT, run
 from tools.check_text_formats import (
     MARKDOWN_SUFFIXES,
-    PULL_REQUEST_FORM,
     TOML_SUFFIXES,
     YAML_SUFFIXES,
     files_of,
@@ -112,8 +111,10 @@ def test_a_repository_without_one_kind_is_reported(tmp_path: Path, missing: str)
         ("README.md", "# Title\n\nText:\n- item\n", "README.md:4:1: MD032"),
         ("-c.md", "# Title\n## Next\n", "-c.md:2:1: MD022"),
         ("README.md", "## Title\n", "README.md:1:1: MD041"),
-        (PULL_REQUEST_FORM, "## Title\n", ""),
-        (PULL_REQUEST_FORM, "## Title\n\nText:\n- item\n", f"{PULL_REQUEST_FORM}:4:1: MD032"),
+        (".github/pull_request_template.md", "## Title\n", ""),
+        ("changelog.d/+a.added.md", "- entry\n", ""),
+        ("changelog.d/README.md", "- entry\n", "changelog.d/README.md:1:1: MD041"),
+        ("changelog.d/+a.added.md", "Text:\n- item\n", "changelog.d/+a.added.md:2:1: MD032"),
         ("README.md", "# Title\n\n`, `\n", ""),
         ("settings.toml", 'key="value"\n', '-key="value"\n+key = "value"'),
         ("settings.toml", "key = [\n", "settings.toml: Taplo cannot read the file as TOML"),

@@ -70,6 +70,7 @@ dev = [
     "pytest-cov>=7.0,<8.0",
     "reuse>=6.2,<7.0",
     "ruff>=0.4,<1.0",
+    "towncrier>=26.9,<27.0",
     "twine>=7.0,<8.0",
     "types-atheris==3.1.0.20261119",
     "types-PyYAML==6.0.12.20261206",
@@ -123,6 +124,50 @@ include = [
     "/pyproject.toml",
     "/src",
 ]
+
+# Each change is a file of its own until a release collects them; changelog.d/README.md says
+# how to write one. With `ignore` set, a file of another name stops the build.
+[tool.towncrier]
+directory = "changelog.d"
+filename = "CHANGELOG.md"
+template = "changelog.d/template.md.j2"
+start_string = "<!-- towncrier release notes start -->\n"
+title_format = "## [{version}] - {project_date}"
+underlines = ["", "", ""]
+issue_format = ""
+all_bullets = false
+wrap = false
+ignore = ["README.md"]
+
+[[tool.towncrier.type]]
+directory = "added"
+name = "Added"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "changed"
+name = "Changed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "deprecated"
+name = "Deprecated"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "removed"
+name = "Removed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "fixed"
+name = "Fixed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "security"
+name = "Security"
+showcontent = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

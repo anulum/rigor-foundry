@@ -153,6 +153,8 @@ jobs:
           python -m deptry --ignore DEP002,DEP004 tools fuzz benchmarks tests
       - name: Contracts for imports (import-linter)
         run: python -m tools.check_import_contracts
+      - name: Change fragments (towncrier)
+        run: python -m tools.check_changelog
       - name: Reasons for unused code (Vulture)
         run: python -m tools.check_dead_code
       - name: Memory preparation test documentation

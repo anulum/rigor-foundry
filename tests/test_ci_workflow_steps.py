@@ -65,6 +65,7 @@ def test_context_source_coverage_cannot_be_removed_or_weakened(
         ("quality", "Dependency locks against their inputs"),
         ("quality", "Declared dependencies (deptry)"),
         ("quality", "Contracts for imports (import-linter)"),
+        ("quality", "Change fragments (towncrier)"),
         ("quality", "Reasons for unused code (Vulture)"),
         ("quality", "Second type checker (basedpyright)"),
         ("quality", "Security Insights schema (pinned CUE)"),

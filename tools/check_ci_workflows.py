@@ -85,8 +85,8 @@ python -m tools.check_complexity_budget --base "$BASE"
 """,
 }
 
-# The locks, the declared packages, the imports and the unused code, each against its record,
-# and the types as a second checker reads them.
+# The locks, the declared packages, the imports, the changes and the unused code, each against
+# its record, and the types as a second checker reads them.
 RECORD_STEPS = (
     {
         "name": "Dependency locks against their inputs",
@@ -101,6 +101,10 @@ python -m deptry --ignore DEP002,DEP004 tools fuzz benchmarks tests
     {
         "name": "Contracts for imports (import-linter)",
         "run": "python -m tools.check_import_contracts",
+    },
+    {
+        "name": "Change fragments (towncrier)",
+        "run": "python -m tools.check_changelog",
     },
     {
         "name": "Reasons for unused code (Vulture)",

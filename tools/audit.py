@@ -49,6 +49,7 @@ REQUIRED_PATHS = (
     ".github/workflows/security.yml",
     ".github/workflows/stale.yml",
     ".pre-commit-config.yaml",
+    "changelog.d/README.md",
     "ARCHITECTURE.md",
     "CHANGELOG.md",
     "CITATION.cff",
@@ -102,6 +103,8 @@ ADOPTER_LICENCE_FILES = frozenset({"src/rigor_foundry/conformance.py", "tests/te
 # the published expression like codemeta.json and CITATION.cff. Both terms stay
 # forbidden everywhere else.
 COMMERCIAL_LICENCE_TERM = "".join(("Commercial ", "license available"))
+UNRELEASED_CHANGES = "changelog.d/+"
+"""Where the texts start that a release moves into ``CHANGELOG.md``."""
 LICENCE_IDENTIFIER_FILES = frozenset(
     {
         "CHANGELOG.md",
@@ -203,6 +206,7 @@ def audit_errors(root: Path = ROOT, *, strict_authoring: bool = False) -> list[s
             if term == ADOPTER_LICENCE_TERM and (
                 posix in ADOPTER_LICENCE_FILES
                 or posix in LICENCE_IDENTIFIER_FILES
+                or posix.startswith(UNRELEASED_CHANGES)
                 or posix in agpl
             ):
                 continue

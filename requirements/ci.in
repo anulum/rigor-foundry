@@ -35,6 +35,7 @@ pyyaml==6.0.5
 reuse==6.3.0
 ruff==0.17.7
 tomli==2.5.0
+towncrier==26.9.0
 twine==7.0.0
 types-atheris==3.1.0.20261119
 types-PyYAML==6.0.12.20261206

@@ -34,8 +34,9 @@ from tools.lint_executables import TAPLO, ExecutablePinError, default_path, veri
 YAML_SUFFIXES: Final = frozenset({".yml", ".yaml", ".cff"})
 MARKDOWN_SUFFIXES: Final = frozenset({".md"})
 TOML_SUFFIXES: Final = frozenset({".toml"})
-# The host supplies the title of a pull request, so its form starts below one.
-PULL_REQUEST_FORM: Final = ".github/pull_request_template.md"
+# These texts become a part of a page that has a title: the host supplies the one of a pull
+# request, and CHANGELOG.md is the page of the change fragments, whose names start with "+".
+UNTITLED: Final = (".github/pull_request_template.md", "changelog.d/+")
 SITE_PAGES: Final = "docs/"
 """Where the pages of the documentation site are."""
 
@@ -124,11 +125,11 @@ def markdown_reports(root: Path, files: Sequence[str]) -> list[str]:
             if name not in read
         ]
         site = [path for name, path in read.items() if name.startswith(SITE_PAGES)]
-        forms = [path for name, path in read.items() if name == PULL_REQUEST_FORM]
-        others = [path for path in read.values() if path not in {*site, *forms}]
+        untitled = [path for name, path in read.items() if name.startswith(UNTITLED)]
+        others = [path for path in read.values() if path not in {*site, *untitled}]
         for options, paths in (
             (["scan"], others),
-            (["--disable-rules=md041", "scan"], forms),
+            (["--disable-rules=md041", "scan"], untitled),
             ([f"--set=plugins.md007.indent=$#{_LEVEL}", "scan"], site),
         ):
             if paths:

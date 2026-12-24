@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — changes that no release has collected yet
+"""Check the change fragments and that ``CHANGELOG.md`` belongs to the current version.
+
+Each unreleased change is a file in ``changelog.d``; ``changelog.d/README.md`` says how to
+write one. towncrier renders them here as a release would, without writing anything, so a
+file of an unknown kind or a broken template is found with the change and not with the
+release.
+
+The newest section of ``CHANGELOG.md`` is the version of ``pyproject.toml``, so nobody can
+write an entry past the fragments. With ``--release VERSION`` no fragment may be left either.
+
+The patterns of the header and of the links, and the check for a release, come from the
+fragment check of SYNAPSE CHANNEL and keep its licence.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+import tomllib
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Final
+
+from tools._repository import ROOT, RepositoryError, run, visible_files
+
+FRAGMENTS: Final = "changelog.d"
+_NAME: Final = re.compile(r"\+[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z]+\.md")
+# REUSE-IgnoreStart
+_HEADER: Final = re.compile(
+    r"<!--\nSPDX-License-Identifier: \S+\n[^\n]+\n"
+    r"© Concepts 1996–20\d\d Miroslav Šotek\. All rights reserved\.\n"
+    r"© Code 2020–20\d\d Miroslav Šotek\. All rights reserved\.\n"
+    r"ORCID: 0009-0009-3560-0851\nContact: www\.anulum\.li \| protoscience@anulum\.li\n"
+    r"[^\n]+ — [^\n]+\n-->\n\n"
+)
+# REUSE-IgnoreEnd
+_LINK: Final = re.compile(r"\]\(\s*<?([^)\s>]+)|^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)", re.MULTILINE)
+"""The target of a Markdown link, in the text or in a definition."""
+_FULL_ADDRESS: Final = re.compile(r"(?:https?://|mailto:)")
+_DRAFT: Final = ("build", "--draft", "--version=0.0.0", "--date=2000-01-01")
+
+
+def fragment_reports(name: str, text: str, draft: str) -> list[str]:
+    """Return why one fragment cannot be a part of a release.
+
+    Parameters
+    ----------
+    name : str
+        The file's name.
+    text : str
+        Its content.
+    draft : str
+        The section that towncrier makes of all fragments.
+
+    Returns
+    -------
+    list[str]
+        One report for each reason; empty for a good fragment.
+    """
+    header = _HEADER.match(text)
+    entries = text[header.end() :] if header else text
+    reports = []
+    if not _NAME.fullmatch(name):
+        reports.append("the name must be +<words-with-hyphens>.<kind>.md")
+    if not header:
+        reports.append("the header of seven lines and an empty line must come first")
+    elif not entries.startswith("- "):
+        reports.append("the entries must be a list")
+    elif entries.strip() not in draft:
+        reports.append("the release would not hold these entries as they are written")
+    reports += [
+        f"the link to {target} needs its full address, because a release moves the text"
+        for target in (near or defined for near, defined in _LINK.findall(entries))
+        if not _FULL_ADDRESS.match(target)
+    ]
+    return [f"{FRAGMENTS}/{name}: {report}" for report in reports]
+
+
+def changelog_reports(root: Path = ROOT, *, release: str | None = None) -> tuple[str, ...]:
+    """Return everything that a release would stumble over.
+
+    Parameters
+    ----------
+    root : Path, default=ROOT
+        The repository.
+    release : str | None, default=None
+        The version that is being released; no fragment may be left for it.
+
+    Returns
+    -------
+    tuple[str, ...]
+        The reports; empty when the fragments and the changelog are in order.
+    """
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    settings = project["tool"]["towncrier"]
+    completed = run(sys.executable, "-m", "towncrier", *_DRAFT, f"--dir={root}", cwd=root)
+    if completed.returncode != 0:
+        return (f"towncrier cannot build a release: {completed.stderr.strip()}",)
+    fragments = [
+        path
+        for path in visible_files(root)
+        if path.parent.as_posix() == FRAGMENTS
+        and path.name not in {*settings["ignore"], Path(settings["template"]).name}
+    ]
+    reports = [
+        report
+        for path in fragments
+        for report in fragment_reports(
+            path.name, (root / path).read_text(encoding="utf-8"), completed.stdout
+        )
+    ]
+    if release and fragments:
+        reports.append(f"{FRAGMENTS}: run towncrier build before the release of {release}")
+    changelog = (root / settings["filename"]).read_text(encoding="utf-8")
+    _, *parts = changelog.split(settings["start_string"])
+    released = parts[0] if len(parts) == 1 else ""
+    version = release or project["project"]["version"]
+    if not released.startswith(f"\n## [{version}] - "):
+        reports.append(
+            f"{settings['filename']}: the section of version {version} must come first after "
+            "the one line where towncrier writes; an unreleased change belongs into a fragment"
+        )
+    return tuple(reports)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Check the fragments and the changelog.
+
+    Parameters
+    ----------
+    argv : Sequence[str] | None, default=None
+        ``[--root PATH] [--release VERSION]``; None reads the process arguments.
+
+    Returns
+    -------
+    int
+        0 when both are in order, 1 otherwise.
+    """
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--release", metavar="VERSION")
+    arguments = parser.parse_args(argv)
+    try:
+        reports = changelog_reports(arguments.root.resolve(), release=arguments.release)
+    except (OSError, UnicodeError, RepositoryError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    for report in reports:
+        print(report, file=sys.stderr)
+    if reports:
+        return 1
+    print("The change fragments and CHANGELOG.md are ready for a release")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

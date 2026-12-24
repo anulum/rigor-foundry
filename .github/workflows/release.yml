@@ -50,6 +50,7 @@ jobs:
           python -m pip install --require-hashes -r requirements/bootstrap.txt
           python -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt
           python -m tools.check_release_tag "$GITHUB_REF_NAME"
+          python -m tools.check_changelog --release "${GITHUB_REF_NAME#v}"
           python -m build --no-isolation
           python -m tools.check_distribution_metadata --prepare dist/*.whl
           python -m twine check dist/*

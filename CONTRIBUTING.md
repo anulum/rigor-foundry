@@ -82,6 +82,10 @@ profiles.
   `tools/import_contracts.toml`, in CI and in the local preflight. An import that breaks a
   contract belongs into another module; an exception needs its reason in that file. An
   exception whose import has gone fails too.
+- Record each change that a user, an operator or a contributor notices as a fragment in
+  [`changelog.d`](changelog.d/README.md), not in `CHANGELOG.md`.
+  `python -m tools.check_changelog` builds the section of the next release from the
+  fragments without writing it, in CI and in the local preflight.
 - `python -m tools.check_dead_code` runs Vulture and compares its findings with
   `tools/dead_code.toml`, in CI and in the local preflight. A finding is no proof that code
   is dead. Finish what should use the code, remove it with a proof that nothing needs it, or
