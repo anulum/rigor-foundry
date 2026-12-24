@@ -9,6 +9,9 @@
 
 from __future__ import annotations
 
+import hashlib
+from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import datetime
 
 from .cra_policy import CraPolicy
@@ -21,6 +24,8 @@ from .effective_profile import (
     ProfileResolution,
     ResolvedVariable,
 )
+from .jcs import load_json_document
+from .locked_repository import LockedRepository
 from .model_primitives import (
     require_utc_timestamp,
     serialise_variable_value,
@@ -33,7 +38,84 @@ from .project_profile import (
     ProjectProfile,
 )
 from .standard_pack import TARGET_LEVEL_ORDER, ControlDefinition, StandardPack
+from .standards_applicability import (
+    Applicability,
+    RepositoryProfile,
+    control_applicability,
+    parse_repository_profile,
+)
+from .standards_registry import RegistryScope, parse_registry
 from .trust import VerificationTrustStore
+
+
+@dataclass(frozen=True)
+class RepositoryFacts:
+    """What decides, in the standards audit too, which controls apply to a repository.
+
+    Attributes
+    ----------
+    profile : RepositoryProfile
+        The parsed repository profile.
+    scopes : Mapping[str, RegistryScope]
+        Class and scope domain of every control of the registry.
+    locked : LockedRepository
+        The record of these facts that the lock carries.
+    """
+
+    profile: RepositoryProfile
+    scopes: Mapping[str, RegistryScope]
+    locked: LockedRepository
+
+    @classmethod
+    def from_files(cls, *, profile: bytes, registry: bytes, kind: str) -> RepositoryFacts:
+        """Return the facts of a repository profile and a standards registry.
+
+        Parameters
+        ----------
+        profile : bytes
+            The ``rigor.standards.repository-profile.v1`` document.
+        registry : bytes
+            The standards registry the packs were compiled from. Its digest is
+            recorded; whether it is the pinned one is the caller's decision.
+        kind : str
+            The repository kind.
+
+        Returns
+        -------
+        RepositoryFacts
+            The facts, with the digests of exactly these bytes.
+        """
+        parsed = parse_repository_profile(load_json_document(profile, label="repository profile"))
+        registry_sha256 = hashlib.sha256(registry).hexdigest()
+        packs = parse_registry(registry, expected_sha256=registry_sha256)
+        return cls(
+            profile=parsed,
+            scopes={name: scope for pack in packs.values() for name, scope in pack.scopes},
+            locked=LockedRepository(
+                repository=parsed.repository,
+                kind=kind,
+                repository_profile_sha256=hashlib.sha256(profile).hexdigest(),
+                registry_sha256=registry_sha256,
+            ),
+        )
+
+    def judge(self, control: ControlDefinition) -> tuple[Applicability, str]:
+        """Return whether a control applies, and why, by the rule of the standards audit.
+
+        Parameters
+        ----------
+        control : ControlDefinition
+            The control of a selected pack.
+
+        Returns
+        -------
+        tuple[Applicability, str]
+            The answer and its reason; unknown for a control that is not in the registry.
+        """
+        scope = self.scopes.get(control.control_id)
+        if scope is None:
+            return Applicability.UNKNOWN, "the registry does not hold the control"
+        return control_applicability(scope, control, self.profile, self.locked.kind)
 
 
 def _active_waiver(
@@ -82,6 +164,58 @@ def _profile_context(
     }
 
 
+def _pack_applicability(
+    control: ControlDefinition,
+    profile: ProjectProfile,
+    context: Mapping[str, object],
+    repository: RepositoryFacts | None,
+) -> tuple[bool, str, PolicyContradiction | None]:
+    """Return whether the pack applies a control, why, and what blocks the answer."""
+    in_reach = (
+        TARGET_LEVEL_ORDER[control.target_level]
+        <= TARGET_LEVEL_ORDER[profile.intent.target_maturity]
+    )
+    rationale = "pack condition and project maturity"
+    try:
+        if repository is None:
+            applies = (
+                control.condition.evaluate(context)
+                if control.condition is not None
+                else control.default_applicable
+            )
+            return in_reach and applies, rationale, None
+        judged, reason = repository.judge(control)
+    except ValueError as exc:
+        return (
+            False,
+            rationale,
+            PolicyContradiction.build(
+                code="condition-type-error",
+                subject=control.control_id,
+                sources=(control.control_digest, profile.profile_digest),
+                detail=str(exc),
+            ),
+        )
+    if judged is Applicability.UNKNOWN:
+        return (
+            False,
+            reason,
+            PolicyContradiction.build(
+                code="unknown-applicability",
+                subject=control.control_id,
+                sources=(
+                    control.control_digest,
+                    repository.locked.repository_profile_sha256,
+                    repository.locked.registry_sha256,
+                ),
+                detail=reason,
+            ),
+        )
+    if judged is Applicability.APPLICABLE and not in_reach:
+        reason = f"target level {control.target_level} is above the project maturity"
+    return in_reach and judged is Applicability.APPLICABLE, reason, None
+
+
 def resolve_effective_profile(
     profile: ProjectProfile,
     *,
@@ -93,8 +227,14 @@ def resolve_effective_profile(
     toolchain_digest: str,
     resolved_at: str,
     cra_policy: CraPolicy | None = None,
+    repository: RepositoryFacts | None = None,
 ) -> ProfileResolution:
-    """Resolve a project profile or return explicit blocking contradictions."""
+    """Resolve a project profile or return explicit blocking contradictions.
+
+    With ``repository`` the applicability of a control is the one the standards audit
+    finds, and a control whose applicability is unknown blocks the lock. Without it a
+    condition sees the project profile and its variables alone.
+    """
     now_text = require_utc_timestamp(resolved_at, "resolved_at")
     now = datetime.fromisoformat(now_text.replace("Z", "+00:00"))
     allowed = set(validate_unique_strings(allowed_licences, "allowed_licences", minimum=1))
@@ -224,29 +364,10 @@ def resolve_effective_profile(
         )
     effective_controls: list[EffectiveControl] = []
     for control_id, (pack, control) in control_sources.items():
-        maturity_applies = (
-            TARGET_LEVEL_ORDER[control.target_level]
-            <= TARGET_LEVEL_ORDER[profile.intent.target_maturity]
-        )
-        try:
-            condition_applies = (
-                control.condition.evaluate(context)
-                if control.condition is not None
-                else control.default_applicable
-            )
-        except ValueError as exc:
-            contradictions.append(
-                PolicyContradiction.build(
-                    code="condition-type-error",
-                    subject=control_id,
-                    sources=(control.control_digest, profile.profile_digest),
-                    detail=str(exc),
-                )
-            )
-            condition_applies = False
+        applicable, rationale, problem = _pack_applicability(control, profile, context, repository)
+        if problem is not None:
+            contradictions.append(problem)
         decision: ApplicabilityDecision | None = applicability.get(control_id)
-        applicable = maturity_applies and condition_applies
-        rationale = "pack condition and project maturity"
         active_waivers: list[str] = []
         risk_waiver = _active_waiver(
             profile.waivers,
@@ -400,6 +521,7 @@ def resolve_effective_profile(
         toolchain_digest=toolchain_digest,
         resolved_at=now_text,
         cra_policy=cra_policy,
+        repository_facts=None if repository is None else repository.locked,
     )
     return ProfileResolution.build(
         profile_digest=profile.profile_digest,

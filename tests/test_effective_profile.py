@@ -442,3 +442,30 @@ def test_effective_control_and_lock_uniqueness_edges_fail_closed() -> None:
         build_lock(controls=(control, control))
     with pytest.raises(ValueError, match="unlocked source pack"):
         build_lock(controls=(replace(control, source_pack_digest="0" * 64),))
+
+
+def test_a_verification_covers_one_exact_pack_and_key() -> None:
+    """A pack changed after its digest, and a store without the key, are no evidence."""
+    pack = standard_pack()
+    store = trust_store("trusted-key")
+    now = "2026-07-15T11:50:00Z"
+    with pytest.raises(ValueError, match="pack content or digest is internally inconsistent"):
+        PackVerification.build(
+            pack=replace(pack, pack_digest="0" * 64), trust_store=store, verified_at=now
+        )
+    verification = PackVerification.build(pack=pack, trust_store=store, verified_at=now)
+    assert verification.valid_for(pack, store)
+    assert not verification.valid_for(pack, trust_store("other-key"))
+    with pytest.raises(ValueError, match="pack verifications must be unique and valid"):
+        EffectiveProfileLock.build(
+            profile=profile(pack),
+            packs=(pack,),
+            verifications=(verification, verification),
+            adapters=(),
+            variables=(),
+            controls=(),
+            warnings=(),
+            trust_store=store,
+            toolchain_digest="9" * 64,
+            resolved_at=now,
+        )

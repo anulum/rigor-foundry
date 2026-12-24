@@ -23,6 +23,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `python -m tools.check_registers`, also a commit hook, holds the size decisions and
   the coverage residuals against the files as they are. It also refuses a file above the
   number of lines at which its own size decision asks for a new one.
+- `resolve_effective_profile` can take the facts of a repository: its standards
+  profile, the standards registry and its kind. The lock then applies the controls that
+  `rigor standards-audit` applies, for the same reasons, and an unknown applicability
+  blocks it. Such a lock has the provisional schema 1.2 and names the repository and the
+  digests of both files. Other locks keep their bytes.
 - The release documents of a project under its own licence (`LicenseRef-`) may be public
   when a settings snapshot of the same commit says that the repository is, and the commit
   holds the text of the licence. Each document then names it. Before, such a project could

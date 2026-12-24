@@ -19,6 +19,7 @@ from rigor_foundry.condition_language import ConditionExpression
 from rigor_foundry.effective_profile import (
     PACK_VERIFICATION_SCHEMA_VERSION,
     AdapterLock,
+    EffectiveControl,
     PackVerification,
     ProfileResolution,
 )
@@ -586,3 +587,84 @@ def test_deny_mode_can_only_be_weakened_by_an_active_exact_waiver() -> None:
     assert allowed.ready and allowed.lock is not None
     assert allowed.lock.controls[0].mode == "require"
     assert allowed.lock.controls[0].active_waiver_ids == (waiver.waiver_id,)
+
+
+def test_two_active_waivers_for_one_weakening_are_refused() -> None:
+    """Which of two equal permissions was used could not be said."""
+    standard = pack()
+    waivers = tuple(
+        ExceptionWaiver.build(
+            waiver_id=name,
+            control_id="core/no-godfiles",
+            field="assessment-status",
+            from_value="fail",
+            to_value="accepted-risk",
+            owner="risk-owner",
+            authorized_by="independent-risk-owner",
+            rationale="bounded evidence-backed risk acceptance",
+            evidence_digest="b" * 64,
+            created_at="2026-07-01T00:00:00Z",
+            expires_at="2026-08-01T00:00:00Z",
+        )
+        for name in ("first", "second")
+    )
+    with pytest.raises(ValueError, match="multiple active waivers match core/no-godfiles"):
+        resolve(profile(standard, waivers=waivers), standard)
+
+
+def test_a_decision_can_add_a_control_above_the_maturity() -> None:
+    """Making the lock stricter needs a decision and no waiver."""
+    standard = pack(controls=(control(target_level="industrial-safety"),))
+    assert not _only_control(resolve(profile(standard), standard)).applicable
+    decision = ApplicabilityDecision.build(
+        control_id="core/no-godfiles",
+        applicable=True,
+        rationale="the owner wants the stricter control now",
+    )
+    chosen = _only_control(resolve(profile(standard, applicability=(decision,)), standard))
+    assert chosen.applicable
+    assert chosen.applicability_rationale == decision.rationale
+    assert chosen.active_waiver_ids == ()
+
+
+def _only_control(result: ProfileResolution) -> EffectiveControl:
+    """Return the one control of a ready resolution."""
+    assert result.lock is not None, result.contradictions
+    (effective,) = result.lock.controls
+    return effective
+
+
+def test_two_packs_cannot_define_one_control() -> None:
+    """A pack whose name lies inside the namespace of another can repeat its control."""
+    outer = pack(controls=(control(control_name="sub/typing"),))
+    inner = pack(pack_id="core/sub", controls=(control(control_name="sub/typing"),))
+    project = profile(outer)
+    both = ProjectProfile.build(
+        profile_id=project.profile_id,
+        intent=project.intent,
+        packs=(
+            *project.packs,
+            *profile(inner).packs,
+        ),
+        variables=project.variables,
+        assignments=(),
+        applicability=(),
+        overlays=(),
+        waivers=(),
+        created_by=project.created_by,
+        created_at=project.created_at,
+    )
+    result = resolve_effective_profile(
+        both,
+        packs=(outer, inner),
+        verifications=(verification(outer), verification(inner)),
+        adapters=(adapter(),),
+        trust_store=trust_store("trusted-key"),
+        allowed_licences=("MIT",),
+        toolchain_digest="9" * 64,
+        resolved_at="2026-07-15T12:00:00Z",
+    )
+    assert result.lock is None
+    assert [(item.code, item.subject) for item in result.contradictions] == [
+        ("control-collision", "core/sub/typing")
+    ]

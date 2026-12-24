@@ -135,6 +135,7 @@ _PROVISIONAL_SCHEMA_SYMBOLS = {
     "inventory_baseline.INVENTORY_BASELINE_SCHEMA_VERSION": "1.0",
     "maintained_surface.MAINTAINED_SURFACE_SCHEMA_VERSION": "1.0",
     "maintained_inventory.MAINTAINED_INVENTORY_SCHEMA_VERSION": "1.0",
+    "effective_profile.REPOSITORY_LOCK_SCHEMA_VERSION": "1.2",
     "fact_context.FACT_OBSERVATION_SCHEMA_VERSION": "1.0",
     "fact_context.FACT_CONTEXT_SCHEMA_VERSION": "1.0",
     "task_context.TASK_CONTEXT_SCHEMA_VERSION": "1.0",

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import cast
 
 from .cra_policy import CraPolicy
+from .locked_repository import LockedRepository
 from .model_primitives import (
     SecretReference,
     VariableAssignment,
@@ -39,8 +40,29 @@ from .trust import VerificationTrustStore
 
 LOCK_SCHEMA_VERSION = "1.1"
 LEGACY_LOCK_SCHEMA_VERSION = "1.0"
+REPOSITORY_LOCK_SCHEMA_VERSION = "1.2"
+"""A lock whose controls were judged with the facts of a repository."""
 PACK_VERIFICATION_SCHEMA_VERSION = "1.0"
 RESOLVER_VERSION = "0.1.0"
+REPOSITORY_RESOLVER_VERSION = "0.2.0"
+"""The rules of :data:`REPOSITORY_LOCK_SCHEMA_VERSION`: applicability as the audit decides it."""
+
+
+def lock_versions(
+    repository_facts: LockedRepository | None, cra_policy_digest: str | None
+) -> dict[str, object]:
+    """Return the schema and resolver version of a lock with these parts."""
+    if repository_facts is not None:
+        return {
+            "schema_version": REPOSITORY_LOCK_SCHEMA_VERSION,
+            "resolver_version": REPOSITORY_RESOLVER_VERSION,
+        }
+    return {
+        "schema_version": (
+            LEGACY_LOCK_SCHEMA_VERSION if cra_policy_digest is None else LOCK_SCHEMA_VERSION
+        ),
+        "resolver_version": RESOLVER_VERSION,
+    }
 
 
 @dataclass(frozen=True)
@@ -497,6 +519,7 @@ class EffectiveProfileLock:
     resolved_at: str
     cra_policy_digest: str | None
     lock_digest: str
+    repository_facts: LockedRepository | None = None
 
     @classmethod
     def build(
@@ -513,6 +536,7 @@ class EffectiveProfileLock:
         toolchain_digest: str,
         resolved_at: str,
         cra_policy: CraPolicy | None = None,
+        repository_facts: LockedRepository | None = None,
     ) -> EffectiveProfileLock:
         """Build a lock only after every blocking contradiction is absent."""
         if any(item.blocking for item in warnings):
@@ -548,10 +572,7 @@ class EffectiveProfileLock:
             else CraPolicy.from_dict(cra_policy.to_dict()).cra_policy_digest
         )
         fields: dict[str, object] = {
-            "schema_version": (
-                LEGACY_LOCK_SCHEMA_VERSION if cra_policy_digest is None else LOCK_SCHEMA_VERSION
-            ),
-            "resolver_version": RESOLVER_VERSION,
+            **lock_versions(repository_facts, cra_policy_digest),
             "profile_digest": profile.profile_digest,
             "intent_digest": profile.intent.intent_digest,
             "pack_digests": sorted(pack.pack_digest for pack in packs),
@@ -572,6 +593,8 @@ class EffectiveProfileLock:
                 cra_policy_digest,
                 "lock.cra_policy_digest",
             )
+        if repository_facts is not None:
+            fields["repository_facts"] = repository_facts.to_dict()
         return cls(
             profile_digest=profile.profile_digest,
             intent_digest=profile.intent.intent_digest,
@@ -585,17 +608,13 @@ class EffectiveProfileLock:
             resolved_at=cast(str, fields["resolved_at"]),
             cra_policy_digest=cast(str | None, fields.get("cra_policy_digest")),
             lock_digest=canonical_digest(fields),
+            repository_facts=repository_facts,
         )
 
     def to_dict(self) -> dict[str, object]:
         """Serialise the complete immutable effective-profile lock."""
         result: dict[str, object] = {
-            "schema_version": (
-                LEGACY_LOCK_SCHEMA_VERSION
-                if self.cra_policy_digest is None
-                else LOCK_SCHEMA_VERSION
-            ),
-            "resolver_version": RESOLVER_VERSION,
+            **lock_versions(self.repository_facts, self.cra_policy_digest),
             "profile_digest": self.profile_digest,
             "intent_digest": self.intent_digest,
             "pack_digests": list(self.pack_digests),
@@ -610,6 +629,8 @@ class EffectiveProfileLock:
         }
         if self.cra_policy_digest is not None:
             result["cra_policy_digest"] = self.cra_policy_digest
+        if self.repository_facts is not None:
+            result["repository_facts"] = self.repository_facts.to_dict()
         return result
 
     @classmethod

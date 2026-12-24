@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
 
+from .locked_repository import LockedRepository
 from .model_primitives import (
     SecretReference,
     VariableValue,
@@ -272,19 +273,37 @@ def effective_profile_lock_from_dict(value: object) -> EffectiveProfileLock:
     from .effective_profile import (
         LEGACY_LOCK_SCHEMA_VERSION,
         LOCK_SCHEMA_VERSION,
-        RESOLVER_VERSION,
+        REPOSITORY_LOCK_SCHEMA_VERSION,
         EffectiveProfileLock,
+        lock_versions,
     )
 
     data = require_mapping(value, "lock")
     schema_version = data.get("schema_version")
-    if schema_version not in {LEGACY_LOCK_SCHEMA_VERSION, LOCK_SCHEMA_VERSION}:
+    if schema_version not in {
+        LEGACY_LOCK_SCHEMA_VERSION,
+        LOCK_SCHEMA_VERSION,
+        REPOSITORY_LOCK_SCHEMA_VERSION,
+    }:
         raise ValueError("unsupported effective-profile lock schema version")
     if schema_version == LEGACY_LOCK_SCHEMA_VERSION and "cra_policy_digest" in data:
         raise ValueError("legacy effective-profile lock must not carry CRA policy")
     if schema_version == LOCK_SCHEMA_VERSION and "cra_policy_digest" not in data:
         raise ValueError("effective-profile lock schema 1.1 requires CRA policy digest")
-    if data.get("resolver_version") != RESOLVER_VERSION:
+    if (schema_version == REPOSITORY_LOCK_SCHEMA_VERSION) is not ("repository_facts" in data):
+        raise ValueError("only effective-profile lock schema 1.2 carries repository facts")
+    repository_facts = (
+        LockedRepository.from_dict(data["repository_facts"])
+        if "repository_facts" in data
+        else None
+    )
+    cra_policy_digest = (
+        require_digest(data["cra_policy_digest"], "lock.cra_policy_digest")
+        if "cra_policy_digest" in data
+        else None
+    )
+    versions = lock_versions(repository_facts, cra_policy_digest)
+    if data.get("resolver_version") != versions["resolver_version"]:
         raise ValueError("unsupported effective-profile resolver version")
     pack_digests = tuple(
         require_digest(item, "lock.pack_digests[]")
@@ -330,8 +349,7 @@ def effective_profile_lock_from_dict(value: object) -> EffectiveProfileLock:
     ordered_variables = tuple(sorted(variables, key=lambda item: item.variable_id))
     ordered_controls = tuple(sorted(controls, key=lambda item: item.control.versioned_id))
     fields: dict[str, object] = {
-        "schema_version": schema_version,
-        "resolver_version": RESOLVER_VERSION,
+        **versions,
         "profile_digest": require_digest(data.get("profile_digest"), "lock.profile_digest"),
         "intent_digest": require_digest(data.get("intent_digest"), "lock.intent_digest"),
         "pack_digests": sorted(pack_digests),
@@ -346,11 +364,10 @@ def effective_profile_lock_from_dict(value: object) -> EffectiveProfileLock:
         ),
         "resolved_at": require_utc_timestamp(data.get("resolved_at"), "lock.resolved_at"),
     }
-    if schema_version == LOCK_SCHEMA_VERSION:
-        fields["cra_policy_digest"] = require_digest(
-            data.get("cra_policy_digest"),
-            "lock.cra_policy_digest",
-        )
+    if cra_policy_digest is not None:
+        fields["cra_policy_digest"] = cra_policy_digest
+    if repository_facts is not None:
+        fields["repository_facts"] = repository_facts.to_dict()
     lock = EffectiveProfileLock(
         profile_digest=cast(str, fields["profile_digest"]),
         intent_digest=cast(str, fields["intent_digest"]),
@@ -362,8 +379,9 @@ def effective_profile_lock_from_dict(value: object) -> EffectiveProfileLock:
         warnings=warnings,
         toolchain_digest=cast(str, fields["toolchain_digest"]),
         resolved_at=cast(str, fields["resolved_at"]),
-        cra_policy_digest=cast(str | None, fields.get("cra_policy_digest")),
+        cra_policy_digest=cra_policy_digest,
         lock_digest=canonical_digest(fields),
+        repository_facts=repository_facts,
     )
     if data.get("lock_digest") != lock.lock_digest:
         raise ValueError("lock digest does not match its content")

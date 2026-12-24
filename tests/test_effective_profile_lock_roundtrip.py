@@ -439,3 +439,29 @@ def test_string_list_members_must_be_strings() -> None:
     payload["value"] = ["a", 1]
     with pytest.raises(ValueError, match="string-list members must be strings"):
         ResolvedVariable.from_dict(payload)
+
+
+def test_a_lock_that_was_edited_says_which_part_is_wrong() -> None:
+    """Each part is checked on its own, before the digest of the whole."""
+    lock, _controls = two_control_lock()
+
+    def changed(**changes: object) -> dict[str, object]:
+        return {**lock.to_dict(), **changes}
+
+    def control_with(**changes: object) -> dict[str, object]:
+        first, second = cast(list[dict[str, object]], lock.to_dict()["controls"])
+        return changed(controls=[{**first, **changes}, second])
+
+    adapters = cast(list[object], lock.to_dict()["adapters"])
+    for document, message in (
+        (changed(cra_policy_digest="a" * 64), "legacy effective-profile lock must not carry CRA"),
+        (changed(adapters=[*adapters, *adapters]), "adapter ids must be unique"),
+        (changed(pack_digests=["a" * 64]), "effective control references an unlocked source pack"),
+        (
+            control_with(active_waiver_ids=["one"], risk_acceptance_waiver_ids=["one"]),
+            "policy and risk-acceptance waiver ids must be disjoint",
+        ),
+        (control_with(applicable=False), "effective-control digest does not match its content"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            EffectiveProfileLock.from_dict(document)

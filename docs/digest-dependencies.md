@@ -70,7 +70,10 @@ Policy schema 1.4 optionally embeds the complete `CraPolicy` record and its
 bytes. Effective-profile lock schema 1.1 exists only when it binds that exact
 CRA policy digest. Locks without CRA remain schema 1.0 and retain their prior
 identity. This conditional binding is not represented as an unconditional
-graph edge.
+graph edge. Schema 1.2 exists only when the lock was resolved with the facts of a
+repository. It binds `repository_facts`, the repository's name and kind with the
+SHA-256 of its standards profile and of the standards registry, and the CRA policy
+digest when there is one.
 
 The root `rigor-public-api.json` declaration manifest is ordinary tracked
 inventory input rather than a new protocol identity node. A semantic manifest

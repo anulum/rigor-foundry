@@ -78,6 +78,10 @@ They do not extend the frozen manifest. Their source verification and authority
 boundaries remain defined in [maintained contexts](maintained-context.md) and
 [task contexts](task-context.md).
 
+The effective-profile lock schema `1.2`, which binds the facts of a repository, is
+provisional and individually version-pinned. The frozen schemas `1.0` and `1.1`
+keep their fields and their digests.
+
 The `source-universe-entry` declaration is also explicitly provisional at
 `1.0`, individually version-pinned outside the frozen manifest. Its
 [actual source owner](source-universe.md) reuses existing original HTTPS
