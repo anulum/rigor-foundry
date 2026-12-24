@@ -67,7 +67,10 @@ profiles.
 `python -m deptry src` refuses an import of the package that `pyproject.toml` does not
 declare, and a declared package that nothing imports. A finding is read, and no declaration
 is removed automatically. `python -m tools.check_lock_inputs` names every lock that was not
-made again after a change of its input files, in CI and as a pre-commit hook.
+made again after a change of its input files, in CI and as a pre-commit hook. The quality job
+type-checks the tests without `requirements/test.txt`, so a package that `requirements/test.in`
+names has to be in `requirements/ci.in` or `requirements/provenance.in` too. The same command
+names one that is missing there.
 
 The groups `dev` and `docs` of `pyproject.toml` name the tools of a contributor; no
 installation of the package offers them. `pylock.toml` holds these groups, the package's

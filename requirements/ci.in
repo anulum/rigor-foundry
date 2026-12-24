@@ -35,6 +35,7 @@ pytest-cov==7.1.0
 pyyaml==6.0.5
 reuse==6.3.0
 ruff==0.17.7
+syrupy==7.0.4
 tomli==2.5.0
 towncrier==26.9.0
 twine==7.0.0

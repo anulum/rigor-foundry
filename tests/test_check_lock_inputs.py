@@ -36,6 +36,31 @@ pyyaml==6.0.5 \\
         "pytest==9.2.0  # runner\n"
     ),
     "requirements/test-overrides.in": "pluggy==1.6.0\n",
+    "requirements/ci.in": "pytest==9.2.0\nruff==0.17.7\n",
+    "requirements/ci.txt": f"""#
+#    pip-compile --generate-hashes --output-file=requirements/ci.txt requirements/ci.in
+#
+pluggy==1.6.0 \\
+{HASH}
+    # via pytest
+pytest==9.2.0 \\
+{HASH}
+    # via -r requirements/ci.in
+ruff==0.17.7 \\
+{HASH}
+    # via -r requirements/ci.in
+""",
+    "requirements/provenance.in": "backports.tarfile==1.2.0\nPyYAML==6.0.5\n",
+    "requirements/provenance.txt": f"""#
+#    pip-compile --generate-hashes --output-file=requirements/provenance.txt
+#
+backports-tarfile==1.2.0 \\
+{HASH}
+    # via -r requirements/provenance.in
+pyyaml==6.0.5 \\
+{HASH}
+    # via -r requirements/provenance.in
+""",
     "requirements/test.txt": f"""#
 #    pip-compile --constraint=requirements/runtime.txt --override requirements/test-overrides.in
 #
@@ -196,6 +221,36 @@ def test_a_lock_that_was_not_made_again_is_named(
     assert capsys.readouterr().err.splitlines() == [
         f"lock inputs: requirements/{message}" for message in messages
     ]
+
+
+def test_a_package_of_the_tests_that_the_type_check_lacks_is_named(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Every lock can fit its inputs while the job that type-checks the tests lacks a package.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned project directory.
+    capsys : pytest.CaptureFixture[str]
+        The check's output.
+    """
+    pinned = "syrupy==7.0.4"
+    root = _project(
+        tmp_path,
+        {
+            "requirements/test.in": ("pytest==", f"{pinned}\npytest=="),
+            "requirements/test.txt": (
+                "pytest==",
+                f"{pinned} \\\n{HASH}\n    # via -r requirements/test.in\npytest==",
+            ),
+        },
+    )
+    assert main(root) == 1
+    assert capsys.readouterr().err == (
+        "lock inputs: requirements/test.in: the job that type-checks the tests does not "
+        "install syrupy; add it to requirements/ci.in\n"
+    )
 
 
 def test_an_input_counts_as_used_by_the_lock_that_includes_it(

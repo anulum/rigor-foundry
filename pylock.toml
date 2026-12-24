@@ -2434,6 +2434,11 @@ version = "5.10.0"
 wheels = [{ url = "https://files.pythonhosted.org/packages/10/78/918aaff2864a8829d061db40acb9da04c89e5c3a01d65932b34432ebd78b/stevedore-5.10.0-py3-none-any.whl", upload-time = 2026-11-12T11:47:04Z, size = 56789, hashes = { sha256 = "47c48dc09e75933106c1bba0a7690eef3b5acecdb807df6d47cc40b2532fa927" } }]
 
 [[packages]]
+name = "syrupy"
+version = "7.0.4"
+wheels = [{ url = "https://files.pythonhosted.org/packages/ae/8a/45acb0af2a16a8028d017d9c225ba5a38721d8621b6c5ab1331a6b8b1822/syrupy-7.0.4-py3-none-any.whl", upload-time = 2026-12-06T15:36:12Z, size = 70301, hashes = { sha256 = "c64bb3fab57ba4f2b1d2f0453648fa4e0be423b092582398f8cdf41557bf21af" } }]
+
+[[packages]]
 name = "tomli"
 version = "2.5.0"
 wheels = [

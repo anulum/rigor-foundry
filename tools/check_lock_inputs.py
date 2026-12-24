@@ -11,6 +11,10 @@ The installation and the advisory audit read the locks alone. When a change adds
 to an input file and one of the locks is not made again, that environment lacks the package
 and nothing says so. A lock names the input file behind each package that somebody asked
 for, so the comparison needs neither the network nor a resolver.
+
+One more difference stays unseen where a single environment holds every package: the job
+that type-checks the tests installs only the locks in ``TYPE_CHECK_LOCKS``. These have to
+hold each package that the tests ask for. ``pylock.toml`` is exported from the same locks.
 """
 
 from __future__ import annotations
@@ -22,6 +26,7 @@ from pathlib import Path
 from tools._repository import ROOT
 
 FOLDER = "requirements"
+TYPE_CHECK_LOCKS = (f"{FOLDER}/ci.txt", f"{FOLDER}/provenance.txt")
 PIN = re.compile(r"(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)==(?P<version>[^\s;\\]+)")
 _COMMENT = re.compile(r"(?:^|\s)#.*")
 _ORIGIN = re.compile(r"^ +# +(?:via )?(?:-r|--override) (?P<path>\S+)$")
@@ -142,6 +147,28 @@ def _differences(root: Path, lock: str, used: set[str]) -> list[str]:
     return errors
 
 
+def type_check_errors(root: Path) -> list[str]:
+    """Return each package of the tests that the job which type-checks them does not install.
+
+    Parameters
+    ----------
+    root : Path
+        The repository root.
+
+    Returns
+    -------
+    list[str]
+        One message per package that no lock in ``TYPE_CHECK_LOCKS`` holds.
+    """
+    installed = {name for lock in TYPE_CHECK_LOCKS for name in read_lock(root, lock)[0]}
+    return [
+        f"{path}: the job that type-checks the tests does not install {name}; "
+        f"add it to {FOLDER}/ci.in"
+        for path, name in sorted(read_input(root, f"{FOLDER}/test.in"))
+        if name not in installed
+    ]
+
+
 def lock_errors(root: Path = ROOT) -> list[str]:
     """Return every difference between the locks and their inputs.
 
@@ -154,14 +181,16 @@ def lock_errors(root: Path = ROOT) -> list[str]:
     -------
     list[str]
         One message per package that a lock lacks, holds in another version or no longer
-        needs, per version that differs from a constraint, and per input without a lock.
+        needs, per version that differs from a constraint, and per input without a lock,
+        then those of ``type_check_errors``.
     """
     errors: list[str] = []
     used: set[str] = set()
     for file in sorted((root / FOLDER).glob("*.txt")):
         errors += _differences(root, f"{FOLDER}/{file.name}", used)
     inputs = {f"{FOLDER}/{file.name}" for file in (root / FOLDER).glob("*.in")}
-    return errors + [f"{path}: no lock is made from it" for path in sorted(inputs - used)]
+    errors += [f"{path}: no lock is made from it" for path in sorted(inputs - used)]
+    return errors + type_check_errors(root)
 
 
 def main(root: Path = ROOT) -> int:

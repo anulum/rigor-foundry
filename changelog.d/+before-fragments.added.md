@@ -113,7 +113,8 @@ RigorFoundry — unreleased changes
   `packaging`, which its verifier imports.
 - `python -m tools.check_lock_inputs` compares every dependency lock with its input files
   and with the locks that constrain it. A lock that was not made again after a change of
-  its input is named, in CI, in the local preflight and before a commit.
+  its input is named, in CI, in the local preflight and before a commit. So is a package of
+  the tests that the job which type-checks them does not install.
 - Every warning in a test is an error. A test that expects a warning must say so with
   `pytest.warns`. One warning is fixed: an unclosed SQLite connection in a test.
 - `python -m tools.check_complexity_budget` limits complexity with Ruff's rule C901. A
