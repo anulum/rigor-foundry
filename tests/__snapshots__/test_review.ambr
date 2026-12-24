@@ -15,7 +15,7 @@
     '  - Owner: `lane/optional-import`. Dependencies: `dependency-contract`.',
     '  - Decision expiry: `2026-08-15T10:00:00Z`. Reopen triggers: dependency version or import path changes.',
     '  - Acceptance gates:',
-    '  - real present/absent/broken import subprocesses pass',
+    '    - real present/absent/broken import subprocesses pass',
     '',
   ])
 # ---

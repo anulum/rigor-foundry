@@ -206,7 +206,7 @@ def render_todo_entry(report: AuditReport, review: ReviewRecord) -> str:
     if not dependencies:
         dependencies = "none recorded"
     evidence = "; ".join(_markdown_text(item) for item in review.evidence)
-    gates = "\n".join(f"  - {_markdown_text(item)}" for item in review.acceptance_gates)
+    gates = "\n".join(f"    - {_markdown_text(item)}" for item in review.acceptance_gates)
     triggers = "; ".join(_markdown_text(item) for item in review.reopen_triggers)
     expiry = _markdown_text(review.expires_at) if review.expires_at else "none"
     return (
