@@ -28,6 +28,7 @@ from .campaign_workflow import (
     execute_campaign,
 )
 from .candidate_anchor import Candidate, RepositoryTreeAnchor
+from .conformance_signing_cli import add_conformance_sign_command
 from .coverage_residuals import (
     DEFAULT_COVERAGE_RESIDUAL_MANIFEST,
     coverage_residual_errors,
@@ -692,6 +693,7 @@ def _parser() -> argparse.ArgumentParser:
     add_offline_verify_command(subparsers)
     add_cra_commands(subparsers)
     add_plan_admission_command(subparsers)
+    add_conformance_sign_command(subparsers)
     add_doctor_command(subparsers, _add_git_trust_arguments, _git_trust_policy)
     add_tier0_audit_command(subparsers, _add_git_trust_arguments, _git_trust_policy)
     add_standards_audit_command(subparsers, _add_git_trust_arguments, _git_trust_policy)

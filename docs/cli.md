@@ -738,6 +738,40 @@ Emission grants nothing. The verifier resolves the signer's key bundle from its 
 trust records and checks namespace approvals separately. The keys are never
 retained.
 
+## Conformance statement signature (provisional)
+
+```bash
+rigor conformance-sign --staged staged --repository owner/name --revision <full commit> \
+  --ed25519-key gate-ed25519.pem --ml-dsa-65-key gate-ml-dsa-65.pem \
+  --key-epoch 1 --out conformance.intoto.json.dsse
+```
+
+The provisional `conformance-sign` command signs the `conformance.intoto.json` of the
+six files that the [release documents](addendum-g.md) generator stages. It signs the
+file as it stands, byte for byte, in a DSSE envelope.
+
+Both halves of the operator's `rigor_gate` key pair sign the same message: the Ed25519
+key, then the ML-DSA-65 key with the context `gotm.hybrid-dsse.v1`. The message is
+`gotm.hybrid-dsse.v1`, a zero byte, the full stem of the pair's `gotm-key-bundle.v1`,
+a zero byte and the DSSE pre-authentication encoding. A verifier that asks for both
+signatures refuses an envelope that has lost one, and a plain DSSE verifier refuses
+both.
+
+The command prints the key stem, the public key bundle, the digests of the statement
+and of the envelope, the repository and the commit.
+
+The command refuses:
+
+- a staged set with a missing file, or a file that the statement does not bind;
+- a statement of another repository or commit than the ones named;
+- a rehearsal;
+- a key file that grants group or other permissions, is encrypted or holds another
+  kind of key;
+- an existing output file.
+
+A signature grants nothing. The release host checks the certificate of the key, the
+revocation list and the time from its own trust records. The keys are never retained.
+
 ## Check a repository policy
 
 ```bash

@@ -153,7 +153,9 @@ results, evidence semantics, audience and current revision independently.
 A matching digest or URL alone cannot establish these facts. Keep private
 artifacts and their attestations within the same access boundary.
 
-Pass the exact statement bytes to the authorised hybrid signing service.
+Sign the exact statement bytes with the authorised hybrid key.
+[`rigor conformance-sign`](cli.md#conformance-statement-signature-provisional) does it
+from the staged directory.
 Use rigor_foundry.addendum_g.generate(root, trusted_document) afresh for the
 expected mapping. Read the six candidate files as bytes into staged. Invoke
 rigor_foundry.conformance.verify_release(expected, staged, envelope,

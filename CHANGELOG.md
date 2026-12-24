@@ -23,6 +23,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `python -m tools.check_registers`, also a commit hook, holds the size decisions and
   the coverage residuals against the files as they are. It also refuses a file above the
   number of lines at which its own size decision asks for a new one.
+- `rigor conformance-sign` signs the conformance statement of a staged release with the
+  operator's Ed25519 and ML-DSA-65 gate keys, as a `gotm.hybrid-dsse.v1` envelope. It
+  refuses a rehearsal, a file the statement does not bind, and another repository or
+  commit than the ones named.
 - `rigor tier0-audit` and `rigor standards-audit` read a second snapshot form,
   `rigor.tier0.snapshot.v2`. It also names the GitHub repository and the commit it was
   captured for, both required. A snapshot of another commit is refused. The first form
