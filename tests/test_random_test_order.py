@@ -20,6 +20,12 @@ from pathlib import Path
 
 import pytest
 from hang_guard import HANG_GUARD_SECONDS
+from test_run_native_tests import (
+    NATIVE_OWNER,
+    execute_native,
+    native_environment,
+    native_repository,
+)
 from test_run_test_shard import place_plan, shard_environment, shard_repository
 
 COUNT = 4
@@ -77,3 +83,31 @@ def test_the_union_asks_for_the_seed_of_the_partitions(shuffled: Path) -> None:
     accepted = _run(shuffled, *union, "--random-order-seed", str(SEED))
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
     assert (shuffled / "coverage.xml").is_file()
+
+
+def test_a_native_run_keeps_the_order_of_the_file(tmp_path: Path) -> None:
+    """The plugin is installed here too, but a native run does not use it."""
+    root = native_repository(tmp_path / "repository")
+    result = execute_native(root)
+    assert result.returncode == 0, result.stdout + result.stderr
+    observed = json.loads((root / ".rigor-native-coverage/observations.json").read_text())
+    plain = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            NATIVE_OWNER,
+            "--collect-only",
+            "-q",
+            "-p",
+            "no:randomly",
+        ],
+        cwd=root,
+        env=native_environment(root),
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD_SECONDS,
+        check=True,
+    )
+    assert len(observed["collected"]) == 6
+    assert observed["collected"] == [line for line in plain.stdout.splitlines() if "::" in line]

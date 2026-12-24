@@ -140,7 +140,8 @@ To repeat the order of a failed run, install `requirements/random-order.txt` wit
 python -m pytest tests/test_cli.py --randomly-seed=51500268987 --randomly-dont-reset-seed
 ```
 
-The Windows and macOS jobs run in the order of the files.
+The Windows and macOS jobs run in the order of the files. Their command switches the plugin off,
+so an environment that holds it gives the same order.
 
 ## Interpreters for the sealed second-output tests
 

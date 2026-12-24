@@ -72,6 +72,9 @@ def native_pytest_command(executable: str, directory: Path, files: Sequence[str]
         "--tb=short",
         "-p",
         "tools.pytest_native_tests",
+        # The native jobs keep the order of the files, so an installed plugin never shuffles.
+        "-p",
+        "no:randomly",
         "--test-shard-index",
         "0",
         "--test-shard-count",
