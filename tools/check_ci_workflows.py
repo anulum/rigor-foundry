@@ -85,6 +85,15 @@ python -m tools.check_complexity_budget --base "$BASE"
 """,
 }
 
+# A break of the Python API since the base is declared.
+API_BREAKS_STEP = {
+    "name": "Breaks of the Python API (Griffe)",
+    "env": BUDGET_BASE,
+    "run": """git fetch --no-tags --depth=1 origin "$BASE"
+python -m tools.check_api_breaks --base "$BASE"
+""",
+}
+
 # The locks, the declared packages, the imports, the changes and the unused code, each against
 # its record, and the types as a second checker reads them.
 RECORD_STEPS = (
@@ -286,6 +295,7 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
     _require(quality_steps.count(CONTEXT_SOURCE_VALIDATION_STEP) == 1)
     _require(quality_steps.count(DOCSTRING_BUDGET_STEP) == 1)
     _require(quality_steps.count(COMPLEXITY_BUDGET_STEP) == 1)
+    _require(quality_steps.count(API_BREAKS_STEP) == 1)
     _require(all(quality_steps.count(step) == 1 for step in RECORD_STEPS))
     _require(quality_steps.count(SECURITY_INSIGHTS_STEP) == 1)
     _require(quality_steps.count(LINT_EXECUTABLES_STEP) == 1)

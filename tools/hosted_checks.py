@@ -50,6 +50,7 @@ STEPS_NOT_RUN: Final = {
     "Security Insights schema (pinned CUE)": "it fetches the schema from the network",
 }
 STEPS_WITHOUT_THEIR_BASE: Final = {
+    "Breaks of the Python API (Griffe)": ("tools.check_api_breaks",),
     "Complexity budget (Ruff C901)": ("tools.check_complexity_budget",),
     "Docstring consistency budget (pydoclint)": ("tools.check_docstring_budget",),
 }

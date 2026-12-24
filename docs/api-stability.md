@@ -122,6 +122,12 @@ production-boundary tests. A minor release may refine or remove a provisional
 import after an explicit changelog entry. Any independently frozen serialised
 protocol retains its own compatibility and migration requirements.
 
+Every change is compared with the commit before it. A break of a stable name is refused
+until the major version changes. Any other break in a public module is refused until a
+changelog entry names its full path. The comparison sees removed names and base classes,
+changed parameters and defaults, and a name that became another kind of object. It does not
+see a changed return type, type or value of an attribute, or behaviour.
+
 The module-level signed-acceptance, v2 candidate, effective-lock, selected-chain
 and selected-semantics APIs are also provisional. Their full runtime dependency
 chain is documented in [Rule-chain candidate inspection](rule-chain-candidate.md)

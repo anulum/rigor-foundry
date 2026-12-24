@@ -10,6 +10,7 @@ build==1.6.1
 coverage==7.18.0
 cryptography==51.0.1
 deptry==0.25.1
+griffelib==2.4.1
 hatchling==1.33.0
 hypothesis==6.174.0
 import-linter==2.18

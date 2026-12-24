@@ -1,0 +1,161 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — tests of the comparison of the Python API
+"""Compare real packages in real repositories with Griffe."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from repository_audit_git_repository import GitRepository
+
+from tools.check_api_breaks import main
+
+_PROJECT = '[project]\nname = "rigor-foundry"\nversion = "1.4.0"\n'
+_PACKAGE = 'from .policy import AuditPolicy\n\n__all__ = ["AuditPolicy"]\n'
+_POLICY = "class AuditPolicy:\n    def limit(self, lines: int = 1) -> int:\n        return lines\n"
+_TOOLS = (
+    "def first(a: int) -> int:\n    return a\n\n\ndef first_again(a: int) -> int:\n    return a\n"
+)
+
+
+def _repository(root: Path) -> GitRepository:
+    """Commit a package with one stable name and two provisional ones."""
+    repository = GitRepository.create(root / "repository")
+    repository.write_text("pyproject.toml", _PROJECT)
+    repository.write_text("CHANGELOG.md", "# Changelog\n\n- `rigor_foundry.tools.first` is new.\n")
+    repository.write_text("changelog.d/README.md", "`rigor_foundry.tools.first`\n")
+    repository.write_text("src/rigor_foundry/__init__.py", _PACKAGE)
+    repository.write_text("src/rigor_foundry/policy.py", _POLICY)
+    repository.write_text("src/rigor_foundry/tools.py", _TOOLS)
+    repository.commit()
+    return repository
+
+
+def _reports(repository: GitRepository, capsys: pytest.CaptureFixture[str]) -> list[str]:
+    """Return what the command reports, and hold its exit code to it."""
+    code = main(["--root", str(repository.root)])
+    captured = capsys.readouterr()
+    assert (code, bool(captured.out)) in {(0, True), (1, False)}
+    assert bool(captured.err) is (code == 1)
+    return captured.err.splitlines()
+
+
+def test_a_change_that_breaks_no_caller_is_accepted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A new function and a new argument with a default need no declaration.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Where the repository is.
+    capsys : pytest.CaptureFixture[str]
+        Captures the messages.
+    """
+    repository = _repository(tmp_path)
+    more = (
+        _TOOLS.replace("first(a: int)", "first(a: int, b: int = 0)")
+        + "\n\ndef new() -> None: ...\n"
+    )
+    repository.write_text("src/rigor_foundry/tools.py", more)
+    assert _reports(repository, capsys) == []
+
+
+@pytest.mark.parametrize(
+    ("path", "text", "accepted"),
+    [
+        ("changelog.d/+a.changed.md", "- `rigor_foundry.tools.first` needs `b`.\n", True),
+        ("changelog.d/+a.removed.md", "- Gone: rigor_foundry.tools.first.\n", True),
+        ("CHANGELOG.md", "# Changelog\n\n- `rigor_foundry.tools.first` needs `b`.\n", True),
+        ("changelog.d/+a.added.md", "- `rigor_foundry.tools.first` needs `b`.\n", False),
+        ("changelog.d/+a.changed.md", "- `rigor_foundry.tools` changed.\n", False),
+        ("changelog.d/+a.changed.md", "- `rigor_foundry.tools.first_again` changed.\n", False),
+        ("changelog.d/+a.changed.md", "- `rigor_foundry.tools.first.a` changed.\n", False),
+        ("changelog.d/+a.changed.md", "- `my.rigor_foundry.tools.first` changed.\n", False),
+        ("NEWS.md", "- `rigor_foundry.tools.first` needs `b`.\n", False),
+    ],
+)
+def test_a_break_is_declared_by_its_whole_path(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], path: str, text: str, accepted: bool
+) -> None:
+    """Only a changed or removed fragment, or a new line of the changelog, declares it.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Where the repository is.
+    capsys : pytest.CaptureFixture[str]
+        Captures the messages.
+    path : str
+        The file that names the break.
+    text : str
+        Its text.
+    accepted : bool
+        Whether that declares the break.
+    """
+    repository = _repository(tmp_path)
+    repository.write_text(
+        "src/rigor_foundry/tools.py", _TOOLS.replace("first(a: int)", "first(a: int, b: int)")
+    )
+    (undeclared,) = _reports(repository, capsys)
+    assert undeclared.startswith("rigor_foundry.tools.first: Parameter was added as required: ")
+    assert undeclared.endswith(": name this path in a changed or removed fragment")
+    repository.write_text(path, text)
+    assert _reports(repository, capsys) == ([] if accepted else [undeclared])
+
+
+def test_a_stable_name_breaks_only_with_a_new_major_version(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A declaration does not allow it, whether the name or its implementation changes.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Where the repository is.
+    capsys : pytest.CaptureFixture[str]
+        Captures the messages.
+    """
+    repository = _repository(tmp_path)
+    path = "rigor_foundry.policy.AuditPolicy.limit"
+    repository.write_text(
+        "changelog.d/+a.changed.md", f"- `{path}` and `rigor_foundry.AuditPolicy`.\n"
+    )
+    repository.write_text("src/rigor_foundry/policy.py", _POLICY.replace(" = 1", ""))
+    (changed,) = _reports(repository, capsys)
+    assert changed.startswith(f"{path}: ")
+    assert changed.endswith(": a stable name breaks only with a new major version")
+    repository.write_text("src/rigor_foundry/policy.py", _POLICY)
+    repository.write_text("src/rigor_foundry/__init__.py", "")
+    (gone,) = _reports(repository, capsys)
+    assert gone.startswith("rigor_foundry.AuditPolicy: Public object was removed: ")
+    repository.write_text("pyproject.toml", _PROJECT.replace("1.4.0", "2.0.0"))
+    assert _reports(repository, capsys) == []
+
+
+def test_a_side_that_cannot_be_read_does_not_pass(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An unknown base, a base without the package and a module with a fault are findings.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Where the repository is.
+    capsys : pytest.CaptureFixture[str]
+        Captures the messages.
+    """
+    repository = _repository(tmp_path)
+    assert main(["--root", str(repository.root), "--base", "0" * 40]) == 1
+    assert f"cannot read the base {'0' * 40}" in capsys.readouterr().err
+    repository.write_text("src/rigor_foundry/tools.py", "def first(:\n")
+    assert _reports(repository, capsys)
+    for name in ("__init__", "policy", "tools"):
+        (repository.root / f"src/rigor_foundry/{name}.py").unlink()
+    assert _reports(repository, capsys)

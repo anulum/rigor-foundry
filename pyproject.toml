@@ -59,6 +59,7 @@ dev = [
     "cyclonedx-bom>=9.0,<10.0",
     "deptry>=0.25,<0.26",
     "editables>=0.6,<1.0",
+    "griffelib>=2.4,<3.0",
     "hatchling>=1.27,<2.0",
     "hypothesis>=6,<7",
     "import-linter>=2.18,<3.0",

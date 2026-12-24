@@ -62,6 +62,7 @@ def test_context_source_coverage_cannot_be_removed_or_weakened(
     [
         ("quality", "Docstring consistency budget (pydoclint)"),
         ("quality", "Complexity budget (Ruff C901)"),
+        ("quality", "Breaks of the Python API (Griffe)"),
         ("quality", "Dependency locks against their inputs"),
         ("quality", "Declared dependencies (deptry)"),
         ("quality", "Contracts for imports (import-linter)"),

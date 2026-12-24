@@ -151,6 +151,12 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin "$BASE"
           python -m tools.check_complexity_budget --base "$BASE"
+      - name: Breaks of the Python API (Griffe)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          python -m tools.check_api_breaks --base "$BASE"
       - name: Declared dependencies (deptry)
         run: |
           python -m deptry src

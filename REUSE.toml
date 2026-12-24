@@ -90,7 +90,7 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 # repository's licence, by decision of the rights holder (2026-12-24). Exact paths only.
 # Decision record: sha256:6c9a2011437f5b0cd684db3bb7479451d25c07d8d0991751f0f41f34254364cd
 [[annotations]]
-path = [".vale.ini", ".vale/styles/House/PlainLanguage.yml", "tools/check_accessibility.py", "tools/check_changelog.py"]
+path = [".vale.ini", ".vale/styles/House/PlainLanguage.yml", "tools/check_accessibility.py", "tools/check_api_breaks.py", "tools/check_changelog.py"]
 precedence = "closest"
 SPDX-FileCopyrightText = "1996-2026 Miroslav Šotek"
 SPDX-License-Identifier = "AGPL-3.0-or-later"

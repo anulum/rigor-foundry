@@ -418,6 +418,12 @@ docstring-parser-fork==0.0.16 \
     # via
     #   -c requirements/ci.txt
     #   pydoclint
+griffelib==2.4.1 \
+    --hash=sha256:40c028dd2e623f464423f0e11e3c553158f1cf4f1368239a370534d73e1407ff \
+    --hash=sha256:76bc562f936ad1ce198d2cf6d0731bd5c92a7d934b69ef828ef22ee0ffdb62ce
+    # via
+    #   -c requirements/ci.txt
+    #   -r requirements/test.in
 grimp==3.21 \
     --hash=sha256:0278341d28570e83ee825116de73d73b2504c5aef2eba4c67c411e3af638b991 \
     --hash=sha256:05e46747bd9616d917c64ce364eb67a230c9094e14a1e1ded1382e0fe196ad4b \

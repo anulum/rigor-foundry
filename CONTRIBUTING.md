@@ -83,6 +83,10 @@ profiles.
   above it to their own ceilings in `tools/complexity_budget.toml`, in CI and as a
   pre-commit hook. A change can neither raise nor add a ceiling, compared with the commit
   before it. Split a new, renamed or moved function that exceeds the limit.
+- `python -m tools.check_api_breaks` compares the public Python API with a base commit, in CI
+  and as a pre-commit hook. Name the full path of a changed or removed name in a `changed`
+  or `removed` fragment, such as `rigor_foundry.addendum_g.declared_paths`. A name that the
+  stable contract holds breaks only with a new major version.
 - `python -m tools.check_import_contracts` holds the imports inside the package to
   `tools/import_contracts.toml`, in CI and in the local preflight. An import that breaks a
   contract belongs into another module; an exception needs its reason in that file. An

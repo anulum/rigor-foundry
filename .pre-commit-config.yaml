@@ -75,6 +75,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^((src|tools|tests|fuzz|benchmarks)/.*\.pyi?|pyproject\.toml|tools/complexity_budget\.toml)$
+      - id: api-breaks
+        name: Breaks of the Python API
+        entry: .venv/bin/python -m tools.check_api_breaks
+        language: system
+        pass_filenames: false
+        files: ^(src/rigor_foundry/.*\.py|pyproject\.toml|tools/check_api_breaks\.py)$
       - id: registers
         name: size and residual registers
         entry: .venv/bin/python -m tools.check_registers

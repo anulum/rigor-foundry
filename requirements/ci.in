@@ -16,6 +16,7 @@ coverage==7.18.0
 cyclonedx-bom==9.0.2
 deptry==0.25.1
 editables==0.6
+griffelib==2.4.1
 hatchling==1.33.0
 hypothesis==6.174.0
 import-linter==2.18
