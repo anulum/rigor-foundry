@@ -45,6 +45,7 @@ extend-ignore-re = [
 ]
 
 [type.pages.extend-identifiers]
+AddressSanitizer = "AddressSanitizer"
 AppArmor = "AppArmor"
 
 [type.pages.extend-words]

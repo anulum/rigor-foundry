@@ -62,3 +62,28 @@ minute on Python 3.14.11 on each pull request, on `main`, and on a weekly schedu
 fails on any crash and on a target below its floor. The targets are not `pytest` tests and are not
 collected by the suite; they exercise the parsers as adversarial input handlers
 rather than as behavioural unit tests.
+
+The workflow `ClusterFuzzLite` (`.github/workflows/clusterfuzzlite.yml`) fuzzes for longer.
+It builds the same targets with AddressSanitizer in the image of `.clusterfuzzlite` and runs
+them for half an hour every week, and for five minutes on a pull request. Each weekly run
+starts from the inputs that the run before kept, and a monthly run reduces them to those that
+add coverage. An input that crashes a target fails the job and is kept as an artifact of the
+run.
+
+In that image libFuzzer is loaded before Atheris and does not see the changes of
+`fuzz/record_mutation.py`, so it only changes bytes. `fuzz/write_seed_corpora.py` therefore
+gives each packaged target its accepted record as the first input. The build then runs every
+target for five seconds and fails when one does not reach half of its floor.
+
+The same build works with Docker alone:
+
+```bash
+docker build --tag rigor-foundry:fuzz --file .clusterfuzzlite/Dockerfile .
+docker run --rm --env FUZZING_LANGUAGE=python --env SANITIZER=address \
+  --volume rigor-foundry-fuzz:/out rigor-foundry:fuzz
+docker run --rm --env PYTHONPATH=src --volume rigor-foundry-fuzz:/out rigor-foundry:fuzz \
+  python3 -m tools.run_fuzz_targets --packaged /out --seconds 60
+```
+
+The targets lie in a volume, because the container writes as root. `docker volume rm
+rigor-foundry-fuzz` and `docker image rm rigor-foundry:fuzz` remove all of it.

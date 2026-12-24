@@ -12,7 +12,9 @@ each has a floor of covered points; libFuzzer prints how many it reached. A floo
 of what one minute reached when it was set, because every run takes another way.
 
 Run ``python -m tools.run_fuzz_targets --seconds 60`` in the environment of
-``requirements/fuzz.txt``.
+``requirements/fuzz.txt``. With ``--packaged FOLDER`` it runs the programs that the image of
+``.clusterfuzzlite`` builds, each from its seed input, and asks for half of each floor: the
+image has an older Python, which counts fewer points, and libFuzzer only changes bytes there.
 """
 
 from __future__ import annotations
@@ -22,7 +24,8 @@ import re
 import subprocess
 import sys
 import tempfile
-from collections.abc import Mapping
+import zipfile
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Final
 
@@ -57,13 +60,56 @@ def covered_points(log: str) -> int | None:
     return None if found is None else int(found["points"])
 
 
-def fuzz_errors(folder: Path, floors: Mapping[str, int], seconds: int) -> list[str]:
-    """Run each target of a folder and name those that crash or stay below their floor.
+def source_targets(folder: Path) -> dict[str, tuple[str, ...]]:
+    """Return the command of each target that is a Python file.
 
     Parameters
     ----------
     folder : Path
         The folder with the ``fuzz_*.py`` targets.
+
+    Returns
+    -------
+    dict[str, tuple[str, ...]]
+        The commands by the names of the targets.
+    """
+    return {path.stem: (sys.executable, str(path)) for path in sorted(folder.glob("fuzz_*.py"))}
+
+
+def packaged_targets(folder: Path, seeds: Path) -> dict[str, tuple[str, ...]]:
+    """Unpack the seed input of each packaged target and return the commands.
+
+    Parameters
+    ----------
+    folder : Path
+        The folder with the programs ``fuzz_*`` and their ``*_seed_corpus.zip``.
+    seeds : Path
+        An empty folder for the unpacked inputs.
+
+    Returns
+    -------
+    dict[str, tuple[str, ...]]
+        The commands by the names of the targets.
+    """
+    commands: dict[str, tuple[str, ...]] = {}
+    for path in sorted(folder.glob("fuzz_*")):
+        if path.suffix:
+            continue
+        with zipfile.ZipFile(folder / f"{path.name}_seed_corpus.zip") as archive:
+            archive.extractall(seeds / path.name)
+        commands[path.name] = (str(path), str(seeds / path.name))
+    return commands
+
+
+def fuzz_errors(
+    targets: Mapping[str, Sequence[str]], floors: Mapping[str, int], seconds: int
+) -> list[str]:
+    """Run each target and name those that crash or stay below their floor.
+
+    Parameters
+    ----------
+    targets : Mapping[str, Sequence[str]]
+        The command of each target, by its name.
     floors : Mapping[str, int]
         The points that each target has to cover, by its name.
     seconds : int
@@ -74,16 +120,15 @@ def fuzz_errors(folder: Path, floors: Mapping[str, int], seconds: int) -> list[s
     list[str]
         One line for each target that fails; empty when all pass.
     """
-    targets = {path.stem: path for path in sorted(folder.glob("fuzz_*.py"))}
     errors = [f"{name}: needs a target and a floor" for name in sorted(targets.keys() ^ floors)]
-    for name, path in targets.items():
+    for name, command in targets.items():
         if name not in floors:
             continue
         print(f"::group::{name}", flush=True)
         limits = (f"-max_total_time={seconds}", f"-timeout={INPUT_SECONDS}")
         with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as output:
             ended = subprocess.run(
-                (sys.executable, str(path), *limits),
+                (*command, *limits),
                 stdout=output,
                 stderr=subprocess.STDOUT,
                 check=False,
@@ -104,9 +149,17 @@ def main() -> int:
     """Run the fuzz targets of the repository; return 1 when one fails."""
     parser = argparse.ArgumentParser(description="Run every fuzz target for a while.")
     parser.add_argument("--seconds", type=int, default=60, help="time for each target")
-    parser.add_argument("--folder", type=Path, default=ROOT / "fuzz", help="where they are")
+    place = parser.add_mutually_exclusive_group()
+    place.add_argument("--folder", type=Path, default=ROOT / "fuzz", help="where they are")
+    place.add_argument("--packaged", type=Path, help="where the packaged ones are")
     options = parser.parse_args()
-    errors = fuzz_errors(options.folder, FLOORS, options.seconds)
+    if options.packaged is None:
+        errors = fuzz_errors(source_targets(options.folder), FLOORS, options.seconds)
+    else:
+        floors = {name: points // 2 for name, points in FLOORS.items()}
+        with tempfile.TemporaryDirectory(prefix="rigor-fuzz-seeds-") as seeds:
+            targets = packaged_targets(options.packaged, Path(seeds))
+            errors = fuzz_errors(targets, floors, options.seconds)
     for error in errors:
         print(error, file=sys.stderr)
     return 1 if errors else 0

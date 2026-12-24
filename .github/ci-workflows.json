@@ -103,6 +103,13 @@
         "atheris"
       ]
     },
+    ".github/workflows/clusterfuzzlite.yml": {
+      "owner": "@anulum",
+      "category": "fuzz",
+      "jobs": [
+        "address"
+      ]
+    },
     ".github/workflows/compatibility.yml": {
       "owner": "@anulum",
       "category": "test",

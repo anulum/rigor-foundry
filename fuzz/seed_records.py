@@ -9,6 +9,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
+from typing import Final
+
 from rigor_foundry import (
     AuditPolicy,
     AuditReport,
@@ -152,3 +155,12 @@ def review_record() -> dict[str, object]:
         expires_at="",
         reopen_triggers=("the lock changes",),
     ).to_dict()
+
+
+SEEDS: Final[Mapping[str, Callable[[], dict[str, object]]]] = {
+    "fuzz_audit_policy": policy_record,
+    "fuzz_audit_report": report_record,
+    "fuzz_candidate": candidate_record,
+    "fuzz_review_record": review_record,
+}
+"""The record of each target, by the name of the target."""

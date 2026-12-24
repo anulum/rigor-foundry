@@ -63,3 +63,12 @@ updates:
           - "version-update:semver-minor"
           - "version-update:semver-patch"
     labels: [dependencies, container]
+  - package-ecosystem: docker
+    directory: /.clusterfuzzlite
+    schedule:
+      # The builder image has one tag and is built every day.
+      interval: monthly
+      time: "06:00"
+      timezone: Europe/Zurich
+    open-pull-requests-limit: 1
+    labels: [dependencies, container]

@@ -99,7 +99,11 @@ def test_this_repository_passes_with_every_surface_read(
         workflow_files()
     )
     assert "tools/run_semgrep.sh" in shell_scripts()
-    assert container_definitions() == (".devcontainer/Dockerfile", "Dockerfile")
+    assert container_definitions() == (
+        ".clusterfuzzlite/Dockerfile",
+        ".devcontainer/Dockerfile",
+        "Dockerfile",
+    )
     labels = [step.label for step in action_steps()]
     assert "action.yml step 2" in labels
     assert ".github/actions/setup-native-python/action.yml step 1" in labels

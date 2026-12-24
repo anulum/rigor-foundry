@@ -9,15 +9,19 @@
 
 from __future__ import annotations
 
+import json
+import os
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
 from hang_guard import HANG_GUARD_SECONDS
+from seed_records import SEEDS
 
 from tools._repository import ROOT
-from tools.run_fuzz_targets import FLOORS, covered_points, fuzz_errors
+from tools.run_fuzz_targets import FLOORS, covered_points, fuzz_errors, source_targets
 
 ENDED = "#253108\tDONE   cov: 358 ft: 1055 corp: 132/157Kb lim: 65536 exec/s: 4149 rss: 84Mb"
 
@@ -36,8 +40,8 @@ def test_the_last_line_of_a_run_names_the_covered_points() -> None:
 
 
 def test_every_target_has_a_floor() -> None:
-    """A new target gets a floor together with its file."""
-    assert {path.stem for path in (ROOT / "fuzz").glob("fuzz_*.py")} == set(FLOORS)
+    """A new target gets a floor and a seed record together with its file."""
+    assert set(source_targets(ROOT / "fuzz")) == set(FLOORS) == set(SEEDS)
 
 
 def test_a_target_has_to_end_well_and_to_reach_its_floor(
@@ -50,7 +54,7 @@ def test_a_target_has_to_end_well_and_to_reach_its_floor(
     _program(tmp_path, "fuzz_silent", "nothing")
     _program(tmp_path, "fuzz_new", ENDED)
     floors = {"fuzz_good": 358, "fuzz_shallow": 359, "fuzz_crash": 1, "fuzz_silent": 1, "gone": 1}
-    assert fuzz_errors(tmp_path, floors, 1) == [
+    assert fuzz_errors(source_targets(tmp_path), floors, 1) == [
         "fuzz_new: needs a target and a floor",
         "gone: needs a target and a floor",
         "fuzz_crash: ended with status 77",
@@ -77,3 +81,39 @@ def test_the_command_ends_with_the_result(tmp_path: Path, points: int, status: i
     )
     assert ended.returncode == status
     assert ended.stderr.count("points, at least") == (0 if status == 0 else len(FLOORS))
+
+
+def test_a_packaged_target_starts_from_its_seed_record(tmp_path: Path) -> None:
+    """The command writes the archives, and half of a floor is enough for each program."""
+    written = subprocess.run(
+        (sys.executable, "fuzz/write_seed_corpora.py", tmp_path),
+        cwd=ROOT,
+        env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
+        check=False,
+        timeout=HANG_GUARD_SECONDS,
+    )
+    assert written.returncode == 0
+    for name, record in SEEDS.items():
+        with zipfile.ZipFile(tmp_path / f"{name}_seed_corpus.zip") as archive:
+            assert [json.loads(archive.read(item)) for item in archive.namelist()] == [record()]
+        points = FLOORS[name] // 2 - (name == "fuzz_candidate")
+        program = tmp_path / name
+        program.write_text(
+            f"#!{sys.executable}\nimport pathlib, sys\n"
+            "(seed,) = pathlib.Path(sys.argv[1]).iterdir()\n"
+            f"print(seed.name, {ENDED.replace('358', str(points))!r}, sep='\\n')\n",
+            encoding="utf-8",
+        )
+        program.chmod(0o755)
+        (tmp_path / f"{name}.pkg").touch()
+    ended = subprocess.run(
+        (sys.executable, "-m", "tools.run_fuzz_targets", "--packaged", tmp_path, "--seconds", "1"),
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=HANG_GUARD_SECONDS,
+    )
+    assert ended.returncode == 1
+    assert ended.stderr == "fuzz_candidate: covered 39 points, at least 40 expected\n"
+    assert ended.stdout.count("record.json") == len(SEEDS)
