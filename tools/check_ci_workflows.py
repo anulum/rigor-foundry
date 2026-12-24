@@ -25,6 +25,7 @@ from tools.ci_native_workflows import (
 from tools.ci_workflows import (
     CI_WORKFLOWS,
     LINT_EXECUTABLES_STEP,
+    LINTER_STEPS,
     PLAN_DOWNLOAD,
     PYTHON_VERSIONS,
     REQUIRED_JOB,
@@ -35,8 +36,6 @@ from tools.ci_workflows import (
     SHARD_STEP,
     SHARD_TIMINGS_JOB,
     SHARD_UPLOAD,
-    SHELL_AND_CONTAINER_STEP,
-    TEXT_FORMATS_STEP,
     UNION_DOWNLOAD,
     UNION_STEP,
     ci_jobs,
@@ -286,12 +285,13 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
     _require(all(quality_steps.count(step) == 1 for step in RECORD_STEPS))
     _require(quality_steps.count(SECURITY_INSIGHTS_STEP) == 1)
     _require(quality_steps.count(LINT_EXECUTABLES_STEP) == 1)
-    _require(quality_steps.count(SHELL_AND_CONTAINER_STEP) == 1)
-    # The check of the pinned linters needs them installed.
+    installed = quality_steps.index(LINT_EXECUTABLES_STEP)
     _require(
-        quality_steps.index(LINT_EXECUTABLES_STEP) < quality_steps.index(SHELL_AND_CONTAINER_STEP)
+        all(
+            quality_steps.count(step) == 1 and quality_steps.index(step) > installed
+            for step in LINTER_STEPS
+        )
     )
-    _require(quality_steps.count(TEXT_FORMATS_STEP) == 1)
     test_jobs = documents[CI_WORKFLOWS["test"]]["jobs"]
     check_editor_jobs(documents[CI_WORKFLOWS["vscode"]]["jobs"], root)
     check_native_jobs(test_jobs)

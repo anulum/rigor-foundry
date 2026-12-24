@@ -81,7 +81,7 @@ SECURITY_INSIGHTS_SCHEMA_STEP = {
 # quality job runs them over the repository; the shards test them over real defects.
 LINT_EXECUTABLES_COMMAND = (
     "set -euo pipefail\n"
-    "for name in actionlint shellcheck hadolint taplo; do\n"
+    "for name in actionlint shellcheck hadolint lychee taplo; do\n"
     "  curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 120 "
     '--retry 5 --retry-all-errors --output "$RUNNER_TEMP/$name.download" '
     '"$(python -m tools.lint_executables url "$name")"\n'
@@ -90,7 +90,7 @@ LINT_EXECUTABLES_COMMAND = (
     "done\n"
 )
 LINT_EXECUTABLES_STEP = {
-    "name": "Install the pinned Actionlint, ShellCheck, Hadolint and Taplo",
+    "name": "Install the pinned linters",
     "shell": "bash",
     "run": LINT_EXECUTABLES_COMMAND,
 }
@@ -102,6 +102,12 @@ TEXT_FORMATS_STEP = {
     "name": "YAML, Markdown and TOML formats",
     "run": "python -m tools.check_text_formats",
 }
+LINKS_STEP = {
+    "name": "Links of the Markdown pages (Lychee)",
+    "run": "python -m tools.check_links",
+}
+LINTER_STEPS = (SHELL_AND_CONTAINER_STEP, TEXT_FORMATS_STEP, LINKS_STEP)
+"""The steps that need the pinned linters installed."""
 SHARD_STEP = {
     "name": "Run exhaustive CI-owned suite",
     "env": {

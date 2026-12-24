@@ -102,6 +102,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Five public names are recorded as open, because nothing here uses them yet.
 - The quality job and the local preflight run basedpyright 1.40.2 beside MyPy, over the
   same trees and with the standard rules of Pyright. No finding is recorded as accepted.
+- `python -m tools.check_links` checks every link of the Markdown pages with Lychee 0.24.2:
+  each push the files and headings of this repository, and once a week the addresses of
+  other sites.
 - The refusal of a profile with another digest names the revision that the pinned digest
   belongs to.
 - The quality job and the local preflight run deptry 0.25.1. The package may import only

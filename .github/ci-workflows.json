@@ -103,6 +103,13 @@
         "atheris"
       ]
     },
+    ".github/workflows/links.yml": {
+      "owner": "@anulum",
+      "category": "documentation",
+      "jobs": [
+        "online"
+      ]
+    },
     ".github/workflows/pre-commit.yml": {
       "owner": "@anulum",
       "category": "hooks",

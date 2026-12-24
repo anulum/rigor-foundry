@@ -17,7 +17,7 @@ from test_ci_workflows import copy_workflow_repository, write_workflow
 
 from tools._repository import ROOT
 from tools.check_ci_workflows import ci_workflow_errors
-from tools.ci_workflows import CI_WORKFLOWS, read_workflow
+from tools.ci_workflows import CI_WORKFLOWS, LINTER_STEPS, read_workflow
 
 
 @pytest.mark.parametrize("change", ["missing", "duplicate", "conditional", "coverage", "scope"])
@@ -74,8 +74,9 @@ def test_context_source_coverage_cannot_be_removed_or_weakened(
             "Workflows, shell scripts and container definitions",
         ),
         ("quality", "YAML, Markdown and TOML formats"),
-        ("quality", "Install the pinned Actionlint, ShellCheck, Hadolint and Taplo"),
-        ("test", "Install the pinned Actionlint, ShellCheck, Hadolint and Taplo"),
+        ("quality", "Links of the Markdown pages (Lychee)"),
+        ("quality", "Install the pinned linters"),
+        ("test", "Install the pinned linters"),
     ],
 )
 def test_the_tier0_gate_steps_cannot_be_removed_or_weakened(
@@ -111,23 +112,24 @@ def test_the_tier0_gate_steps_cannot_be_removed_or_weakened(
     assert ci_workflow_errors(root)
 
 
-def test_the_linters_are_installed_before_they_run(tmp_path: Path) -> None:
-    """The check of the pinned linters cannot stand before their installation.
+@pytest.mark.parametrize("early", LINTER_STEPS, ids=lambda step: step["name"])
+def test_the_linters_are_installed_before_they_run(tmp_path: Path, early: dict[str, str]) -> None:
+    """No check that needs a pinned linter can stand before the installation.
 
     Parameters
     ----------
     tmp_path : Path
         Copied actual workflow repository.
+    early : dict[str, str]
+        The step that is moved to the front.
     """
     root = copy_workflow_repository(tmp_path)
     path = root / CI_WORKFLOWS["quality"]
     document = read_workflow(path)
     steps = document["jobs"]["quality"]["steps"]
-    install = next(
-        step for step in steps if str(step.get("name")).startswith("Install the pinned")
-    )
-    steps.remove(install)
-    steps.append(install)
+    assert ci_workflow_errors(root) == []
+    steps.remove(early)
+    steps.insert(0, early)
     write_workflow(path, document)
     assert ci_workflow_errors(root)
 

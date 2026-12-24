@@ -181,7 +181,7 @@ for their tests. `tools/lint_executables.py` holds the release addresses and dig
 To install them locally:
 
 ```bash
-for name in actionlint shellcheck hadolint taplo; do
+for name in actionlint shellcheck hadolint lychee taplo; do
   curl --proto '=https' --tlsv1.2 --fail --location --output "$name.download" \
     "$(python -m tools.lint_executables url "$name")"
   python -m tools.lint_executables install "$name" --download "$name.download"
@@ -211,6 +211,19 @@ Markdown and TOML file in the repository.
 
 To rewrite a TOML file in the accepted format, run
 `taplo fmt --config .taplo.toml FILE`.
+
+## Links
+
+`python -m tools.check_links` checks the links of every Markdown page with Lychee 0.24.2.
+
+- A link to a file of the repository needs the file, and its heading where the link names
+  one. A link to this repository on GitHub's `main` is read as the file of the checkout.
+- The quality workflow and the local preflight run it. Nothing leaves the machine.
+- The workflow `links.yml` runs it every week with `--online`, which also asks the
+  addresses of other sites. An answer of 403 or 429 is accepted, because some sites refuse
+  programs.
+- A `lychee.toml` or a `.lycheeignore` in the repository has no effect, and a page that
+  Lychee does not read fails the check.
 
 ## Security Insights schema
 

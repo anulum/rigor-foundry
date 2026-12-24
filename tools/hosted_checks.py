@@ -46,9 +46,7 @@ ACTIONS_NOT_RUN: Final = {
 STEPS_NOT_RUN: Final = {
     "Install native audit sandbox": "it installs a system package as root",
     "Install hash-locked quality environment": "`make install` does this once",
-    "Install the pinned Actionlint, ShellCheck, Hadolint and Taplo": (
-        "a contributor installs the linters once"
-    ),
+    "Install the pinned linters": ("a contributor installs the linters once"),
     "Security Insights schema (pinned CUE)": "it fetches the schema from the network",
 }
 STEPS_WITHOUT_THEIR_BASE: Final = {

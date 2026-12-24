@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — pinned linter executables
-"""Pin Actionlint, ShellCheck, Hadolint and Taplo and install verified executables.
+"""Pin Actionlint, ShellCheck, Hadolint, Taplo and Lychee and install verified executables.
 
 The caller downloads the release file with ``curl`` from the address ``url`` prints.
 ``install`` accepts only the pinned bytes: it checks the download's SHA-256, takes the
@@ -72,7 +72,18 @@ HADOLINT: Final = ExecutablePin(
     download_digest="f6b18723466c74b16396a3d9a7018a7822592978a7246ddb6f4e2de1357706b3",
     executable_digest="f6b18723466c74b16396a3d9a7018a7822592978a7246ddb6f4e2de1357706b3",
 )
-# GitHub publishes the digests of the three release files above. The Taplo release has no
+LYCHEE: Final = ExecutablePin(
+    name="lychee",
+    version="0.24.2",
+    url=(
+        "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/"
+        "lychee-x86_64-unknown-linux-musl.tar.gz"
+    ),
+    download_digest="73657a111819a30c47c08352896796f23d64e4eb2b3ed39b6d32149241566fc5",
+    executable_digest="5c44b077feb43359fb7ad0fd60452e33e1ed8a7bfdbfe6fdad029a020252943b",
+    member="lychee-x86_64-unknown-linux-musl/lychee",
+)
+# GitHub publishes the digests of the four release files above. The Taplo release has no
 # published digest, checksum file, signature or attestation, so this pin is trust on first
 # use: it proves that the file has not changed since, not who published it.
 TAPLO: Final = ExecutablePin(
@@ -83,7 +94,7 @@ TAPLO: Final = ExecutablePin(
     executable_digest="dad2faf6377d2daa4f4fabf459fe7ccfb98a5448f0d4bca8270ca9acb0409bfe",
     compressed=True,
 )
-PINS: Final = {pin.name: pin for pin in (ACTIONLINT, SHELLCHECK, HADOLINT, TAPLO)}
+PINS: Final = {pin.name: pin for pin in (ACTIONLINT, SHELLCHECK, HADOLINT, LYCHEE, TAPLO)}
 
 
 class ExecutablePinError(ValueError):

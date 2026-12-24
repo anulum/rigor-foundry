@@ -31,6 +31,10 @@ exclude_docs: |
   GROK.md
   KIMI.md
 
+# `mkdocs build --strict` then refuses a link to a heading that the page does not have.
+validation:
+  anchors: warn
+
 theme:
   name: material
   logo: assets/anulum_logo.png

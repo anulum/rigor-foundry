@@ -172,7 +172,7 @@ diagnosis. Successful runs preserve fixture evidence and host logs under
 `out/fixtures/` before removing their temporary workspace. Filesystem watcher
 failures leave the native gate failed.
 The owned test profile disables built-in AI features through VS Code's
-[documented setting](https://code.visualstudio.com/docs/agents/reference/ai-settings#general-settings).
+[documented setting](https://code.visualstudio.com/docs/agents/reference/ai-settings#_general-settings).
 The host records its actual VS Code and Node versions, platform, architecture
 and observed AI-feature configuration beside the fixture evidence.
 The launcher enables the owned host's loopback debugging endpoint. Native tests

@@ -25,6 +25,8 @@ findings = [
     "tests/conftest.py: unused variable 'collect_ignore'",
     "tests/test_adapter_profiles.py: unused attribute 'compress_type'",
     "tests/test_campaign_adapter_profiles.py: unused attribute 'compress_type'",
+    "tests/test_check_links.py: unused method 'do_GET'",
+    "tests/test_check_links.py: unused method 'log_message'",
     "tests/test_git_inventory_protocol.py: unused variable 'pytestmark'",
     "tests/test_ignored_inventory_lifecycle.py: unused variable 'pytestmark'",
     "tests/test_install_cue.py: unused attribute 'linkname'",
