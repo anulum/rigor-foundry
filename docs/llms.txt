@@ -9,6 +9,7 @@ from mkdocs.yml by tools/check_llms_txt.py; change the navigation, not this file
 
 - [Home](https://anulum.github.io/rigor-foundry/)
 - [First repository](https://anulum.github.io/rigor-foundry/getting-started/)
+- [Tutorial: from a finding to its repair](https://anulum.github.io/rigor-foundry/tutorials/finding-to-repair/)
 - [Consumer integrations](https://anulum.github.io/rigor-foundry/integrations/)
 - [VS Code integration](https://anulum.github.io/rigor-foundry/vscode-integration/)
 - [Jupyter notebook analysis](https://anulum.github.io/rigor-foundry/jupyter-notebook-analysis/)

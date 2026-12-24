@@ -62,6 +62,7 @@ markdown_extensions:
 nav:
   - Home: index.md
   - First repository: getting-started.md
+  - "Tutorial: from a finding to its repair": tutorials/finding-to-repair.md
   - Consumer integrations: integrations.md
   - VS Code integration: vscode-integration.md
   - Jupyter notebook analysis: jupyter-notebook-analysis.md

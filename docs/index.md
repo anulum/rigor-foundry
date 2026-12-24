@@ -12,6 +12,8 @@ becomes an implicit pass.
 
 - [First repository](getting-started.md) provides the explicit, non-overwriting
   adopter bootstrap and first read-only scan.
+- [From a finding to its repair](tutorials/finding-to-repair.md) is a tutorial in Python: scan
+  a small project, review a candidate, repair the fault and compare the reports.
 - [Architecture](architecture.md) defines the separation between observation,
   review, target state, and remediation.
 - [CLI](cli.md) documents the installed command boundary.
