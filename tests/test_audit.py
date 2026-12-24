@@ -41,7 +41,7 @@ from tools.check_action_pins import action_pin_errors
 from tools.check_data_boundary import data_boundary_errors
 from tools.check_dependency_waivers import dependency_waiver_errors
 from tools.check_descriptive_production_naming import descriptive_naming_errors
-from tools.check_headers import AGPL_HEADER_LINES, header_errors
+from tools.check_headers import header_errors, header_lines
 from tools.check_metadata import metadata_errors
 
 
@@ -238,7 +238,7 @@ def test_hybrid_modules_carry_their_agpl_terms_and_declarations_only_the_identif
     reuse.write_text(
         reuse_text.replace(declared, declared + f'    "{module}",\n'), encoding="utf-8"
     )
-    header = "\n".join((*AGPL_HEADER_LINES, "# RigorFoundry — hybrid licence probe"))
+    header = "\n".join((*header_lines(2026, agpl=True), "# RigorFoundry — hybrid licence probe"))
     repository.write_text(module, f'{header}\n"""Probe one declared hybrid module."""\n')
     repository.commit()
     assert audit_errors(repository.root) == []

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -95,7 +96,7 @@ def test_documentation_build_preserves_private_records(tmp_path: Path) -> None:
     _, footer_open, after_open = homepage.partition("<footer ")
     footer, footer_close, _ = after_open.partition("</footer>")
     assert footer_open and footer_close
-    assert "© 1996–2026 Miroslav Šotek" in footer
+    assert re.search(r"© 1996–20\d\d Miroslav Šotek", footer)
     assert (
         '<a href="https://github.com/anulum/rigor-foundry/blob/main/LICENSE">Apache-2.0</a>'
         in footer

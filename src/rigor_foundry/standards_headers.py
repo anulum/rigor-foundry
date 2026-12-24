@@ -14,11 +14,10 @@ The current year is the UTC year of the audit's own instant, read once when the
 audit starts, so neither Git timestamp nor the auditing host's time zone moves
 it.
 
-A header carries two lines with one end year, ``© Concepts 1996–<year>`` and
-``© Code 2020–<year>``; a ``.license`` sidecar carries
-``SPDX-FileCopyrightText: 1996-<year> … (concepts)`` and
-``SPDX-FileCopyrightText: 2020-<year> … (code)`` as well or instead. Lines are
-read from the first :data:`HEADER_REGION` lines of every tracked file's
+A header carries two lines with one end year: the concepts start in 1996, the
+code in 2020. A ``.license`` sidecar states the same years in two
+``SPDX-FileCopyrightText`` lines, labelled ``(concepts)`` and ``(code)``, as
+well or instead. Lines are read from the first :data:`HEADER_REGION` lines of every tracked file's
 committed bytes, as text whatever its attributes say, so neither a worktree
 nor a local attributes file can hide a header from the audit. A
 changed file's sidecar is held to the current year as the file is, since it

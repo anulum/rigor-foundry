@@ -256,6 +256,10 @@ Seat: <seat-id>
 Authored by Anulum Fortis & Arcane Sapience (protoscience@anulum.li)
 ```
 
+A file that you add or change ends both copyright lines of its header in the current
+year (UTC). A file that you do not touch keeps its year. The commit hook checks both, and
+so does `python -m tools.check_headers`.
+
 Before a maintainer publishes a change, they read its complete diff against the
 project's rules, run every gate on exactly the commit to be published and record
 the outcome. A change to signatures, permissions, sandboxing or a wire format is
