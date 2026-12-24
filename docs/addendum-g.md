@@ -11,6 +11,77 @@ Exit 0 stages six files. Exit 2 refuses invalid input or an occupied destination
 The command reads committed Git objects. It never contacts a CI provider, edits
 the checkout, signs, publishes, or changes package metadata.
 
+## Making the scanner export
+
+This command writes INPUT.json from files. It opens no connection.
+
+```sh
+python -m rigor_foundry.release_export --root CHECKOUT \
+  --claims conformance/claims.json --audit STANDARDS.json --lock LOCK.json \
+  --snapshot snapshot.json --jobs ci-jobs.json --profile PROFILE.json \
+  --registry REGISTRY.json --standards-profile STANDARDS_PROFILE.json \
+  --receipt RECEIPT.json --output INPUT.json
+```
+
+| Argument | File |
+| --- | --- |
+| claims | Path of the claims file in the commit, see below |
+| audit | Result of `rigor standards-audit`. Its commit is the one that is exported |
+| lock | Serialised EffectiveProfileLock |
+| snapshot, jobs | Both files of `tools/capture_release_facts.py` for that commit |
+| profile, registry, standards-profile | The same files that the audit read. Leave standards-profile out when the audit had none |
+| receipt | Completion receipt. Repeat the argument for several |
+
+Exit 0 writes the file and prints the status of every claim with its reason. Exit 2 writes
+nothing and says why. The export is refused when the files name different commits or
+repositories, or when a file is not the one that the audit read. The date is the UTC day of
+the annotated tag of the version in pyproject.toml. Without such a tag on the commit there
+is no export.
+
+### Claims file
+
+The committed file `rigor.release.claims.v1` has one entry for each control of the lock that
+applies. It cannot state a status.
+
+```json
+{
+  "schema_version": "rigor.release.claims.v1",
+  "claims": {
+    "uwg-practices/strict-static-typing": {
+      "name": "Strict static typing",
+      "topic": "static-typing",
+      "path": "pyproject.toml",
+      "stage": "development",
+      "workflow": ".github/workflows/ci.yml",
+      "job": "quality"
+    }
+  }
+}
+```
+
+`name`, `topic` and `stage` are required. `stage` is development, pilot, production or
+release and says when a planned claim is due. `path` is the committed proof. Leave it out
+while there is none, and the claim is planned. `workflow` and `job` go together and name the
+job by its key in the committed file. `value` is the number in the committed report of a
+measured practice.
+
+The status follows from the files:
+
+| Control | Status | When |
+| --- | --- | --- |
+| Practice | enforced in CI | Every checker row of the practice is `y` and its job succeeded |
+| Practice | measured | Every checker row is `y` and the claim has a value |
+| Standard | that of the standards profile | The profile names the proof with its present digest |
+| Both | planned | Anything of this is missing, or the lock has a missing adapter or a waiver |
+
+The lock and the audit have to agree. The command refuses a lock that applies a control the
+audit rules out, or leaves out one that the audit applies or leaves open.
+
+A job counts when every instance of it succeeded in the newest push run of the workflow for
+the commit. A run of another event does not count. A claim that names a job which failed or
+was skipped stops the export, also where the status does not need the job. So does a claim
+that the audit contradicts.
+
 ## Scanner export
 
 Supply a UTF-8 JSON object with unique keys. All digests are lowercase hexadecimal

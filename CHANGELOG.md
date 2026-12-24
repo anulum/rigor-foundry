@@ -40,6 +40,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `python -m tools.preflight` runs every static check of the hosted quality job, read
   from its workflow. Six of them ran only after the push before, among them the workflow
   guard and the format check. A hosted command without a decision stops the preflight.
+- `python -m rigor_foundry.release_export` writes the input of `rigor_foundry.addendum_g`
+  from the audit result, the profile lock, the captured settings and CI jobs, and a
+  committed claims file. The claims file cannot state a status: each one follows from the
+  audit, the standards profile and the newest push run of the commit.
 - `rigor standards-audit` reads the engineering practices of the standards registry.
   The pinned registry is the one of ORDINANTIA `003b1f25`, which compiles 59 standards
   and 30 practices into five packs.
