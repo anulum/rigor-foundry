@@ -31,6 +31,12 @@ repos:
         entry: .venv/bin/python -m tools.check_metadata
         language: system
         pass_filenames: false
+      - id: lock-inputs
+        name: dependency locks against their inputs
+        entry: .venv/bin/python -m tools.check_lock_inputs
+        language: system
+        pass_filenames: false
+        files: ^(requirements/|tools/check_lock_inputs\.py$)
       - id: llms-txt
         name: llms.txt documentation index
         entry: .venv/bin/python -m tools.check_llms_txt
