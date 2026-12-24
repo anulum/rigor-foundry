@@ -14,9 +14,21 @@ import hashlib
 from typing import Any
 
 import pytest
-from standards_support import changed_registry, compile_pack, registry_bytes, registry_document
+from standards_support import (
+    changed_registry,
+    compile_pack,
+    practice_entry,
+    registry_bytes,
+    registry_document,
+    registry_with_practices,
+)
 
-from rigor_foundry.standards_registry import RegistryScope, StandardsRegistryError, parse_registry
+from rigor_foundry.standards_registry import (
+    PRACTICE_CLASS,
+    RegistryScope,
+    StandardsRegistryError,
+    parse_registry,
+)
 
 
 def _parse(document: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -36,6 +48,38 @@ def test_recomputed_packs_equal_the_packs_the_pack_model_compiles() -> None:
         assert expected.control_ids() == tuple(item["control_id"] for item in compiled["controls"])
     assert packs["core"].scope("core/market-law") == RegistryScope("WHEN", "general")
     assert packs["domain"].scope("domain/site-access") == RegistryScope("NOW", "web-publishing")
+
+
+def test_practices_form_a_pack_whose_controls_no_repository_can_claim() -> None:
+    """Recompute the practices as the pack model compiles them, and keep them apart."""
+    document = registry_with_practices()
+    packs = _parse(document)
+    assert sorted(packs) == ["core", "domain", "practices"]
+    expected, compiled = packs["practices"], compile_pack("practices", document=document)
+    assert expected.source_digest == compiled["source_digest"]
+    assert expected.controls == tuple(compiled["controls"])
+    assert expected.checker_rows == (
+        ("practices/automated-tests", ()),
+        ("practices/signed-work", ("F20", "R04")),
+        ("practices/static-typing", ("F04",)),
+    )
+    assert expected.scope("practices/signed-work") == RegistryScope(PRACTICE_CLASS, "general")
+    assert expected.standard_control_ids() == ()
+    assert packs["core"].standard_control_ids() == packs["core"].control_ids()
+    assert packs["core"] == _parse()["core"]
+
+
+def test_a_pack_may_hold_a_standard_and_a_practice() -> None:
+    """Sort both kinds of one pack together, as the pack's source digest covers them."""
+    document = registry_with_practices(practice_entry("code-review", ["F20"], pack_id="core"))
+    pack = _parse(document)["core"]
+    compiled = compile_pack("core", document=document)
+    assert (pack.source_digest, pack.controls) == (
+        compiled["source_digest"],
+        tuple(compiled["controls"]),
+    )
+    assert "core/code-review" in pack.control_ids()
+    assert "core/code-review" not in pack.standard_control_ids()
 
 
 def test_the_pinned_digest_refuses_any_other_registry() -> None:
@@ -70,7 +114,44 @@ def _duplicate() -> dict[str, Any]:
             "evidence must hold exactly",
         ),
         (registry_bytes(changed_registry(remediation=[])), "remediation must hold exactly"),
-        (registry_bytes(changed_registry(semver="")), "lacks a semver"),
+        (registry_bytes(changed_registry(semver="")), "standard 'sbom-core' lacks a semver"),
+        (registry_bytes(changed_registry(**{"class": ["NOW"]})), "unknown class"),
+        (registry_bytes(changed_registry(practice_id="x")), "practice 'x' stands in the wrong"),
+        (registry_bytes({**registry_document(), "practices": {}}), "practices are not a list"),
+        (registry_bytes({**registry_document(), "practices": [1]}), "is not an object"),
+        (
+            registry_bytes(
+                {**registry_document(), "practices": [registry_document()["standards"][0]]}
+            ),
+            "standard 'sbom-core' stands in the wrong list",
+        ),
+        (
+            registry_bytes(registry_with_practices(practice_entry("a", [], standard_id="a"))),
+            "practice 'a' stands in the wrong list",
+        ),
+        (registry_bytes(registry_with_practices(practice_entry("", []))), "lacks a practice_id"),
+        (
+            registry_bytes(registry_with_practices(practice_entry("sbom-core", []))),
+            "practice 'sbom-core' appears twice",
+        ),
+        (
+            registry_bytes(registry_with_practices(practice_entry("a", [], scope_domain=""))),
+            "practice 'a' lacks a scope_domain",
+        ),
+        (
+            registry_bytes(
+                registry_with_practices({**practice_entry("a", []), "checker_rows": None})
+            ),
+            "practice 'a' lacks a list of checker rows",
+        ),
+        (
+            registry_bytes(registry_with_practices(practice_entry("a", ["F04", ""]))),
+            "practice 'a' lacks a list of checker rows",
+        ),
+        (
+            registry_bytes(registry_with_practices(practice_entry("a", ["F04", "F04"]))),
+            "practice 'a' names a checker row twice",
+        ),
     ],
 )
 def test_malformed_registries_are_refused(data: bytes, message: str) -> None:

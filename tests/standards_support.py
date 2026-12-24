@@ -139,6 +139,29 @@ def registry_document() -> dict[str, Any]:
     }
 
 
+def practice_entry(practice_id: str, checker_rows: list[str], **changes: Any) -> dict[str, Any]:
+    """Return one practice of the ``practices`` pack in the registry's own schema."""
+    entry = _entry(practice_id, "practices", "NOW", "general")
+    for field in ("standard_id", "class", "upstream_source_verified"):
+        del entry[field]
+    return {**entry, "practice_id": practice_id, "checker_rows": checker_rows, **changes}
+
+
+def registry_with_practices(*practices: dict[str, Any]) -> dict[str, Any]:
+    """Return the test registry with practices beside its standards, three unless given."""
+    chosen = practices or (
+        practice_entry("static-typing", ["F04"]),
+        practice_entry("automated-tests", []),
+        practice_entry("signed-work", ["F20", "R04"]),
+    )
+    return {**registry_document(), "practices": list(chosen)}
+
+
+def _identifier(entry: Mapping[str, Any]) -> str:
+    """Return the identifier of a standard or a practice."""
+    return str(entry["practice_id"] if "practice_id" in entry else entry["standard_id"])
+
+
 def registry_bytes(document: dict[str, Any] | None = None) -> bytes:
     """Return the registry document as the bytes a file would hold."""
     return json.dumps(document or registry_document(), sort_keys=True).encode()
@@ -154,7 +177,7 @@ def _control(pack_id: str, entry: dict[str, Any]) -> ControlDefinition:
     evidence, remediation = entry["evidence"], entry["remediation"]
     raw_condition = entry["condition"]
     return ControlDefinition.build(
-        control_id=f"{pack_id}/{entry['standard_id']}",
+        control_id=f"{pack_id}/{_identifier(entry)}",
         version=entry["semver"],
         title=entry["title"],
         domain=entry["audit_domain"],
@@ -197,15 +220,16 @@ def compile_pack(
     leaves one standard's control out, so a correctly signed pack can disagree
     with the registry.
     """
+    registry = document or registry_document()
     entries = sorted(
         (
             entry
-            for entry in (document or registry_document())["standards"]
+            for entry in [*registry["standards"], *registry.get("practices", [])]
             if entry["pack_id"] == pack_id
         ),
-        key=lambda entry: entry["standard_id"],
+        key=_identifier,
     )
-    controls = tuple(_control(pack_id, entry) for entry in entries if entry["standard_id"] != drop)
+    controls = tuple(_control(pack_id, entry) for entry in entries if _identifier(entry) != drop)
     source_digest = canonical_digest(source_entries if source_entries is not None else entries)
     uri = source_uri or f"urn:anulum:ordinantia:standards:{pack_id}"
     payload_digest = StandardPack.payload_digest(

@@ -42,11 +42,14 @@ from standards_support import (
     compile_pack,
     profile,
     registry_bytes,
+    registry_with_practices,
     tier0_result_for,
 )
 
 from rigor_foundry.cli import main
 from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.review_attestation import ReviewDecision
+from rigor_foundry.standard_pack import ControlDefinition
 from rigor_foundry.standards_applicability import parse_repository_profile
 from rigor_foundry.standards_audit import (
     StandardsAssessments,
@@ -55,6 +58,7 @@ from rigor_foundry.standards_audit import (
     StandardsInputs,
     audit_standards,
 )
+from rigor_foundry.standards_registry import parse_registry
 from rigor_foundry.tier0_repository import CommittedTree, RepoKind, read_committed_tree
 
 TIMES = timeline()
@@ -280,6 +284,36 @@ def test_an_unclaimed_control_reports_its_assessment_after_no_claim(subject: Sub
         "check",
         ["no-claim", "assessment-failed", "no-signer-binding"],
     )
+
+
+@pytest.mark.parametrize(
+    ("decision", "code"), [("pass", "evidence-contract-met"), ("fail", "assessment-failed")]
+)
+def test_an_assessed_practice_reports_its_contract_and_stays_at_check(
+    subject: Subject, decision: ReviewDecision, code: str
+) -> None:
+    """Hold the assessment of a practice without rows to its contract, without a gap."""
+    document = registry_with_practices()
+    data = registry_bytes(document)
+    digest = hashlib.sha256(data).hexdigest()
+    pack = parse_registry(data, expected_sha256=digest)["practices"]
+    raw = dict(zip(pack.control_ids(), pack.controls, strict=True))["practices/automated-tests"]
+    target = subject_for("demo", subject.tree.revision, ControlDefinition.from_dict(raw))
+    signed = assessment(target, TIMES, reviews=[Review("grace", "grace-key")], decision=decision)
+    names = ("core", "domain", "practices")
+    result = _audit(
+        replace(
+            _inputs(subject, _assessments([signed])),
+            registry_data=data,
+            registry_sha256=digest,
+            packs=[compile_pack(name, document=document) for name in names],
+        )
+    )
+    assessed, *others = result["practices"]
+    assert (assessed["control_id"], assessed["status"]) == ("practices/automated-tests", "check")
+    assert _codes(assessed)[2:] == ["practice-without-rows", code, "no-signer-binding"]
+    assert assessed["evidence_contract"]["route"] == code
+    assert [entry["evidence_contract"] for entry in others] == [None, None]
 
 
 def test_a_diagnostic_assessment_keeps_another_contradiction(subject: Subject) -> None:

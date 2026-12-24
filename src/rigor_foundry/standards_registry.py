@@ -11,9 +11,13 @@ RIGOR does not take a pack's ``source_digest`` or controls on trust. It reads th
 standards registry the packs are compiled from, pinned by its SHA-256, and
 recomputes for every pack the source digest and the exact controls. The
 canonical form is the one the packs are built with: the registry entries of one
-pack, sorted by ``standard_id``, under the RIGOR canonical JSON digest; each
-control prefixed ``<pack_id>/<standard_id>`` with its evidence and remediation
+pack, sorted by their identifier, under the RIGOR canonical JSON digest; each
+control prefixed ``<pack_id>/<identifier>`` with its evidence and remediation
 contracts and their digests.
+
+The registry holds two lists. A repository can claim a standard of the
+``standards`` list. It cannot claim a practice of the ``practices`` list: the
+checker rows that a practice names show whether it is followed.
 """
 
 from __future__ import annotations
@@ -28,10 +32,12 @@ from .condition_language import ConditionExpression
 from .jcs import load_json_document
 from .standard_pack import PACK_COMPONENT_SCHEMA_VERSION
 
-PINNED_REGISTRY_SHA256: Final = "06de8154dda801312c809cdcc33d86a50bdf37958e581adff6dbb91fbc5fb257"
-"""SHA-256 of the registry ORDINANTIA ``38a436ae`` compiles its four packs from."""
+PINNED_REGISTRY_SHA256: Final = "243d3ca6c273a1fda2beeef39e67cb6957bc2dd480dc064edeefcfc997292242"
+"""SHA-256 of the registry ORDINANTIA ``003b1f25`` compiles its five packs from."""
 
 STANDARD_CLASSES: Final = frozenset({"NOW", "ADOPT", "WHEN", "WATCH"})
+PRACTICE_CLASS: Final = "PRACTICE"
+"""The class RIGOR gives a practice, which has none in the registry."""
 
 
 class StandardsRegistryError(ValueError):
@@ -40,7 +46,7 @@ class StandardsRegistryError(ValueError):
 
 @dataclass(frozen=True)
 class RegistryScope:
-    """Where one standard applies: its class and its scope domain."""
+    """Where one standard or practice applies: its class and its scope domain."""
 
     standard_class: str
     scope_domain: str
@@ -54,32 +60,50 @@ class RegistryPack:
     source_digest: str
     controls: tuple[dict[str, object], ...]
     scopes: tuple[tuple[str, RegistryScope], ...]
+    checker_rows: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
     def control_ids(self) -> tuple[str, ...]:
         """Return the pack's control identifiers in registry order."""
         return tuple(cast(str, control["control_id"]) for control in self.controls)
+
+    def standard_control_ids(self) -> tuple[str, ...]:
+        """Return the controls of the pack's standards, which a repository can claim."""
+        practices = dict(self.checker_rows)
+        return tuple(name for name in self.control_ids() if name not in practices)
 
     def scope(self, control_id: str) -> RegistryScope:
         """Return the scope of one of the pack's controls."""
         return dict(self.scopes)[control_id]
 
 
-def _text(entry: Mapping[str, object], field: str, standard_id: str) -> str:
+def _label(entry: Mapping[str, object]) -> str:
+    """Return how a refusal names a registry entry."""
+    if "practice_id" in entry:
+        return f"practice {entry['practice_id']!r}"
+    return f"standard {entry.get('standard_id')!r}"
+
+
+def _text(entry: Mapping[str, object], field: str) -> str:
     """Return one non-empty string field of a registry entry, or refuse."""
     value = entry.get(field)
     if not isinstance(value, str) or not value:
-        raise StandardsRegistryError(f"standard {standard_id!r} lacks a {field}")
+        raise StandardsRegistryError(f"{_label(entry)} lacks a {field}")
     return value
 
 
+def _identifier(entry: Mapping[str, object]) -> str:
+    """Return the identifier of a standard or a practice."""
+    return _text(entry, "practice_id" if "practice_id" in entry else "standard_id")
+
+
 def _contract(
-    entry: Mapping[str, object], section: str, fields: tuple[str, ...], standard_id: str
+    entry: Mapping[str, object], section: str, fields: tuple[str, ...]
 ) -> dict[str, object]:
     """Return one integrity-bound contract mapping in the canonical pack form."""
     raw = entry.get(section)
     if not isinstance(raw, Mapping) or set(raw) != set(fields):
         raise StandardsRegistryError(
-            f"standard {standard_id!r} {section} must hold exactly {sorted(fields)}"
+            f"{_label(entry)} {section} must hold exactly {sorted(fields)}"
         )
     body: dict[str, object] = {"schema_version": PACK_COMPONENT_SCHEMA_VERSION}
     for field in fields:
@@ -123,7 +147,7 @@ def expected_control(pack_id: str, entry: Mapping[str, object]) -> dict[str, obj
     StandardsRegistryError
         When the entry lacks a field the control needs or carries a malformed one.
     """
-    standard_id = _text(entry, "standard_id", "?")
+    identifier = _identifier(entry)
     raw_condition = entry.get("condition")
     try:
         condition = (
@@ -132,26 +156,66 @@ def expected_control(pack_id: str, entry: Mapping[str, object]) -> dict[str, obj
             else ConditionExpression.from_dict(raw_condition).to_dict()
         )
     except ValueError as error:
-        raise StandardsRegistryError(f"standard {standard_id!r} condition: {error}") from error
+        raise StandardsRegistryError(f"{_label(entry)} condition: {error}") from error
     mode = entry.get("mode", "require")
     default_applicable = entry.get("default_applicable", True)
     if not isinstance(default_applicable, bool):
-        raise StandardsRegistryError(f"standard {standard_id!r} default_applicable is not boolean")
+        raise StandardsRegistryError(f"{_label(entry)} default_applicable is not boolean")
     fields: dict[str, object] = {
         "schema_version": PACK_COMPONENT_SCHEMA_VERSION,
-        "control_id": f"{pack_id}/{standard_id}",
-        "version": _text(entry, "semver", standard_id),
-        "title": _text(entry, "title", standard_id),
-        "domain": _text(entry, "audit_domain", standard_id),
-        "severity": _text(entry, "severity", standard_id),
-        "target_level": _text(entry, "target_level", standard_id),
+        "control_id": f"{pack_id}/{identifier}",
+        "version": _text(entry, "semver"),
+        "title": _text(entry, "title"),
+        "domain": _text(entry, "audit_domain"),
+        "severity": _text(entry, "severity"),
+        "target_level": _text(entry, "target_level"),
         "mode": mode,
         "default_applicable": default_applicable,
         "condition": condition,
-        "evidence": _contract(entry, "evidence", _EVIDENCE_FIELDS, standard_id),
-        "remediation": _contract(entry, "remediation", _REMEDIATION_FIELDS, standard_id),
+        "evidence": _contract(entry, "evidence", _EVIDENCE_FIELDS),
+        "remediation": _contract(entry, "remediation", _REMEDIATION_FIELDS),
     }
     return {**fields, "control_digest": canonical_digest(fields)}
+
+
+def _entries(document: object) -> list[Mapping[str, object]]:
+    """Return the registry's standards and then its practices, each of its own kind."""
+    lists = document if isinstance(document, dict) else {}
+    standards, practices = lists.get("standards"), lists.get("practices", [])
+    if not isinstance(standards, list) or not standards:
+        raise StandardsRegistryError("the registry holds no standards list")
+    if not isinstance(practices, list):
+        raise StandardsRegistryError("the registry's practices are not a list")
+    entries: list[Mapping[str, object]] = []
+    for raw in [*standards, *practices]:
+        if not isinstance(raw, dict):
+            raise StandardsRegistryError("a registry entry is not an object")
+        entries.append(cast(Mapping[str, object], raw))
+    for position, entry in enumerate(entries):
+        practice = position >= len(standards)
+        if ("practice_id" in entry) is not practice or (practice and "standard_id" in entry):
+            raise StandardsRegistryError(f"{_label(entry)} stands in the wrong list")
+    return entries
+
+
+def _scope(entry: Mapping[str, object]) -> RegistryScope:
+    """Return where an entry applies, refusing a standard of an unknown class."""
+    if "practice_id" in entry:
+        return RegistryScope(PRACTICE_CLASS, _text(entry, "scope_domain"))
+    standard_class = entry.get("class")
+    if not isinstance(standard_class, str) or standard_class not in STANDARD_CLASSES:
+        raise StandardsRegistryError(f"{_label(entry)} has an unknown class")
+    return RegistryScope(standard_class, _text(entry, "scope_domain"))
+
+
+def _checker_rows(entry: Mapping[str, object]) -> tuple[str, ...]:
+    """Return the checker rows that a practice names, which may be none."""
+    rows = entry.get("checker_rows")
+    if not isinstance(rows, list) or not all(isinstance(row, str) and row for row in rows):
+        raise StandardsRegistryError(f"{_label(entry)} lacks a list of checker rows")
+    if len(set(rows)) != len(rows):
+        raise StandardsRegistryError(f"{_label(entry)} names a checker row twice")
+    return tuple(cast(list[str], rows))
 
 
 def parse_registry(
@@ -174,7 +238,8 @@ def parse_registry(
     Raises
     ------
     StandardsRegistryError
-        When the bytes are not the pinned registry, or an entry is malformed or repeated.
+        When the bytes are not the pinned registry, or an entry is malformed, repeated
+        or in the wrong list.
     """
     actual = hashlib.sha256(data).hexdigest()
     if actual != expected_sha256:
@@ -185,38 +250,29 @@ def parse_registry(
         document = load_json_document(data, label="standards registry")
     except ValueError as error:
         raise StandardsRegistryError(str(error)) from error
-    entries = document.get("standards") if isinstance(document, dict) else None
-    if not isinstance(entries, list) or not entries:
-        raise StandardsRegistryError("the registry holds no standards list")
     grouped: dict[str, list[Mapping[str, object]]] = {}
     seen: set[str] = set()
-    for raw in entries:
-        if not isinstance(raw, dict):
-            raise StandardsRegistryError("a registry entry is not an object")
-        entry = cast(Mapping[str, object], raw)
-        standard_id = _text(entry, "standard_id", "?")
-        if standard_id in seen:
-            raise StandardsRegistryError(f"standard {standard_id!r} appears twice")
-        seen.add(standard_id)
-        if entry.get("class") not in STANDARD_CLASSES:
-            raise StandardsRegistryError(f"standard {standard_id!r} has an unknown class")
-        _text(entry, "scope_domain", standard_id)
-        grouped.setdefault(_text(entry, "pack_id", standard_id), []).append(entry)
+    for entry in _entries(document):
+        identifier = _identifier(entry)
+        if identifier in seen:
+            raise StandardsRegistryError(f"{_label(entry)} appears twice")
+        seen.add(identifier)
+        grouped.setdefault(_text(entry, "pack_id"), []).append(entry)
     packs: dict[str, RegistryPack] = {}
     for pack_id in sorted(grouped):
-        ordered = sorted(grouped[pack_id], key=lambda item: cast(str, item["standard_id"]))
-        controls = tuple(expected_control(pack_id, entry) for entry in ordered)
-        scopes = tuple(
-            (
-                cast(str, control["control_id"]),
-                RegistryScope(cast(str, entry["class"]), cast(str, entry["scope_domain"])),
-            )
-            for control, entry in zip(controls, ordered, strict=True)
-        )
+        ordered = sorted(grouped[pack_id], key=_identifier)
+        names = [f"{pack_id}/{_identifier(entry)}" for entry in ordered]
         packs[pack_id] = RegistryPack(
             pack_id=pack_id,
             source_digest=canonical_digest(ordered),
-            controls=controls,
-            scopes=scopes,
+            controls=tuple(expected_control(pack_id, entry) for entry in ordered),
+            scopes=tuple(
+                (name, _scope(entry)) for name, entry in zip(names, ordered, strict=True)
+            ),
+            checker_rows=tuple(
+                (name, _checker_rows(entry))
+                for name, entry in zip(names, ordered, strict=True)
+                if "practice_id" in entry
+            ),
         )
     return packs

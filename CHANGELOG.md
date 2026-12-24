@@ -40,6 +40,15 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `python -m tools.preflight` runs every static check of the hosted quality job, read
   from its workflow. Six of them ran only after the push before, among them the workflow
   guard and the format check. A hosted command without a decision stops the preflight.
+- `rigor standards-audit` reads the engineering practices of the standards registry.
+  The pinned registry is the one of ORDINANTIA `003b1f25`, which compiles 59 standards
+  and 30 practices into five packs.
+  - The new `practices` block of the result reports the `tier0-audit` rows that prove
+    each practice, as the same audit found them. The `controls` block still holds the
+    standards alone.
+  - A standards profile cannot claim a practice.
+  - The registry reader refuses a practice among the standards, a standard among the
+    practices, and a practice without a list of checker rows.
 - `python -m tools.check_typos` (`make typos`) runs the pinned Typos release, and the
   local preflight includes it. The hosted quality job alone ran it before, so a
   misspelt word was found only after the push. It also holds the prose of every

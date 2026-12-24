@@ -10,7 +10,9 @@
 The result, ``rigor.standards.v1``, joins the ``rigor.tier0.v2`` result of the same
 repository and full commit and names every input by its digest. It covers every
 control of the pinned registry, whether or not its pack was supplied, so a
-missing pack cannot shrink the audit.
+missing pack cannot shrink the audit. The registry's engineering practices, which
+no repository claims, stand in a block of their own
+(:mod:`rigor_foundry.standards_practices`).
 
 The Tier 0 result is computed in the same run, on the same committed tree, so
 the cells a claim cites are RIGOR's own. A standards profile, read from the
@@ -70,6 +72,7 @@ from .standards_eligibility import evaluate_eligibility
 from .standards_evidence import ClaimContext, Finding, evaluate_claim, repeated_evidence
 from .standards_generation import GenerationInputs, generation_pins
 from .standards_headers import evaluate_headers
+from .standards_practices import evaluate_practices
 from .standards_publication import (
     PINNED_PUBLICATION_DECISION_SHA256,
     PublicationFacts,
@@ -301,7 +304,7 @@ def _claims(
     known = frozenset(
         control_id.split("/", 1)[1]
         for pack in registry.values()
-        for control_id in pack.control_ids()
+        for control_id in pack.standard_control_ids()
     )
     profile = parse_standards_profile(inputs.claims.profile_data, known)
     repository = inputs.tier0.repository
@@ -618,8 +621,17 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
             contracts.get(control_id),
         )
         for pack_id, expected in sorted(registry.items())
-        for control_id in expected.control_ids()
+        for control_id in expected.standard_control_ids()
     ]
+    practices = evaluate_practices(
+        registry,
+        definitions=definitions,
+        profile=inputs.profile,
+        tier0=tier0,
+        pack_reasons={name: _pack_reason(name, admissions.get(name)) for name in registry},
+        contracts=contracts,
+        authority=_reason("no-signer-binding", NO_SIGNER_BINDING),
+    )
     counts = {state.value: 0 for state in Applicability}
     for control_entry in controls:
         counts[str(control_entry["applicability"])] += 1
@@ -678,6 +690,7 @@ def audit_standards(inputs: StandardsInputs) -> dict[str, object]:
         "tier0": tier0.to_dict(),
         "packs": packs,
         "controls": controls,
+        "practices": practices,
         "applicability_counts": counts,
         **blocks,
         "eligibility": evaluate_eligibility(

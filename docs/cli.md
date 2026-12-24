@@ -357,6 +357,7 @@ rigor standards-audit --profile enterprise_repository_tier0_profile.json \
   --registry standards.json \
   --pack uwg-now-core.json --pack uwg-adopt-engineering.json \
   --pack uwg-domain-regulatory.json --pack uwg-watch-horizon.json \
+  --pack uwg-practices.json \
   --repository-profile repository-profile.json --trust-store packs-trust.json \
   --standards-profile-path standards/profile.json \
   --practice-mapping openssf-mapping.json --out standards.json.result
@@ -390,6 +391,17 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   "does not apply".
 - **Coverage.** Every control of the registry appears in the result, whether or
   not its pack was supplied, so a missing pack cannot shrink the audit.
+- **Engineering practices.** The registry also lists engineering practices, each
+  with the `tier0-audit` rows that prove it. They stand in the result's `practices`
+  block and not in `controls`. A repository cannot claim a practice, so a standards
+  profile that names one is refused, and no practice blocks publication for want of a
+  claim.
+    - `checker_rows` gives each row's status as the same audit found it, or
+      `null` for a row that the result lacks.
+    - The reason is `practice-rows-met` when every row is `y`, `practice-rows-open`
+      with the rows that are not, or `practice-without-rows`. A practice without rows
+      needs a signed assessment.
+    - The status is always `check`, because no control can pass yet.
 
 - **Claims.** The standards the repository claims come from a standards profile:
   `--standards-profile-path` reads it from the audited commit, which binds the
