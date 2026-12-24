@@ -772,6 +772,78 @@ The command refuses:
 A signature grants nothing. The release host checks the certificate of the key, the
 revocation list and the time from its own trust records. The keys are never retained.
 
+## Project profile (provisional)
+
+```bash
+rigor project-profile-seal --draft profile-draft.json --out project-profile.json
+```
+
+A project profile (schema `1.0`) says which packs a project uses, at which target
+maturity, and with which own decisions, stricter overlays and waivers. Each of its
+records holds the SHA-256 of its other fields, which nobody can write by hand.
+
+The provisional `project-profile-seal` command reads a draft without these digests and
+writes the sealed profile:
+
+- the digests of the packs themselves, `source_digest` and `pack_digest`, and the
+  `evidence_digest` of a waiver belong in the draft, because they say what was chosen;
+- a digest that the draft already holds has to be right. Leave the computed digests
+  out of the draft and edit the draft, not the sealed file;
+- all eleven requirement categories of the intent and all six lists are required, a
+  list may be empty except for `packs`.
+
+It prints the digest of the profile. The command decides nothing and signs nothing.
+
+A whole draft:
+
+```json
+{
+  "schema_version": "1.0",
+  "profile_id": "example",
+  "intent": {
+    "schema_version": "1.0",
+    "risk_class": "production",
+    "regulatory_classes": [],
+    "target_maturity": "production",
+    "requirements": [
+      {"category": "accessibility", "requirements": ["WCAG 2.2 AA for the documentation site"]},
+      {"category": "compatibility", "requirements": ["Python 3.11 and later"]},
+      {"category": "data-classification", "requirements": ["no personal data is stored"]},
+      {"category": "deployment-targets", "requirements": ["PyPI and Linux hosts"]},
+      {"category": "ownership-and-review", "requirements": ["one maintainer, changes reviewed before a release"]},
+      {"category": "packaging-provenance-licence-ip", "requirements": ["wheel with attestation, one licence"]},
+      {"category": "prohibited-shortcuts", "requirements": ["no skipped test"]},
+      {"category": "quality-and-performance", "requirements": ["every published figure comes from a benchmark"]},
+      {"category": "reliability-and-operations", "requirements": ["a failed write leaves the old file"]},
+      {"category": "topology", "requirements": ["one command-line program"]},
+      {"category": "trust-boundaries", "requirements": ["input files are not trusted"]}
+    ]
+  },
+  "packs": [
+    {
+      "pack_id": "example-core",
+      "version": "1.0.0",
+      "source_digest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "pack_digest": "2222222222222222222222222222222222222222222222222222222222222222",
+      "trusted_key_ids": ["example-pack-key"]
+    }
+  ],
+  "variables": [],
+  "assignments": [],
+  "applicability": [
+    {
+      "control_id": "example-core/mobile-release",
+      "applicable": false,
+      "rationale": "the project has no mobile application"
+    }
+  ],
+  "overlays": [],
+  "waivers": [],
+  "created_by": "maintainer",
+  "created_at": "2026-12-23T12:00:00Z"
+}
+```
+
 ## Check a repository policy
 
 ```bash

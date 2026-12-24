@@ -92,6 +92,7 @@ PROVISIONAL_CLI_COMMANDS: Mapping[str, CliCommandContract] = MappingProxyType(
             "--valid-minutes",
         ),
         "policy-check": _command("--policy", "--root"),
+        "project-profile-seal": _command("--draft", "--out"),
         "standards-audit": _command(
             "--adapter-locks",
             "--adapter-locks-sha256",
