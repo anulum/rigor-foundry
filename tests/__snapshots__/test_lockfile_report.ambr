@@ -1,0 +1,32 @@
+# serializer version: 1
+# name: test_the_command_prints_the_text_summary_and_exits_zero
+  list([
+    'lockfile integrity: 26 lockfiles, 18 classified, 8 refused, 227 entries',
+    'Cargo.lock:33: outside 0.1.0 unpinned (path-escape)',
+    'bin/package-lock.json: refused (unreadable)',
+    'empty/yarn.lock: refused (ambiguous-yarn-lock)',
+    'env/package-lock.json:20: node_modules/bundle-dependencies artifact-pinned (origin-unknown)',
+    'env/package-lock.json:53: node_modules/debug artifact-pinned (origin-unknown)',
+    'env/package-lock.json:83: node_modules/ms artifact-pinned (origin-unknown)',
+    'go/go.sum: refused (unparseable)',
+    'old/package-lock.json: refused (unsupported-version)',
+    'pip/Pipfile.lock: refused (missing-version)',
+    'pipenv/Pipfile.lock:24: default/attrs unpinned (missing-digest)',
+    'pnpm/pnpm-lock.feature!x.yaml: refused (unsupported-version)',
+    'pnpm/pnpm-lock.yaml:67: is-number@https://codeload.github.com/jonschlinkert/is-number/tar.gz/98e8ff1da1a89f93d1397a24d7413ed15421c139 unpinned (missing-digest)',
+    'pnpm/pnpm-lock.yaml:89: ms@https://registry.yarnpkg.com/ms/-/ms-2.0.0.tgz unpinned (missing-digest, origin-mismatch)',
+    'py/poetry.lock: refused (missing-version)',
+    'pylock/pylock.toml:13: idna unpinned (path-escape)',
+    'pylock/pylock.toml:22: toml unpinned (path-escape)',
+    'tools/yarn.lock: refused (ambiguous-yarn-lock)',
+    'web/package-lock.json:20: node_modules/bundle-dependencies unpinned (malformed-digest)',
+    'web/package-lock.json:53: node_modules/debug unpinned (weak-digest, origin-mismatch)',
+    'web/package-lock.json:70: node_modules/is-number unpinned (floating-ref)',
+    'web/package-lock.json:79: node_modules/local-lib unpinned (path-escape)',
+    'web/package-lock.json:83: node_modules/ms unpinned (missing-digest)',
+    'web/package-lock.json:88: node_modules/odd unclassified (unknown-form)',
+    'yarn.lock:119: is-number@github:jonschlinkert/is-number#98e8ff1da1a89f93d1397a24d7413ed15421c139 unpinned (missing-digest)',
+    'report_digest 85ea832f6074562cbb1d1b184eaf57c18328ba105ae03003283bc7cdcb91966c',
+    '',
+  ])
+# ---

@@ -140,6 +140,13 @@ path = ["tests/fixtures/provenance/sigstore-public-root.json.gz"]
 SPDX-FileCopyrightText = "The Sigstore Authors"
 SPDX-License-Identifier = "Apache-2.0"
 
+# Syrupy writes these files whole, so they hold no licence header.
+[[annotations]]
+path = ["tests/__snapshots__/*.ambr"]
+precedence = "override"
+SPDX-FileCopyrightText = "1996-2026 Miroslav Šotek"
+SPDX-License-Identifier = "Apache-2.0"
+
 [[annotations]]
 path = ["**/__pycache__/*"]
 precedence = "override"

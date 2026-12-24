@@ -64,6 +64,8 @@ def pytest_command(index: int, count: int, seed: int | None = None) -> list[str]
         "-p",
         "tools.pytest_test_shards",
         *order,
+        # A partition runs some modules, and Syrupy calls the snapshots of the others unused.
+        "--snapshot-disable-unused",
         "--test-shard-index",
         str(index),
         "--test-shard-count",

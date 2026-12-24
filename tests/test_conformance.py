@@ -14,6 +14,7 @@ from importlib import resources
 from typing import Any
 
 import pytest
+from syrupy.assertion import SnapshotAssertion
 
 from rigor_foundry.conformance import (
     METADATA_KEYS,
@@ -187,6 +188,16 @@ def test_annotation_lines_keep_numeric_order_through_a_sorted_round_trip(
     outputs = render(metadata, LOGO, ROWS, PRACTICES)
     assert sorted(outputs) == sorted(OUTPUTS)
     assert {name: hashlib.sha256(data).hexdigest() for name, data in outputs.items()} == PINNED
+
+
+def test_the_published_files_are_the_approved_ones(snapshot: SnapshotAssertion) -> None:
+    """Show which line of which published file changed; a digest only tells that one did."""
+    files = render(META, LOGO.replace(b"\r\n", b"\n"), ROWS, PRACTICES)
+    readable = {
+        name: data.decode("utf-8").split("\n") if name.endswith(".md") else json.loads(data)
+        for name, data in files.items()
+    }
+    assert readable == snapshot
 
 
 def test_the_typed_declaration_is_what_render_reads() -> None:

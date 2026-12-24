@@ -95,6 +95,7 @@ dev = [
     "pytest-cov>=7.0,<8.0",
     "reuse>=6.2,<7.0",
     "ruff>=0.4,<1.0",
+    "syrupy>=7.0.4,<8.0",
     "towncrier>=26.9,<27.0",
     "twine>=7.0,<8.0",
     "types-atheris==3.1.0.20261119",

@@ -1,0 +1,21 @@
+# serializer version: 1
+# name: test_the_task_of_a_verified_finding_is_the_approved_one
+  list([
+    '',
+    '### [P1] Narrow optional dependency exception boundary',
+    '',
+    '- [ ] Verified audit finding `53bf6978cc773bdf409c6d08ac59eda593b5129b6f2f51d145be5915b872e9de` from report `281a61d0e0c61129e7c20d3b092fe0f740a1df921ad640486a67281eb9ab332b` at HEAD `1111111111111111111111111111111111111111`.',
+    '  - Rule/category: `AR003-broad-optional-import-boundary` / `architecture`.',
+    '  - Location: `src/pkg/optional.py:1` (repository-tree) (`pkg.optional`).',
+    '  - Machine anchor: tree `2222222222222222222222222222222222222222`; tracked content SHA-256 `3333333333333333333333333333333333333333333333333333333333333333`.',
+    '  - Scanner evidence: import guarded by broad exception',
+    '  - Reviewer: `agent/reviewer-1` at `2026-07-15T10:00:00Z`.',
+    '  - Validity evidence: python -I reproduce_optional_import.py -> hidden failure',
+    '  - Rationale: real import reproduction hides a nested ImportError',
+    '  - Owner: `lane/optional-import`. Dependencies: `dependency-contract`.',
+    '  - Decision expiry: `2026-08-15T10:00:00Z`. Reopen triggers: dependency version or import path changes.',
+    '  - Acceptance gates:',
+    '  - real present/absent/broken import subprocesses pass',
+    '',
+  ])
+# ---

@@ -145,6 +145,10 @@ after the test lock with `--require-hashes`.
 - Tests exercise real package, CLI, Git, filesystem, serialisation, and process
   boundaries. Mock-only claims, import-only tests, assertion-free smoke tests,
   generic coverage files, and private-helper-only tests are not accepted.
+- Three tests compare a text that people read with its approved form in
+  `tests/__snapshots__`: the published conformance files, the lockfile summary and the task
+  of a verified finding. When a change alters one on purpose, run its test file with
+  `--snapshot-update`, read the difference line by line and commit it with the change.
 - Boundary-crossing changes include an integration or end-to-end test.
 - Security suppressions are narrow, code-specific, and justified by the real
   execution boundary.

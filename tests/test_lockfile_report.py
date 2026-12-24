@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 from lockfile_repository_support import GOLDEN, build_lockfile_repository, render_report_golden
+from syrupy.assertion import SnapshotAssertion
 
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.cli import main
@@ -57,7 +58,7 @@ def test_files_out_of_path_order_or_repeated_are_refused(tmp_path: Path) -> None
 
 
 def test_the_command_prints_the_text_summary_and_exits_zero(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], snapshot: SnapshotAssertion
 ) -> None:
     """Findings are observations: the text report lists them and the command exits zero."""
     repository = build_lockfile_repository(tmp_path / "repository")
@@ -74,6 +75,7 @@ def test_the_command_prints_the_text_summary_and_exits_zero(
     assert text.endswith(
         f"report_digest {json.loads(GOLDEN.read_text(encoding='utf-8'))['report_digest']}\n"
     )
+    assert text.split("\n") == snapshot
 
 
 def test_the_command_prints_the_full_json_report(

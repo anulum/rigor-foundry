@@ -1251,6 +1251,7 @@ pytest==9.2.0 \
     #   -c requirements/test.txt
     #   -r requirements/test.in
     #   pytest-cov
+    #   syrupy
 pytest-cov==7.1.0 \
     --hash=sha256:30674f2b5f6351aa09702a9c8c364f6a01c27aae0c1366ae8016160d1efc56b2 \
     --hash=sha256:a0461110b7865f9a271aa1b51e516c9a95de9d696734a2f71e3e78f46e1d4678
@@ -1386,6 +1387,12 @@ sortedcontainers==2.4.0 \
     # via
     #   -c requirements/test.txt
     #   hypothesis
+syrupy==7.0.4 \
+    --hash=sha256:c64bb3fab57ba4f2b1d2f0453648fa4e0be423b092582398f8cdf41557bf21af \
+    --hash=sha256:c800567e58860075a8b1da7743f5eb2f711edb3cf55895207cb897c3948b792a
+    # via
+    #   -c requirements/test.txt
+    #   -r requirements/test.in
 tomli==2.5.0 \
     --hash=sha256:069435bd5480429b98c5e5afb02ab21c219b6f0064680671c6dc0d46817346ea \
     --hash=sha256:0dc598040da8d42cf20f0be588ed7004f46db12a0ac6c32e03a59dccedaaadcd \

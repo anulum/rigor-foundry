@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import replace
-from pathlib import Path
+from pathlib import Path, PurePath, PurePosixPath
 
 import pytest
 from repository_audit_git_repository import (
@@ -19,6 +19,7 @@ from repository_audit_git_repository import (
     sample_git_provenance,
     sample_tree_anchor,
 )
+from syrupy.assertion import SnapshotAssertion
 
 from rigor_foundry.internal_storage import exclusive_lock
 from rigor_foundry.models import AuditPolicy, AuditReport, Candidate, ReviewRecord
@@ -31,7 +32,7 @@ from rigor_foundry.review import (
 )
 
 
-def _report(repository: Path) -> AuditReport:
+def _report(repository: PurePath) -> AuditReport:
     """Return one report containing a current architecture candidate."""
     item = Candidate.build(
         category="architecture",
@@ -105,6 +106,13 @@ def test_templates_are_non_promotable_and_valid_review_renders_bounded_todo(
     assert report.tracked_content_digest in entry
     assert "real present/absent/broken import subprocesses pass" in entry
     assert "Narrow optional dependency exception boundary" in entry
+
+
+def test_the_task_of_a_verified_finding_is_the_approved_one(snapshot: SnapshotAssertion) -> None:
+    """A person reads this block in the task list, so every line of it is approved."""
+    report = _report(PurePosixPath("/srv/example"))
+    entry = render_todo_entry(report, _valid_review(report))
+    assert entry.split("\n") == snapshot
 
 
 def test_review_validation_requires_identity_evidence_expiry_and_valid_fields(
