@@ -27,8 +27,9 @@ from rigor_foundry.tier0_row_exceptions import (
     decision_row_exceptions,
 )
 
+HEADER = "---\nrecord_type: decision\ndecided_by: owner\nstatus: approved\n---\n"
 RECORD = (
-    "# Decision\n\n"
+    f"{HEADER}\n# Decision\n\n"
     "- Tier 0 rows that do not apply to anulum/demo: F12, F15\n"
     "Tier 0 rows that do not apply to anulum/other: P07\n"
 )
@@ -54,8 +55,8 @@ def test_a_record_takes_out_the_rows_of_each_repository_it_names() -> None:
         ("b.md", f'The line "{DECISION_LINE} anulum/demo: C05" is an example.\n'.encode()),
     ]
     assert decision_row_exceptions(records) == (
-        RowException(DIGEST, "demo", ("F12", "F15")),
-        RowException(DIGEST, "other", ("P07",)),
+        RowException(DIGEST, "anulum/demo", ("F12", "F15")),
+        RowException(DIGEST, "anulum/other", ("P07",)),
     )
 
 
@@ -79,7 +80,58 @@ def test_a_record_takes_out_the_rows_of_each_repository_it_names() -> None:
 def test_a_line_in_another_form_is_refused(rest: str) -> None:
     """A slip in the record must not leave a row open without a word about it."""
     with pytest.raises(RowExceptionError, match=r"'a\.md': a line that takes rows out must read"):
-        decision_row_exceptions([("a.md", f"Text.\n{DECISION_LINE}{rest}\n".encode())])
+        decision_row_exceptions([("a.md", f"{HEADER}{DECISION_LINE}{rest}\n".encode())])
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "---\nstatus: approved\ndecided_by: owner (A. Name), in a meeting\n"
+        "record_type: decision\nproject: demo\n---\n",
+        "---\nrecord_type: 'decision'\nstatus: \"approved\"\ndecided_by: 'owner'\n---\n",
+        HEADER.replace("\n", "\r\n"),
+    ],
+)
+def test_the_header_may_have_more_fields_a_name_and_quotes(header: str) -> None:
+    """Real records say more than the three fields that count."""
+    record = f"{header}{DECISION_LINE} anulum/demo: F12\n".encode()
+    assert [entry.rows for entry in decision_row_exceptions([("a.md", record)])] == [("F12",)]
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "",
+        "# Decision\n\n",
+        f"\n{HEADER}",
+        HEADER.removesuffix("---\n"),
+        HEADER.replace("---\n", "Text.\n", 1),
+        HEADER.replace("record_type: decision", "record_type: note"),
+        HEADER.replace("record_type: decision\n", ""),
+        HEADER.replace("status: approved", "status: proposed"),
+        HEADER.replace("status: approved", "status: approved by nobody"),
+        HEADER.replace("status: approved\n", ""),
+        HEADER.replace("status: approved", "status: approved\nstatus: withdrawn"),
+        HEADER.replace("status: approved", "status: approved\nstatus:"),
+        HEADER.replace("decided_by: owner", "decided_by: some-project/some-seat"),
+        HEADER.replace("decided_by: owner", "decided_by: owners"),
+        HEADER.replace("decided_by: owner", "decided_by:"),
+        HEADER.replace("decided_by: owner\n", "") + "decided_by: owner\n",
+    ],
+)
+def test_only_an_approved_decision_of_the_owner_takes_rows_out(header: str) -> None:
+    """A note, a proposal or somebody else's decision is refused, not passed over."""
+    record = f"{header}{DECISION_LINE} anulum/demo: F12\n".encode()
+    with pytest.raises(
+        RowExceptionError, match=r"'a\.md': only an approved decision of the owner"
+    ):
+        decision_row_exceptions([("a.md", record)])
+
+
+@pytest.mark.parametrize("text", ["", "# Decision\n", "record_type: note\n"])
+def test_a_record_that_takes_nothing_out_needs_no_header(text: str) -> None:
+    """Older records in a free form still give their digest to the licence row."""
+    assert decision_row_exceptions([("a.md", text.encode())]) == ()
 
 
 @pytest.mark.parametrize(
@@ -88,6 +140,10 @@ def test_a_line_in_another_form_is_refused(rest: str) -> None:
         ("demo", _cite(), {"F12": DIGEST, "F15": DIGEST}),
         ("DEMO", _cite(note=" for the first two"), {"F12": DIGEST, "F15": DIGEST}),
         ("other", _cite(), {"P07": DIGEST}),
+        ("anulum/demo", _cite(), {"F12": DIGEST, "F15": DIGEST}),
+        ("Anulum/Demo", _cite(), {"F12": DIGEST, "F15": DIGEST}),
+        ("somebody/demo", _cite(), {}),
+        ("anulum", _cite(), {}),
         ("third", _cite(), {}),
         ("demo", "", {}),
         ("demo", "The rows F12 and F15 do not apply here.\n", {}),
@@ -112,6 +168,17 @@ def test_a_governance_text_that_repeats_the_words_is_read_in_linear_time() -> No
         text = "Decision record " * count
         started = time.process_time()
         assert cited_row_exceptions((), "demo", text) == {}
+        spent.append(time.process_time() - started)
+    assert spent[1] < 40 * max(spent[0], 0.001)
+
+
+def test_a_record_with_many_lines_is_read_in_linear_time() -> None:
+    """Ten times the lines take about ten times as long, not a hundred times."""
+    spent = []
+    for count in (1_000, 10_000):
+        record = (HEADER + f"{DECISION_LINE} anulum/demo: F12\n" * count).encode()
+        started = time.process_time()
+        assert len(decision_row_exceptions([("a.md", record)])) == count
         spent.append(time.process_time() - started)
     assert spent[1] < 40 * max(spent[0], 0.001)
 
@@ -216,7 +283,7 @@ def test_a_row_whose_stage_has_not_started_stays_pending(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The decision has nothing to take out before the row is measured."""
-    text = f"{DECISION_LINE} anulum/demo: C05, R05\n"
+    text = f"{HEADER}{DECISION_LINE} anulum/demo: C05, R05\n"
     governance = _cite(hashlib.sha256(text.encode()).hexdigest())
     _status, out, _err = _audit(
         tmp_path, {"GOVERNANCE.md": governance}, capsys, _record(tmp_path, text)
@@ -230,10 +297,23 @@ def test_a_row_that_the_profile_does_not_have_is_refused(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A mistyped row would leave the meant one open without a word about it."""
-    text = f"{DECISION_LINE} anulum/demo: F12, F99\n"
+    text = f"{HEADER}{DECISION_LINE} anulum/demo: F12, F99\n"
     governance = _cite(hashlib.sha256(text.encode()).hexdigest())
     status, out, err = _audit(
         tmp_path, {"GOVERNANCE.md": governance}, capsys, _record(tmp_path, text)
     )
     assert (status, out) == (2, "")
     assert "takes out rows the profile lacks: ['F99']" in err
+
+
+def test_the_command_refuses_a_note_that_takes_rows_out(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The citation proves the text, not who decided."""
+    text = RECORD.replace("record_type: decision", "record_type: note")
+    governance = _cite(hashlib.sha256(text.encode()).hexdigest())
+    status, out, err = _audit(
+        tmp_path, {"GOVERNANCE.md": governance}, capsys, _record(tmp_path, text)
+    )
+    assert (status, out) == (2, "")
+    assert "'OWNER_DECISION_demo.md': only an approved decision of the owner" in err

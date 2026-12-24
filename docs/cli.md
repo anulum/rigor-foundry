@@ -228,10 +228,26 @@ Tier 0 rows that do not apply to owner/name: F12, F15
 An open row becomes `n/a` when these three agree:
 
 1. The caller names the record with `--decision-record`.
-2. The record has such a line for the repository.
+2. The record is an approved decision of the owner and has such a line for the repository.
 3. The committed `GOVERNANCE.md` cites the record as `Decision record: sha256:` with the
    record's digest. Words may stand before the colon, such as `Decision record for the
    first two:`. The reason belongs beside it.
+
+A record that takes rows out begins with a header that holds these three fields, each
+once. Other fields may stand beside them, and a name may follow the owner in round
+brackets:
+
+```yaml
+---
+record_type: decision
+decided_by: owner
+status: approved
+---
+```
+
+A note, a proposal or a decision of somebody else ends the command with status 2. The
+command reads what the header says and cannot prove it, so name only records that you
+trust.
 
 The result lists these rows under `not_applicable_by_decision` with the digest of the
 record. A row that is met stays `y`, and a row whose stage has not started stays
@@ -240,8 +256,8 @@ and there is no documentation site.
 
 A line that starts in this way and goes on in another form ends the command with status
 2, and so does a row that the profile does not have. The name of the repository is
-compared with the name in the audit without regard to letter case. The owner is not
-compared, because a local checkout does not prove its name on GitHub.
+compared with the name in the audit without regard to letter case. The owner is compared
+only when `--name` gives it, because a local checkout does not prove its name on GitHub.
 
 ### Comparing with an earlier result
 
