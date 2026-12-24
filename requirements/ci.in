@@ -18,7 +18,7 @@ hypothesis==6.174.0
 importlib-metadata==10.2.0
 jsonschema==4.26.0
 mkdocs==1.6.1
-mkdocs-material==9.8.2
+mkdocs-material==9.8.3
 mypy==2.4.1
 pip-audit==2.10.1
 pip-tools==7.7.0

@@ -114,17 +114,21 @@ The npm audit includes development dependencies and uses the default failure
 threshold. Advisory findings and registry errors block the jobs, except a finding
 that an unexpired waiver in `.github/dependency-waivers.json` covers (see below).
 
-The extension's lock overrides glob to 14.0.7 and minimatch to 11.0.10 for every
+The extension's lock overrides glob to 15.0.5 and minimatch to 11.0.14 for every
 development tool that requires them, fixing GHSA-3g3m-2fjr-6pw4,
-GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw and
-GHSA-c859-jr93-m5j4 on those paths. cross-spawn is locked at 7.1.2 inside
+GHSA-qxr8-q827-836c, GHSA-hp5p-9wvv-f553, GHSA-c2rc-mfgr-7g6v and
+GHSA-ph72-6qx5-m2gq in glob and GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw,
+GHSA-c859-jr93-m5j4, GHSA-2mvf-44v5-7m6v, GHSA-49wm-jrhm-7jr8 and
+GHSA-x3pc-7mcg-p4r2 in minimatch on those paths. cross-spawn is locked at 7.1.2 inside
 ESLint's declared range (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh) and needs no
 override. typedoc 0.28.20 is the one exception: it
 calls minimatch's `matchOne`, which minimatch 11 made private
 ([TypeStrong/typedoc#3150](https://github.com/TypeStrong/typedoc/issues/3150)),
 so it keeps minimatch 10.2.6. The npm audit reports that path until a compatible
 release exists. `tests/test_editor_dependency_overrides.py` pins the override set
-and fails if any other package resolves an unpatched copy. None of these
+and fails if any other package resolves an unpatched copy. The npm audit does not
+report the advisories that six further packages repair in the lock;
+`tests/test_repaired_releases.py` names them and holds the releases. None of these
 development tools is packaged into the extension.
 
 ### Expiring npm development waivers
@@ -244,11 +248,22 @@ docker run --rm --network none --read-only --tmpfs /tmp:rw,size=256m \
   tag to equal the isolated lock's Semgrep pin, the image to carry a digest,
   and no other lock to pin Semgrep. Move the image digest and the isolated
   lock in the same change.
+- **Advisories that no audit reports.** Some maintainers publish an advisory
+  only in the repository of their package, and `pip-audit` does not know it.
+  Four packages of this lock had such advisories on 2026-12-24.
+  `tests/test_repaired_releases.py` keeps the locks at the repaired releases.
+  `anyio` 4.16.0, in the lock and in the image, has GHSA-g36m-r6gw-cj73 and no
+  repaired release: `run_process` and `open_process` run a single path through
+  the shell. Of the locked packages only `mcp` calls one of them, with a list,
+  and no check here starts its client. Review this by 2027-01-22.
 - **The advisories only the image still carries.** The official image brings
-  Semgrep's own versions of `mcp` and `wcmatch`, and `pip-audit` does not read
-  it. The scan starts no MCP server and has no network. `wcmatch` compares the
-  paths of the scanned commit, which on a pull request can come from outside:
-  hostile paths can make the scan slow, and the job's time limit then ends it.
+  Semgrep's own versions of the packages below, and `pip-audit` does not read
+  it. The scan starts no MCP server and has no network. `wcmatch`, which expands
+  braces with `bracex`, compares the paths of the scanned commit, which on a
+  pull request can come from outside: hostile paths can make the scan slow, and
+  the job's time limit then ends it. The image also holds pip 25.1.1 and
+  setuptools 80.9.0, which have eight known advisories. The lock does not need
+  them, and the scan installs and builds nothing, so the table leaves them out.
   Each advisory is named here with its package, the version in the image and a
   review-by date. Review every row by its date, or at the next Semgrep release if
   that comes first, and remove it when the image no longer carries that version.
@@ -257,13 +272,29 @@ docker run --rm --network none --read-only --tmpfs /tmp:rw,size=256m \
 
     | Advisory | Package | Version in the image | Semgrep | Review by |
     |---|---|---|---|---|
+    | GHSA-pp9p-82pw-f8cj | bracex | 3.2.4 | 1.189.0 | 2027-01-22 |
     | GHSA-qx49-fqc8-xw99 | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
     | GHSA-rwrf-2pqf-9j8j | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
     | GHSA-w4fh-qvv9-3v23 | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
     | GHSA-5h93-6whr-6q8j | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
     | GHSA-84m7-p3x7-pcfv | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
+    | GHSA-fmmv-w9g8-j3gc | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
+    | GHSA-qj86-fwff-p8c8 | python-multipart | 0.0.34 | 1.189.0 | 2027-01-22 |
+    | GHSA-v2qr-c7qm-5hwr | python-multipart | 0.0.34 | 1.189.0 | 2027-01-22 |
+    | GHSA-2mhv-3mch-9wvq | python-multipart | 0.0.34 | 1.189.0 | 2027-01-22 |
+    | GHSA-g2cf-gvmv-xqv6 | starlette | 1.10.0 | 1.189.0 | 2027-01-22 |
+    | GHSA-r9ph-x68w-rx5r | starlette | 1.10.0 | 1.189.0 | 2027-01-22 |
+    | GHSA-c375-xmjr-3hg8 | starlette | 1.10.0 | 1.189.0 | 2027-01-22 |
+    | GHSA-x93w-7jmp-whwp | starlette | 1.10.0 | 1.189.0 | 2027-01-22 |
+    | GHSA-rhw4-jf8v-p749 | urllib3 | 2.8.0 | 1.189.0 | 2027-01-22 |
+    | GHSA-8qhf-47q9-4g2j | urllib3 | 2.8.0 | 1.189.0 | 2027-01-22 |
+    | GHSA-3964-798m-7ccq | urllib3 | 2.8.0 | 1.189.0 | 2027-01-22 |
+    | GHSA-c576-wqhc-7pm8 | urllib3 | 2.8.0 | 1.189.0 | 2027-01-22 |
     | GHSA-53pm-wgxf-c6qf | wcmatch | 8.5.2 | 1.189.0 | 2027-01-22 |
     | GHSA-5fhc-4v76-7q52 | wcmatch | 8.5.2 | 1.189.0 | 2027-01-22 |
+    | GHSA-84v8-qmgq-9g88 | wcmatch | 8.5.2 | 1.189.0 | 2027-01-22 |
+    | GHSA-pr9p-wrrx-w388 | wcmatch | 8.5.2 | 1.189.0 | 2027-01-22 |
+    | GHSA-q36h-9cxh-6vvp | wcmatch | 8.5.2 | 1.189.0 | 2027-01-22 |
 
 The security job uses Python `3.15.2` and installs the hash-locked security and
 test profiles and the isolated Semgrep environment. Before dependency audits,

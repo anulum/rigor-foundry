@@ -1138,17 +1138,29 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
-- The isolated Semgrep lock has no known advisory any more, and the Security
-  workflow audits it like every other lock.
+- The isolated Semgrep lock has no advisory that pip-audit knows any more, and
+  the Security workflow audits it like every other lock.
   - Semgrep moves to 1.189.0 in the lock and in the policy-scan image, which
     ends the OpenTelemetry advisories. `requirements/semgrep-overrides.in` puts
-    mcp 1.30.0 and wcmatch 13.0.1 in place of the affected versions that
+    mcp 1.30.0 and wcmatch 13.0.2 in place of the affected versions that
     Semgrep asks for, so the lock installs with `--no-deps`.
-  - The official image still carries mcp 1.29.0 and wcmatch 8.5.2.
-    `docs/security.md` names their seven advisories, among them the new
-    GHSA-5fhc-4v76-7q52, with a review by 2027-01-22.
+  - starlette 1.11.2, python-multipart 0.0.37, bracex 3.4 and wcmatch 13.0.2 end
+    eight advisories that stand only in the repositories of these packages and
+    that pip-audit does not report. A scan does not start the server that uses
+    the first two.
+  - The official image still carries affected versions of six packages.
+    `docs/security.md` names their 23 advisories, with a review by 2027-01-22,
+    and the one of anyio 4.16.0, which has no repaired release.
   - `make lock` makes this lock with `uv`, as pip-tools cannot replace a version
     that a package demands.
+- mkdocs-material 9.8.3 builds the documentation site. It repairs two
+  advisories of the privacy plugin, which the site does not use.
+- The VS Code extension's development lock takes repaired releases of eight
+  packages whose advisories the npm audit gate does not report: glob 15.0.5,
+  minimatch 11.0.14, `@isaacs/nonrecursive-glob-match` 1.1.7, brace-expansion
+  5.1.6, path-scurry 4.1.2, flatted 3.6.1, markdown-it 14.4.0 and
+  linkify-it 5.0.4. No package of the extension itself changes. minimatch
+  10.2.6 under typedoc stays as it was.
 - The VS Code extension's development lock takes parse5 8.1.1 and the entities
   9.0.0 it requires. parse5 8.0.1 is affected by GHSA-wp8c-jm64-5g84, a denial
   of service through incorrect low-surrogate pairing, which the npm audit gate

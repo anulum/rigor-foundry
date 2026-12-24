@@ -11,4 +11,4 @@
 # with them, so it installs with --no-deps. Remove a line as soon as Semgrep
 # itself accepts a repaired release.
 mcp==1.30.0
-wcmatch==13.0.1
+wcmatch==13.0.2
