@@ -25,6 +25,7 @@ def test_a_project_without_sources_declares_none() -> None:
     for text in ("", "[project]\nname = 'x'\n", "[tool.poetry]\nname = 'x'\n"):
         declaration = read_poetry_declaration(text)
         assert declaration == PoetryDeclaration(())
+        assert declaration is not None
         assert declaration.pypi_deactivated("2.1") is False
         assert declaration.pypi_deactivated("2.0") is False
 

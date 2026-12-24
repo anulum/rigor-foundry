@@ -432,7 +432,7 @@ def verify_external_source(
 
 def source_provenance_to_json(value: object) -> str:
     """Serialise one protocol record as deterministic UTF-8 JSON text."""
-    if not hasattr(value, "to_dict"):
+    to_dict = getattr(value, "to_dict", None)
+    if to_dict is None:
         raise ValueError("source provenance value must expose to_dict")
-    document = value.to_dict()
-    return json_document(document, allow_nan=False, indent=2, sort_keys=True) + "\n"
+    return json_document(to_dict(), allow_nan=False, indent=2, sort_keys=True) + "\n"

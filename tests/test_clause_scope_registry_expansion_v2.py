@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -322,13 +323,14 @@ def test_foreign_or_forbidden_selector_refuses(
 def test_wrong_generation_resolver_or_root_refuses(tmp_path: Path) -> None:
     """Selection pins and no-follow root precede any template expansion."""
     selected = _registry()
-    for changes in (
-        {"expected_registry_sha256": "0" * 64},
-        {"resolver_version": "pcs-k2-v1"},
-        {"monorepo_root": Path("relative/root")},
+    expand = partial(_expand, tmp_path, "project-root:PROJECT-A", registry=selected)
+    for refused in (
+        partial(expand, expected_registry_sha256="0" * 64),
+        partial(expand, resolver_version="pcs-k2-v1"),
+        partial(expand, monorepo_root=Path("relative/root")),
     ):
         with pytest.raises(PermissionError):
-            _expand(tmp_path, "project-root:PROJECT-A", registry=selected, **changes)
+            refused()
     alias = tmp_path / "alias"
     alias.symlink_to(tmp_path, target_is_directory=True)
     with pytest.raises((OSError, ValueError)):

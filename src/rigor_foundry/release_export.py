@@ -171,7 +171,8 @@ def _release_date(tree: CommittedTree, version: str) -> str:
     header = tree.runner.run(
         tree.path, "-c", f"safe.directory={tree.path}", "cat-file", "-p", f"refs/tags/{name}"
     ).stdout.split(b"\n\n", 1)[0]
-    fields = dict(line.partition(b" ")[::2] for line in header.splitlines())
+    parts = (line.partition(b" ") for line in header.splitlines())
+    fields = {key: value for key, _, value in parts}
     named = (fields.get(b"object"), fields.get(b"type"), fields.get(b"tag"))
     if named != (tree.revision.encode(), b"commit", name.encode()):
         raise ReleaseExportError(f"{name} is not an annotated tag of the commit")

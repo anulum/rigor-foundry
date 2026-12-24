@@ -97,9 +97,9 @@ def parse_historical_report(value: object) -> AuditReport:
     data = require_mapping(value, "historical audit report")
     schema_version = data.get("schema_version")
     if schema_version == SCHEMA_VERSION:
-        fields = REPORT_FIELDS
+        fields, schema = REPORT_FIELDS, SCHEMA_VERSION
     elif schema_version == LEGACY_REPORT_SCHEMA_VERSION:
-        fields = LEGACY_REPORT_FIELDS
+        fields, schema = LEGACY_REPORT_FIELDS, LEGACY_REPORT_SCHEMA_VERSION
     else:
         raise ValueError("unsupported historical audit-report schema version")
     if frozenset(data) != fields:
@@ -157,7 +157,7 @@ def parse_historical_report(value: object) -> AuditReport:
         ),
         report_digest=require_digest(data.get("report_digest"), "report.report_digest"),
         related_anchors=related,
-        schema_version=schema_version,
+        schema_version=schema,
     )
     verify_historical_report(report, "historical")
     return report

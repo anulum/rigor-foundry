@@ -286,13 +286,11 @@ class AuditComparison:
             raise ValueError("comparison witness count does not match model witnesses")
         required_witnesses = cast(int, body["required_model_witnesses"])
         expected_runs = cast(int, body["expected_run_count"])
-        actual_witnesses = body["actual_model_witnesses"]
-        actual_runs = body["actual_run_count"]
+        run_ids = cast(list[str], body["run_ids"])
         if required_witnesses > expected_runs:
             raise ValueError("comparison required witnesses exceed expected runs")
-        if actual_witnesses > actual_runs:
+        if len(witnesses) > len(run_ids):
             raise ValueError("comparison model witnesses exceed actual runs")
-        run_ids = cast(list[str], body["run_ids"])
         witness_run_ids = sorted(run_id for witness in witnesses for run_id in witness.run_ids)
         if witness_run_ids != run_ids or len(witness_run_ids) != len(set(witness_run_ids)):
             raise ValueError("comparison model witnesses do not partition run identifiers")
@@ -319,9 +317,9 @@ class AuditComparison:
             created_at=cast(str, body["created_at"]),
             purpose=cast(CampaignPurpose, body["purpose"]),
             expected_run_count=cast(int, body["expected_run_count"]),
-            actual_run_count=body["actual_run_count"],
+            actual_run_count=len(run_ids),
             required_model_witnesses=cast(int, body["required_model_witnesses"]),
-            actual_model_witnesses=body["actual_model_witnesses"],
+            actual_model_witnesses=len(witnesses),
             run_ids=tuple(cast(list[str], body["run_ids"])),
             agent_identities=tuple(cast(list[str], body["agent_identities"])),
             attestation_digests=tuple(cast(list[str], body["attestation_digests"])),

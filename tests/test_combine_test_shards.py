@@ -19,6 +19,7 @@ from pathlib import Path
 
 import coverage
 import pytest
+from coverage.exceptions import DataError
 from hang_guard import HANG_GUARD_SECONDS
 from test_run_test_shard import execute_shard, shard_environment, shard_repository
 
@@ -207,7 +208,7 @@ def test_real_complete_union_refuses_missing_mixed_or_corrupt_inputs(
     monkeypatch.chdir(root)
     for name, value in shard_environment(root).items():
         monkeypatch.setenv(name, value)
-    with pytest.raises((ValueError, coverage.exceptions.DataError)):
+    with pytest.raises((ValueError, DataError)):
         combine_shards(directory, count)
 
 

@@ -220,9 +220,9 @@ def _rule(item: object) -> SurfaceRule:
         compiled = re.compile(pattern, re.ASCII | (re.IGNORECASE if ignore_case else 0))
     except re.error as error:
         problem = problem or f"it does not compile: {error}"
-    else:
-        if problem is None and compiled.search("") is not None:
-            problem = "it matches the empty line"
+        raise SurfacePolicyError(f"rule {rule_id}'s pattern is refused: {problem}") from error
+    if problem is None and compiled.search("") is not None:
+        problem = "it matches the empty line"
     if problem is not None:
         raise SurfacePolicyError(f"rule {rule_id}'s pattern is refused: {problem}")
     description = _text(raw["description"], f"rule {rule_id}'s description")

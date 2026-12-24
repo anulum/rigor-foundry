@@ -169,16 +169,19 @@ def test_root_direct_construction_refuses_contradictory_before_images(fault: str
     elif fault == "directory-parent":
         changes["directories"] = ("scripts/missing",)
     elif fault == "git-directories":
-        value, changes = git, {"directories": ("src",)}
+        value = git
+        changes = {"directories": ("src",)}
     elif fault == "git-missing-object":
-        value, changes = git, {"files": (replace(git.files[0], object_id=None),)}
+        value = git
+        changes = {"files": (replace(git.files[0], object_id=None),)}
     elif fault == "git-deleted":
-        value, changes = (
-            git,
-            {"files": (RepositoryFileRow("gone", "deleted", None, None, None, None, None, None),)},
-        )
+        value = git
+        changes = {
+            "files": (RepositoryFileRow("gone", "deleted", None, None, None, None, None, None),)
+        }
     elif fault == "git-format":
-        value, changes = git, {"files": (replace(git.files[0], object_id="1" * 64),)}
+        value = git
+        changes = {"files": (replace(git.files[0], object_id="1" * 64),)}
     elif fault == "directory-head":
         changes["git_head"] = "1" * 40
     elif fault == "directory-git-object":

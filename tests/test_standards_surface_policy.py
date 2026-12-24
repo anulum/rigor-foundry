@@ -305,7 +305,8 @@ def test_a_line_only_a_pending_exception_admits_is_reported_as_pending(tmp_path:
 
 def test_an_exception_covers_only_its_repository_and_its_paths(tmp_path: Path) -> None:
     """Scope one exception to a repository and to an exact path and a directory."""
-    files = dict.fromkeys(("exact.md", "docs/a.md", "docs2/b.md", "other.md"), b"axyb\n")
+    names = ("exact.md", "docs/a.md", "docs2/b.md", "other.md")
+    files: dict[str, bytes] = dict.fromkeys(names, b"axyb\n")
     tree = _tree(tmp_path, files)
     policy = _policy(_document(_exception("axyb", ["exact.md", "docs/"], repository="demo")))
 

@@ -20,8 +20,8 @@ from pathlib import Path
 from typing import Any
 from xml.parsers import expat
 
-import coverage
 import pytest
+from coverage.exceptions import DataError
 from hang_guard import HANG_GUARD_SECONDS
 from test_run_test_shard import execute_shard, shard_environment, shard_repository
 
@@ -351,7 +351,7 @@ def test_actual_junit_and_raw_database_must_be_readable_and_complete(
         (directory / ".coverage").write_bytes(b"not a coverage database")
     elif case == "raw-absent":
         (directory / ".coverage").unlink()
-    with pytest.raises((ValueError, expat.ExpatError, coverage.exceptions.DataError)):
+    with pytest.raises((ValueError, expat.ExpatError, DataError)):
         validate_artifacts(directory, 4)
 
 

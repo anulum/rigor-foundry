@@ -156,7 +156,7 @@ def applicability_fixture(
                 *("no-route",) * 4,
             )
             request = DispatchRequest(
-                (action,), chain.current_adapters[0], *("no-route",) * 4, payload
+                (action,), chain.current_adapters[0], *("no-route",) * 4, payload=payload
             )
             yield ApplicabilityFixture(
                 chain, proof.chain, semantics, proof, target, request, verifier, context_for

@@ -78,7 +78,7 @@ class _ParentReadError(Exception):
 
     def __init__(self, reason: IgnoredReason, check_path: PurePosixPath) -> None:
         super().__init__(reason)
-        self.reason = reason
+        self.reason: IgnoredReason = reason
         self.check_path = check_path
 
 

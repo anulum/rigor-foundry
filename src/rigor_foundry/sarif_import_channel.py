@@ -73,11 +73,13 @@ class SecondOutput(Protocol):
         self, configuration_path: str, target_paths: tuple[str, ...]
     ) -> tuple[str, ...]:
         """Return the run's arguments, with relative targets and the channel's path."""
+        ...
 
     def wrap(
         self, launch: tuple[str, ...], descriptors: tuple[int, ...], sandbox_identity: str
     ) -> tuple[tuple[str, ...], tuple[int, ...]]:
         """Return the attested sandbox's arguments and the descriptors it inherits."""
+        ...
 
     def started(self, process: subprocess.Popen[bytes], deadline: float) -> None:
         """Bound the started sandbox before its tool runs, by the run's deadline."""

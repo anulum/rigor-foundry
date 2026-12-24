@@ -12,7 +12,9 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import cast
 
 from rigor_foundry.campaign_evidence import ToolchainIdentity
 from rigor_foundry.campaign_models import AuditCampaign
@@ -291,7 +293,7 @@ def main(argv: list[str] | None = None) -> int:
     if not callable(handler):  # pragma: no cover - argparse always binds a handler
         raise SystemExit(2)
     try:
-        return int(handler(args))
+        return cast(Callable[[argparse.Namespace], int], handler)(args)
     except ValueError as error:
         print(f"release-quorum error: {error}")
         return 1

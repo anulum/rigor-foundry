@@ -86,7 +86,8 @@ python -m tools.check_complexity_budget --base "$BASE"
 """,
 }
 
-# The locks, the declared packages, the imports and the unused code, each against its record.
+# The locks, the declared packages, the imports and the unused code, each against its record,
+# and the types as a second checker reads them.
 RECORD_STEPS = (
     {
         "name": "Dependency locks against their inputs",
@@ -105,6 +106,10 @@ python -m deptry --ignore DEP002,DEP004 tools fuzz benchmarks tests
     {
         "name": "Reasons for unused code (Vulture)",
         "run": "python -m tools.check_dead_code",
+    },
+    {
+        "name": "Second type checker (basedpyright)",
+        "run": "python -m basedpyright --warnings",
     },
 )
 

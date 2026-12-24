@@ -100,6 +100,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `python -m tools.check_dead_code` runs Vulture 2.16 and holds each finding to a reason in
   `tools/dead_code.toml`. A new finding fails, and so does a reason whose code has gone.
   Five public names are recorded as open, because nothing here uses them yet.
+- The quality job and the local preflight run basedpyright 1.40.2 beside MyPy, over the
+  same trees and with the standard rules of Pyright. No finding is recorded as accepted.
 - The refusal of a profile with another digest names the revision that the pinned digest
   belongs to.
 - The quality job and the local preflight run deptry 0.25.1. The package may import only

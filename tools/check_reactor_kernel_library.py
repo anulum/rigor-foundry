@@ -99,7 +99,8 @@ def _map_projects(machine_map: dict[str, Any], findings: list[str]) -> list[str]
         existing = []
     if shared != {KERNEL_PROJECT: KERNEL_BOUNDARY}:
         findings.append("map: exact shared-library boundary is missing")
-        shared = {} if not isinstance(shared, dict) else shared
+    if not isinstance(shared, dict):
+        shared = {}
     devices = [*planned, *existing]
     if len(devices) != len(set(devices)):
         findings.append("map: device repository classes overlap")

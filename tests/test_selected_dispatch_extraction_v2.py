@@ -92,7 +92,7 @@ def _selection(
                 "no-route",
             )
             request = DispatchRequest(
-                (action,), chain.current_adapters[0], *("no-route",) * 4, payload
+                (action,), chain.current_adapters[0], *("no-route",) * 4, payload=payload
             )
             yield request, chain, chain_proof, semantics, semantics_proof, target
 

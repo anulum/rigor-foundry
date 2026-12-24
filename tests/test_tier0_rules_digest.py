@@ -48,7 +48,7 @@ def _imported(name: str) -> set[str]:
 def test_the_digest_covers_every_module_that_decides_a_row() -> None:
     """What the rules import, themselves included, is in the list or in the layer that starts Git."""
     seen: set[str] = set()
-    pending = list(EVALUATED)
+    pending: list[str] = list(EVALUATED)
     while pending:
         name = pending.pop()
         if name not in seen:

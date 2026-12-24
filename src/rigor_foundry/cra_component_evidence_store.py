@@ -47,6 +47,7 @@ class _ComponentEvidenceRecord(Protocol):
 
     def to_json(self) -> str:
         """Return canonical JSON text."""
+        ...
 
 
 _Record = TypeVar("_Record", bound=_ComponentEvidenceRecord)

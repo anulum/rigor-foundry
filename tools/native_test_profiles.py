@@ -21,7 +21,7 @@ PRIMARY_TEST_HASHES = {
 PRIMARY_TEST_NAMES = {Path(name).name for name in PRIMARY_TEST_HASHES}
 # The macOS ordinary profile also runs this named module, which pins the documented
 # macOS Git trust limitation; no other platform selects it.
-DARWIN_TEST_FILES = ("tests/test_darwin_git_trust.py",)
+DARWIN_TEST_FILES: tuple[str, ...] = ("tests/test_darwin_git_trust.py",)
 NATIVE_DIRECTORIES = {
     "ordinary": Path(".rigor-native-coverage"),
     "primary": Path(".rigor-native-primary"),

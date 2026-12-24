@@ -9,11 +9,13 @@
 
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 
 import pytest
 from test_ci_workflows import copy_workflow_repository, write_workflow
 
+from tools._repository import ROOT
 from tools.check_ci_workflows import ci_workflow_errors
 from tools.ci_workflows import CI_WORKFLOWS, read_workflow
 
@@ -64,6 +66,7 @@ def test_context_source_coverage_cannot_be_removed_or_weakened(
         ("quality", "Declared dependencies (deptry)"),
         ("quality", "Contracts for imports (import-linter)"),
         ("quality", "Reasons for unused code (Vulture)"),
+        ("quality", "Second type checker (basedpyright)"),
         ("quality", "Security Insights schema (pinned CUE)"),
         ("test", "Fetch the pinned Security Insights schema"),
         (
@@ -127,3 +130,18 @@ def test_the_linters_are_installed_before_they_run(tmp_path: Path) -> None:
     steps.append(install)
     write_workflow(path, document)
     assert ci_workflow_errors(root)
+
+
+def test_both_type_checkers_read_the_same_trees() -> None:
+    """The second checker leaves out no tree of the first one, and one rule with a reason."""
+    steps = read_workflow(ROOT / CI_WORKFLOWS["quality"])["jobs"]["quality"]["steps"]
+    strict = next(step["run"] for step in steps if step.get("name") == "Strict typing")
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    settings = project["tool"]["basedpyright"]
+    assert sorted(settings["include"]) == sorted(strict.split("--strict ", 1)[1].split())
+    assert settings["typeCheckingMode"] == "standard"
+    rules = {name: value for name, value in settings.items() if name.startswith("report")}
+    assert rules == {"reportMissingModuleSource": False}
+    assert not {"exclude", "ignore", "strict", "baselineFile", "executionEnvironments"} & set(
+        settings
+    )

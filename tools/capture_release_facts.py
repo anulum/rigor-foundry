@@ -200,6 +200,7 @@ class _GitHub:
         entries: list[Row] = []
         mark = "&" if "?" in path else "?"
         page: list[Row] | None = None
+        listed: Row = {}
         while page is None or len(page) == _PAGE:
             number = len(entries) // _PAGE + 1
             answer = self.read(f"{path}{mark}per_page={_PAGE}&page={number}")

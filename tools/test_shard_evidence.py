@@ -216,12 +216,12 @@ def validate_observations(
     require(bool(selected) and record["selected"] == selected)
     phases = record["phases"]
     require(isinstance(phases, dict) and set(phases) == set(selected))
+    normal = [["setup", "passed"], ["call", "passed"], ["teardown", "passed"]]
+    skipped_call = [["setup", "passed"], ["call", "skipped"], ["teardown", "passed"]]
+    skipped_setup = [["setup", "skipped"], ["teardown", "passed"]]
     for item in selected:
         actual = phases[item]
         require(isinstance(actual, list))
-        normal = [["setup", "passed"], ["call", "passed"], ["teardown", "passed"]]
-        skipped_call = [["setup", "passed"], ["call", "skipped"], ["teardown", "passed"]]
-        skipped_setup = [["setup", "skipped"], ["teardown", "passed"]]
         require(actual in (normal, skipped_call, skipped_setup))
     subtests = record["subtests"]
     require(isinstance(subtests, dict) and set(subtests).issubset(selected))

@@ -111,7 +111,8 @@ class WitnessProfile:
             "service_key": self.service_key,
             "witness_key": self.witness_key,
         }[axis]
-        return dict(ORDER)[axis].index(chosen)
+        order: dict[str, tuple[str, ...]] = dict(ORDER)
+        return order[axis].index(chosen)
 
 
 @dataclass(frozen=True)

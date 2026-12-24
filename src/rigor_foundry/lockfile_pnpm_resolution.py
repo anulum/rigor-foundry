@@ -150,7 +150,7 @@ def _archive(
 ) -> LockedEntry:
     """Classify a git host's archive: an artifact pinned only by its integrity."""
     commit = reference.lower() if _GIT_COMMIT.fullmatch(reference) else None
-    findings = set(extra) if commit is not None else {*extra, "floating-ref"}
+    findings: set[EntryFinding] = set(extra) if commit is not None else {*extra, "floating-ref"}
     return artifact_entry(
         key, line, reading, url_host(url), findings, archive_commit=commit, notes=notes
     )
@@ -183,7 +183,7 @@ def _tarball(
     if absolute:
         notes = _sorted_notes(notes, ("tarball_url_dependency", "true"))
     origin = registry.origin_finding(name, host)
-    findings = set(extra) if origin is None else {*extra, origin}
+    findings: set[EntryFinding] = set(extra) if origin is None else {*extra, origin}
     return artifact_entry(key, line, reading, host, findings, notes=notes)
 
 
@@ -260,7 +260,7 @@ def classify_resolution(
         tarball = fields.get("tarball")
         if tarball is None:
             origin, finding = registry.registry_origin(name)
-            findings = set(extra) if finding is None else {*extra, finding}
+            findings: set[EntryFinding] = set(extra) if finding is None else {*extra, finding}
             return artifact_entry(key, line, reading, origin, findings, notes=notes)
         if tarball.kind != "scalar":
             return unknown_entry(key, line)

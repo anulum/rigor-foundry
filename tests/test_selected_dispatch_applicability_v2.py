@@ -107,7 +107,7 @@ def test_composed_request_uses_same_held_chain_and_closes_sources(tmp_path: Path
                 *("no-route",) * 4,
             )
             request = DispatchRequest(
-                (action,), chain.current_adapters[0], *("no-route",) * 4, payload
+                (action,), chain.current_adapters[0], *("no-route",) * 4, payload=payload
             )
             lock, projection = chain.lock.lock_digest, chain.lock.rule_projection_digest
         result = evaluate_selected_dispatch_applicability_v2(

@@ -269,7 +269,7 @@ DIGEST_DEPENDENCIES: tuple[DigestDependency, ...] = (
     DigestDependency("task", "closure", "definition_digest"),
 )
 
-_NODE_INDEX = {node.name: index for index, node in enumerate(DIGEST_NODES)}
+_NODE_INDEX: dict[DigestNode, int] = {node.name: index for index, node in enumerate(DIGEST_NODES)}
 
 
 def direct_dependents(node: DigestNode) -> tuple[DigestNode, ...]:
@@ -288,7 +288,9 @@ def direct_dependents(node: DigestNode) -> tuple[DigestNode, ...]:
     """
     if node not in _NODE_INDEX:
         raise ValueError(f"unsupported digest node: {node}")
-    dependents = {edge.downstream for edge in DIGEST_DEPENDENCIES if edge.upstream == node}
+    dependents: set[DigestNode] = {
+        edge.downstream for edge in DIGEST_DEPENDENCIES if edge.upstream == node
+    }
     return tuple(sorted(dependents, key=_NODE_INDEX.__getitem__))
 
 
@@ -351,7 +353,7 @@ def validate_digest_dependency_graph(
 
     """
     errors: list[str] = []
-    names = tuple(node.name for node in nodes)
+    names: tuple[DigestNode, ...] = tuple(node.name for node in nodes)
     if len(names) != len(set(names)):
         errors.append("digest node names must be unique")
     identities = tuple((node.owner_module, node.identity_field) for node in nodes)

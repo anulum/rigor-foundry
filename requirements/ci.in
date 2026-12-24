@@ -7,6 +7,7 @@
 # RigorFoundry — CI lock inputs
 
 bandit==1.9.4
+basedpyright==1.40.2
 backports.tarfile==1.2.0; python_version < "3.12"
 build==1.6.1
 # Keep shared CI/security locks compatible with the pinned security scanner graph.

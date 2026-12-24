@@ -25,10 +25,11 @@ from .offline_verification_report import (
     EvidenceVerificationResult,
     OfflineVerificationReport,
 )
+from .review_attestation import ReviewDecision
 from .standard_pack import StandardPack
 from .verification_policy import KeyStatus, OfflineTrustPolicy
 
-_REVIEW_DECISION_MAP = {
+_REVIEW_DECISION_MAP: dict[str, ReviewDecision] = {
     "valid": "pass",
     "invalid": "fail",
     "accepted-boundary": "accepted-risk",

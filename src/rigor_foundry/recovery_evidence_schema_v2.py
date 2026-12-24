@@ -323,13 +323,14 @@ def validate_recovery_evidence_bytes_v2(data: bytes) -> str:
     domain = item.get("domain")
     if domain == ANCHOR_FINAL_RECOVERY_SCHEMA_VERSION:
         validate_anchor_final_intent_v2(item)
-    elif domain == ANCHOR_ADOPTION_RECOVERY_SCHEMA_VERSION:
+        return ANCHOR_FINAL_RECOVERY_SCHEMA_VERSION
+    if domain == ANCHOR_ADOPTION_RECOVERY_SCHEMA_VERSION:
         validate_anchor_adoption_evidence_v2(item)
-    elif domain == JOURNAL_TAIL_RECOVERY_SCHEMA_VERSION:
+        return ANCHOR_ADOPTION_RECOVERY_SCHEMA_VERSION
+    if domain == JOURNAL_TAIL_RECOVERY_SCHEMA_VERSION:
         validate_journal_tail_intent_v2(item)
-    else:
-        raise ValueError("recovery evidence domain is unknown")
-    return domain
+        return JOURNAL_TAIL_RECOVERY_SCHEMA_VERSION
+    raise ValueError("recovery evidence domain is unknown")
 
 
 def exact_recovery_stamp_us_v2(value: object) -> int:

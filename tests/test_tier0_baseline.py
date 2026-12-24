@@ -210,7 +210,7 @@ def test_the_report_names_the_decision_that_took_a_row_out() -> None:
 
 def test_the_report_says_which_stage_started() -> None:
     """Rows of a stage that starts between the runs are open and not lost."""
-    waiting = dict.fromkeys(("P01", "C01", "C02", "R01"), "pending")
+    waiting: dict[str, str] = dict.fromkeys(("P01", "C01", "C02", "R01"), "pending")
     comparison = _compare(
         waiting, {"C01": "gap", "C02": "n/a", "P01": "check"} | {"R01": "pending"}
     )

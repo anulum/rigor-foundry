@@ -386,7 +386,7 @@ def render_inputs(inputs: ConformanceInputs) -> dict[str, bytes]:
     terms = " · ".join(f"[{name}]({licence_text(name)})" for name in own)
     terms = f"Licence: {terms}" if own else ""
     header += f"{terms}\n\n" if own else ""
-    license_text = metadata["license"]
+    license_text = inputs.metadata.license
     if license_text == "AGPL-3.0-or-later":
         license_text += " (baseline). Hybrid and bespoke licensing reserved by the rights holder; commercial licences available."
     compliance = (

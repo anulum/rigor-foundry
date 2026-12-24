@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, TypedDict, Unpack, cast
@@ -232,7 +233,9 @@ def test_ambiguous_anchor_changes_require_complete_explicit_pairing() -> None:
     ],
 )
 def test_declared_anchor_matches_reject_reuse_and_unknown_candidates(
-    matches: object,
+    matches: Callable[
+        [tuple[Candidate, ...], tuple[Candidate, ...]], tuple[CandidateAnchorMatch, ...]
+    ],
     message: str,
 ) -> None:
     """Explicit matching cannot introduce foreign or multiply-used identities."""
@@ -240,10 +243,8 @@ def test_declared_anchor_matches_reject_reuse_and_unknown_candidates(
     new = (_candidate("duplicate", "3"), _candidate("duplicate", "4"))
     before = _report(old, marker="1")
     after = _report(new, marker="4")
-    match_factory = matches
-    assert callable(match_factory)
     with pytest.raises(ValueError, match=message):
-        compare_reports(before, after, anchor_matches=match_factory(old, new))
+        compare_reports(before, after, anchor_matches=matches(old, new))
 
 
 def test_declared_anchor_match_rejects_semantic_and_anchor_nonchanges() -> None:

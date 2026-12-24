@@ -510,7 +510,11 @@ def _contract_command(args: argparse.Namespace) -> int:
 
 def _parser() -> argparse.ArgumentParser:
     """Build the command-line parser."""
-    parser: argparse.ArgumentParser = _DisplayArgumentParser(description=__doc__)
+    return _with_commands(_DisplayArgumentParser(description=__doc__))
+
+
+def _with_commands(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    """Return the parser with every command of the command line."""
     parser.add_argument("--version", action="version", version=f"rigor {__version__}")
     subparsers = parser.add_subparsers(dest="command", required=True)
 

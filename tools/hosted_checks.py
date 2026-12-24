@@ -24,7 +24,16 @@ from tools._repository import ROOT
 from tools.ci_workflows import CI_WORKFLOWS, read_workflow
 
 RUN_BEFORE_A_PUSH: Final = frozenset(
-    {"bandit", "deptry", "mypy", "reuse", "rigor_foundry residuals-check", "ruff", "tools.audit"}
+    {
+        "bandit",
+        "basedpyright",
+        "deptry",
+        "mypy",
+        "reuse",
+        "rigor_foundry residuals-check",
+        "ruff",
+        "tools.audit",
+    }
 )
 """The modules that run locally, beside every ``tools.check_*``."""
 

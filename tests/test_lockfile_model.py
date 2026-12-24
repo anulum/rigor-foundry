@@ -372,6 +372,7 @@ def test_control_and_format_characters_in_a_path_are_percent_encoded(
     """
     detail = refusal_detail("conflict_between", (path, "ok/go.sum"))
     assert detail == f"conflict_between={encoded},ok/go.sum"
+    assert detail is not None
     assert (
         unquote(detail.removeprefix("conflict_between="), errors="strict") == f"{path},ok/go.sum"
     )

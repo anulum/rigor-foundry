@@ -115,7 +115,7 @@ class RepositorySnapshot:
         if availability == "available":
             if unavailable_reason:
                 raise ValueError("available snapshot must not carry an unavailable reason")
-            resolved = _validate_frozen(frozen)
+            resolved: dict[str, str] = _validate_frozen(frozen)
             reason = ""
         else:
             if any(frozen[name] for name in _FROZEN_FIELDS):

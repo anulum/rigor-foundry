@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 from collections.abc import Generator
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -31,9 +32,9 @@ class ShardObserver:
 
     def __init__(self, config: pytest.Config) -> None:
         self.config = config
-        self.index = int(config.getoption("test_shard_index"))
-        self.count = int(config.getoption("test_shard_count"))
-        self.output = Path(config.getoption("test_shard_observations"))
+        self.index = cast(int, config.getoption("test_shard_index"))
+        self.count = cast(int, config.getoption("test_shard_count"))
+        self.output = Path(cast(str, config.getoption("test_shard_observations")))
         self.collected: list[str] = []
         self.selected: list[str] = []
         self.phases: dict[str, list[list[str]]] = {}

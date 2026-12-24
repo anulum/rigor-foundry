@@ -420,7 +420,7 @@ class _DirectoryReadError(Exception):
 
     def __init__(self, reason: IgnoredReason) -> None:
         super().__init__(reason)
-        self.reason = reason
+        self.reason: IgnoredReason = reason
 
 
 def _directory_entries(

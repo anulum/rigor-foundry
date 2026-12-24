@@ -381,7 +381,7 @@ def test_actual_rule_dispositions_and_floor_come_from_complete_accepted_source(
             ({"mandatory_rule_ids": [], "rule_dispositions": []}, "complete source rule cohort"),
             ({"rule_dispositions": [unrelated.to_dict(budget=limits)]}, "absent or unrelated"),
         ):
-            selected = signed_profile(world.corpus, world.packs, **changes)
+            selected = signed_profile(world.corpus, world.packs, False, **changes)
             verifier = replace(world.verifier, expected_profile_digest=selected.profile_digest)
             with pytest.raises(PermissionError, match=reason), ExitStack() as stack:
                 enter_profile(stack, world, profile=selected, verifier=verifier)

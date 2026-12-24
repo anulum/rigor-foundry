@@ -92,6 +92,10 @@ profiles.
   same change. A file above the size threshold needs a split or a decision, and so does
   a file above the number of lines that its own decision names.
 - Strict MyPy and Ruff must report zero errors on touched scope.
+- `python -m basedpyright --warnings` is the second type checker, with the standard rules
+  of Pyright and the settings in `[tool.basedpyright]`. It reads the same trees as MyPy and
+  must report nothing, in CI and in the local preflight. Repair the type where it is
+  declared; do not switch a rule off for a finding.
 - Editor TypeScript and JavaScript use typed ESLint, both strict TypeScript
   compiler projects, Prettier and validated TypeDoc. Every maintained editor
   runtime, test, support, launcher and tool-configuration owner has a 100%

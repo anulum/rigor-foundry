@@ -209,6 +209,7 @@ def _registered_project_at(path: str, dir_fd: int, scope: PinnedPathScopeV2) -> 
     """Match registered projects against current no-follow root identities."""
     actual = _identity(dir_fd)
     for root in scope.registered_projects:
+        current: tuple[int, int] | None = None
         root_unavailable = False
         try:
             current = _current_root_identity(root.path)

@@ -53,6 +53,7 @@ rigor = "rigor_foundry.cli:main"
 provenance = ["packaging>=24,<27", "pypi-attestations==0.0.32", "sigstore==4.6.0"]
 dev = [
     "bandit>=1.7,<2.0",
+    "basedpyright>=1.40.2,<2.0",
     "build>=1.0,<2.0",
     "coverage>=7.10,<8.0",
     "cyclonedx-bom>=9.0,<10.0",
@@ -243,3 +244,12 @@ DEP001 = ["atheris"]
 exclude_dirs = ["tests", "tools/.internal"]
 # Direct subprocess use is intentional; Semgrep separately forbids shell=True.
 skips = ["B404", "B603"]
+
+# The second type checker beside mypy, with the standard rules of Pyright.
+[tool.basedpyright]
+include = ["src", "tools", "fuzz", "benchmarks", "tests"]
+extraPaths = ["src", ".", "tests"]
+pythonVersion = "3.11"
+typeCheckingMode = "standard"
+# Only the fuzzing image installs Atheris; the other environments hold its type stubs.
+reportMissingModuleSource = false

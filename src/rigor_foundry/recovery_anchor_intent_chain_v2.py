@@ -202,7 +202,7 @@ def verify_anchor_intent_chain_v24(
         attempted = ANCHOR_RECORD_V24.pack(
             1,
             previous.ledger_record_count,
-            bytes.fromhex(root["removed_digest"]),
+            record.digest,
             bytes.fromhex(ledger.identity.path_digest),
             ledger.identity.device,
             ledger.identity.inode,

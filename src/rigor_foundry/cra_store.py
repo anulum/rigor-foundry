@@ -51,6 +51,7 @@ class _JsonRecord(Protocol):
 
     def to_json(self) -> str:
         """Return the record's canonical JSON bytes as text."""
+        ...
 
 
 _Record = TypeVar("_Record", bound=_JsonRecord)
@@ -62,6 +63,7 @@ class _HasStage(Protocol):
     @property
     def stage(self) -> Stage:
         """Return the record's reporting stage."""
+        ...
 
 
 _StageRecord = TypeVar("_StageRecord", bound=_HasStage)

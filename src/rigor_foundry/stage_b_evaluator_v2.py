@@ -161,9 +161,11 @@ def evaluate_stage_b_part_v2(
         raise PermissionError("Stage B scope expansion differs from selected proof")
     active = set(proof.binding.active_admit_clause_digests)
     admitted = sorted(
-        entry["clause_digest"]
+        clause
         for entry in applicable
-        if entry["subject"] == "admit" and entry["clause_digest"] in active
+        if entry["subject"] == "admit"
+        and isinstance(clause := entry["clause_digest"], str)
+        and clause in active
     )
     if not admitted:
         raise PermissionError("Stage B has no active covering admit clause")
