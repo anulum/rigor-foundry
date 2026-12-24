@@ -41,8 +41,11 @@ unresolved adapters or waivers.
 
 * A standard uses certified, conformance-tested, implements, aligned or planned.
   A certificate requires a committed PDF or PEM and independent validation.
-* A practice uses enforced in CI, measured or planned. Supply openssf and ssdf
-  identifiers such as tests and PW8.1. For measured rows provide a numeric
+* A practice uses enforced in CI, measured or planned. Supply openssf and ssdf as
+  the standards registry holds them, each an object with ids and no_counterpart.
+  The identifiers are written as in their source, such as test and PW.8.2. A
+  practice without a counterpart has empty ids and says why in no_counterpart, and
+  the table prints the reason. For measured rows provide a numeric
   value string matching the committed JSON report's value field. Supported
   suffixes are %, ms, s and bytes with a space before alphabetic units.
 * Planned rows require stage from development, pilot, production or release.

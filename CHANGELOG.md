@@ -845,6 +845,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `tier0-audit` rows C19, C24 and C25 ask that something runs or configures deptry,
   Vulture or Pyright. An entry in a list of dependencies, a lock file or a sentence that
   names the program no longer counts.
+- `rigor_foundry.addendum_g` reads a practice's `openssf` and `ssdf` as the standards
+  registry writes them: `ids` with any number of identifiers, or `no_counterpart`
+  with the reason that there is none. It took exactly one identifier of each and
+  accepted a task of NIST SP 800-218 only as `PW8.2`, not as the source's `PW.8.2`.
+  The earlier plain strings are refused.
 - `tier0-audit` rows F36 and F38 count the official `reuse` hook of `pre-commit`, whose
   configuration does not hold the words `reuse lint`. The command is the one the hook
   runs, with the configuration's own `entry`, `args` and `stages`.

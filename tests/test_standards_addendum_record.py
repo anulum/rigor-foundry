@@ -124,8 +124,8 @@ def _document(root: Path) -> dict[str, Any]:
             "status": "enforced in CI",
             "path": "CONTRIBUTING.md",
             "sha256": meta["files"]["CONTRIBUTING.md"],
-            "openssf": "tests",
-            "ssdf": "PW8.1",
+            "openssf": {"ids": ["test"], "no_counterpart": None},
+            "ssdf": {"ids": ["PW.8.2"], "no_counterpart": None},
         },
     ]
     job = {

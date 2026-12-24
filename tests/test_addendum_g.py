@@ -89,8 +89,8 @@ def checkout(tmp_path: Path) -> tuple[Path, Row]:
             "status": "enforced in CI",
             "path": "CONTRIBUTING.md",
             "sha256": meta["files"]["CONTRIBUTING.md"],
-            "openssf": "tests",
-            "ssdf": "PW8.1",
+            "openssf": {"ids": ["test"], "no_counterpart": None},
+            "ssdf": {"ids": ["PW.8.2"], "no_counterpart": None},
         },
     ]
     job = {
@@ -168,6 +168,56 @@ def test_ci_subject(checkout: tuple[Path, Row], field: str, value: str) -> None:
     root, doc = checkout
     doc["ci"]["core/numerics"][field] = value
     with pytest.raises(ValueError):
+        generate(root, doc)
+
+
+def test_counterparts_print_as_their_sources_write_them(checkout: tuple[Path, Row]) -> None:
+    """Every identifier is printed, and a source without one is named with its reason."""
+    root, doc = checkout
+    row = doc["scan"]["claims"][1]
+    row["openssf"] = {"ids": ["test", "require_2FA"], "no_counterpart": None}
+    row["ssdf"] = {"ids": ["PO.3.2", "PS.1.1", "PW.8.2", "RV.1.10"], "no_counterpart": None}
+    practices = generate(root, doc)["PRACTICES.md"].decode()
+    assert "| test, require_2FA / PO.3.2, PS.1.1, PW.8.2, RV.1.10 |" in practices
+    row["openssf"] = {"ids": [], "no_counterpart": "no criterion names a limit of complexity"}
+    row["ssdf"] = {"ids": [], "no_counterpart": "SP 800-218 names none: read in full (v1.1)"}
+    practices = generate(root, doc)["PRACTICES.md"].decode()
+    assert (
+        "| no counterpart: no criterion names a limit of complexity"
+        " / no counterpart: SP 800-218 names none: read in full (v1.1) |"
+    ) in practices
+
+
+@pytest.mark.parametrize(
+    ("source", "value"),
+    [
+        ("openssf", "test"),
+        ("openssf", None),
+        ("openssf", ["test"]),
+        ("openssf", {"ids": ["test"]}),
+        ("openssf", {"ids": "test", "no_counterpart": None}),
+        ("openssf", {"ids": ["test"], "no_counterpart": None, "nearest": "build"}),
+        ("openssf", {"ids": ["test", "test"], "no_counterpart": None}),
+        ("openssf", {"ids": ["test"], "no_counterpart": "none"}),
+        ("openssf", {"ids": [], "no_counterpart": None}),
+        ("openssf", {"ids": [], "no_counterpart": ""}),
+        ("openssf", {"ids": [], "no_counterpart": "none | certified"}),
+        ("openssf", {"ids": [], "no_counterpart": 1}),
+        ("openssf", {"ids": ["PW.8.2"], "no_counterpart": None}),
+        ("openssf", {"ids": [1], "no_counterpart": None}),
+        ("ssdf", {"ids": ["PW8.2"], "no_counterpart": None}),
+        ("ssdf", {"ids": ["PW.8"], "no_counterpart": None}),
+        ("ssdf", {"ids": ["PX.8.2"], "no_counterpart": None}),
+        ("ssdf", {"ids": ["test"], "no_counterpart": None}),
+    ],
+)
+def test_malformed_counterparts_are_refused(
+    checkout: tuple[Path, Row], source: str, value: object
+) -> None:
+    """A practice names real identifiers or says why it has none, never both or neither."""
+    root, doc = checkout
+    doc["scan"]["claims"][1][source] = value
+    with pytest.raises(ValueError, match=r"counterparts|invalid release field"):
         generate(root, doc)
 
 

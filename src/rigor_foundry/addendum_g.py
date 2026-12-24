@@ -56,6 +56,12 @@ _FIXED: Final = (
 _CI_STATUSES: Final = frozenset({"enforced in CI", "conformance-tested"})
 _PATH: Final = r"[.a-zA-Z0-9_-]+(?:/[.a-zA-Z0-9_-]+)*"
 _PRIVATE: Final = frozenset({".", "..", "internal", ".git", ".coordination"})
+# The identifiers as their sources write them, and the words that give a reason.
+_COUNTERPARTS: Final = {
+    "openssf": r"[a-z][A-Za-z0-9_-]{0,63}",
+    "ssdf": r"(?:PO|PS|PW|RV)\.[0-9]+\.[0-9]+",
+}
+_REASON: Final = r"[A-Za-z0-9][A-Za-z0-9 ,.:;()_-]{0,199}"
 
 
 @dataclass(frozen=True)
@@ -283,6 +289,42 @@ def _ci_link(inputs: AddendumInputs, meta: Row, job: Row) -> str:
     )
 
 
+def _counterparts(row: Row, source: str) -> str:
+    """Return a practice's counterparts in one source, or the reason that it has none.
+
+    Parameters
+    ----------
+    row : Row
+        The practice's claim. Its ``source`` holds ``ids`` and ``no_counterpart``, as
+        the standards registry does.
+    source : str
+        ``openssf`` or ``ssdf``.
+
+    Returns
+    -------
+    str
+        The identifiers, or ``no counterpart:`` with the reason.
+
+    Raises
+    ------
+    ValueError
+        When the claim has neither identifiers nor a reason, has both, repeats an
+        identifier, or one of them is malformed.
+    """
+    mapping = row[source]
+    if (
+        not isinstance(mapping, dict)
+        or set(mapping) != {"ids", "no_counterpart"}
+        or not isinstance(mapping["ids"], list)
+    ):
+        raise ValueError("VAL-30 malformed counterparts")
+    ids = [_match(identifier, _COUNTERPARTS[source]) for identifier in mapping["ids"]]
+    reason = mapping["no_counterpart"]
+    if bool(ids) is (reason is not None) or len(set(ids)) != len(ids):
+        raise ValueError("VAL-30 needs distinct counterparts or the reason for none")
+    return ", ".join(ids) if ids else "no counterpart: " + _match(reason, _REASON)
+
+
 def _claim(inputs: AddendumInputs, meta: Row, row: Row, jobs: Row) -> Claim:
     name = _match(row["name"], r"[A-Za-z0-9][A-Za-z0-9 .+()-]{0,95}")
     topic = _match(row["topic"], r"[a-z0-9][a-z0-9-]{0,49}")
@@ -307,11 +349,7 @@ def _claim(inputs: AddendumInputs, meta: Row, row: Row, jobs: Row) -> Claim:
         raise ValueError("VAL-30 certificate required")
     mapping = ""
     if category == "practice":
-        mapping = (
-            _match(row["openssf"], r"[a-z][a-z0-9_-]{0,63}")
-            + " / "
-            + _match(row["ssdf"], r"(?:PO|PS|PW|RV)\d+\.\d+")
-        )
+        mapping = " / ".join(_counterparts(row, source) for source in _COUNTERPARTS)
     return Claim(name, status, link, topic, mapping, detail)
 
 
