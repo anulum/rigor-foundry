@@ -65,7 +65,10 @@ _LINE: Final = re.compile(r"[1-9][0-9]*")
 
 @dataclass(frozen=True)
 class Claim:
-    """A checked control mapping containing only public-facing fields."""
+    """A checked control mapping containing only public-facing fields.
+
+    ``evidence`` is empty for a planned claim and for no other.
+    """
 
     name: str
     status: str
@@ -275,8 +278,9 @@ def _table(rows: Sequence[Claim], *, standards: bool) -> str:
     ]
     for i, c in enumerate(rows, 1):
         anchor = f'<a id="standard-{i}"></a>' if standards else ""
+        proof = f"[Proof]({c.evidence})" if c.evidence else "—"
         lines.append(
-            f"| {anchor}{c.name} | {c.status} {c.detail} | [Proof]({c.evidence}) | {c.mapping or '—'} |"
+            f"| {anchor}{c.name} | {c.status} {c.detail} | {proof} | {c.mapping or '—'} |"
         )
     return "\n".join(lines) + "\n"
 
@@ -333,10 +337,13 @@ def render_inputs(inputs: ConformanceInputs) -> dict[str, bytes]:
     Raises
     ------
     ValueError
-        When the README or the rows cannot be rendered.
+        When the README or the rows cannot be rendered, a planned row names evidence,
+        or another row names none.
     """
     metadata = inputs.metadata.to_mapping()
     readme, standards, practices = inputs.readme, inputs.standards, inputs.practices
+    if any(bool(c.evidence) is (c.status == "planned") for c in (*standards, *practices)):
+        raise ValueError("every claim needs evidence, except a planned one, which has none")
     annotations = dict(inputs.metadata.annotations)
     receipts = list(inputs.metadata.receipts)
     identity = f"{metadata['repository']} {metadata['version']} · {metadata['date']}"

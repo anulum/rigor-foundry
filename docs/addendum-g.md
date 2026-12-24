@@ -37,8 +37,9 @@ choice with OR, an exception and brackets are refused. A LicenseRef licence need
 private visibility, also as one of several.
 
 Provide exactly one claim per applicable control. Each has control, category,
-name, topic, status, path and sha256. Use reviewed public names, lowercase
-topic slugs and repository-relative evidence paths to regular committed files.
+name, topic and status, and each except a planned one has path and sha256. Use
+reviewed public names, lowercase topic slugs and repository-relative evidence paths
+to regular committed files.
 Control IDs stay out of the rendered tables. Only planned rows may have
 unresolved adapters or waivers.
 
@@ -51,7 +52,8 @@ unresolved adapters or waivers.
   the table prints the reason. For measured rows provide a numeric
   value string matching the committed JSON report's value field. Supported
   suffixes are %, ms, s and bytes with a space before alphabetic units.
-* Planned rows require stage from development, pilot, production or release.
+* Planned rows require stage from development, pilot, production or release. They
+  cannot have path or sha256, and the tables show no proof for them.
 * For conformance-tested and enforced in CI provide a CI object with repository,
   revision, workflow, workflow_sha256, job, conclusion and url. Use a workflow
   under .github/workflows, its committed job ID, success and a GitHub Actions

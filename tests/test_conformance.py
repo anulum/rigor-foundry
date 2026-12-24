@@ -50,7 +50,7 @@ META: dict[str, Any] = OLD_META | {
     "visibility": "private",
 }
 ROWS = [
-    Claim(name, status, "example.md", name.lower())
+    Claim(name, status, "" if status == "planned" else "example.md", name.lower())
     for name, status in (
         ("One", "certified"),
         ("Two", "aligned"),
@@ -59,13 +59,14 @@ ROWS = [
     )
 ]
 PRACTICES = [Claim("Five", "enforced in CI", "ci.md", "five", "OSPS-BR-01")]
-# Output digests for lines 2 and 10. All but the statement's are those of the generator
-# before its inputs were typed; the statement has since gained the word about rehearsal.
+# Output digests for lines 2 and 10. Four are those of the generator before its inputs were
+# typed. The statement has since gained the word about rehearsal, and in it and in
+# COMPLIANCE.md the planned row has lost its proof.
 PINNED = {
-    "COMPLIANCE.md": "a013295a776571a689a19fb19fafb4373736593688dbd472ba8779205a74232d",
+    "COMPLIANCE.md": "6632c6157ef3207d06aa4d896786d9c355bb883c2eb7eb2691af568cccd94b0d",
     "PRACTICES.md": "b3b0a41845acb47ae96848eb8d5e82064be37629348e564a6217235dde1f5e3d",
     "README.md": "fd62673085cbaff41bcf25aae0aa1ff28f1aa0f096aaa2599e2c8980a865a0ed",
-    STATEMENT: "9b2356e79af94eef5a2558ecf73b1597418ba0b52308acba5fb85aafb47919ef",
+    STATEMENT: "d330961297a0f14b69da2fa222ecaa1ddc38ce3b83c30f1324e080f038de87c6",
     "discoverability.json": "13316d366c0174bcccdf067979048511706ab0958c1784a290397942a3ad4183",
     "software.jsonld": "7513de99f393ba6211eb35ed34bfdda0f215aa9757abb22c622d8558ea6790dc",
 }
@@ -79,7 +80,7 @@ def reject_unsigned(envelope: bytes) -> tuple[str, bytes]:
 def test_consistency() -> None:
     """Any byte change or missing attestation must block the release."""
     rows = [
-        Claim(name, status, "example.md", name.lower())
+        Claim(name, status, "" if status == "planned" else "example.md", name.lower())
         for name, status in (
             ("One", "certified"),
             ("Two", "aligned"),
@@ -108,6 +109,18 @@ def test_consistency() -> None:
         check_statement(payload, media, payload + b" ")
     with pytest.raises(ValueError):
         check_statement(payload, "text/plain", payload)
+
+
+def test_only_a_planned_claim_has_no_proof() -> None:
+    """A planned row shows its stage alone, and no other row can go without evidence."""
+    files = render(META, LOGO, ROWS, PRACTICES)
+    row = '<a id="standard-4"></a>Four | planned  | — | — |'
+    assert row in files["COMPLIANCE.md"].decode()
+    for status, evidence in (("planned", "example.md"), ("aligned", ""), ("measured", "")):
+        wrong = [Claim("Six", status, evidence, "six")]
+        for standards, practices in ((wrong, PRACTICES), (ROWS, wrong)):
+            with pytest.raises(ValueError, match=r"^every claim needs evidence, except a planned"):
+                render(META, LOGO, standards, practices)
 
 
 def test_every_file_of_a_rehearsal_says_so_and_none_can_be_released() -> None:

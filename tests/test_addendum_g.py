@@ -10,6 +10,7 @@
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -26,6 +27,7 @@ from rigor_foundry.addendum_g import (
     main,
 )
 from rigor_foundry.conformance import STATEMENT, digest, encode
+from rigor_foundry.models import canonical_digest
 
 README = (
     b'![badge](badge.svg)\n<p align="center">\n<a>\n<img src="protoscience_logo.svg">\n</a></p>\n'
@@ -128,6 +130,10 @@ def test_stage(checkout: tuple[Path, Row], tmp_path: Path) -> None:
     assert main(args) == 2
     staged = {p.name: p.read_bytes() for p in out.iterdir()}
     assert staged == generate(root, doc)
+    command = [sys.executable, "-m", "rigor_foundry.addendum_g", *args]
+    completed = subprocess.run(command, check=False, capture_output=True, text=True)
+    assert completed.returncode == 2
+    assert completed.stderr.endswith(" refused input or destination\n")
     assert (root / "README.md").read_bytes() == b"dirty"
 
     assert staged["README.md"].startswith(b"![badge]")
@@ -221,6 +227,31 @@ def test_malformed_counterparts_are_refused(
         generate(root, doc)
 
 
+@pytest.mark.parametrize(
+    "field", ["active_waiver_ids", "missing_adapter_ids", "risk_acceptance_waiver_ids"]
+)
+def test_an_open_control_carries_only_a_planned_claim(
+    checkout: tuple[Path, Row], field: str
+) -> None:
+    """A waiver or an absent adapter in the lock refuses every other status."""
+    root, doc = checkout
+    lock = doc["lock"]
+    control = next(
+        item for item in lock["controls"] if item["control"]["control_id"] == "core/app-security"
+    )
+    control[field] = ["open"]
+    for sealed, name in ((control, "effective_digest"), (lock, "lock_digest")):
+        del sealed[name]
+        sealed[name] = canonical_digest(sealed)
+    doc["scan"]["lock_digest"] = lock["lock_digest"]
+    with pytest.raises(ValueError, match=r" incomplete control$"):
+        generate(root, doc)
+    row = doc["scan"]["claims"][0]
+    row.update(status="planned", stage="release")
+    del row["path"], row["sha256"], doc["ci"]["core/app-security"]
+    assert "planned release" in generate(root, doc)["COMPLIANCE.md"].decode()
+
+
 def test_measured(checkout: tuple[Path, Row]) -> None:
     """Planned rows stay out of discovery and reports bind exact values."""
     root, doc = checkout
@@ -228,7 +259,15 @@ def test_measured(checkout: tuple[Path, Row]) -> None:
     first.update(status="planned", stage="pilot")
     second.update(status="measured", value="99%")
     doc["ci"] = {}
+    with pytest.raises(ValueError, match="a planned claim cannot name a proof"):
+        generate(root, doc)
+    proof = first.pop("path")
+    with pytest.raises(ValueError, match="a planned claim cannot name a proof"):
+        generate(root, doc)
+    del first["sha256"]
     result = generate(root, doc)
+    assert "| planned pilot | — | — |" in result["COMPLIANCE.md"].decode()
+    assert f"[Proof]({proof})" not in result["COMPLIANCE.md"].decode()
     assert b"Example standard" not in result["README.md"]
     assert b"99%" in result["PRACTICES.md"]
     assert json.loads(result["discoverability.json"])["topics"] == []

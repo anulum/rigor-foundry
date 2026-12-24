@@ -356,6 +356,14 @@ def _claim(inputs: AddendumInputs, meta: Row, row: Row, jobs: Row) -> Claim:
     category, status = row["category"], row["status"]
     if status not in {"standard": STANDARD, "practice": PRACTICE}[category]:
         raise ValueError("VAL-30 unsupported status")
+    mapping = ""
+    if category == "practice":
+        mapping = " / ".join(_counterparts(row, source) for source in _COUNTERPARTS)
+    if status == "planned":
+        if "path" in row or "sha256" in row:
+            raise ValueError("VAL-30 a planned claim cannot name a proof")
+        stage = _match(row["stage"], r"development|pilot|production|release")
+        return Claim(name, status, "", topic, mapping, stage)
     path = row["path"]
     proof = _blob(inputs, path)
     if digest(proof) != row["sha256"]:
@@ -364,17 +372,12 @@ def _claim(inputs: AddendumInputs, meta: Row, row: Row, jobs: Row) -> Claim:
     if status in ("enforced in CI", "conformance-tested"):
         link = _ci_link(inputs, meta, jobs[row["control"]])
     detail = ""
-    if status == "planned":
-        detail = _match(row["stage"], r"development|pilot|production|release")
     if status == "measured":
         detail = _match(row["value"], r"[0-9]+(?:\.[0-9]+)?(?:%| ms| s| bytes)?")
         if json.loads(proof, object_pairs_hook=_unique)["value"] != detail:
             raise ValueError("VAL-30 measurement mismatch")
     if status == "certified" and not path.lower().endswith((".pdf", ".pem")):
         raise ValueError("VAL-30 certificate required")
-    mapping = ""
-    if category == "practice":
-        mapping = " / ".join(_counterparts(row, source) for source in _COUNTERPARTS)
     return Claim(name, status, link, topic, mapping, detail)
 
 
