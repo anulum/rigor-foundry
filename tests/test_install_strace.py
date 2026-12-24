@@ -396,8 +396,9 @@ def ubuntu_origin(directory: Path, answer: str) -> Iterator[tuple[dict[str, str]
     ("answer", "causes"),
     [
         # Python 3.13 and later raise the reset; 3.12's TLS layer reads it as the end of
-        # the stream, which the size check turns into ConnectionError.
-        ("reset", ("ConnectionResetError", "ConnectionError")),
+        # the stream, which the size check turns into ConnectionError. A write on a connection
+        # that is already reset is answered with a broken pipe.
+        ("reset", ("ConnectionResetError", "ConnectionError", "BrokenPipeError")),
         ("cut", ("ConnectionError",)),
     ],
 )
