@@ -83,8 +83,10 @@ REVIEWED_CLOSURE = (
     "policy_models",
     "project_profile",
     "protocol_fields",
+    "public_licence",
     "render_output",
     "rules",
+    "settings_snapshot",
     "stable_reads",
     "standard_pack",
     "trust",
@@ -139,6 +141,11 @@ def _document(root: Path) -> dict[str, Any]:
     return {
         "repository": "example/example",
         "visibility": "public",
+        "settings_snapshot": {
+            "schema_version": "rigor.tier0.snapshot.v2",
+            **subject,
+            "remote": {"visibility": "public"},
+        },
         "date": "2026-12-12",
         "receipts": [digest(b"receipt")],
         "deployable_and_sellable": False,
@@ -310,6 +317,21 @@ def test_a_pylock_at_the_source_revision_must_be_recorded(tmp_path: Path) -> Non
     blobs = built.record["inputs"]["blobs"]
     blobs[:] = [entry for entry in blobs if entry["path"] != "pylock.toml"]
     assert built.judge()[1]["problems"] == ["the declared input pylock.toml is not recorded"]
+
+
+def test_the_licence_text_of_a_public_project_must_be_recorded(tmp_path: Path) -> None:
+    """Declare the text from the licence that the source revision names."""
+    text = "LICENSES/LicenseRef-Own.txt"
+    sources = {
+        name: FILES[name].replace(b"Apache-2.0", b"LicenseRef-Own")
+        for name in ("REUSE.toml", "pyproject.toml")
+    }
+    built = _build(tmp_path, {**sources, text: b"All rights reserved.\n"})
+    assert built.judge()[1]["problems"] == []
+    assert built.judge()[1]["replayed"] is True
+    blobs = built.record["inputs"]["blobs"]
+    blobs[:] = [entry for entry in blobs if entry["path"] != text]
+    assert built.judge()[1]["problems"] == [f"the declared input {text} is not recorded"]
 
 
 def test_a_pylock_that_is_not_a_regular_file_is_declared_and_refused(addendum: Addendum) -> None:

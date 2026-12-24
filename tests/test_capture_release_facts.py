@@ -24,7 +24,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from tls_origin import issue_certificate, serve_https
 
-from rigor_foundry.tier0_audit import SnapshotSource, parse_snapshot_facts, parse_snapshot_source
+from rigor_foundry.settings_snapshot import SnapshotSource, parse_snapshot_source
+from rigor_foundry.tier0_audit import parse_snapshot_facts
 from tools.capture_release_facts import PUBLIC_SERVICES, Services, capture, main
 
 REPOSITORY = "anulum/demo"

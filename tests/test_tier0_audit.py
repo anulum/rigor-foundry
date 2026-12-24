@@ -28,16 +28,18 @@ from tier0_release_support import (
 
 from rigor_foundry.cli import main
 from rigor_foundry.git_provenance import GitRunner
-from rigor_foundry.tier0_audit import (
+from rigor_foundry.settings_snapshot import (
     TIER0_SNAPSHOT_SCHEMA,
     TIER0_SNAPSHOT_V2_SCHEMA,
     SnapshotSource,
     Tier0AuditError,
+    parse_snapshot_source,
+)
+from rigor_foundry.tier0_audit import (
     audit_repository,
     decision_digests,
     evaluate_tier0_rows,
     parse_snapshot_facts,
-    parse_snapshot_source,
 )
 from rigor_foundry.tier0_profile import PINNED_PROFILE_SHA256, STATUSES, parse_tier0_profile
 from rigor_foundry.tier0_repository import (

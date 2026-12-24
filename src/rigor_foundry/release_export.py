@@ -31,11 +31,12 @@ from .jcs import jcs_sha256, load_json_document
 from .release_claims import ClaimFacts, DerivedClaim, derive_claim, parse_release_claims
 from .render_output import display_text
 from .safe_output import write_new_output
+from .settings_snapshot import parse_snapshot_source
 from .standards_applicability import parse_repository_profile
 from .standards_audit import STANDARDS_RESULT_SCHEMA
 from .standards_claims import ClaimedStandard, parse_standards_profile
 from .standards_registry import parse_registry
-from .tier0_audit import parse_snapshot_facts, parse_snapshot_source
+from .tier0_audit import parse_snapshot_facts
 from .tier0_repository import CommittedTree, RepoKind, read_committed_tree
 
 Document = Mapping[str, object]
@@ -256,6 +257,7 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
     document: dict[str, object] = {
         "repository": runs.repository,
         "visibility": visibility,
+        "settings_snapshot": _object(files.snapshot, "settings snapshot"),
         "date": _release_date(tree, version),
         "deployable_and_sellable": sellable,
         "rehearsal": audit["dry_run"],

@@ -599,7 +599,9 @@ def test_the_generator_reads_only_its_declared_inputs(
     root, doc = checkout
     expected = generate(root, doc)
     inputs = collect_addendum_inputs(root, doc)
-    assert set(inputs.blobs) == declared_paths(doc, pylock=False)
+    assert set(inputs.blobs) == declared_paths(
+        doc, pylock=False, manifest=inputs.blobs["pyproject.toml"]
+    )
     moved = tmp_path / "moved-away"
     shutil.move(root, moved)
     shutil.rmtree(moved)
@@ -641,14 +643,14 @@ def test_the_declaration_leaves_malformed_entries_to_the_generator() -> None:
             "d": {"workflow": 7},
         },
     }
-    assert declared_paths(document, pylock=True) == fixed | {
+    assert declared_paths(document, pylock=True, manifest=b"") == fixed | {
         "pylock.toml",
         "proof.json",
         "other.json",
         "third.json",
         ".github/workflows/ci.yml",
     }
-    assert declared_paths({"scan": [], "ci": []}, pylock=False) == fixed
+    assert declared_paths({"scan": [], "ci": []}, pylock=False, manifest=b"") == fixed
 
 
 def test_a_pylock_that_is_not_a_regular_file_is_refused(checkout: tuple[Path, Row]) -> None:

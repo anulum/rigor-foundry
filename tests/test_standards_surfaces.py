@@ -30,6 +30,7 @@ from standards_support import (
 
 from rigor_foundry.cli import main
 from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.settings_snapshot import TIER0_SNAPSHOT_SCHEMA
 from rigor_foundry.standards_applicability import parse_repository_profile
 from rigor_foundry.standards_audit import StandardsInputs, audit_standards
 from rigor_foundry.standards_surface_policy import (
@@ -37,7 +38,6 @@ from rigor_foundry.standards_surface_policy import (
     packaged_surface_policy,
 )
 from rigor_foundry.standards_surfaces import SurfaceClaim, evaluate_surfaces
-from rigor_foundry.tier0_audit import TIER0_SNAPSHOT_SCHEMA
 from rigor_foundry.tier0_repository import (
     CommittedTree,
     RemoteFacts,

@@ -22,6 +22,7 @@ import re
 import sys
 import tomllib
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -36,11 +37,18 @@ from .conformance import (
     ConformanceMetadata,
     digest,
     encode,
+    own_licences,
     render_inputs,
 )
 from .effective_profile import EffectiveProfileLock
 from .git_provenance import GitRunner
 from .model_primitives import require_digest
+from .public_licence import (
+    captured_visibility,
+    declared_licence_texts,
+    refuse_open_source_claims,
+    require_public_licence,
+)
 from .workflow_yaml import parse_workflow_yaml
 
 Row = dict[str, Any]
@@ -138,7 +146,9 @@ def _blob(inputs: AddendumInputs, path: str) -> bytes:
     return inputs.blobs[path]
 
 
-def declared_paths(document: Mapping[str, Any], *, pylock: bool) -> frozenset[str]:
+def declared_paths(
+    document: Mapping[str, Any], *, pylock: bool, manifest: bytes
+) -> frozenset[str]:
     """Return every committed file the generator reads for a document.
 
     Parameters
@@ -148,6 +158,9 @@ def declared_paths(document: Mapping[str, Any], *, pylock: bool) -> frozenset[st
         are read, besides the fixed files.
     pylock : bool
         Whether the commit holds ``pylock.toml``, which is then read too.
+    manifest : bytes
+        The committed ``pyproject.toml``, empty when there is none. For a public
+        document the texts of its ``LicenseRef-`` licences are read too.
 
     Returns
     -------
@@ -156,6 +169,8 @@ def declared_paths(document: Mapping[str, Any], *, pylock: bool) -> frozenset[st
         them, in its own order, when it reads them.
     """
     paths = set(_FIXED) | ({"pylock.toml"} if pylock else set())
+    if document.get("visibility") == "public":
+        paths |= declared_licence_texts(manifest)
     scan = document.get("scan")
     jobs = document.get("ci")
     rows = scan.get("claims") if isinstance(scan, dict) else None
@@ -209,8 +224,11 @@ def collect_addendum_inputs(
     """
     rev = _resolve(root, revision)
     pylock = bool(_git(root, "ls-tree", rev, "--", "pylock.toml"))
+    manifest = b""
+    with suppress(ValueError):
+        manifest = _read(root, rev, "pyproject.toml")
     blobs: dict[str, bytes] = {}
-    for path in sorted(declared_paths(document, pylock=pylock)):
+    for path in sorted(declared_paths(document, pylock=pylock, manifest=manifest)):
         try:
             blobs[path] = _read(root, rev, path)
         except ValueError:
@@ -433,7 +451,11 @@ def conformance_inputs(inputs: AddendumInputs) -> ConformanceInputs:
         document, the files or the lock do not support the claims.
     """
     document = inputs.document
-    declared = declared_paths(document, pylock="pylock.toml" in inputs.blobs)
+    declared = declared_paths(
+        document,
+        pylock="pylock.toml" in inputs.blobs,
+        manifest=inputs.blobs.get("pyproject.toml", b""),
+    )
     if set(inputs.blobs) - declared:
         raise ValueError("the inputs hold a file the document does not declare")
     meta = _metadata(inputs)
@@ -456,10 +478,16 @@ def conformance_inputs(inputs: AddendumInputs) -> ConformanceInputs:
         raise ValueError("invalid stage")
     if type(document["rehearsal"]) is not bool:
         raise ValueError("the input does not say whether it is a rehearsal")
-    if visibility != "private" and any(
-        name.startswith("LicenseRef-") for name in _project_licenses(meta["license"])
-    ):
-        raise ValueError("private licence requires private staging")
+    captured = None
+    if "settings_snapshot" in document:
+        captured = captured_visibility(
+            document["settings_snapshot"], repository=repo, revision=meta["revision"]
+        )
+        if captured != visibility:
+            raise ValueError("the settings snapshot contradicts the visibility")
+    own = own_licences(meta["license"]) if visibility == "public" else ()
+    if own:
+        require_public_licence(own, captured, inputs.blobs)
     meta.update(
         input_sha256=digest(encode(document)),
         repository=repo,
@@ -499,6 +527,11 @@ def conformance_inputs(inputs: AddendumInputs) -> ConformanceInputs:
         {c.name.casefold() for group in groups.values() for c in group}
     ) != len(rows):
         raise ValueError("VAL-30 inconsistent claims")
+    if own:
+        refuse_open_source_claims(
+            _blob(inputs, "README.md").decode(),
+            (claim.topic for group in groups.values() for claim in group),
+        )
     return ConformanceInputs(
         ConformanceMetadata.from_mapping(meta),
         _blob(inputs, "README.md"),

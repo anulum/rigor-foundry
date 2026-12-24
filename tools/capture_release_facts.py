@@ -34,11 +34,8 @@ from typing import Final, TypeAlias
 from urllib.parse import quote, urlparse
 
 from rigor_foundry.safe_output import write_new_output
-from rigor_foundry.tier0_audit import (
-    TIER0_SNAPSHOT_V2_SCHEMA,
-    parse_snapshot_facts,
-    parse_snapshot_source,
-)
+from rigor_foundry.settings_snapshot import TIER0_SNAPSHOT_V2_SCHEMA, parse_snapshot_source
+from rigor_foundry.tier0_audit import parse_snapshot_facts
 from tools.pinned_download import PinnedAsset, RefusedRequest, fetch
 
 JOBS_SCHEMA: Final = "rigor.github.jobs.v1"

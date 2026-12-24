@@ -281,7 +281,8 @@ def addendum_binding(tree: CommittedTree, record: AddendumRecord, repository: st
         problems.append("the document repository is not the audited repository")
     recorded = {path for path, _blob in record.blobs}
     pylock = tree_entry(tree, source, "pylock.toml") is not None
-    declared = declared_paths(record.document, pylock=pylock)
+    manifest = tree.blob_at(source, "pyproject.toml") or b""
+    declared = declared_paths(record.document, pylock=pylock, manifest=manifest)
     problems += [
         f"the declared input {path} is not recorded" for path in sorted(declared - recorded)
     ]

@@ -23,6 +23,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `python -m tools.check_registers`, also a commit hook, holds the size decisions and
   the coverage residuals against the files as they are. It also refuses a file above the
   number of lines at which its own size decision asks for a new one.
+- The release documents of a project under its own licence (`LicenseRef-`) may be public
+  when a settings snapshot of the same commit says that the repository is, and the commit
+  holds the text of the licence. Each document then names it. Before, such a project could
+  only be staged in private.
 - `rigor conformance-sign` signs the conformance statement of a staged release with the
   operator's Ed25519 and ML-DSA-65 gate keys, as a `gotm.hybrid-dsse.v1` envelope. It
   refuses a rehearsal, a file the statement does not bind, and another repository or

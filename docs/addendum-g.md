@@ -90,7 +90,8 @@ SHA-256. Use the same repository and full Git commit ID throughout.
 | Key | Required value |
 | --- | --- |
 | repository | GitHub owner/name matching the project name |
-| visibility | public or private. LicenseRef projects require private staging |
+| visibility | public or private. A LicenseRef project needs private staging, see [below](#a-public-project-under-its-own-licence) |
+| settings_snapshot | The `rigor.tier0.snapshot.v2` document of the same repository and commit. It has to agree with visibility. Required for a public LicenseRef project |
 | date | ISO calendar date |
 | deployable_and_sellable | Boolean regulatory trigger |
 | rehearsal | Boolean. True when a standard pack of the lock has no production signature |
@@ -104,8 +105,8 @@ licence, README.md with one centred logo block, LICENSE, SECURITY.md,
 CONTRIBUTING.md and REUSE.toml with explicit annotation sections. Each path
 rule links to its source line. Review the REUSE audit separately. A project under
 several licences joins them with AND, and an annotation has to declare each one. A
-choice with OR, an exception and brackets are refused. A LicenseRef licence needs
-private visibility, also as one of several.
+choice with OR, an exception and brackets are refused. A LicenseRef licence counts
+also as one of several.
 
 Provide exactly one claim per applicable control. Each has control, category,
 name, topic and status, and each except a planned one has path and sha256. Use
@@ -130,6 +131,25 @@ unresolved adapters or waivers.
   revision, workflow, workflow_sha256, job, conclusion and url. Use a workflow
   under .github/workflows, its committed job ID, success and a GitHub Actions
   run URL ending in /job/ followed by a positive numeric ID.
+
+### A public project under its own licence
+
+A licence that SPDX does not list is written as LicenseRef and a name. The documents of
+such a project stay in private staging. They may be public only when the repository
+already is:
+
+* `settings_snapshot` is a `rigor.tier0.snapshot.v2` of the same repository and commit and
+  says `public`. Every other value, a missing snapshot, the first snapshot form and a
+  snapshot of another commit are refused.
+* The commit holds the text of each such licence in `LICENSES/<name>.txt`, and it is not
+  empty.
+* The README does not call the project open source, and no claim has that topic. The
+  command finds the plain statements, such as "is open source" and "an open-source
+  project". It cannot find every wording, so read the README yourself.
+
+Each of the six files then names the licence. README.md, COMPLIANCE.md and PRACTICES.md
+link its text, discoverability.json and software.jsonld have a `license` field, and the
+statement holds it in its predicate.
 
 ### Rehearsals
 

@@ -22,14 +22,8 @@ from .cra_sbom import read_import_file
 from .git_provenance import GitRunner, GitTrustPolicy
 from .jcs import load_json_document
 from .safe_output import write_new_output
-from .tier0_audit import (
-    SnapshotSource,
-    Tier0AuditError,
-    audit_repository,
-    decision_digests,
-    parse_snapshot_facts,
-    parse_snapshot_source,
-)
+from .settings_snapshot import SnapshotSource, Tier0AuditError, parse_snapshot_source
+from .tier0_audit import audit_repository, decision_digests, parse_snapshot_facts
 from .tier0_baseline import Tier0Comparison, compare_with_baseline, parse_tier0_baseline
 from .tier0_profile import PINNED_PROFILE_SHA256, Tier0Profile, parse_tier0_profile
 from .tier0_repository import CommittedTree, RemoteFacts, RepoKind, read_committed_tree
