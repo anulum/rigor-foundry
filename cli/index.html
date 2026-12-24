@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/anulum_logo_company.jpg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1146,6 +1146,56 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Tier 0 v2 repository audit (provisional)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rows-that-do-not-apply-by-decision" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rows that do not apply by decision
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#comparing-with-an-earlier-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comparing with an earlier result
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#capturing-the-facts-of-a-commit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Capturing the facts of a commit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-the-core-rows-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the core rows start
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2569,6 +2619,56 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Tier 0 v2 repository audit (provisional)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rows-that-do-not-apply-by-decision" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rows that do not apply by decision
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#comparing-with-an-earlier-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Comparing with an earlier result
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#capturing-the-facts-of-a-commit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Capturing the facts of a commit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-the-core-rows-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the core rows start
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2767,7 +2867,7 @@
 <pre><code class="language-console">rigor contract
 </code></pre>
 <p>Print the deterministic, digest-bound 1.0 Python, CLI, and
-serialized-schema compatibility contract. The command reads no repository,
+serialised-schema compatibility contract. The command reads no repository,
 performs no network access, and writes no files. See the
 <a href="../stable-contract-1.0/">1.0 stable compatibility contract</a> for the stability,
 deprecation, and migration rules. Source metadata declares <code>1.0.0</code>; the
@@ -2892,22 +2992,34 @@ prohibition.</p>
 <pre><code class="language-bash">rigor tier0-audit --profile enterprise_repository_tier0_profile.json \
   --repository path/to/repository --kind flagship \
   --snapshot mirror-snapshot.json --decision-record OWNER_DECISION_x.md \
-  --evidence-root path/to/evidence --out tier0.json
+  --evidence-root path/to/evidence --baseline earlier-tier0.json --out tier0.json
 </code></pre>
 <p>The provisional <code>tier0-audit</code> command audits one repository against the ratified
-Tier 0 v2 profile and emits a <code>rigor.tier0.v1</code> result. The result has one cell per
-profile row (all 133), the status counts, and the digests of the inputs it used.</p>
+repository profile and emits a <code>rigor.tier0.v2</code> result. The result has one cell per
+profile row (all 133), the status counts, and the digests of the inputs it used. It
+also has the digest of the audit rules (<code>rules_sha256</code>) and, under <code>core_stage</code>, what
+started the core rows and the languages of the first-party source.</p>
 <ul>
 <li><strong>The profile</strong> is read from the path given and refused unless its SHA-256 is the
   pinned digest. <code>--profile-sha256</code> names another digest for another revision.</li>
 <li><strong>The repository</strong> is read at <code>--revision</code>, or at <code>HEAD</code> when that is omitted.
   Its own <code>v*</code> tags decide whether it is released.</li>
 <li><strong>The GitHub mirror's settings and the PyPI state</strong> come from a captured
-  <code>rigor.tier0.snapshot.v1</code> file (<code>--snapshot</code>). The command makes no network
-  call. Without a snapshot there is no mirror and no publication, so the
-  publication rows stay <code>pending</code>.</li>
+  <code>rigor.tier0.snapshot.v1</code> or <code>rigor.tier0.snapshot.v2</code> file (<code>--snapshot</code>). The
+  command makes no network call. Without a snapshot there is no mirror and no
+  publication, so the publication rows stay <code>pending</code>.<ul>
+<li>The second form has the same facts and two more fields, both required:
+  <code>repository</code> (<code>owner/name</code> on GitHub) and <code>revision</code> (the full commit identifier).</li>
+<li>The command refuses a snapshot whose <code>revision</code> is not the audited commit. It does
+  not compare <code>repository</code>, because a local checkout does not prove its name on
+  GitHub.</li>
+<li><code>python -m tools.capture_release_facts</code> writes such a file from a checkout of this
+  repository. See <a href="#capturing-the-facts-of-a-commit">Capturing the facts of a commit</a>.</li>
+</ul>
+</li>
 <li><strong>Owner decision records</strong> (<code>--decision-record</code>, repeatable) are hashed. Their
-  digests are the decisions the AGPL baseline row accepts.</li>
+  digests are the decisions the AGPL baseline row accepts. A record can also take rows
+  out. See <a href="#rows-that-do-not-apply-by-decision">Rows that do not apply by decision</a>.</li>
 <li><strong>The evidence folder</strong> (<code>--evidence-root</code>) is searched for sealed SLSA
   verification packets. Release row R02 is <code>y</code> only when one of them verifies the
   repository's signer workflow.</li>
@@ -2917,8 +3029,140 @@ profile row (all 133), the status counts, and the digests of the inputs it used.
   result can differ between hosts; with it, the result depends only on the file,
   whose digest is recorded.</li>
 </ul>
-<p>The result is printed, or written to a new file with <code>--out</code>. The command exits 0
-once the audit is complete, whatever the cells say.</p>
+<p>Most rows are read from committed text, so a <code>y</code> means that the repository names the
+practice where it configures or runs it. It does not prove that the last run passed.</p>
+<ul>
+<li>Remarks (<code>#</code> to the end of the line) and Markdown pages under <code>.github/</code> are no
+  evidence in the configuration files and workflows. A licence header, a step that is
+  commented out and a pull request form satisfy no row. In INI files, a line that
+  starts with <code>;</code> is a remark too. In TOML files, a <code>#</code> inside a string is text and
+  stays, and a string that nothing closes shows nothing.</li>
+<li>Texts and docstrings of the scripts in <code>tools/</code> and <code>scripts/</code> still count.</li>
+</ul>
+<p>R17, the scan of container images, is <code>n/a</code> when <code>.clusterfuzzlite/Dockerfile</code> is the only
+Dockerfile and no workflow pushes an image. ClusterFuzzLite builds that image for one CI
+job and nobody receives it (ruling of 2026-12-22). The audit does not check that its base
+image is pinned by digest.</p>
+<p>The result is printed, or written to a new file with <code>--out</code>. Without <code>--baseline</code> the
+command exits 0 once the audit is complete, whatever the cells say.</p>
+<h3 id="rows-that-do-not-apply-by-decision">Rows that do not apply by decision<a class="headerlink" href="#rows-that-do-not-apply-by-decision" title="Permanent link">&para;</a></h3>
+<p>An owner decision can take rows out for one repository. Its record has a line in this
+form, with or without a list mark before it:</p>
+<pre><code class="language-text">Tier 0 rows that do not apply to owner/name: F12, F15
+</code></pre>
+<p>An open row becomes <code>n/a</code> when these three agree:</p>
+<ol>
+<li>The caller names the record with <code>--decision-record</code>.</li>
+<li>The record has such a line for the repository.</li>
+<li>The committed <code>GOVERNANCE.md</code> cites the record as <code>Decision record: sha256:</code> with the
+   record's digest. Words may stand before the colon, such as <code>Decision record for the
+   first two:</code>. The reason belongs beside it.</li>
+</ol>
+<p>The result lists these rows under <code>not_applicable_by_decision</code> with the digest of the
+record. A row that is met stays <code>y</code>, and a row whose stage has not started stays
+<code>pending</code>. The badge row P06 does not ask for the documentation badge while F12 is out
+and there is no documentation site.</p>
+<p>A line that starts in this way and goes on in another form ends the command with status
+2, and so does a row that the profile does not have. The name of the repository is
+compared with the name in the audit without regard to letter case. The owner is not
+compared, because a local checkout does not prove its name on GitHub.</p>
+<h3 id="comparing-with-an-earlier-result">Comparing with an earlier result<a class="headerlink" href="#comparing-with-an-earlier-result" title="Permanent link">&para;</a></h3>
+<p><code>--baseline FILE</code> compares the run with an earlier result of the same repository. The
+command prints the comparison on standard error and exits 1 in three cases:</p>
+<ul>
+<li><strong>Lost:</strong> a row that was <code>y</code> is now <code>gap</code>, <code>check</code>, <code>owner</code> or <code>target</code>.</li>
+<li><strong>Not measured:</strong> a row that was <code>y</code> is now <code>pending</code>, for example because a shallow
+  clone has no release tags.</li>
+<li><strong>More open rows:</strong> the number of <code>gap</code>, <code>check</code> and <code>owner</code> rows rose. The number is
+  taken over the rows that both runs measured.</li>
+</ul>
+<p>The comparison names every other changed row too, and none of these changes fails by
+itself. A row that becomes <code>n/a</code> needs a written reason. The output names the decision
+record where one took the row out.
+When a stage starts between the two runs, its rows were <code>pending</code> before. They are open
+now and not lost, and the output says which stage started.</p>
+<p>The file is a <code>rigor.tier0.v1</code> or <code>rigor.tier0.v2</code> result that this command wrote. The
+command exits 2 and writes no result in these cases:</p>
+<ul>
+<li>The file is of another repository, kind or profile. The name comes from the directory
+  unless <code>--name</code> sets it.</li>
+<li>The earlier run had a settings snapshot and this one has none. The missing settings
+  would read as lost rows.</li>
+</ul>
+<p>A different <code>rules_sha256</code> does not stop the comparison. The output then says that a
+changed rule can be the reason for a changed row. To tell the two apart, audit the
+baseline's commit again with the present version. A <code>rigor.tier0.v1</code> file does not name
+its rules, so the output always says it there.</p>
+<h3 id="capturing-the-facts-of-a-commit">Capturing the facts of a commit<a class="headerlink" href="#capturing-the-facts-of-a-commit" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash">python -m tools.capture_release_facts \
+  --repository owner/name --revision FULL_COMMIT_ID --pypi-project name \
+  --output NEW_DIRECTORY
+</code></pre>
+<p>This program is part of the repository and not of the package, because the package opens
+no network connection. It reads from <code>api.github.com</code> and <code>pypi.org</code>, changes nothing
+there and writes two files:</p>
+<ul>
+<li><code>snapshot.json</code> (<code>rigor.tier0.snapshot.v2</code>) has the repository's settings and whether
+  PyPI has a release of the project. <code>tag_verified</code> is <code>true</code> when GitHub verified the
+  signature of every <code>v*</code> tag of the commit, <code>false</code> when it did not, and empty for a
+  commit without such a tag.</li>
+<li><code>ci-jobs.json</code> (<code>rigor.github.jobs.v1</code>) has every workflow run of the commit with its
+  workflow file, event and attempt, and the last result and address of each job.</li>
+</ul>
+<p>The program takes a token from the environment variable <code>GITHUB_TOKEN</code>. It has to belong
+to an account that administers the repository, because GitHub hides settings from others.
+An answer that is refused or has another form ends the program with status 2 and no file.
+It is never read as a setting that is switched off.</p>
+<h3 id="when-the-core-rows-start">When the core rows start<a class="headerlink" href="#when-the-core-rows-start" title="Permanent link">&para;</a></h3>
+<p>The C rows leave <code>pending</code> when <code>pyproject.toml</code> has a <code>[project]</code> table, or when the
+commit holds first-party source. That is a file in C or C++, Go, JavaScript, Julia,
+Lean, Mojo, Python, Rust, shell, SystemVerilog, TypeScript or Verilog, repository tools
+and scripts included. These files do not count:</p>
+<ul>
+<li><strong>By place:</strong> anything below <code>.github/</code>, <code>docs/</code> or <code>doc/</code>, in a test directory, or in
+  a directory for vendored code such as <code>vendor</code> or <code>node_modules</code>, and symbolic links.
+  <code>external</code> counts as such a directory at the top of the repository only.</li>
+<li><strong>By name:</strong> test files such as <code>rank_test.go</code>, and generated files such as
+  <code>rank_pb2.py</code>, <code>rank.pb.go</code> and <code>rank.min.js</code>.</li>
+<li><strong>By text:</strong> a file that says <code>@generated</code> or <code>DO NOT EDIT</code> in a comment before its
+  first statement, and a bare package marker such as an <code>__init__.py</code> with only a
+  docstring.</li>
+</ul>
+<p>In a repository without a <code>[project]</code> table, a row answers only for languages that its
+marker knows:</p>
+<table>
+<thead>
+<tr>
+<th>Rows</th>
+<th>Marker knows</th>
+<th>Otherwise</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C15, C25, C27, C33</td>
+<td>practices of Python itself</td>
+<td><code>n/a</code> without Python code</td>
+</tr>
+<tr>
+<td>C01, C07, C18 to C24, C29, C31, C32, C34</td>
+<td>Python</td>
+<td><code>check</code> when there is another language</td>
+</tr>
+<tr>
+<td>C02, C05, C08</td>
+<td>Python and Rust, each with its own tool</td>
+<td><code>check</code> when there is a third language</td>
+</tr>
+</tbody>
+</table>
+<p>Shell counts here only when it is the only language, so a helper script does not turn
+the rows of a Python repository into <code>check</code>.</p>
+<p>C46 and C47 are about a Python package. They are <code>check</code> when <code>pyproject.toml</code> only
+configures tools and nothing else declares a package.</p>
+<p><strong>Known limit.</strong> A repository with a <code>[project]</code> table keeps the answers it always had.
+Its code in other languages is not judged by these rows. The result names these
+languages under <code>core_stage</code>.</p>
 <p><code>--sarif-out</code> writes the result as SARIF 2.1.0 as well. A <code>gap</code> becomes an error,
 a <code>check</code> a warning and an <code>owner</code> row a note; other statuses are not findings.
 Each profile row is a rule <code>tier0/&lt;row&gt;</code>.</p>
@@ -2949,7 +3193,7 @@ Each profile row is a rule <code>tier0/&lt;row&gt;</code>.</p>
 <p>The provisional <code>standards-audit</code> command audits one repository commit against
 the StandardPacks that ORDINANTIA compiles from its standards registry. It emits a
 <code>rigor.standards.v1</code> result for the commit and names every input by its digest.
-It computes the commit's <code>rigor.tier0.v1</code> result in the same run, with the same
+It computes the commit's <code>rigor.tier0.v2</code> result in the same run, with the same
 inputs as <code>tier0-audit</code> (<code>--profile</code>, <code>--repository</code>, <code>--revision</code>, <code>--snapshot</code>,
 <code>--decision-record</code>, <code>--evidence-root</code>, <code>--allowed-signers</code> and the Git trust
 options), and embeds it, so the Tier 0 cells it relies on are its own.</p>
@@ -3113,17 +3357,17 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.</p>
   <code>-sha256</code> pins are admitted only in a dry run.</li>
 <li><strong>The <code>surfaces</code> block.</strong> It reports what an audited commit shows publicly, under
   RIGOR's own committed public-surface policy, whose SHA-256 the block records with
-  RIGOR's version:</li>
-<li><strong>Visibility</strong> comes from the Tier 0 snapshot (<code>--snapshot</code>), which is not
-    authenticated host evidence. Without it the coverage is unknown.</li>
+  RIGOR's version:<ul>
+<li><strong>Visibility</strong> comes from the settings snapshot (<code>--snapshot</code>), which is not
+  authenticated host evidence. Without it the coverage is unknown.</li>
 <li><strong>A public repository</strong> has every tracked file at the commit as a public
-    surface, and every file is read, binary or not. Each rule is a POSIX extended
-    expression that Git evaluates over the committed bytes. The rules cover agent
-    vendor and model names, transcript identifiers, private coordination paths,
-    preview markers, internal work identifiers and self-asserted conformance
-    badges.</li>
+  surface, and every file is read, binary or not. Each rule is a POSIX extended
+  expression that Git evaluates over the committed bytes. The rules cover agent
+  vendor and model names, transcript identifiers, private coordination paths,
+  preview markers, internal work identifiers and self-asserted conformance
+  badges.</li>
 <li><strong>Exceptions</strong> are exact strings scoped to a repository and paths, each with
-    its reason and the reading that admitted it.<ul>
+  its reason and the reading that admitted it.<ul>
 <li>Each match is judged on its own. A literal exception covers a match only
   when an occurrence of its text contains the whole match. An exception
   marked as a namespace prefix, ending in <code>-</code>, needs only to hold the
@@ -3137,22 +3381,22 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.</p>
 </ul>
 </li>
 <li><strong>A README table row</strong> that lists a <code>planned</code> or <code>aligned</code> claim is a finding,
-    in a GitHub table with or without outer pipes.</li>
+  in a GitHub table with or without outer pipes.</li>
 <li><strong>Test evidence.</strong> For every promoted claim, on any surface and in a private
-    repository too, the block reports whether the claim has test evidence. It has
-    it only when its evidence routes raise no reason at all.</li>
+  repository too, the block reports whether the claim has test evidence. It has
+  it only when its evidence routes raise no reason at all.</li>
 <li><strong>Generated outputs.</strong> <code>--surface-inventory</code>
-    (<code>rigor.standards.surface-inventory.v1</code>) lists every expected output with its
-    path, kind and SHA-256 for the audited repository and commit.
-    <code>--generation-record</code> (<code>rigor.standards.generation-record.v1</code>, repeatable)
-    states how RIGOR's conformance generator produced its six outputs: the source
-    revision, the generator's module, version and code digest, and every declared
-    input. The 13 metadata keys must all be present, none may be added, and
-    annotation lines are kept in numeric order. A record of the addendum generator
-    (<code>rigor.standards.addendum-generation-record.v1</code>) is given the same way. It
-    holds the scanner document and the Git blob id of every committed file the
-    generator read, not the files' bytes. Its generator code digest covers the
-    generator's whole package-internal import closure.<ul>
+  (<code>rigor.standards.surface-inventory.v1</code>) lists every expected output with its
+  path, kind and SHA-256 for the audited repository and commit.
+  <code>--generation-record</code> (<code>rigor.standards.generation-record.v1</code>, repeatable)
+  states how RIGOR's conformance generator produced its six outputs: the source
+  revision, the generator's module, version and code digest, and every declared
+  input. The 14 metadata keys must all be present, none may be added, and
+  annotation lines are kept in numeric order. A record of the addendum generator
+  (<code>rigor.standards.addendum-generation-record.v1</code>) is given the same way. It
+  holds the scanner document and the Git blob id of every committed file the
+  generator read, not the files' bytes. Its generator code digest covers the
+  generator's whole package-internal import closure.<ul>
 <li>Coverage is exact. Every tracked generated output has one producing record
   and every record output is inventoried. Only a bound record produces: a
   record that names another inventory or fails any binding check is still
@@ -3160,41 +3404,43 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.</p>
   listed is found by its bytes and by its rendered header.</li>
 <li>The generator's version is descriptive. Replay and binding use its module
   and its code or closure digest, never the version label.</li>
-<li>Each record is judged three ways:</li>
+<li>Each record is judged three ways:<ul>
 <li><strong>replayed:</strong> regeneration gives the committed bytes, and rendering the
-    README again reproduces it;</li>
+  README again reproduces it. The outputs of a rehearsal never count;</li>
 <li><strong>bound:</strong> it names the supplied inventory, its revision is the source,
-    an ancestor, its repository is the audited one, and its README is the
-    regular blob it names in the source tree's own object format, with the
-    digest its metadata holds. An addendum record binds when its files are
-    exactly the ones its document declares, <code>pylock.toml</code> included when the
-    source revision has one. Each must be the regular blob it names at the
-    source revision, and the same blob at the audited commit, except
-    <code>README.md</code>, which the generator rewrites;</li>
+  an ancestor, its repository is the audited one, and its README is the
+  regular blob it names in the source tree's own object format, with the
+  digest its metadata holds. An addendum record binds when its files are
+  exactly the ones its document declares, <code>pylock.toml</code> included when the
+  source revision has one. Each must be the regular blob it names at the
+  source revision, and the same blob at the audited commit, except
+  <code>README.md</code>, which the generator rewrites;</li>
 <li><strong>owner:</strong> the audit holds no verified owner of the repository, so every
-    record's owner is unverified;</li>
+  record's owner is unverified;</li>
 <li><strong>authorised:</strong> no audit input verifies the recorded lock, receipts or
-    claims yet, so it is never true.</li>
+  claims yet, so it is never true.</li>
+</ul>
+</li>
 <li>The <code>-sha256</code> pins pair one to one with the documents and are admitted only
   in a dry run, because RIGOR pins no inventory or record yet.</li>
 <li><strong>An ORDINANTIA receipt.</strong> <code>--ordinantia-receipt</code> takes a signed
   <code>rigor.standards.ordinantia-regeneration.v1</code> receipt and needs
   <code>--surface-inventory</code>. <code>--ordinantia-receipt-sha256</code> must be its digest and,
-  like the other pins, is admitted only in a dry run.</li>
+  like the other pins, is admitted only in a dry run.<ul>
 <li>A receipt not in the frozen shape refuses the run. This covers a closed
-    object, every member present (nullable ones as an explicit null), I-JSON,
-    sorted unique lists and a recomputed generator closure.</li>
+  object, every member present (nullable ones as an explicit null), I-JSON,
+  sorted unique lists and a recomputed generator closure.</li>
 <li>Its signature is authenticated against the review trust policy and
-    reviewer roster given for the control assessments, and against the
-    receipt signer roster committed in RIGOR. That roster enrols no signer,
-    and without a trust policy the authority is missing.</li>
+  reviewer roster given for the control assessments, and against the
+  receipt signer roster committed in RIGOR. That roster enrols no signer,
+  and without a trust policy the authority is missing.</li>
 <li>Its payload is held against the audited commit, the source revision (a
-    held ancestor), the supplied inventory and the repository's name. The
-    capture may not precede the audited commit. The covered outputs must be
-    exactly the inventory's <code>ordinantia-export</code> entries with their digests
-    and their bytes, and each must carry the generation headers of its kind.
-    The generator must be an entry of RIGOR's reviewed generator list, which
-    is empty, so every generator is unassessed.</li>
+  held ancestor), the supplied inventory and the repository's name. The
+  capture may not precede the audited commit. The covered outputs must be
+  exactly the inventory's <code>ordinantia-export</code> entries with their digests
+  and their bytes, and each must carry the generation headers of its kind.
+  The generator must be an entry of RIGOR's reviewed generator list, which
+  is empty, so every generator is unassessed.</li>
 <li><strong>Evidence for its inputs.</strong><ul>
 <li><code>--ordinantia-profile</code> takes ORDINANTIA's repository profile, the
   document whose RFC 8785 digest is the receipt's profile lock. It must be
@@ -3222,44 +3468,54 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.</p>
 </ul>
 </li>
 <li><strong>Acceptance.</strong> A receipt is accepted only with no signature problem, no
-    refusal, an assessed generator and every input verified. Only then do the
-    <code>ordinantia-export</code> outputs it lists move from <code>unassessed</code> to
-    <code>receipt_covered</code>.</li>
+  refusal, an assessed generator and every input verified. Only then do the
+  <code>ordinantia-export</code> outputs it lists move from <code>unassessed</code> to
+  <code>receipt_covered</code>.</li>
 <li><code>surfaces.generated.receipt</code> reports the receipt's digest, whether a pin
-    was given, the signature problems, the refusals, the generator's
-    assessment, the owner's status, every input's verdict and <code>accepted</code>.</li>
+  was given, the signature problems, the refusals, the generator's
+  assessment, the owner's status, every input's verdict and <code>accepted</code>.</li>
 <li>The receipt signer roster and the reviewed generator list committed in
-    RIGOR are empty, so the audit accepts no receipt yet. The receipt is
-    diagnostic until a receipt pin, a signer and a generator are committed in
-    RIGOR.</li>
+  RIGOR are empty, so the audit accepts no receipt yet. The receipt is
+  diagnostic until a receipt pin, a signer and a generator are committed in
+  RIGOR.</li>
+</ul>
+</li>
 </ul>
 </li>
 <li><strong>RIGOR's own commit.</strong> The block also records RIGOR's commit, when it runs
-    from a clean Git checkout.</li>
+  from a clean Git checkout.</li>
 <li><strong>Never complete yet.</strong> No supplied inventory or record is pinned, and no
-    record's authority is verified, so the block is never complete.</li>
-<li><strong>The <code>eligibility</code> block.</strong> It is recomputed after every gate and lists every
-  blocker with its gate and code, so no blocker hides another. The blockers are:</li>
+  record's authority is verified, so the block is never complete.</li>
+</ul>
+</li>
+<li>
+<p><strong>The <code>eligibility</code> block.</strong> It is recomputed after every gate and lists every
+  blocker with its gate and code, so no blocker hides another. The blockers are:</p>
+<ul>
 <li>a dry run;</li>
-<li>an open Tier 0 row;</li>
+<li>an open row of <code>tier0-audit</code>;</li>
 <li>an incomplete publication, headers, release or surfaces block;</li>
 <li>an unknown release scope, or a historical assessment;</li>
 <li>unknown surface coverage;</li>
 <li>a control whose applicability is unknown, that nobody claims, that is a gap,
-    or that has not passed;</li>
+  or that has not passed;</li>
 <li>the absent pack-signing authority.</li>
 </ul>
-<p>The last means it is never eligible yet.
-- <strong>The audit's instant.</strong> The command reads the UTC clock once when it starts,
+<p>The last means it is never eligible yet.</p>
+</li>
+<li>
+<p><strong>The audit's instant.</strong> The command reads the UTC clock once when it starts,
   records it as <code>audited_at</code>, and uses it for every time check, the header year
-  included.
-- <strong>Pins.</strong> Outside a dry run the Tier 0 profile, the registry and the evidence map
+  included.</p>
+</li>
+<li><strong>Pins.</strong> Outside a dry run the Tier 0 profile, the registry and the evidence map
   must be the pinned ones; the refusal names every input that is not. The roster,
   review trust policy and adapter locks have no pinned digest yet: supplied without
   one they are evaluated but only diagnose, and <code>--reviewer-roster-sha256</code>,
   <code>--review-trust-policy-digest</code> and <code>--adapter-locks-sha256</code> are admitted only in a
   dry run. The Tier 0 result must name the audited tree's repository, commit and
-  kind, and its digest is recorded.</p>
+  kind, and its digest is recorded.</li>
+</ul>
 <p>No control passes yet. A verified signature shows integrity, not authority, and
 signing StandardPacks needs an explicit pack-signing binding that the delegation
 authority has not issued. A control is therefore at most <code>check</code>, with the
@@ -3291,17 +3547,21 @@ pre-authentication encoding. Each key identifier is the full stem of the pair's
 <code>gotm-key-bundle.v1</code>, <code>gotm:key:rigor_gate:e&lt;epoch&gt;:&lt;sha256&gt;</code>.</p>
 <p>The envelope file holds canonical RFC 8785 bytes with no trailing newline. Its
 SHA-256 is the value of the change set's <code>plan_admission_attestation_sha256</code>.</p>
-<p>The command prints:
-- the key stem;
-- the public key bundle;
-- the validity window;
-- that digest.</p>
-<p>The command refuses:
-- a key file that grants group or other permissions, is encrypted or holds another
-  kind of key;
-- a change set whose profile lock differs from <code>--profile-lock-sha256</code>;
-- a <code>--key-epoch</code> outside 1 to 2^53 − 1, the range Core and ORDINANTIA decode;
-- an existing output file.</p>
+<p>The command prints:</p>
+<ul>
+<li>the key stem;</li>
+<li>the public key bundle;</li>
+<li>the validity window;</li>
+<li>that digest.</li>
+</ul>
+<p>The command refuses:</p>
+<ul>
+<li>a key file that grants group or other permissions, is encrypted or holds another
+  kind of key;</li>
+<li>a change set whose profile lock differs from <code>--profile-lock-sha256</code>;</li>
+<li>a <code>--key-epoch</code> outside 1 to 2^53 − 1, the range Core and ORDINANTIA decode;</li>
+<li>an existing output file.</li>
+</ul>
 <p>Emission grants nothing. The verifier resolves the signer's key bundle from its own
 trust records and checks namespace approvals separately. The keys are never
 retained.</p>
@@ -3385,8 +3645,8 @@ only reviewed <code>valid</code> results, declares what it omitted, and refuses 
 upload limits before writing anything; see <a href="../sarif/">SARIF export</a> for the state
 mapping, the anchor contract and the profile.</p>
 <h2 id="third-party-sarif-import-provisional">Third-party SARIF import (provisional)<a class="headerlink" href="#third-party-sarif-import-provisional" title="Permanent link">&para;</a></h2>
-<p><code>rigor import-sarif --sarif FILE --producer {codeql,semgrep,trivy} --root CHECKOUT
---output REPORT.json [--head OID] [--checkout-root PATH] [--require-all-anchored]</code>
+<p><code>rigor import-sarif --sarif FILE --producer {architectura,codeql,semgrep,trivy}
+--root CHECKOUT --output REPORT.json [--head OID] [--checkout-root PATH] [--require-all-anchored]</code>
 imports one declared producer's SARIF 2.1.0 file into a separate import report.
 The file is refused as a whole if it exceeds a whole-file limit, comes from an
 undeclared producer or from RigorFoundry itself, or describes another commit.

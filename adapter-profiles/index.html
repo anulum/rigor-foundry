@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/anulum_logo_company.jpg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -2452,8 +2452,11 @@ record. Temporary host paths are excluded from durable identity and removed
 after execution.</p>
 <p>The OSV database bytes are deliberately outside the repository snapshot. The
 operator must set <code>OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY</code> to an absolute host
-directory containing the official cache layout
-<code>osv-scanner/&lt;ecosystem&gt;/all.zip</code>. RigorFoundry opens every directory without
+directory containing the official cache layout <code>osv-scalibr/&lt;ecosystem&gt;/all.zip</code>.
+OSV-Scanner 2.4 and earlier called the first folder <code>osv-scanner</code>; it is read when
+the other one is absent, and the sandbox offers the archives under both names. The
+scanner must be 2.4 or earlier, or 2.5.1 or later: 2.5.0 does not read that
+variable. RigorFoundry opens every directory without
 following symlinks, requires single-link regular archives, verifies exact size
 and SHA-256 against the tracked manifest, rejects unsafe or unbounded ZIP
 members, and copies only verified archives into the private workspace. The
@@ -2553,7 +2556,7 @@ evidence into the run attestation; policy remains bound through the separate
 campaign contract that the attestation also embeds.</p>
 <h2 id="installation-and-ci">Installation and CI<a class="headerlink" href="#installation-and-ci" title="Permanent link">&para;</a></h2>
 <p>Semgrep is supplied by the hash-locked Python environment. CI installs Trivy
-<code>0.76.1</code> and OSV-Scanner <code>2.4.0</code> for Linux x86-64 with:</p>
+<code>0.77.0</code> and OSV-Scanner <code>2.7.1</code> for Linux x86-64 with:</p>
 <pre><code class="language-bash">python -m tools.install_trivy
 python -m tools.install_osv_scanner
 </code></pre>
@@ -2582,12 +2585,12 @@ changes which bytes are accepted, never where they come from.</p>
 and <a href="https://trivy.dev/docs/latest/configuration/reporting/">Trivy reporting</a>,
 <a href="https://google.github.io/osv-scanner/usage/offline-mode/">OSV offline mode</a>,
 and <a href="https://google.github.io/osv-scanner/output/">OSV output</a>
-interfaces. Installer pins refer to the immutable
-<a href="https://github.com/aquasecurity/trivy/releases/tag/v0.76.1">Trivy 0.76.1 release</a>,
-and <a href="https://github.com/google/osv-scanner/releases/tag/v2.4.0">OSV-Scanner 2.4.0 release</a>,
-not to moving latest-release URLs.</p>
-<p>Trivy 0.76.1's official Go 1.27.3 binaries include the certificate distrust
-mitigation for CVE-2026-111943.</p>
+interfaces. The installers name the
+<a href="https://github.com/aquasecurity/trivy/releases/tag/v0.77.0">Trivy 0.77.0 release</a>
+and the <a href="https://github.com/google/osv-scanner/releases/tag/v2.7.1">OSV-Scanner 2.7.1 release</a>
+and bind their files by SHA-256. They never follow a moving latest-release URL.</p>
+<p>Trivy 0.77.0 is built with Go 1.27.4. The certificate distrust mitigation for
+CVE-2026-111943 came with Go 1.27.3, so this release has it too.</p>
 <h2 id="measured-performance">Measured performance<a class="headerlink" href="#measured-performance" title="Permanent link">&para;</a></h2>
 <p><code>benchmarks/adapter_profiles.py</code> measures all three real tools through the same
 descriptor-bound Bubblewrap execution path against a committed seven-file

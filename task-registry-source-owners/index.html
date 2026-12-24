@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/anulum_logo_company.jpg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -2282,8 +2282,14 @@ budget=budget)</code>, where the host selects the installed package directory.</
 and runtime data, plus the bytes of the actual Python interpreter and its
 runtime identity. It excludes generated <code>__pycache__</code> contents. Symlinks,
 nonregular entries, hardlinked files, missing package initializers, changing
-object identities and exceeded source, byte or entry budgets refuse. Limits
-must explicitly accommodate the full package and interpreter.</p>
+object identities and exceeded source, byte or entry budgets refuse.</p>
+<p>The byte limits of the budget must accommodate the full package. They do not
+apply to the interpreter, because some builds of Python link everything into
+one file of more than 20 MB, above the 8 MiB ceiling of a policy source. The
+observer hashes the interpreter in pieces of at most 1 MiB, never holds it in
+memory and refuses one of more than 256 MiB. The interpreter still counts as
+one source, and its links and its identity are checked like those of a package
+file. It is the program that runs the observer, so no request chooses it.</p>
 <p>The fixed owners independently observe their own package directory at each
 use and compare the complete snapshot with the host's selection. Supplying a
 snapshot of another directory or a different implementation does not appoint
@@ -2362,7 +2368,7 @@ scope. Contract root descriptors are checked against the registry; their
 configured-scope digests alone do not prove actual complete configuration.</p>
 <p>Complete package and interpreter observation does not qualify the enclosing
 engine, loaded bytecode, all dependencies, toolchain, sandbox or revocation
-custody. Those checks, inventory and fact owners, source-access authorization
+custody. Those checks, inventory and fact owners, source-access authorisation
 and effect admission belong to the enclosing host. This API does not emit a
 root admission or operation permit. Its retained-source requirements use
 POSIX descriptor support; unsupported hosts refuse.</p>

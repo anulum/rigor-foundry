@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/anulum_logo_company.jpg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -561,6 +561,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Scanner export">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rehearsals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rehearsals
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2239,6 +2256,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Scanner export">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rehearsals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rehearsals
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2336,12 +2370,16 @@ SHA-256. Use the same repository and full Git commit ID throughout.</p>
 <td>Boolean regulatory trigger</td>
 </tr>
 <tr>
+<td>rehearsal</td>
+<td>Boolean. True when a standard pack of the lock has no production signature</td>
+</tr>
+<tr>
 <td>receipts</td>
 <td>Nonempty array of completion receipt digests</td>
 </tr>
 <tr>
 <td>lock</td>
-<td>Complete serialized EffectiveProfileLock</td>
+<td>Complete serialised EffectiveProfileLock</td>
 </tr>
 <tr>
 <td>scan</td>
@@ -2375,6 +2413,13 @@ unresolved adapters or waivers.</p>
   under .github/workflows, its committed job ID, success and a GitHub Actions
   run URL ending in /job/ followed by a positive numeric ID.</li>
 </ul>
+<h3 id="rehearsals">Rehearsals<a class="headerlink" href="#rehearsals" title="Permanent link">&para;</a></h3>
+<p>A lock made from packs with a rehearsal signature proves nothing, but its files look like
+the real ones. With <code>rehearsal</code> set to true, every one of the six files says so. README.md,
+COMPLIANCE.md and PRACTICES.md begin their generated part with a notice.
+discoverability.json has the field <code>rehearsal</code>, software.jsonld has <code>creativeWorkStatus</code>,
+and the predicate of the statement has <code>rehearsal: true</code>. The release verification refuses
+such a set, whatever its signature says.</p>
 <h2 id="release-verification">Release verification<a class="headerlink" href="#release-verification" title="Permanent link">&para;</a></h2>
 <p>Review README.md, COMPLIANCE.md and PRACTICES.md together. discoverability.json
 suggests topics, package and CodeMeta keywords and project links assuming a

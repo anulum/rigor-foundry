@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/anulum_logo_company.jpg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -2267,7 +2267,7 @@ and reviewer identity sets are disjoint ignoring case. The host still
 authenticates the selected review identities and exact expected objects. The
 review verifier additionally binds the named reviewer to its exact enrolled key
 identity and requires the named author to belong to the selected author policy,
-using case-insensitive enrollment comparisons. The role policies' disjointness
+using case-insensitive enrolment comparisons. The role policies' disjointness
 then prevents a named author from holding a reviewer key.</p>
 <p>The result is <code>RuleChainCandidateReport</code>. Its digest binds the proposal,
 review acceptance dependency, profile, packs, selected authority clauses and
@@ -2291,7 +2291,7 @@ hashes, reviewer identity and declared review time. Envelope parsing recomputes
 digests; <code>verify_signature()</code> checks the real signature, current key lifecycle,
 attribution relation and distinct author/reviewer identities.</p>
 <p><code>ReviewerIdentityPolicy</code> binds every selected key to exactly one reviewer.
-Identity uniqueness and enrollment agreement both ignore case. A v2 enrolled
+Identity uniqueness and enrolment agreement both ignore case. A v2 enrolled
 key cannot be relabelled; legacy v1 keys retain explicit mappings in this data
 API, while the five-role v2 chain requires identity-bearing semantic policies.
 <code>ProposalAuthorAttribution</code> records selected attestation evidence and a
@@ -2323,7 +2323,7 @@ rebuilds the acceptance and candidate before trusting a selected lock.
 <code>verified_lease()</code> repeats those checks after the consumer and refuses a
 changed closing proof. The host provider pins state and revocations for the
 entire context and authenticates their custody. A caller-created provider
-demonstrates behavior without establishing operational trust.</p>
+demonstrates behaviour without establishing operational trust.</p>
 <h2 id="closed-first-operation-dependencies">Closed first-operation dependencies<a class="headerlink" href="#closed-first-operation-dependencies" title="Permanent link">&para;</a></h2>
 <p><code>ExtractorRegistryV2</code> and <code>AdapterOperationsV2</code> accept only their empty
 bootstrap bodies or the fixed atomic-replacement candidate. The three declared
@@ -2351,7 +2351,7 @@ the extraction call returns, and every failure becomes a chained
 <code>PermissionError</code>. The direct callback API propagates callback errors.</p>
 <p>These APIs extract and verify read-only dependencies. They install no handler,
 write no replacement file, grant no permit and change no stable CLI or v1
-serialized contract. Actual execution still requires protected installed-code
+serialised contract. Actual execution still requires protected installed-code
 custody, current action applicability, grants, permits and final revalidation.</p>
 <p><a href="../selected-dispatch-applicability/">Selected dispatch applicability</a> composes
 the actual selected extractor with active admits, vetoes and constraints under

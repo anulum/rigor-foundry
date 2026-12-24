@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/anulum_logo_company.jpg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -2515,12 +2515,16 @@ report. Imported findings stay <code>unreviewed</code> candidates: nothing in th
 adjudicates them, and the audit report, the rule registry, the rule-pack digest
 and the SARIF export stay byte-identical.</p>
 <ul>
-<li><strong>Declared producers.</strong> CodeQL, Semgrep and Trivy are declared in code, each by
-  the driver name, version field, supported versions, exact <code>$schema</code> URI and root
-  <code>uriBaseId</code> that its real output uses. A version must be exactly
+<li><strong>Declared producers.</strong> ARCHITECTURA, CodeQL, Semgrep and Trivy are declared in
+  code, each by the driver name, version field, supported versions, exact <code>$schema</code>
+  URI and root <code>uriBaseId</code> that its real output uses. A version must be exactly
   <code>MAJOR.MINOR.PATCH</code> with no leading zero. Its major must be declared, and a
   major-zero producer declares its supported minors instead, since any 0.x minor
-  may change the format: Trivy 0.76 only. A file from another producer, with
+  may change the format: ARCHITECTURA 0.0 and Trivy 0.76 only. ARCHITECTURA also
+  declares its exit codes, 0 and 1, and its rules <code>dependency-cycle</code>,
+  <code>language-boundary</code> and <code>layer-order</code>. A run with another or no exit code is
+  refused as <code>undeclared-exit-code</code>, and a file that lists or uses another rule as
+  <code>undeclared-rule</code>. A file from another producer, with
   another driver, schema or version, or claiming different drivers in different
   runs is refused as a whole. RigorFoundry's own SARIF, in any run, is refused as
   a self-import.</li>

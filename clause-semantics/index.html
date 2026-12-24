@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/anulum_logo_company.jpg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -2408,7 +2408,7 @@ list; it does not select an operative policy or establish owner consent.
 record and rechecks the retained native source. The question must contain one
 exact <code>--- enforced_required ---</code> / <code>--- end ---</code> block with the selected classes
 and one <code>SCHVAĽUJEM effect-class-authority-requirement &lt;digest&gt;</code> decision line.
-The reply must be exactly that decision after NFC normalization and trimming
+The reply must be exactly that decision after NFC normalisation and trimming
 ASCII space, tab, CR and LF. The native reply must follow the question both in
 selected line order and declared UTC time. Decision lines are split on LF only;
 other Unicode line separators cannot create a decision line. <code>captured_at</code> remains declared record
@@ -2440,24 +2440,52 @@ selected-prefix rewrites, truncations and inode replacement refuse.</p>
 files can satisfy the structural relation. Authenticating the owner, selecting
 trusted transcript custody and expected digests, and repeating verification at
 final host admission are separate obligations. Fixture transcripts and parsed
-records do not enroll a live policy or ratify a pending technical decision.</p>
+records do not enrol a live policy or ratify a pending technical decision.</p>
 <h2 id="selected-semantics-lease">Selected semantics lease<a class="headerlink" href="#selected-semantics-lease" title="Permanent link">&para;</a></h2>
 <p><code>render_clause_semantics_question_v2()</code> presents the complete canonical body,
 its digest and warnings for veto exclusions. The exact approval line is
 <code>SCHVAĽUJEM clause-semantics-set &lt;body_digest&gt;</code>.
 <code>verify_clause_semantics_ratification_v2()</code> requires that full question and
 the exact later native human reply after NFC and surrounding ASCII whitespace
-normalization. It retains the native source limitations above; the proof is a
+normalisation. It retains the native source limitations above; the proof is a
 ratification dependency with <code>guard_admissible == False</code>.</p>
 <p><code>expand_clause_scope_v2()</code> resolves templates against the selected active
-project, owning group and exact registry generation. Its
-<code>registry-v1-interim</code> resolver accepts only the unprofiled v1 layout. A
-profiled registry is explicitly refused: this resolver does not implement its
-parent-layer contract and cannot guess coordination, workspace or exchange
-paths. Concrete target matching remains a separate consumer responsibility.
+project, owning group and exact registry generation. Both of its resolvers
+accept only the unprofiled v1 layout. A profiled registry is explicitly
+refused: they do not implement its parent-layer contract and cannot guess
+coordination, workspace or exchange paths. Concrete target matching remains a
+separate consumer responsibility.
 A veto or constraint target element wholly removed by its exclusions refuses;
 path containment uses component boundaries, and URL, endpoint and host
 exclusions require matching forms and exact values.</p>
+<p>The resolver version says where the deployment's coordination folder holds the
+records that <code>project-coordination</code> and <code>group-project-records</code> name:</p>
+<table>
+<thead>
+<tr>
+<th>Resolver version</th>
+<th>Session logs</th>
+<th>Handovers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>registry-v1-interim</code></td>
+<td><code>sessions/&lt;project&gt;</code></td>
+<td><code>handovers/&lt;project&gt;</code></td>
+</tr>
+<tr>
+<td><code>registry-v1-grouped-records</code></td>
+<td><code>session_logs/&lt;group&gt;/&lt;project&gt;</code></td>
+<td><code>session_handovers/&lt;group&gt;/&lt;project&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<p>A scope with one of these two forms is refused when the root does not have both
+areas of the selected layout as real directories. Otherwise a veto over folders
+that do not exist would forbid nothing. The folder of a project may be missing,
+because its first record creates it. The other areas of the coordination folder,
+such as reviews and decisions, belong to neither form; name them with <code>path:</code>.</p>
 <p><code>HostSelectedClauseSemanticsVerifierV2.verified_lease()</code> combines the selected
 rule-chain lease, signed reference binding, exact owner ratification and
 registry scope expansion. It checks them again after the consumer, including
@@ -2488,7 +2516,7 @@ established by constructing a state provider or returning this proof.</p>
 <p>Frozen Python record assignment does not protect the yielded state's instance
 dictionary. A coherent change to another separately valid signed and ratified
 set is refused by the closing proof comparison, even when the chain is the same.
-That check occurs after the consumer returns; effect authorization and host
+That check occurs after the consumer returns; effect authorisation and host
 custody therefore still need their own checks before an action.</p>
 
 

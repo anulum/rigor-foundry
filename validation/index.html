@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/anulum_logo_company.jpg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -2337,7 +2337,7 @@
 append-only advisory revision chains, CR001–CR006 over real Git and ignored
 storage, campaign replay, externally keyed Ed25519 pack emission, the complete
 CRA compliance-map template, EffectiveProfileLock binding, and
-ControlAssessment <code>needs-evidence</code> behavior. The ignored-state owner also
+ControlAssessment <code>needs-evidence</code> behaviour. The ignored-state owner also
 tests deterministic directory manifests, non-UTF-8-safe path encoding,
 symlink/special-file rejection, finite resource limits, exact content drift,
 and mutation between the first snapshot and locked CRA replay. New CRA modules
@@ -2360,8 +2360,11 @@ the full check and the actual single-folder and multi-root Extension Development
 statement, branch, function and line requirement for all production editor
 modules, scripts and tool configurations. Use <code>xvfb-run -a make preflight</code> on
 headless Linux. Fast Make preflight includes native checks and unit tests.
-Both preflights run the pinned Typos release (<code>make typos</code>), which
-<code>python -m tools.install_typos</code> installs.
+Both preflights run every static check of the hosted quality job, with the arguments of
+its workflow. A hosted command that <code>tools/hosted_checks.py</code> neither runs nor excludes
+with a reason stops them. <code>python -m tools.install_typos</code> installs the pinned Typos, and
+<a href="../ci-testing/#workflows-shell-scripts-and-container-definitions">CI testing</a> shows how
+to install the linters.
 Full Python preflight builds the documentation and validates a fresh wheel and
 source distribution in a temporary directory using the distribution CI checks.
 Make adds Node and VS Code verification. See
@@ -2401,12 +2404,12 @@ replay, fabricated signatures, unknown/not-yet-valid/revoked/expired keys,
 historical key validity, report and review expiry, contradictory review
 binding, transitive model-alias collapse, explicit unavailable evidence,
 aggregate status precedence, unsafe links, concurrent file-identity drift,
-oversized input, installed-style stdout/output behavior, and deterministic
+oversized input, installed-style stdout/output behaviour, and deterministic
 replay. Every offline-verification production owner retains direct 100% statement and branch
 coverage.</p>
 <p>Property assurance uses the hash-locked Hypothesis dependency through public
 production APIs. Dedicated owners cover strict protocol parsing, canonical
-serialization and digests, bounded condition evaluation, repository-relative
+serialisation and digests, bounded condition evaluation, repository-relative
 path confinement, digest-dependency graph validation, and rule-registry
 invariants. Each strategy has bounded examples and no timing deadline. A found
 counterexample must be reduced to a named deterministic regression before the
@@ -2565,7 +2568,7 @@ read-only bind mount with networking disabled. Load the selected image before
 running the smoke test.</p>
 <p>For the Linux x64 image comparison, use the verified Buildx installer and the
 same digest-pinned BuildKit image as the container workflow. The commit time
-sets the OCI image timestamp. The OCI exporter normalizes layer timestamps.
+sets the OCI image timestamp. The OCI exporter normalises layer timestamps.
 The Dockerfile omits local install logs and caches, clears the locked service
 account's password aging date and compiles Python modules with checked hashes.
 The runtime lock is copied with mode <code>0644</code> so checkout and archive
@@ -2574,7 +2577,7 @@ permissions produce the same image layer.</p>
 export one image layout. Choose a writable location for the archive.</p>
 <pre><code class="language-bash">python3 -m tools.install_buildx
 docker buildx create --name rigor-repro --driver docker-container \
-  --driver-opt image=moby/buildkit@sha256:2f5adac4ecd194d9f8c10b7b5d7bceb5186853db1b26e5abd3a657af0b7e26ec
+  --driver-opt image=moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
 epoch=&quot;$(git log -1 --format=%ct)&quot;
 docker buildx build --builder rigor-repro --platform linux/amd64 --no-cache \
   --provenance=false --sbom=false --build-arg &quot;SOURCE_DATE_EPOCH=$epoch&quot; \

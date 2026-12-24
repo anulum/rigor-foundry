@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/anulum_logo_company.jpg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -2417,7 +2417,7 @@ documents one cohesive owner, its direct dependency boundary, exact physical
 line count, and a concrete reassessment trigger. Registry rows do not suppress
 large-owner candidates. The self-contract requires exact coverage of the
 current candidate set; a mixed-responsibility owner must split.</p>
-<p>Adopter initialization is a separate, explicit write boundary. <code>bootstrap.py</code>
+<p>Adopter initialisation is a separate, explicit write boundary. <code>bootstrap.py</code>
 requires the caller to name the policy, canonical TODO, review ledger, and
 source/test roots; it creates only the absent policy and TODO through retained
 no-follow directory descriptors. It never infers applicability and rejects a
@@ -2448,7 +2448,7 @@ length-prefixed protocol domain and canonical digest bytes. Standard packs use
 <code>rigor-foundry.standard-pack.v1</code>; reviewer attestations use
 <code>rigor-foundry.reviewer-attestation.v1</code>. Public keys live in integrity-bound
 trust stores, and every clearance path reverifies the signature rather than
-trusting serialized booleans or proof labels. Raw-digest signatures and
+trusting serialised booleans or proof labels. Raw-digest signatures and
 domainless legacy envelopes are not accepted.</p>
 <p>The records stay separate so that missing evidence, accepted risk, failed
 controls, and completed remediation cannot be collapsed into a misleading
@@ -2615,44 +2615,52 @@ verified, and every result reports <code>structural-unverified</code>.</p>
 prior. The production genesis is a closed, policy-free object (<code>uwg.genesis.v1</code>:
 journal, epoch, leaf). An owner-held configuration (<code>uwg.genesis-config.v1</code>)
 binds its digest to the initial policy and to the reviewed list's digest.</p>
-<p>The verdict is <code>UNASSESSED</code> for any of the following:
-- a missing, malformed or non-canonical genesis or configuration;
-- a draft genesis;
-- a configuration that disagrees with the genesis or with the independent list
-  pin;
-- an unlisted or mismatched initial profile;
-- a rehearsal payload;
-- any supplied approval.</p>
-<p>Otherwise:
-- <code>WRONG_PRIOR</code> when the anchor does not cite the genesis digest, changes journal
-  or epoch, or does not start at position 1;
-- <code>NO_TRANSITION</code> (<code>genesis-policy-change</code>) for any other policy, which no
-  approval cures;
-- otherwise, structurally, <code>UNCHANGED</code>.</p>
+<p>The verdict is <code>UNASSESSED</code> for any of the following:</p>
+<ul>
+<li>a missing, malformed or non-canonical genesis or configuration;</li>
+<li>a draft genesis;</li>
+<li>a configuration that disagrees with the genesis or with the independent list
+  pin;</li>
+<li>an unlisted or mismatched initial profile;</li>
+<li>a rehearsal payload;</li>
+<li>any supplied approval.</li>
+</ul>
+<p>Otherwise:</p>
+<ul>
+<li><code>WRONG_PRIOR</code> when the anchor does not cite the genesis digest, changes journal
+  or epoch, or does not start at position 1;</li>
+<li><code>NO_TRANSITION</code> (<code>genesis-policy-change</code>) for any other policy, which no
+  approval cures;</li>
+<li>otherwise, structurally, <code>UNCHANGED</code>.</li>
+</ul>
 <p><code>rigor_foundry.witness_policy_evidence</code> assesses whether the evidence behind
 one anchor shows two independent computations. A trusted verifier supplies
 it, and every result says <code>verifier-supplied</code>: this module cannot tell
 verified identities from fabricated ones and grants nothing by itself.</p>
-<p>For each computation, the evidence names:
-- a principal: a user identifier on an enrolled host;
-- a process instance: boot identifier, process identifier and start time;
-- implementation and build pins.</p>
+<p>For each computation, the evidence names:</p>
+<ul>
+<li>a principal: a user identifier on an enrolled host;</li>
+<li>a process instance: boot identifier, process identifier and start time;</li>
+<li>implementation and build pins.</li>
+</ul>
 <p>For each role (<code>uwg_service</code>, <code>uwg_witness</code>), it names the verified stem and
 raw Ed25519 and ML-DSA-65 public components, the certificates, the scopes and
 the envelope digest.</p>
 <p>The profile must be the anchor's policy. The verdict is the first of these
-that applies:
-- <code>UNASSESSED</code> when any of that is missing or malformed, when the two roles'
+that applies:</p>
+<ul>
+<li><code>UNASSESSED</code> when any of that is missing or malformed, when the two roles'
   scope sets differ, or when a local placement spans two hosts. Equal scope
-  sets are a cross-check only; the required set is the verifier's.
-- <code>VERIFIER_NOT_INDEPENDENT</code> when one principal, process instance, key
-  component or envelope served both roles.
-- <code>HOST_PROOF_MISSING</code> when a separate placement has local-only host proof or
+  sets are a cross-check only; the required set is the verifier's.</li>
+<li><code>VERIFIER_NOT_INDEPENDENT</code> when one principal, process instance, key
+  component or envelope served both roles.</li>
+<li><code>HOST_PROOF_MISSING</code> when a separate placement has local-only host proof or
   one host, or a claimed enrolment or attestation does not name exactly the
-  hosts the two computations used.
-- <code>HARDWARE_UNPROVEN</code> when a key in claimed hardware custody lacks a record
-  bound to its exact bytes, or a record names a key in software custody.
-- Otherwise <code>EVIDENCE_CONSISTENT</code>.</p>
+  hosts the two computations used.</li>
+<li><code>HARDWARE_UNPROVEN</code> when a key in claimed hardware custody lacks a record
+  bound to its exact bytes, or a record names a key in software custody.</li>
+<li>Otherwise <code>EVIDENCE_CONSISTENT</code>.</li>
+</ul>
 <p>One host with separate accounts and software keys reaches
 <code>EVIDENCE_CONSISTENT</code>. Different accounts never imply different hosts.</p>
 

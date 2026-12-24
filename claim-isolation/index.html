@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/anulum_logo_company.jpg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -2251,14 +2251,14 @@ and observed through a read-only fleet view. Neither grants any execution
 authority; they prove disjointness and report state.</p>
 <h2 id="execution-claims">Execution claims<a class="headerlink" href="#execution-claims" title="Permanent link">&para;</a></h2>
 <p>An <code>ExecutionClaim</code> binds one repository, campaign, and remediation lane to a
-disjoint write set and a set of serialization keys, with an explicit expiry:</p>
+disjoint write set and a set of serialisation keys, with an explicit expiry:</p>
 <ul>
 <li><strong>Repository-bound.</strong> A claim never grants cross-repository authority. Two
   claims in different repositories never conflict, even on the same path.</li>
 <li><strong>Disjoint write sets.</strong> Two claims that hold at the same instant in one
   repository may not write equal, parent, or child paths.</li>
-<li><strong>Serialization keys.</strong> Two holding claims in one repository may not share a
-  serialization key; shared keys force serial execution.</li>
+<li><strong>Serialisation keys.</strong> Two holding claims in one repository may not share a
+  serialisation key; shared keys force serial execution.</li>
 <li><strong>Repository-relative paths only.</strong> Absolute paths and <code>..</code> traversal are
   rejected.</li>
 <li><strong>Lifecycle.</strong> A claim is <code>active</code>, then terminal — <code>completed</code>, <code>cancelled</code>,
@@ -2296,7 +2296,7 @@ conflicts rather than rejecting them, so an operator can see contention:</p>
 <li>holding claim ids grouped by repository and by campaign;</li>
 <li>stale (recoverable) and terminal claim ids;</li>
 <li>overlapping same-repository write conflicts;</li>
-<li>serialization keys held by more than one claim;</li>
+<li>serialisation keys held by more than one claim;</li>
 <li>prerequisite dependency edges.</li>
 </ul>
 <pre><code class="language-python">from rigor_foundry.fleet_view import fleet_view

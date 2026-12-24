@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/anulum_logo_company.jpg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -2228,7 +2228,7 @@ An empty source remains a member of the supplied cohort.</p>
 <p><code>policy_source_spans.SourceSpan1</code> binds a nonempty half-open byte interval
 <code>[start_byte, end_byte)</code> and its raw SHA-256. Its <code>build</code> method uses actual
 bytes; <code>from_dict</code> checks structural identity; <code>verify(payload)</code> additionally
-checks bounds and content. UTF8 character offsets and normalized newlines
+checks bounds and content. UTF8 character offsets and normalised newlines
 cannot substitute for original source bytes.
 <code>verify_policy_source_spans(paths, spans, budget=budget)</code> performs the bounded
 file reads and checks every supplied span, retaining selection order.</p>

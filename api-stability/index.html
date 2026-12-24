@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/anulum_logo_company.jpg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -2274,7 +2274,7 @@ is returned by:</p>
 
 manifest = public_api_manifest()
 </code></pre>
-<p>The broader 1.0 Python, CLI, and serialized-schema boundary is exposed
+<p>The broader 1.0 Python, CLI, and serialised-schema boundary is exposed
 by <code>rigor contract</code> and documented in the
 <a href="../stable-contract-1.0/">1.0 stable compatibility contract</a>. Source metadata
 declares package version <code>1.0.0</code>. The manifest describes compatibility; release
@@ -2309,7 +2309,7 @@ established <code>rigor_foundry.models.AuditPolicy</code> import and runtime mod
 remain unchanged. This split is an internal ownership change, not a public API
 migration.</p>
 <p>Within the same major release, these names will not be removed or silently
-rebound to an incompatible kind of object. Record fields and serialized
+rebound to an incompatible kind of object. Record fields and serialised
 protocols retain their own explicit schema/version contracts; stable import
 availability does not erase those migration boundaries.</p>
 <p><code>scan_repository(root, revision=commit_id)</code> also accepts a full local Git
@@ -2367,7 +2367,7 @@ admit a selected lock or an effect. See <a href="../rule-chain-candidate/">Rule-
 <p>Every other current <code>rigor_foundry.__all__</code> name is explicitly provisional.
 These APIs remain typed, documented where public, and covered by
 production-boundary tests. A minor release may refine or remove a provisional
-import after an explicit changelog entry. Any independently frozen serialized
+import after an explicit changelog entry. Any independently frozen serialised
 protocol retains its own compatibility and migration requirements.</p>
 <p>The module-level signed-acceptance, v2 candidate, effective-lock, selected-chain
 and selected-semantics APIs are also provisional. Their full runtime dependency
@@ -2378,13 +2378,13 @@ current digest-only <code>AuthorityClauseV2</code> remain unchanged.</p>
 <p>The module-level <code>condition_facts.ConditionFact</code>, <code>ConditionTruth</code> and
 <code>condition_evaluation.evaluate_condition_state</code> APIs are provisional. They
 evaluate supplied known, absent and unknown observations without changing the
-existing <code>ConditionExpression</code>1.1 Boolean behavior. The provisional module
+existing <code>ConditionExpression</code>1.1 Boolean behaviour. The provisional module
 command <code>python -m rigor_foundry.condition_evaluation_cli</code> uses its own explicit
 operand/result versions and is outside the frozen <code>rigor</code>1.0 command inventory.
 It never authenticates fact provenance or grants effects. See
 <a href="../condition-evaluation/">Conditions with partial observations</a>.</p>
 <p>Compatibility requires explicit selection of the new signed acceptance and
-host-state records. Identity-bearing reviewer key enrollment must agree with
+host-state records. Identity-bearing reviewer key enrolment must agree with
 its identity binding; case aliases cannot occupy separate reviewer bindings.
 The existing semantic-source proof wire retains its fields: the new consumer
 checks the nested discovery selection on its held source state. The interim
@@ -2392,7 +2392,7 @@ scope resolver explicitly refuses profiled registries instead of interpreting
 their layout with fixed v1 paths. Path-root derivation uses the explicit roots
 in either canonical registry schema.</p>
 <p>Consumers that need a provisional name should pin an exact RigorFoundry
-version and test the relevant schema or behavior rather than inferring
+version and test the relevant schema or behaviour rather than inferring
 compatibility from package import success.</p>
 <h2 id="deprecation-contract">Deprecation contract<a class="headerlink" href="#deprecation-contract" title="Permanent link">&para;</a></h2>
 <p>A stable name must remain exported while deprecated. Its lifecycle record must

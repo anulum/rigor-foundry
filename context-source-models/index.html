@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/anulum_logo_company.jpg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -2315,12 +2315,12 @@
 and independent repository states. They preserve exact source identities for a
 consumer that checks actual retained sources and installed ownership. Parsing a
 document checks its structure and digest; it does not authenticate a user task,
-install a producer or authorize an operation.</p>
+install a producer or authorise an operation.</p>
 <p>These records use schema <code>1.0</code>, distinct <code>object_kind</code> values, closed fields
 and a digest over every other field, including both headers. Their <code>reference()</code>
 methods return a versioned <code>typed-object-ref</code> with an independent <code>ref_digest</code>.
 An object ID is an identity rather than a filesystem locator. Directly created
-instances are revalidated when serialized or referenced.</p>
+instances are revalidated when serialised or referenced.</p>
 <h2 id="general-task-definitions">General task definitions<a class="headerlink" href="#general-task-definitions" title="Permanent link">&para;</a></h2>
 <p><code>task_definition.TaskDefinition1</code> contains the declared task ID and revision,
 actor IDs, project, owning group, root IDs, statement and lifecycle. Actor and
@@ -2346,7 +2346,7 @@ remediation task, finding, review or closure record.</p>
 <p><code>context_producer_contract.ContextProducerContract1</code> binds a producer ID and
 class, implementation ID and digest, supported source formats, subject kinds,
 exact fact names and inline <code>ContextRootBinding</code> records. These descriptors
-have no callback, executable, import path or enrollment field.</p>
+have no callback, executable, import path or enrolment field.</p>
 <table>
 <thead>
 <tr>
@@ -2389,7 +2389,7 @@ retain their original <code>gotm-project-registry.v1</code> or <code>project-reg
 versions and owning parsers. Source pairs, subjects and fact names are sorted
 and unique. Fact names are exact; wildcards and inferred descendant absence
 are refused. Identity-only contracts may have an empty fact domain.</p>
-<p>Root bindings retain project/group IDs, an exact normalized relative path and
+<p>Root bindings retain project/group IDs, an exact normalised relative path and
 a configured-scope digest. The installed consumer must compare them with the
 actual registry and complete configured roots. A task's chosen root cannot
 reduce the complete maintained-root, language or role domain.</p>

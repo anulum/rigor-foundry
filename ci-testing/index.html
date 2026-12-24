@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/anulum_logo_company.jpg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -2088,10 +2088,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#shell-scripts-and-container-definitions" class="md-nav__link">
+  <a href="#workflows-shell-scripts-and-container-definitions" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Shell scripts and container definitions
+        Workflows, shell scripts and container definitions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#yaml-markdown-and-toml-formats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        YAML, Markdown and TOML formats
       
     </span>
   </a>
@@ -2280,10 +2291,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#shell-scripts-and-container-definitions" class="md-nav__link">
+  <a href="#workflows-shell-scripts-and-container-definitions" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Shell scripts and container definitions
+        Workflows, shell scripts and container definitions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#yaml-markdown-and-toml-formats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        YAML, Markdown and TOML formats
       
     </span>
   </a>
@@ -2465,7 +2487,7 @@ source lifetimes. It measures the complete resolver and both owning test files
 at 100% statement and branch coverage, including all supported context formats,
 the separate component/corpus parser domains and reference-budget refusal.
 Keeping its coverage process separate preserves the documentation renderer's
-native dependency initialization. The source guard rejects removal, duplication,
+native dependency initialisation. The source guard rejects removal, duplication,
 conditional execution, a lower threshold or a reduced measured owner set.</p>
 <h2 id="interpreters-for-the-sealed-second-output-tests">Interpreters for the sealed second-output tests<a class="headerlink" href="#interpreters-for-the-sealed-second-output-tests" title="Permanent link">&para;</a></h2>
 <p>The tests of the sealed second-output channel, and of <code>import-sarif --execute</code>
@@ -2482,56 +2504,82 @@ strace, which holds the child on leaving one chosen system call.
 <code>tests/syscall_stop.py</code> waits until the child stays in tracing stop, makes a
 real filesystem change, and continues it with <code>SIGCONT</code>. Nothing in the child is
 replaced; only the moment is chosen.</p>
-<p><strong>How the test shards get strace.</strong>
-- Each <code>test</code> shard installs strace from Ubuntu's own pool with
+<p><strong>How the test shards get strace.</strong></p>
+<ul>
+<li>Each <code>test</code> shard installs strace from Ubuntu's own pool with
   <code>tools/install_strace.py</code>: Ubuntu noble's <code>strace</code> 6.8-0ubuntu2, verified by
   size and SHA-256. After <code>dpkg -i</code>, the step checks the installed executable's
-  digest.
-- Its dependency <code>libunwind8</code> is retained from a pin only when <code>dpkg-query</code>
+  digest.</li>
+<li>Its dependency <code>libunwind8</code> is retained from a pin only when <code>dpkg-query</code>
   finds it missing. Every other dependency must already be installed, so the
-  pinned set stays closed.
-- The job sets <code>RIGOR_REQUIRE_STRACE=1</code>. A shard without strace therefore fails,
-  where elsewhere these tests are skipped.</p>
-<h2 id="shell-scripts-and-container-definitions">Shell scripts and container definitions<a class="headerlink" href="#shell-scripts-and-container-definitions" title="Permanent link">&para;</a></h2>
+  pinned set stays closed.</li>
+<li>The job sets <code>RIGOR_REQUIRE_STRACE=1</code>. A shard without strace therefore fails,
+  where elsewhere these tests are skipped.</li>
+</ul>
+<h2 id="workflows-shell-scripts-and-container-definitions">Workflows, shell scripts and container definitions<a class="headerlink" href="#workflows-shell-scripts-and-container-definitions" title="Permanent link">&para;</a></h2>
 <p><code>python -m tools.check_shell_and_containers</code> (or <code>make lint-shell</code>) runs the pinned
-ShellCheck 0.12.0 and Hadolint 2.17.0 over the repository.</p>
+Actionlint 1.7.12, ShellCheck 0.12.0 and Hadolint 2.17.0 over the repository.</p>
 <ul>
+<li>Actionlint reads every workflow file and passes its shell steps to that ShellCheck.</li>
 <li>ShellCheck reads every shell script, found by its suffix or its interpreter line,
   and the <code>sh</code>, <code>bash</code>, <code>dash</code> and <code>ksh</code> steps of the composite actions, also when
-  <code>shell</code> is a template such as <code>bash -e {0}</code>. Actionlint already covers the workflow
-  files.</li>
+  <code>shell</code> is a template such as <code>bash -e {0}</code>. Actionlint does not read these steps.</li>
 <li>PowerShell (<code>pwsh</code>) and Python steps are left out, because ShellCheck cannot read
   them. A step in any other shell fails the check.</li>
 <li>Hadolint reads every file named like a Dockerfile or a Containerfile.</li>
-<li>Both report every severity. Configuration files, option variables such as
+<li>All three report every severity. Configuration files, option variables such as
   <code>SHELLCHECK_OPTS</code>, and Hadolint's inline ignore comments have no effect, and an
   executable with another digest is refused.</li>
 <li>An inline <code># shellcheck</code> directive fails the check, in a script, an action step or a
   workflow step, because ShellCheck has no option to ignore it.</li>
-<li>A repository without a shell script or without a container definition fails, so the
-  check never passes over an empty list.</li>
+<li>A repository without a workflow, a shell script or a container definition fails, so
+  the check never passes over an empty list.</li>
 </ul>
 <p>The quality workflow runs the check, and the test shards install the same executables
 for their tests. <code>tools/lint_executables.py</code> holds the release addresses and digests.
-To install both locally:</p>
-<pre><code class="language-bash">for name in shellcheck hadolint; do
+To install them locally:</p>
+<pre><code class="language-bash">for name in actionlint shellcheck hadolint taplo; do
   curl --proto '=https' --tlsv1.2 --fail --location --output &quot;$name.download&quot; \
     &quot;$(python -m tools.lint_executables url &quot;$name&quot;)&quot;
   python -m tools.lint_executables install &quot;$name&quot; --download &quot;$name.download&quot;
 done
 </code></pre>
+<h2 id="yaml-markdown-and-toml-formats">YAML, Markdown and TOML formats<a class="headerlink" href="#yaml-markdown-and-toml-formats" title="Permanent link">&para;</a></h2>
+<p><code>python -m tools.check_text_formats</code> (or <code>make lint-formats</code>) checks every YAML,
+Markdown and TOML file in the repository.</p>
+<ul>
+<li>yamllint and PyMarkdown come from the hash-locked environment, and Taplo 0.10.0 is
+  pinned in <code>tools/lint_executables.py</code> like ShellCheck and Hadolint. The Taplo release
+  has no published digest or signature, so its pin is trust on first use.</li>
+<li>The policies are <code>.yamllint.yaml</code>, <code>.pymarkdown.yaml</code> and <code>.taplo.toml</code> at the
+  repository root, each with the reason for every rule it relaxes.</li>
+<li>A settings file beside a checked file, an option variable or an inline comment has no
+  effect, and an inline yamllint directive fails the check.</li>
+<li>A Markdown file whose suffix is not exactly <code>.md</code> fails, because PyMarkdown does not
+  read it. TOML files are compared byte for byte, so other line ends than LF and a
+  missing final newline fail too.</li>
+<li>A repository without a file of one of the three kinds fails.</li>
+<li>The pages under <code>docs/</code> are also held to the rules of Python-Markdown, which builds the
+  site. A block inside a list has four spaces for each level, an item after a paragraph or
+  a deeper block has an empty line before it, and a fence is never inside a list. Text in
+  a code block that is made by indentation is not judged; the pages use fences.</li>
+</ul>
+<p>To rewrite a TOML file in the accepted format, run
+<code>taplo fmt --config .taplo.toml FILE</code>.</p>
 <h2 id="security-insights-schema">Security Insights schema<a class="headerlink" href="#security-insights-schema" title="Permanent link">&para;</a></h2>
-<p><code>SECURITY-INSIGHTS.yml</code> is checked twice.
-- <strong>Quality workflow.</strong> The step "Security Insights schema (pinned CUE)" installs
+<p><code>SECURITY-INSIGHTS.yml</code> is checked twice.</p>
+<ul>
+<li><strong>Quality workflow.</strong> The step "Security Insights schema (pinned CUE)" installs
   CUE 0.18.1 with <code>tools/install_cue.py</code>, fetches the v2.2.0 <code>schema.cue</code> by its
   exact commit URL and checks its SHA-256, then runs
   <code>python3 -m tools.check_security_insights check</code>. That runs
   <code>cue vet -d '#SecurityInsights'</code>: the schema holds only definitions, so vetting
-  without the root definition would accept almost any document.
-- <strong>Test shards.</strong> They install the same CUE, fetch the same schema into
+  without the root definition would accept almost any document.</li>
+<li><strong>Test shards.</strong> They install the same CUE, fetch the same schema into
   <code>RIGOR_SECURITY_INSIGHTS_SCHEMA_PATH</code>, and run <code>tests/test_security_insights.py</code>.
   The tests check the document against the schema and against the repository
-  files its values rest on.</p>
+  files its values rest on.</li>
+</ul>
 <p>Locally, run <code>python -m tools.install_cue</code>, fetch the schema with
 <code>python -m tools.check_security_insights url</code> and <code>sha256</code>, and set
 <code>RIGOR_SECURITY_INSIGHTS_SCHEMA_PATH</code> to the verified copy.</p>
@@ -2542,10 +2590,12 @@ repeated as a whole.</p>
 <li><strong>Installers.</strong> The <code>tools/install_*.py</code> programs fetch through
   <code>tools/pinned_download.py</code>. It makes five attempts and waits 2, 4, 8 and 16 seconds
   between them, with one line on standard error for each. It repeats a refused, reset or
-  timed-out connection, a body that ends early and an HTTP 5xx.</li>
-<li><strong>What is final.</strong> An HTTP 4xx, a wrong size and a failure to write end the download at
-  once. So does an address outside the asset's own HTTPS hosts, before any connection to
-  it. The installer then compares the digest.</li>
+  timed-out connection, a body that ends early, an HTTP 429 and an HTTP 5xx.</li>
+<li><strong><code>Retry-After</code>.</strong> A longer wait that the server asks for replaces the own one, up to
+  the time limit of the asset, 30 seconds. An HTTP 429 that asks for more is final.</li>
+<li><strong>What is final.</strong> Every other HTTP 4xx, a wrong size and a failure to write end the
+  download at once. So does an address outside the asset's own HTTPS hosts, before any
+  connection to it. The installer then compares the digest.</li>
 <li><strong>curl in steps.</strong> Every curl call of a workflow or composite action carries
   <code>--retry 5 --retry-all-errors</code>, <code>--connect-timeout</code> and <code>--max-time</code>. curl repeats every
   failure this way, an HTTP 404 included. <code>--retry</code> alone would not repeat a reset
