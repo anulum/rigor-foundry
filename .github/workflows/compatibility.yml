@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — the package with other dependency versions and on another architecture
+
+name: Compatibility
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/compatibility.yml
+      - pyproject.toml
+      - requirements/test.in
+      - tools/dependent_tests.py
+      - tools/run_compatibility_lane.sh
+  schedule:
+    - cron: "41 4 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compatibility-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lane:
+    name: ${{ matrix.lane }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The lowest version of each direct dependency that pyproject.toml declares.
+          - lane: lowest
+            resolution: lowest-direct
+            runner: ubuntu-24.04
+            python-version: 3.11.15
+          # A canary: the newest version of every dependency that exists on the day of the run.
+          - lane: canary
+            resolution: highest
+            runner: ubuntu-24.04
+            python-version: 3.13.14
+          - lane: arm64
+            resolution: highest
+            runner: ubuntu-24.04-arm
+            python-version: 3.12.13
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            requirements/bootstrap.txt
+            requirements/ci.txt
+      - name: Install hash-locked uv
+        run: |
+          python -m pip install --require-hashes -r requirements/bootstrap.txt
+          python -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt
+      - name: Test the installed package with these versions
+        env:
+          RESOLUTION: ${{ matrix.resolution }}
+        run: bash tools/run_compatibility_lane.sh "$RESOLUTION" "$RUNNER_TEMP/lane"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() }}
+        with:
+          name: compatibility-${{ matrix.lane }}
+          path: |
+            ${{ runner.temp }}/lane/resolved.txt
+            ${{ runner.temp }}/lane/tests.xml
+          if-no-files-found: warn
+          retention-days: 14

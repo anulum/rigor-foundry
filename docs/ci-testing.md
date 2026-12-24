@@ -218,6 +218,24 @@ To rewrite a TOML file in the accepted format, run
 `.vale/styles/House/PlainLanguage.yml` names phrases that say nothing. Code in a page is not
 read, and a comment that switches Vale off fails the check.
 
+## Other dependency versions and ARM64
+
+The locks hold one version of each dependency, while `pyproject.toml` allows a range. The
+workflow `compatibility.yml` installs the built package with all extras in three lanes, every
+week and after a change of the declared dependencies:
+
+- `lowest` takes the lowest version of each direct dependency that `pyproject.toml` declares;
+- `canary` takes the newest version of every dependency that exists on that day;
+- `arm64` does the same on an ARM64 machine.
+
+`python -m tools.dependent_tests` chooses the tests: every file that imports a module of the
+package which itself imports another distribution. They run against the installed package.
+To run a lane here, with `uv` on the path:
+
+```bash
+bash tools/run_compatibility_lane.sh lowest-direct /tmp/lowest
+```
+
 ## Development container
 
 The workflow `devcontainer.yml` builds the image of `.devcontainer`, sets it up with the

@@ -103,6 +103,13 @@
         "atheris"
       ]
     },
+    ".github/workflows/compatibility.yml": {
+      "owner": "@anulum",
+      "category": "test",
+      "jobs": [
+        "lane"
+      ]
+    },
     ".github/workflows/devcontainer.yml": {
       "owner": "@anulum",
       "category": "container",
