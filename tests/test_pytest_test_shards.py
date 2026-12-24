@@ -71,7 +71,7 @@ def test_actual_final_collection_has_disjoint_complete_parameterized_shards(
         "import json, pytest\nfrom pathlib import Path\n" + collection_hook
     )
     control = subprocess.run(
-        [sys.executable, "-m", "pytest", "tests", "--collect-only", "-q"],
+        [sys.executable, "-m", "pytest", "tests", "--collect-only", "-q", "-p", "no:randomly"],
         cwd=root,
         env=shard_environment(root),
         capture_output=True,
@@ -342,10 +342,17 @@ def test_real_job_argument_subtests_preserve_parent_phases_and_junit_counts(
     shutil.copy2(ROOT / "pyproject.toml", root / "pyproject.toml")
     assert (root / name).read_bytes() == (ROOT / name).read_bytes()
     monkeypatch.chdir(root)
+    # Another test file may have imported the plugin in this process. Its own assertions
+    # then stay as they are, and nothing here reads them.
+    imported = (
+        "ignore:Module already imported so cannot be rewritten:pytest.PytestAssertRewriteWarning"
+    )
     result = pytest.main(
         [
             name,
             "-q",
+            "-W",
+            imported,
             "--import-mode=importlib",
             "-p",
             "tools.pytest_native_tests",

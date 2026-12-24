@@ -132,6 +132,11 @@ def serve_https(
             self.request = context.wrap_socket(self.request, server_side=True)
             super().setup()
 
+        def finish(self) -> None:
+            """Close the encrypted connection, which the server does not know."""
+            super().finish()
+            self.request.close()
+
         def do_GET(self) -> None:
             """Answer the request."""
             respond(self)

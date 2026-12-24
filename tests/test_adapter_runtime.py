@@ -210,23 +210,22 @@ def test_an_interrupted_stream_ends_the_sandbox_before_it_propagates(tmp_path: P
     tmp_path : Path
         Owned allocation the sandbox may write to.
     """
-    child = subprocess.Popen(
+    with subprocess.Popen(
         [sys.executable, "-c", RUN_INTERRUPTED, str(tmp_path)],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-    )
-    try:
-        deadline = time.monotonic() + HANG_GUARD_SECONDS
-        while not (tmp_path / "beats").exists() and time.monotonic() < deadline:
-            time.sleep(0.05)
-        assert (tmp_path / "beats").exists()
-        child.send_signal(signal.SIGINT)
-        stdout, stderr = child.communicate(timeout=HANG_GUARD_SECONDS)
-    finally:
-        if child.poll() is None:
+    ) as child:
+        try:
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
+            while not (tmp_path / "beats").exists() and time.monotonic() < deadline:
+                assert child.poll() is None, "the child ended before its first beat"
+                time.sleep(0.05)
+            assert (tmp_path / "beats").exists()
+            child.send_signal(signal.SIGINT)
+            stdout, stderr = child.communicate(timeout=HANG_GUARD_SECONDS)
+        finally:
             child.kill()
-            child.communicate()
     assert child.returncode == 0, stderr
     assert stdout.decode().splitlines()[-1] == "interrupted stopped"
 
