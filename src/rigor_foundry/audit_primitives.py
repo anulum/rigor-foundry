@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from typing import Literal, cast
 
 # Report 1.4 adds related_anchors; 1.3 stays readable for historical reports (report diff).
@@ -87,6 +88,10 @@ AUDIT_DOMAINS: tuple[str, ...] = (
 )
 
 
+# json.loads turns an escape such as "\ud800" into a character that no UTF-8 file can hold.
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
 def _canonical_json(value: object) -> str:
     """Return deterministic compact JSON for identifiers and digests."""
     return json.dumps(
@@ -100,13 +105,26 @@ def _canonical_json(value: object) -> str:
 
 def _sha256(value: object) -> str:
     """Return the SHA-256 digest of one canonical JSON value."""
-    return hashlib.sha256(_canonical_json(value).encode("utf-8")).hexdigest()
+    try:
+        data = _canonical_json(value).encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError("a record must not contain an unpaired surrogate") from None
+    return hashlib.sha256(data).hexdigest()
+
+
+def _encodable(text: str, field: str) -> str:
+    """Return a text that UTF-8 can hold, which JSON escapes do not promise."""
+    if _SURROGATE.search(text):
+        raise ValueError(f"{field} must not contain an unpaired surrogate")
+    return text
 
 
 def _mapping(value: object, field: str) -> dict[str, object]:
     """Return ``value`` as a string-keyed mapping or reject it."""
     if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
         raise ValueError(f"{field} must be an object with string keys")
+    for key in value:
+        _encodable(key, f"{field} keys")
     return cast(dict[str, object], value)
 
 
@@ -114,7 +132,7 @@ def _string(value: object, field: str, *, allow_empty: bool = False) -> str:
     """Return one validated string field."""
     if not isinstance(value, str) or (not allow_empty and not value.strip()):
         raise ValueError(f"{field} must be a non-empty string")
-    return value
+    return _encodable(value, field)
 
 
 def _integer(value: object, field: str, *, minimum: int = 0) -> int:
@@ -128,7 +146,7 @@ def _string_tuple(value: object, field: str) -> tuple[str, ...]:
     """Return one validated string-array field."""
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         raise ValueError(f"{field} must be a string array")
-    return tuple(cast(list[str], value))
+    return tuple(_encodable(item, f"{field} items") for item in cast(list[str], value))
 
 
 def canonical_digest(value: object) -> str:

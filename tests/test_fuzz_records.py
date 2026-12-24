@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
@@ -36,6 +36,20 @@ TARGETS = pytest.mark.parametrize(
 )
 
 
+def _half_characters(value: Any) -> Iterator[Any]:
+    """Yield copies of a document, each with half of a character in one text or field name."""
+    entries = list(value.items() if isinstance(value, dict) else enumerate(value))
+    for position, (key, child) in enumerate(entries):
+        others = entries[:position] + entries[position + 1 :]
+        changed = [(key, f"{child}\ud800")]
+        if isinstance(child, dict | list):
+            changed = [(key, item) for item in _half_characters(child)]
+        if isinstance(value, dict):
+            yield from (dict([*others, entry]) for entry in [*changed, (f"{key}\ud800", child)])
+        else:
+            yield from ([*value[:position], item, *value[position + 1 :]] for _, item in changed)
+
+
 def _cut(data: bytes, max_size: int) -> bytes:
     """Return the start of the input, the smallest of all changes to bytes."""
     return data[: max_size // 2]
@@ -48,6 +62,19 @@ def test_a_parser_accepts_its_record(
     """Every change starts from a record that gets through the whole parser."""
     assert refusals
     assert parser(json.loads(json.dumps(record()))).to_dict() == record()
+
+
+@TARGETS
+def test_half_of_a_character_is_refused_wherever_it_stands(
+    record: Callable[[], dict[str, object]], parser: Callable[[object], Any], refusals: int
+) -> None:
+    """The refusal is ours: an error of the codec would show that a check was missing."""
+    changed = list(_half_characters(record()))
+    assert len(changed) > refusals // 2
+    for document in changed:
+        with pytest.raises(ValueError) as caught:
+            parser(document)
+        assert not isinstance(caught.value, UnicodeError)
 
 
 @TARGETS

@@ -22,7 +22,8 @@ from collections.abc import Callable
 # A hardened parser may reject adversarial input with ValueError (its fail-closed
 # contract; UnicodeDecodeError and json.JSONDecodeError are ValueError subclasses)
 # or RecursionError (CPython's bounded response to deeply nested input, not a
-# parser defect). Any other exception is a finding.
+# parser defect). Any other exception is a finding. So is a UnicodeError of the parser
+# itself: a text that cannot be written needs a refusal in our own words.
 _TOLERATED = (ValueError, RecursionError)
 
 
@@ -34,6 +35,8 @@ def fuzz_mapping_parser(data: bytes, parser: Callable[[object], object]) -> None
         return
     try:
         parser(payload)
+    except UnicodeError:
+        raise
     except _TOLERATED:
         return
 
@@ -46,5 +49,7 @@ def fuzz_text_parser(data: bytes, parser: Callable[[str], object]) -> None:
         return
     try:
         parser(text)
+    except UnicodeError:
+        raise
     except _TOLERATED:
         return

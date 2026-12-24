@@ -8,6 +8,7 @@
 """Verify canonical digests, strict fields, and the compatibility facade."""
 
 import hashlib
+import json
 
 import pytest
 
@@ -54,6 +55,28 @@ def test_strict_field_validators_reject_ambiguous_values() -> None:
     with pytest.raises(ValueError, match="fields"):
         require_exact_fields({"expected": 1, "unknown": 2}, frozenset({"expected"}), "record")
     require_exact_fields({"expected": 1}, frozenset({"expected"}), "record")
+
+
+@pytest.mark.parametrize("text", ["\ud800", "name\udfff", "\ude00\ud83d"])
+def test_a_text_that_no_file_can_hold_is_refused(text: str) -> None:
+    """JSON escapes can spell half of a character, which UTF-8 cannot write."""
+    refusal = "must not contain an unpaired surrogate"
+    with pytest.raises(ValueError, match=f"record.name {refusal}"):
+        require_string(text, "record.name", allow_empty=True)
+    with pytest.raises(ValueError, match=f"record.names items {refusal}"):
+        require_string_tuple(["name", text], "record.names")
+    with pytest.raises(ValueError, match=f"record keys {refusal}"):
+        require_mapping({"name": 1, text: 2}, "record")
+    with pytest.raises(ValueError, match=f"a record {refusal}") as caught:
+        canonical_digest({"name": [text]})
+    assert type(caught.value) is ValueError
+
+
+def test_a_whole_character_outside_the_basic_plane_is_accepted() -> None:
+    """The two escapes of one character become that character."""
+    text = json.loads('"\\ud83d\\ude00"')
+    assert require_string(text, "record.name") == "\N{GRINNING FACE}"
+    assert canonical_digest(text) == hashlib.sha256(f'"{text}"'.encode()).hexdigest()
 
 
 def test_models_facade_preserves_protocol_primitive_exports() -> None:
