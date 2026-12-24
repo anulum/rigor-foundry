@@ -54,6 +54,9 @@ def test_an_environment_is_described_by_its_files(folder: Path, tmp_path: Path) 
             ]
         )
     ]
+    others = environment.distribution("zeta-lib")["files"]
+    assert isinstance(others, list)
+    assert "../../../bin/Zeta" not in [item["path"] for item in others]
     assert environment.member({"git": "a" * 64, "aide": "b" * 64}) == {
         "kind": "python-distribution",
         "implementation": sys.implementation.name,
@@ -78,14 +81,15 @@ def test_a_file_that_no_record_names_is_listed(folder: Path, tmp_path: Path) -> 
     """A module or path file beside the packages is not silent; a cache is."""
     (folder / "extra.py").write_text("X = 1\n", encoding="utf-8")
     (folder / "ordinantia" / "added.pyc").write_bytes(b"code")
-    (folder / "start.pth").write_text("# note\n\nimport os\n../\n", encoding="utf-8")
+    started = "# note\n#/../../../../../..\n\nimport os\n../\n"
+    (folder / "start.pth").write_text(started, encoding="utf-8")
     cache = folder / "ordinantia" / "__pycache__"
     cache.mkdir()
     (cache / "scanner.cpython-314.pyc").write_bytes(b"cached")
     assert read_python_environment(tmp_path / "tool").unlisted == (
         {"path": "extra.py", "sha256": _sha256("X = 1\n")},
         {"path": "ordinantia/added.pyc", "sha256": _sha256("code")},
-        {"path": "start.pth", "sha256": _sha256("# note\n\nimport os\n../\n")},
+        {"path": "start.pth", "sha256": _sha256(started)},
     )
 
 
@@ -174,6 +178,7 @@ def _second_folder(folder: Path) -> None:
         ),
         (lambda folder: install(folder, version="0.2.0"), "ordinantia is installed twice"),
         (_change("away.pth", "../../../..\n"), "away.pth adds a folder outside"),
+        (_change("away.pth", "imported/../../../../../..\n"), "away.pth adds a folder outside"),
         (_settings("include-system-site-packages = true\n"), "includes the system's packages"),
         (_settings("home = /usr/bin\n"), "includes the system's packages"),
         (lambda folder: (folder.parents[2] / "pyvenv.cfg").unlink(), "not a virtual environment"),

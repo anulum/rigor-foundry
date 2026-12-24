@@ -88,6 +88,13 @@ def test_the_pinned_digest_refuses_any_other_registry() -> None:
         parse_registry(registry_bytes())
 
 
+def _without_identifier() -> dict[str, Any]:
+    """Return a registry whose first standard has no identifier at all."""
+    document = registry_document()
+    del document["standards"][0]["standard_id"]
+    return document
+
+
 def _duplicate() -> dict[str, Any]:
     """Return a registry that lists one standard twice."""
     document = registry_document()
@@ -103,6 +110,7 @@ def _duplicate() -> dict[str, Any]:
         (b'{"standards": []}', "holds no standards list"),
         (b'{"standards": [1]}', "is not an object"),
         (registry_bytes(changed_registry(standard_id="")), "lacks a standard_id"),
+        (registry_bytes(_without_identifier()), "standard None lacks a standard_id"),
         (registry_bytes(_duplicate()), "appears twice"),
         (registry_bytes(changed_registry(**{"class": "LATER"})), "unknown class"),
         (registry_bytes(changed_registry(scope_domain="")), "lacks a scope_domain"),
@@ -115,6 +123,7 @@ def _duplicate() -> dict[str, Any]:
         ),
         (registry_bytes(changed_registry(remediation=[])), "remediation must hold exactly"),
         (registry_bytes(changed_registry(semver="")), "standard 'sbom-core' lacks a semver"),
+        (registry_bytes(changed_registry(semver=1.1)), "standard 'sbom-core' lacks a semver"),
         (registry_bytes(changed_registry(**{"class": ["NOW"]})), "unknown class"),
         (registry_bytes(changed_registry(practice_id="x")), "practice 'x' stands in the wrong"),
         (registry_bytes({**registry_document(), "practices": {}}), "practices are not a list"),
@@ -146,6 +155,12 @@ def _duplicate() -> dict[str, Any]:
         ),
         (
             registry_bytes(registry_with_practices(practice_entry("a", ["F04", ""]))),
+            "practice 'a' lacks a list of checker rows",
+        ),
+        (
+            registry_bytes(
+                registry_with_practices({**practice_entry("a", []), "checker_rows": ["F04", 5]})
+            ),
             "practice 'a' lacks a list of checker rows",
         ),
         (

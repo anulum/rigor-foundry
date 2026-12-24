@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -137,9 +138,12 @@ def test_the_command_writes_a_lock_once(
     """The file is a lock with the repository's facts, and an existing one stays."""
     files = _files()
     command = Command(tmp_path, files)
+    started = datetime.now(UTC).replace(microsecond=0)
     assert command.run() == 0
     out = tmp_path / "lock.json"
     lock = EffectiveProfileLock.from_dict(json.loads(out.read_bytes()))
+    resolved = datetime.strptime(lock.resolved_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    assert started <= resolved <= datetime.now(UTC)
     assert lock.repository_facts is not None
     assert lock.repository_facts.to_dict() == {
         "repository": "demo",

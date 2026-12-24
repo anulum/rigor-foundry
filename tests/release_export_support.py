@@ -147,6 +147,7 @@ class Parts:
 
     ``facts`` changes the repository facts of the lock; None leaves them out.
     ``audited_tools`` are the adapter locks that the audit reads; None gives it none.
+    ``locked_tools`` are the tools that the lock names.
     """
 
     claims: Mapping[str, Mapping[str, str]] = field(
@@ -162,6 +163,7 @@ class Parts:
     tag: str | None = "v1.2.0"
     facts: Mapping[str, str] | None = field(default_factory=dict)
     audited_tools: tuple[AdapterLock, ...] | None = (scanner(),)
+    locked_tools: tuple[AdapterLock, ...] = (scanner(),)
 
 
 @dataclass(frozen=True)
@@ -226,7 +228,7 @@ def _lock(audit: Mapping[str, Any], packs: tuple[StandardPack, ...], parts: Part
         verifications=tuple(
             PackVerification.build(pack=pack, trust_store=store, verified_at=now) for pack in packs
         ),
-        adapters=(scanner(),),
+        adapters=parts.locked_tools,
         variables=(),
         controls=tuple(
             EffectiveControl.build(

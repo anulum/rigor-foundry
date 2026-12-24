@@ -28,6 +28,7 @@ from standards_support import (
     tier0_result_for,
 )
 
+from rigor_foundry.condition_language import ConditionExpression
 from rigor_foundry.git_provenance import GitRunner
 from rigor_foundry.standards_applicability import parse_repository_profile
 from rigor_foundry.standards_audit import (
@@ -139,6 +140,36 @@ def test_each_practice_reports_the_rows_of_its_own_commit(tree: CommittedTree) -
     assert typing["checker_rows"] == {"F04": "y"}
     assert _codes(typing)[2] == "practice-rows-met"
     assert {entry["status"] for entry in (tests, signed, typing)} == {"check"}
+
+
+def test_a_practice_keeps_the_version_mode_and_condition_of_its_control(
+    tree: CommittedTree,
+) -> None:
+    """Take all three from the registry's control, and the kind from the audited repository."""
+    condition = ConditionExpression.build("eq", reference="repo.kind", value="website").to_dict()
+    document = registry_with_practices(
+        practice_entry("page-weight", ["F04"], semver="2.1.0", mode="deny", condition=condition),
+    )
+    (entry,) = _audit(tree, document)["practices"]
+    assert (entry["version"], entry["mode"]) == ("2.1.0", "deny")
+    assert entry["applicability"] == "not-applicable"
+
+
+def test_practices_of_several_packs_come_in_the_order_of_their_names(
+    tree: CommittedTree,
+) -> None:
+    """List every pack's practices together, however the registry orders its entries."""
+    document = registry_with_practices(
+        practice_entry("typed-code", ["F04"]),
+        practice_entry("z-last-of-the-first-pack", [], pack_id="agents"),
+        practice_entry("signed-work", ["F20"], pack_id="domain"),
+    )
+    result = _audit(tree, document, packs=("core", "domain", "practices", "agents"))
+    assert [entry["control_id"] for entry in result["practices"]] == [
+        "agents/z-last-of-the-first-pack",
+        "domain/signed-work",
+        "practices/typed-code",
+    ]
 
 
 def test_a_row_the_checker_lacks_leaves_the_practice_open(tree: CommittedTree) -> None:

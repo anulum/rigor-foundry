@@ -318,6 +318,8 @@ def test_malformed_facts_are_refused(field: str, value: object) -> None:
         zip(FIELDS, ("demo", "flagship", "a" * 64, "b" * 64), strict=True)
     )
     assert LockedRepository.from_dict(facts).to_dict() == facts
+    with pytest.raises(ValueError, match="has missing or unknown fields"):
+        LockedRepository.from_dict({**facts, "more": value})
     with pytest.raises(ValueError, match=rf"repository_facts\.{field}"):
         LockedRepository.from_dict({**facts, field: value})
     with pytest.raises(ValueError, match=rf"repository_facts\.{field}"):

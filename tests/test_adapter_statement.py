@@ -74,6 +74,7 @@ def test_a_statement_is_read_back_from_its_bytes() -> None:
     """The canonical bytes hold the whole statement."""
     statement = parse_adapter_statement(json.dumps(EXAMPLE["statement"]).encode())
     assert parse_adapter_statement(statement_bytes(statement)) == statement
+    assert statement_bytes(statement).endswith(b"}\n")
     assert json.loads(statement_bytes(statement)) == EXAMPLE["statement"]
 
 
@@ -83,6 +84,34 @@ def test_a_development_version_of_a_distribution_is_locked() -> None:
     lock = parse_adapter_statement(json.dumps(document).encode()).lock()
     assert lock.version == "0.2.0.dev1"
     assert parse_adapter_locks(render_adapter_locks((lock,)).encode()).locks == (lock,)
+
+
+def test_a_commit_has_exactly_forty_digits() -> None:
+    """A longer text that begins like a commit names none."""
+    made_by = {**EXAMPLE["statement"]["made_by"], "revision": "a" * 41}
+    document = {**EXAMPLE["statement"], "made_by": made_by}
+    with pytest.raises(ValueError, match="made_by needs a 40-digit commit"):
+        parse_adapter_statement(json.dumps(document).encode())
+
+
+def _with_packs(*digests: str) -> bytes:
+    """Return the example as the statement of a run with these rule packs."""
+    files = [{"role": "pack", "sha256": digest} for digest in digests]
+    return json.dumps({**EXAMPLE["statement"], "config": {"files": files}}).encode()
+
+
+def test_rule_files_of_one_role_follow_each_other_by_digest() -> None:
+    """Two packs have one order, so two tools write the same statement."""
+    assert parse_adapter_statement(_with_packs("a" * 64, "b" * 64)).lock().config_digest
+    for digests in (("b" * 64, "a" * 64), ("a" * 64, "a" * 64)):
+        with pytest.raises(ValueError, match=r"config\.files must be sorted and name nothing"):
+            parse_adapter_statement(_with_packs(*digests))
+
+
+def test_a_digest_has_exactly_64_digits() -> None:
+    """A longer text that begins like a digest names no file."""
+    with pytest.raises(ValueError, match=r"config\.files\.sha256 is not a SHA-256"):
+        parse_adapter_statement(_with_packs("a" * 65))
 
 
 def test_every_refused_case_has_its_reason() -> None:

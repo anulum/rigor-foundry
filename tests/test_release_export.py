@@ -317,6 +317,14 @@ def test_a_lock_of_other_tools_is_refused(
         _export(build_release(tmp_path / "demo", Parts(audited_tools=tools)))
 
 
+def test_a_release_without_tools_is_exported(tmp_path: Path) -> None:
+    """A lock that names no tool agrees with an audit that read no adapter locks."""
+    parts = Parts(audited_tools=None, locked_tools=())
+    release = build_release(tmp_path / "demo", parts)
+    assert json.loads(release.files.audit)["inputs"]["adapter_locks_sha256"] is None
+    assert set(_statuses(_export(release))) == set(CONTROLS)
+
+
 def test_a_lock_cannot_leave_out_what_the_audit_does_not_rule_out(release: Release) -> None:
     """A duty is not dropped without a word, nor one whose applicability is still open."""
     controls = json.loads(release.files.audit)["controls"]

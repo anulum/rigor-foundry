@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from rigor_foundry.audit_primitives import AUDIT_DOMAINS
 from rigor_foundry.gate_commands import GATE_TOOLS, CommandRefused, GateCall, GateTool
 from rigor_foundry.git_provenance import GitRunner
 from rigor_foundry.stable_contract import PROVISIONAL_CLI_COMMANDS
@@ -110,6 +111,23 @@ def test_a_call_and_a_tool_cannot_be_changed() -> None:
 def test_every_option_of_the_audit_has_a_role() -> None:
     """A new option of the command needs a decision about its role."""
     assert set(RIGOR.options) == set(PROVISIONAL_CLI_COMMANDS["standards-audit"].options)
+
+
+def test_only_a_file_with_rules_is_recorded_by_its_content(tmp_path: Path) -> None:
+    """The locks that a run is held to are no rules of it, and a name stays readable."""
+    locks = tmp_path / "locks"
+    locks.write_text("{}", encoding="utf-8")
+    argv = ("rigor", "standards-audit", "--adapter-locks", str(locks), "--name", "Demo")
+    call = RIGOR.read(argv)
+    assert " ".join(call.argv) == "rigor standards-audit --adapter-locks {path} --name Demo"
+    assert call.rules == ()
+
+
+@pytest.mark.parametrize("tool", [RIGOR, SCANNER], ids=["audit", "scanner"])
+def test_a_tool_answers_for_every_domain_but_module_size(tool: GateTool) -> None:
+    """No control about module size asks for either tool."""
+    assert set(AUDIT_DOMAINS) - set(tool.domains) == {"godfile-responsibility"}
+    assert list(tool.domains) == sorted(tool.domains)
 
 
 def test_the_scanner_has_no_rules_and_starts_nothing() -> None:

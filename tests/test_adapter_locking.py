@@ -68,12 +68,12 @@ class Host:
         """Write the document of the runs."""
         (self.root / "runs.json").write_text(json.dumps(document), encoding="utf-8")
 
-    def state(self, adapter: str) -> int:
+    def state(self, adapter: str, revision: str = COMMIT) -> int:
         """Write the statement of one tool."""
         return main(
             [
                 *("adapter-statement", "--runs", str(self.root / "runs.json")),
-                *("--adapter", adapter, "--revision", COMMIT),
+                *("--adapter", adapter, "--revision", revision),
                 *("--out", str(self.root / f"{adapter}.json")),
             ]
         )
@@ -226,6 +226,17 @@ def test_every_run_has_one_statement(host: Host, capsys: pytest.CaptureFixture[s
     assert differences(*BOTH) == ["ordinantia-scanner has a statement but no run"]
     assert host.state("ordinantia-scanner") == 2
     assert "the runs hold none of ordinantia-scanner" in capsys.readouterr().err
+
+
+def test_a_statement_that_its_reader_refuses_is_not_written(
+    host: Host, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The name of a branch says nothing about the commit, so no file appears."""
+    statement = host.root / "ordinantia-scanner.json"
+    statement.unlink()
+    assert host.state("ordinantia-scanner", "main") == 2
+    assert "made_by needs a 40-digit commit" in capsys.readouterr().err
+    assert not statement.exists()
 
 
 def test_the_script_is_that_of_the_named_environment(

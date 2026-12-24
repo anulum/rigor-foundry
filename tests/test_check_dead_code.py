@@ -178,6 +178,8 @@ def test_the_settings_of_the_project_hide_nothing(
         (FITS + '[tool.vulture]\nignore_names = ["waiting"]\n', "tables and nothing else"),
         ('reason = "all of it"\n', "tables and nothing else"),
         ('reason = ["all of it"]\n', "a reason needs a text and its findings"),
+        ("reason = [5]\n", "a reason needs a text and its findings"),
+        ('reason = [["findings", "text"]]\n', "a reason needs a text and its findings"),
         ('[[reason]]\ntext = "why"\n', "a reason needs a text and its findings"),
         (f'{FITS}[[reason]]\ntext = "a"\nfindings = ["b"]\nline = 1\n', "a text and its findings"),
         (_reason(" ", WAITING), "a reason needs a text"),
