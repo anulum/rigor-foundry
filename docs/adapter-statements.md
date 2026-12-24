@@ -61,6 +61,10 @@ A statement (`rigor.standards.adapter-statement.v1`) has the members `schema_ver
 Every value is a text, a list or an object. Lists are sorted by Unicode code point as
 told below, and name nothing twice. An unsorted list is refused.
 
+`version` is a semantic version, or a Python version in its normal form, such as `26.0` or
+`0.2.0.dev1`. Another spelling of the same Python version is refused, because it would give
+another digest.
+
 Each of the four digests is the SHA-256, in lower-case hexadecimal, of the member's
 RFC 8785 form in UTF-8. For these members that is the same as Python's
 `json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`.

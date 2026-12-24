@@ -90,6 +90,7 @@ REVIEWED_CLOSURE = (
     "settings_snapshot",
     "stable_reads",
     "standard_pack",
+    "tool_versions",
     "trust",
     "trusted_executable",
     "windows_abi",

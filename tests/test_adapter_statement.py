@@ -26,7 +26,7 @@ EXAMPLE: dict[str, Any] = json.loads(
 REASONS = {
     "an unknown member": "adapter-statement fields do not match",
     "another schema": "schema_version is not rigor.standards.adapter-statement.v1",
-    "a version that is not semantic": "adapter.version must be a semantic version",
+    "a version that names no release": "adapter.version must be a semantic version or a Python",
     "domains that are not sorted": "domains must be a sorted list",
     "a domain that does not exist": "adapter.domains contains unsupported values: zeal",
     "a domain that is no text": "domains must be a sorted list",
@@ -75,6 +75,14 @@ def test_a_statement_is_read_back_from_its_bytes() -> None:
     statement = parse_adapter_statement(json.dumps(EXAMPLE["statement"]).encode())
     assert parse_adapter_statement(statement_bytes(statement)) == statement
     assert json.loads(statement_bytes(statement)) == EXAMPLE["statement"]
+
+
+def test_a_development_version_of_a_distribution_is_locked() -> None:
+    """Python counts development versions in a form that semantic versioning does not know."""
+    document = {**EXAMPLE["statement"], "version": "0.2.0.dev1"}
+    lock = parse_adapter_statement(json.dumps(document).encode()).lock()
+    assert lock.version == "0.2.0.dev1"
+    assert parse_adapter_locks(render_adapter_locks((lock,)).encode()).locks == (lock,)
 
 
 def test_every_refused_case_has_its_reason() -> None:

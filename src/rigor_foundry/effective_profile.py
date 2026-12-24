@@ -23,7 +23,6 @@ from .model_primitives import (
     require_boolean,
     require_digest,
     require_identifier,
-    require_semantic_version,
     require_utc_timestamp,
     serialise_variable_value,
     validate_unique_strings,
@@ -37,6 +36,7 @@ from .standard_pack import (
     StandardPack,
     TargetLevel,
 )
+from .tool_versions import require_tool_version
 from .trust import VerificationTrustStore
 
 LOCK_SCHEMA_VERSION = "1.1"
@@ -100,7 +100,7 @@ class AdapterLock:
             )
         fields: dict[str, object] = {
             "adapter_id": require_identifier(adapter_id, "adapter.adapter_id"),
-            "version": require_semantic_version(version, "adapter.version"),
+            "version": require_tool_version(version, "adapter.version"),
             "executable_digest": require_digest(
                 executable_digest,
                 "adapter.executable_digest",

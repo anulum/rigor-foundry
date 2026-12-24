@@ -130,11 +130,11 @@
       "value": "rigor.standards.adapter-statement.v2"
     },
     {
-      "why": "a version that is not semantic",
+      "why": "a version that names no release",
       "path": [
         "version"
       ],
-      "value": "1.2"
+      "value": "latest"
     },
     {
       "why": "domains that are not sorted",
