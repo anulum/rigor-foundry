@@ -10,12 +10,14 @@
 from __future__ import annotations
 
 import json
-import runpy
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 from repository_audit_git_repository import GitRepository
 
+from tools._repository import ROOT
 from tools.check_registers import main, register_findings, size_findings
 
 REGISTER = "module-size-decisions.json"
@@ -121,9 +123,15 @@ def test_both_registers_are_checked(
     assert capsys.readouterr().out == f"register: {finding}\n"
 
 
-def test_the_registers_of_this_repository_fit(capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_registers_of_this_repository_fit() -> None:
     """The command that the commit hook runs accepts the current files."""
-    with pytest.raises(SystemExit) as ended:
-        runpy.run_module("tools.check_registers", run_name="__main__")
-    assert ended.value.code == 0
-    assert capsys.readouterr().out == "The size and residual registers fit the files\n"
+    completed = subprocess.run(
+        [sys.executable, "-m", "tools.check_registers"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert completed.stdout == "The size and residual registers fit the files\n"

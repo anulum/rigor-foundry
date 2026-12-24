@@ -121,8 +121,10 @@ include = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--strict-config --strict-markers"
+# No test is asynchronous. Where pytest-asyncio is installed, it warns about its own setting.
+addopts = "--strict-config --strict-markers -p no:asyncio"
 xfail_strict = true
+filterwarnings = ["error"]
 
 [tool.ruff]
 target-version = "py311"

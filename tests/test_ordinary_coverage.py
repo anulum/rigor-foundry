@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import shutil
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -54,7 +55,7 @@ def test_reserved_owner_metadata_is_refused_without_reading_or_clipping_arcs(
     path = tmp_path / ".coverage"
     shutil.copyfile(original, path)
     primary = sorted(PRIMARY_TEST_NAMES)[0]
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         if metadata == "file":
             db.execute(
                 "UPDATE file SET path = ? WHERE id = (SELECT min(id) FROM file)",

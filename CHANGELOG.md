@@ -90,6 +90,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `python -m tools.check_lock_inputs` compares every dependency lock with its input files
   and with the locks that constrain it. A lock that was not made again after a change of
   its input is named, in CI, in the local preflight and before a commit.
+- Every warning in a test is an error. A test that expects a warning must say so with
+  `pytest.warns`. One warning is fixed: an unclosed SQLite connection in a test.
 - `python -m tools.check_complexity_budget` limits complexity with Ruff's rule C901. A
   function has a cyclomatic complexity of at most 10. The 205 older functions
   above it have their own ceilings in `tools/complexity_budget.toml`. A change can neither

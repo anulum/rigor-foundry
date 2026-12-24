@@ -148,6 +148,8 @@ Run focused tests locally:
 make preflight-fast
 ```
 
+A warning in a test is an error. A test that expects one says so with `pytest.warns`.
+
 `make editor-check` runs the editor's complete lint, format, strict typing,
 documentation and unit checks. The commit hook runs that same target; the
 pre-push hook uses `make preflight-fast`, which combines Python checks with
