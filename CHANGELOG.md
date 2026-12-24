@@ -93,6 +93,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `python -m tools.check_shell_and_containers` (`make lint-shell`) also runs the pinned
   Actionlint 1.7.12 over the workflow files. Only the hosted quality job ran it before,
   with whatever ShellCheck the runner had.
+- `python -m tools.check_import_contracts` runs import-linter 2.18 with the five contracts
+  of `tools/import_contracts.toml`: the direction of the main flow, no new circle of
+  modules, and named users of the commands, of the packages of others and of programs and
+  system calls.
 - `python -m tools.check_dead_code` runs Vulture 2.16 and holds each finding to a reason in
   `tools/dead_code.toml`. A new finding fails, and so does a reason whose code has gone.
   Five public names are recorded as open, because nothing here uses them yet.

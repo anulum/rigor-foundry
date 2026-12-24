@@ -149,6 +149,8 @@ jobs:
         run: |
           python -m deptry src
           python -m deptry --ignore DEP002,DEP004 tools fuzz benchmarks tests
+      - name: Contracts for imports (import-linter)
+        run: python -m tools.check_import_contracts
       - name: Reasons for unused code (Vulture)
         run: python -m tools.check_dead_code
       - name: Memory preparation test documentation

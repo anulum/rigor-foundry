@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — contracts for the imports inside the package
+#
+# tools/check_import_contracts.py runs import-linter with this file. An import that is
+# ignored here exists, and the list only shrinks: import-linter refuses an entry whose import
+# has gone. A new entry needs the reason why the import cannot go the other way.
+
+[tool.importlinter]
+root_package = "rigor_foundry"
+include_external_packages = true
+
+# The flow in ARCHITECTURE.md, "System boundary", from its last stage to its first: a module
+# may import what stands below it here, and nothing above it.
+[[tool.importlinter.contracts]]
+id = "flow"
+name = "The main flow goes one way"
+type = "layers"
+containers = ["rigor_foundry"]
+layers = [
+    "cli",
+    "campaign_workflow",
+    "campaign_promotion",
+    "campaign_store",
+    "campaign_models",
+    "enforcement",
+    "rule_maturity_manifest",
+    "rule_maturity",
+    "review",
+    "report_diff",
+    "scanner",
+    "architecture : domains : godfiles : native_analysis : polyglot_architecture : test_authenticity",
+    "models",
+    "policy_models",
+    "candidate_anchor",
+    "git_inventory",
+    "git_provenance",
+    "audit_primitives",
+]
+
+# Nine groups of modules import each other: a type of one is the field of another, or a
+# platform has its own half. The import that is ignored closes the circle.
+[[tool.importlinter.contracts]]
+id = "circles"
+name = "Modules do not import each other in a circle"
+type = "acyclic_siblings"
+ancestors = ["rigor_foundry"]
+ignored_imports = [
+    "rigor_foundry.bootstrap -> rigor_foundry.windows_bootstrap",
+    "rigor_foundry.campaign_models -> rigor_foundry.campaign_inputs",
+    "rigor_foundry.campaign_store -> rigor_foundry.campaign_compare",
+    "rigor_foundry.control_assessment -> rigor_foundry.assessment_evidence_validation",
+    "rigor_foundry.control_definition_v2 -> rigor_foundry.atomic_rule",
+    "rigor_foundry.effect_journal_v2 -> rigor_foundry.effect_journal_tail_v2",
+    "rigor_foundry.effective_profile -> rigor_foundry.effective_profile_serialisation",
+    "rigor_foundry.ignored_inventory -> rigor_foundry.windows_ignored_inventory",
+    "rigor_foundry.lockfile_model -> rigor_foundry.lockfile_manifest",
+]
+
+# A command reads arguments and prints. What the package does stays usable without it.
+[[tool.importlinter.contracts]]
+id = "commands"
+name = "Only commands import a command"
+type = "protected"
+protected_modules = [
+    "rigor_foundry.adapter_statement_cli",
+    "rigor_foundry.adopter_doctor_cli",
+    "rigor_foundry.condition_evaluation_cli",
+    "rigor_foundry.conformance_signing_cli",
+    "rigor_foundry.cra_cli",
+    "rigor_foundry.cra_component_evidence_cli",
+    "rigor_foundry.cra_pack_cli",
+    "rigor_foundry.discovery_source_cli",
+    "rigor_foundry.lockfile_integrity_cli",
+    "rigor_foundry.offline_verification_cli",
+    "rigor_foundry.oscal_cli",
+    "rigor_foundry.plan_admission_cli",
+    "rigor_foundry.policy_check_cli",
+    "rigor_foundry.profile_lock_cli",
+    "rigor_foundry.project_profile_cli",
+    "rigor_foundry.provenance_scan_cli",
+    "rigor_foundry.release_stage_cli",
+    "rigor_foundry.report_diff_cli",
+    "rigor_foundry.sarif_import_cli",
+    "rigor_foundry.source_provenance_cli",
+    "rigor_foundry.standards_audit_cli",
+    "rigor_foundry.tier0_audit_cli",
+]
+allowed_importers = [
+    "rigor_foundry.cli",
+    "rigor_foundry.cra_cli",
+    "rigor_foundry.standards_audit_cli",
+]
+
+# The packages of the extras are absent from a plain installation, and only one module reads
+# YAML. Another user of a package of others is a decision, and it is recorded here.
+[[tool.importlinter.contracts]]
+id = "packages"
+name = "Packages of others have named users"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["rigor_foundry"]
+forbidden_modules = [
+    "cryptography",
+    "packaging",
+    "pypi_attestations",
+    "sigstore",
+    "tree_sitter",
+    "tree_sitter_bash",
+    "tree_sitter_c",
+    "tree_sitter_cpp",
+    "tree_sitter_go",
+    "tree_sitter_javascript",
+    "tree_sitter_julia",
+    "tree_sitter_rust",
+    "tree_sitter_typescript",
+    "yaml",
+]
+ignored_imports = [
+    "rigor_foundry.native_analysis -> tree_sitter",
+    "rigor_foundry.native_analysis -> tree_sitter_bash",
+    "rigor_foundry.native_analysis -> tree_sitter_c",
+    "rigor_foundry.native_analysis -> tree_sitter_cpp",
+    "rigor_foundry.native_analysis -> tree_sitter_go",
+    "rigor_foundry.native_analysis -> tree_sitter_javascript",
+    "rigor_foundry.native_analysis -> tree_sitter_julia",
+    "rigor_foundry.native_analysis -> tree_sitter_rust",
+    "rigor_foundry.native_analysis -> tree_sitter_typescript",
+    "rigor_foundry.operator_keys -> cryptography",
+    "rigor_foundry.plan_admission -> cryptography",
+    "rigor_foundry.provenance_attestation -> packaging",
+    "rigor_foundry.provenance_attestation -> pypi_attestations",
+    "rigor_foundry.provenance_attestation -> sigstore",
+    "rigor_foundry.standards_receipt_signers -> cryptography",
+    "rigor_foundry.standards_release_signature -> cryptography",
+    "rigor_foundry.standards_release_signature -> sigstore",
+    "rigor_foundry.trust -> cryptography",
+    "rigor_foundry.workflow_yaml -> yaml",
+]
+
+# Each module that starts a program or calls the operating system directly has its own
+# limits, checks of the program and tests. Another way out of the process is a decision.
+[[tool.importlinter.contracts]]
+id = "processes"
+name = "Programs and system calls have named owners"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["rigor_foundry"]
+forbidden_modules = ["ctypes", "subprocess"]
+ignored_imports = [
+    "rigor_foundry.adapter_runtime -> subprocess",
+    "rigor_foundry.git_provenance -> subprocess",
+    "rigor_foundry.recovery_evidence_store_v2 -> ctypes",
+    "rigor_foundry.sarif_import_channel -> subprocess",
+    "rigor_foundry.sarif_import_execution -> subprocess",
+    "rigor_foundry.tier0_builtin.linux_openat2_v2 -> ctypes",
+    "rigor_foundry.trusted_executable -> subprocess",
+    "rigor_foundry.windows_abi -> ctypes",
+    "rigor_foundry.windows_directory_inventory -> ctypes",
+    "rigor_foundry.windows_git -> subprocess",
+    "rigor_foundry.windows_handles -> ctypes",
+    "rigor_foundry.windows_permissions -> ctypes",
+    "rigor_foundry.windows_process -> ctypes",
+    "rigor_foundry.windows_process -> subprocess",
+]

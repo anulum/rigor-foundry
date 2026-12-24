@@ -78,6 +78,10 @@ profiles.
   above it to their own ceilings in `tools/complexity_budget.toml`, in CI and as a
   pre-commit hook. A change can neither raise nor add a ceiling, compared with the commit
   before it. Split a new, renamed or moved function that exceeds the limit.
+- `python -m tools.check_import_contracts` holds the imports inside the package to
+  `tools/import_contracts.toml`, in CI and in the local preflight. An import that breaks a
+  contract belongs into another module; an exception needs its reason in that file. An
+  exception whose import has gone fails too.
 - `python -m tools.check_dead_code` runs Vulture and compares its findings with
   `tools/dead_code.toml`, in CI and in the local preflight. A finding is no proof that code
   is dead. Finish what should use the code, remove it with a proof that nothing needs it, or

@@ -19,6 +19,10 @@ CLI/API
   -> enforcement or explicit promotion
 ```
 
+`tools/import_contracts.toml` holds the imports to this order. A later stage may import an
+earlier one, never the reverse. The inventory imports no other stage, because every record
+names the files that it is about.
+
 Independent campaigns wrap this path with frozen inputs, per-run attestations,
 append-only ignored storage, and disagreement comparison.
 

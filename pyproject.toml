@@ -60,6 +60,7 @@ dev = [
     "editables>=0.6,<1.0",
     "hatchling>=1.27,<2.0",
     "hypothesis>=6,<7",
+    "import-linter>=2.18,<3.0",
     "mypy>=1.0,<3.0",
     "pip-audit>=2.10,<3.0",
     "pip-tools>=7.5,<8.0",
