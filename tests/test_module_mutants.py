@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — tests of the changes that mutation testing makes
+"""Read, compile and call the mutants of small modules."""
+
+from __future__ import annotations
+
+import pytest
+
+from tools.module_mutants import module_mutants
+
+
+def _changes(source: str) -> list[str]:
+    """Return the changes made in ``source``."""
+    return [mutant.change for mutant in module_mutants(source)]
+
+
+@pytest.mark.parametrize(
+    ("source", "changes"),
+    [
+        ("a == b", ["Eq -> NotEq"]),
+        ("a != b", ["NotEq -> Eq"]),
+        ("a < b <= c", ["Lt -> LtE", "LtE -> Lt"]),
+        ("a > b >= c", ["Gt -> GtE", "GtE -> Gt"]),
+        ("a in b", ["In -> NotIn"]),
+        ("a not in b", ["NotIn -> In"]),
+        ("a is b", ["Is -> IsNot"]),
+        ("a is not b", ["IsNot -> Is"]),
+        ("a and b", ["And -> Or"]),
+        ("a or b", ["Or -> And"]),
+        ("not a", ["Not -> removed"]),
+        ("-a", []),
+        ("a + b", ["Add -> Sub"]),
+        ("a -= b", ["Sub -> Add"]),
+        ("a * b", ["Mult -> Add"]),
+        ("a // b", ["FloorDiv -> Mult"]),
+        ("a << b", ["LShift -> RShift"]),
+        ("a >> b", ["RShift -> LShift"]),
+        ("a & b", ["BitAnd -> BitOr"]),
+        ("a | b", ["BitOr -> BitAnd"]),
+        ("a / b", []),
+        ("True", ["True -> False"]),
+        ("3", ["3 -> 4"]),
+        ("'text'", []),
+        ("2.5", []),
+    ],
+)
+def test_each_operator_and_constant_has_one_change(source: str, changes: list[str]) -> None:
+    """A text, a fraction, a sign and a division have none.
+
+    Parameters
+    ----------
+    source : str
+        One expression or statement.
+    changes : list[str]
+        The names of its changes.
+    """
+    assert _changes(source) == changes
+
+
+def test_a_mutant_carries_the_whole_module_with_one_change() -> None:
+    """The other operators keep their meaning, and the line is that of the source."""
+    source = "def check(a, b):\n    # a comment\n    return a == 1 and not b\n"
+    mutants = module_mutants(source)
+    assert [mutant.line for mutant in mutants] == [3, 3, 3, 3]
+    results = {}
+    for mutant in mutants:
+        scope: dict[str, object] = {}
+        exec(compile(mutant.source, "check.py", "exec"), scope)
+        check = scope["check"]
+        assert callable(check)
+        results[mutant.change] = [bool(check(*pair)) for pair in ((1, False), (0, False), (1, 1))]
+    assert results == {
+        "And -> Or": [True, True, True],
+        "Eq -> NotEq": [False, True, False],
+        "1 -> 2": [False, False, False],
+        "Not -> removed": [False, False, True],
+    }
+
+
+def test_annotations_and_excluded_statements_are_not_changed() -> None:
+    """No test can notice a change in either of them."""
+    assert _changes("def f(a: Literal[1]) -> Literal[2]:\n    b: Literal[3] = 4\n") == ["4 -> 5"]
+    assert _changes("if a == b:  # pragma: no cover\n    c = 1\nd = 2\n") == ["2 -> 3"]

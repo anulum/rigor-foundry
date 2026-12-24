@@ -10,15 +10,32 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import replace
-from datetime import UTC, datetime
+from dataclasses import FrozenInstanceError, replace
+from datetime import UTC, datetime, timedelta, tzinfo
 
 import pytest
 from offline_verification_fixtures import trust_policy
 from signing_fixtures import public_key_hex
 
+from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.trust import TrustedPublicKey
 from rigor_foundry.verification_policy import OfflineTrustPolicy, VerificationKeyPolicy
+
+
+class _NoOffset(tzinfo):
+    """A time zone that does not know its offset, which the standard library allows."""
+
+    def utcoffset(self, moment: datetime | None) -> timedelta | None:
+        """Return no offset."""
+        return None
+
+    def tzname(self, moment: datetime | None) -> str | None:
+        """Return no name."""
+        return None
+
+    def dst(self, moment: datetime | None) -> timedelta | None:
+        """Return no summer time."""
+        return None
 
 
 def key_policy(
@@ -42,6 +59,7 @@ def test_key_lifecycle_round_trip_and_all_states() -> None:
     active = key_policy()
     assert VerificationKeyPolicy.from_dict(active.to_dict()) == active
     assert active.status_at(datetime(2026, 6, 30, tzinfo=UTC)) == "not-yet-valid"
+    assert active.status_at(datetime(2026, 7, 1, tzinfo=UTC)) == "active"
     assert active.status_at(datetime(2026, 7, 20, tzinfo=UTC)) == "active"
     assert active.status_at(datetime(2026, 8, 1, tzinfo=UTC)) == "expired"
 
@@ -49,6 +67,20 @@ def test_key_lifecycle_round_trip_and_all_states() -> None:
     assert revoked.status_at(datetime(2026, 7, 15, tzinfo=UTC)) == "revoked"
     with pytest.raises(ValueError, match="timezone-aware"):
         active.status_at(datetime(2026, 7, 20))
+    with pytest.raises(ValueError, match="timezone-aware"):
+        active.status_at(datetime(2026, 7, 20, tzinfo=_NoOffset()))
+    at_once = key_policy(revoked_at="2026-07-01T00:00:00Z")
+    assert at_once.status_at(datetime(2026, 7, 1, tzinfo=UTC)) == "revoked"
+
+
+def test_a_key_policy_is_bound_to_the_version_that_it_writes() -> None:
+    """The digest covers every written field, and nothing can be changed after the check."""
+    policy = key_policy()
+    written = policy.to_dict()
+    assert written.pop("key_policy_digest") == canonical_digest(written)
+    for record, field in ((policy, "valid_until"), (trust_policy(), "keys")):
+        with pytest.raises(FrozenInstanceError):
+            setattr(record, field, None)
 
 
 @pytest.mark.parametrize(
@@ -93,6 +125,15 @@ def test_policy_round_trip_key_lookup_and_internal_consistency() -> None:
     inconsistent = replace(policy, policy_digest="0" * 64)
     with pytest.raises(ValueError, match="internally inconsistent"):
         inconsistent.trust_store()
+
+
+def test_each_key_has_its_own_state() -> None:
+    """The state of a key does not come from the other key of the policy."""
+    early = key_policy("key-a", valid_until="2026-07-10T00:00:00Z")
+    policy = OfflineTrustPolicy.build((early, key_policy("key-b")))
+    instant = datetime(2026, 7, 20, tzinfo=UTC)
+    assert policy.key_status("key-a", instant) == "expired"
+    assert policy.key_status("key-b", instant) == "active"
 
 
 def test_policy_rejects_empty_duplicate_and_key_material_aliases() -> None:

@@ -131,6 +131,13 @@
         "online"
       ]
     },
+    ".github/workflows/mutation.yml": {
+      "owner": "@anulum",
+      "category": "test",
+      "jobs": [
+        "targets"
+      ]
+    },
     ".github/workflows/pre-commit.yml": {
       "owner": "@anulum",
       "category": "hooks",

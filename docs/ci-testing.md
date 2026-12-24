@@ -236,6 +236,24 @@ To rewrite a TOML file in the accepted format, run
 `.vale/styles/House/PlainLanguage.yml` names phrases that say nothing. Code in a page is not
 read, and a comment that switches Vale off fails the check.
 
+## Mutation testing
+
+Coverage shows that a test runs a line, and not that it would notice a mistake there. The
+workflow `mutation.yml` changes the modules that decide about trust, one operator or
+constant at a time, and runs the tests of the module after each change. It runs every week
+and after a change of the tool or its targets.
+
+`tools/mutation_targets.toml` names each module, its tests and the floor: the smallest
+accepted share of changes that a test notices. To run one target here:
+
+```bash
+python -m tools.mutation_gate --target trust
+```
+
+The tool works on an export of `HEAD`, so commit first; it changes nothing in the checkout.
+It lists each change that no test noticed. Write a test for it, or explain in the targets
+file why the module behaves the same with the change.
+
 ## Other dependency versions and ARM64
 
 The locks hold one version of each dependency, while `pyproject.toml` allows a range. The

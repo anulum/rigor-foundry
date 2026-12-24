@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import json
+from dataclasses import FrozenInstanceError
 from functools import cache
 from gzip import decompress
 from pathlib import Path
@@ -182,3 +183,11 @@ def test_the_source_names_its_repository_address_and_tag_reference() -> None:
     """Derive the repository URI and the tag reference from the source."""
     assert BUILD_SOURCE.uri == "https://github.com/pypa/build"
     assert BUILD_SOURCE.ref == "refs/tags/1.4.4"
+
+
+def test_a_source_and_what_was_authenticated_cannot_be_changed() -> None:
+    """Nothing can be exchanged between the check and its use."""
+    signed = verify_provenance(bundle(), root(), BUILD_SOURCE)
+    for record, field in ((BUILD_SOURCE, "commit"), (signed, "claims")):
+        with pytest.raises(FrozenInstanceError):
+            setattr(record, field, None)

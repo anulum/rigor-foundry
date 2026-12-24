@@ -9,7 +9,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import FrozenInstanceError, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -118,8 +118,8 @@ def _succeeded_execution(tmp_path: Path) -> CrossRepositoryExecution:
     return execution
 
 
-def _campaign(tmp_path: Path) -> AuditCampaign:
-    """Build one real attestation campaign with a two-run, two-witness floor."""
+def _campaign(tmp_path: Path, floor: int = 2) -> AuditCampaign:
+    """Build one real attestation campaign that asks for ``floor`` runs and witnesses."""
     root = tmp_path / "campaign-source"
     repository = GitRepository.create(root)
     repository.write_text("src/campaign.py", "VALUE = 1\n")
@@ -134,8 +134,8 @@ def _campaign(tmp_path: Path) -> AuditCampaign:
         created_by="release-operator",
         created_at=FROZEN_AT,
         purpose="diagnostic",
-        expected_runs=2,
-        required_model_witnesses=2,
+        expected_runs=floor,
+        required_model_witnesses=floor,
     )
 
 
@@ -263,6 +263,49 @@ def test_full_evidence_seals_a_content_addressed_certificate(inputs: _Inputs) ->
     assert certificate.attestation_campaign_digest == inputs.campaign.contract_digest
     certificate.validate()
     assert ReleaseQuorumCertificate.from_dict(certificate.to_dict()) == certificate
+
+
+def test_one_run_one_witness_and_one_reviewer_are_the_smallest_quorum(
+    inputs: _Inputs, tmp_path: Path
+) -> None:
+    """A quorum of one is accepted on every way in, and a count of zero on none."""
+    campaign = _campaign(tmp_path, floor=1)
+    single = _certify(
+        inputs,
+        campaign=campaign,
+        observed_runs=1,
+        observed_model_witnesses=1,
+        required_reviewers=1,
+    )
+    payload = single.to_dict()
+    assert ReleaseQuorumCertificate.from_dict(payload) == single
+    for without in (
+        replace(single, expected_runs=0),
+        replace(single, required_model_witnesses=0),
+        replace(single, observed_runs=0),
+        replace(single, observed_model_witnesses=0),
+        replace(single, required_reviewers=0),
+    ):
+        with pytest.raises(ValueError, match="integer >= 1"):
+            without.validate()
+        with pytest.raises(ValueError, match="integer >= 1"):
+            ReleaseQuorumCertificate.from_dict(without.to_dict())
+    for count in ("observed_runs", "observed_model_witnesses", "required_reviewers"):
+        with pytest.raises(ValueError, match=f"{count} must be"):
+            _certify(inputs, **{count: 0})
+
+
+def test_a_certificate_and_its_parts_cannot_be_changed(inputs: _Inputs) -> None:
+    """What was certified is what every later reader gets."""
+    records: tuple[tuple[object, str], ...] = (
+        (_certify(inputs), "verified_reviewer_keys"),
+        (inputs.candidate, "commit"),
+        (inputs.artefacts, "wheel_sha256"),
+        (inputs.surface, "pages_digest"),
+    )
+    for record, field in records:
+        with pytest.raises(FrozenInstanceError):
+            setattr(record, field, None)
 
 
 def test_replay_that_did_not_fully_succeed_is_rejected(inputs: _Inputs) -> None:

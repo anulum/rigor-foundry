@@ -45,6 +45,7 @@ REQUIRED_PATHS = (
     ".github/workflows/docker.yml",
     ".github/workflows/docs.yml",
     ".github/workflows/links.yml",
+    ".github/workflows/mutation.yml",
     ".github/workflows/pre-commit.yml",
     ".github/workflows/publish.yml",
     ".github/workflows/release.yml",

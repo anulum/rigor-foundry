@@ -52,6 +52,8 @@ findings = [
     "tests/test_sarif_import_channel.py: unused variable 'pytestmark'",
     "tests/test_tool_authority_acceptance.py: unused method 'do_POST'",
     "tests/test_tool_authority_acceptance.py: unused method 'log_message'",
+    "tests/test_verification_policy.py: unused method 'dst'",
+    "tests/test_verification_policy.py: unused method 'tzname'",
     "tests/test_windows_directory_inventory.py: unused variable 'pytestmark'",
     "tests/test_windows_ignored_inventory.py: unused variable 'pytestmark'",
     "tests/test_windows_ignored_inventory_lifecycle.py: unused variable 'pytestmark'",

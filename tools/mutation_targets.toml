@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — targets of the mutation testing: module, tests and floor
+
+# A floor is the measured share of noticed changes. A comment explains every change that may
+# stay unnoticed because the module behaves the same with it. The names of modules and tests
+# are fixed; line numbers move, so none stands here.
+
+[[target]]
+name = "trust"
+module = "src/rigor_foundry/trust.py"
+tests = ["tests/test_trust.py", "tests/test_signature_domains.py"]
+floor = "1/1"
+timeout = 300
+
+[[target]]
+name = "verification-policy"
+module = "src/rigor_foundry/verification_policy.py"
+tests = ["tests/test_verification_policy.py"]
+floor = "1/1"
+timeout = 300
+
+[[target]]
+name = "offline-verification"
+module = "src/rigor_foundry/offline_verification.py"
+tests = ["tests/test_offline_verification.py"]
+floor = "1/1"
+timeout = 300
+
+[[target]]
+name = "gate-commands"
+module = "src/rigor_foundry/gate_commands.py"
+tests = ["tests/test_gate_commands.py"]
+floor = "1/1"
+timeout = 300
+
+[[target]]
+name = "release-quorum"
+module = "src/rigor_foundry/release_quorum.py"
+tests = ["tests/test_release_quorum.py"]
+floor = "1/1"
+timeout = 300
+
+[[target]]
+name = "standards-release-signature"
+module = "src/rigor_foundry/standards_release_signature.py"
+tests = ["tests/test_standards_release_signature.py"]
+floor = "1/1"
+timeout = 300
+
+# Eight changes stay without a failed test here, because they change nothing that a caller can
+# see:
+# - Three set the value that stands in for a missing O_CLOEXEC, which every POSIX system has.
+#   One drops O_CLOEXEC for the first folder; Python closes its descriptors in a child anyway.
+# - One drops O_DIRECTORY for the root folder, which cannot be anything but a folder.
+# - One accepts a write of zero bytes, which a regular file never reports for a text that is
+#   not empty.
+# - One follows a link when the name is read again after the write. The link would have to
+#   lead to the very file that was created, moved in the same moment.
+# - One counts the written bytes backwards; the loop never ends and the time limit stops it.
+[[target]]
+name = "safe-output"
+module = "src/rigor_foundry/safe_output.py"
+tests = ["tests/test_safe_output.py"]
+floor = "30/38"
+timeout = 300

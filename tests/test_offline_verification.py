@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from offline_verification_fixtures import (
     EVALUATED_AT,
+    EXPIRES_AT,
+    SIGNED_AT,
     audit_report,
     detached_signature,
     review_evidence,
@@ -158,6 +160,13 @@ def test_future_and_expired_evidence_signatures_do_not_verify() -> None:
     stale = verify(only(report_entry), at="2026-07-26T12:00:00Z")
     assert stale.status == "stale"
     assert stale.results[0].detail == "evidence signature is expired"
+
+
+def test_evidence_counts_from_its_signature_until_its_expiry() -> None:
+    """The moment of the signature is inside the validity and the moment of expiry is not."""
+    for entry in verification_bundle().entries[2:]:
+        assert verify(only(entry), at=SIGNED_AT).status == "verified"
+        assert verify(only(entry), at=EXPIRES_AT).status == "stale"
 
 
 def test_review_binding_decision_signature_and_expiry_fail_closed() -> None:

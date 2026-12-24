@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import replace
+from dataclasses import FrozenInstanceError, replace
 
 import pytest
 from signing_fixtures import public_key_hex, sign_message, trust_store
@@ -172,3 +172,11 @@ def test_trust_store_rejects_malformed_key_and_store_protocol_records() -> None:
     non_array_keys["keys"] = {}
     with pytest.raises(ValueError, match="keys must be an array"):
         VerificationTrustStore.from_dict(non_array_keys)
+
+
+def test_a_trusted_key_and_its_store_cannot_be_changed() -> None:
+    """What was checked against its digest stays as it was."""
+    store = trust_store("release-key")
+    for record, field in ((store.keys[0], "public_key_hex"), (store, "keys")):
+        with pytest.raises(FrozenInstanceError):
+            setattr(record, field, None)

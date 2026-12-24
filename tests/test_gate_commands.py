@@ -11,11 +11,12 @@ from __future__ import annotations
 
 import hashlib
 import shutil
+from dataclasses import FrozenInstanceError
 from pathlib import Path
 
 import pytest
 
-from rigor_foundry.gate_commands import GATE_TOOLS, CommandRefused
+from rigor_foundry.gate_commands import GATE_TOOLS, CommandRefused, GateCall, GateTool
 from rigor_foundry.git_provenance import GitRunner
 from rigor_foundry.stable_contract import PROVISIONAL_CLI_COMMANDS
 
@@ -79,6 +80,31 @@ def test_another_or_unclear_command_is_refused(argv: tuple[str, ...], message: s
     """What the table does not know could change the result, so it is refused."""
     with pytest.raises(CommandRefused, match=message):
         RIGOR.read(argv)
+
+
+def test_a_rule_file_may_have_64_mebibytes(tmp_path: Path) -> None:
+    """The largest file is read whole, and one more byte is refused."""
+    rules = tmp_path / "pack"
+    with rules.open("wb") as output:
+        output.truncate(64 * 1024 * 1024)
+    argv = ("rigor", "standards-audit", "--pack", str(rules))
+    digest = hashlib.sha256(bytes(64 * 1024 * 1024)).hexdigest()
+    assert RIGOR.read(argv).rules == (("pack", digest),)
+    with rules.open("r+b") as output:
+        output.truncate(64 * 1024 * 1024 + 1)
+    with pytest.raises(ValueError, match="67108864"):
+        RIGOR.read(argv)
+
+
+def test_a_call_and_a_tool_cannot_be_changed() -> None:
+    """The command that was checked is the one that is recorded."""
+    records: tuple[tuple[GateCall | GateTool, str], ...] = (
+        (RIGOR.read(("rigor", "standards-audit")), "argv"),
+        (RIGOR, "options"),
+    )
+    for record, field in records:
+        with pytest.raises(FrozenInstanceError):
+            setattr(record, field, None)
 
 
 def test_every_option_of_the_audit_has_a_role() -> None:
