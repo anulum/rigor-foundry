@@ -57,6 +57,13 @@ Windows dependencies of the test environment and the complete runtime lock.
 `requirements/test-windows.in` names the one package that only Windows needs, so
 any machine with Python 3.11 can make the lock. When a tool gains another such
 dependency, `python -m pip check` fails in the native CI profiles: add it there.
+
+The runtime and test locks constrain that lock to the reviewed shared versions. Install
+the result after the bootstrap using
+`python -m pip install --require-hashes --no-build-isolation -r requirements/test-windows.txt`
+and verify it on each supported Python version before updating the native CI
+profiles.
+
 `python -m deptry src` refuses an import of the package that `pyproject.toml` does not
 declare, and a declared package that nothing imports. A finding is read, and no declaration
 is removed automatically. `python -m tools.check_lock_inputs` names every lock that was not
@@ -76,11 +83,10 @@ uv pip install --no-deps -e .
 lock` ends with it. `python -m tools.check_lock_export` names every version and every file
 that differs from those locks, in CI and in the local preflight.
 
-The runtime and test locks constrain it to the reviewed shared versions. Install
-the result after the bootstrap using
-`python -m pip install --require-hashes --no-build-isolation -r requirements/test-windows.txt`
-and verify it on each supported Python version before updating the native CI
-profiles.
+`requirements/random-order.txt` holds `pytest-randomly`, which shuffles the tests of the
+hosted partitions. It is a lock of its own because an installed `pytest-randomly` shuffles
+every pytest run of its environment. `tests/test_random_test_order.py` needs it; install it
+after the test lock with `--require-hashes`.
 
 ## Quality contract
 

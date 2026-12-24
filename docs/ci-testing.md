@@ -38,8 +38,8 @@ reads it; no partition chooses its own modules.
 The durations are scheduling advice, never an allowlist.
 
 The workflow invokes `python -m tools.run_test_shard --index 0 --count 8` for
-each index from zero through seven. This launcher requires the GitHub repository,
-run, attempt and head identity. It refuses existing output at `.rigor-test-shard`
+each index from zero through seven, with `--random-order-seed` and the number of the run.
+This launcher requires the GitHub repository, run, attempt and head identity. It refuses existing output at `.rigor-test-shard`
 and activates the partition plugin only on its actual pytest command. Child
 pytest invocations retain their own arguments. Filters, collect-only and early
 termination cannot produce a successful shard.
@@ -84,8 +84,8 @@ times. The gap is import and collection time, which test times miss. A record
 that does not add up fails the job visibly.
 
 Each interpreter's union job downloads only artifacts from the same run attempt.
-`python -m tools.combine_test_shards --directory test-shards --count 8` requires
-exactly `shard-0` through `shard-7`, validates every input and refuses missing,
+`python -m tools.combine_test_shards --directory test-shards --count 8`, with the same
+`--random-order-seed`, requires exactly `shard-0` through `shard-7`, validates every input and refuses missing,
 corrupt, incomplete or mismatched evidence. Failed-job-only reruns cannot reuse
 successful partitions from an earlier attempt; rerun the complete workflow.
 The raw databases remain available after combining. Existing subprocess
@@ -123,6 +123,24 @@ the separate component/corpus parser domains and reference-budget refusal.
 Keeping its coverage process separate preserves the documentation renderer's
 native dependency initialisation. The source guard rejects removal, duplication,
 conditional execution, a lower threshold or a reduced measured owner set.
+
+## Random order
+
+Each partition runs its modules, and the tests within each module, in the order that
+`pytest-randomly` makes from the number of the workflow run. A test that passes only after
+another one fails here sooner or later. All partitions of an interpreter collect in the same
+order, the command in each receipt names the seed, and the union refuses a partition with
+another one. The plugin changes the order alone: no test gets a seeded generator from it.
+Without a seed, the partitions run in the order of the files.
+
+To repeat the order of a failed run, install `requirements/random-order.txt` with
+`--require-hashes` and give pytest the number from the address of the run:
+
+```bash
+python -m pytest tests/test_cli.py --randomly-seed=51500268987 --randomly-dont-reset-seed
+```
+
+The Windows and macOS jobs run in the order of the files.
 
 ## Interpreters for the sealed second-output tests
 

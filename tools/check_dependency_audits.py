@@ -28,6 +28,7 @@ PYTHON_LOCKS = tuple(
         "fuzz",
         "native",
         "provenance",
+        "random-order",
         "runtime",
         "security",
         "test",

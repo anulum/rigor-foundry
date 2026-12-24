@@ -124,7 +124,8 @@ SHARD_STEP = {
         "RIGOR_SECURITY_INSIGHTS_SCHEMA_PATH": "${{ runner.temp }}/security-insights-2.2.0.cue",
         **NATIVE_METADATA_ENV,
     },
-    "run": "python -m tools.run_test_shard --index ${{ matrix.shard }} --count 8",
+    "run": "python -m tools.run_test_shard --index ${{ matrix.shard }} --count 8 "
+    '--random-order-seed "$GITHUB_RUN_ID"',
 }
 SHARD_UPLOAD = {
     "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
@@ -291,7 +292,7 @@ done
 for platform in win32 darwin; do
   mv "native-data/native-python-ordinary-$platform-${{ matrix.python-version }}-${{ github.run_attempt }}" "native-data/$platform"
 done
-python -m tools.combine_test_shards --directory test-shards --count 8 --native-directory native-data
+python -m tools.combine_test_shards --directory test-shards --count 8 --native-directory native-data --random-order-seed "$GITHUB_RUN_ID"
 """,
 }
 

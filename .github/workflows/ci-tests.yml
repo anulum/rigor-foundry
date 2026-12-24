@@ -283,6 +283,7 @@ jobs:
           requirements/security.txt
           requirements/semgrep.txt
           requirements/native.txt
+          requirements/random-order.txt
           requirements/provenance.txt
     - name: Install hash-locked test environment
       run: |
@@ -293,6 +294,7 @@ jobs:
         python -m pip install --require-hashes --no-build-isolation -r requirements/test.txt -r requirements/provenance.txt
         python -m pip install --require-hashes --no-build-isolation -r requirements/security.txt
         python -m pip install --require-hashes --no-build-isolation -r requirements/native.txt
+        python -m pip install --require-hashes --no-build-isolation -r requirements/random-order.txt
         python -m pip install --no-build-isolation --no-deps .
         python -m venv "$pythonLocation/rigor-semgrep-venv"
         "$pythonLocation/rigor-semgrep-venv/bin/python" -m pip install --require-hashes -r requirements/bootstrap.txt
@@ -339,7 +341,7 @@ jobs:
         RIGOR_SECURITY_INSIGHTS_SCHEMA_PATH: ${{ runner.temp }}/security-insights-2.2.0.cue
         RIGOR_NATIVE_PRIMARY_EVIDENCE_DIR: ${{ runner.temp }}/rigor-native-primary
         RIGOR_NATIVE_WINDOWS_EVIDENCE_DIR: ${{ runner.temp }}/rigor-native-windows
-      run: python -m tools.run_test_shard --index ${{ matrix.shard }} --count 8
+      run: python -m tools.run_test_shard --index ${{ matrix.shard }} --count 8 --random-order-seed "$GITHUB_RUN_ID"
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: test-shard-${{ matrix.python-version }}-${{ github.run_attempt }}-${{ matrix.shard }}
@@ -418,7 +420,7 @@ jobs:
         path: .rigor-test-shard-plan
     - name: Combine complete interpreter coverage
       shell: bash
-      run: "set -euo pipefail\nfor index in 0 1 2 3 4 5 6 7; do\n  mv \"test-shards/test-shard-${{ matrix.python-version }}-${{ github.run_attempt }}-$index\" \"test-shards/shard-$index\"\ndone\nfor platform in win32 darwin; do\n  mv \"native-data/native-python-ordinary-$platform-${{ matrix.python-version }}-${{ github.run_attempt }}\" \"native-data/$platform\"\ndone\npython -m tools.combine_test_shards --directory test-shards --count 8 --native-directory native-data\n"
+      run: "set -euo pipefail\nfor index in 0 1 2 3 4 5 6 7; do\n  mv \"test-shards/test-shard-${{ matrix.python-version }}-${{ github.run_attempt }}-$index\" \"test-shards/shard-$index\"\ndone\nfor platform in win32 darwin; do\n  mv \"native-data/native-python-ordinary-$platform-${{ matrix.python-version }}-${{ github.run_attempt }}\" \"native-data/$platform\"\ndone\npython -m tools.combine_test_shards --directory test-shards --count 8 --native-directory native-data --random-order-seed \"$GITHUB_RUN_ID\"\n"
     - name: Enforce exact native dispatch coverage
       run: python -m coverage report --include='*/native_dispatch.py' --fail-under=100
     - name: Enforce complete native backend and maintained-test coverage

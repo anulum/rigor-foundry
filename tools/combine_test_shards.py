@@ -63,7 +63,12 @@ def planned_without_items(plan: ShardPlan, collected: Sequence[str]) -> list[str
     ]
 
 
-def combine_shards(directory: Path, count: int, native_directory: Path | None = None) -> None:
+def combine_shards(
+    directory: Path,
+    count: int,
+    native_directory: Path | None = None,
+    seed: int | None = None,
+) -> None:
     """Validate every partition before combining its real retained branch data.
 
     Parameters
@@ -76,6 +81,9 @@ def combine_shards(directory: Path, count: int, native_directory: Path | None = 
         Complete hosted Windows/Darwin platform inputs for the same interpreter
         and run attempt. CI requires these inputs; standalone Linux qualification
         retains the original scope when this argument is absent.
+    seed : int or None
+        The seed of the random order that every partition had to run in, or
+        ``None`` for the order of the files.
 
     Raises
     ------
@@ -95,7 +103,7 @@ def combine_shards(directory: Path, count: int, native_directory: Path | None = 
         shard = directory / f"shard-{index}"
         require(shard.is_dir() and not shard.is_symlink())
         actual = validate_receipt(
-            shard, identity, index, count, pytest_command(index, count), plan, plan_sha256
+            shard, identity, index, count, pytest_command(index, count, seed), plan, plan_sha256
         )
         if collected is None:
             collected = actual
@@ -152,8 +160,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--count", type=int, required=True)
     parser.add_argument("--native-directory", type=Path)
+    parser.add_argument("--random-order-seed", type=int)
     args = parser.parse_args(argv)
-    combine_shards(args.directory, args.count, args.native_directory)
+    combine_shards(args.directory, args.count, args.native_directory, args.random_order_seed)
     return 0
 
 

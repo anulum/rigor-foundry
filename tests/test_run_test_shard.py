@@ -174,6 +174,16 @@ def execute_shard(
     )
 
 
+def test_the_order_of_the_tests_is_part_of_the_command() -> None:
+    """A seed asks for its order, and without one an installed plugin picks none."""
+    plain = pytest_command(0, 4)
+    seeded = pytest_command(0, 4, 7)
+    assert plain[plain.index("no:randomly") - 1] == "-p"
+    assert "--randomly-seed=7" in seeded
+    assert "--randomly-dont-reset-seed" in seeded
+    assert "no:randomly" not in seeded
+
+
 def test_launcher_records_actual_child_exit_and_refuses_output_reuse(tmp_path: Path) -> None:
     """Successful evidence binds real artifacts and cannot be replaced by retry.
 

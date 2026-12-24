@@ -31,7 +31,7 @@ from tools.test_shard_schedule import lane_plan_path, load_plan
 SHARD_DIRECTORY = Path(".rigor-test-shard")
 
 
-def pytest_command(index: int, count: int) -> list[str]:
+def pytest_command(index: int, count: int, seed: int | None = None) -> list[str]:
     """Construct the complete fixed invocation without inherited selection flags.
 
     Parameters
@@ -40,12 +40,19 @@ def pytest_command(index: int, count: int) -> list[str]:
         Zero-based partition index.
     count : int
         Complete partition count.
+    seed : int | None
+        The seed of pytest-randomly's order, or ``None`` for the order of the files.
 
     Returns
     -------
     list[str]
         Exact subprocess arguments recorded by producer and union consumer.
     """
+    # Every partition has to collect in one order, so an installed plugin never picks a seed.
+    order = ["-p", "no:randomly"]
+    if seed is not None:
+        # Only the order changes: a test that wants numbers seeds its own generator.
+        order = [f"--randomly-seed={seed}", "--randomly-dont-reset-seed"]
     return [
         sys.executable,
         "-m",
@@ -56,6 +63,7 @@ def pytest_command(index: int, count: int) -> list[str]:
         "--tb=short",
         "-p",
         "tools.pytest_test_shards",
+        *order,
         "--test-shard-index",
         str(index),
         "--test-shard-count",
@@ -73,7 +81,7 @@ def pytest_command(index: int, count: int) -> list[str]:
     ]
 
 
-def run_shard(index: int, count: int) -> int:
+def run_shard(index: int, count: int, seed: int | None = None) -> int:
     """Run a full selected partition and finalise immutable successful evidence.
 
     Parameters
@@ -82,6 +90,8 @@ def run_shard(index: int, count: int) -> int:
         Zero-based partition index.
     count : int
         Complete partition count.
+    seed : int | None
+        The seed of the random order, or ``None`` for the order of the files.
 
     Returns
     -------
@@ -93,7 +103,7 @@ def run_shard(index: int, count: int) -> int:
     identity = source_identity(root, dict(os.environ))
     plan, plan_sha256 = load_plan(root, platform.python_version(), count)
     SHARD_DIRECTORY.mkdir()
-    command = pytest_command(index, count)
+    command = pytest_command(index, count, seed)
     environment = {
         name: value
         for name, value in os.environ.items()
@@ -139,8 +149,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--index", type=int, required=True)
     parser.add_argument("--count", type=int, required=True)
+    parser.add_argument("--random-order-seed", type=int)
     args = parser.parse_args()
-    return run_shard(args.index, args.count)
+    return run_shard(args.index, args.count, args.random_order_seed)
 
 
 if __name__ == "__main__":
