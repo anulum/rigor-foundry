@@ -33,11 +33,13 @@ from release_export_support import (
     Release,
     build_release,
     claim,
+    scanner,
     sha256,
     standard_row,
 )
 
 from rigor_foundry.addendum_g import generate
+from rigor_foundry.effective_profile import AdapterLock
 from rigor_foundry.jcs import jcs_sha256
 from rigor_foundry.release_claims import parse_release_claims
 from rigor_foundry.release_export import ReleaseExport, ReleaseFiles, export_release, main
@@ -302,6 +304,15 @@ def test_a_lock_of_other_facts_is_refused(
     """A lock that applies the same controls still has to come from the same files."""
     with pytest.raises(ValueError, match=message):
         _export(build_release(tmp_path / "demo", Parts(facts=facts)))
+
+
+@pytest.mark.parametrize("tools", [None, (scanner("1.0.1"),)])
+def test_a_lock_of_other_tools_is_refused(
+    tmp_path: Path, tools: tuple[AdapterLock, ...] | None
+) -> None:
+    """The lock names the tools whose locks the audit read, and no others."""
+    with pytest.raises(ValueError, match="names other tools than the adapter locks of the audit"):
+        _export(build_release(tmp_path / "demo", Parts(audited_tools=tools)))
 
 
 def test_a_lock_cannot_leave_out_what_the_audit_does_not_rule_out(release: Release) -> None:

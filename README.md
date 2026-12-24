@@ -178,6 +178,8 @@ explicit policy/evidence paths and no remediation authority.
 | `rigor plan-admission` | Sign a plan change set's admission with the operator's Ed25519 and ML-DSA-65 gate keys. |
 | `rigor project-profile-seal` | Compute the digests of a project profile that was written by hand. |
 | `rigor profile-lock` | Resolve the profile lock of a repository from its profiles, the standards registry and the signed packs. |
+| `rigor adapter-statement` | State the files, rules, command and environment of one gate tool's run. |
+| `rigor adapter-locks` | Measure the gate tools' runs again and lock the statements that hold. |
 | `rigor conformance-sign` | Sign the conformance statement of a staged release with the operator's Ed25519 and ML-DSA-65 gate keys. |
 | `rigor tier0-audit` | Audit one repository against the pinned Tier 0 v2 profile from a captured mirror snapshot, offline. |
 | `rigor standards-audit` | Audit one commit against the StandardPacks of the pinned standards registry and the standards it claims, with its own Tier 0 result, holding signed control assessments to their evidence contracts; fail closed until pack signing is bound. |

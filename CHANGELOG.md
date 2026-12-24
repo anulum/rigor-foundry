@@ -23,6 +23,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `python -m tools.check_registers`, also a commit hook, holds the size decisions and
   the coverage residuals against the files as they are. It also refuses a file above the
   number of lines at which its own size decision asks for a new one.
+- `rigor adapter-statement` says what a gate tool was in one run, and
+  `rigor adapter-locks` measures the runs again and locks the statements that hold. The
+  digests of an adapter lock are defined in the documentation, with an example for other
+  implementations. The release export refuses a profile lock whose tools are not those
+  of the audit's adapter locks.
 - `rigor profile-lock` writes the profile lock that the release documents need, from the
   project profile, the repository's standards profile, the registry and the signed
   packs. Contradictions are listed and leave no file. Before, only a Python program

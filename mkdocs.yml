@@ -64,6 +64,7 @@ nav:
   - Digest dependencies: digest-dependencies.md
   - Report differences: report-diff.md
   - Staging conformance evidence: addendum-g.md
+  - Locking the gate tools: adapter-statements.md
   - Offline evidence verification: offline-verification.md
   - Rule-chain candidate inspection: rule-chain-candidate.md
   - Canonical clause semantics: clause-semantics.md

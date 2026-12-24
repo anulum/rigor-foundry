@@ -1,0 +1,321 @@
+{
+  "about": "An example of rigor.standards.adapter-statement.v1 with the digests every implementation must compute. Each case of refused puts value at the member that path names, and the statement must then be refused; null takes the member away.",
+  "statement": {
+    "schema_version": "rigor.standards.adapter-statement.v1",
+    "adapter_id": "demo-scanner",
+    "version": "1.2.3",
+    "domains": [
+      "application-security",
+      "supply-chain"
+    ],
+    "executable": {
+      "kind": "python-distribution",
+      "name": "demo-tool",
+      "version": "1.2.3",
+      "files": [
+        {
+          "path": "../../../share/demo/rules.txt",
+          "sha256": "a73e36ec19ff2a725608408e2b396eadd2ac6046cfa31e010f8d62daab565165"
+        },
+        {
+          "path": "demo_tool-1.2.3.dist-info/METADATA",
+          "sha256": "7ef35145cb762977746f0baf1b676b8b03c1054a5b30812e399808dee1c3c560"
+        },
+        {
+          "path": "demo_tool/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "demo_tool/ž.py",
+          "sha256": "277de236145482a2e8d062e15c5f556ee7bd10f20c69a5764cb0e5f0b782d822"
+        }
+      ]
+    },
+    "config": {
+      "files": [
+        {
+          "role": "pack",
+          "sha256": "1c479baa0f54578b7d1059e37974a293a029d2a57d0dcc182901bc9e9c69134d"
+        },
+        {
+          "role": "registry",
+          "sha256": "a2782aa6fc01988c16bb63c7cd88d694790db18dd7ae101967ce118bd7d701e4"
+        }
+      ]
+    },
+    "command": {
+      "argv": [
+        "demo",
+        "scan",
+        "--dry-run",
+        "--name",
+        "example",
+        "--pack",
+        "{path}",
+        "--registry",
+        "{path}",
+        "--registry-sha256",
+        "{digest}",
+        "--revision",
+        "{revision}",
+        "--root",
+        "{path}"
+      ]
+    },
+    "environment": {
+      "kind": "python-distribution",
+      "implementation": "cpython",
+      "python": "3.14.2",
+      "platform": "linux-x86_64",
+      "distributions": [
+        {
+          "name": "demo-tool",
+          "version": "1.2.3",
+          "sha256": "e65f19577897fa71551f544b20f31f69f0928fee3e71b727fbfc5ee7635ad457"
+        }
+      ],
+      "programs": [
+        {
+          "name": "git",
+          "sha256": "99bf52c40d7ed7bc0784be4e2219117ed805e340362e74b3faea9acf99a8cf19"
+        }
+      ],
+      "unlisted": [
+        {
+          "path": "_virtualenv.pth",
+          "sha256": "a18ec686bd69842888e68e43eade6c26cac183a1e4c98c40ae8992349f0a1a1c"
+        }
+      ]
+    },
+    "made_by": {
+      "tool": "demo-tool",
+      "version": "1.2.3",
+      "revision": "0000000000000000000000000000000000000001",
+      "made_at": "2026-12-23T11:00:00Z"
+    }
+  },
+  "canonical_command": "{\"argv\":[\"demo\",\"scan\",\"--dry-run\",\"--name\",\"example\",\"--pack\",\"{path}\",\"--registry\",\"{path}\",\"--registry-sha256\",\"{digest}\",\"--revision\",\"{revision}\",\"--root\",\"{path}\"]}",
+  "digests": {
+    "executable": "e65f19577897fa71551f544b20f31f69f0928fee3e71b727fbfc5ee7635ad457",
+    "config": "12787028afaeb520a865bc2b95cfd111077cbb2040222d5e33f865be35afd4ae",
+    "command": "336a5d4ff5e16f4341078c1a757f9bee1166a0d4a16f28f1e4642f6b8592fc5d",
+    "environment": "c3022e430d4b7889822ed9018bd321d3953ff347d03754d4cb6392e5faf40901"
+  },
+  "lock": {
+    "adapter_id": "demo-scanner",
+    "version": "1.2.3",
+    "executable_digest": "e65f19577897fa71551f544b20f31f69f0928fee3e71b727fbfc5ee7635ad457",
+    "config_digest": "12787028afaeb520a865bc2b95cfd111077cbb2040222d5e33f865be35afd4ae",
+    "command_digest": "336a5d4ff5e16f4341078c1a757f9bee1166a0d4a16f28f1e4642f6b8592fc5d",
+    "environment_digest": "c3022e430d4b7889822ed9018bd321d3953ff347d03754d4cb6392e5faf40901",
+    "domains": [
+      "application-security",
+      "supply-chain"
+    ],
+    "adapter_digest": "a2199cae19eb0a01094357253be69c7ff3967a0e35239e4b930cd78887c42d81"
+  },
+  "refused": [
+    {
+      "why": "an unknown member",
+      "path": [
+        "note"
+      ],
+      "value": "none"
+    },
+    {
+      "why": "another schema",
+      "path": [
+        "schema_version"
+      ],
+      "value": "rigor.standards.adapter-statement.v2"
+    },
+    {
+      "why": "a version that is not semantic",
+      "path": [
+        "version"
+      ],
+      "value": "1.2"
+    },
+    {
+      "why": "domains that are not sorted",
+      "path": [
+        "domains"
+      ],
+      "value": [
+        "supply-chain",
+        "application-security"
+      ]
+    },
+    {
+      "why": "a domain that does not exist",
+      "path": [
+        "domains"
+      ],
+      "value": [
+        "zeal"
+      ]
+    },
+    {
+      "why": "a domain that is no text",
+      "path": [
+        "domains"
+      ],
+      "value": [
+        1
+      ]
+    },
+    {
+      "why": "a tool of another kind",
+      "path": [
+        "executable",
+        "kind"
+      ],
+      "value": "native-file"
+    },
+    {
+      "why": "a tool without files",
+      "path": [
+        "executable",
+        "files"
+      ],
+      "value": []
+    },
+    {
+      "why": "files that are no list",
+      "path": [
+        "executable",
+        "files"
+      ],
+      "value": {}
+    },
+    {
+      "why": "files that are not sorted",
+      "path": [
+        "executable",
+        "files"
+      ],
+      "value": [
+        {
+          "path": "demo_tool/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "demo_tool-1.2.3.dist-info/METADATA",
+          "sha256": "7ef35145cb762977746f0baf1b676b8b03c1054a5b30812e399808dee1c3c560"
+        }
+      ]
+    },
+    {
+      "why": "a file that is named twice",
+      "path": [
+        "executable",
+        "files"
+      ],
+      "value": [
+        {
+          "path": "demo_tool-1.2.3.dist-info/METADATA",
+          "sha256": "7ef35145cb762977746f0baf1b676b8b03c1054a5b30812e399808dee1c3c560"
+        },
+        {
+          "path": "demo_tool-1.2.3.dist-info/METADATA",
+          "sha256": "7ef35145cb762977746f0baf1b676b8b03c1054a5b30812e399808dee1c3c560"
+        }
+      ]
+    },
+    {
+      "why": "a digest in capital letters",
+      "path": [
+        "executable",
+        "files"
+      ],
+      "value": [
+        {
+          "path": "demo_tool-1.2.3.dist-info/METADATA",
+          "sha256": "7EF35145CB762977746F0BAF1B676B8B03C1054A5B30812E399808DEE1C3C560"
+        }
+      ]
+    },
+    {
+      "why": "a rule file with a path",
+      "path": [
+        "config",
+        "files"
+      ],
+      "value": [
+        {
+          "role": "pack",
+          "sha256": "1c479baa0f54578b7d1059e37974a293a029d2a57d0dcc182901bc9e9c69134d",
+          "path": "pack.json"
+        }
+      ]
+    },
+    {
+      "why": "a command without words",
+      "path": [
+        "command",
+        "argv"
+      ],
+      "value": []
+    },
+    {
+      "why": "a command with a number",
+      "path": [
+        "command",
+        "argv"
+      ],
+      "value": [
+        "demo",
+        1
+      ]
+    },
+    {
+      "why": "a member that the environment lacks",
+      "path": [
+        "environment",
+        "unlisted"
+      ],
+      "value": null
+    },
+    {
+      "why": "an environment of another kind",
+      "path": [
+        "environment",
+        "kind"
+      ],
+      "value": "container"
+    },
+    {
+      "why": "a program that is named twice",
+      "path": [
+        "environment",
+        "programs"
+      ],
+      "value": [
+        {
+          "name": "git",
+          "sha256": "99bf52c40d7ed7bc0784be4e2219117ed805e340362e74b3faea9acf99a8cf19"
+        },
+        {
+          "name": "git",
+          "sha256": "99bf52c40d7ed7bc0784be4e2219117ed805e340362e74b3faea9acf99a8cf19"
+        }
+      ]
+    },
+    {
+      "why": "a short commit",
+      "path": [
+        "made_by",
+        "revision"
+      ],
+      "value": "0000001"
+    },
+    {
+      "why": "a time without its zone",
+      "path": [
+        "made_by",
+        "made_at"
+      ],
+      "value": "2026-12-23T11:00:00"
+    }
+  ]
+}

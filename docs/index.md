@@ -23,6 +23,8 @@ becomes an implicit pass.
   adopter-owned variables.
 - [Staging conformance evidence](addendum-g.md) shows how to check a scanner
   export against a Git commit and prepare six files for review.
+- [Locking the gate tools](adapter-statements.md) defines the four digests of an
+  adapter lock and how a release host checks them.
 - [Validation](validation.md) distinguishes focused local evidence from the
   exhaustive remote gates.
 - [Security](security.md) defines the adversarial repository boundary.

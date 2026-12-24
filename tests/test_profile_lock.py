@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from release_export_support import CLAIMS, REGISTRY, Release, build_release
+from release_export_support import CLAIMS, REGISTRY, Release, build_release, scanner
 from signing_fixtures import trust_store
 from standards_support import (
     DECISION_SHA256,
@@ -29,7 +29,7 @@ from standards_support import (
 )
 
 from rigor_foundry.cli import main
-from rigor_foundry.effective_profile import AdapterLock, EffectiveProfileLock
+from rigor_foundry.effective_profile import EffectiveProfileLock
 from rigor_foundry.profile_locking import LockFiles, lock_profile
 from rigor_foundry.project_profile import (
     REQUIRED_INTENT_CATEGORIES,
@@ -41,6 +41,7 @@ from rigor_foundry.project_profile import (
 )
 from rigor_foundry.release_export import export_release
 from rigor_foundry.standard_pack import StandardPack
+from rigor_foundry.standards_assessment import render_adapter_locks
 from rigor_foundry.standards_registry import PINNED_REGISTRY_SHA256
 
 NOW = "2026-07-15T12:00:00Z"
@@ -82,21 +83,6 @@ def _project(packs: list[dict[str, Any]]) -> ProjectProfile:
     )
 
 
-def _adapters(**changes: str) -> bytes:
-    """Return the lock of the one tool that the test registry asks for."""
-    lock = AdapterLock.build(
-        adapter_id="rigor-scan",
-        version="1.0.0",
-        executable_digest="5" * 64,
-        config_digest="6" * 64,
-        command_digest="7" * 64,
-        environment_digest="8" * 64,
-        domains=("application-security",),
-    )
-    document = {"schema_version": "rigor.standards.adapter-locks.v1", "adapters": [lock.to_dict()]}
-    return json.dumps({**document, **changes}).encode()
-
-
 def _files(packs: list[dict[str, Any]] | None = None, **facts: Any) -> LockFiles:
     """Return the files of a lock, with some facts of the repository changed."""
     packs = packs or [compile_pack(name, document=REGISTRY) for name in PACKS]
@@ -107,7 +93,7 @@ def _files(packs: list[dict[str, Any]] | None = None, **facts: Any) -> LockFiles
         packs=tuple(json.dumps(item).encode() for item in packs),
         trust_store=json.dumps(trust_store("trusted-key").to_dict()).encode(),
         toolchain=b"[[packages]]\n",
-        adapters=_adapters(),
+        adapters=render_adapter_locks((scanner(),)).encode(),
     )
 
 

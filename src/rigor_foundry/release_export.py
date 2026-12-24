@@ -33,6 +33,7 @@ from .render_output import display_text
 from .safe_output import write_new_output
 from .settings_snapshot import parse_snapshot_source
 from .standards_applicability import parse_repository_profile
+from .standards_assessment import render_adapter_locks
 from .standards_audit import STANDARDS_RESULT_SCHEMA
 from .standards_claims import ClaimedStandard, parse_standards_profile
 from .standards_registry import parse_registry
@@ -156,6 +157,9 @@ def _lock(files: ReleaseFiles, audit: Document) -> EffectiveProfileLock:
     }
     if not set(lock.pack_digests) <= admitted:
         raise ReleaseExportError("the lock rests on a pack that the audit did not admit")
+    locks = digest(render_adapter_locks(lock.adapters).encode()) if lock.adapters else None
+    if locks != used["adapter_locks_sha256"]:
+        raise ReleaseExportError("the lock names other tools than the adapter locks of the audit")
     return lock
 
 

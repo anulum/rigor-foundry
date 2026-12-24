@@ -861,7 +861,7 @@ The provisional `profile-lock` command writes the `EffectiveProfileLock` that th
 | --- | --- |
 | project-profile | The sealed project profile, see above |
 | repository-profile, registry, pack, trust-store, owner-decision, kind | The same files and kind as for `rigor standards-audit` |
-| adapter-locks | The locked tools (`rigor.standards.adapter-locks.v1`). Without the file every tool that a control needs is missing, and the lock says so |
+| adapter-locks | The locked tools (`rigor.standards.adapter-locks.v1`), written by `rigor adapter-locks`, see below. Without the file every tool that a control needs is missing, and the lock says so |
 | toolchain | The file that pins the project's tools, such as its dependency lock. The lock holds its SHA-256 |
 
 A pack is admitted, and a control applies, by the same rules as in the standards audit.
@@ -877,6 +877,22 @@ repository profile and the registry. A CRA policy is not part of it.
 `--dry-run` admits dry-run packs and another registry than the pinned one, named by
 `--registry-sha256`. The standards audit of such packs is a dry run too, so release
 documents from this lock say that they are a rehearsal.
+
+## Statements and locks of the gate tools (provisional)
+
+```bash
+rigor adapter-statement --runs runs.json --adapter rigor-gate \
+  --revision COMMIT --out rigor.json
+rigor adapter-locks --runs runs.json --statement rigor.json \
+  --statement ordinantia.json --out adapter-locks.json
+```
+
+The provisional `adapter-statement` command says what a gate tool was in one run: its
+installed files, rule files, command and environment. The provisional `adapter-locks`
+command measures every run again on this host and writes the locks of the statements that
+hold. Exit 1 means that a statement is missing or differs; each difference is listed and
+no file is written. Neither command starts the tools that it measures.
+[Locking the gate tools](adapter-statements.md) defines every digest.
 
 ## Check a repository policy
 

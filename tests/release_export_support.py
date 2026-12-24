@@ -48,7 +48,13 @@ from rigor_foundry.project_profile import (
 from rigor_foundry.release_export import ReleaseFiles
 from rigor_foundry.standard_pack import StandardPack
 from rigor_foundry.standards_applicability import parse_repository_profile
-from rigor_foundry.standards_audit import StandardsClaims, StandardsInputs, audit_standards
+from rigor_foundry.standards_assessment import render_adapter_locks
+from rigor_foundry.standards_audit import (
+    StandardsAssessments,
+    StandardsClaims,
+    StandardsInputs,
+    audit_standards,
+)
 from rigor_foundry.tier0_repository import CommittedTree, RepoKind, read_committed_tree
 
 WORKFLOW = ".github/workflows/ci.yml"
@@ -92,6 +98,19 @@ def claim(control: str, **changes: str) -> dict[str, str]:
 ON_JOB = {"workflow": WORKFLOW, "job": "quality"}
 
 
+def scanner(version: str = "1.0.0") -> AdapterLock:
+    """Return the lock of the one tool that the test registry asks for."""
+    return AdapterLock.build(
+        adapter_id="rigor-scan",
+        version=version,
+        executable_digest="5" * 64,
+        config_digest="6" * 64,
+        command_digest="7" * 64,
+        environment_digest="8" * 64,
+        domains=("application-security",),
+    )
+
+
 def standard_row(standard_id: str, status: str, path: str) -> dict[str, Any]:
     """Return one row of the standards profile with a committed file as its evidence."""
     proof = sha256(SOURCES[path])
@@ -127,6 +146,7 @@ class Parts:
     """What a test changes; the defaults give a release that is exported.
 
     ``facts`` changes the repository facts of the lock; None leaves them out.
+    ``audited_tools`` are the adapter locks that the audit reads; None gives it none.
     """
 
     claims: Mapping[str, Mapping[str, str]] = field(
@@ -141,6 +161,7 @@ class Parts:
     accepted: frozenset[str] = frozenset()
     tag: str | None = "v1.2.0"
     facts: Mapping[str, str] | None = field(default_factory=dict)
+    audited_tools: tuple[AdapterLock, ...] | None = (scanner(),)
 
 
 @dataclass(frozen=True)
@@ -205,17 +226,7 @@ def _lock(audit: Mapping[str, Any], packs: tuple[StandardPack, ...], parts: Part
         verifications=tuple(
             PackVerification.build(pack=pack, trust_store=store, verified_at=now) for pack in packs
         ),
-        adapters=(
-            AdapterLock.build(
-                adapter_id="rigor-scan",
-                version="1.0.0",
-                executable_digest="5" * 64,
-                config_digest="6" * 64,
-                command_digest="7" * 64,
-                environment_digest="8" * 64,
-                domains=("application-security",),
-            ),
-        ),
+        adapters=(scanner(),),
         variables=(),
         controls=tuple(
             EffectiveControl.build(
@@ -265,6 +276,9 @@ def build_release(root: Path, parts: Parts | None = None) -> Release:
     tree = read_committed_tree(GitRunner(), "demo", root, RepoKind.FLAGSHIP)
     profile_data = json.dumps(profile(**parts.profile)).encode()
     claimed = None if parts.standards is None else sources[STANDARDS].encode()
+    tools = (
+        None if parts.audited_tools is None else render_adapter_locks(parts.audited_tools).encode()
+    )
     raw = [compile_pack(name, document=REGISTRY) for name in ("core", "domain", "practices")]
     audit = audit_standards(
         StandardsInputs(
@@ -280,6 +294,9 @@ def build_release(root: Path, parts: Parts | None = None) -> Release:
             dry_run=True,
             audited_at=datetime.now(UTC),
             claims=None if claimed is None else StandardsClaims(claimed, True, {}),
+            assessments=None
+            if tools is None
+            else StandardsAssessments((), adapter_locks_data=tools),
         )
     )
     captured = {"repository": REPOSITORY, "revision": revision}

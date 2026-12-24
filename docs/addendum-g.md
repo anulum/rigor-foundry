@@ -27,7 +27,7 @@ python -m rigor_foundry.release_export --root CHECKOUT \
 | --- | --- |
 | claims | Path of the claims file in the commit, see below |
 | audit | Result of `rigor standards-audit`. Its commit is the one that is exported |
-| lock | The file that `rigor profile-lock` writes, an EffectiveProfileLock of schema 1.2. The repository, its kind and the digests of profile and registry must be those of the audit |
+| lock | The file that `rigor profile-lock` writes, an EffectiveProfileLock of schema 1.2. The repository, its kind and the digests of profile and registry must be those of the audit, and its tools those of the audit's adapter locks |
 | snapshot, jobs | Both files of `tools/capture_release_facts.py` for that commit |
 | profile, registry, standards-profile | The same files that the audit read. Leave standards-profile out when the audit had none |
 | receipt | Completion receipt. Repeat the argument for several |

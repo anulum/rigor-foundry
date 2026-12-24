@@ -101,6 +101,8 @@ _SCHEMA_SYMBOLS = {
 }
 
 _PROVISIONAL_SCHEMA_SYMBOLS = {
+    "adapter_locking.RUNS_SCHEMA_VERSION": "rigor.standards.tool-runs.v1",
+    "adapter_statement.STATEMENT_SCHEMA_VERSION": "rigor.standards.adapter-statement.v1",
     "provenance_scan.PROVENANCE_PROFILE_SCHEMA_VERSION": "1.0",
     "cwe_mapping.CWE_MAPPING_SCHEMA_VERSION": "1.0",
     "provenance_scan.PROVENANCE_SCAN_SCHEMA_VERSION": "rigor.provenance-scan.v1",

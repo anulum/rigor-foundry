@@ -18,6 +18,7 @@ from mkdocs.yml by tools/check_llms_txt.py; change the navigation, not this file
 - [Digest dependencies](https://anulum.github.io/rigor-foundry/digest-dependencies/)
 - [Report differences](https://anulum.github.io/rigor-foundry/report-diff/)
 - [Staging conformance evidence](https://anulum.github.io/rigor-foundry/addendum-g/)
+- [Locking the gate tools](https://anulum.github.io/rigor-foundry/adapter-statements/)
 - [Offline evidence verification](https://anulum.github.io/rigor-foundry/offline-verification/)
 - [Rule-chain candidate inspection](https://anulum.github.io/rigor-foundry/rule-chain-candidate/)
 - [Canonical clause semantics](https://anulum.github.io/rigor-foundry/clause-semantics/)

@@ -24,6 +24,7 @@ evidence must bind, each under one identifier.
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Final, cast
@@ -222,3 +223,24 @@ def parse_adapter_locks(data: bytes) -> AdapterLocks:
     if not locks or len(set(identifiers)) != len(identifiers):
         raise ValueError("the adapter locks must name at least one adapter, each once")
     return AdapterLocks(locks, hashlib.sha256(data).hexdigest())
+
+
+def render_adapter_locks(locks: tuple[AdapterLock, ...]) -> str:
+    """Return adapter locks as the document that :func:`parse_adapter_locks` reads.
+
+    Parameters
+    ----------
+    locks : tuple[AdapterLock, ...]
+        The locks, in any order.
+
+    Returns
+    -------
+    str
+        The document; the same locks always give the same bytes.
+    """
+    ordered = sorted(locks, key=lambda lock: lock.adapter_id)
+    document = {
+        "schema_version": ADAPTER_LOCKS_SCHEMA,
+        "adapters": [lock.to_dict() for lock in ordered],
+    }
+    return json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
