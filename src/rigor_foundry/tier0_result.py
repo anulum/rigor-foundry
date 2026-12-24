@@ -98,6 +98,19 @@ class Tier0Result:
         return json.dumps(self.to_dict(), sort_keys=True, separators=(",", ":")) + "\n"
 
 
+def _require_profile_rows(statuses: Mapping[str, str], row_ids: tuple[str, ...]) -> None:
+    """Refuse cells that are not exactly the profile's rows, each with a status it knows."""
+    if set(statuses) != set(row_ids):
+        missing = sorted(set(row_ids) - set(statuses))
+        unknown = sorted(set(statuses) - set(row_ids))
+        raise ResultError(
+            f"cells differ from the profile rows: missing {missing}, unknown {unknown}"
+        )
+    for row_id, status in statuses.items():
+        if status not in STATUSES:
+            raise ResultError(f"row {row_id} has status {status!r} outside the vocabulary")
+
+
 def build_result(
     profile: Tier0Profile,
     repository: str,
@@ -129,15 +142,7 @@ def build_result(
         raise ResultError("repository name contains a tab or line break")
     if commit_sha and not _COMMIT.match(commit_sha):
         raise ResultError(f"commit {commit_sha!r} is not a full commit id")
-    if set(statuses) != set(profile.row_ids):
-        missing = sorted(set(profile.row_ids) - set(statuses))
-        unknown = sorted(set(statuses) - set(profile.row_ids))
-        raise ResultError(
-            f"cells differ from the profile rows: missing {missing}, unknown {unknown}"
-        )
-    for row_id, status in statuses.items():
-        if status not in STATUSES:
-            raise ResultError(f"row {row_id} has status {status!r} outside the vocabulary")
+    _require_profile_rows(statuses, profile.row_ids)
     digests = dict(evidence_digests or {})
     for name, digest in digests.items():
         if not name or not _DIGEST.match(digest):

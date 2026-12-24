@@ -48,6 +48,43 @@ def _object_array(value: object, field: str) -> list[object]:
     return cast(list[object], value)
 
 
+def require_consistent_contents(
+    adapters: tuple[AdapterLock, ...],
+    variables: tuple[ResolvedVariable, ...],
+    controls: tuple[EffectiveControl, ...],
+    pack_digests: set[str],
+) -> None:
+    """Refuse a lock that repeats an id or takes a control from a pack it does not hold.
+
+    Parameters
+    ----------
+    adapters : tuple[AdapterLock, ...]
+        The tools that the lock names.
+    variables : tuple[ResolvedVariable, ...]
+        Its variables.
+    controls : tuple[EffectiveControl, ...]
+        Its controls.
+    pack_digests : set[str]
+        The digests of its packs.
+
+    Raises
+    ------
+    ValueError
+        When two tools, two variables or two controls share an id, or when the source
+        pack of a control is not among the digests.
+    """
+    for values, label in (
+        ((item.adapter_id for item in adapters), "adapter ids"),
+        ((item.variable_id for item in variables), "variable ids"),
+        ((item.control.control_id for item in controls), "control ids"),
+    ):
+        identifiers = tuple(values)
+        if len(identifiers) != len(set(identifiers)):
+            raise ValueError(f"effective profile {label} must be unique")
+    if any(item.source_pack_digest not in pack_digests for item in controls):
+        raise ValueError("effective control references an unlocked source pack")
+
+
 def adapter_lock_from_dict(value: object) -> AdapterLock:
     """Parse one adapter lock and rederive its content digest."""
     from .effective_profile import AdapterLock
@@ -334,17 +371,7 @@ def effective_profile_lock_from_dict(value: object) -> EffectiveProfileLock:
     )
     if any(item.blocking for item in warnings):
         raise ValueError("effective profile lock cannot contain blocking contradictions")
-    for values, label in (
-        ((item.adapter_id for item in adapters), "adapter ids"),
-        ((item.variable_id for item in variables), "variable ids"),
-        ((item.control.control_id for item in controls), "control ids"),
-    ):
-        identifiers = tuple(values)
-        if len(identifiers) != len(set(identifiers)):
-            raise ValueError(f"effective profile {label} must be unique")
-    pack_digest_set = set(pack_digests)
-    if any(item.source_pack_digest not in pack_digest_set for item in controls):
-        raise ValueError("effective control references an unlocked source pack")
+    require_consistent_contents(adapters, variables, controls, set(pack_digests))
     ordered_adapters = tuple(sorted(adapters, key=lambda item: item.adapter_id))
     ordered_variables = tuple(sorted(variables, key=lambda item: item.variable_id))
     ordered_controls = tuple(sorted(controls, key=lambda item: item.control.versioned_id))

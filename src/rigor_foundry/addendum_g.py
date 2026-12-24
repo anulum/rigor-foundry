@@ -431,6 +431,58 @@ def generate_inputs(inputs: AddendumInputs) -> dict[str, bytes]:
     return render_inputs(conformance_inputs(inputs))
 
 
+def _own_public_licences(
+    inputs: AddendumInputs, meta: Row, repo: str, visibility: str
+) -> tuple[str, ...]:
+    """Return a public project's own licences, held against the captured visibility."""
+    captured = None
+    if "settings_snapshot" in inputs.document:
+        captured = captured_visibility(
+            inputs.document["settings_snapshot"], repository=repo, revision=meta["revision"]
+        )
+        if captured != visibility:
+            raise ValueError("the settings snapshot contradicts the visibility")
+    own = own_licences(meta["license"]) if visibility == "public" else ()
+    if own:
+        require_public_licence(own, captured, inputs.blobs)
+    return own
+
+
+def _claim_groups(
+    inputs: AddendumInputs, meta: Row, lock: EffectiveProfileLock
+) -> dict[str, list[Claim]]:
+    """Return the checked claims of the scan, one for each applicable control of the lock."""
+    document = inputs.document
+    controls = {c.control.control_id: c for c in lock.controls if c.applicable}
+    rows = document["scan"]["claims"]
+    if (
+        not controls
+        or {row["control"] for row in rows} != set(controls)
+        or len(controls) != len(rows)
+    ):
+        raise ValueError("VAL-30 incomplete control mapping")
+    required = {
+        r["control"] for r in rows if r["status"] in ("enforced in CI", "conformance-tested")
+    }
+    if not isinstance(document["ci"], dict) or set(document["ci"]) != required:
+        raise ValueError("VAL-30 inconsistent CI coverage")
+    groups: dict[str, list[Claim]] = {"standard": [], "practice": []}
+    for row in sorted(rows, key=lambda r: r["control"]):
+        control = controls[row["control"]]
+        if row["status"] != "planned" and (
+            control.active_waiver_ids
+            or control.risk_acceptance_waiver_ids
+            or control.missing_adapter_ids
+        ):
+            raise ValueError("VAL-30 incomplete control")
+        groups[row["category"]].append(_claim(inputs, meta, row, document["ci"]))
+    if not all(groups.values()) or len(
+        {c.name.casefold() for group in groups.values() for c in group}
+    ) != len(rows):
+        raise ValueError("VAL-30 inconsistent claims")
+    return groups
+
+
 def conformance_inputs(inputs: AddendumInputs) -> ConformanceInputs:
     """Return the conformance generator's inputs the addendum derives from its own.
 
@@ -478,16 +530,7 @@ def conformance_inputs(inputs: AddendumInputs) -> ConformanceInputs:
         raise ValueError("invalid stage")
     if type(document["rehearsal"]) is not bool:
         raise ValueError("the input does not say whether it is a rehearsal")
-    captured = None
-    if "settings_snapshot" in document:
-        captured = captured_visibility(
-            document["settings_snapshot"], repository=repo, revision=meta["revision"]
-        )
-        if captured != visibility:
-            raise ValueError("the settings snapshot contradicts the visibility")
-    own = own_licences(meta["license"]) if visibility == "public" else ()
-    if own:
-        require_public_licence(own, captured, inputs.blobs)
+    own = _own_public_licences(inputs, meta, repo, visibility)
     meta.update(
         input_sha256=digest(encode(document)),
         repository=repo,
@@ -500,33 +543,7 @@ def conformance_inputs(inputs: AddendumInputs) -> ConformanceInputs:
         if document["deployable_and_sellable"]
         else "Not yet applicable.",
     )
-    controls = {c.control.control_id: c for c in lock.controls if c.applicable}
-    rows = scan["claims"]
-    if (
-        not controls
-        or {row["control"] for row in rows} != set(controls)
-        or len(controls) != len(rows)
-    ):
-        raise ValueError("VAL-30 incomplete control mapping")
-    required = {
-        r["control"] for r in rows if r["status"] in ("enforced in CI", "conformance-tested")
-    }
-    if not isinstance(document["ci"], dict) or set(document["ci"]) != required:
-        raise ValueError("VAL-30 inconsistent CI coverage")
-    groups: dict[str, list[Claim]] = {"standard": [], "practice": []}
-    for row in sorted(rows, key=lambda r: r["control"]):
-        control = controls[row["control"]]
-        if row["status"] != "planned" and (
-            control.active_waiver_ids
-            or control.risk_acceptance_waiver_ids
-            or control.missing_adapter_ids
-        ):
-            raise ValueError("VAL-30 incomplete control")
-        groups[row["category"]].append(_claim(inputs, meta, row, document["ci"]))
-    if not all(groups.values()) or len(
-        {c.name.casefold() for group in groups.values() for c in group}
-    ) != len(rows):
-        raise ValueError("VAL-30 inconsistent claims")
+    groups = _claim_groups(inputs, meta, lock)
     if own:
         refuse_open_source_claims(
             _blob(inputs, "README.md").decode(),

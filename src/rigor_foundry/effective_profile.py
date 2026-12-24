@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import cast
 
 from .cra_policy import CraPolicy
+from .effective_profile_serialisation import require_consistent_contents
 from .locked_repository import LockedRepository
 from .model_primitives import (
     SecretReference,
@@ -555,17 +556,7 @@ class EffectiveProfileLock:
             for item in verifications
         ):
             raise ValueError("effective profile pack verifications must be unique and valid")
-        for values, label in (
-            ((item.adapter_id for item in adapters), "adapter ids"),
-            ((item.variable_id for item in variables), "variable ids"),
-            ((item.control.control_id for item in controls), "control ids"),
-        ):
-            identifiers = tuple(values)
-            if len(identifiers) != len(set(identifiers)):
-                raise ValueError(f"effective profile {label} must be unique")
-        pack_digests = {item.pack_digest for item in packs}
-        if any(item.source_pack_digest not in pack_digests for item in controls):
-            raise ValueError("effective control references an unlocked source pack")
+        require_consistent_contents(adapters, variables, controls, set(pack_by_digest))
         cra_policy_digest = (
             None
             if cra_policy is None
