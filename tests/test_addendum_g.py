@@ -277,6 +277,46 @@ def test_measured(checkout: tuple[Path, Row]) -> None:
 
 
 @pytest.mark.parametrize(
+    "name",
+    [
+        "ISO/IEC 29110 Entry Profile, ISO 9001 and ISO/IEC 33001 Playbook Yardsticks",
+        "CEN/CLC/TR 18202:2025 Quantum Computing Standardisation",
+        "TCG TPM 2.0 and OASIS PKCS#11 Hardware Key Custody",
+        "Nuclear I&C IEC 61513 (Annex A)",
+        "I" * 120,
+    ],
+)
+def test_a_standard_keeps_its_official_name(checkout: tuple[Path, Row], name: str) -> None:
+    """A slash, comma, colon, ampersand or number sign belongs to many official names."""
+    root, doc = checkout
+    doc["scan"]["claims"][0]["name"] = name
+    assert f'<a id="standard-1"></a>{name} |' in generate(root, doc)["COMPLIANCE.md"].decode()
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "A | B",
+        "[A](B)",
+        "<b>A</b>",
+        "`A`",
+        "A &amp; B",
+        "A\nB",
+        "Read https://example.org",
+        "/A",
+        "",
+        "I" * 121,
+    ],
+)
+def test_a_name_cannot_change_the_page_around_it(checkout: tuple[Path, Row], name: str) -> None:
+    """Markup, an address, a line break and an overlong name are refused."""
+    root, doc = checkout
+    doc["scan"]["claims"][0]["name"] = name
+    with pytest.raises(ValueError, match=r"^invalid release field$"):
+        generate(root, doc)
+
+
+@pytest.mark.parametrize(
     ("field", "value"),
     [
         ("control", "unknown"),

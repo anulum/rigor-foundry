@@ -39,7 +39,8 @@ private visibility, also as one of several.
 Provide exactly one claim per applicable control. Each has control, category,
 name, topic and status, and each except a planned one has path and sha256. Use
 reviewed public names, lowercase topic slugs and repository-relative evidence paths
-to regular committed files.
+to regular committed files. A name has at most 120 characters: letters, digits, spaces
+and `.,:/&#+()-`, as in ISO/IEC 29110. An address is refused.
 Control IDs stay out of the rendered tables. Only planned rows may have
 unresolved adapters or waivers.
 

@@ -62,6 +62,11 @@ _COUNTERPARTS: Final = {
     "ssdf": r"(?:PO|PS|PW|RV)\.[0-9]+\.[0-9]+",
 }
 _REASON: Final = r"[A-Za-z0-9][A-Za-z0-9 ,.:;()_-]{0,199}"
+# Names as the bodies of standards write them, such as "ISO/IEC 29110: Entry Profile", but no
+# address.
+CLAIM_NAME: Final = r"(?!.*//)[A-Za-z0-9][A-Za-z0-9 .,:/&#+()-]{0,119}"
+CLAIM_TOPIC: Final = r"[a-z0-9][a-z0-9-]{0,49}"
+CLAIM_STAGE: Final = r"development|pilot|production|release"
 
 
 @dataclass(frozen=True)
@@ -351,8 +356,8 @@ def _counterparts(row: Row, source: str) -> str:
 
 
 def _claim(inputs: AddendumInputs, meta: Row, row: Row, jobs: Row) -> Claim:
-    name = _match(row["name"], r"[A-Za-z0-9][A-Za-z0-9 .+()-]{0,95}")
-    topic = _match(row["topic"], r"[a-z0-9][a-z0-9-]{0,49}")
+    name = _match(row["name"], CLAIM_NAME)
+    topic = _match(row["topic"], CLAIM_TOPIC)
     category, status = row["category"], row["status"]
     if status not in {"standard": STANDARD, "practice": PRACTICE}[category]:
         raise ValueError("VAL-30 unsupported status")
@@ -362,7 +367,7 @@ def _claim(inputs: AddendumInputs, meta: Row, row: Row, jobs: Row) -> Claim:
     if status == "planned":
         if "path" in row or "sha256" in row:
             raise ValueError("VAL-30 a planned claim cannot name a proof")
-        stage = _match(row["stage"], r"development|pilot|production|release")
+        stage = _match(row["stage"], CLAIM_STAGE)
         return Claim(name, status, "", topic, mapping, stage)
     path = row["path"]
     proof = _blob(inputs, path)

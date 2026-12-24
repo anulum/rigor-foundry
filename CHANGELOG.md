@@ -845,6 +845,9 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `tier0-audit` rows C19, C24 and C25 ask that something runs or configures deptry,
   Vulture or Pyright. An entry in a list of dependencies, a lock file or a sentence that
   names the program no longer counts.
+- `rigor_foundry.addendum_g` accepts the official names of standards, such as
+  `ISO/IEC 29110`. A slash, comma, colon, ampersand or number sign was refused, and so
+  was a name of more than 96 characters.
 - `rigor_foundry.addendum_g` shows no proof for a planned claim. The tables linked a file as
   its proof, and the input had to name one. It now refuses a path or digest on such a row.
 - `rigor_foundry.addendum_g` accepts a project under several licences, such as
