@@ -28,6 +28,7 @@ from packaging.utils import canonicalize_name
 
 from rigor_foundry.version import __version__
 from tools._repository import ROOT
+from tools.check_image_referrers import KINDS
 from tools.ci_workflows import ci_jobs, read_workflow
 
 
@@ -307,6 +308,44 @@ def test_container_job_smokes_the_built_image_with_the_local_target() -> None:
         "TMPDIR": "${{ runner.temp }}",
     }
     assert steps.index(build) < steps.index(smoke)
+
+
+def test_the_image_is_signed_apart_from_its_build_and_then_checked() -> None:
+    """Only one job may sign; it runs nothing of the repository and signs one digest."""
+    jobs = read_workflow(ROOT / ".github/workflows/docker.yml")["jobs"]
+    assert [name for name, job in jobs.items() if "id-token" in job.get("permissions", {})] == [
+        "sign"
+    ]
+    sign, verify = jobs["sign"], jobs["verify"]
+    assert sign["permissions"] == {
+        "attestations": "write",
+        "contents": "read",
+        "id-token": "write",
+        "packages": "write",
+    }
+    used = [step["uses"].split("@")[0] for step in sign["steps"] if "uses" in step]
+    assert "actions/checkout" not in used
+    assert [step["run"] for step in sign["steps"] if "run" in step] == [
+        'cosign sign --yes "$IMAGE@$IMAGE_DIGEST"'
+    ]
+    subjects = [step["with"] for step in sign["steps"] if "/attest" in step.get("uses", "")]
+    digest = "${{ needs.publish.outputs.digest }}"
+    assert [subject["subject-digest"] for subject in subjects] == [digest, digest]
+    assert all(subject["push-to-registry"] is True for subject in subjects)
+    assert sign["env"] == verify["env"]
+    assert verify["needs"] == ["publish", "sign"]
+    assert "write" not in verify["permissions"].values()
+
+
+@pytest.mark.parametrize("job", ["referrers", "verify"])
+def test_an_image_needs_its_signature_provenance_and_inventory(job: str) -> None:
+    """The throwaway image and the published one pass the same check."""
+    steps = read_workflow(ROOT / ".github/workflows/docker.yml")["jobs"][job]["steps"]
+    script = "\n".join(step.get("run", "") for step in steps)
+    assert "cosign verify " in script
+    assert "python3 -m tools.check_image_referrers " in script
+    for kind in KINDS:
+        assert f"--require {kind}" in script
 
 
 def test_ci_grants_user_namespaces_only_to_bubblewrap() -> None:

@@ -91,7 +91,7 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 # repository's licence, by decision of the rights holder (2026-12-24). Exact paths only.
 # Decision record: sha256:6c9a2011437f5b0cd684db3bb7479451d25c07d8d0991751f0f41f34254364cd
 [[annotations]]
-path = [".vale.ini", ".vale/styles/House/PlainLanguage.yml", "tools/build_release_cle.py", "tools/build_release_vex.py", "tools/finish_release_sbom.py", "tools/check_accessibility.py", "tools/check_api_breaks.py", "tools/check_changelog.py", "tools/check_lean_axioms.py", "tools/compare_release_payloads.sh", "tools/module_mutants.py", "tools/mutation_gate.py", "tests/invalid_arguments.py", "tests/test_build_release_cle.py", "tests/test_check_lean_axioms.py", "tests/test_describe_release.py", "tests/test_module_mutants.py", "tests/test_mutation_gate.py"]
+path = [".vale.ini", ".vale/styles/House/PlainLanguage.yml", "tools/build_release_cle.py", "tools/build_release_vex.py", "tools/finish_release_sbom.py", "tools/check_accessibility.py", "tools/check_api_breaks.py", "tools/check_changelog.py", "tools/check_image_referrers.py", "tools/check_lean_axioms.py", "tools/compare_release_payloads.sh", "tools/module_mutants.py", "tools/mutation_gate.py", "tests/invalid_arguments.py", "tests/test_build_release_cle.py", "tests/test_check_image_referrers.py", "tests/test_check_lean_axioms.py", "tests/test_describe_release.py", "tests/test_module_mutants.py", "tests/test_mutation_gate.py"]
 precedence = "closest"
 SPDX-FileCopyrightText = "1996-2026 Miroslav Šotek"
 SPDX-License-Identifier = "AGPL-3.0-or-later"

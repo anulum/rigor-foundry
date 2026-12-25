@@ -353,6 +353,32 @@ Compare manifest and layer digests from separate builders with the same source,
 toolchain and inputs. The local image comparison excludes attestations. The
 publication workflow produces its own provenance and SBOM.
 
+## Signed container image
+
+A release tag publishes `ghcr.io/anulum/rigor-foundry`. A separate job then signs the
+digest of the image with cosign and attests its provenance and its SBOM. That job
+checks no source out and runs no code of the repository. The registry keeps all three as
+referrers of the digest. A last job, which has no right to write, verifies the signature
+and stops the release when one of the three is missing.
+
+Take the digest of the image from the registry and check the signature and the two
+attestations yourself:
+
+```bash
+image=ghcr.io/anulum/rigor-foundry
+digest="$(docker buildx imagetools inspect "$image:v1.1.0" --format '{{.Manifest.Digest}}')"
+cosign verify "$image@$digest" \
+  --certificate-identity https://github.com/anulum/rigor-foundry/.github/workflows/docker.yml@refs/tags/v1.1.0 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+gh attestation verify "oci://$image@$digest" --repo anulum/rigor-foundry
+gh attestation verify "oci://$image@$digest" --repo anulum/rigor-foundry \
+  --predicate-type https://spdx.dev/Document/v2.3
+```
+
+`tools/check_image_referrers.py` lists the referrers of a digest and says what each of them
+is. It verifies no signature. The container workflow runs it on every change as well, against
+two registries of its own with a throwaway image and a throwaway key.
+
 ## Release eligibility
 
 Release eligibility additionally requires exact-version metadata, wheel and

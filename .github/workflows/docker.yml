@@ -52,18 +52,86 @@ jobs:
             --format table \
             rigor-foundry:ci
 
+  # The signature, the provenance and the SBOM of an image are kept in the registry as
+  # referrers of its digest. This job makes all three for a throwaway image with a
+  # throwaway key, publishes nothing, and requires that the check finds them. Neither
+  # registry serves the referrers API, and GHCR does not either, so the fallback tag is
+  # used. The tests of the check cover the API.
+  referrers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        registry:
+          - registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
+          - registry:3@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
+    services:
+      registry:
+        image: ${{ matrix.registry }}
+        ports:
+          - 5000:5000
+    env:
+      IMAGE: localhost:5000/anulum/referrers-smoke
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Push a throwaway image to the local registry
+        id: image
+        run: |
+          printf 'FROM scratch\nCOPY LICENSE /LICENSE\n' > "$RUNNER_TEMP/Containerfile"
+          docker build --file "$RUNNER_TEMP/Containerfile" --tag "$IMAGE:1" .
+          docker push "$IMAGE:1"
+          reference="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:1")"
+          echo "digest=${reference#*@}" >> "$GITHUB_OUTPUT"
+      - name: Sign and attest it with a throwaway key
+        env:
+          COSIGN_PASSWORD: ""
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          cosign generate-key-pair
+          printf '%s' '{"buildDefinition":{"buildType":"https://example.test/smoke"},"runDetails":{"builder":{"id":"https://example.test/smoke"}}}' > provenance.json
+          printf '%s' '{"spdxVersion":"SPDX-2.3","SPDXID":"SPDXRef-DOCUMENT","name":"smoke","dataLicense":"CC0-1.0","documentNamespace":"https://example.test/smoke","creationInfo":{"created":"2026-01-01T00:00:00Z","creators":["Tool: smoke"]}}' > sbom.spdx.json
+          # cosign 3.1.6 signs with a key and without the public log only when it has no
+          # signing configuration and uploads nothing.
+          common=(--key cosign.key --yes --use-signing-config=false --tlog-upload=false --allow-http-registry)
+          cosign sign "${common[@]}" "$IMAGE@$IMAGE_DIGEST"
+          cosign attest "${common[@]}" --type slsaprovenance1 --predicate provenance.json "$IMAGE@$IMAGE_DIGEST"
+          cosign attest "${common[@]}" --type spdxjson --predicate sbom.spdx.json "$IMAGE@$IMAGE_DIGEST"
+      - name: Verify the signature and require all three referrers
+        env:
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          cosign verify --key "$RUNNER_TEMP/cosign.pub" --allow-http-registry \
+            --insecure-ignore-tlog=true "$IMAGE@$IMAGE_DIGEST" > /dev/null
+          python3 -m tools.check_image_referrers --registry http://localhost:5000 \
+            --repository "${IMAGE#*/}" --digest "$IMAGE_DIGEST" \
+            --require provenance --require sbom --require signature
+
   publish:
     if: >-
       startsWith(github.ref, 'refs/tags/v') &&
       github.actor == github.repository_owner &&
       github.event.repository.private == false
-    needs: smoke
+    needs: [smoke, referrers]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: container-release
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - name: Harden the runner (egress audit)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -96,7 +164,8 @@ jobs:
           tags: |
             type=ref,event=tag
             type=sha
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
           push: true
@@ -104,3 +173,115 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           provenance: mode=max
           sbom: true
+      - name: List the contents of the published image (SBOM)
+        env:
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          python3 -m tools.install_trivy --destination "$RUNNER_TEMP/trivy"
+          "$RUNNER_TEMP/trivy" image --format spdx-json --output image.spdx.json \
+            "ghcr.io/anulum/rigor-foundry@$IMAGE_DIGEST"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: image-inventory
+          path: image.spdx.json
+          if-no-files-found: error
+
+  # This job alone may sign. It checks nothing out and runs nothing of the repository; it
+  # gets the digest of the image and the SBOM.
+  sign:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: container-release
+    permissions:
+      attestations: write
+      contents: read
+      id-token: write
+      packages: write
+    env:
+      IMAGE: ghcr.io/anulum/rigor-foundry
+      IMAGE_DIGEST: ${{ needs.publish.outputs.digest }}
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: image-inventory
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Attest the provenance of the image
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-name: ghcr.io/anulum/rigor-foundry
+          subject-digest: ${{ needs.publish.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Attest the SBOM of the image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/anulum/rigor-foundry
+          subject-digest: ${{ needs.publish.outputs.digest }}
+          sbom-path: image.spdx.json
+          push-to-registry: true
+          create-storage-record: false
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Sign the image
+        run: cosign sign --yes "$IMAGE@$IMAGE_DIGEST"
+
+  verify:
+    needs: [publish, sign]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    env:
+      IMAGE: ghcr.io/anulum/rigor-foundry
+      IMAGE_DIGEST: ${{ needs.publish.outputs.digest }}
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Verify the signature against the identity of this workflow
+        run: >-
+          cosign verify "$IMAGE@$IMAGE_DIGEST"
+          --certificate-identity
+          "https://github.com/$GITHUB_REPOSITORY/.github/workflows/docker.yml@$GITHUB_REF"
+          --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          > /dev/null
+      - name: Require the signature and both attestations among the referrers of the image
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          python3 -m tools.check_image_referrers --registry https://ghcr.io
+          --repository "${IMAGE#*/}" --digest "$IMAGE_DIGEST"
+          --require provenance --require sbom --require signature
+          --username-env REGISTRY_USER --password-env REGISTRY_PASSWORD
+          --output image-referrers.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: image-referrers
+          path: image-referrers.json
+          if-no-files-found: error

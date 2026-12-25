@@ -96,7 +96,10 @@
       "category": "container",
       "jobs": [
         "smoke",
-        "publish"
+        "referrers",
+        "publish",
+        "sign",
+        "verify"
       ]
     },
     ".github/workflows/docs.yml": {
