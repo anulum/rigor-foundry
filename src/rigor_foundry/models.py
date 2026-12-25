@@ -18,6 +18,7 @@ from .audit_primitives import (
     AUDIT_DOMAINS,
     LEGACY_REPORT_SCHEMA_VERSION,
     POLICY_SCHEMA_VERSION,
+    REVIEW_DOCUMENT_FIELDS,
     REVIEW_SCHEMA_VERSION,
     SCANNER_VERSION,
     SCHEMA_VERSION,
@@ -34,8 +35,10 @@ from .audit_primitives import (
     _string,
     _string_tuple,
     canonical_digest,
+    refuse_unknown_fields,
     require_integer,
     require_mapping,
+    require_record,
     require_string,
     require_string_tuple,
 )
@@ -480,7 +483,7 @@ class ReviewRecord:
     @classmethod
     def from_dict(cls, value: object) -> ReviewRecord:
         """Parse one review record without asserting promotion readiness."""
-        data = _mapping(value, "review")
+        data = require_record(value, cls, "review")
         decision = _string(data.get("decision"), "review.decision")
         if decision not in {"valid", "invalid", "accepted-boundary", "needs-evidence"}:
             raise ValueError("review.decision is unsupported")
@@ -548,6 +551,7 @@ def reviews_from_path(path: Path) -> tuple[ReviewRecord, ...]:
     data = _mapping(value, "review document")
     if data.get("schema_version") != REVIEW_SCHEMA_VERSION:
         raise ValueError("unsupported review schema version")
+    refuse_unknown_fields(data, REVIEW_DOCUMENT_FIELDS, "review document")
     raw_reviews = data.get("reviews")
     if not isinstance(raw_reviews, list):
         raise ValueError("review document reviews must be an array")

@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from .audit_primitives import require_record
 from .campaign_identity import InferenceIdentity
 from .candidate_anchor import Candidate, CandidateAnchor, RepositoryTreeAnchor
 from .model_primitives import require_digest, require_git_object, validate_unique_strings
@@ -19,7 +20,6 @@ from .models import (
     AuditReport,
     canonical_digest,
     require_integer,
-    require_mapping,
     require_string,
 )
 
@@ -189,7 +189,7 @@ class ReviewDraft:
     @classmethod
     def from_dict(cls, value: object, report: AuditReport) -> ReviewDraft:
         """Parse a draft and rebind it to an exact report candidate."""
-        data = require_mapping(value, "draft")
+        data = require_record(value, cls, "draft", "schema_version")
         if data.get("schema_version") != ASSISTED_REVIEW_SCHEMA_VERSION:
             raise ValueError("unsupported assisted-review schema version")
         if data.get("decision") != DRAFT_DECISION:
@@ -211,6 +211,8 @@ class ReviewDraft:
             raise ValueError("draft report digest does not match the report")
         if data.get("rule_id") != draft.rule_id:
             raise ValueError("draft rule id does not match the candidate")
+        if data.get("evidence_digests") != list(draft.evidence_digests):
+            raise ValueError("draft evidence digests do not match the candidate")
         if data.get("draft_digest") != draft.draft_digest:
             raise ValueError("draft digest does not match its content")
         return draft

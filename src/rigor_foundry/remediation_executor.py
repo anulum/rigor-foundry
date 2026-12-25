@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal, cast
 
+from .audit_primitives import refuse_unknown_fields, require_record
 from .claim_isolation import ExecutionClaim
 from .model_primitives import (
     parse_utc_timestamp,
@@ -177,7 +178,7 @@ class StepOutcome:
     @classmethod
     def from_dict(cls, value: object) -> StepOutcome:
         """Parse and integrity-check one step outcome."""
-        data = require_mapping(value, "outcome")
+        data = require_record(value, cls, "outcome", "schema_version")
         if data.get("schema_version") != EXECUTOR_SCHEMA_VERSION:
             raise ValueError("unsupported outcome schema version")
         outcome = cls.build(
@@ -220,6 +221,7 @@ def _parse_evidence(value: object) -> tuple[tuple[str, str], ...]:
     pairs: list[tuple[str, str]] = []
     for item in cast(list[object], value):
         entry = require_mapping(item, "outcome.evidence[]")
+        refuse_unknown_fields(entry, {"output_id", "evidence_digest"}, "outcome.evidence[]")
         pairs.append(
             (
                 require_string(entry.get("output_id"), "outcome.evidence.output_id"),
@@ -307,7 +309,7 @@ class LaneExecution:
     @classmethod
     def from_dict(cls, value: object) -> LaneExecution:
         """Parse and integrity-check one lane execution."""
-        data = require_mapping(value, "lane_execution")
+        data = require_record(value, cls, "lane_execution", "schema_version")
         if data.get("schema_version") != EXECUTOR_SCHEMA_VERSION:
             raise ValueError("unsupported lane execution schema version")
         outcomes = data.get("step_outcomes")
@@ -460,7 +462,7 @@ class ExecutionLedger:
         plan-bound checks (batch order, claim coverage, step matching) are the
         admission gate in :meth:`admit`.
         """
-        data = require_mapping(value, "ledger")
+        data = require_record(value, cls, "ledger", "schema_version")
         if data.get("schema_version") != EXECUTOR_SCHEMA_VERSION:
             raise ValueError("unsupported ledger schema version")
         executions = data.get("lane_executions")

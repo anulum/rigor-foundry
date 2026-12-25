@@ -13,8 +13,9 @@ from dataclasses import dataclass
 from typing import Literal, cast
 
 from .adapter_profiles import profile_by_name
+from .audit_primitives import require_record
 from .model_primitives import require_identifier, require_semantic_version, validate_unique_strings
-from .models import canonical_digest, require_mapping, require_string
+from .models import canonical_digest, require_string
 
 ADAPTER_CATALOGUE_SCHEMA_VERSION = "1.0"
 
@@ -163,7 +164,7 @@ class CatalogueEntry:
     @classmethod
     def from_dict(cls, value: object) -> CatalogueEntry:
         """Parse and integrity-check one catalogue entry."""
-        data = require_mapping(value, "entry")
+        data = require_record(value, cls, "entry", "schema_version")
         if data.get("schema_version") != ADAPTER_CATALOGUE_SCHEMA_VERSION:
             raise ValueError("unsupported catalogue entry schema version")
         raw_risk = data.get("risk_profiles")
@@ -297,7 +298,7 @@ class AdapterCatalogue:
     @classmethod
     def from_dict(cls, value: object) -> AdapterCatalogue:
         """Parse and integrity-check the catalogue."""
-        data = require_mapping(value, "catalogue")
+        data = require_record(value, cls, "catalogue", "schema_version")
         if data.get("schema_version") != ADAPTER_CATALOGUE_SCHEMA_VERSION:
             raise ValueError("unsupported catalogue schema version")
         if data.get("non_verdict_notice") != NON_VERDICT_NOTICE:

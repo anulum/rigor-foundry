@@ -12,7 +12,9 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from typing import Literal, cast
+from collections.abc import Collection, Mapping
+from dataclasses import fields
+from typing import Any, Literal, cast
 
 # Report 1.4 adds related_anchors; 1.3 stays readable for historical reports (report diff).
 REPORT_SCHEMA_VERSION = "1.4"
@@ -24,6 +26,7 @@ LEGACY_POLICY_SCHEMA_VERSION = "1.3"
 SCANNER_VERSION = "0.3.0"
 DEFAULT_COMMAND_TIMEOUT_SECONDS = 300
 """The seconds a called program may take where neither policy nor caller names a limit."""
+REVIEW_DOCUMENT_FIELDS = frozenset({"schema_version", "reviews"})
 POLICY_FIELDS = frozenset(
     {
         "schema_version",
@@ -157,6 +160,61 @@ def canonical_digest(value: object) -> str:
 def require_mapping(value: object, field: str) -> dict[str, object]:
     """Expose strict mapping validation to sibling protocol modules."""
     return _mapping(value, field)
+
+
+def refuse_unknown_fields(value: Mapping[str, object], known: Collection[str], field: str) -> None:
+    """Refuse a record that holds a field which its schema does not have.
+
+    No digest covers such a field and no reader looks at it. It is a misspelt name, whose
+    default then holds without a word, or a text that the record only seems to vouch for.
+
+    Parameters
+    ----------
+    value : Mapping[str, object]
+        The decoded record.
+    known : Collection[str]
+        The names of the fields that its schema has.
+    field : str
+        The name of the record, for the message.
+
+    Raises
+    ------
+    ValueError
+        When the record holds another field; the message names it.
+    """
+    if unknown := sorted(set(value).difference(known)):
+        raise ValueError(f"{field} has fields that its schema does not know: {unknown}")
+
+
+def require_record(
+    value: object, record: type[Any], field: str, *others: str
+) -> dict[str, object]:
+    """Return a mapping that holds no other field than a dataclass writes.
+
+    Parameters
+    ----------
+    value : object
+        The decoded JSON value.
+    record : type[Any]
+        The dataclass that the mapping describes. The names of its fields are those of the
+        mapping.
+    field : str
+        The name of the record, for messages.
+    *others : str
+        The names that the record writes beside its fields, such as ``schema_version``.
+
+    Returns
+    -------
+    dict[str, object]
+        The same mapping. A field may be missing; its reader says whether that is a fault.
+
+    Notes
+    -----
+    A value that is no mapping and a mapping with an unknown field raise :class:`ValueError`.
+    """
+    data = _mapping(value, field)
+    refuse_unknown_fields(data, {*others, *(item.name for item in fields(record))}, field)
+    return data
 
 
 def require_string(value: object, field: str, *, allow_empty: bool = False) -> str:

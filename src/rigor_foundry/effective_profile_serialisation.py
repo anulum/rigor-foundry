@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
 
+from .audit_primitives import require_record
 from .locked_repository import LockedRepository
 from .model_primitives import (
     SecretReference,
@@ -22,7 +23,7 @@ from .model_primitives import (
     serialise_variable_value,
     validate_unique_strings,
 )
-from .models import canonical_digest, require_mapping, require_string
+from .models import canonical_digest, require_string
 from .standard_pack import (
     TARGET_LEVEL_ORDER,
     ControlDefinition,
@@ -89,7 +90,7 @@ def adapter_lock_from_dict(value: object) -> AdapterLock:
     """Parse one adapter lock and rederive its content digest."""
     from .effective_profile import AdapterLock
 
-    data = require_mapping(value, "adapter")
+    data = require_record(value, AdapterLock, "adapter")
     raw_domains = data.get("domains")
     if not isinstance(raw_domains, list):
         raise ValueError("adapter.domains must be an array")
@@ -117,7 +118,7 @@ def pack_verification_from_dict(value: object) -> PackVerification:
     """Parse offline verification evidence and rederive its digest."""
     from .effective_profile import PACK_VERIFICATION_SCHEMA_VERSION, PackVerification
 
-    data = require_mapping(value, "verification")
+    data = require_record(value, PackVerification, "verification")
     if data.get("schema_version") != PACK_VERIFICATION_SCHEMA_VERSION:
         raise ValueError("unsupported pack-verification schema version")
     fields: dict[str, object] = {
@@ -160,7 +161,7 @@ def resolved_variable_from_dict(value: object) -> ResolvedVariable:
     """Parse one resolved variable binding and rederive its value digest."""
     from .effective_profile import ResolvedVariable
 
-    data = require_mapping(value, "variable")
+    data = require_record(value, ResolvedVariable, "variable")
     raw_value = data.get("value")
     if isinstance(raw_value, list):
         raw_value = tuple(cast(list[object], raw_value))
@@ -203,7 +204,7 @@ def policy_contradiction_from_dict(value: object) -> PolicyContradiction:
     """Parse one contradiction and rederive its digest."""
     from .effective_profile import PolicyContradiction
 
-    data = require_mapping(value, "contradiction")
+    data = require_record(value, PolicyContradiction, "contradiction")
     raw_sources = data.get("sources")
     if not isinstance(raw_sources, list):
         raise ValueError("contradiction.sources must be an array")
@@ -223,7 +224,7 @@ def effective_control_from_dict(value: object) -> EffectiveControl:
     """Parse one effective control and rederive its content digest."""
     from .effective_profile import EffectiveControl
 
-    data = require_mapping(value, "effective_control")
+    data = require_record(value, EffectiveControl, "effective_control")
     control = ControlDefinition.from_dict(data.get("control"))
     target_level = cast(
         TargetLevel,
@@ -315,7 +316,9 @@ def effective_profile_lock_from_dict(value: object) -> EffectiveProfileLock:
         lock_versions,
     )
 
-    data = require_mapping(value, "lock")
+    data = require_record(
+        value, EffectiveProfileLock, "lock", "schema_version", "resolver_version"
+    )
     schema_version = data.get("schema_version")
     if not isinstance(schema_version, str) or schema_version not in {
         LEGACY_LOCK_SCHEMA_VERSION,

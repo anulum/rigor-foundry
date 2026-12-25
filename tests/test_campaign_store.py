@@ -493,6 +493,12 @@ def test_campaign_review_loading_is_ordered_and_symlink_safe(tmp_path: Path) -> 
         "candidate-second",
     )
 
+    noted = json.loads(first_path.read_text(encoding="utf-8")) | {"approved_by": "nobody"}
+    first_path.write_text(json.dumps(noted), encoding="utf-8")
+    with pytest.raises(ValueError, match=r"review document has fields .*: \['approved_by'\]"):
+        load_campaign_reviews(campaign_path)
+    first_path.write_text(reviews_to_json((first,)), encoding="utf-8")
+
     (reviews / "30-linked.json").symlink_to(first_path)
     with pytest.raises(ValueError, match="regular non-symlink"):
         load_campaign_reviews(campaign_path)

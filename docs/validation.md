@@ -101,6 +101,14 @@ unknown field fails before digest comparison. Condition schema 1.1 is the
 bool-safe evaluator contract; schema 1.0 expressions are rejected rather than
 silently reinterpreted.
 
+Every other JSON record also refuses a field that its schema does not have, in each of
+its parts, and the message names the field. Such a field is a misspelt name, whose default
+would hold without a word, or a text that no digest covers. The records are the policy's
+audit domains and native commands, reviews and their documents, trust stores, Git trust
+policies, effective profiles, assessments, campaigns, claims, execution records, compliance
+maps, the adapter catalogue and the language matrix. An edge of a campaign and an assisted
+review also refuse recorded digests that differ from their content.
+
 The quality job also scans the clean checkout with
 `rigor-foundry-policy.json`, runs every full-scope native control in observe
 mode, and retains the report, Markdown rendering, and gate record for 30 days.

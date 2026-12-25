@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 from typing import Literal, cast
 
-from .audit_primitives import require_exact_fields
+from .audit_primitives import require_exact_fields, require_record
 from .condition_language import ConditionExpression
 from .model_primitives import (
     require_boolean,
@@ -350,7 +350,7 @@ class RemediationContract:
     @classmethod
     def from_dict(cls, value: object) -> RemediationContract:
         """Parse and integrity-check one remediation contract."""
-        data = require_mapping(value, "remediation_contract")
+        data = require_record(value, cls, "remediation_contract", "schema_version")
         if data.get("schema_version") != PACK_COMPONENT_SCHEMA_VERSION:
             raise ValueError("unsupported remediation-contract schema version")
         contract = cls.build(

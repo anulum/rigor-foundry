@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Literal, cast
 
 from ._remediation_graph import assert_dag
+from .audit_primitives import require_record
 from .model_primitives import (
     require_digest,
     require_git_object,
@@ -21,7 +22,7 @@ from .model_primitives import (
     require_utc_timestamp,
     validate_unique_strings,
 )
-from .models import canonical_digest, require_mapping, require_string
+from .models import canonical_digest, require_string
 
 CROSS_REPOSITORY_CAMPAIGN_SCHEMA_VERSION = "1.0"
 
@@ -168,7 +169,7 @@ class RepositorySnapshot:
     @classmethod
     def from_dict(cls, value: object) -> RepositorySnapshot:
         """Parse and integrity-check one repository snapshot."""
-        data = require_mapping(value, "snapshot")
+        data = require_record(value, cls, "snapshot", "schema_version")
         if data.get("schema_version") != CROSS_REPOSITORY_CAMPAIGN_SCHEMA_VERSION:
             raise ValueError("unsupported snapshot schema version")
         snapshot = cls.build(
@@ -301,14 +302,17 @@ class InterRepositoryEdge:
 
     @classmethod
     def from_dict(cls, value: object) -> InterRepositoryEdge:
-        """Parse one inter-repository edge."""
-        data = require_mapping(value, "edge")
-        return cls.build(
+        """Parse and integrity-check one inter-repository edge."""
+        data = require_record(value, cls, "edge")
+        edge = cls.build(
             from_repository=require_string(data.get("from_repository"), "edge.from_repository"),
             to_repository=require_string(data.get("to_repository"), "edge.to_repository"),
             relationship=require_string(data.get("relationship"), "edge.relationship"),
             rationale=require_string(data.get("rationale"), "edge.rationale"),
         )
+        if data.get("edge_digest") != edge.edge_digest:
+            raise ValueError("edge digest does not match its content")
+        return edge
 
 
 @dataclass(frozen=True)
@@ -417,7 +421,7 @@ class CrossRepositoryCampaign:
     @classmethod
     def from_dict(cls, value: object) -> CrossRepositoryCampaign:
         """Parse and integrity-check one cross-repository campaign."""
-        data = require_mapping(value, "campaign")
+        data = require_record(value, cls, "campaign", "schema_version")
         if data.get("schema_version") != CROSS_REPOSITORY_CAMPAIGN_SCHEMA_VERSION:
             raise ValueError("unsupported campaign schema version")
         snapshots_raw = data.get("snapshots")

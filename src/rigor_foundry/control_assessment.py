@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, cast
 
+from .audit_primitives import require_record
 from .effective_profile import EffectiveControl, EffectiveProfileLock
 from .model_primitives import (
     parse_utc_timestamp,
@@ -22,7 +23,7 @@ from .model_primitives import (
     require_utc_timestamp,
     validate_unique_strings,
 )
-from .models import canonical_digest, require_integer, require_mapping, require_string
+from .models import canonical_digest, require_integer, require_string
 from .review_attestation import ReviewerAttestation
 from .trust import VerificationTrustStore
 
@@ -161,7 +162,7 @@ class EvidenceReference:
     @classmethod
     def from_dict(cls, value: object) -> EvidenceReference:
         """Parse and integrity-check one evidence reference."""
-        data = require_mapping(value, "evidence")
+        data = require_record(value, cls, "evidence")
         classification = require_string(data.get("classification"), "evidence.classification")
         evidence = cls.build(
             evidence_id=require_identifier(data.get("evidence_id"), "evidence.evidence_id"),
@@ -505,7 +506,7 @@ class ControlAssessment:
         review_trust_store: VerificationTrustStore | None = None,
     ) -> ControlAssessment:
         """Parse an assessment and rederive all clearance predicates."""
-        data = require_mapping(value, "assessment")
+        data = require_record(value, cls, "assessment", "schema_version")
         if data.get("schema_version") != ASSESSMENT_SCHEMA_VERSION:
             raise ValueError("unsupported assessment schema version")
         effective_digest = require_digest(

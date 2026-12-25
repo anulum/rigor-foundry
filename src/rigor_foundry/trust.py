@@ -16,8 +16,9 @@ from typing import Final
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
+from .audit_primitives import require_record
 from .model_primitives import require_digest, require_identifier
-from .models import canonical_digest, require_mapping, require_string
+from .models import canonical_digest, require_string
 
 ED25519_ALGORITHM = "ed25519"
 ED25519_PUBLIC_KEY_HEX_LENGTH = 64
@@ -101,7 +102,7 @@ class TrustedPublicKey:
     @classmethod
     def from_dict(cls, value: object) -> TrustedPublicKey:
         """Parse and integrity-check one trusted key."""
-        data = require_mapping(value, "trusted_key")
+        data = require_record(value, cls, "trusted_key")
         key = cls.build(
             key_id=require_identifier(data.get("key_id"), "trusted_key.key_id"),
             algorithm=require_string(data.get("algorithm"), "trusted_key.algorithm"),
@@ -202,7 +203,7 @@ class VerificationTrustStore:
     @classmethod
     def from_dict(cls, value: object) -> VerificationTrustStore:
         """Parse and integrity-check one trust store."""
-        data = require_mapping(value, "trust_store")
+        data = require_record(value, cls, "trust_store", "schema_version")
         if data.get("schema_version") != TRUST_STORE_SCHEMA_VERSION:
             raise ValueError("unsupported trust-store schema version")
         raw_keys = data.get("keys")

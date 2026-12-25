@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from typing import Literal, cast
 
-from .audit_primitives import require_exact_fields
+from .audit_primitives import require_exact_fields, require_record
 from .model_primitives import (
     JsonScalar,
     VariableAssignment,
@@ -105,7 +105,7 @@ class RequirementBinding:
     @classmethod
     def from_dict(cls, value: object) -> RequirementBinding:
         """Parse one desired-state requirement category."""
-        data = require_mapping(value, "intent.requirement")
+        data = require_record(value, cls, "intent.requirement")
         category = require_string(data.get("category"), "intent.requirement.category")
         return cls.build(
             cast(RequirementCategory, category),
@@ -259,7 +259,7 @@ class PackSelection:
     @classmethod
     def from_dict(cls, value: object) -> PackSelection:
         """Parse and integrity-check one exact pack selection."""
-        data = require_mapping(value, "pack_selection")
+        data = require_record(value, cls, "pack_selection")
         selection = cls.build(
             pack_id=require_identifier(data.get("pack_id"), "pack_selection.pack_id"),
             version=require_semantic_version(
@@ -328,7 +328,7 @@ class ApplicabilityDecision:
     @classmethod
     def from_dict(cls, value: object) -> ApplicabilityDecision:
         """Parse and integrity-check an applicability decision."""
-        data = require_mapping(value, "applicability")
+        data = require_record(value, cls, "applicability")
         decision = cls.build(
             control_id=require_identifier(
                 data.get("control_id"),
@@ -385,7 +385,7 @@ class ControlOverlay:
     @classmethod
     def from_dict(cls, value: object) -> ControlOverlay:
         """Parse and integrity-check one project control overlay."""
-        data = require_mapping(value, "overlay")
+        data = require_record(value, cls, "overlay")
         mode = require_string(data.get("mode"), "overlay.mode")
         overlay = cls.build(
             control_id=require_identifier(data.get("control_id"), "overlay.control_id"),
@@ -500,7 +500,7 @@ class ExceptionWaiver:
     @classmethod
     def from_dict(cls, value: object) -> ExceptionWaiver:
         """Parse and integrity-check one authorized exception waiver."""
-        data = require_mapping(value, "waiver")
+        data = require_record(value, cls, "waiver")
         waiver = cls.build(
             waiver_id=require_identifier(data.get("waiver_id"), "waiver.waiver_id"),
             control_id=require_identifier(data.get("control_id"), "waiver.control_id"),

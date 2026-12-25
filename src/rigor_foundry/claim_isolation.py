@@ -16,13 +16,14 @@ from pathlib import PurePosixPath
 from typing import Literal, cast
 
 from ._remediation_graph import assert_dag, paths_overlap
+from .audit_primitives import require_record
 from .model_primitives import (
     parse_utc_timestamp,
     require_identifier,
     require_utc_timestamp,
     validate_unique_strings,
 )
-from .models import canonical_digest, require_mapping, require_string
+from .models import canonical_digest, require_string
 
 CLAIM_ISOLATION_SCHEMA_VERSION = "1.0"
 
@@ -222,7 +223,7 @@ class ExecutionClaim:
     @classmethod
     def from_dict(cls, value: object) -> ExecutionClaim:
         """Parse and integrity-check one execution claim."""
-        data = require_mapping(value, "claim")
+        data = require_record(value, cls, "claim", "schema_version")
         if data.get("schema_version") != CLAIM_ISOLATION_SCHEMA_VERSION:
             raise ValueError("unsupported claim schema version")
         claim = cls.build(

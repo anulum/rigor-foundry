@@ -12,8 +12,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal, cast
 
+from .audit_primitives import require_record
 from .model_primitives import require_identifier, require_semantic_version
-from .models import AUDIT_DOMAINS, canonical_digest, require_mapping, require_string
+from .models import AUDIT_DOMAINS, canonical_digest, require_string
 
 COMPLIANCE_MAP_SCHEMA_VERSION = "1.0"
 
@@ -118,7 +119,7 @@ class ComplianceStandard:
     @classmethod
     def from_dict(cls, value: object) -> ComplianceStandard:
         """Parse and integrity-check one standard descriptor."""
-        data = require_mapping(value, "standard")
+        data = require_record(value, cls, "standard")
         standard = cls.build(
             standard_id=require_string(data.get("standard_id"), "standard.standard_id"),
             title=require_string(data.get("title"), "standard.title"),
@@ -171,7 +172,7 @@ class ControlReference:
     @classmethod
     def from_dict(cls, value: object) -> ControlReference:
         """Parse one control reference."""
-        data = require_mapping(value, "reference")
+        data = require_record(value, cls, "reference")
         return cls.build(
             reference=require_string(data.get("reference"), "reference.reference"),
             relation=require_string(data.get("relation"), "reference.relation"),
@@ -243,7 +244,7 @@ class DomainMapping:
     @classmethod
     def from_dict(cls, value: object) -> DomainMapping:
         """Parse one domain mapping."""
-        data = require_mapping(value, "mapping")
+        data = require_record(value, cls, "mapping")
         raw = data.get("references")
         if not isinstance(raw, list):
             raise ValueError("mapping.references must be an array")
@@ -341,7 +342,7 @@ class ComplianceMapTemplate:
     @classmethod
     def from_dict(cls, value: object) -> ComplianceMapTemplate:
         """Parse and integrity-check one complete template."""
-        data = require_mapping(value, "template")
+        data = require_record(value, cls, "template", "schema_version")
         if data.get("schema_version") != COMPLIANCE_MAP_SCHEMA_VERSION:
             raise ValueError("unsupported compliance-map schema version")
         if data.get("non_certification_notice") != NON_CERTIFICATION_NOTICE:

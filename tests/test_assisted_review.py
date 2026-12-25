@@ -220,6 +220,12 @@ def test_from_dict_rejects_tampering(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="rule id does not match"):
         ReviewDraft.from_dict(bad_rule, report)
 
+    for other in ([], ["0" * 64], None):
+        with pytest.raises(ValueError, match="evidence digests do not match the candidate"):
+            ReviewDraft.from_dict({**good, "evidence_digests": other}, report)
+    with pytest.raises(ValueError, match=r"draft has fields .*: \['approved_by'\]"):
+        ReviewDraft.from_dict({**good, "approved_by": "nobody"}, report)
+
     bad_digest = dict(good)
     bad_digest["draft_digest"] = "0" * 64
     with pytest.raises(ValueError, match="draft digest does not match"):

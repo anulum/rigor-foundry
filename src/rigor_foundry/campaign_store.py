@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .audit_primitives import REVIEW_DOCUMENT_FIELDS, refuse_unknown_fields
 from .campaign_evidence import validate_adapter_evidence
 from .campaign_inputs import validate_campaign_input
 from .campaign_models import AuditCampaign, AuditRunAttestation
@@ -194,6 +195,7 @@ def _review_document_from_value(value: object) -> tuple[ReviewRecord, ...]:
     data = require_mapping(value, "review document")
     if data.get("schema_version") != REVIEW_SCHEMA_VERSION:
         raise ValueError("unsupported review schema version")
+    refuse_unknown_fields(data, REVIEW_DOCUMENT_FIELDS, "review document")
     raw_reviews = data.get("reviews")
     if not isinstance(raw_reviews, list):
         raise ValueError("review document reviews must be an array")

@@ -9,6 +9,7 @@
 
 import hashlib
 import json
+from dataclasses import dataclass
 
 import pytest
 
@@ -20,9 +21,11 @@ from rigor_foundry.audit_primitives import (
     SCANNER_VERSION,
     SCHEMA_VERSION,
     canonical_digest,
+    refuse_unknown_fields,
     require_exact_fields,
     require_integer,
     require_mapping,
+    require_record,
     require_string,
     require_string_tuple,
 )
@@ -89,3 +92,31 @@ def test_models_facade_preserves_protocol_primitive_exports() -> None:
     assert SCANNER_VERSION == "0.3.0"
     assert models.AUDIT_DOMAINS is AUDIT_DOMAINS
     assert models.canonical_digest is canonical_digest
+
+
+@dataclass(frozen=True)
+class Limit:
+    """One record with two fields for the tests below."""
+
+    name: str
+    seconds: int
+
+
+def test_unknown_fields_are_named_in_the_order_of_the_alphabet() -> None:
+    """Known fields may be missing; every other one is named, and none twice."""
+    refuse_unknown_fields({}, {"name"}, "limit")
+    refuse_unknown_fields({"name": 1}, {"name", "seconds"}, "limit")
+    with pytest.raises(ValueError, match="limit has fields that its schema") as refusal:
+        refuse_unknown_fields({"z": 1, "name": 2, "b": 3}, {"name"}, "limit")
+    assert str(refusal.value) == "limit has fields that its schema does not know: ['b', 'z']"
+
+
+def test_a_record_holds_the_fields_of_its_dataclass_and_the_named_others() -> None:
+    """The names come from the dataclass, so a new field needs no second list."""
+    value = {"name": "scan", "seconds": 5, "schema_version": "1.0"}
+    assert require_record(value, Limit, "limit", "schema_version") == value
+    assert require_record({"name": "scan"}, Limit, "limit") == {"name": "scan"}
+    with pytest.raises(ValueError, match=r"does not know: \['schema_version'\]"):
+        require_record(value, Limit, "limit")
+    with pytest.raises(ValueError, match="limit must be"):
+        require_record([value], Limit, "limit")

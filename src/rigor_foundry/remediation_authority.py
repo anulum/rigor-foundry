@@ -12,13 +12,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal, cast
 
+from .audit_primitives import require_record
 from .model_primitives import (
     parse_utc_timestamp,
     require_digest,
     require_identifier,
     require_utc_timestamp,
 )
-from .models import canonical_digest, require_integer, require_mapping, require_string
+from .models import canonical_digest, require_integer, require_string
 from .remediation_plan import ProcedureStep, RemediationPlan
 
 AUTHORITY_SCHEMA_VERSION = "1.0"
@@ -133,7 +134,7 @@ class ExecutionBudget:
     @classmethod
     def from_dict(cls, value: object) -> ExecutionBudget:
         """Parse and integrity-check one aggregate budget."""
-        data = require_mapping(value, "budget")
+        data = require_record(value, cls, "budget", "schema_version")
         if data.get("schema_version") != AUTHORITY_SCHEMA_VERSION:
             raise ValueError("unsupported budget schema version")
         budget = cls.build(
@@ -301,7 +302,7 @@ class ExecutionAuthority:
         author-exclusion check is a grant-time gate in :meth:`build`; it is not
         re-checkable here because the plan author is not stored in the record.
         """
-        data = require_mapping(value, "authority")
+        data = require_record(value, cls, "authority", "schema_version")
         if data.get("schema_version") != AUTHORITY_SCHEMA_VERSION:
             raise ValueError("unsupported authority schema version")
         authority = cls._assemble(

@@ -22,7 +22,7 @@ from typing import Final
 from .audit_primitives import (
     DEFAULT_COMMAND_TIMEOUT_SECONDS,
     canonical_digest,
-    require_mapping,
+    require_record,
     require_string,
 )
 from .stable_reads import require_no_follow_descriptor_traversal
@@ -173,7 +173,7 @@ class GitTrustPolicy:
     @classmethod
     def from_dict(cls, value: object) -> GitTrustPolicy:
         """Parse one strict Git trust policy."""
-        data = require_mapping(value, "git_trust_policy")
+        data = require_record(value, cls, "git_trust_policy", "schema_version")
         if data.get("schema_version") != GIT_PROVENANCE_SCHEMA_VERSION:
             raise ValueError("unsupported Git trust-policy schema version")
         roots = data.get("trusted_roots")
@@ -300,7 +300,9 @@ class GitExecutableProvenance:
     @classmethod
     def from_dict(cls, value: object) -> GitExecutableProvenance:
         """Parse and integrity-check executable provenance."""
-        data = require_mapping(value, "git_provenance")
+        data = require_record(
+            value, cls, "git_provenance", "schema_version", "trust_policy_digest"
+        )
         if data.get("schema_version") != GIT_PROVENANCE_SCHEMA_VERSION:
             raise ValueError("unsupported Git provenance schema version")
         trust_policy = GitTrustPolicy.from_dict(data.get("trust_policy"))

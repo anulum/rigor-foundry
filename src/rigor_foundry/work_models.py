@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal, cast
 
-from .audit_primitives import require_exact_fields
+from .audit_primitives import require_exact_fields, require_record
 from .model_primitives import (
     WorkEvidence,
     require_digest,
@@ -461,7 +461,7 @@ class WorkEvent:
     @classmethod
     def from_dict(cls, value: object) -> WorkEvent:
         """Parse and integrity-check one lifecycle event."""
-        data = require_mapping(value, "event")
+        data = require_record(value, cls, "event", "schema_version")
         if data.get("schema_version") != WORK_SCHEMA_VERSION:
             raise ValueError("unsupported work-event schema version")
         state = require_string(data.get("state"), "state")

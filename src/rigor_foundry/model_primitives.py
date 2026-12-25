@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Final, Literal, TypeAlias, cast
 
-from .audit_primitives import canonical_digest, require_mapping, require_string
+from .audit_primitives import canonical_digest, require_record, require_string
 
 JsonScalar: TypeAlias = str | int | float | bool | None
 """Scalar values accepted by deterministic policy records."""
@@ -244,7 +244,7 @@ class SecretReference:
     @classmethod
     def from_dict(cls, value: object) -> SecretReference:
         """Parse and integrity-check one opaque secret reference."""
-        data = require_mapping(value, "secret_reference")
+        data = require_record(value, cls, "secret_reference")
         reference = cls.build(
             provider=require_identifier(data.get("provider"), "secret.provider"),
             reference=require_string(data.get("reference"), "secret.reference"),
@@ -337,7 +337,7 @@ class VariableConstraints:
     @classmethod
     def from_dict(cls, value: object) -> VariableConstraints:
         """Parse one variable-constraint object."""
-        data = require_mapping(value, "constraints")
+        data = require_record(value, cls, "constraints")
         raw_allowed = data.get("allowed_values", [])
         if not isinstance(raw_allowed, list):
             raise ValueError("constraints.allowed_values must be an array")
@@ -484,7 +484,7 @@ class VariableDefinition:
     @classmethod
     def from_dict(cls, value: object) -> VariableDefinition:
         """Parse and integrity-check one variable definition."""
-        data = require_mapping(value, "variable")
+        data = require_record(value, cls, "variable", "schema_version")
         if data.get("schema_version") != VARIABLE_DEFINITION_SCHEMA_VERSION:
             raise ValueError("unsupported variable-definition schema version")
         value_type = require_variable_type(data.get("value_type"), "variable.value_type")
@@ -585,7 +585,7 @@ class VariableAssignment:
         definition: VariableDefinition,
     ) -> VariableAssignment:
         """Parse an assignment and verify its exact definition binding."""
-        data = require_mapping(value, "assignment")
+        data = require_record(value, cls, "assignment", "schema_version", "definition_digest")
         if data.get("schema_version") != VARIABLE_ASSIGNMENT_SCHEMA_VERSION:
             raise ValueError("unsupported variable-assignment schema version")
         if data.get("variable_id") != definition.variable_id:
@@ -667,7 +667,7 @@ class WorkEvidence:
     def from_dict(cls, value: object, index: int = 0) -> WorkEvidence:
         """Parse one evidence record without discarding signal exit codes."""
         field = f"evidence[{index}]"
-        data = require_mapping(value, field)
+        data = require_record(value, cls, field)
         exit_code = data.get("exit_code")
         if isinstance(exit_code, bool) or not isinstance(exit_code, int):
             raise ValueError(f"{field}.exit_code must be an integer")

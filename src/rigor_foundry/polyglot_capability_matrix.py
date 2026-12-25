@@ -12,9 +12,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import cast, get_args
 
+from .audit_primitives import require_record
 from .language_capabilities import LANGUAGE_CAPABILITIES, LanguageName
 from .model_primitives import require_boolean, validate_unique_strings
-from .models import canonical_digest, require_mapping, require_string, require_string_tuple
+from .models import canonical_digest, require_string, require_string_tuple
 
 MATRIX_SCHEMA_VERSION = "1.0"
 
@@ -99,7 +100,7 @@ class LanguageCapabilityRow:
     @classmethod
     def from_dict(cls, value: object) -> LanguageCapabilityRow:
         """Parse one language capability row."""
-        data = require_mapping(value, "row")
+        data = require_record(value, cls, "row")
         return cls(
             language=cast(LanguageName, require_string(data.get("language"), "row.language")),
             suffixes=require_string_tuple(data.get("suffixes"), "row.suffixes"),
@@ -171,7 +172,7 @@ class PolyglotCapabilityMatrix:
     @classmethod
     def from_dict(cls, value: object) -> PolyglotCapabilityMatrix:
         """Parse and integrity-check a serialised matrix."""
-        data = require_mapping(value, "matrix")
+        data = require_record(value, cls, "matrix", "schema_version")
         if data.get("schema_version") != MATRIX_SCHEMA_VERSION:
             raise ValueError("unsupported matrix schema version")
         rows_value = data.get("rows")

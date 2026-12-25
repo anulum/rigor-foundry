@@ -31,9 +31,23 @@ from .audit_primitives import (
     _string,
     _string_tuple,
     canonical_digest,
+    refuse_unknown_fields,
+    require_record,
 )
 from .cra_policy import CraPolicy
 from .ignored_inventory import IgnoredInventoryDeclaration, parse_ignored_inventory
+
+_COMMAND_FIELDS = frozenset(
+    {
+        "name",
+        "command",
+        "timeout_seconds",
+        "scope",
+        "working_directory",
+        "required",
+        "domains",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -55,7 +69,7 @@ class AuditDomainSpec:
     @classmethod
     def from_dict(cls, value: object, index: int) -> AuditDomainSpec:
         """Parse one repository audit-domain decision."""
-        data = _mapping(value, f"audit_domains[{index}]")
+        data = require_record(value, cls, f"audit_domains[{index}]")
         name = _string(data.get("name"), f"audit_domains[{index}].name")
         if name not in AUDIT_DOMAINS:
             raise ValueError(f"audit_domains[{index}].name is unsupported")
@@ -123,6 +137,7 @@ class AdapterSpec:
         data = _mapping(value, f"native_audits[{index}]")
         if "profile" in data:
             return cls._profile_from_dict(data, index)
+        refuse_unknown_fields(data, _COMMAND_FIELDS, f"native_audits[{index}]")
         command = _string_tuple(data.get("command"), f"native_audits[{index}].command")
         if not command or any(not item for item in command):
             raise ValueError(f"native_audits[{index}].command must be non-empty argv")
