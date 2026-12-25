@@ -404,7 +404,7 @@ def test_the_command_says_that_the_core_stage_started(
     result = json.loads(streams.out)
     assert result["core_stage"] == {"started_by": "first-party-source", "languages": ["python"]}
     assert "(started by first-party-source; languages: python)" in streams.err
-    assert "open now, not open before: C01 (pending to gap)" in streams.err
+    assert "open now, not open before: C02 (pending to gap)" in streams.err
 
 
 def test_the_command_writes_nothing_for_a_baseline_it_cannot_use(

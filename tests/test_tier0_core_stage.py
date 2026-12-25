@@ -44,7 +44,7 @@ OTHERS = {
 # moves to another group in the code must fail a test.
 PYTHON_PRACTICES = {"C15", "C25", "C27", "C33"}
 PYTHON_MARKERS = {
-    *("C01", "C07", "C18", "C19", "C20", "C21", "C22"),
+    *("C07", "C18", "C19", "C20", "C21", "C22"),
     *("C23", "C24", "C29", "C31", "C32", "C34"),
 }
 BOTH_MARKERS = {"C02", "C05", "C08"}
@@ -166,7 +166,7 @@ def test_source_in_any_language_starts_the_stage(tmp_path: Path, language: str) 
         **dict.fromkeys(("C16", "C44", "C45", "C49"), "check"),
         **dict.fromkeys(("C04", "C12", "C13", "C14", "C17", "C30", "C35", "C36", "C37"), "n/a"),
         **dict.fromkeys(("C38", "C39", "C40", "C41", "C42", "C43", "C46", "C47"), "n/a"),
-        **dict.fromkeys(("C48", "C50"), "n/a"),
+        **dict.fromkeys(("C01", "C48", "C50"), "n/a"),
     }
 
 
@@ -331,13 +331,14 @@ def test_test_files_named_after_a_mutation_ask_for_a_check(
         ({"pyproject.toml": "[build-system]\nrequires = []\n"}, "gap"),
         ({"pyproject.toml": "[tool.ruff]\n", "setup.py": "SETUP = 1\n"}, "gap"),
         ({"setup.cfg": "[metadata]\nname = demo\n"}, "gap"),
+        ({"pyproject.toml": PROJECT}, "gap"),
     ],
-    ids=["none", "flake8", "tools", "text", "nested", "build", "script", "metadata"],
+    ids=["none", "flake8", "tools", "text", "nested", "build", "script", "metadata", "project"],
 )
 def test_the_package_rows_need_a_package(
     tmp_path: Path, files: dict[str, str], status: str
 ) -> None:
-    """Licence metadata and the exported lock are open work only where a package is built.
+    """Types, licence metadata and the exported lock are open work only where a package is built.
 
     Parameters
     ----------
@@ -346,10 +347,11 @@ def test_the_package_rows_need_a_package(
     files : dict[str, str]
         The packaging and configuration files beside the Python source.
     status : str
-        The status of both rows.
+        The status of the three rows.
     """
-    rows = _rows(tmp_path / "repository", PYTHON, files)
-    assert (rows["C46"], rows["C47"]) == (status, status)
+    for name, other in (("python", {}), ("mixed", OTHERS["go"])):
+        rows = _rows(tmp_path / name, PYTHON, other, files)
+        assert (rows["C01"], rows["C46"], rows["C47"]) == (status, status, status)
 
 
 def test_rust_source_is_judged_by_the_cargo_rows(tmp_path: Path) -> None:
@@ -399,15 +401,17 @@ def test_a_project_names_the_languages_that_its_rows_leave_out(tmp_path: Path) -
         Holds the repositories.
     """
     project = {"pyproject.toml": PROJECT}
-    asked = PYTHON_MARKERS - {"C01"}
     assert _left_out(tmp_path / "python", project, PYTHON, SHELL, MARKED) == {}
     assert _left_out(tmp_path / "lean", project, PYTHON, OTHERS["lean"]) == dict.fromkeys(
-        asked | BOTH_MARKERS, ("lean",)
+        PYTHON_MARKERS | BOTH_MARKERS, ("lean",)
     )
     # Rust is known to C02, C05 and C08. The first two are met here by Python's tools
     # alone, and the third stays open for want of Rust's tool, which is its answer.
     mixed = _left_out(tmp_path / "mixed", project, PYTHON, RUST, OTHERS["lean"], MARKED)
-    assert mixed == {**dict.fromkeys(asked | {"C02", "C05"}, ("lean", "rust")), "C08": ("lean",)}
+    assert mixed == {
+        **dict.fromkeys(PYTHON_MARKERS | {"C02", "C05"}, ("lean", "rust")),
+        "C08": ("lean",),
+    }
     assert list(mixed) == sorted(mixed)
 
 
@@ -420,10 +424,9 @@ def test_a_row_that_both_tools_meet_leaves_no_language_out(tmp_path: Path) -> No
         Holds the repositories.
     """
     tools = {"Makefile": "pip install hypothesis\nproptest\nmutmut\ncargo mutants\n"}
-    asked = PYTHON_MARKERS - {"C01"}
     for name, project in (("table", {"pyproject.toml": PROJECT}), ("source", {})):
         found = _left_out(tmp_path / name, project, PYTHON, RUST, tools)
-        assert found == dict.fromkeys(asked, ("rust",))
+        assert found == dict.fromkeys(PYTHON_MARKERS, ("rust",))
 
 
 def test_a_check_for_an_unknown_language_names_it(tmp_path: Path) -> None:
@@ -434,12 +437,13 @@ def test_a_check_for_an_unknown_language_names_it(tmp_path: Path) -> None:
     tmp_path : Path
         Holds the repositories.
     """
-    asked = PYTHON_MARKERS - {"C01"}
     assert _left_out(tmp_path / "go", MARKED, OTHERS["go"]) == dict.fromkeys(
-        asked | BOTH_MARKERS, ("go",)
+        PYTHON_MARKERS | BOTH_MARKERS, ("go",)
     )
-    assert _left_out(tmp_path / "shell", SHELL) == dict.fromkeys(asked | BOTH_MARKERS, ("shell",))
-    assert _left_out(tmp_path / "rust", RUST) == dict.fromkeys(asked, ("rust",))
+    assert _left_out(tmp_path / "shell", SHELL) == dict.fromkeys(
+        PYTHON_MARKERS | BOTH_MARKERS, ("shell",)
+    )
+    assert _left_out(tmp_path / "rust", RUST) == dict.fromkeys(PYTHON_MARKERS, ("rust",))
     assert _left_out(tmp_path / "scaffold", {"README.md": "# Demo\n"}) == {}
 
 

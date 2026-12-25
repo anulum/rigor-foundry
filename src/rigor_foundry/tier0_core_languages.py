@@ -35,7 +35,6 @@ PYTHON_PRACTICES = frozenset({"C15", "C25", "C27", "C33"})
 
 PYTHON_MARKERS = frozenset(
     {
-        "C01",
         "C07",
         "C18",
         "C19",
@@ -67,9 +66,6 @@ LANGUAGE_MARKERS: Mapping[str, Mapping[LanguageName, Callable[[Tier0View], bool]
     },
 }
 """Rows whose marker knows Python and Rust, each language with its own part of the marker."""
-
-_PACKAGE_ROW = "C01"
-"""The row about the Python package itself, which is not asked of another language."""
 
 
 def answerable_languages(languages: frozenset[LanguageName]) -> frozenset[LanguageName]:
@@ -138,7 +134,7 @@ def evaluate_core_rows(view: Tier0View) -> dict[str, Status]:
 def _left_out(view: Tier0View, row_id: str, status: str) -> frozenset[LanguageName]:
     """Return the languages of the source that one row's answer leaves out."""
     languages = answerable_languages(view.languages)
-    if row_id in PYTHON_MARKERS and row_id != _PACKAGE_ROW:
+    if row_id in PYTHON_MARKERS:
         return languages - {"python"}
     markers = LANGUAGE_MARKERS.get(row_id)
     if markers is None:

@@ -369,7 +369,7 @@ def _packaged(ok: Callable[[Tier0View], bool]) -> Rule:
 
 
 C_ROWS: tuple[tuple[str, Rule], ...] = (
-    ("C01", _c(lambda view: view.project and view.file(r"py\.typed$"))),
+    ("C01", _packaged(lambda view: view.project and view.file(r"py\.typed$"))),
     (
         "C02",
         _c(

@@ -237,8 +237,8 @@ practice only for a part of the source. The result names the rest:
   named when the row is met by another language's tool and nothing was found for this one.
 - `met_with_unjudged_language` is the number of `y` rows among them. Read `summary_counts`
   only together with it.
-- C01 is about the Python package itself and is asked of no other language. Shell is named
-  only when it is the only language. A row that is `n/a` or `pending` names nothing.
+- C01, C46 and C47 are about the Python package and are asked of no other language. Shell
+  is named only when it is the only language. A row that is `n/a` or `pending` names nothing.
 
 The status of a row does not change. In a repository with a `[project]` table, code in
 another language takes no met row away. In a repository without the table, a row is `check`
@@ -372,14 +372,15 @@ marker knows:
 | Rows | Marker knows | Otherwise |
 | --- | --- | --- |
 | C15, C25, C27, C33 | practices of Python itself | `n/a` without Python code |
-| C01, C07, C18 to C24, C29, C31, C32, C34 | Python | `check` when there is another language |
+| C07, C18 to C24, C29, C31, C32, C34 | Python | `check` when there is another language |
 | C02, C05, C08 | Python and Rust, each with its own tool | `check` when there is a third language |
 
 Shell counts here only when it is the only language, so a helper script does not turn
 the rows of a Python repository into `check`.
 
-C46 and C47 are about a Python package. They are `check` when `pyproject.toml` only
-configures tools and nothing else declares a package.
+C01, C46 and C47 are about a Python package, whatever other languages the repository has.
+They are `check` when `pyproject.toml` only configures tools and nothing else declares a
+package, and `n/a` without either.
 
 **Known limit.** A repository with a `[project]` table keeps the answers it always had.
 Its code in other languages is not judged by these rows. The result names

@@ -25,8 +25,9 @@ RigorFoundry — unreleased changes
   - A repository with code and without that table goes from 50 `pending` cells to `gap`,
     `check`, `n/a` or `y`. Its code did not change; the rows were not evaluated before.
   - A row whose marker does not know one of the languages is `check`, never `y`. C15,
-    C25, C27 and C33 are `n/a` without Python code. C46 and C47 are `check` where
-    `pyproject.toml` only configures tools and nothing declares a package.
+    C25, C27 and C33 are `n/a` without Python code. C01, C46 and C47 are `check`
+    where `pyproject.toml` only configures tools and nothing declares a package. They are
+    `n/a` where neither is the case, also beside code in another language.
   - Scaffolds stay `pending`: documentation, licences, CI files, tests alone, vendored
     or generated code and bare package markers start nothing.
   - A source file too large to read (above 8 MiB) counts as source, unless its path
