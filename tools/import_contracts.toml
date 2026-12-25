@@ -83,6 +83,7 @@ protected_modules = [
     "rigor_foundry.profile_lock_cli",
     "rigor_foundry.project_profile_cli",
     "rigor_foundry.provenance_scan_cli",
+    "rigor_foundry.release_export_cli",
     "rigor_foundry.release_stage_cli",
     "rigor_foundry.report_diff_cli",
     "rigor_foundry.sarif_import_cli",

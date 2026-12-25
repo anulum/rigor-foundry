@@ -5,16 +5,14 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — the input of the release tables, derived from files
-"""Write the input of ``rigor_foundry.addendum_g`` for one release.
+"""Derive the input of ``rigor_foundry.addendum_g`` for one release.
 
-``rigor release-export`` reads files and the commit and opens no connection. Every file has
+The export reads files and the commit and opens no connection. Every file has
 to name the same commit. No status is stated by hand: ``release_claims`` derives each one.
 """
 
 from __future__ import annotations
 
-import argparse
-import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -22,15 +20,12 @@ from pathlib import Path
 from typing import Final, cast
 
 from .addendum_g import collect_addendum_inputs, conformance_inputs, inspect_repository
-from .conformance import digest, encode
-from .cra_sbom import read_import_file
+from .conformance import digest
 from .effective_profile import EffectiveProfileLock
 from .git_provenance import GitRunner
 from .hosted_jobs import HostedRuns, parse_hosted_runs
 from .jcs import jcs_sha256, load_json_document
 from .release_claims import ClaimFacts, DerivedClaim, derive_claim, parse_release_claims
-from .render_output import display_text
-from .safe_output import write_new_output
 from .settings_snapshot import parse_snapshot_source
 from .standards_applicability import parse_repository_profile
 from .standards_assessment import render_adapter_locks
@@ -42,7 +37,6 @@ from .tier0_repository import CommittedTree, RepoKind, read_committed_tree
 
 Document = Mapping[str, object]
 _SOURCES: Final = ("openssf", "ssdf")
-_FILE_LIMIT: Final = 64 * 1024 * 1024
 
 
 class ReleaseExportError(ValueError):
@@ -89,11 +83,6 @@ class ReleaseExport:
 
     document: dict[str, object]
     claims: tuple[DerivedClaim, ...]
-
-
-def _read(path: Path) -> bytes:
-    """Return the bytes of one supplied file, which may not be a link."""
-    return read_import_file(path, maximum_bytes=_FILE_LIMIT, label=path.name)[0]
 
 
 def _object(data: bytes, label: str) -> Document:
@@ -208,6 +197,37 @@ def _facts(
     )
 
 
+def read_release_commit(root: Path, files: ReleaseFiles) -> CommittedTree:
+    """Return the commit that the audit result names.
+
+    Parameters
+    ----------
+    root : Path
+        The checkout that holds the commit.
+    files : ReleaseFiles
+        The audit result, which names the repository, its kind and the commit.
+
+    Returns
+    -------
+    CommittedTree
+        The commit and its files.
+
+    Notes
+    -----
+    An audit result that is not an object ends with ``ReleaseExportError``, one without the
+    name of a repository, a kind or a commit with ``KeyError``, and a checkout that is not a
+    repository or lacks the commit with ``RepositoryError``.
+    """
+    audit = _object(files.audit, "audit result")
+    return read_committed_tree(
+        GitRunner(),
+        cast(str, audit["repository"]),
+        root,
+        RepoKind(cast(str, audit["kind"])),
+        revision=cast(str, audit["commit_sha"]),
+    )
+
+
 def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str) -> ReleaseExport:
     """Return the staging adapter's input for the release of a commit.
 
@@ -287,52 +307,3 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
     }
     conformance_inputs(collect_addendum_inputs(tree.path, document, revision=tree.revision))
     return ReleaseExport(document, derived)
-
-
-def _release_export_command(args: argparse.Namespace) -> int:
-    """Write the generator's input to a new file and print the reason for every status."""
-    try:
-        claimed = args.standards_profile
-        files = ReleaseFiles(
-            audit=_read(args.audit),
-            lock=_read(args.lock),
-            jobs=_read(args.jobs),
-            snapshot=_read(args.snapshot),
-            profile=_read(args.profile),
-            registry=_read(args.registry),
-            receipts=tuple(_read(path) for path in args.receipt),
-            standards_profile=None if claimed is None else _read(claimed),
-        )
-        audit = _object(files.audit, "audit result")
-        tree = read_committed_tree(
-            GitRunner(),
-            cast(str, audit["repository"]),
-            args.root,
-            RepoKind(cast(str, audit["kind"])),
-            revision=cast(str, audit["commit_sha"]),
-        )
-        export = export_release(tree, files, claims_path=args.claims)
-        write_new_output(args.output, encode(export.document).decode() + "\n")
-    except (ValueError, KeyError, TypeError, OSError, RuntimeError) as error:
-        print(f"release export refused: {display_text(str(error))}", file=sys.stderr)
-        return 2
-    for claim in export.claims:
-        print(f"{claim.row['control']}: {claim.row['status']} ({claim.reason})")
-    return 0
-
-
-def add_release_export_command(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> None:
-    """Register the command that derives the claims of a release."""
-    parser = subparsers.add_parser(
-        "release-export",
-        help="Derive the claims of a release from the files of one commit.",
-    )
-    parser.add_argument("--root", required=True, type=Path)
-    parser.add_argument("--claims", required=True, metavar="COMMITTED_PATH")
-    for name in ("audit", "lock", "jobs", "snapshot", "profile", "registry", "output"):
-        parser.add_argument(f"--{name}", required=True, type=Path)
-    parser.add_argument("--standards-profile", type=Path)
-    parser.add_argument("--receipt", required=True, type=Path, action="append")
-    parser.set_defaults(handler=_release_export_command)
