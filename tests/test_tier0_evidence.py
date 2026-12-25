@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 from tier0_release_support import release_view
 
-from rigor_foundry.tier0_rules_c import evaluate_core_rows
+from rigor_foundry.tier0_core_languages import evaluate_core_rows
 from rigor_foundry.tier0_rules_f import AGPL, evaluate_foundation_rows
 from rigor_foundry.tier0_rules_p import evaluate_publication_rows
 from rigor_foundry.tier0_rules_r import evaluate_release_rows

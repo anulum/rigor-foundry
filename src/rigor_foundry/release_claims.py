@@ -25,6 +25,7 @@ from .conformance import digest
 from .effective_profile import EffectiveControl
 from .hosted_jobs import HostedRuns, successful_job_url
 from .jcs import load_json_document
+from .language_capabilities import LanguageName
 from .standards_claims import ClaimedStandard
 from .tier0_repository import CommittedTree
 
@@ -70,6 +71,8 @@ class ClaimFacts:
         The ``openssf`` and ``ssdf`` fields of every practice in the registry.
     standards : Mapping[str, ClaimedStandard]
         The rows of the committed standards profile.
+    languages : frozenset[LanguageName]
+        The languages of the source that the checker rows have to answer for.
     """
 
     tree: CommittedTree
@@ -77,6 +80,7 @@ class ClaimFacts:
     audited: Mapping[str, Mapping[str, object]]
     counterparts: Mapping[str, Mapping[str, object]]
     standards: Mapping[str, ClaimedStandard]
+    languages: frozenset[LanguageName]
 
 
 @dataclass(frozen=True)
@@ -147,7 +151,15 @@ def _open_control(control: EffectiveControl) -> str | None:
     return None
 
 
-def _practice_status(claim: ReleaseClaim, entry: Mapping[str, object]) -> tuple[str, str]:
+def _unjudged(entry: Mapping[str, object]) -> list[str]:
+    """Return the languages that at least one checker row of a practice leaves out."""
+    unjudged = cast(Mapping[str, list[str]], entry["unjudged_languages"])
+    return sorted({name for names in unjudged.values() for name in names})
+
+
+def _practice_status(
+    claim: ReleaseClaim, entry: Mapping[str, object], languages: frozenset[LanguageName]
+) -> tuple[str, str]:
     """Return the status of a practice and the reason for it."""
     rows = cast(Mapping[str, str | None], entry["checker_rows"])
     if not rows:
@@ -155,13 +167,19 @@ def _practice_status(claim: ReleaseClaim, entry: Mapping[str, object]) -> tuple[
     unmet = [row for row, status in rows.items() if status != "y"]
     if unmet:
         return "planned", f"checker rows that are not y: {unmet}"
+    unjudged = _unjudged(entry)
+    if unjudged and languages <= set(unjudged):
+        return "planned", "no language of the source is judged by every checker row"
+    limits = f"; not every row judges {unjudged}" if unjudged else ""
     if claim.path is None:
         return "planned", "the claim names no proof"
     if claim.value is not None:
-        return "measured", f"checker rows {list(rows)} are y and the report holds the value"
+        reason = f"checker rows {list(rows)} are y and the report holds the value"
+        return "measured", reason + limits
     if claim.job is None:
         return "planned", "the claim names no job that enforces the practice"
-    return "enforced in CI", f"checker rows {list(rows)} are y and the job succeeded"
+    reason = f"checker rows {list(rows)} are y and the job succeeded"
+    return "enforced in CI", reason + limits
 
 
 def _standard_status(
@@ -235,7 +253,7 @@ def derive_claim(
         row = facts.standards.get(name.split("/", 1)[1])
         status, reason = _standard_status(name, claim, row, proof)
     else:
-        status, reason = _practice_status(claim, entry)
+        status, reason = _practice_status(claim, entry, facts.languages)
     gap = _open_control(control)
     if gap is not None:
         status, reason = "planned", gap
@@ -251,6 +269,8 @@ def derive_claim(
         fields["stage"] = claim.stage
     else:
         fields.update(path=claim.path, sha256=proof)
+        if practice is not None and (unjudged := _unjudged(entry)):
+            fields["languages"] = sorted(facts.languages.difference(unjudged))
     if status == "measured":
         fields["value"] = claim.value
     on_job = status in {"enforced in CI", "conformance-tested"}

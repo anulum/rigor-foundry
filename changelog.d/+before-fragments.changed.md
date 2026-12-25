@@ -32,7 +32,8 @@ RigorFoundry — unreleased changes
   - A source file too large to read (above 8 MiB) counts as source, unless its path
     takes it out.
   - A repository with a `[project]` table keeps every cell. Known limit: its code in
-    other languages is not judged by these rows. The result names the languages.
+    other languages is not judged by these rows. The result names the languages that
+    each row leaves out.
 - An executed SARIF import no longer launches through util-linux `prlimit`.
   - Bubblewrap reports its sandbox child on an info descriptor and waits on a block
     descriptor. RigorFoundry confirms that child as Bubblewrap's own, the first

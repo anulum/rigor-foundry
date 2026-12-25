@@ -21,12 +21,13 @@ import pytest
 from hang_guard import HANG_GUARD_SECONDS
 from tier0_release_support import release_view
 
+from rigor_foundry.tier0_core_languages import evaluate_core_rows
 from rigor_foundry.tier0_make_recipes import (
     LONGEST_EXPANSION,
     recipes_run_by,
     with_included_files,
 )
-from rigor_foundry.tier0_rules_c import evaluate_core_rows, has_docstring_enforcement
+from rigor_foundry.tier0_rules_c import has_docstring_enforcement
 from rigor_foundry.tier0_workflow_yaml import workflow_run_blocks
 
 MAKEFILE = """\

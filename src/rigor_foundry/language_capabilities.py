@@ -30,6 +30,23 @@ LanguageName = Literal[
     "verilog",
     "yaml",
 ]
+_TITLES: Mapping[str, str] = MappingProxyType(
+    {
+        "c": "C",
+        "go": "Go",
+        "javascript": "JavaScript",
+        "julia": "Julia",
+        "lean": "Lean",
+        "mojo": "Mojo",
+        "python": "Python",
+        "rust": "Rust",
+        "shell": "Shell",
+        "systemverilog": "SystemVerilog",
+        "typescript": "TypeScript",
+        "verilog": "Verilog",
+        "yaml": "YAML",
+    }
+)
 DependencyFamily = Literal["c", "javascript", "julia", "rust"]
 TestNamingProfile = Literal["generic", "polyglot"]
 
@@ -253,3 +270,32 @@ def is_test_path(
         return True
     suffix = pure.suffix.lower()
     return profile == "polyglot" and name.endswith((f"_test{suffix}", f"_tests{suffix}"))
+
+
+def language_titles(names: object) -> str:
+    """Return languages as a sentence writes them, such as ``Python and Rust``.
+
+    Parameters
+    ----------
+    names : object
+        A list of language names from a document, not yet checked.
+
+    Returns
+    -------
+    str
+        The written names in the order of the list.
+
+    Raises
+    ------
+    ValueError
+        When the value is not a list, is empty, repeats a name or holds an unknown one.
+    """
+    if (
+        not isinstance(names, list)
+        or not names
+        or not all(isinstance(name, str) and name in _TITLES for name in names)
+        or len(set(names)) != len(names)
+    ):
+        raise ValueError("languages must be a list of distinct known names")
+    *others, last = (_TITLES[name] for name in names)
+    return f"{', '.join(others)} and {last}" if others else last

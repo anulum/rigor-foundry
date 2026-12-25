@@ -285,6 +285,19 @@ def test_measured(checkout: tuple[Path, Row]) -> None:
         generate(root, doc)
 
 
+def test_only_a_proven_practice_names_its_languages(checkout: tuple[Path, Row]) -> None:
+    """A standard is claimed whole, and a planned practice is proven for no language."""
+    root, doc = checkout
+    standard, practice = doc["scan"]["claims"]
+    standard["languages"] = practice["languages"] = ["python"]
+    with pytest.raises(ValueError, match="only a proven practice names its languages"):
+        generate(root, doc)
+    del standard["languages"], practice["path"], practice["sha256"], doc["ci"]["core/numerics"]
+    practice.update(status="planned", stage="pilot")
+    with pytest.raises(ValueError, match="only a proven practice names its languages"):
+        generate(root, doc)
+
+
 @pytest.mark.parametrize(
     "name",
     [

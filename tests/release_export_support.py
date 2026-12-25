@@ -36,6 +36,7 @@ from rigor_foundry.effective_profile import (
     PackVerification,
 )
 from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.language_capabilities import LanguageName
 from rigor_foundry.locked_repository import LockedRepository
 from rigor_foundry.project_profile import (
     REQUIRED_INTENT_CATEGORIES,
@@ -156,6 +157,7 @@ class Parts:
     sources: Mapping[str, str] = field(default_factory=dict)
     standards: list[dict[str, Any]] | None = field(default_factory=lambda: STANDARD_ROWS)
     cells: Mapping[str, str] = field(default_factory=dict)
+    unjudged: Mapping[str, tuple[LanguageName, ...]] = field(default_factory=dict)
     profile: Mapping[str, Any] = field(default_factory=dict)
     missing_adapters: frozenset[str] = frozenset()
     waived: frozenset[str] = frozenset()
@@ -284,7 +286,7 @@ def build_release(root: Path, parts: Parts | None = None) -> Release:
     raw = [compile_pack(name, document=REGISTRY) for name in ("core", "domain", "practices")]
     audit = audit_standards(
         StandardsInputs(
-            tier0=tier0_result_for(revision, parts.cells),
+            tier0=tier0_result_for(revision, parts.cells, unjudged=parts.unjudged),
             tree=tree,
             registry_data=registry_bytes(REGISTRY),
             registry_sha256=registry_sha256(REGISTRY),

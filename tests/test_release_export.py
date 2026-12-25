@@ -16,7 +16,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from release_export_support import (
@@ -93,6 +93,43 @@ def test_every_status_follows_from_the_facts(release: Release) -> None:
             "checker rows ['C10'] are y and the report holds the value",
         ),
     }
+
+
+def test_the_reason_names_the_languages_that_the_rows_leave_out(tmp_path: Path) -> None:
+    """A met row is no proof for a language that it does not judge, and the reason says so."""
+    parts = Parts(unjudged={"F04": ("rust",), "C10": ("python",), "F20": ("rust",)})
+    release = build_release(tmp_path / "demo", parts)
+    export = _export(release)
+    statuses = _statuses(export)
+    assert statuses["practices/static-typing"] == (
+        "enforced in CI",
+        "checker rows ['F04'] are y and the job succeeded; not every row judges ['rust']",
+    )
+    assert statuses["practices/test-coverage"] == (
+        "measured",
+        "checker rows ['C10'] are y and the report holds the value; "
+        "not every row judges ['python']",
+    )
+    scan: Any = export.document["scan"]
+    named = {row["control"]: row["languages"] for row in scan["claims"] if "languages" in row}
+    assert named == {
+        "practices/static-typing": ["python"],
+        "practices/test-coverage": ["rust"],
+    }
+    document = json.loads(json.dumps(export.document))
+    page = generate(release.tree.path, document, revision=release.tree.revision)["PRACTICES.md"]
+    assert "| enforced in CI for Python |" in page.decode()
+    assert "| measured 99% for Rust |" in page.decode()
+
+
+def test_a_practice_that_no_language_has_whole_stays_planned(tmp_path: Path) -> None:
+    """Rows that leave out every language between them prove the practice for none."""
+    export = _export(build_release(tmp_path / "demo", Parts(unjudged={"F04": ("python", "rust")})))
+    assert _statuses(export)["practices/static-typing"] == (
+        "planned",
+        "no language of the source is judged by every checker row",
+    )
+    assert "practices/static-typing" not in cast(dict[str, object], export.document["ci"])
 
 
 def test_the_document_holds_only_what_the_files_say(release: Release) -> None:
@@ -261,6 +298,7 @@ OTHER = "b" * 40
     ("name", "changes", "message"),
     [
         ("audit", {"schema_version": "rigor.standards.v2"}, "must be rigor.standards.v1"),
+        ("audit", {"tier0": {"schema_version": "rigor.tier0.v2"}}, "must be rigor.tier0.v3"),
         ("audit", {"commit_sha": OTHER}, "for another repository or commit"),
         ("audit", {"repository": "other"}, "for another repository or commit"),
         ("audit", {"packs": []}, "a pack that the audit did not admit"),

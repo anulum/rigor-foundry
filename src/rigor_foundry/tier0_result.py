@@ -9,10 +9,11 @@
 
 A result records every profile row's checker status for one repository at one
 committed revision, together with the profile and the audit rules it was measured
-with, what started the core stage, the languages of the source, the rows that owner
-decisions took out, and the digests of the evidence it read. The JSON form carries
-schema ``rigor.tier0.v2``; the first schema had neither the rules nor the core stage
-nor the decided rows. The tabular forms keep the established parity contract:
+with, what started the core stage, the languages of the source, the languages that a
+core row leaves out, the rows that owner decisions took out, and the digests of the
+evidence it read. The JSON form carries schema ``rigor.tier0.v3``; the second schema did
+not name the languages that a row leaves out, and the first had neither the rules nor the
+core stage nor the decided rows. The tabular forms keep the established parity contract:
 ``profile_check.tsv`` (one row per repository, one column per profile row),
 ``summary.tsv`` (status counts per row) and ``gaps.json`` (the ``gap``,
 ``check`` and ``owner`` rows of each repository).
@@ -26,11 +27,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from rigor_foundry.language_capabilities import LanguageName
 from rigor_foundry.tier0_profile import STATUSES, Tier0Profile
 from rigor_foundry.tier0_repository import RepoKind
 from rigor_foundry.tier0_source import CoreStage
 
-TIER0_RESULT_SCHEMA: Final = "rigor.tier0.v2"
+TIER0_RESULT_SCHEMA: Final = "rigor.tier0.v3"
 """Schema identifier of the JSON result."""
 
 OPEN_STATUSES: Final = ("gap", "check", "owner")
@@ -57,6 +59,7 @@ class Tier0Result:
     rules_sha256: str
     decided_rows: tuple[tuple[str, str], ...] = ()
     evidence_digests: tuple[tuple[str, str], ...] = ()
+    unjudged_languages: tuple[tuple[str, tuple[LanguageName, ...]], ...] = ()
 
     @property
     def unborn_head(self) -> bool:
@@ -72,8 +75,18 @@ class Tier0Result:
         statuses = [status for _row, status in self.cells]
         return {status: statuses.count(status) for status in STATUSES}
 
+    @property
+    def met_with_unjudged_language(self) -> int:
+        """Return how many met rows leave out a language of the source."""
+        return sum(self.status(row_id) == "y" for row_id, _languages in self.unjudged_languages)
+
+    def met_line(self) -> str:
+        """Return the number of met rows, never without those that leave a language out."""
+        met, partly = self.summary_counts()["y"], self.met_with_unjudged_language
+        return f"{met} met" + (f", {partly} of them with an unjudged language" if partly else "")
+
     def to_dict(self) -> dict[str, object]:
-        """Return the ``rigor.tier0.v2`` mapping."""
+        """Return the ``rigor.tier0.v3`` mapping."""
         return {
             "schema_version": TIER0_RESULT_SCHEMA,
             "profile_revision": self.profile_revision,
@@ -88,8 +101,12 @@ class Tier0Result:
                 "languages": list(self.core_stage.languages),
             },
             "cells": dict(self.cells),
+            "unjudged_languages": {
+                row_id: list(languages) for row_id, languages in self.unjudged_languages
+            },
             "not_applicable_by_decision": dict(self.decided_rows),
             "summary_counts": self.summary_counts(),
+            "met_with_unjudged_language": self.met_with_unjudged_language,
             "evidence_digests": dict(self.evidence_digests),
         }
 
@@ -111,6 +128,19 @@ def _require_profile_rows(statuses: Mapping[str, str], row_ids: tuple[str, ...])
             raise ResultError(f"row {row_id} has status {status!r} outside the vocabulary")
 
 
+def _require_languages(
+    unjudged: Mapping[str, tuple[LanguageName, ...]],
+    statuses: Mapping[str, str],
+    source: tuple[LanguageName, ...],
+) -> None:
+    """Refuse a row that leaves out no language of the source, or that gives no answer."""
+    for row_id, languages in unjudged.items():
+        if statuses.get(row_id, "n/a") in {"n/a", "pending"}:
+            raise ResultError(f"row {row_id} gives no answer and names unjudged languages")
+        if not languages or not set(languages) <= set(source):
+            raise ResultError(f"row {row_id} names unjudged languages that the source lacks")
+
+
 def build_result(
     profile: Tier0Profile,
     repository: str,
@@ -121,10 +151,13 @@ def build_result(
     *,
     core_stage: CoreStage,
     rules_sha256: str,
+    unjudged_languages: Mapping[str, tuple[LanguageName, ...]] | None = None,
     decided_rows: Mapping[str, str] | None = None,
 ) -> Tier0Result:
     """Return a result after checking that it covers the profile exactly.
 
+    ``unjudged_languages`` gives the languages of the source that a row's answer leaves
+    out.
     ``decided_rows`` gives the rows that owner decisions took out, with the digest of
     the decision record; each of them has to be ``n/a``.
 
@@ -133,8 +166,9 @@ def build_result(
     ResultError
         When the repository name is empty, the commit is neither a full commit id
         nor empty (unborn), a row is missing or unknown, a status is outside the
-        vocabulary, or the digest of an evidence file or of the audit rules is
-        malformed.
+        vocabulary, the digest of an evidence file or of the audit rules is
+        malformed, or a row names unjudged languages without an answer or without one
+        in the source.
     """
     if not repository:
         raise ResultError("result lacks a repository name")
@@ -149,6 +183,8 @@ def build_result(
             raise ResultError(f"evidence digest {name!r} is not a SHA-256 hex digest")
     if not _DIGEST.match(rules_sha256):
         raise ResultError("the digest of the audit rules is not a SHA-256 hex digest")
+    unjudged = dict(unjudged_languages or {})
+    _require_languages(unjudged, statuses, core_stage.languages)
     decided = dict(decided_rows or {})
     for row_id, digest in decided.items():
         if statuses.get(row_id) != "n/a" or not _DIGEST.match(digest):
@@ -162,6 +198,9 @@ def build_result(
         cells=tuple((row_id, statuses[row_id]) for row_id in profile.row_ids),
         core_stage=core_stage,
         rules_sha256=rules_sha256,
+        unjudged_languages=tuple(
+            (row_id, unjudged[row_id]) for row_id in profile.row_ids if row_id in unjudged
+        ),
         decided_rows=tuple(sorted(decided.items())),
         evidence_digests=tuple(sorted(digests.items())),
     )

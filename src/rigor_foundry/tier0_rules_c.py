@@ -14,9 +14,9 @@ and returns ``y``, ``gap``, ``check``, ``n/a``, ``owner`` or ``pending``. The
 module stays AGPL-3.0-or-later as one of RIGOR-FOUNDRY's hybrid modules, by the
 rights holder's decision recorded in ``REUSE.toml``.
 
-The checker started these rows only at a ``[project]`` table. Here first-party source in
-any registered language starts them too, and :func:`source_status` keeps a marker that
-knows only some languages from answering for the others.
+Each rule here is written for the repository as a whole. Which languages it knows, and what
+a row means in a repository of several languages, is in
+:mod:`rigor_foundry.tier0_core_languages`.
 """
 
 from __future__ import annotations
@@ -24,9 +24,8 @@ from __future__ import annotations
 import ast
 import re
 import tomllib
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 
-from .language_capabilities import LanguageName
 from .tier0_commit_hooks import run_invokes_python_script
 from .tier0_core_evidence import (
     ARM_RUNNER,
@@ -572,97 +571,3 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
         ),
     ),
 )
-
-
-PYTHON_PRACTICES = frozenset({"C15", "C25", "C27", "C33"})
-"""Rows whose practice has no meaning without Python code."""
-
-PYTHON_MARKERS = frozenset(
-    {
-        "C01",
-        "C07",
-        "C18",
-        "C19",
-        "C20",
-        "C21",
-        "C22",
-        "C23",
-        "C24",
-        "C29",
-        "C31",
-        "C32",
-        "C34",
-    }
-)
-"""Rows whose practice fits every language while their marker knows only Python."""
-
-LANGUAGE_MARKERS: Mapping[str, Mapping[LanguageName, Callable[[Tier0View], bool]]] = {
-    "C02": {
-        "python": python_property_tests,
-        "rust": rust_property_tests,
-    },
-    "C05": {
-        "python": python_mutation_tests,
-        "rust": rust_mutation_tests,
-    },
-    "C08": {
-        "python": has_python_api_break_gate,
-        "rust": lambda view: view.has(r"cargo[- ]semver-checks"),
-    },
-}
-"""Rows whose marker knows Python and Rust, each language with its own part of the marker."""
-
-
-def source_status(view: Tier0View, row_id: str, rule: Rule) -> Status:
-    """Return a core row's status in a repository that has source but no ``[project]`` table.
-
-    Parameters
-    ----------
-    view : Tier0View
-        The repository, with first-party source.
-    row_id : str
-        The core row.
-    rule : Rule
-        The row's own rule.
-
-    Returns
-    -------
-    Status
-        ``n/a`` for a Python practice without Python code, ``check`` when the row's
-        marker does not know one of the repository's languages, otherwise the answer of
-        the marker. Shell counts only when it is the only language, so one helper script
-        does not hide the gaps of a Python or Rust repository.
-    """
-    languages = view.languages - {"shell"} or view.languages
-    if row_id in PYTHON_PRACTICES and "python" not in languages:
-        return "n/a"
-    if row_id in PYTHON_MARKERS and languages != {"python"}:
-        return "check"
-    markers = LANGUAGE_MARKERS.get(row_id)
-    if markers is None:
-        return rule(view)
-    if not languages <= markers.keys():
-        return "check"
-    if all(markers[language](view) for language in languages):
-        return "y"
-    status = rule(view)
-    # One language's tool closes the rule, never the row for the other language.
-    return "gap" if status == "y" else status
-
-
-def evaluate_core_rows(view: Tier0View) -> dict[str, Status]:
-    """Return the status of every core row for one repository.
-
-    Parameters
-    ----------
-    view : Tier0View
-        The repository.
-
-    Returns
-    -------
-    dict[str, Status]
-        Row id to status, in profile order.
-    """
-    if view.project or not view.languages:
-        return {row_id: rule(view) for row_id, rule in C_ROWS}
-    return {row_id: source_status(view, row_id, rule) for row_id, rule in C_ROWS}

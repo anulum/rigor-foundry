@@ -25,6 +25,7 @@ from signing_fixtures import pack_signature
 
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.condition_language import ConditionExpression
+from rigor_foundry.language_capabilities import LanguageName
 from rigor_foundry.standard_pack import (
     ControlDefinition,
     EvidenceContract,
@@ -282,9 +283,16 @@ TIER0_PROFILE_SHA256 = hashlib.sha256(TIER0_PROFILE_BYTES).hexdigest()
 
 
 def tier0_result_for(
-    commit: str, cells: Mapping[str, str] | None = None, repository: str = "demo"
+    commit: str,
+    cells: Mapping[str, str] | None = None,
+    repository: str = "demo",
+    unjudged: Mapping[str, tuple[LanguageName, ...]] | None = None,
 ) -> Tier0Result:
-    """Return a Tier 0 result value for one commit: every row y unless ``cells`` says otherwise."""
+    """Return a result for one commit of a repository with Python and Rust source.
+
+    Every row is y unless ``cells`` says otherwise, and judges both languages unless
+    ``unjudged`` names one.
+    """
     profile = parse_tier0_profile(TIER0_PROFILE_BYTES, expected_sha256=TIER0_PROFILE_SHA256)
     statuses = dict.fromkeys(ROW_IDS, "y") | dict(cells or {})
     return build_result(
@@ -293,7 +301,8 @@ def tier0_result_for(
         RepoKind.FLAGSHIP,
         commit,
         statuses,
-        core_stage=CoreStage(CoreStart.SOURCE, ("python",)),
+        core_stage=CoreStage(CoreStart.SOURCE, ("python", "rust")),
+        unjudged_languages=unjudged,
         rules_sha256="d" * 64,
     )
 

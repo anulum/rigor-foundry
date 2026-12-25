@@ -25,6 +25,7 @@ RULE_MODULES: Final = (
     "language_capabilities",
     "tier0_commit_hooks",
     "tier0_core_evidence",
+    "tier0_core_languages",
     "tier0_make_recipes",
     "tier0_repository",
     "tier0_reuse_hook",

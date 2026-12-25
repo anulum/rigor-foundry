@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Tier 0 v2 results as SARIF
-"""Render one ``rigor.tier0.v2`` result as SARIF 2.1.0.
+"""Render one ``rigor.tier0.v3`` result as SARIF 2.1.0.
 
 A ``gap`` becomes an error, a ``check`` a warning and an ``owner`` row a note;
 the other statuses are not findings. Each profile row is a rule ``tier0/<row>``.
@@ -107,13 +107,18 @@ def _result(
 ) -> dict[str, object]:
     """Return the SARIF result of one finding, anchored when the profile is committed."""
     at = f"commit {result.commit_sha}" if result.commit_sha else "an unborn head"
+    properties: dict[str, object] = {"status": status}
+    unjudged = dict(result.unjudged_languages).get(row_id)
+    if unjudged is not None:
+        at += f", with no answer for {', '.join(unjudged)}"
+        properties["unjudged_languages"] = list(unjudged)
     finding: dict[str, object] = {
         "ruleId": f"tier0/{row_id}",
         "level": LEVELS[status],
         "message": {
             "text": f"Tier 0 v2 row {row_id} is {status} for {result.repository} at {at}."
         },
-        "properties": {"status": status},
+        "properties": properties,
     }
     line = anchor.lines.get(row_id) if anchor is not None else None
     if anchor is not None and line is not None:
@@ -191,6 +196,10 @@ def tier0_sarif(
                     "kind": result.kind.value,
                     "commit_sha": result.commit_sha,
                     "summary_counts": result.summary_counts(),
+                    "met_with_unjudged_language": result.met_with_unjudged_language,
+                    "unjudged_languages": {
+                        row_id: list(languages) for row_id, languages in result.unjudged_languages
+                    },
                     "evidence_digests": dict(result.evidence_digests),
                 },
             }

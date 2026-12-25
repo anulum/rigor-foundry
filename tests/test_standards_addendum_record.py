@@ -73,6 +73,7 @@ REVIEWED_CLOSURE = (
     "git_inventory",
     "git_provenance",
     "ignored_inventory",
+    "language_capabilities",
     "locked_repository",
     "lockfile_digests",
     "lockfile_json",

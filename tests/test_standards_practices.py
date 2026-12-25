@@ -30,6 +30,7 @@ from standards_support import (
 
 from rigor_foundry.condition_language import ConditionExpression
 from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.language_capabilities import LanguageName
 from rigor_foundry.standards_applicability import parse_repository_profile
 from rigor_foundry.standards_audit import (
     NO_SIGNER_BINDING,
@@ -61,6 +62,7 @@ def _audit(
     *,
     packs: tuple[str, ...] = ("core", "domain", "practices"),
     cells: dict[str, str] | None = None,
+    unjudged: dict[str, tuple[LanguageName, ...]] | None = None,
     with_profile: bool = True,
     claimed: str | None = None,
 ) -> dict[str, Any]:
@@ -76,6 +78,8 @@ def _audit(
         The packs that are supplied.
     cells : dict[str, str] | None
         The checker rows that are not ``y``.
+    unjudged : dict[str, tuple[LanguageName, ...]] | None
+        The languages that a checker row leaves out.
     with_profile : bool
         Whether the repository's profile is supplied.
     claimed : str | None
@@ -85,7 +89,7 @@ def _audit(
     claims = {"standards": [{"standard_id": claimed, "status": "aligned"}]}
     result = audit_standards(
         StandardsInputs(
-            tier0=tier0_result_for(tree.revision, cells),
+            tier0=tier0_result_for(tree.revision, cells, unjudged=unjudged),
             tree=tree,
             registry_data=data,
             registry_sha256=hashlib.sha256(data).hexdigest(),
@@ -123,6 +127,7 @@ def test_each_practice_reports_the_rows_of_its_own_commit(tree: CommittedTree) -
         "applicability": "applicable",
         "status": "check",
         "checker_rows": {},
+        "unjudged_languages": {},
         "reasons": [
             {"code": "pack-admitted", "detail": "pack practices was admitted"},
             tests["reasons"][1],
@@ -170,6 +175,22 @@ def test_practices_of_several_packs_come_in_the_order_of_their_names(
         "domain/signed-work",
         "practices/typed-code",
     ]
+
+
+def test_a_practice_names_the_languages_that_its_rows_leave_out(tree: CommittedTree) -> None:
+    """Met rows say what they do not judge; rows of other practices are not named."""
+    document = registry_with_practices(practice_entry("agent-files", ["F04", "F20"]))
+    unjudged: dict[str, tuple[LanguageName, ...]] = {"F20": ("rust",), "F38": ("python",)}
+    (entry,) = _audit(tree, document, unjudged=unjudged)["practices"]
+    assert entry["unjudged_languages"] == {"F20": ["rust"]}
+    assert entry["reasons"][2] == {
+        "code": "practice-rows-met",
+        "detail": "every checker row of the practice is y; "
+        "languages of the source that they leave out: {'F20': ['rust']}",
+    }
+    (judged,) = _audit(tree, document)["practices"]
+    assert judged["unjudged_languages"] == {}
+    assert judged["reasons"][2]["detail"] == "every checker row of the practice is y"
 
 
 def test_a_row_the_checker_lacks_leaves_the_practice_open(tree: CommittedTree) -> None:

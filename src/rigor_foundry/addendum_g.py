@@ -42,6 +42,7 @@ from .conformance import (
 )
 from .effective_profile import EffectiveProfileLock
 from .git_provenance import GitRunner
+from .language_capabilities import language_titles
 from .model_primitives import require_digest
 from .public_licence import (
     captured_visibility,
@@ -450,9 +451,11 @@ def _claim(inputs: AddendumInputs, meta: Row, row: Row, jobs: Row) -> Claim:
     category, status = row["category"], row["status"]
     if status not in {"standard": STANDARD, "practice": PRACTICE}[category]:
         raise ValueError("VAL-30 unsupported status")
-    mapping = ""
-    if category == "practice":
-        mapping = " / ".join(_counterparts(row, source) for source in _COUNTERPARTS)
+    sources = _COUNTERPARTS if category == "practice" else ()
+    mapping = " / ".join(_counterparts(row, source) for source in sources)
+    languages = f" for {language_titles(row['languages'])}" if "languages" in row else ""
+    if languages and (category == "standard" or status == "planned"):
+        raise ValueError("VAL-30 only a proven practice names its languages")
     if status == "planned":
         if "path" in row or "sha256" in row:
             raise ValueError("VAL-30 a planned claim cannot name a proof")
@@ -472,7 +475,7 @@ def _claim(inputs: AddendumInputs, meta: Row, row: Row, jobs: Row) -> Claim:
             raise ValueError("VAL-30 measurement mismatch")
     if status == "certified" and not path.lower().endswith((".pdf", ".pem")):
         raise ValueError("VAL-30 certificate required")
-    return Claim(name, status, link, topic, mapping, detail)
+    return Claim(name, status, link, topic, mapping, (detail + languages).strip())
 
 
 def generate(root: Path, document: Row, *, revision: str | None = None) -> dict[str, bytes]:

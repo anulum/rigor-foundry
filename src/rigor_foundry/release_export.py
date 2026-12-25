@@ -30,6 +30,7 @@ from .effective_profile import EffectiveProfileLock
 from .git_provenance import GitRunner
 from .hosted_jobs import HostedRuns, parse_hosted_runs
 from .jcs import jcs_sha256, load_json_document
+from .language_capabilities import LanguageName
 from .release_claims import ClaimFacts, DerivedClaim, derive_claim, parse_release_claims
 from .settings_snapshot import parse_snapshot_source
 from .standards_applicability import parse_repository_profile
@@ -38,7 +39,9 @@ from .standards_audit import STANDARDS_RESULT_SCHEMA
 from .standards_claims import ClaimedStandard, parse_standards_profile
 from .standards_registry import parse_registry
 from .tier0_audit import parse_snapshot_facts
+from .tier0_core_languages import answerable_languages
 from .tier0_repository import CommittedTree, RepoKind, read_committed_tree
+from .tier0_result import TIER0_RESULT_SCHEMA
 
 Document = Mapping[str, object]
 _SOURCES: Final = ("openssf", "ssdf")
@@ -103,6 +106,8 @@ def _audit(files: ReleaseFiles, tree: CommittedTree) -> Document:
     audit = _object(files.audit, "audit result")
     if audit.get("schema_version") != STANDARDS_RESULT_SCHEMA:
         raise ReleaseExportError(f"the audit result must be {STANDARDS_RESULT_SCHEMA}")
+    if cast(Document, audit["tier0"]).get("schema_version") != TIER0_RESULT_SCHEMA:
+        raise ReleaseExportError(f"the rows of the audit result must be {TIER0_RESULT_SCHEMA}")
     if (audit["repository"], audit["commit_sha"]) != (tree.name, tree.revision):
         raise ReleaseExportError("the audit result is for another repository or commit")
     used = cast(Document, audit["inputs"])
@@ -181,6 +186,7 @@ def _facts(
     registry = parse_registry(files.registry, expected_sha256=digest(files.registry))
     practices = cast(list[Document], _object(files.registry, "registry").get("practices", []))
     entries = [*cast(list[Document], audit["controls"]), *cast(list[Document], audit["practices"])]
+    stage = cast(Mapping[str, list[LanguageName]], cast(Document, audit["tier0"])["core_stage"])
     standards: dict[str, ClaimedStandard] = {}
     if files.standards_profile is not None:
         known = frozenset(
@@ -199,6 +205,7 @@ def _facts(
             for entry in practices
         },
         standards=standards,
+        languages=answerable_languages(frozenset(stage["languages"])),
     )
 
 

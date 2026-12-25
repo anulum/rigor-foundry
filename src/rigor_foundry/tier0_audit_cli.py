@@ -189,7 +189,7 @@ def _comparison(baseline: Path, result: Tier0Result) -> Tier0Comparison:
 def _run(
     args: argparse.Namespace, *, git_policy: Callable[[argparse.Namespace], GitTrustPolicy]
 ) -> int:
-    """Audit the repository and print or write its ``rigor.tier0.v2`` result.
+    """Audit the repository and print or write its ``rigor.tier0.v3`` result.
 
     With a baseline the comparison goes to standard error, and the status is 1 when
     the repository did not hold it.

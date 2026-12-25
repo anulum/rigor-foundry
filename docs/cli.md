@@ -166,10 +166,12 @@ rigor tier0-audit --profile enterprise_repository_tier0_profile.json \
 ```
 
 The provisional `tier0-audit` command audits one repository against the ratified
-repository profile and emits a `rigor.tier0.v2` result. The result has one cell per
+repository profile and emits a `rigor.tier0.v3` result. The result has one cell per
 profile row (all 133), the status counts, and the digests of the inputs it used. It
 also has the digest of the audit rules (`rules_sha256`) and, under `core_stage`, what
-started the core rows and the languages of the first-party source.
+started the core rows and the languages of the first-party source. Under
+`unjudged_languages` it names
+[the languages that a row leaves out](#languages-that-a-row-leaves-out).
 
 - **The profile** is read from the path given and refused unless its SHA-256 is the
   pinned digest. `--profile-sha256` names another digest for another revision.
@@ -215,6 +217,40 @@ image is pinned by digest.
 
 The result is printed, or written to a new file with `--out`. Without `--baseline` the
 command exits 0 once the audit is complete, whatever the cells say.
+
+### Languages that a row leaves out
+
+The marker of many core rows knows only Python, and that of C02, C05 and C08 knows Python
+and Rust. In a repository with source in further languages, a met row therefore proves its
+practice only for a part of the source. The result names the rest:
+
+```json
+{
+  "cells": {"C07": "y", "C18": "gap"},
+  "unjudged_languages": {"C07": ["rust"], "C18": ["rust"]},
+  "met_with_unjudged_language": 1
+}
+```
+
+- `unjudged_languages` gives for each such row the languages of the first-party source for
+  which it has no answer. A language is named when the marker does not know it. It is also
+  named when the row is met by another language's tool and nothing was found for this one.
+- `met_with_unjudged_language` is the number of `y` rows among them. Read `summary_counts`
+  only together with it.
+- C01 is about the Python package itself and is asked of no other language. Shell is named
+  only when it is the only language. A row that is `n/a` or `pending` names nothing.
+
+The status of a row does not change. In a repository with a `[project]` table, code in
+another language takes no met row away. In a repository without the table, a row is `check`
+when its marker does not know one of the languages, and the list says which one.
+
+SARIF has both fields in the properties of the run, and each finding names the languages of
+its row. The comparison with an earlier result says it in words:
+
+```text
+this run: 62 met, 5 of them with an unjudged language
+rows that say nothing about rust: C07 (y), C18 (gap)
+```
 
 ### Rows that do not apply by decision
 
@@ -276,8 +312,9 @@ record where one took the row out.
 When a stage starts between the two runs, its rows were `pending` before. They are open
 now and not lost, and the output says which stage started.
 
-The file is a `rigor.tier0.v1` or `rigor.tier0.v2` result that this command wrote. The
-command exits 2 and writes no result in these cases:
+The file is a result that this command wrote, of the schema `rigor.tier0.v1`,
+`rigor.tier0.v2` or `rigor.tier0.v3`. The command exits 2 and writes no result in these
+cases:
 
 - The file is of another repository, kind or profile. The name comes from the directory
   unless `--name` sets it.
@@ -345,8 +382,8 @@ C46 and C47 are about a Python package. They are `check` when `pyproject.toml` o
 configures tools and nothing else declares a package.
 
 **Known limit.** A repository with a `[project]` table keeps the answers it always had.
-Its code in other languages is not judged by these rows. The result names these
-languages under `core_stage`.
+Its code in other languages is not judged by these rows. The result names
+[the languages that a row leaves out](#languages-that-a-row-leaves-out).
 
 `--sarif-out` writes the result as SARIF 2.1.0 as well. A `gap` becomes an error,
 a `check` a warning and an `owner` row a note; other statuses are not findings.
@@ -382,7 +419,7 @@ rigor standards-audit --profile enterprise_repository_tier0_profile.json \
 The provisional `standards-audit` command audits one repository commit against
 the StandardPacks that ORDINANTIA compiles from its standards registry. It emits a
 `rigor.standards.v1` result for the commit and names every input by its digest.
-It computes the commit's `rigor.tier0.v2` result in the same run, with the same
+It computes the commit's `rigor.tier0.v3` result in the same run, with the same
 inputs as `tier0-audit` (`--profile`, `--repository`, `--revision`, `--snapshot`,
 `--decision-record`, `--evidence-root`, `--allowed-signers` and the Git trust
 options), and embeds it, so the Tier 0 cells it relies on are its own.
@@ -413,7 +450,8 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   profile that names one is refused, and no practice blocks publication for want of a
   claim.
     - `checker_rows` gives each row's status as the same audit found it, or
-      `null` for a row that the result lacks.
+      `null` for a row that the result lacks. `unjudged_languages` names the languages of
+      the source that a row leaves out, and the reason of a met practice repeats them.
     - The reason is `practice-rows-met` when every row is `y`, `practice-rows-open`
       with the rows that are not, or `practice-without-rows`. A practice without rows
       needs a signed assessment.

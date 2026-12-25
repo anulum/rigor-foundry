@@ -13,6 +13,7 @@ import json
 
 import pytest
 
+from rigor_foundry.language_capabilities import LanguageName
 from rigor_foundry.tier0_profile import STATUSES, Tier0Profile, Tier0Row
 from rigor_foundry.tier0_repository import RepoKind
 from rigor_foundry.tier0_result import (
@@ -70,8 +71,10 @@ def test_a_result_covers_the_profile_in_order_and_serialises() -> None:
         {"profile": DIGEST},
         core_stage=STAGE,
         rules_sha256=RULES,
+        unjudged_languages={"F02": ("rust",), "F01": ("python", "rust")},
         decided_rows={"C01": DIGEST},
     )
+    assert result.unjudged_languages == (("F01", ("python", "rust")), ("F02", ("rust",)))
     assert result.cells == (("F01", "y"), ("F02", "gap"), ("C01", "n/a"))
     assert result.status("F02") == "gap"
     assert not result.unborn_head
@@ -90,11 +93,69 @@ def test_a_result_covers_the_profile_in_order_and_serialises() -> None:
         "unborn_head": False,
         "core_stage": {"started_by": "project-table", "languages": ["python", "rust"]},
         "cells": {"F01": "y", "F02": "gap", "C01": "n/a"},
+        "unjudged_languages": {"F01": ["python", "rust"], "F02": ["rust"]},
         "not_applicable_by_decision": {"C01": DIGEST},
         "summary_counts": result.summary_counts(),
+        "met_with_unjudged_language": 1,
         "evidence_digests": {"profile": DIGEST},
     }
     assert result.to_json().endswith("}\n")
+
+
+def _unjudged(rows: dict[str, tuple[LanguageName, ...]]) -> Tier0Result:
+    """Return a result with two met rows and an open one that leave these languages out."""
+    return build_result(
+        PROFILE,
+        "ALPHA",
+        RepoKind.FLAGSHIP,
+        COMMIT,
+        {"F01": "y", "F02": "gap", "C01": "y"},
+        core_stage=STAGE,
+        rules_sha256=RULES,
+        unjudged_languages=rows,
+    )
+
+
+def test_the_number_of_met_rows_says_how_many_leave_a_language_out() -> None:
+    """Only met rows count, and nothing is added when none leaves a language out."""
+    assert _unjudged({}).met_line() == "2 met"
+    assert _unjudged({"F02": ("rust",)}).met_line() == "2 met"
+    both = _unjudged({"F01": ("rust",), "F02": ("rust",)})
+    assert both.met_with_unjudged_language == 1
+    assert both.met_line() == "2 met, 1 of them with an unjudged language"
+
+
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [
+        ({"X01": ("rust",)}, "row X01 gives no answer"),
+        ({"F01": ()}, "row F01 names unjudged languages that the source lacks"),
+        ({"F01": ("go",)}, "row F01 names unjudged languages that the source lacks"),
+        ({"F01": ("rust", "go")}, "row F01 names unjudged languages that the source lacks"),
+    ],
+)
+def test_a_row_leaves_out_only_languages_of_the_source(
+    rows: dict[str, tuple[LanguageName, ...]], message: str
+) -> None:
+    """An unknown row, an empty list and a language the source lacks are refused."""
+    with pytest.raises(ResultError, match=message):
+        _unjudged(rows)
+
+
+@pytest.mark.parametrize("status", ["n/a", "pending"])
+def test_a_row_without_an_answer_names_no_language(status: str) -> None:
+    """A row that does not apply or was not measured leaves nothing out."""
+    with pytest.raises(ResultError, match="row C01 gives no answer and names unjudged"):
+        build_result(
+            PROFILE,
+            "ALPHA",
+            RepoKind.FLAGSHIP,
+            COMMIT,
+            {"F01": "y", "F02": "gap", "C01": status},
+            core_stage=STAGE,
+            rules_sha256=RULES,
+            unjudged_languages={"C01": ("rust",)},
+        )
 
 
 def test_an_unborn_head_has_an_empty_commit() -> None:

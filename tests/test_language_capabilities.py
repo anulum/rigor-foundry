@@ -10,17 +10,20 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
 from rigor_foundry.language_capabilities import (
     LANGUAGE_CAPABILITIES,
     LanguageCapability,
+    LanguageName,
     dependency_family_for,
     extensionless_dependency_suffixes,
     filesystem_path_within,
     index_dependency_suffixes,
     is_test_path,
+    language_titles,
     owning_repository_root,
     repository_path_has_root,
     repository_path_under_roots,
@@ -143,3 +146,22 @@ def test_filesystem_containment_resolves_symlinks_and_rejects_prefix_siblings(
     assert not filesystem_path_within(root / "loop" / "owner.py", root)
     assert not filesystem_path_within(root / "missing.py", root)
     assert not filesystem_path_within(sibling, root)
+
+
+def test_a_sentence_writes_every_language_by_its_own_name() -> None:
+    """The names of the registry have a written form, joined as a list in a sentence."""
+    names = list(get_args(LanguageName))
+    assert [language_titles([name]).lower() for name in names] == names
+    assert language_titles(["python"]) == "Python"
+    assert language_titles(["python", "rust"]) == "Python and Rust"
+    assert language_titles(["c", "systemverilog", "yaml"]) == "C, SystemVerilog and YAML"
+
+
+@pytest.mark.parametrize(
+    "names",
+    [None, "python", {"python": 1}, ("python",), [], ["python", "python"], ["Python"], [["c"]]],
+)
+def test_a_list_of_languages_is_checked_before_it_is_written(names: object) -> None:
+    """A document that repeats a language, invents one or holds another type is refused."""
+    with pytest.raises(ValueError, match="distinct known names"):
+        language_titles(names)

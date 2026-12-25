@@ -75,6 +75,11 @@ The status follows from the files:
 | Standard | that of the standards profile | The profile names the proof with its present digest |
 | Both | planned | Anything of this is missing, or the lock has a missing adapter or a waiver |
 
+A checker row can leave a language of the source out, as
+[the audit result says](cli.md#languages-that-a-row-leaves-out). The practice is then proven
+only for the languages that every one of its rows judges, and the claim names them. The
+table says `enforced in CI for Python`. When no language is left, the practice is planned.
+
 The lock and the audit have to agree. The command refuses a lock that applies a control the
 audit rules out, or leaves out one that the audit applies or leaves open.
 
@@ -144,6 +149,9 @@ unresolved adapters or waivers.
   the table prints the reason. For measured rows provide a numeric
   value string matching the committed JSON report's value field. Supported
   suffixes are %, ms, s and bytes with a space before alphabetic units.
+* A practice that is proven only for a part of the source has languages, a list of names
+  such as python and rust. The table writes them after the status. Leave the key out when
+  the practice covers the whole source. A standard and a planned row cannot have it.
 * Planned rows require stage from development, pilot, production or release. They
   cannot have path or sha256, and the tables show no proof for them.
 * For conformance-tested and enforced in CI provide a CI object with repository,

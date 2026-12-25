@@ -22,6 +22,7 @@ from rigor_foundry.cli import main
 from rigor_foundry.language_capabilities import LanguageName
 from rigor_foundry.tier0_baseline import (
     TIER0_RESULT_V1_SCHEMA,
+    TIER0_RESULT_V2_SCHEMA,
     BaselineError,
     RowChange,
     Tier0Baseline,
@@ -54,6 +55,7 @@ def _result(
     rules: str = RULES,
     snapshot: bool = True,
     languages: tuple[LanguageName, ...] = ("python", "shell"),
+    unjudged: dict[str, tuple[LanguageName, ...]] | None = None,
 ) -> Tier0Result:
     """Return a result in which every row is met unless ``cells`` says otherwise."""
     return build_result(
@@ -65,6 +67,7 @@ def _result(
         {"snapshot": "e" * 64} if snapshot else {},
         core_stage=CoreStage(CoreStart.SOURCE, languages),
         rules_sha256=rules,
+        unjudged_languages=unjudged,
     )
 
 
@@ -183,9 +186,26 @@ def test_the_report_has_one_line_for_each_kind_of_change() -> None:
         "met now: C01 (gap to y)\n"
         "another answer: C02 (check to gap)\n"
         "open among the 6 rows measured in both runs: 2 before, 3 now\n"
+        "this run: 1 met\n"
         "baseline not held: a met row is lost; a met row was not measured; "
         "the number of open rows rose\n"
     )
+
+
+def test_the_report_names_the_rows_that_leave_a_language_out() -> None:
+    """The number of met rows and one line for each language stand before the verdict."""
+    result = _result(
+        {"C02": "gap"},
+        languages=("go", "python", "rust"),
+        unjudged={"C01": ("go", "rust"), "C02": ("go",), "R01": ("rust",)},
+    )
+    report = compare_with_baseline(_baseline({"C02": "gap"}), result).report()
+    assert report.splitlines()[-4:] == [
+        "this run: 6 met, 2 of them with an unjudged language",
+        "rows that say nothing about go: C01 (y), C02 (gap)",
+        "rows that say nothing about rust: C01 (y), R01 (y)",
+        "baseline held",
+    ]
 
 
 def test_the_report_names_the_decision_that_took_a_row_out() -> None:
@@ -234,9 +254,11 @@ def test_a_started_stage_without_source_says_so() -> None:
     assert "languages: none)" in report
 
 
-@pytest.mark.parametrize("schema", [TIER0_RESULT_V1_SCHEMA, TIER0_RESULT_SCHEMA])
+@pytest.mark.parametrize(
+    "schema", [TIER0_RESULT_V1_SCHEMA, TIER0_RESULT_V2_SCHEMA, TIER0_RESULT_SCHEMA]
+)
 def test_the_report_says_when_other_rules_made_the_baseline(schema: str) -> None:
-    """The first schema does not name its rules, the second can name others."""
+    """The first schema does not name its rules, the later ones can name others."""
     stored = json.loads(_result({}, commit="", rules="f" * 64).to_json())
     stored["schema_version"] = schema
     if schema == TIER0_RESULT_V1_SCHEMA:
@@ -249,6 +271,7 @@ def test_the_report_says_when_other_rules_made_the_baseline(schema: str) -> None
         "the baseline was not made with the audit rules of this run, so a changed rule can be the "
         "reason for a changed row; audit the baseline's commit again to tell them apart",
         "open among the 7 rows measured in both runs: 0 before, 0 now",
+        "this run: 7 met",
         "baseline held",
     ]
 
@@ -256,7 +279,10 @@ def test_the_report_says_when_other_rules_made_the_baseline(schema: str) -> None
 @pytest.mark.parametrize(
     ("changes", "message"),
     [
-        ({"schema_version": "rigor.tier0.v3"}, r"must be rigor\.tier0\.v1 or rigor\.tier0\.v2"),
+        (
+            {"schema_version": "rigor.tier0.v4"},
+            r"must be one of rigor\.tier0\.v1, rigor\.tier0\.v2, rigor\.tier0\.v3$",
+        ),
         ({"schema_version": None}, "baseline schema must be"),
         ({"repository": None}, "repository must be a string"),
         ({"kind": 3}, "kind must be a string"),

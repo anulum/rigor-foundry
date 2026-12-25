@@ -27,8 +27,10 @@ from .standards_registry import RegistryPack
 from .tier0_result import Tier0Result
 
 
-def _row_reason(statuses: Mapping[str, str | None]) -> dict[str, str]:
-    """Return what the practice's checker rows say about it."""
+def _row_reason(
+    statuses: Mapping[str, str | None], unjudged: Mapping[str, list[str]]
+) -> dict[str, str]:
+    """Return what the practice's checker rows say about it, and what they leave out."""
     if not statuses:
         return {
             "code": "practice-without-rows",
@@ -37,7 +39,10 @@ def _row_reason(statuses: Mapping[str, str | None]) -> dict[str, str]:
     unmet = [row for row, status in statuses.items() if status != "y"]
     if unmet:
         return {"code": "practice-rows-open", "detail": f"not y: {unmet}"}
-    return {"code": "practice-rows-met", "detail": "every checker row of the practice is y"}
+    detail = "every checker row of the practice is y"
+    if unjudged:
+        detail += f"; languages of the source that they leave out: {dict(unjudged)}"
+    return {"code": "practice-rows-met", "detail": detail}
 
 
 def evaluate_practices(
@@ -73,9 +78,13 @@ def evaluate_practices(
     -------
     list[dict[str, object]]
         The entries in the order of their control identifiers. ``checker_rows`` holds
-        the status of each row, or ``None`` for a row that this result lacks.
+        the status of each row, or ``None`` for a row that this result lacks, and
+        ``unjudged_languages`` the languages of the source that a row leaves out.
     """
     cells = dict(tier0.cells)
+    left_out: dict[str, list[str]] = {
+        row: list(languages) for row, languages in tier0.unjudged_languages
+    }
     entries: list[dict[str, object]] = []
     for pack_id, expected in sorted(registry.items()):
         for control_id, rows in expected.checker_rows:
@@ -84,11 +93,12 @@ def evaluate_practices(
                 expected.scope(control_id), control, profile, tier0.kind.value
             )
             statuses = {row: cells.get(row) for row in rows}
+            unjudged = {row: left_out[row] for row in rows if row in left_out}
             contract = contracts.get(control_id)
             reasons = [
                 pack_reasons[pack_id],
                 {"code": f"applicability-{applicability.value}", "detail": why},
-                _row_reason(statuses),
+                _row_reason(statuses, unjudged),
             ]
             if contract is not None:
                 reasons.append(contract[0].to_dict())
@@ -101,6 +111,7 @@ def evaluate_practices(
                     "applicability": applicability.value,
                     "status": "check",
                     "checker_rows": statuses,
+                    "unjudged_languages": unjudged,
                     "reasons": [*reasons, authority],
                     "evidence_contract": None if contract is None else contract[1],
                 }

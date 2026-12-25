@@ -15,9 +15,14 @@ RigorFoundry — unreleased changes
 - `rigor tier0-audit --baseline FILE` compares the run with an earlier result of the same
   repository and exits 1 when a met row is lost or not measured, or when the number of
   open rows rose. It names every changed row and says which stage started. The result
-  has the new schema `rigor.tier0.v2` with the digest of the audit rules, what started
-  the core rows and the languages of the source. Results of the first schema can still
-  be the baseline.
+  has the new schema `rigor.tier0.v3` with the digest of the audit rules, what started
+  the core rows and the languages of the source. Results of the schemas `rigor.tier0.v1`
+  and `rigor.tier0.v2` can still be the baseline.
+- `rigor tier0-audit` says for which languages of the source a core row has no answer. The
+  result names them under `unjudged_languages`, and the number of met rows never stands
+  without the number of those that leave a language out: in the JSON result, in SARIF, in
+  the comparison with a baseline, and in the reason of each practice in
+  `rigor standards-audit` and `rigor release-export`. No row changes its status.
 - `rigor import-sarif --producer architectura` imports the findings of an ARCHITECTURA
   map: dependency cycles, language boundaries and the order of layers. A file with
   another rule, or a run with an exit code other than 0 and 1, is refused.
@@ -77,7 +82,9 @@ RigorFoundry — unreleased changes
   from the audit result, the profile lock, the captured settings and CI jobs, and a
   committed claims file. The claims file cannot state a status: each one follows from the
   audit, the standards profile and the newest push run of the commit.
-  The lock has to hold the repository facts that the audit used.
+  The lock has to hold the repository facts that the audit used. A practice whose rows
+  leave a language of the source out is published with the languages it is proven for, as
+  in `enforced in CI for Python`.
 - `rigor standards-audit` reads the engineering practices of the standards registry.
   The pinned registry is the one of ORDINANTIA `003b1f25`, which compiles 59 standards
   and 30 practices into five packs.
@@ -373,7 +380,7 @@ RigorFoundry — unreleased changes
   refuses links, submodules, directories and path aliases.
 - `rigor standards-audit` audits one repository commit against the StandardPacks
   of the pinned standards registry and emits a `rigor.standards.v1` result joined
-  to the commit's `rigor.tier0.v2` result. RIGOR recomputes each pack's source
+  to the commit's `rigor.tier0.v3` result. RIGOR recomputes each pack's source
   digest and exact controls from the registry, admits a pack only when it matches
   them, carries an admitted licence and verifies against the supplied trust store;
   without a trust store every pack is refused. It decides each control's
@@ -395,7 +402,7 @@ RigorFoundry — unreleased changes
   the audited revision commits the profile, with a fingerprint from the rule and
   path only; `--code-scanning-sarif-out` writes just those anchored findings.
 - `rigor tier0-audit` audits one repository against the pinned profile and
-  emits a `rigor.tier0.v2` result covering all 133 rows. The GitHub mirror's
+  emits a `rigor.tier0.v3` result covering all 133 rows. The GitHub mirror's
   settings and the PyPI state come from a captured `rigor.tier0.snapshot.v1` file,
   so the command makes no network call. The repository's own `v*` tags decide
   whether it is released, owner decision records and an evidence folder of
@@ -479,7 +486,7 @@ RigorFoundry — unreleased changes
   pinned commit, read-only, with an unborn head as an explicit empty state;
   evidence from outside the tree enters only through a captured snapshot.
   `rigor_foundry.tier0_result` holds one repository's cells in schema
-  `rigor.tier0.v2` and renders `profile_check.tsv`, `summary.tsv` and
+  `rigor.tier0.v3` and renders `profile_check.tsv`, `summary.tsv` and
   `gaps.json` in the established parity format.
 - A dependency review runs on every pull request to `main`
   (`.github/workflows/dependency-review.yml`, `actions/dependency-review-action` v5.0.1

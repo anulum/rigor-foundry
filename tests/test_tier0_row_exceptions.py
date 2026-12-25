@@ -234,6 +234,24 @@ def test_the_command_takes_the_cited_rows_out(
     assert result["evidence_digests"]["decision:OWNER_DECISION_demo.md"] == DIGEST
 
 
+def test_a_row_taken_out_names_no_unjudged_language(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The decision ends the question for every language, and only for the rows it lists."""
+    record = f"{HEADER}{DECISION_LINE} anulum/demo: C18\n"
+    files = {
+        "GOVERNANCE.md": _cite(hashlib.sha256(record.encode()).hexdigest()),
+        "pyproject.toml": '[project]\nname = "demo"\n',
+        "src/lib.rs": "pub const RANK: u8 = 1;\n",
+    }
+    status, out, _err = _audit(tmp_path, files, capsys, _record(tmp_path, record))
+    result = json.loads(out)
+    assert status == 0
+    assert (result["cells"]["C18"], result["cells"]["C19"]) == ("n/a", "gap")
+    assert "C18" not in result["unjudged_languages"]
+    assert result["unjudged_languages"]["C19"] == ["rust"]
+
+
 def test_the_ci_badge_stays_required_without_a_documentation_site(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

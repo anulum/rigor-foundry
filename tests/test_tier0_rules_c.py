@@ -24,11 +24,11 @@ import pytest
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.tier0_core_languages import evaluate_core_rows
 from rigor_foundry.tier0_repository import RepoKind, Tier0Snapshot, read_committed_tree
 from rigor_foundry.tier0_rules_c import (
     C_ROWS,
     MISSING_DOCSTRING_CATEGORY,
-    evaluate_core_rows,
     has_docstring_enforcement,
 )
 from rigor_foundry.tier0_view import Tier0View, build_view

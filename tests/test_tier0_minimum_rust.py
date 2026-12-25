@@ -16,7 +16,7 @@ import pytest
 from tier0_release_support import release_view
 
 from rigor_foundry.tier0_core_evidence import runs_minimum_rust
-from rigor_foundry.tier0_rules_c import evaluate_core_rows
+from rigor_foundry.tier0_core_languages import evaluate_core_rows
 from rigor_foundry.tier0_view import Tier0View
 
 MANIFEST = '[package]\nname = "demo"\nversion = "1.0.0"\nrust-version = "1.85"\n'

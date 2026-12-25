@@ -32,7 +32,12 @@ from .tier0_profile import STATUSES
 from .tier0_result import OPEN_STATUSES, TIER0_RESULT_SCHEMA, Tier0Result
 
 TIER0_RESULT_V1_SCHEMA: Final = "rigor.tier0.v1"
-"""Schema of earlier results, which do not say which audit rules made them."""
+"""Schema of the first results, which do not say which audit rules made them."""
+
+TIER0_RESULT_V2_SCHEMA: Final = "rigor.tier0.v2"
+"""Schema of earlier results, which do not say which languages a row leaves out."""
+
+_READABLE: Final = (TIER0_RESULT_V1_SCHEMA, TIER0_RESULT_V2_SCHEMA, TIER0_RESULT_SCHEMA)
 
 _COMMIT: Final = re.compile(r"(?:[0-9a-f]{40})?\Z")
 _STAGES: Final[Mapping[str, str]] = MappingProxyType(
@@ -191,6 +196,20 @@ class Tier0Comparison:
             lines.append(line)
         return lines
 
+    def _met_rows(self) -> list[str]:
+        """Return the number of met rows, and one line for each language that rows leave out."""
+        rows: dict[str, list[str]] = {}
+        for row_id, languages in self.result.unjudged_languages:
+            for language in languages:
+                rows.setdefault(language, []).append(f"{row_id} ({self.result.status(row_id)})")
+        return [
+            f"this run: {self.result.met_line()}",
+            *(
+                f"rows that say nothing about {language}: {', '.join(rows[language])}"
+                for language in sorted(rows)
+            ),
+        ]
+
     def report(self) -> str:
         """Return the comparison as text, one line for each kind of change."""
         commit = self.baseline.commit_sha or "a repository without a commit"
@@ -215,6 +234,7 @@ class Tier0Comparison:
         lines.append(
             f"open among the {measured} rows measured in both runs: {before} before, {now} now"
         )
+        lines.extend(self._met_rows())
         lines.append(
             f"baseline not held: {'; '.join(self.failures)}" if self.failures else "baseline held"
         )
@@ -238,7 +258,7 @@ def _object(document: Mapping[str, object], name: str) -> dict[str, object]:
 
 
 def parse_tier0_baseline(document: object) -> Tier0Baseline:
-    """Read a stored ``rigor.tier0.v1`` or ``rigor.tier0.v2`` result.
+    """Read a stored result of any schema from ``rigor.tier0.v1`` to ``rigor.tier0.v3``.
 
     Only the fields that the comparison uses are read and checked.
 
@@ -261,10 +281,8 @@ def parse_tier0_baseline(document: object) -> Tier0Baseline:
     if not isinstance(document, dict):
         raise BaselineError("the baseline must be a JSON object")
     schema = document.get("schema_version")
-    if schema not in (TIER0_RESULT_V1_SCHEMA, TIER0_RESULT_SCHEMA):
-        raise BaselineError(
-            f"the baseline schema must be {TIER0_RESULT_V1_SCHEMA} or {TIER0_RESULT_SCHEMA}"
-        )
+    if schema not in _READABLE:
+        raise BaselineError(f"the baseline schema must be one of {', '.join(_READABLE)}")
     commit = _text(document, "commit_sha")
     if _COMMIT.match(commit) is None:
         raise BaselineError("baseline commit_sha must be a full commit id or empty")
@@ -277,7 +295,7 @@ def parse_tier0_baseline(document: object) -> Tier0Baseline:
         profile = require_digest(document.get("profile_sha256"), "baseline profile_sha256")
         rules = (
             require_digest(document.get("rules_sha256"), "baseline rules_sha256")
-            if schema == TIER0_RESULT_SCHEMA
+            if schema != TIER0_RESULT_V1_SCHEMA
             else None
         )
     except ValueError as error:

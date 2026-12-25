@@ -16,8 +16,9 @@ import pytest
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.tier0_core_languages import evaluate_core_rows, unjudged_languages
 from rigor_foundry.tier0_repository import RepoKind, Tier0Snapshot, read_committed_tree
-from rigor_foundry.tier0_rules_c import C_ROWS, evaluate_core_rows
+from rigor_foundry.tier0_rules_c import C_ROWS
 from rigor_foundry.tier0_source import CoreStage, CoreStart
 from rigor_foundry.tier0_view import Tier0View, build_view
 
@@ -381,6 +382,78 @@ def test_a_project_keeps_every_cell_whatever_else_it_holds(tmp_path: Path, marke
     alone = _rows(tmp_path / "alone", project)
     assert _rows(tmp_path / "mixed", project, PYTHON, *OTHERS.values()) == alone
     assert alone["C02"] == ("y" if marked else "gap")
+
+
+def _left_out(root: Path, *parts: dict[str, str]) -> dict[str, tuple[str, ...]]:
+    """Commit the files into a new repository and return the languages its rows leave out."""
+    view = _view(root, *parts)
+    return {**unjudged_languages(view, evaluate_core_rows(view))}
+
+
+def test_a_project_names_the_languages_that_its_rows_leave_out(tmp_path: Path) -> None:
+    """A row that Python's tool meets says that nobody judged the Rust and Lean source.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repositories.
+    """
+    project = {"pyproject.toml": PROJECT}
+    asked = PYTHON_MARKERS - {"C01"}
+    assert _left_out(tmp_path / "python", project, PYTHON, SHELL, MARKED) == {}
+    assert _left_out(tmp_path / "lean", project, PYTHON, OTHERS["lean"]) == dict.fromkeys(
+        asked | BOTH_MARKERS, ("lean",)
+    )
+    # Rust is known to C02, C05 and C08. The first two are met here by Python's tools
+    # alone, and the third stays open for want of Rust's tool, which is its answer.
+    mixed = _left_out(tmp_path / "mixed", project, PYTHON, RUST, OTHERS["lean"], MARKED)
+    assert mixed == {**dict.fromkeys(asked | {"C02", "C05"}, ("lean", "rust")), "C08": ("lean",)}
+    assert list(mixed) == sorted(mixed)
+
+
+def test_a_row_that_both_tools_meet_leaves_no_language_out(tmp_path: Path) -> None:
+    """Python's and Rust's own parts of a marker together judge the whole repository.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repositories.
+    """
+    tools = {"Makefile": "pip install hypothesis\nproptest\nmutmut\ncargo mutants\n"}
+    asked = PYTHON_MARKERS - {"C01"}
+    for name, project in (("table", {"pyproject.toml": PROJECT}), ("source", {})):
+        found = _left_out(tmp_path / name, project, PYTHON, RUST, tools)
+        assert found == dict.fromkeys(asked, ("rust",))
+
+
+def test_a_check_for_an_unknown_language_names_it(tmp_path: Path) -> None:
+    """Without the table the same languages are the reason for ``check``.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repositories.
+    """
+    asked = PYTHON_MARKERS - {"C01"}
+    assert _left_out(tmp_path / "go", MARKED, OTHERS["go"]) == dict.fromkeys(
+        asked | BOTH_MARKERS, ("go",)
+    )
+    assert _left_out(tmp_path / "shell", SHELL) == dict.fromkeys(asked | BOTH_MARKERS, ("shell",))
+    assert _left_out(tmp_path / "rust", RUST) == dict.fromkeys(asked, ("rust",))
+    assert _left_out(tmp_path / "scaffold", {"README.md": "# Demo\n"}) == {}
+
+
+def test_a_row_without_an_answer_leaves_no_language_out(tmp_path: Path) -> None:
+    """A row that a decision takes out is not asked of any language.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    """
+    view = _view(tmp_path / "repository", {"pyproject.toml": PROJECT}, PYTHON, RUST)
+    rows = {"C07": "n/a", "C18": "pending", "C19": "gap", "F01": "y"}
+    assert unjudged_languages(view, rows) == {"C19": ("rust",)}
 
 
 def test_released_weights_are_judged_once_source_started_the_stage(tmp_path: Path) -> None:

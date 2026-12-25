@@ -78,8 +78,9 @@ def _result(commit: str = "a" * 40) -> Tier0Result:
         commit,
         STATUS_OF,
         {"snapshot": "b" * 64},
-        core_stage=CoreStage(CoreStart.SOURCE, ("python",)),
+        core_stage=CoreStage(CoreStart.SOURCE, ("go", "python", "rust")),
         rules_sha256="d" * 64,
+        unjudged_languages={"F02": ("rust",), "C01": ("go", "rust")},
     )
 
 
@@ -105,6 +106,21 @@ def test_only_gaps_checks_and_owner_rows_are_findings() -> None:
     assert run["properties"]["profile_revision"] == "sarif-test"
     assert run["properties"]["evidence_digests"] == {"snapshot": "b" * 64}
     assert run["properties"]["summary_counts"]["gap"] == 1
+
+
+def test_a_finding_and_the_run_name_the_languages_that_a_row_leaves_out() -> None:
+    """The run counts the met rows that leave one out, because no finding names a met row."""
+    run = _run(tier0_sarif(_result(), _profile()))
+    gap, check, _owner = run["results"]
+    assert gap["properties"] == {"status": "gap"}
+    assert check["properties"] == {"status": "check", "unjudged_languages": ["go", "rust"]}
+    text = check["message"]["text"]
+    assert text.endswith(
+        f"C01 is check for demo at commit {'a' * 40}, with no answer for go, rust."
+    )
+    assert run["properties"]["unjudged_languages"] == {"F02": ["rust"], "C01": ["go", "rust"]}
+    assert run["properties"]["met_with_unjudged_language"] == 1
+    assert run["properties"]["schema"] == "rigor.tier0.v3"
 
 
 def test_rules_carry_no_profile_text_unless_asked() -> None:

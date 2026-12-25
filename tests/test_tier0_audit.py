@@ -156,6 +156,29 @@ def test_an_audit_reads_tags_decisions_and_packets(tmp_path: Path) -> None:
     assert bare.evidence_digests == ()
 
 
+def test_an_audit_names_the_languages_that_its_rows_leave_out(tmp_path: Path) -> None:
+    """The Rust source of a Python project is judged by no marker that knows only Python."""
+    root = tmp_path / "demo"
+    _repository(
+        root,
+        {
+            "pyproject.toml": '[project]\nname = "demo"\n',
+            "src/demo/rank.py": "RANK = 1\n",
+            "native/src/lib.rs": "pub const RANK: u8 = 1;\n",
+            "Makefile": "check:\n\txdoctest src\n",
+        },
+    )
+    profile = parse_tier0_profile(PROFILE, expected_sha256=PROFILE_SHA256)
+    committed = read_committed_tree(_runner(), "demo", root, RepoKind.FLAGSHIP)
+    result = audit_repository(profile, committed)
+    named = dict(result.unjudged_languages)
+    assert result.core_stage.languages == ("python", "rust")
+    assert set(named.values()) == {("rust",)}
+    assert result.status("C07") == "y" and "C07" in named
+    assert "C01" not in named and "C08" not in named
+    assert result.met_with_unjudged_language == 1
+
+
 PUBLIC_FACTS: dict[str, Any] = {
     "present": True,
     "visibility": "public",
@@ -300,7 +323,7 @@ def _write(path: Path, data: bytes) -> Path:
 def test_the_command_audits_a_repository_and_prints_its_result(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """``rigor tier0-audit`` prints the ``rigor.tier0.v2`` result, or writes it to a new file."""
+    """``rigor tier0-audit`` prints the ``rigor.tier0.v3`` result, or writes it to a new file."""
     root = tmp_path / "Demo-Repo"
     _repository(root, {"README.md": "# x\n"}, tag="v0.1.0")
     profile = _write(tmp_path / "profile.json", PROFILE)
@@ -332,7 +355,7 @@ def test_the_command_audits_a_repository_and_prints_its_result(
     ]
     assert main(arguments) == 0
     printed = json.loads(capsys.readouterr().out)
-    assert printed["schema_version"] == "rigor.tier0.v2"
+    assert printed["schema_version"] == "rigor.tier0.v3"
     assert printed["rules_sha256"] == audit_rules_sha256()
     assert printed["core_stage"] == {"started_by": None, "languages": []}
     assert printed["repository"] == "Demo-Repo" and printed["kind"] == "member"
