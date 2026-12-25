@@ -22,11 +22,13 @@ from standards_release_support import (
     SOURCE,
     TAG_OBJECT,
     WHEEL,
+    altered_bundle,
     assets,
     build_repository,
     bundle_line,
     digest,
     distributions,
+    foreign_bundle,
     gh_record,
     packet,
     root,
@@ -198,6 +200,55 @@ def test_each_missing_or_mismatched_input_stops_the_gate(
     block = _block(tree, _inputs(**changes))
     assert _codes(block)[-2:] == [code, "release-positive-path-unproven"]
     assert block["complete"] is False
+
+
+def _with_asset(name: str, data: bytes) -> PinnedInput:
+    """Return the assets record of the real release with one more file."""
+    held = json.loads(assets())["assets"]
+    return PinnedInput(assets(assets=[*held, {"name": name, "sha256": digest(data)}]))
+
+
+def test_a_release_may_carry_its_verified_bundle_and_the_result_says_so(
+    tree: CommittedTree,
+) -> None:
+    """The bundle cannot sign itself; the block lists it apart from the signed files."""
+    name = "build-1.4.4-provenance.sigstore.json"
+    block = _block(tree, _inputs(assets=_with_asset(name, bundle_line())))
+    assert block["assessed"] is True
+    assert block["assets"] == {
+        "signed": distributions(),
+        "bundles": [{"name": name, "sha256": digest(bundle_line())}],
+    }
+    assert _block(tree, _inputs())["assets"] == {"signed": distributions(), "bundles": []}
+
+
+@pytest.mark.parametrize(
+    "data",
+    [bundle_line() + b"\n", foreign_bundle(), b"an ordinary file"],
+    ids=["altered bundle", "valid bundle of another project", "ordinary file"],
+)
+def test_no_other_file_passes_under_the_name_of_a_bundle(tree: CommittedTree, data: bytes) -> None:
+    """Every other asset has to be signed, whatever it is called and whoever signed it."""
+    block = _block(tree, _inputs(assets=_with_asset("provenance.sigstore.json", data)))
+    assert _codes(block)[-2] == "release-distributions-mismatch"
+    assert "assets" not in block
+
+
+@pytest.mark.parametrize(
+    "bundle", [altered_bundle(), foreign_bundle()], ids=["altered", "foreign"]
+)
+def test_a_bundle_that_does_not_verify_lets_nothing_through(
+    tree: CommittedTree, bundle: bytes
+) -> None:
+    """Naming a bundle in the packet is not enough: it has to verify for this release."""
+    inputs = _inputs(
+        verification=PinnedInput(packet(bundles=[digest(bundle)])),
+        assets=_with_asset("provenance.sigstore.json", bundle),
+        bundles=(bundle,),
+    )
+    block = _block(tree, inputs)
+    assert _codes(block)[-2] == "release-bundle-unverified"
+    assert (block["assessed"], "assets" in block) == (False, False)
 
 
 def test_a_subset_of_the_signed_distributions_is_refused(tree: CommittedTree) -> None:

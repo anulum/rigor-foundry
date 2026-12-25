@@ -601,7 +601,8 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   no recorded output is trusted. A recorded command may bind the signer digest, the
   source digest and the source reference too, and end with `--deny-self-hosted-runners`,
   so one record serves this gate and release row R02 of `tier0-audit`. The signed subjects must be exactly the
-  distributions, the tag object must be the release's annotated tag held by the
+  distributions, and the assets exactly these and any of the verified bundles, which
+  cannot sign themselves; `assets` in the block lists the two kinds apart. The tag object must be the release's annotated tag held by the
   audited repository, and the source commit must be in the audited history. The
   block then reports the authenticated classification: `inline` when the
   certificate's signer is its caller, or the workflows' shape read at the source

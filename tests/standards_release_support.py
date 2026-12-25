@@ -20,10 +20,13 @@ import hashlib
 import json
 import shutil
 import subprocess  # nosec B404
+from base64 import b64decode, b64encode
 from functools import cache
 from gzip import decompress
 from pathlib import Path
 from typing import Any
+
+from pypi_attestations import Attestation
 
 FIXTURES = Path(__file__).parent / "fixtures" / "provenance"
 TAG_OBJECT = "cd196bffc48e94fe3551f79d309086a1bfc084b9"
@@ -65,6 +68,27 @@ def bundle_line() -> bytes:
     """Return the real bundle as the exact JSON line ``gh`` verified."""
     document = json.loads(decompress((FIXTURES / "build-1.4.4-slsa.json.gz").read_bytes()))
     return (json.dumps(document, separators=(",", ":")) + "\n").encode()
+
+
+@cache
+def altered_bundle() -> bytes:
+    """Return the real bundle with one bit of its signature changed."""
+    document = json.loads(bundle_line())
+    signature = document["dsseEnvelope"]["signatures"][0]
+    raw = bytearray(b64decode(signature["sig"]))
+    raw[-1] ^= 1
+    signature["sig"] = b64encode(raw).decode()
+    return (json.dumps(document, separators=(",", ":")) + "\n").encode()
+
+
+@cache
+def foreign_bundle() -> bytes:
+    """Return a real bundle of ``pypa/sampleproject``, valid under the same root."""
+    record = json.loads(
+        decompress((FIXTURES / "sampleproject-4.0.0-publish.json.gz").read_bytes())
+    )
+    attestation = record["attestation_bundles"][0]["attestations"][0]
+    return Attestation.model_validate(attestation).to_bundle().to_json().encode()
 
 
 @cache

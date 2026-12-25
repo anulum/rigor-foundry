@@ -20,13 +20,15 @@ coded reason:
 2. the pinned verification packet names that release (a ``historical``
    packet is reported and never counts as current);
 3. the pinned assets record, captured between the release and the audit,
-   names the same release, and its assets equal the packet's distributions;
+   names the same release;
 4. the supplied bundles are exactly the ones the packet names;
 5. each bundle verifies in process under the pinned Sigstore root for the
    release's repository, source commit and tag;
 6. the statements' subjects, as name and digest pairs, are exactly the
    distributions, so a missing, extra or conflicting subject fails;
-7. the release's tag object, held by the audited repository, is an annotated
+7. the assets are exactly the distributions and any of the bundles that were just
+   verified, which cannot sign themselves; the result lists these apart;
+8. the release's tag object, held by the audited repository, is an annotated
    tag of that name peeling to the source commit, and the source commit is
    the audited commit or one of its ancestors, as commit objects show.
 
@@ -45,7 +47,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from importlib.util import find_spec
 from typing import TYPE_CHECKING, Final
@@ -419,10 +421,6 @@ def evaluate_release(
         )
     elif captured < parse_utc_timestamp(designated.published_at, "published_at"):
         return finish("release-assets-stale", "the assets were captured before the release")
-    if set(assets.assets) != set(packet.distributions):
-        return finish(
-            "release-distributions-mismatch", "the packet's distributions are not the assets"
-        )
     supplied = {hashlib.sha256(bundle).hexdigest() for bundle in inputs.bundles}
     if supplied != packet.bundles or len(inputs.bundles) != len(packet.bundles):
         return finish("release-bundles-mismatch", "the bundles are not exactly the packet's")
@@ -457,6 +455,16 @@ def evaluate_release(
             "release-subjects-mismatch",
             "the bundles do not sign each distribution exactly once, with its digest",
         )
+    let_through = [asset for asset in assets.assets if asset.sha256 in by_bundle]
+    if set(assets.assets) - set(let_through) != set(packet.distributions):
+        return finish(
+            "release-distributions-mismatch",
+            "the assets beside the verified bundles are not the signed distributions",
+        )
+    block["assets"] = {
+        "signed": [asdict(item) for item in packet.distributions],
+        "bundles": [asdict(item) for item in let_through],
+    }
     header = _tag_header(tree, packet.tag_object)
     if header != {"object": packet.source_commit, "type": "commit", "tag": packet.tag_name}:
         return finish("release-tag-mismatch", "the tag object is not this release's annotated tag")
