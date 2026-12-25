@@ -272,6 +272,22 @@ gh attestation verify rigor_foundry-1.1.0-py3-none-any.whl --repo anulum/rigor-f
   --source-ref refs/tags/v1.1.0 --deny-self-hosted-runners
 ```
 
+The packages of these releases can be built again, byte for byte. Before the files are
+signed, a second runner with another Python version builds the same commit, and
+`tools/compare_release_payloads.sh` compares both packages. A difference stops the
+release, and diffoscope then names the changed file in the record of the run. To build a
+release yourself, check out its tag and use a new environment of Python 3.11, 3.12 or 3.13:
+
+```bash
+python -m pip install --require-hashes -r requirements/bootstrap.txt
+python -m build --no-isolation --outdir rebuilt
+python -m tools.check_distribution_metadata --prepare rebuilt/*.whl
+(cd rebuilt && sha256sum -- *.whl *.tar.gz)
+```
+
+The two digests are the ones in `SHA256SUMS`. The folder, the time zone and the umask of
+your machine do not change them.
+
 ## Reproducible container build
 
 Run `make docker-smoke` against the locally built image. The container workflow

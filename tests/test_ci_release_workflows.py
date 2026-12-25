@@ -96,8 +96,8 @@ def test_every_file_that_the_draft_holds_is_signed() -> None:
         ("jobs:\n", "env:\n  LANG: C\njobs:\n", "another form"),
         ("permissions:\n  contents: read\n", "permissions: write-all\n", "other-permissions"),
         ("      attestations: write\n", "", "signing-permissions"),
-        ("    needs: build\n", "", "one-signing-job"),
-        ("    timeout-minutes: 10\n", "    container: alpine\n", "signing-job-apart"),
+        ("    needs: [build, compare]\n", "", "one-signing-job"),
+        ("    permissions:\n", "    container: alpine\n    permissions:\n", "signing-job-apart"),
         ('          cp "$BUNDLE"', '          mv "$BUNDLE"', "signing-commands"),
     ],
 )
@@ -120,7 +120,7 @@ def test_a_change_that_the_gate_would_refuse_is_found_before_a_release(
         ),
         (RELEASE_WORKFLOW, "build-release.yml\n", "build-release.yml\n    secrets: inherit\n"),
         (RELEASE_WORKFLOW, "github.actor == github.repository_owner", "true"),
-        (BUILD_RELEASE_WORKFLOW, "    needs: build\n", ""),
+        (BUILD_RELEASE_WORKFLOW, "    needs: [build, compare]\n", ""),
         (
             ".github/workflows/sbom.yml",
             "\njobs:\n",

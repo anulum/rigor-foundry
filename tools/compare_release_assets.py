@@ -7,9 +7,9 @@
 # RigorFoundry — built distributions against the assets of their release
 """Compare built distributions with the assets of their published GitHub release.
 
-The publication signs and uploads what it built from the tag, so the release has to
-hold the same bytes. Each asset is fetched as the pinned tools are, with their attempts
-and limits, and its size has to be that of the built file.
+The publication builds the tag again before it uploads the files of the release, and the
+release has to hold the same bytes. Each asset is fetched as the pinned tools are, with
+their attempts and limits, and its size has to be that of the built file.
 """
 
 from __future__ import annotations

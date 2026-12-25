@@ -21,6 +21,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from distribution_support import copy_build_inputs
 from hang_guard import HANG_GUARD_SECONDS
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
@@ -115,24 +116,7 @@ def test_distribution_build_excludes_real_private_memory(
     distribution : str
         Actual wheel or source distribution to build.
     """
-    repository = tmp_path / "repository"
-    repository.mkdir()
-    inventory = subprocess.run(
-        ["git", "-C", str(ROOT), "ls-files", "-z"],
-        capture_output=True,
-        check=True,
-        timeout=HANG_GUARD_SECONDS,
-    )
-    configuration = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    included = configuration["tool"]["hatch"]["build"]["targets"]["sdist"]["include"]
-    roots = {entry.lstrip("/") for entry in included}
-    for raw in inventory.stdout.split(b"\0")[:-1]:
-        relative = Path(raw.decode())
-        if relative.parts[0] in roots:
-            target = repository / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / relative, target)
-    shutil.copyfile(ROOT / ".gitignore", repository / ".gitignore")
+    repository = copy_build_inputs(tmp_path / "repository")
     private = repository / "agentic_project_memory"
     private.mkdir(mode=0o700)
     marker = b"private-memory-distribution-regression-canary\n"

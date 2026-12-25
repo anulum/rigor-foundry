@@ -25,6 +25,7 @@ PYTHON_LOCKS = tuple(
         "bootstrap",
         "build",
         "ci",
+        "diffoscope",
         "fuzz",
         "native",
         "provenance",

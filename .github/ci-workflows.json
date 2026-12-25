@@ -8,6 +8,8 @@
       "category": "release",
       "jobs": [
         "build",
+        "reproduce",
+        "compare",
         "sign"
       ]
     },

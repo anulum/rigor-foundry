@@ -12,7 +12,8 @@ name: Build release
 # so the provenance names this workflow, and a caller can hand in neither files nor
 # digests to be signed: there are no inputs and no secrets. The signing job has no
 # checkout and no tool of the build; it checks the files against their list and signs them
-# and the list.
+# and the list. It waits for the comparison with an independent build, so a signed release
+# is one that was reproduced.
 on:
   workflow_call:
 
@@ -80,8 +81,84 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  # Another runner with another Python builds the same commit. Nothing is signed unless
+  # both packages are the same, byte for byte.
+  reproduce:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13.18"
+          cache: pip
+          cache-dependency-path: requirements/bootstrap.txt
+      - name: Rebuild the packages independently
+        run: |
+          python -m pip install --require-hashes -r requirements/bootstrap.txt
+          umask 0077
+          python -m build --no-isolation --outdir rebuilt-files
+          python -m tools.check_distribution_metadata --prepare rebuilt-files/*.whl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rebuilt-files
+          path: rebuilt-files/
+          if-no-files-found: error
+
+  compare:
+    needs: [build, reproduce]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-files
+          path: release-files/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: rebuilt-files
+          path: rebuilt-files/
+      - name: Compare the two independent builds
+        id: comparison
+        run: bash tools/compare_release_payloads.sh release-files rebuilt-files release-reproduction
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        if: ${{ failure() && steps.comparison.outcome == 'failure' }}
+        with:
+          python-version: "3.12.16"
+      - name: Explain the difference
+        if: ${{ failure() && steps.comparison.outcome == 'failure' }}
+        run: |
+          python -m pip install --require-hashes -r requirements/bootstrap.txt
+          python -m pip install --require-hashes --no-build-isolation -r requirements/diffoscope.txt
+          mkdir release-packages
+          cp -- release-files/*.whl release-files/*.tar.gz release-packages/
+          timeout 120s diffoscope --exclude-directory-metadata=yes \
+            --text release-reproduction/diffoscope.txt release-packages rebuilt-files
+      - name: Keep the record of the comparison
+        if: ${{ !cancelled() && steps.comparison.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-reproduction
+          path: release-reproduction/
+          if-no-files-found: error
+
   sign:
-    needs: build
+    needs: [build, compare]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 10

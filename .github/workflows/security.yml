@@ -79,6 +79,9 @@ jobs:
       - name: Build dependency audit
         shell: bash
         run: python -m pip_audit -r requirements/build.txt --require-hashes --disable-pip --strict
+      - name: Build comparison dependency audit
+        shell: bash
+        run: python -m pip_audit -r requirements/diffoscope.txt --require-hashes --disable-pip --strict
       - name: Fuzz dependency audit
         shell: bash
         run: python -m pip_audit -r requirements/fuzz.txt --require-hashes --disable-pip --strict
