@@ -7,10 +7,11 @@
 # RigorFoundry — test collection boundary
 """Keep tests that need the quality environment out of the exhaustive suite.
 
-``test_owner_mark_licences.py`` imports the REUSE library, which only the quality
-lock (``requirements/ci.txt``) installs. The exhaustive shards install the test
-locks and do not collect it. The quality job runs it by path after
-``reuse lint`` and type-checks it with the rest of ``tests``.
+``test_owner_mark_licences.py`` imports the REUSE library, and the tool that
+``test_build_release_csaf.py`` runs needs ``jsonschema``. Only the quality lock
+(``requirements/ci.txt``) installs the two. The exhaustive shards install the test
+locks and do not collect these files. The quality job runs them by path after
+``reuse lint`` and type-checks them with the rest of ``tests``.
 """
 
-collect_ignore = ["test_owner_mark_licences.py"]
+collect_ignore = ["test_build_release_csaf.py", "test_owner_mark_licences.py"]

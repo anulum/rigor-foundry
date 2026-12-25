@@ -287,6 +287,45 @@ release, and it ends the support of every earlier version on that day, as
 [SECURITY.md](https://github.com/anulum/rigor-foundry/blob/main/SECURITY.md#supported-versions)
 says.
 
+A release that fixes a vulnerability of RigorFoundry itself also carries
+`rigor-foundry-ghsa-….json`, one CSAF 2.0 document for each advisory. It names the
+affected and the fixed versions, the CVSS v3.1 and v4.0 scores and the decision of CISA's
+SSVC table. It is made from the reviewed register `.github/security-advisories.json`, which
+is empty as long as there is no advisory. An entry has these fields:
+
+```json
+{
+  "advisories": [
+    {
+      "id": "GHSA-2345-6789-cfgh",
+      "cve": null,
+      "title": "An invented fault for this page",
+      "description": "A crafted archive could make the scanner read another folder.",
+      "cwe": {"id": "CWE-22", "name": "Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"},
+      "introduced": "1.0.0",
+      "fixed": "1.1.0",
+      "cvss_v3": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N",
+      "cvss_v4": {
+        "vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:A/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+        "score": 6.7
+      },
+      "cvss_v4_threat": null,
+      "ssvc": {
+        "exploitation": "none",
+        "automatable": "no",
+        "technical_impact": "partial",
+        "mission_wellbeing": "low"
+      },
+      "workaround": null,
+      "acknowledgments": []
+    }
+  ]
+}
+```
+
+The CVSS v4.0 score comes from the calculator of FIRST. `cvss_v4_threat` is needed when the
+fault is exploited, and only then. A wrong entry stops the release.
+
 Download the wheel, source distribution, SBOM, `SOURCE_COMMIT` and
 `SHA256SUMS` into the same directory. Run `sha256sum --strict --check SHA256SUMS`
 there and compare `SOURCE_COMMIT` with the expected release commit.

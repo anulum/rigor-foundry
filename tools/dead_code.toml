@@ -98,6 +98,14 @@ findings = [
     "src/rigor_foundry/standards_addendum_record.py: unused variable 'generator_version'",
     "src/rigor_foundry/standards_generation.py: unused variable 'generator_version'",
     "src/rigor_foundry/standards_release_records.py: unused variable 'witness_url'",
+    "tools/build_release_csaf.py: unused variable 'acknowledgments'",
+    "tools/build_release_csaf.py: unused variable 'cve'",
+    "tools/build_release_csaf.py: unused variable 'cvss_v3'",
+    "tools/build_release_csaf.py: unused variable 'cvss_v4'",
+    "tools/build_release_csaf.py: unused variable 'cvss_v4_threat'",
+    "tools/build_release_csaf.py: unused variable 'mission_wellbeing'",
+    "tools/build_release_csaf.py: unused variable 'technical_impact'",
+    "tools/build_release_csaf.py: unused variable 'workaround'",
 ]
 
 [[reason]]

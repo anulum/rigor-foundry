@@ -125,4 +125,5 @@ current hosted audit result or the absence of vulnerabilities. See the
 The maintainer will acknowledge a complete report, assess severity and affected
 versions, coordinate a fix and advisory, and credit reporters who request
 credit. Public disclosure timing is agreed with the reporter after a fix or
-mitigation is available.
+mitigation is available. After 1.0.0 the release with the fix carries the advisory as a
+CSAF 2.0 document as well.

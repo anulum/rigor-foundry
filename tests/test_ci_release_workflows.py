@@ -199,8 +199,8 @@ def test_the_vulnerabilities_are_stated_about_the_finished_inventory() -> None:
     assert script.endswith("--output dist/rigor-foundry-vex.cdx.json\n")
 
 
-def test_the_lifecycle_document_is_written_before_the_list_of_files() -> None:
-    """It needs every earlier tag, and the signature covers it through the list."""
+def test_the_lifecycle_document_and_the_advisories_come_before_the_list_of_files() -> None:
+    """The first needs every earlier tag; the signature covers both through the list."""
     steps = read_workflow(ROOT / BUILD_RELEASE_WORKFLOW)["jobs"]["build"]["steps"]
     assert steps[1]["with"]["fetch-depth"] == 0
     names = [step.get("name") for step in steps]
@@ -209,7 +209,13 @@ def test_the_lifecycle_document_is_written_before_the_list_of_files() -> None:
         'python -m tools.build_release_cle --tag "$GITHUB_REF_NAME" '
         '--repository "$GITHUB_REPOSITORY" --output dist/rigor-foundry-cle.json'
     )
-    assert written + 1 == names.index("Bind release files to source and checksums")
+    advisories = steps[names.index("Write the security advisories (CSAF 2.0)")]["run"]
+    assert advisories.startswith("python -m tools.build_release_csaf --version ")
+    assert advisories.endswith(" --output dist")
+    assert names[written + 1 : written + 3] == [
+        "Write the security advisories (CSAF 2.0)",
+        "Bind release files to source and checksums",
+    ]
 
 
 def test_the_bundle_is_named_after_the_release(tmp_path: Path) -> None:

@@ -86,6 +86,12 @@ jobs:
         run: >-
           python -m tools.build_release_cle --tag "$GITHUB_REF_NAME"
           --repository "$GITHUB_REPOSITORY" --output dist/rigor-foundry-cle.json
+      # One document for every advisory that this release fixes, usually none.
+      - name: Write the security advisories (CSAF 2.0)
+        run: >-
+          python -m tools.build_release_csaf --version "${GITHUB_REF_NAME#v}"
+          --repository "$GITHUB_REPOSITORY"
+          --timestamp "$(git show -s --format=%cI HEAD)" --output dist
       - name: Bind release files to source and checksums
         working-directory: dist
         run: |
