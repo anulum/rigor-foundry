@@ -107,7 +107,9 @@
       "category": "documentation",
       "jobs": [
         "build",
-        "deploy"
+        "deploy",
+        "archive",
+        "add-archive"
       ]
     },
     ".github/workflows/fuzz.yml": {

@@ -422,6 +422,19 @@ gh attestation verify "oci://$image@$digest" --repo anulum/rigor-foundry \
 is. It verifies no signature. The container workflow runs it on every change as well, against
 two registries of its own with a throwaway image and a throwaway key.
 
+## Documentation of a release
+
+The site of `main` changes with every push. When a release is published, `docs.yml` builds
+its pages once more from the tag, with mike, and keeps them under `releases/vX.Y.Z/`.
+
+- The job that builds the pages may write nothing. It hands the new commits of the branch
+  `gh-pages` over as a Git bundle.
+- The job that may write installs nothing. `tools/docs_release_archive.py` refuses the
+  bundle unless it adds exactly this release: a page of `main`, a page of an earlier
+  release, a link in place of a file or another list of versions stops it.
+- When the site changed in between, the job says so. Run the whole workflow again.
+- A release that is there already is not built again.
+
 ## Release eligibility
 
 Release eligibility additionally requires exact-version metadata, wheel and

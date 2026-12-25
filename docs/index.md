@@ -8,6 +8,9 @@ The audit contract keeps static candidates, verified findings, accepted risk,
 target gaps, and remediation plans as distinct records. Missing evidence never
 becomes an implicit pass.
 
+This site describes the branch `main`. Every release after 1.0.0 keeps its own pages under
+`releases/`, for example `releases/v1.1.0/`, and `releases/latest/` leads to the newest one.
+
 ## Start here
 
 - [First repository](getting-started.md) provides the explicit, non-overwriting
