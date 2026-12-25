@@ -256,6 +256,12 @@ runtime lock in a fresh Python 3.12.16 Linux x64 environment. Its
 `rigor-foundry.cdx.json` uses CycloneDX 1.6 and describes that installation.
 The pre-release workflow supplies the separate optional provenance inventory.
 
+Releases after 1.0.0 also carry `rigor-foundry-cle.json`, a lifecycle document of the
+Common Lifecycle Enumeration 1.0.0 (ECMA-428). It names the version and the day of its
+release, and it ends the support of every earlier version on that day, as
+[SECURITY.md](https://github.com/anulum/rigor-foundry/blob/main/SECURITY.md#supported-versions)
+says.
+
 Download the wheel, source distribution, SBOM, `SOURCE_COMMIT` and
 `SHA256SUMS` into the same directory. Run `sha256sum --strict --check SHA256SUMS`
 there and compare `SOURCE_COMMIT` with the expected release commit.

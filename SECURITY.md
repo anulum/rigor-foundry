@@ -20,6 +20,8 @@ Security reports are accepted for the latest published release and the public
 from the source version in `pyproject.toml`. Superseded patches are assessed
 when the reported issue also affects the latest release; they do not receive
 a separate backport guarantee. No long-term support line is designated.
+Releases after 1.0.0 say the same for machines: `rigor-foundry-cle.json` among their
+files is a lifecycle document of the Common Lifecycle Enumeration (ECMA-428).
 
 ## Threat model
 

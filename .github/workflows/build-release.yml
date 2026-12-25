@@ -38,6 +38,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          # The lifecycle document ends the support of every earlier release tag.
+          fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12.16"
@@ -68,12 +70,16 @@ jobs:
           env -u SOURCE_DATE_EPOCH cyclonedx-py environment "$runtime/bin/python" \
             --pyproject pyproject.toml --mc-type library --sv 1.6 --output-reproducible \
             --output-file dist/rigor-foundry.cdx.json
+      - name: Write the lifecycle document (ECMA-428)
+        run: >-
+          python -m tools.build_release_cle --tag "$GITHUB_REF_NAME"
+          --repository "$GITHUB_REPOSITORY" --output dist/rigor-foundry-cle.json
       - name: Bind release files to source and checksums
         working-directory: dist
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           printf '%s\n' "$GITHUB_SHA" > SOURCE_COMMIT
-          sha256sum -- *.whl *.tar.gz rigor-foundry.cdx.json SOURCE_COMMIT > SHA256SUMS
+          sha256sum -- *.whl *.tar.gz *.json SOURCE_COMMIT > SHA256SUMS
           sha256sum --strict --check SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

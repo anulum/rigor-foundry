@@ -39,6 +39,7 @@ LISTED = {
     "rigor_foundry-9.9.9-py3-none-any.whl": b"wheel",
     "rigor_foundry-9.9.9.tar.gz": b"source",
     "rigor-foundry.cdx.json": b"{}",
+    "rigor-foundry-cle.json": b"{}",
     "SOURCE_COMMIT": b"0" * 40,
 }
 
@@ -179,6 +180,19 @@ def test_changed_files_never_reach_the_signature(tmp_path: Path, change: str, co
     draft = read_workflow(ROOT / RELEASE_WORKFLOW)["jobs"]["release"]["steps"][3]
     assert sign == draft
     assert _run(sign, tmp_path) == code
+
+
+def test_the_lifecycle_document_is_written_before_the_list_of_files() -> None:
+    """It needs every earlier tag, and the signature covers it through the list."""
+    steps = read_workflow(ROOT / BUILD_RELEASE_WORKFLOW)["jobs"]["build"]["steps"]
+    assert steps[1]["with"]["fetch-depth"] == 0
+    names = [step.get("name") for step in steps]
+    written = names.index("Write the lifecycle document (ECMA-428)")
+    assert steps[written]["run"] == (
+        'python -m tools.build_release_cle --tag "$GITHUB_REF_NAME" '
+        '--repository "$GITHUB_REPOSITORY" --output dist/rigor-foundry-cle.json'
+    )
+    assert written + 1 == names.index("Bind release files to source and checksums")
 
 
 def test_the_bundle_is_named_after_the_release(tmp_path: Path) -> None:
