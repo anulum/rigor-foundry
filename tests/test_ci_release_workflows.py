@@ -40,6 +40,7 @@ LISTED = {
     "rigor_foundry-9.9.9.tar.gz": b"source",
     "rigor-foundry.cdx.json": b"{}",
     "rigor-foundry-cle.json": b"{}",
+    "rigor-foundry-vex.cdx.json": b"{}",
     "SOURCE_COMMIT": b"0" * 40,
 }
 
@@ -180,6 +181,22 @@ def test_changed_files_never_reach_the_signature(tmp_path: Path, change: str, co
     draft = read_workflow(ROOT / RELEASE_WORKFLOW)["jobs"]["release"]["steps"][3]
     assert sign == draft
     assert _run(sign, tmp_path) == code
+
+
+def test_the_vulnerabilities_are_stated_about_the_finished_inventory() -> None:
+    """The audit may end with 1; only the last command decides whether the release goes on."""
+    steps = read_workflow(ROOT / BUILD_RELEASE_WORKFLOW)["jobs"]["build"]["steps"]
+    names = [step.get("name") for step in steps]
+    stated = names.index("Complete the inventory and state the known vulnerabilities (VEX)")
+    assert stated == names.index("Inventory installed release runtime") + 1
+    script = steps[stated]["run"]
+    finished, audited, written = (
+        script.index(f"python -m {name}")
+        for name in ("tools.finish_release_sbom", "pip_audit", "tools.build_release_vex")
+    )
+    assert finished < audited < written
+    assert "if ! python -m pip_audit -r requirements/runtime.txt --require-hashes" in script
+    assert script.endswith("--output dist/rigor-foundry-vex.cdx.json\n")
 
 
 def test_the_lifecycle_document_is_written_before_the_list_of_files() -> None:

@@ -256,6 +256,31 @@ runtime lock in a fresh Python 3.12.16 Linux x64 environment. Its
 `rigor-foundry.cdx.json` uses CycloneDX 1.6 and describes that installation.
 The pre-release workflow supplies the separate optional provenance inventory.
 
+Releases after 1.0.0 name every component and the release itself by package URL, and they
+carry `rigor-foundry-vex.cdx.json`, a CycloneDX 1.6 document of vulnerability statements
+(VEX). It is made from a pip-audit report about exactly the components of the SBOM. For
+each known vulnerability it says why the release is not affected, and an empty list says
+that none was known on the day of the build. A new one needs a reviewed entry in
+`.github/vex-analyses.json`:
+
+```json
+{
+  "analyses": [
+    {
+      "id": "CVE-2099-0001",
+      "component": "pyyaml",
+      "state": "not_affected",
+      "justification": "code_not_reachable",
+      "detail": "Only the safe loader is used."
+    }
+  ]
+}
+```
+
+`state` is `not_affected` with a CycloneDX justification, `false_positive`, `resolved` or
+`resolved_with_pedigree`, the last three without one. A vulnerability without an entry stops
+the release, and so does an entry for which nothing is reported any more.
+
 Releases after 1.0.0 also carry `rigor-foundry-cle.json`, a lifecycle document of the
 Common Lifecycle Enumeration 1.0.0 (ECMA-428). It names the version and the day of its
 release, and it ends the support of every earlier version on that day, as

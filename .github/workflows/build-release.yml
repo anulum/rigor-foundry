@@ -70,6 +70,18 @@ jobs:
           env -u SOURCE_DATE_EPOCH cyclonedx-py environment "$runtime/bin/python" \
             --pyproject pyproject.toml --mc-type library --sv 1.6 --output-reproducible \
             --output-file dist/rigor-foundry.cdx.json
+      - name: Complete the inventory and state the known vulnerabilities (VEX)
+        run: |
+          python -m tools.finish_release_sbom dist/rigor-foundry.cdx.json \
+            --repository "$GITHUB_REPOSITORY"
+          # pip-audit ends with 1 for a vulnerability and for a fault. The last command needs
+          # an answer about every component, so a missing or partial report stops the release.
+          if ! python -m pip_audit -r requirements/runtime.txt --require-hashes --disable-pip \
+            --strict --format json --output "$RUNNER_TEMP/runtime-audit.json"; then
+            echo "::warning::pip-audit reports a vulnerability or a fault"
+          fi
+          python -m tools.build_release_vex --sbom dist/rigor-foundry.cdx.json \
+            --audit "$RUNNER_TEMP/runtime-audit.json" --output dist/rigor-foundry-vex.cdx.json
       - name: Write the lifecycle document (ECMA-428)
         run: >-
           python -m tools.build_release_cle --tag "$GITHUB_REF_NAME"

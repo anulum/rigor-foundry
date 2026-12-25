@@ -22,6 +22,8 @@ when the reported issue also affects the latest release; they do not receive
 a separate backport guarantee. No long-term support line is designated.
 Releases after 1.0.0 say the same for machines: `rigor-foundry-cle.json` among their
 files is a lifecycle document of the Common Lifecycle Enumeration (ECMA-428).
+`rigor-foundry-vex.cdx.json` names the known vulnerabilities of the installed
+components on the day of the release and says why it is not affected.
 
 ## Threat model
 
