@@ -315,8 +315,12 @@ RigorFoundry — unreleased changes
   that the signed subjects are exactly the release's distributions from an
   independently captured assets record, binds the annotated tag and the sealed `gh
   attestation verify` record, and classifies the attestation as inline, the
-  qualifying reusable-workflow pattern, a variant awaiting an equivalence decision
-  or unclassified. It never completes yet, and none of its records has a pinned
+  qualifying reusable-workflow pattern, a qualifying build workflow of the released
+  repository itself or unclassified. The certificate has to name a runner that
+  GitHub hosts. A build workflow of the released repository qualifies by its own text
+  at the source commit, which the block reports condition by condition: the
+  signature is made in a job apart from the build, and that job runs only commands
+  from a closed list. It never completes yet, and none of its records has a pinned
   digest.
 
 - `rigor standards-audit` reports a `headers` block: the copyright years of the

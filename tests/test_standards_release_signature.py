@@ -19,6 +19,8 @@ from typing import Any
 
 import pytest
 from cryptography import x509
+from cryptography.hazmat import asn1
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from sigstore.errors import VerificationError
 from sigstore.models import Bundle
 
@@ -29,6 +31,7 @@ from rigor_foundry.standards_release_signature import (
     ProvenanceRefused,
     ReleaseSource,
     certificate_claims,
+    certificate_policy,
     statement_subjects,
     verify_provenance,
 )
@@ -65,6 +68,7 @@ def test_a_real_bundle_is_authenticated_for_its_own_source() -> None:
         "issuer": "https://token.actions.githubusercontent.com",
         "signer_uri": WORKFLOW,
         "signer_digest": BUILD_COMMIT,
+        "runner_environment": "github-hosted",
         "source_uri": "https://github.com/pypa/build",
         "source_digest": BUILD_COMMIT,
         "source_ref": "refs/tags/1.4.4",
@@ -89,6 +93,38 @@ def test_the_caller_policy_binds_the_release_workflow_at_its_tag() -> None:
     assert other.caller(certificate) is None
     with pytest.raises(VerificationError, match="not a workflow of this release"):
         other.verify(certificate)
+
+
+def _certificate(runner: str) -> x509.Certificate:
+    """Return a new certificate with the real one's build claims and another runner."""
+    real = Bundle.from_json(bundle()).signing_certificate
+    key = Ed25519PrivateKey.generate()
+    builder = (
+        x509.CertificateBuilder()
+        .subject_name(x509.Name([]))
+        .issuer_name(x509.Name([]))
+        .public_key(key.public_key())
+        .serial_number(1)
+        .not_valid_before(real.not_valid_before_utc)
+        .not_valid_after(real.not_valid_after_utc)
+    )
+    for extension in real.extensions:
+        if isinstance(extension.value, x509.UnrecognizedExtension):
+            value = extension.value
+            if value.oid.dotted_string == "1.3.6.1.4.1.57264.1.11":
+                value = x509.UnrecognizedExtension(value.oid, asn1.encode_der(runner))
+            builder = builder.add_extension(value, critical=False)
+    return builder.sign(key, None)
+
+
+def test_only_a_runner_that_github_hosts_is_accepted() -> None:
+    """A runner of the project's own could have been changed by an earlier job."""
+    policy = certificate_policy(BUILD_SOURCE)
+    policy.verify(Bundle.from_json(bundle()).signing_certificate)
+    policy.verify(_certificate("github-hosted"))
+    assert certificate_claims(_certificate("self-hosted"))["runner_environment"] == "self-hosted"
+    with pytest.raises(VerificationError, match="github-hosted"):
+        policy.verify(_certificate("self-hosted"))
 
 
 @pytest.mark.parametrize(

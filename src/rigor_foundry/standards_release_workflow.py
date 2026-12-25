@@ -11,15 +11,18 @@ This is the static half of the R02 release gate: what the committed caller
 workflow calls and what the callee does. It is kept apart from the verified
 signer of a bundle, which only the certificate can tell.
 
-Whether an attesting callee really builds what it attests cannot be read from
-its shell commands, so it is established only by a reviewed callee policy
-entry for the callee's exact bytes, whose action and permissions match what
-the callee shows; without one the callee is unqualified. The calling job must
-grant exactly the attest set or the extended set. A callee in another
-repository cannot be read here, so it is known only through the reviewed
-callee policy, whose entries are reviewed ``qualifying-pattern``
-callees, each bound to its repository, path, commit and the digest of its
-bytes.
+A callee is qualified in one of two ways:
+
+- **A local call**, ``./.github/workflows/<file>``, reaches a workflow of the released
+  repository at the source commit itself. Its text is judged there by
+  :mod:`rigor_foundry.same_repository_signer`; every condition has to hold, and no
+  reviewed entry is needed. The shape records the path, the commit, the SHA-256 of
+  the callee's bytes and the outcome of each condition.
+- **A call by commit** is known only through a reviewed callee policy entry for the
+  callee's exact bytes, whose action and permissions match what the callee shows.
+  Whether such a callee really builds what it attests is not read from its commands.
+
+The calling job must grant exactly the attest set or the extended set.
 
 Workflows are read as their exact committed blobs: a reviewed digest is
 compared with the callee's raw bytes, and a caller or callee whose bytes are
@@ -38,13 +41,13 @@ The chosen call is classified along three dimensions:
 - the attest action, pinned by full SHA: ``actions/attest-build-provenance``
   or ``actions/attest``;
 - the attesting job's permissions: exactly ``id-token: write``,
-  ``attestations: write``, ``contents: read`` (``exact``), or that set with
-  ``actions: read`` and ``artifact-metadata: write`` (``extended``).
+  ``attestations: write``, ``contents: read`` (``exact``), or that set with one or
+  both of ``actions: read`` and ``artifact-metadata: write`` (``extended``).
 
 ``qualifying-pattern`` is the release policy's pattern: ``sha``,
-``attest-build-provenance`` and ``exact``, granted exactly by the caller. Any other combination of known
-values is ``l3-variant-pending-equivalence``. A value outside the known ones,
-in any dimension, leaves the shape unclassified, even beside known ones.
+``attest-build-provenance`` and ``exact``, granted exactly by the caller.
+``qualifying-same-repository`` is a local call whose callee holds every condition.
+Any other combination leaves the shape unclassified, with the reason.
 """
 
 from __future__ import annotations
@@ -52,15 +55,22 @@ from __future__ import annotations
 import hashlib
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
+from .same_repository_signer import (
+    ATTEST_ACTIONS,
+    SignerCondition,
+    permission_set,
+    permissions_of,
+    signer_conditions,
+)
 from .standards_release_records import CalleePolicy
 from .tier0_repository import CommittedTree
 from .workflow_yaml import WorkflowFormatError, WorkflowValue, parse_workflow_yaml
 
 SECTION_2: Final = "qualifying-pattern"
-L3_VARIANT: Final = "l3-variant-pending-equivalence"
+SAME_REPOSITORY: Final = "qualifying-same-repository"
 _REMOTE_CALL: Final = re.compile(
     r"(?P<repository>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/(?P<path>\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml)"
     r"@(?P<ref>[^@\s]+)"
@@ -70,22 +80,11 @@ _SHA: Final = re.compile(r"[0-9a-f]{40}")
 _PINNED_USES: Final = re.compile(
     r"(?:[^@\s]+@[0-9a-f]{40}|\./[^@\s]+|docker://[^@\s]+@sha256:[0-9a-f]{64})"
 )
-_ATTEST_ACTIONS: Final = {
-    "actions/attest-build-provenance": "attest-build-provenance",
-    "actions/attest": "attest",
-}
-_EXACT: Final = {"id-token": "write", "attestations": "write", "contents": "read"}
-_EXTENDED: Final = _EXACT | {"actions": "read", "artifact-metadata": "write"}
 _SUBJECTS: Final = frozenset({"subject-path", "subject-digest", "subject-checksums"})
 _NOT_UTF8: Final = "the callee's committed bytes are not valid UTF-8"
 _UNREVIEWED: Final = (
     "the callee's build is not established by a reviewed callee policy entry for its exact bytes"
 )
-
-
-def _granted(grants: dict[str, str] | str) -> str:
-    """Return whether a calling job grants exactly the attest set, the extended set, or neither."""
-    return "exact" if grants == _EXACT else "extended" if grants == _EXTENDED else ""
 
 
 @dataclass(frozen=True)
@@ -103,12 +102,18 @@ class Call:
 
 @dataclass(frozen=True)
 class Callee:
-    """What a callee workflow does: whether it attests, how, and what it violates."""
+    """What a callee workflow does: whether it attests, how, and what it violates.
+
+    ``sha256`` and ``conditions`` are set only for a callee whose text was judged as a
+    build workflow of the released repository.
+    """
 
     attests: bool
     action: str
     permissions: str
     problems: tuple[str, ...]
+    sha256: str | None = None
+    conditions: tuple[SignerCondition, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -120,6 +125,7 @@ class Shape:
     action: str | None
     permissions: str | None
     reasons: tuple[dict[str, str], ...]
+    callee: Callee | None = None
 
     def to_dict(self) -> dict[str, object]:
         """Return the shape as the release block reports it."""
@@ -137,6 +143,10 @@ class Shape:
             },
             "attest_action": self.action,
             "permissions": self.permissions,
+            "callee_sha256": None if self.callee is None else self.callee.sha256,
+            "conditions": []
+            if self.callee is None
+            else [condition.to_dict() for condition in self.callee.conditions],
             "reasons": list(self.reasons),
         }
 
@@ -160,15 +170,6 @@ def _jobs(workflow: Mapping[str, WorkflowValue]) -> dict[str, dict[str, Workflow
     if jobs is None or jobs.kind != "mapping":
         return {}
     return {name: job.mapping() for name, job in jobs.pairs if job.kind == "mapping"}
-
-
-def _permissions(value: WorkflowValue | None) -> dict[str, str] | str:
-    """Return a permissions block as a mapping, or its scalar spelling."""
-    if value is None:
-        return {}
-    if value.kind == "scalar":
-        return value.scalar()
-    return {key: item.text for key, item in value.pairs}
 
 
 def calls(text: str, github: str, commit: str, tag_name: str) -> list[Call]:
@@ -198,7 +199,7 @@ def calls(text: str, github: str, commit: str, tag_name: str) -> list[Call]:
         if uses is None or uses.kind != "scalar":
             continue
         target = uses.scalar()
-        grants = _permissions(fields.get("permissions"))
+        grants = permissions_of(fields.get("permissions"))
         local = _LOCAL_CALL.fullmatch(target)
         remote = _REMOTE_CALL.fullmatch(target)
         if local is not None:
@@ -250,8 +251,8 @@ def callee_shape(text: str) -> Callee:
         Whether one job attests, its attest action and permission set (``exact``,
         ``extended`` or ``other``), and every problem: not a reusable workflow,
         write permissions at the top level, a call to another reusable workflow,
-        a step not pinned by full SHA, an attestation without a build step before
-        it or without a named subject, or more than one attesting job.
+        a step not pinned by full SHA, an attestation without a named subject, or
+        more than one attesting step.
     """
     workflow = _parse(text)
     if workflow is None:
@@ -259,7 +260,7 @@ def callee_shape(text: str) -> Callee:
     problems: list[str] = []
     if not _callable(workflow):
         problems.append("the callee is not a reusable workflow")
-    if _writes(_permissions(workflow.get("permissions"))):
+    if _writes(permissions_of(workflow.get("permissions"))):
         problems.append("the callee grants write permissions at the top level")
     attesting: list[tuple[str, str]] = []
     for name, job in _jobs(workflow).items():
@@ -274,7 +275,7 @@ def callee_shape(text: str) -> Callee:
             target = uses.scalar()
             if _PINNED_USES.fullmatch(target) is None:
                 problems.append(f"job {name} uses {target} without a full SHA")
-            action = _ATTEST_ACTIONS.get(target.split("@", 1)[0])
+            action = ATTEST_ACTIONS.get(target.split("@", 1)[0])
             if action is None:
                 continue
             given = (
@@ -288,11 +289,7 @@ def callee_shape(text: str) -> Callee:
             )
             if not named:
                 problems.append(f"job {name} attests without naming a non-empty subject")
-            granted = _permissions(job.get("permissions"))
-            kind = (
-                "exact" if granted == _EXACT else "extended" if granted == _EXTENDED else "other"
-            )
-            attesting.append((action, kind))
+            attesting.append((action, permission_set(permissions_of(job.get("permissions")))))
     if len(attesting) > 1:
         problems.append("more than one job attests")
     action, permissions = attesting[0] if attesting else ("", "")
@@ -313,6 +310,20 @@ def _undecodable(paths: list[str]) -> Shape:
     return Shape(None, None, None, None, (_reason("release-workflow-encoding", detail),))
 
 
+def _judged(shape: Callee, text: str, data: bytes) -> Callee:
+    """Return a local callee with the outcome of each condition on such a workflow."""
+    if not shape.attests:
+        return shape
+    conditions = signer_conditions(_parse(text) or {})
+    problems = tuple(problem for condition in conditions for problem in condition.problems)
+    return replace(
+        shape,
+        problems=shape.problems + problems,
+        sha256=hashlib.sha256(data).hexdigest(),
+        conditions=conditions,
+    )
+
+
 def _callee(
     call: Call, tree: CommittedTree, github: str, policy: CalleePolicy | None
 ) -> Callee | None:
@@ -326,6 +337,8 @@ def _callee(
         if text is None:
             return Callee(False, "", "", (_NOT_UTF8,))
         shape = callee_shape(text)
+        if call.form == "local":
+            return _judged(shape, text, data or b"")
         reviewed = (
             data is not None
             and entry is not None
@@ -398,8 +411,8 @@ def release_shape(
     call, callee = attesting[0]
     reasons = [_reason("release-callee-unqualified", problem) for problem in callee.problems]
     caller = _parse(text) or {}
-    granted = _granted(call.grants)
-    if _writes(_permissions(caller.get("permissions"))) or not granted:
+    granted = permission_set(call.grants)
+    if _writes(permissions_of(caller.get("permissions"))) or granted == "other":
         reasons.append(
             _reason(
                 "release-caller-grants",
@@ -411,14 +424,25 @@ def release_shape(
         reasons.append(
             _reason("release-permissions-unknown", "neither the exact nor the extended set")
         )
-    if reasons:
-        return Shape(None, call, callee.action, callee.permissions, tuple(reasons))
-    section_2 = (call.form, callee.action, callee.permissions, granted) == (
-        "sha",
+    section_2 = (callee.action, callee.permissions, granted) == (
         "attest-build-provenance",
         "exact",
         "exact",
     )
+    if call.form == "sha" and not section_2:
+        reasons.append(
+            _reason(
+                "release-callee-unqualified",
+                "a callee by commit has to use actions/attest-build-provenance with exactly "
+                "the attest set",
+            )
+        )
+    classification = SECTION_2 if call.form == "sha" else SAME_REPOSITORY
     return Shape(
-        SECTION_2 if section_2 else L3_VARIANT, call, callee.action, callee.permissions, ()
+        None if reasons else classification,
+        call,
+        callee.action,
+        callee.permissions,
+        tuple(reasons),
+        callee,
     )

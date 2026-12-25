@@ -12,7 +12,8 @@ The bundle is verified in process, under a pinned Sigstore trusted root, by the
 a changed bundle whose transcript still says "success" fails here. The signing
 certificate must have been issued to a GitHub Actions run of the release's own
 repository, at its source commit and its tag, by a caller workflow of that
-repository at that tag and commit (its Build Config URI and digest). Only after that are the
+repository at that tag and commit (its Build Config URI and digest), and the run must have used a
+runner that GitHub hosts. Only after that are the
 certificate's build claims read, so a claim is never classified before it is
 authenticated.
 
@@ -43,6 +44,7 @@ from sigstore.verify.policy import (
     AllOf,
     OIDCBuildConfigDigest,
     OIDCIssuerV2,
+    OIDCRunnerEnvironment,
     OIDCSourceRepositoryDigest,
     OIDCSourceRepositoryRef,
     OIDCSourceRepositoryURI,
@@ -51,6 +53,7 @@ from sigstore.verify.policy import (
 from .standards_release_records import Distribution
 
 GITHUB_ISSUER: Final = "https://token.actions.githubusercontent.com"
+HOSTED_RUNNER: Final = "github-hosted"
 SLSA_PROVENANCE: Final = "https://slsa.dev/provenance/v1"
 IN_TOTO_STATEMENT: Final = "https://in-toto.io/Statement/v1"
 IN_TOTO_MEDIA_TYPE: Final = "application/vnd.in-toto+json"
@@ -58,6 +61,7 @@ _CLAIM_OIDS: Final = {
     "issuer": "1.3.6.1.4.1.57264.1.8",
     "signer_uri": "1.3.6.1.4.1.57264.1.9",
     "signer_digest": "1.3.6.1.4.1.57264.1.10",
+    "runner_environment": "1.3.6.1.4.1.57264.1.11",
     "source_uri": "1.3.6.1.4.1.57264.1.12",
     "source_digest": "1.3.6.1.4.1.57264.1.13",
     "source_ref": "1.3.6.1.4.1.57264.1.14",
@@ -139,8 +143,8 @@ def certificate_claims(certificate: x509.Certificate) -> dict[str, str]:
     Returns
     -------
     dict[str, str]
-        The issuer, the build signer and config URIs and digests, and the
-        source repository's URI, digest and ref, by name.
+        The issuer, the build signer and config URIs and digests, the runner's
+        environment, and the source repository's URI, digest and ref, by name.
 
     Raises
     ------
@@ -210,6 +214,33 @@ def statement_subjects(media_type: str, statement: bytes) -> tuple[Distribution,
     return tuple(found[key] for key in sorted(found))
 
 
+def certificate_policy(source: ReleaseSource) -> AllOf:
+    """Return what the certificate of a release's bundle has to say.
+
+    Parameters
+    ----------
+    source : ReleaseSource
+        The repository, source commit and tag of the release.
+
+    Returns
+    -------
+    AllOf
+        The Sigstore policy: GitHub issued the identity for a run of a workflow of this
+        repository, at this commit and tag, on a runner that GitHub hosts.
+    """
+    return AllOf(
+        [
+            OIDCIssuerV2(GITHUB_ISSUER),
+            OIDCRunnerEnvironment(HOSTED_RUNNER),
+            OIDCSourceRepositoryURI(source.uri),
+            OIDCSourceRepositoryDigest(source.commit),
+            OIDCSourceRepositoryRef(source.ref),
+            OIDCBuildConfigDigest(source.commit),
+            CallerPolicy(source),
+        ]
+    )
+
+
 def verify_provenance(bundle: bytes, root: bytes, source: ReleaseSource) -> SignedProvenance:
     """Authenticate a bundle for the release's source, then read its claims and subjects.
 
@@ -235,16 +266,7 @@ def verify_provenance(bundle: bytes, root: bytes, source: ReleaseSource) -> Sign
         :func:`certificate_claims`.
     """
     caller = CallerPolicy(source)
-    policy = AllOf(
-        [
-            OIDCIssuerV2(GITHUB_ISSUER),
-            OIDCSourceRepositoryURI(source.uri),
-            OIDCSourceRepositoryDigest(source.commit),
-            OIDCSourceRepositoryRef(source.ref),
-            OIDCBuildConfigDigest(source.commit),
-            caller,
-        ]
-    )
+    policy = certificate_policy(source)
     try:
         parsed = Bundle.from_json(bundle)
         with TemporaryDirectory(prefix="rigor-release-root-") as directory:

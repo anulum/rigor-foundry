@@ -15,22 +15,19 @@ from functools import cache
 from pathlib import Path
 
 import pytest
+from release_workflow_support import BUILD_RELEASE, EXACT, EXTENDED, PIN, changed
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.git_provenance import GitRunner
 from rigor_foundry.standards_release_records import parse_callee_policy
 from rigor_foundry.standards_release_workflow import (
-    L3_VARIANT,
+    SAME_REPOSITORY,
     SECTION_2,
     callee_shape,
     calls,
     release_shape,
 )
 from rigor_foundry.tier0_repository import CommittedTree, RepoKind, read_committed_tree
-
-PIN = "a" * 40
-EXACT = "      id-token: write\n      attestations: write\n      contents: read\n"
-EXTENDED = EXACT + "      actions: read\n      artifact-metadata: write\n"
 
 
 @cache
@@ -160,30 +157,31 @@ def test_a_sha_call_to_an_exact_attest_build_provenance_callee_is_section_2(
     ("action", "permissions", "kinds"),
     [
         ("actions/attest", EXTENDED, ("attest", "extended")),
+        ("actions/attest", EXACT + "      actions: read\n", ("attest", "extended")),
         ("actions/attest-build-provenance", EXACT, ("attest-build-provenance", "exact")),
         ("actions/attest", EXACT, ("attest", "exact")),
     ],
 )
-def test_a_local_call_is_the_l3_variant_whatever_else_matches(
+def test_a_local_call_qualifies_when_every_condition_holds(
     tmp_path: Path, action: str, permissions: str, kinds: tuple[str, str]
 ) -> None:
-    """Classify a same-repository call as the variant, signing at the tag and source commit."""
+    """No reviewed entry is needed; the shape says what was judged, and where."""
+    text = changed(("actions/attest@", f"{action}@"), (EXACT, permissions))
     tree, commit = _repository(
         tmp_path,
         {
-            ".github/workflows/build-release.yml": callee(action=action, permissions=permissions),
-            ".github/workflows/release.yml": caller("./.github/workflows/build-release.yml"),
+            ".github/workflows/build-release.yml": text,
+            ".github/workflows/release.yml": caller(
+                "./.github/workflows/build-release.yml", grants=EXTENDED
+            ),
         },
     )
-    policy = review(
-        tree,
-        ".github/workflows/build-release.yml",
-        commit,
-        action=kinds[0],
-        permissions=kinds[1],
-    )
-    shape = _shape(tree, commit, policy)
-    assert shape["classification"] == L3_VARIANT
+    shape = _shape(tree, commit)
+    assert (shape["classification"], shape["reasons"]) == (SAME_REPOSITORY, [])
+    assert shape["callee_sha256"] == hashlib.sha256(text.encode()).hexdigest()
+    conditions = shape["conditions"]
+    assert isinstance(conditions, list)
+    assert [condition["holds"] for condition in conditions] == [True] * 5
     call = shape["call"]
     assert isinstance(call, dict)
     assert (call["form"], call["commit"]) == ("local", commit)
@@ -191,6 +189,30 @@ def test_a_local_call_is_the_l3_variant_whatever_else_matches(
         "https://github.com/anulum/demo/.github/workflows/build-release.yml@refs/tags/v1.0.0"
     )
     assert (shape["attest_action"], shape["permissions"]) == kinds
+
+
+def test_a_local_call_that_breaks_a_condition_is_unclassified(tmp_path: Path) -> None:
+    """The same change at a later commit is no part of the release."""
+    good, bad = (caller("./.github/workflows/b.yml"), changed(("needs: build", "needs: sign")))
+    repository = GitRepository.create(tmp_path / "demo")
+    repository.write_text(".github/workflows/release.yml", good)
+    repository.write_text(".github/workflows/b.yml", bad)
+    first = repository.commit()
+    repository.write_text(".github/workflows/b.yml", BUILD_RELEASE)
+    second = repository.commit()
+    tree = read_committed_tree(_runner(), "demo", repository.root, RepoKind.FLAGSHIP)
+    shape = _shape(tree, first, review(tree, ".github/workflows/b.yml", first, action="attest"))
+    assert shape["classification"] is None
+    assert shape["reasons"] == [
+        {
+            "code": "release-callee-unqualified",
+            "detail": "the signing job waits for no other job",
+        }
+    ]
+    conditions = shape["conditions"]
+    assert isinstance(conditions, list)
+    assert [item["condition"] for item in conditions if not item["holds"]] == ["one-signing-job"]
+    assert _shape(tree, second)["classification"] == SAME_REPOSITORY
 
 
 @pytest.mark.parametrize(
@@ -250,8 +272,18 @@ def test_no_single_known_attesting_call_is_ambiguous(
     assert _codes(_shape(tree, commit)) == ["release-call-ambiguous"]
 
 
-def test_a_reviewed_callee_in_another_repository_comes_from_the_policy(tmp_path: Path) -> None:
-    """Classify a call to another repository only through a reviewed policy entry."""
+@pytest.mark.parametrize(
+    ("action", "permissions", "classification", "codes"),
+    [
+        ("attest-build-provenance", "exact", SECTION_2, []),
+        ("attest-build-provenance", "extended", None, ["release-callee-unqualified"]),
+        ("attest", "exact", None, ["release-callee-unqualified"]),
+    ],
+)
+def test_a_reviewed_callee_in_another_repository_comes_from_the_policy(
+    tmp_path: Path, action: str, permissions: str, classification: str | None, codes: list[str]
+) -> None:
+    """Classify a call to another repository only through a reviewed entry of one kind."""
     target = f"anulum/builder/.github/workflows/build.yml@{PIN}"
     tree, commit = _repository(tmp_path, {".github/workflows/release.yml": caller(target)})
     assert _codes(_shape(tree, commit)) == ["release-call-ambiguous"]
@@ -263,15 +295,16 @@ def test_a_reviewed_callee_in_another_repository_comes_from_the_policy(tmp_path:
                 "path": ".github/workflows/build.yml",
                 "commit": PIN,
                 "workflow_sha256": "b" * 64,
-                "attest_action": "attest",
-                "permissions": "extended",
+                "attest_action": action,
+                "permissions": permissions,
                 "review": "REVIEW_2026-12-17T000000Z_example",
             }
         ],
     }
     shape = _shape(tree, commit, json.dumps(policy).encode())
-    assert shape["classification"] == L3_VARIANT
-    assert (shape["attest_action"], shape["permissions"]) == ("attest", "extended")
+    assert (shape["classification"], _codes(shape)) == (classification, codes)
+    assert (shape["attest_action"], shape["permissions"]) == (action, permissions)
+    assert (shape["callee_sha256"], shape["conditions"]) == (None, [])
 
 
 def test_a_missing_caller_has_no_shape(tmp_path: Path) -> None:
@@ -371,8 +404,8 @@ def test_a_caller_granting_write_or_not_exactly_the_attest_set_is_refused(
     assert "release-caller-grants" in _codes(shape)
 
 
-def test_extended_grants_make_a_sha_call_the_variant(tmp_path: Path) -> None:
-    """Classify a qualifying callee called with the extended grants as the variant."""
+def test_extended_grants_leave_a_call_by_commit_unclassified(tmp_path: Path) -> None:
+    """The reviewed pattern grants exactly the attest set."""
     repository = GitRepository.create(tmp_path / "demo")
     repository.write_text(".github/workflows/build.yml", callee())
     first = repository.commit()
@@ -381,20 +414,15 @@ def test_extended_grants_make_a_sha_call_the_variant(tmp_path: Path) -> None:
     source = repository.commit()
     tree = read_committed_tree(_runner(), "demo", repository.root, RepoKind.FLAGSHIP)
     shape = _shape(tree, source, review(tree, ".github/workflows/build.yml", first))
-    assert shape["classification"] == L3_VARIANT
+    assert shape["classification"] is None
+    assert _codes(shape) == ["release-callee-unqualified"]
 
 
 def test_a_review_of_other_bytes_does_not_establish_the_build(tmp_path: Path) -> None:
     """Refuse a callee whose reviewed policy entry names other bytes."""
-    tree, commit = _repository(
-        tmp_path,
-        {
-            ".github/workflows/b.yml": callee(),
-            ".github/workflows/release.yml": caller("./.github/workflows/b.yml"),
-        },
-    )
-    policy = review(tree, ".github/workflows/b.yml", commit, text=callee() + "# edited\n")
-    shape = _shape(tree, commit, policy)
+    tree, first, source = _sha_release(tmp_path, callee().encode())
+    policy = review(tree, ".github/workflows/build.yml", first, text=callee() + "# edited\n")
+    shape = _shape(tree, source, policy)
     assert shape["classification"] is None
     reasons = shape["reasons"]
     assert isinstance(reasons, list)

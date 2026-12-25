@@ -580,22 +580,39 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   record (`--release-assets`), the Sigstore bundles (`--release-bundle`,
   repeatable), a Sigstore trusted root (`--sigstore-root`), the sealed `gh
   attestation verify` record (`--gh-verification-record`) and, for a reusable
-  workflow in another repository, a reviewed callee policy (`--callee-policy`).
+  workflow that is called by commit, a reviewed callee policy (`--callee-policy`).
   Releases are named by their Git tag. Each bundle is verified in process under the
-  root for the release's repository, source commit and tag; no `gh` process runs and
+  root for the release's repository, source commit and tag, and for a runner that
+  GitHub hosts; no `gh` process runs and
   no recorded output is trusted. The signed subjects must be exactly the
   distributions, the tag object must be the release's annotated tag held by the
   audited repository, and the source commit must be in the audited history. The
   block then reports the authenticated classification: `inline` when the
   certificate's signer is its caller, or the workflows' shape read at the source
-  commit (a reusable call by full SHA, granted and running `attest-build-provenance`
-  with exactly `id-token: write`, `attestations: write` and `contents: read`, is the
-  qualifying pattern; whether an attesting callee really builds what it attests is
-  established only by a reviewed callee policy entry for its exact committed
-  bytes, and a workflow whose bytes are not valid UTF-8 is never classified; other
-  known combinations are reported as a variant awaiting an equivalence decision;
-  anything unknown is unclassified). No record has a pinned digest yet, so the
-  `-sha256` pins are admitted only in a dry run.
+  commit. A workflow whose bytes are not valid UTF-8 is never classified, and
+  anything unknown is unclassified, with the reason. No record has a pinned digest
+  yet, so the `-sha256` pins are admitted only in a dry run. Two shapes qualify:
+
+    - `qualifying-pattern`: a reusable call by full commit, granted and running
+      `attest-build-provenance` with exactly `id-token: write`,
+      `attestations: write` and `contents: read`. Whether such a callee really
+      builds what it attests is established only by a reviewed callee policy entry
+      for its exact committed bytes.
+    - `qualifying-same-repository`: a call of `./.github/workflows/<file>`, a
+      workflow of the released repository itself. It needs no reviewed entry,
+      because its text is judged at the source commit. `callee_sha256` names the
+      bytes, and `conditions` lists each condition with its problems. One job signs
+      and waits for another job. It may write the identity token and the
+      attestations and read the contents, and at most also read the actions and
+      write the artefact metadata; every other job may only read the contents. The
+      signing job runs in Bash on an Ubuntu runner, without a container, a service
+      or a matrix. It uses only `step-security/harden-runner`,
+      `actions/download-artifact`, `actions/upload-artifact` and the attesting
+      action, each pinned by its full commit. Its `run` steps hold only commands
+      from a closed list that can neither start another program nor write a file
+      before the signature. A script that cannot be read completely is refused
+      with its line.
+
 - **The `surfaces` block.** It reports what an audited commit shows publicly, under
   RIGOR's own committed public-surface policy, whose SHA-256 the block records with
   RIGOR's version:

@@ -46,6 +46,20 @@ floor = "1/1"
 timeout = 300
 
 [[target]]
+name = "signing-commands"
+module = "src/rigor_foundry/signing_commands.py"
+tests = ["tests/test_signing_commands.py"]
+floor = "1/1"
+timeout = 300
+
+[[target]]
+name = "same-repository-signer"
+module = "src/rigor_foundry/same_repository_signer.py"
+tests = ["tests/test_same_repository_signer.py"]
+floor = "1/1"
+timeout = 300
+
+[[target]]
 name = "standards-release-signature"
 module = "src/rigor_foundry/standards_release_signature.py"
 tests = ["tests/test_standards_release_signature.py"]

@@ -79,10 +79,6 @@ _CLASS_REASONS: Final = {
         "release-signer-mismatch",
         "a bundle's signer is not the reusable call the release workflow makes",
     ),
-    "l3-variant-pending-equivalence": (
-        "release-l3-variant-pending-equivalence",
-        "this variant of the reusable-workflow pattern awaits an equivalence decision",
-    ),
 }
 """The reason each classification that cannot qualify adds."""
 
