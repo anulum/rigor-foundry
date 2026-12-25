@@ -209,6 +209,11 @@ practice where it configures or runs it. It does not prove that the last run pas
   starts with `;` is a remark too. In TOML files, a `#` inside a string is text and
   stays, and a string that nothing closes shows nothing.
 - Texts and docstrings of the scripts in `tools/` and `scripts/` still count.
+- A sentence about a change is no evidence: the searches over the whole tree leave out
+  `CHANGELOG.md` and the fragments in `changelog.d/`.
+- C49 is met only when first-party source names CODATA 2022, in code or in a remark beside
+  it. Pages, tests, vendored files and lists such as `conformance/release-claims.json`
+  name the standard without using its values.
 
 R17, the scan of container images, is `n/a` when `.clusterfuzzlite/Dockerfile` is the only
 Dockerfile and no workflow pushes an image. ClusterFuzzLite builds that image for one CI

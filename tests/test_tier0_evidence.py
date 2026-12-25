@@ -47,6 +47,12 @@ QUIET = {
 MEASURED = {"benchmarks/speed.py": "RUNS = 3\n"}
 """Benchmarks, for the rows that apply only beside them."""
 
+NEWEST = {
+    CI: SCANS + "      - with: {python-version: 3.15.3}\n",
+    "docs/policy.md": "We test the newest Python.\n",
+}
+"""The newest interpreter in the workflow, and no page that names the version policy."""
+
 # REUSE-IgnoreStart
 NOISE = {
     "pyproject.toml": PROJECT
@@ -326,8 +332,16 @@ def _make(command: str) -> dict[str, str]:
         ("C35", _make("cc -fsanitize=undefined core.c")),
         ("C35", _step("run: LD_PRELOAD=$lib/asan_with_fuzzer.so python fuzz.py")),
         ("C35", {"tools/words.py": 'RUN = "AddressSanitizer (cargo-fuzz default)"\n'}),
-        ("C49", {"src/demo/units.py": "# CODATA recommended values, edition 2022.\n"}),
-        ("C49", {"docs/units.md": "The values follow the 2022 CODATA adjustment.\n"}),
+        (
+            "C49",
+            {"src/demo/units.py": "# CODATA recommended values, edition 2022.\nC = 299792458\n"},
+        ),
+        (
+            "C49",
+            {
+                "native/units.rs": "/// The 2022 CODATA adjustment.\npub const C: u32 = 299792458;\n"
+            },
+        ),
         ("C50", {"benchmarks/results/speed.json": '{"uncertainty": 0.1}\n'}),
         ("C50", {"core/bench/speed.toml": "standard_uncertainty_ns = 3\n"}),
         ("C50", {"benchmarks/speed.py": "class Run:\n    uncertainty_us: float | None\n"}),
@@ -405,7 +419,19 @@ def test_a_tool_in_use_satisfies_its_row(tmp_path: Path, row: str, files: dict[s
         ("C35", _make("tool --sanitizer=[none] memory"), "gap"),
         ("R14", _step("run: sort vex.txt > report.json"), "gap"),
         ("C49", {"src/demo/units.py": "from scipy.constants import c\n"}, "check"),
-        ("C49", {"docs/units.md": "CODATA 2018, checked in 2022.\n"}, "check"),
+        ("C49", {"src/demo/units.py": "C = 299792458  # CODATA 2018, checked in 2022\n"}, "check"),
+        ("C49", {"docs/units.md": "The values follow the 2022 CODATA adjustment.\n"}, "check"),
+        ("C49", {"tests/test_units.py": "EDITION = 'CODATA 2022'\n"}, "check"),
+        ("C49", {"vendor/units/units.py": "EDITION = 'CODATA 2022'\n"}, "check"),
+        ("C49", {"COMPLIANCE.md": "| CODATA 2022 Physical Constants | planned |\n"}, "check"),
+        (
+            "C49",
+            {"conformance/release-claims.json": '{"name": "CODATA 2022 Physical Constants"}\n'},
+            "check",
+        ),
+        ("C49", {"changelog.d/+units.added.md": "- The constants of CODATA 2022.\n"}, "check"),
+        ("F31", NEWEST | {"changelog.d/+python.changed.md": "- SPEC 0 is followed.\n"}, "gap"),
+        ("F31", NEWEST | {"CHANGELOG.md": "- SPEC 0 is followed.\n"}, "gap"),
     ],
 )
 def test_a_hint_of_a_practice_is_not_the_practice(

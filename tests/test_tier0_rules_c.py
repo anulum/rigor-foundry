@@ -78,7 +78,7 @@ COMPLETE = {
     "docs/model_card.md": "# Model card\n",
     "pylock.toml": "lock-version = 1\n",
     "models/weights.safetensors": "weights\n",
-    "docs/constants.md": "CODATA 2022.\n",
+    "src/demo/constants.py": "C = 299792458  # CODATA 2022\n",
     "benchmarks/results.json": '{"uncertainty": 0.1}\n',
 }
 

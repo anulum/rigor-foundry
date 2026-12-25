@@ -554,9 +554,10 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
     ("C48", trained_weights_status),
     (
         "C49",
-        # ``scipy.constants`` carries whichever edition the installed version has.
+        # ``scipy.constants`` carries whichever edition the installed version has. The
+        # title of the standard in a list of claims says nothing about the code.
         _c(
-            lambda view: view.tree(r"codata[^0-9]{0,30}2022|2022[ -]codata", icase=True),
+            lambda view: view.in_source(r"codata[^0-9]{0,30}2022|2022[ -]codata"),
             absent="check",
         ),
     ),

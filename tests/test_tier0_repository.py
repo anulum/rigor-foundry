@@ -68,12 +68,23 @@ def test_grep_searches_text_files_with_paths_exclusions_and_case(
     """The search ignores binary files and honours pathspecs, exclusions and case."""
     repository, _commit = _committed(tmp_path)
     tree = read_committed_tree(runner, "ALPHA", repository.root, RepoKind.MEMBER)
-    assert tree.grep("griffe")
-    assert tree.grep("griffe", ("tools",))
-    assert not tree.grep("griffe", ("README.md",))
-    assert not tree.grep("griffe", exclude=("tools/*", "*.lock"))
-    assert not tree.grep("documentation")
-    assert tree.grep("documentation", ignore_case=True)
+    assert tree.grep("griffe") == ("deps.lock", "tools/check.py")
+    assert tree.grep("griffe", ("tools",)) == ("tools/check.py",)
+    assert tree.grep("griffe", ("README.md",)) == ()
+    assert tree.grep("griffe", exclude=("tools/*", "*.lock")) == ()
+    assert tree.grep("documentation") == ()
+    assert tree.grep("documentation", ignore_case=True) == ("README.md",)
+
+
+def test_grep_names_a_file_as_the_tree_does(tmp_path: Path, runner: GitRunner) -> None:
+    """A name with spaces, a line break, a colon or letters outside ASCII comes back unquoted."""
+    names = ("a b.py", "line\nbreak.py", "prefix:HEAD.py", "súbor.py")
+    repository = GitRepository.create(tmp_path / "names")
+    for name in names:
+        repository.write_text(name, "EDITION = 2022\n")
+    repository.commit()
+    tree = read_committed_tree(runner, "NAMES", repository.root, RepoKind.MEMBER)
+    assert set(tree.grep("EDITION")) == set(names) <= set(tree.files)
 
 
 def test_grep_refuses_a_git_failure(tmp_path: Path, runner: GitRunner) -> None:
@@ -92,7 +103,7 @@ def test_an_unborn_head_is_an_explicit_empty_state(tmp_path: Path, runner: GitRu
     assert tree.unborn_head
     assert tree.files == ()
     assert tree.show(".gitignore") == ""
-    assert not tree.grep(".")
+    assert tree.grep(".") == ()
 
 
 def test_a_pinned_revision_is_read_instead_of_head(tmp_path: Path, runner: GitRunner) -> None:

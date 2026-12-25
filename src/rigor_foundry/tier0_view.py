@@ -28,7 +28,13 @@ from rigor_foundry.tier0_commit_hooks import TOOL_SCRIPT_RE
 from rigor_foundry.tier0_make_recipes import recipes_run_by, with_included_files
 from rigor_foundry.tier0_repository import CommittedTree, RemoteFacts, Tier0Snapshot
 from rigor_foundry.tier0_row_exceptions import cited_row_exceptions
-from rigor_foundry.tier0_source import CoreStage, CoreStart, source_languages
+from rigor_foundry.tier0_source import (
+    CoreStage,
+    CoreStart,
+    source_exclusion,
+    source_language,
+    source_languages,
+)
 
 Status = str
 """One cell status of the profile's vocabulary (``y``, ``gap``, ``pending``, ``n/a``, ...)."""
@@ -65,8 +71,8 @@ closes: one on a single line ends with it, a longer one with the file. No part o
 is read more than twice, so a hostile file cannot stop the audit.
 """
 
-TREE_EXCLUDES = ("*.lock", "*lock*.txt", "*lock.json", "CHANGELOG.md")
-"""Pathspecs a whole-tree search leaves out, as the checker did."""
+TREE_EXCLUDES = ("*.lock", "*lock*.txt", "*lock.json", "CHANGELOG.md", "changelog.d")
+"""Pathspecs a whole-tree search leaves out: what the checker did, and change fragments."""
 
 
 @dataclass(frozen=True)
@@ -135,7 +141,8 @@ class Tier0View:
     def tree(self, pattern: str, *paths: str, icase: bool = False) -> bool:
         """Return whether an extended regular expression matches a tracked text file.
 
-        Lock files and ``CHANGELOG.md`` are left out, as the checker did.
+        Lock files, ``CHANGELOG.md`` and the fragments in ``changelog.d`` are left out: a
+        sentence about a change is no evidence of a practice.
 
         Parameters
         ----------
@@ -146,7 +153,30 @@ class Tier0View:
         icase : bool
             Match without regard to case.
         """
-        return self.committed.grep(pattern, paths, exclude=TREE_EXCLUDES, ignore_case=icase)
+        found = self.committed.grep(pattern, paths, exclude=TREE_EXCLUDES, ignore_case=icase)
+        return bool(found)
+
+    def in_source(self, pattern: str) -> bool:
+        """Return whether first-party source matches, in any letter case.
+
+        A page, a test, a list of standards and a report of an audit name many things that
+        the code does not use, so none of them counts here.
+
+        Parameters
+        ----------
+        pattern : str
+            POSIX extended regular expression.
+
+        Returns
+        -------
+        bool
+            Whether a file of a registered language that the repository wrote itself, and
+            that is neither a test nor generated, holds a match.
+        """
+        return any(
+            source_language(path) and source_exclusion(self.committed, path) is None
+            for path in self.committed.grep(pattern, ignore_case=True)
+        )
 
     def tracked_files(self) -> list[str]:
         """Return the tracked paths in tree order."""

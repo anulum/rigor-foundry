@@ -576,8 +576,8 @@ class CommittedTree:
         *,
         exclude: tuple[str, ...] = (),
         ignore_case: bool = False,
-    ) -> bool:
-        """Return whether an extended regular expression matches a tracked text file.
+    ) -> tuple[str, ...]:
+        """Return the tracked text files that an extended regular expression matches.
 
         Parameters
         ----------
@@ -596,17 +596,16 @@ class CommittedTree:
             When Git fails for a reason other than finding no match.
         """
         if self.unborn_head:
-            return False
-        arguments = ["grep", "-l", "-I", "-E"]
+            return ()
+        arguments = ["grep", "-l", "-z", "-I", "-E"]
         if ignore_case:
             arguments.append("-i")
         arguments.extend(["-e", pattern, self.revision, "--", *(paths or (".",))])
         arguments.extend(f":!{item}" for item in exclude)
         code, data = _run(self.runner, self.path, *arguments, check=False)
-        if code == 0:
-            return bool(data.strip())
-        if code == 1:
-            return False
+        if code in (0, 1):
+            names = data.decode("utf-8", errors="surrogateescape").split("\0")
+            return tuple(name.removeprefix(f"{self.revision}:") for name in names if name)
         raise RepositoryError(f"git grep failed in {self.name} with exit status {code}")
 
 

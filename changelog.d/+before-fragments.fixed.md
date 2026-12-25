@@ -103,6 +103,9 @@ RigorFoundry — unreleased changes
     `error::DeprecationWarning`, no longer satisfies it.
   - C50 asks for a named uncertainty field in a benchmark folder. The word in prose, or
     the digits 21031 inside a number, no longer satisfy it.
+  - C49 is met only when first-party source names CODATA 2022. The title of the standard in
+    a page, a test or the claims file of a release satisfied it before.
+  - Fragments in `changelog.d/` satisfy no row, like `CHANGELOG.md`.
   - More forms of the same evidence count: a step such as `make sbom` (F07), an own tool
     named after mutants (C05), `filterwarnings` in `pytest.ini` or not first in its list
     (C29), and sanitisers in a YAML list (C35).
