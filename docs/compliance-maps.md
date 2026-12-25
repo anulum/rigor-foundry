@@ -43,6 +43,21 @@ print([reference.reference for reference in mapping.references])
 Every template and standard descriptor is content-addressed with a SHA-256
 digest and validates its own integrity on parse.
 
+## Who counts as an independent reviewer
+
+A `pass` or `accepted-risk` holds only with as many reviewers as its control asks for. A
+review counts when a key of the named trust store signed it, and no key and no name counts
+twice. The name in a review is what its signer states, so the record alone cannot tell people
+apart:
+
+- a person with two keys in the trust store counts as two reviewers;
+- an assessor with a key in the trust store counts as a reviewer under another name.
+
+Whoever makes the trust store therefore enrols one key for each person and none for the
+assessor. The [standards audit](cli.md) does not depend on this: it finds the person behind
+each key and name in a roster. [Formal verification](formal-verification.md) states what is
+proved about the count.
+
 ## Export boundary
 
 `report_oscal` renders deterministic OSCAL 1.1.3 assessment-results JSON from an

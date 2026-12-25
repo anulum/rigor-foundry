@@ -201,7 +201,13 @@ class EvidenceReference:
 
 @dataclass(frozen=True)
 class ControlAssessment:
-    """Evidence state for one exact effective control; never an aggregate score."""
+    """Evidence state for one exact effective control; never an aggregate score.
+
+    Notes
+    -----
+    Reviewers are counted by key and by the name that each signer states. The trust store
+    therefore has to hold one key for each person and none for the assessor.
+    """
 
     lock_digest: str
     effective_control_digest: str

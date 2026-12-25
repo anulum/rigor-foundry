@@ -355,7 +355,14 @@ STABLE_CLI_COMMANDS: Mapping[str, CliCommandContract] = MappingProxyType(
             "--scope",
         ),
         "maturity-evaluate": _command("--cases", "--output"),
-        "oscal": _command("--assessments", "--generated-at", "--lock", "--output", "--template"),
+        "oscal": _command(
+            "--assessments",
+            "--generated-at",
+            "--lock",
+            "--output",
+            "--review-trust-store",
+            "--template",
+        ),
         "promote": _command(
             "--apply",
             "--campaign",

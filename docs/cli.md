@@ -1166,7 +1166,8 @@ for the schema, replay contract, and non-verdict boundary.
 ## OSCAL export (candidate evidence only)
 
 `rigor oscal --lock LOCK.json --assessments ASSESSMENTS.json --template TEMPLATE_ID
---generated-at TIMESTAMP [--output RESULTS.oscal.json]` loads a serialised
+--generated-at TIMESTAMP [--review-trust-store STORE.json]...
+[--output RESULTS.oscal.json]` loads a serialised
 effective-profile lock and a JSON array of per-control assessments, maps them
 through a built-in evidence-map template, and emits deterministic OSCAL 1.1.3
 assessment-results JSON. The export is triage-only: it is **not** a certification
@@ -1176,6 +1177,14 @@ export boundary. Built-in template ids are listed in
 [Compliance evidence maps](compliance-maps.md). Without `--output`, JSON is
 written to stdout; an explicit output parent must already exist and the path
 must be created exclusively.
+
+An assessment with reviews, so every `pass` and every `accepted-risk`, names the trust store
+whose keys its reviewers used. Give the file of each such store with `--review-trust-store`;
+the signatures are verified again before the export, and an assessment whose store is missing
+is refused. Take the file from whoever keeps the keys, not from the sender of the assessment:
+the check shows that keys of this store signed, not that the store is the right one. What the
+count of reviewers can and cannot tell is described in
+[Compliance evidence maps](compliance-maps.md).
 
 ## Evidence review
 

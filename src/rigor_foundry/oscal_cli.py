@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import cast
 
@@ -20,6 +21,7 @@ from .control_assessment import ControlAssessment
 from .effective_profile import EffectiveProfileLock
 from .oscal_export import report_oscal
 from .safe_output import write_new_output
+from .trust import VerificationTrustStore
 
 
 def _document(path: Path) -> object:
@@ -27,19 +29,41 @@ def _document(path: Path) -> object:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _assessments(path: Path, lock: EffectiveProfileLock) -> tuple[ControlAssessment, ...]:
+def _trust_stores(paths: Sequence[Path]) -> dict[str, VerificationTrustStore]:
+    """Read the given trust stores, each under its digest."""
+    stores = (VerificationTrustStore.from_dict(_document(path)) for path in paths)
+    return {store.trust_store_digest: store for store in stores}
+
+
+def _assessment(
+    value: object, lock: EffectiveProfileLock, stores: Mapping[str, VerificationTrustStore]
+) -> ControlAssessment:
+    """Parse one assessment with the trust store that it names, if it names one."""
+    named = value.get("review_trust_store_digest") if isinstance(value, dict) else None
+    store = stores.get(named) if isinstance(named, str) else None
+    if isinstance(named, str) and store is None:
+        raise ValueError(
+            "an assessment was reviewed with a trust store that is not given; "
+            "name its file with --review-trust-store"
+        )
+    return ControlAssessment.from_dict(value, lock, store)
+
+
+def _assessments(
+    path: Path, lock: EffectiveProfileLock, stores: Mapping[str, VerificationTrustStore]
+) -> tuple[ControlAssessment, ...]:
     """Parse one JSON array of assessments bound to the supplied lock."""
     raw = _document(path)
     if not isinstance(raw, list):
         raise ValueError("assessments document must be a JSON array")
     items = cast(list[object], raw)
-    return tuple(ControlAssessment.from_dict(item, lock) for item in items)
+    return tuple(_assessment(item, lock, stores) for item in items)
 
 
 def _oscal_command(args: argparse.Namespace) -> int:
     """Export sealed lock + assessments as deterministic OSCAL JSON."""
     lock = EffectiveProfileLock.from_dict(_document(args.lock))
-    assessments = _assessments(args.assessments, lock)
+    assessments = _assessments(args.assessments, lock, _trust_stores(args.review_trust_store))
     template = builtin_template(str(args.template))
     output = report_oscal(lock, assessments, template, str(args.generated_at))
     if args.output is None:
@@ -70,6 +94,16 @@ def add_oscal_commands(subparsers: SubParsers) -> None:
         type=Path,
         required=True,
         help="JSON array of ControlAssessment records bound to the lock.",
+    )
+    oscal.add_argument(
+        "--review-trust-store",
+        type=Path,
+        action="append",
+        default=[],
+        help=(
+            "VerificationTrustStore JSON with the public keys of the reviewers; needed for "
+            "each store that a reviewed assessment names. May be given several times."
+        ),
     )
     oscal.add_argument(
         "--template",
