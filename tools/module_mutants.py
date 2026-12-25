@@ -19,7 +19,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, NamedTuple
 
 _EXCLUDED: Final = "pragma: no cover"
 
@@ -57,8 +57,7 @@ class ModuleMutant:
     source: str
 
 
-@dataclass(frozen=True)
-class _Edit:
+class _Edit(NamedTuple):
     """One attribute of the tree that becomes another value."""
 
     line: int

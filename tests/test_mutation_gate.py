@@ -16,6 +16,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Mapping
+from dataclasses import FrozenInstanceError
 from fractions import Fraction
 from pathlib import Path
 
@@ -26,7 +27,16 @@ from repository_audit_git_repository import GitRepository
 
 from tools._repository import ROOT
 from tools.module_mutants import module_mutants
-from tools.mutation_gate import TARGETS, Target, TargetError, load_targets, main, run_target
+from tools.mutation_gate import (
+    TARGETS,
+    Reading,
+    Target,
+    TargetError,
+    TargetReport,
+    load_targets,
+    main,
+    run_target,
+)
 
 _ROOM = "def has_room(count: int, limit: int) -> bool:\n    return count < limit\n"
 _WEAK = "from room import has_room\n\n\ndef test_room():\n    assert has_room(1, 5)\n"
@@ -50,6 +60,16 @@ def _room(root: Path, test: str, module: str = _ROOM) -> GitRepository:
     """Commit one module, one test file and one target."""
     files = {"src/room.py": module, "tests/test_room.py": test, TARGETS: _TARGET}
     return _repository(root, files)
+
+
+def test_a_target_and_its_result_cannot_be_changed_afterwards() -> None:
+    """What was measured is what the report shows."""
+    target = Target("room", "src/room.py", ("tests/test_room.py",), Fraction(1), 120)
+    reading = Reading(1, "Lt -> LtE", "killed")
+    report = TargetReport("room", "src/room.py", True, "killed 1/1", (reading,))
+    for record, field in ((target, "floor"), (reading, "status"), (report, "passed")):
+        with pytest.raises(FrozenInstanceError):
+            setattr(record, field, None)
 
 
 def _wait_for(state: Callable[[], bool], otherwise: str) -> None:

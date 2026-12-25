@@ -18,6 +18,7 @@ from hang_guard import HANG_GUARD_SECONDS
 from test_ci_workflows import copy_workflow_repository
 from test_run_test_shard import execute_shard, place_plan, shard_environment, shard_repository
 
+from tools._repository import ROOT
 from tools.check_ci_workflows import ci_workflow_errors
 from tools.ci_workflows import CI_WORKFLOWS
 from tools.run_typed_shard import run_typed_shard
@@ -63,6 +64,23 @@ def test_a_result_of_another_type_than_declared_fails_only_the_typed_run(tmp_pat
     typed = _typed(root)
     assert typed.returncode == 1, typed.stdout + typed.stderr
     assert "TypeCheckError: the return value (str) is not an instance of int" in typed.stdout
+    assert "Traceback" not in typed.stderr
+
+
+@pytest.mark.parametrize(
+    ("given", "missing"), [("--count=1", "--index"), ("--index=0", "--count")]
+)
+def test_the_command_names_a_missing_number(given: str, missing: str) -> None:
+    """The partition is chosen by the workflow, so neither number has a default."""
+    ended = subprocess.run(
+        [sys.executable, "-m", "tools.run_typed_shard", given],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD_SECONDS,
+    )
+    assert ended.returncode == 2
+    assert f"the following arguments are required: {missing}\n" in ended.stderr
 
 
 def test_a_package_that_keeps_its_types_passes_and_leaves_its_observations(tmp_path: Path) -> None:

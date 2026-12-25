@@ -136,7 +136,7 @@ def fuzz_errors(
             )
             output.seek(0)
             log = output.read()
-        print(log, "::endgroup::", sep="\n", flush=True)
+        print(log, "::endgroup::", sep="\n")
         points = covered_points(log)
         if ended.returncode or points is None:
             errors.append(f"{name}: ended with status {ended.returncode}")

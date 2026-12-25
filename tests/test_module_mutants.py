@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+from dataclasses import FrozenInstanceError
+
 import pytest
 
 from tools.module_mutants import module_mutants
@@ -44,6 +46,7 @@ def _changes(source: str) -> list[str]:
         ("a | b", ["BitOr -> BitAnd"]),
         ("a / b", []),
         ("True", ["True -> False"]),
+        ("False", ["False -> True"]),
         ("3", ["3 -> 4"]),
         ("'text'", []),
         ("2.5", []),
@@ -80,6 +83,27 @@ def test_a_mutant_carries_the_whole_module_with_one_change() -> None:
         "1 -> 2": [False, False, False],
         "Not -> removed": [False, False, True],
     }
+
+
+def test_a_chain_and_a_truth_value_change_in_one_place_only() -> None:
+    """The comparisons before and after the changed one stay, and so does their order."""
+    assert [mutant.source for mutant in module_mutants("a < b == c in d\n")] == [
+        "a <= b == c in d\n",
+        "a < b != c in d\n",
+        "a < b == c not in d\n",
+    ]
+    assert [mutant.source for mutant in module_mutants("a = True\nb = False\n")] == [
+        "a = False\nb = False\n",
+        "a = True\nb = True\n",
+    ]
+
+
+def test_a_mutant_cannot_be_changed_afterwards() -> None:
+    """The text that was tried is the text that the report names."""
+    (mutant,) = module_mutants("a = 1\n")
+    for field in ("line", "change", "source"):
+        with pytest.raises(FrozenInstanceError):
+            setattr(mutant, field, None)
 
 
 def test_annotations_and_excluded_statements_are_not_changed() -> None:

@@ -299,6 +299,6 @@ def test_binary_files_and_links_state_no_year(tmp_path: Path) -> None:
 
 
 def test_a_folder_without_a_repository_is_an_error(tmp_path: Path) -> None:
-    """Without the last commit no file can be called unchanged."""
-    with pytest.raises(RepositoryError):
+    """Without the last commit no file can be called unchanged; the message is Git's own."""
+    with pytest.raises(RepositoryError, match="not a git repository"):
         uncommitted_files(tmp_path)

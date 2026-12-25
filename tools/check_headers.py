@@ -215,8 +215,8 @@ def header_errors(root: Path = ROOT, now: datetime | None = None) -> list[str]:
         hybrid = path.as_posix() in agpl
         marker = COMMENT_MARKERS.get(path.suffix, "#")
         header = AGPL_HEADER_LINES if hybrid else HEADER_LINES
-        expected = tuple(line.replace("#", marker, 1) for line in header)
-        title_prefix = HEADER_TITLE_PREFIX.replace("#", marker, 1)
+        expected = tuple(marker + line.removeprefix("#") for line in header)
+        title_prefix = marker + HEADER_TITLE_PREFIX.removeprefix("#")
         lines = tuple(text.splitlines()[: len(expected) + 1])
         common = tuple(_END_YEAR.sub(rf"\1{YEAR}", line) for line in lines[: len(expected)])
         title = lines[len(expected)] if len(lines) > len(expected) else ""

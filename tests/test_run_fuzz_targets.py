@@ -28,7 +28,9 @@ ENDED = "#253108\tDONE   cov: 358 ft: 1055 corp: 132/157Kb lim: 65536 exec/s: 41
 
 def _program(folder: Path, name: str, text: str, status: int = 0) -> None:
     """Write a program that prints a text to the error stream, like libFuzzer, and ends."""
-    source = f"import sys\nprint({text!r}, file=sys.stderr)\nsys.exit({status})\n"
+    source = (
+        f"import sys\nprint({text!r}, file=sys.stderr)\nprint(sys.argv[1:])\nsys.exit({status})\n"
+    )
     (folder / f"{name}.py").write_text(source, encoding="utf-8")
 
 
@@ -64,6 +66,7 @@ def test_a_target_has_to_end_well_and_to_reach_its_floor(
     shown = capfd.readouterr().out
     assert shown.count("::group::") == shown.count("::endgroup::") == 4
     assert shown.count(ENDED) == 3
+    assert shown.count("['-max_total_time=1', '-timeout=25']") == 4
 
 
 @pytest.mark.parametrize(("points", "status"), [(max(FLOORS.values()), 0), (1, 1)])
@@ -72,7 +75,7 @@ def test_the_command_ends_with_the_result(tmp_path: Path, points: int, status: i
     for name in FLOORS:
         _program(tmp_path, name, ENDED.replace("358", str(points)))
     ended = subprocess.run(
-        (sys.executable, "-m", "tools.run_fuzz_targets", "--folder", tmp_path, "--seconds", "1"),
+        (sys.executable, "-m", "tools.run_fuzz_targets", "--folder", tmp_path),
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -80,6 +83,7 @@ def test_the_command_ends_with_the_result(tmp_path: Path, points: int, status: i
         timeout=HANG_GUARD_SECONDS,
     )
     assert ended.returncode == status
+    assert ended.stdout.count("-max_total_time=60") == len(FLOORS)
     assert ended.stderr.count("points, at least") == (0 if status == 0 else len(FLOORS))
 
 
