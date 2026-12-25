@@ -99,7 +99,7 @@ def test_tagged_release_inventories_the_locked_installed_wheel() -> None:
     assert "zipfile" not in inventory
     manifest = steps["Bind release files to source and checksums"]
     assert manifest["working-directory"] == "dist"
-    assert 'test "$(git rev-parse HEAD)" = "$GITHUB_SHA"' in manifest["run"]
+    assert 'test "$(git rev-parse HEAD)" = "$GITHUB_SHA"' in steps["Name the source commit"]["run"]
     assert "sha256sum -- *.whl *.tar.gz *.json SOURCE_COMMIT" in manifest["run"]
     assert "sha256sum --strict --check SHA256SUMS" in manifest["run"]
 

@@ -326,6 +326,10 @@ is empty as long as there is no advisory. An entry has these fields:
 The CVSS v4.0 score comes from the calculator of FIRST. `cvss_v4_threat` is needed when the
 fault is exploited, and only then. A wrong entry stops the release.
 
+`rigor-foundry-ro-crate-metadata.json` describes all these files for machines as an
+RO-Crate 1.3: what each file is, its download address, its size, its digest and the two
+licences. A file that the build does not know stops the release.
+
 Download the wheel, source distribution, SBOM, `SOURCE_COMMIT` and
 `SHA256SUMS` into the same directory. Run `sha256sum --strict --check SHA256SUMS`
 there and compare `SOURCE_COMMIT` with the expected release commit.

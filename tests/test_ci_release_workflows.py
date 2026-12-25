@@ -40,6 +40,7 @@ LISTED = {
     "rigor_foundry-9.9.9.tar.gz": b"source",
     "rigor-foundry.cdx.json": b"{}",
     "rigor-foundry-cle.json": b"{}",
+    "rigor-foundry-ro-crate-metadata.json": b"{}",
     "rigor-foundry-vex.cdx.json": b"{}",
     "SOURCE_COMMIT": b"0" * 40,
 }
@@ -212,10 +213,14 @@ def test_the_lifecycle_document_and_the_advisories_come_before_the_list_of_files
     advisories = steps[names.index("Write the security advisories (CSAF 2.0)")]["run"]
     assert advisories.startswith("python -m tools.build_release_csaf --version ")
     assert advisories.endswith(" --output dist")
-    assert names[written + 1 : written + 3] == [
+    assert names[written + 1 : written + 5] == [
         "Write the security advisories (CSAF 2.0)",
+        "Name the source commit",
+        "Describe the files of the release (RO-Crate 1.3)",
         "Bind release files to source and checksums",
     ]
+    described = steps[written + 3]["run"]
+    assert described.startswith("python -m tools.build_release_crate --directory dist --version ")
 
 
 def test_the_bundle_is_named_after_the_release(tmp_path: Path) -> None:
