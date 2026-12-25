@@ -21,12 +21,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  files:
     if: >-
       startsWith(github.ref, 'refs/tags/v') &&
       github.actor == github.repository_owner
+    permissions:
+      attestations: write
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/build-release.yml
+
+  release:
+    needs: files
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
@@ -34,47 +42,22 @@ jobs:
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+          name: release-files
+          path: release-files/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          python-version: "3.12.16"
-          cache: pip
-          cache-dependency-path: |
-            requirements/bootstrap.txt
-            requirements/ci.txt
-            requirements/runtime.txt
-      - name: Build release artifacts
-        run: |
-          python -m pip install --require-hashes -r requirements/bootstrap.txt
-          python -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt
-          python -m tools.check_release_tag "$GITHUB_REF_NAME"
-          python -m tools.check_changelog --release "${GITHUB_REF_NAME#v}"
-          python -m build --no-isolation
-          python -m tools.check_distribution_metadata --prepare dist/*.whl
-          python -m twine check dist/*
-      - name: Inventory installed release runtime
-        run: |
-          runtime="$RUNNER_TEMP/rigor-release-runtime"
-          python -m venv --without-pip "$runtime"
-          python -m pip --python "$runtime" install \
-            --require-hashes --only-binary=:all: -r requirements/runtime.txt
-          python -m pip --python "$runtime" install --no-index --no-deps dist/*.whl
-          python -m pip --python "$runtime" check
-          env -u SOURCE_DATE_EPOCH cyclonedx-py environment "$runtime/bin/python" \
-            --pyproject pyproject.toml --mc-type library --sv 1.6 --output-reproducible \
-            --output-file dist/rigor-foundry.cdx.json
-      - name: Bind release files to source and checksums
-        working-directory: dist
-        run: |
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          printf '%s\n' "$GITHUB_SHA" > SOURCE_COMMIT
-          sha256sum -- *.whl *.tar.gz rigor-foundry.cdx.json SOURCE_COMMIT > SHA256SUMS
-          sha256sum --strict --check SHA256SUMS
+          name: release-provenance
+          path: release-provenance/
+      - name: Compare the files with their list
+        working-directory: release-files
+        run: sha256sum --check --strict SHA256SUMS
       - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5
         with:
           draft: true
           generate_release_notes: true
           fail_on_unmatched_files: true
-          files: dist/*
+          files: |
+            release-files/*
+            release-provenance/*

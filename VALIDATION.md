@@ -334,16 +334,14 @@ the tag already has a published GitHub Release. The default-branch route permits
 a workflow-only recovery after an immutable release tag exists; it never builds
 package content from the branch or resolves an unqualified branch/tag name.
 Both paths compare the rebuilt wheel and source distribution byte for byte
-with the same-named assets downloaded from the published release. A missing
-or different asset blocks signing, attestation and publication. The
-publication job grants `contents: write` only so Sigstore can attach signing
-bundles to that release. The pinned Sigstore action's native release uploader is
-disabled because it includes signed inputs and source archives in its upload
-set. Both event paths require exactly two package bundles, move them out of the
-distribution directory, and revalidate that only the wheel and source
-distribution reach attestation and PyPI. One repository-controlled upload then
-attaches only the two validated bundle paths to the named release. Checkout
-credential persistence remains disabled. The container environment accepts only
+with the same-named assets downloaded from the published release, in a job
+without any write permission. A missing or different asset blocks the
+publication. The job with the publishing identity runs no build tool: it takes
+the two released distributions only when their signed provenance names
+`build-release.yml`, the tag's commit, the tag and a runner that GitHub hosts.
+The files are signed when the tag is built, in a job without a checkout, and
+nothing is added to a release after its publication. Checkout credential
+persistence remains disabled. The container environment accepts only
 `v*` tags. The PyPI environment normally applies the same policy; default-branch
 recovery requires a time-bounded `main` deployment policy that is added after
 snapshotting the tag-only configuration and removed immediately after the run.

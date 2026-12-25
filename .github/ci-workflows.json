@@ -3,6 +3,14 @@
   "coordinator": ".github/workflows/ci.yml",
   "aggregate": "ci-gate",
   "workflows": {
+    ".github/workflows/build-release.yml": {
+      "owner": "@anulum",
+      "category": "release",
+      "jobs": [
+        "build",
+        "sign"
+      ]
+    },
     ".github/workflows/ci-coverage.yml": {
       "owner": "@anulum",
       "category": "coverage",
@@ -158,6 +166,7 @@
       "owner": "@anulum",
       "category": "publication",
       "jobs": [
+        "rebuild",
         "pypi"
       ]
     },
@@ -172,6 +181,7 @@
       "owner": "@anulum",
       "category": "release",
       "jobs": [
+        "files",
         "release"
       ]
     },

@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-import re
 import ssl
 import subprocess
 import sys
@@ -26,6 +25,7 @@ from hang_guard import HANG_GUARD_SECONDS
 from tls_origin import issue_certificate
 from trivy_installer_support import Response, release_transport
 
+from tools.ci_workflows import read_workflow
 from tools.compare_release_assets import main
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -161,16 +161,15 @@ def test_the_step_of_the_publication_ends_with_the_result(
     dist: Path, origin: tuple[ssl.SSLContext, Path], same: bool
 ) -> None:
     """The script that the workflow holds runs unchanged on the built files."""
-    workflow = (_ROOT / ".github/workflows/publish.yml").read_text(encoding="utf-8")
-    step = workflow.split("- name: Verify distributions match release assets\n")[1]
-    script = re.split(r"^      - ", step.split("        run: |\n")[1], flags=re.MULTILINE)[0]
+    step = read_workflow(_ROOT / ".github/workflows/publish.yml")["jobs"]["rebuild"]["steps"][-1]
+    assert step["name"] == "Verify distributions match release assets"
     served = {
         f"{_RELEASE}/{name}": Response(data if same else data[::-1])
         for name, data in _FILES.items()
     }
     with release_transport(origin, served):
         completed = subprocess.run(
-            ["/bin/bash", "-c", script],
+            ["/bin/bash", "-c", step["run"]],
             cwd=dist.parent,
             env={
                 **os.environ,

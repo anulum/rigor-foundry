@@ -33,7 +33,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  pypi:
+  rebuild:
     if: >-
       github.actor == github.repository_owner &&
       github.event.repository.private == false &&
@@ -51,13 +51,6 @@ jobs:
       )
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    environment:
-      name: pypi
-      url: https://pypi.org/project/rigor-foundry/
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
     steps:
       - name: Harden the runner (egress audit)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -114,36 +107,51 @@ jobs:
           set -euo pipefail
           python -m tools.compare_release_assets --repository "$GITHUB_REPOSITORY" \
             --tag "$RELEASE_TAG" dist/*.whl dist/*.tar.gz
-      - uses: sigstore/gh-action-sigstore-python@790bc6befb9d733738f18d8f895854b453640ec9
+
+  pypi:
+    needs: rebuild
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/rigor-foundry/
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          inputs: >-
-            ./dist/*.tar.gz
-            ./dist/*.whl
-          release-signing-artifacts: false
-      - name: Isolate signing bundles
-        run: |
-          set -euo pipefail
-          mkdir --mode=0700 signing-bundles
-          bundle_count=$(find dist -maxdepth 1 -type f -name '*.sigstore.json' | wc -l)
-          test "$bundle_count" -eq 2
-          mv dist/*.sigstore.json signing-bundles/
-          test "$(find dist -maxdepth 1 -type f | wc -l)" -eq 2
-      - name: Attach signing bundles
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.release_tag }}
+          persist-credentials: false
+      - name: Download the files of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+        run: gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir release-files
+      - name: Compare the files with their list
+        working-directory: release-files
+        run: sha256sum --check --strict SHA256SUMS
+      - name: Take the distributions whose provenance names this release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
         run: |
           set -euo pipefail
-          bundle_count=$(
-            find signing-bundles -maxdepth 1 -type f -name '*.sigstore.json' | wc -l
-          )
-          test "$bundle_count" -eq 2
-          gh release upload "$RELEASE_TAG" signing-bundles/*.sigstore.json \
-            --clobber \
-            --repo "$GITHUB_REPOSITORY"
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
-        with:
-          subject-path: dist/*
+          commit="$(git rev-parse HEAD)"
+          mkdir --mode=0700 dist
+          for file in release-files/*.whl release-files/*.tar.gz; do
+            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" \
+              --bundle "release-files/rigor-foundry-$RELEASE_TAG-provenance.sigstore.json" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/build-release.yml" \
+              --signer-digest "$commit" --source-digest "$commit" \
+              --source-ref "refs/tags/$RELEASE_TAG" --deny-self-hosted-runners
+            mv -- "$file" dist/
+          done
+          test "$(find dist -maxdepth 1 -type f | wc -l)" -eq 2
       - uses: ./.github/actions/pypi-publish
         with:
           packages-dir: dist/

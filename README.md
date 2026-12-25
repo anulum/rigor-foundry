@@ -307,9 +307,10 @@ the [reproducible container build](docs/validation.md#reproducible-container-bui
   attestation profiles and the editor production dependency lock. It is
   available before release. See the [validation guide](docs/validation.md#pre-release-sbom).
 - Releases, when authorised after public-repository promotion, build wheel and
-  source distributions, run metadata checks and generate a CycloneDX SBOM. The
-  owner-gated OIDC publication job checks that the rebuilt distributions match
-  the GitHub Release assets byte for byte before signing, attestation and upload.
+  source distributions, run metadata checks and generate a CycloneDX SBOM. A job
+  apart from the build signs the provenance of every file. The publication rebuilds
+  the distributions, compares them with the release byte for byte and checks the
+  provenance before the owner-gated OIDC job uploads them.
 - Benchmark and effectiveness claims require committed methodology and measured
   evidence. No such performance claim is made by the migration baseline.
 

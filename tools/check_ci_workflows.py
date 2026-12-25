@@ -23,6 +23,12 @@ from tools.ci_native_workflows import (
     UNION_PREREQUISITE_STEP,
     check_native_jobs,
 )
+from tools.ci_release_workflows import (
+    BUILD_RELEASE_WORKFLOW,
+    RELEASE_FILES_CALL,
+    RELEASE_WORKFLOW,
+    check_release_build,
+)
 from tools.ci_workflows import (
     CI_WORKFLOWS,
     LINT_EXECUTABLES_STEP,
@@ -50,8 +56,8 @@ WORKFLOW_VALIDATION_STEP = {
     "shell": "bash",
     "run": r"""set -euo pipefail
 python -m tools.check_ci_workflows
-python -m ruff check --config 'lint.per-file-ignores={}' --config 'lint.ignore=[]' tools/test_shard_schedule.py tools/plan_test_shards.py tools/record_test_timings.py tools/ci_workflows.py tools/ci_native_workflows.py tools/check_ci_workflows.py tools/pytest_test_shards.py tools/test_shard_evidence.py tools/run_test_shard.py tools/combine_test_shards.py tests/test_test_shard_schedule.py tests/test_plan_test_shards.py tests/test_record_test_timings.py tests/test_ci_workflows.py tests/test_ci_native_workflows.py tests/test_check_ci_workflows.py tests/test_ci_workflow_steps.py tests/test_pytest_test_shards.py tests/test_test_shard_evidence.py tests/test_run_test_shard.py tests/test_combine_test_shards.py tests/test_ci_workflow.py tests/test_documentation_publication.py tests/test_packaging_contract.py tests/test_pypi_downloads.py tools/check_full_file_coverage.py tests/test_check_full_file_coverage.py tools/native_test_evidence.py tools/run_native_tests.py tools/pytest_native_tests.py tools/native_coverage.py tests/test_native_test_evidence.py tests/test_run_native_tests.py tests/test_pytest_native_tests.py tests/test_native_coverage.py tools/native_test_profiles.py tools/ordinary_coverage.py tests/test_native_test_profiles.py tests/test_ordinary_coverage.py tests/test_native_coverage_ownership.py tests/test_native_observation_identity.py tools/ci_editor_workflows.py tests/test_ci_editor_workflows.py tools/workflow_downloads.py tests/test_workflow_downloads.py tools/workflow_hardening.py tests/test_workflow_hardening.py
-python -m pytest tests/test_test_shard_schedule.py tests/test_plan_test_shards.py tests/test_record_test_timings.py tests/test_ci_workflows.py tests/test_ci_native_workflows.py tests/test_check_ci_workflows.py tests/test_ci_workflow_steps.py tests/test_pytest_test_shards.py tests/test_test_shard_evidence.py tests/test_run_test_shard.py tests/test_combine_test_shards.py tests/test_ci_workflow.py tests/test_documentation_publication.py tests/test_packaging_contract.py tests/test_pypi_downloads.py tests/test_check_full_file_coverage.py --cov=tools.test_shard_schedule --cov=test_test_shard_schedule --cov=tools.plan_test_shards --cov=test_plan_test_shards --cov=tools.record_test_timings --cov=test_record_test_timings --cov=tools.ci_workflows --cov=tools.ci_native_workflows --cov=test_ci_native_workflows --cov=tools.check_ci_workflows --cov=tools.pytest_test_shards --cov=tools.test_shard_evidence --cov=tools.run_test_shard --cov=tools.combine_test_shards --cov=test_ci_workflows --cov=test_check_ci_workflows --cov=test_ci_workflow_steps --cov=test_pytest_test_shards --cov=test_test_shard_evidence --cov=test_run_test_shard --cov=test_combine_test_shards --cov=test_ci_workflow --cov=test_documentation_publication --cov=test_packaging_contract --cov=test_pypi_downloads --cov=tools.check_full_file_coverage --cov=test_check_full_file_coverage tests/test_ci_editor_workflows.py --cov=tools.ci_editor_workflows --cov=test_ci_editor_workflows tests/test_workflow_downloads.py --cov=tools.workflow_downloads --cov=test_workflow_downloads tests/test_workflow_hardening.py --cov=tools.workflow_hardening --cov=test_workflow_hardening --cov-branch --cov-report=term-missing --cov-fail-under=100
+python -m ruff check --config 'lint.per-file-ignores={}' --config 'lint.ignore=[]' tools/test_shard_schedule.py tools/plan_test_shards.py tools/record_test_timings.py tools/ci_workflows.py tools/ci_native_workflows.py tools/check_ci_workflows.py tools/pytest_test_shards.py tools/test_shard_evidence.py tools/run_test_shard.py tools/combine_test_shards.py tests/test_test_shard_schedule.py tests/test_plan_test_shards.py tests/test_record_test_timings.py tests/test_ci_workflows.py tests/test_ci_native_workflows.py tests/test_check_ci_workflows.py tests/test_ci_workflow_steps.py tests/test_pytest_test_shards.py tests/test_test_shard_evidence.py tests/test_run_test_shard.py tests/test_combine_test_shards.py tests/test_ci_workflow.py tests/test_documentation_publication.py tests/test_packaging_contract.py tests/test_pypi_downloads.py tools/check_full_file_coverage.py tests/test_check_full_file_coverage.py tools/native_test_evidence.py tools/run_native_tests.py tools/pytest_native_tests.py tools/native_coverage.py tests/test_native_test_evidence.py tests/test_run_native_tests.py tests/test_pytest_native_tests.py tests/test_native_coverage.py tools/native_test_profiles.py tools/ordinary_coverage.py tests/test_native_test_profiles.py tests/test_ordinary_coverage.py tests/test_native_coverage_ownership.py tests/test_native_observation_identity.py tools/ci_editor_workflows.py tests/test_ci_editor_workflows.py tools/ci_release_workflows.py tests/test_ci_release_workflows.py tools/workflow_downloads.py tests/test_workflow_downloads.py tools/workflow_hardening.py tests/test_workflow_hardening.py
+python -m pytest tests/test_test_shard_schedule.py tests/test_plan_test_shards.py tests/test_record_test_timings.py tests/test_ci_workflows.py tests/test_ci_native_workflows.py tests/test_check_ci_workflows.py tests/test_ci_workflow_steps.py tests/test_pytest_test_shards.py tests/test_test_shard_evidence.py tests/test_run_test_shard.py tests/test_combine_test_shards.py tests/test_ci_workflow.py tests/test_documentation_publication.py tests/test_packaging_contract.py tests/test_pypi_downloads.py tests/test_check_full_file_coverage.py --cov=tools.test_shard_schedule --cov=test_test_shard_schedule --cov=tools.plan_test_shards --cov=test_plan_test_shards --cov=tools.record_test_timings --cov=test_record_test_timings --cov=tools.ci_workflows --cov=tools.ci_native_workflows --cov=test_ci_native_workflows --cov=tools.check_ci_workflows --cov=tools.pytest_test_shards --cov=tools.test_shard_evidence --cov=tools.run_test_shard --cov=tools.combine_test_shards --cov=test_ci_workflows --cov=test_check_ci_workflows --cov=test_ci_workflow_steps --cov=test_pytest_test_shards --cov=test_test_shard_evidence --cov=test_run_test_shard --cov=test_combine_test_shards --cov=test_ci_workflow --cov=test_documentation_publication --cov=test_packaging_contract --cov=test_pypi_downloads --cov=tools.check_full_file_coverage --cov=test_check_full_file_coverage tests/test_ci_editor_workflows.py --cov=tools.ci_editor_workflows --cov=test_ci_editor_workflows tests/test_ci_release_workflows.py --cov=tools.ci_release_workflows --cov=test_ci_release_workflows tests/test_workflow_downloads.py --cov=tools.workflow_downloads --cov=test_workflow_downloads tests/test_workflow_hardening.py --cov=tools.workflow_hardening --cov=test_workflow_hardening --cov-branch --cov-report=term-missing --cov-fail-under=100
 """,
 }
 
@@ -160,6 +166,11 @@ STANDALONE_EDITOR_CALL = {
     "if": "${{ !cancelled() && needs.hooks.outputs.editor_in_ci != 'true' }}",
     "uses": f"./{CI_WORKFLOWS['vscode']}",
 }
+CALLS = {
+    HOOK_WORKFLOW: {"editor": STANDALONE_EDITOR_CALL},
+    RELEASE_WORKFLOW: {"files": RELEASE_FILES_CALL},
+}
+"""Every workflow beside the coordinator that calls another one, with exactly its calls."""
 GATE_COMMAND = "set -euo pipefail\n" + "".join(
     'test "$' + name.upper() + '_RESULT" = success\n' for name in (*CI_WORKFLOWS, "required")
 )
@@ -269,7 +280,8 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
         if "workflow_call" in document.get("on", {})
     }
     _require(len(reusables) <= MAX_REUSABLE_WORKFLOWS)
-    _require(reusables == set(CI_WORKFLOWS.values()))
+    _require(reusables == {*CI_WORKFLOWS.values(), BUILD_RELEASE_WORKFLOW})
+    check_release_build((root / BUILD_RELEASE_WORKFLOW).read_text(encoding="utf-8"))
     for name, relative in CI_WORKFLOWS.items():
         document = documents[relative]
         _require(set(document) == {"name", "on", "permissions", "concurrency", "jobs"})
@@ -440,8 +452,7 @@ def _check_graph(root: Path, documents: dict[str, Any], records: dict[str, Any])
         if relative == ".github/workflows/ci.yml":
             continue
         calls = {name: job for name, job in document["jobs"].items() if "uses" in job}
-        allowed = {"editor": STANDALONE_EDITOR_CALL} if relative == HOOK_WORKFLOW else {}
-        _require(calls == allowed)
+        _require(calls == CALLS.get(relative, {}))
 
 
 def ci_workflow_errors(root: Path = ROOT) -> list[str]:

@@ -1,0 +1,193 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — Tests of the workflows that build, sign and draft a release
+"""Hold the real release workflows to the release gate, and run their own scripts."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+from hang_guard import HANG_GUARD_SECONDS
+from release_workflow_support import changed
+from repository_audit_git_repository import GitRepository
+from test_ci_workflows import copy_workflow_repository
+
+from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.standards_release_workflow import SAME_REPOSITORY, release_shape
+from rigor_foundry.tier0_repository import RepoKind, read_committed_tree
+from tools._repository import ROOT
+from tools.check_ci_workflows import ci_workflow_errors
+from tools.ci_release_workflows import (
+    BUILD_RELEASE_WORKFLOW,
+    RELEASE_FILES_CALL,
+    RELEASE_WORKFLOW,
+    check_release_build,
+)
+from tools.ci_workflows import read_workflow
+
+LISTED = {
+    "rigor_foundry-9.9.9-py3-none-any.whl": b"wheel",
+    "rigor_foundry-9.9.9.tar.gz": b"source",
+    "rigor-foundry.cdx.json": b"{}",
+    "SOURCE_COMMIT": b"0" * 40,
+}
+
+
+def test_the_release_gate_qualifies_the_real_release_workflows(tmp_path: Path) -> None:
+    """Commit both workflows as they are and read them as the gate reads a release."""
+    repository = GitRepository.create(tmp_path / "rigor-foundry")
+    for relative in (BUILD_RELEASE_WORKFLOW, RELEASE_WORKFLOW):
+        repository.write_text(relative, (ROOT / relative).read_text(encoding="utf-8"))
+    commit = repository.commit()
+    shape = release_shape(
+        read_committed_tree(GitRunner(), "rigor-foundry", repository.root, RepoKind.FLAGSHIP),
+        github="anulum/rigor-foundry",
+        source_commit=commit,
+        tag_name="v9.9.9",
+        caller_path=RELEASE_WORKFLOW,
+        policy=None,
+    )
+    assert (shape.classification, shape.reasons) == (SAME_REPOSITORY, ())
+
+
+def test_a_version_tag_of_the_owner_is_the_only_caller() -> None:
+    """The caller passes nothing in, and the draft job takes the files after the signature."""
+    release = read_workflow(ROOT / RELEASE_WORKFLOW)
+    assert release["on"] == {"push": {"tags": ["v*"]}, "workflow_dispatch": None}
+    assert release["permissions"] == {"contents": "read"}
+    assert release["jobs"]["files"] == RELEASE_FILES_CALL
+    draft = release["jobs"]["release"]
+    assert (draft["needs"], draft["permissions"]) == ("files", {"contents": "write"})
+    assert not any(step.get("uses", "").startswith("actions/checkout@") for step in draft["steps"])
+    assert draft["steps"][-1]["with"] == {
+        "draft": True,
+        "generate_release_notes": True,
+        "fail_on_unmatched_files": True,
+        "files": "release-files/*\nrelease-provenance/*\n",
+    }
+
+
+def test_every_file_that_the_draft_holds_is_signed() -> None:
+    """The signed files and the drafted files are one folder, filled by one artifact."""
+    steps = read_workflow(ROOT / BUILD_RELEASE_WORKFLOW)["jobs"]["sign"]["steps"]
+    draft = read_workflow(ROOT / RELEASE_WORKFLOW)["jobs"]["release"]["steps"]
+    assert steps[3]["with"] == {"subject-path": "release-files/*"}
+    assert steps[1] == draft[1]
+    assert steps[1]["with"] == {"name": "release-files", "path": "release-files/"}
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ("  workflow_call:\n", "  workflow_call:\n    inputs: {}\n", "another form"),
+        ("  workflow_call:\n", "  workflow_call:\n  push:\n", "another form"),
+        ("  workflow_call:\n", "  push:\n", "another form"),
+        ("  workflow_call:\n", "  workflow_call: {}\n", "another form"),
+        ("jobs:\n", "env:\n  LANG: C\njobs:\n", "another form"),
+        ("permissions:\n  contents: read\n", "permissions: write-all\n", "other-permissions"),
+        ("      attestations: write\n", "", "signing-permissions"),
+        ("    needs: build\n", "", "one-signing-job"),
+        ("    timeout-minutes: 10\n", "    container: alpine\n", "signing-job-apart"),
+        ('          cp "$BUNDLE"', '          mv "$BUNDLE"', "signing-commands"),
+    ],
+)
+def test_a_change_that_the_gate_would_refuse_is_found_before_a_release(
+    old: str, new: str, message: str
+) -> None:
+    """Change one place of the real workflow; the message names the broken condition."""
+    text = (ROOT / BUILD_RELEASE_WORKFLOW).read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        check_release_build(changed((old, new), text=text))
+
+
+@pytest.mark.parametrize(
+    ("workflow", "old", "new"),
+    [
+        (
+            RELEASE_WORKFLOW,
+            "      id-token: write\n",
+            "      id-token: write\n      packages: write\n",
+        ),
+        (RELEASE_WORKFLOW, "build-release.yml\n", "build-release.yml\n    secrets: inherit\n"),
+        (RELEASE_WORKFLOW, "github.actor == github.repository_owner", "true"),
+        (BUILD_RELEASE_WORKFLOW, "    needs: build\n", ""),
+        (
+            ".github/workflows/sbom.yml",
+            "\njobs:\n",
+            f"\njobs:\n  files:\n    uses: ./{BUILD_RELEASE_WORKFLOW}\n",
+        ),
+    ],
+)
+def test_the_workflow_guard_refuses_another_caller_or_another_build(
+    tmp_path: Path, workflow: str, old: str, new: str
+) -> None:
+    """Change one real workflow of a copied repository; the guard of every commit refuses."""
+    root = copy_workflow_repository(tmp_path)
+    assert ci_workflow_errors(root) == []
+    inventory = root / ".github/ci-workflows.json"
+    if workflow.endswith("sbom.yml"):
+        records = json.loads(inventory.read_text(encoding="utf-8"))
+        records["workflows"][workflow]["jobs"].insert(0, "files")
+        inventory.write_text(json.dumps(records), encoding="utf-8")
+    path = root / workflow
+    path.write_text(changed((old, new), text=path.read_text(encoding="utf-8")), encoding="utf-8")
+    assert ci_workflow_errors(root)
+
+
+def _run(step: dict[str, Any], folder: Path, **variables: str) -> int:
+    """Run the script of one step in its working directory below a folder."""
+    completed = subprocess.run(
+        ["/bin/bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]],
+        cwd=folder / step.get("working-directory", "."),
+        env={"PATH": os.environ["PATH"], **variables},
+        capture_output=True,
+        timeout=HANG_GUARD_SECONDS,
+        check=False,
+    )
+    return completed.returncode
+
+
+@pytest.mark.parametrize(
+    ("change", "code"), [("none", 0), ("other-bytes", 1), ("missing", 1), ("bad-line", 1)]
+)
+def test_changed_files_never_reach_the_signature(tmp_path: Path, change: str, code: int) -> None:
+    """The check before the signature and the one before the draft are the same command."""
+    folder = tmp_path / "release-files"
+    folder.mkdir()
+    lines = []
+    for name, data in LISTED.items():
+        (folder / name).write_bytes(data)
+        lines.append(f"{hashlib.sha256(data).hexdigest()}  {name}\n")
+    if change == "other-bytes":
+        (folder / "rigor-foundry.cdx.json").write_bytes(b"[]")
+    if change == "missing":
+        (folder / "SOURCE_COMMIT").unlink()
+    if change == "bad-line":
+        lines.append("no digest\n")
+    (folder / "SHA256SUMS").write_text("".join(lines), encoding="utf-8")
+    sign = read_workflow(ROOT / BUILD_RELEASE_WORKFLOW)["jobs"]["sign"]["steps"][2]
+    draft = read_workflow(ROOT / RELEASE_WORKFLOW)["jobs"]["release"]["steps"][3]
+    assert sign == draft
+    assert _run(sign, tmp_path) == code
+
+
+def test_the_bundle_is_named_after_the_release(tmp_path: Path) -> None:
+    """The publication looks for exactly this name beside the release's files."""
+    bundle = tmp_path / "attestation.json"
+    bundle.write_bytes(b"signed")
+    step = read_workflow(ROOT / BUILD_RELEASE_WORKFLOW)["jobs"]["sign"]["steps"][4]
+    assert _run(step, tmp_path, BUNDLE=str(bundle), GITHUB_REF_NAME="v9.9.9") == 0
+    name = "rigor-foundry-v9.9.9-provenance.sigstore.json"
+    assert (tmp_path / "release-provenance" / name).read_bytes() == b"signed"
+    publication = (ROOT / ".github/workflows/publish.yml").read_text(encoding="utf-8")
+    assert f"release-files/{name.replace('v9.9.9', '$RELEASE_TAG')}" in publication

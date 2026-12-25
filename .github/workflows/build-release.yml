@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — Build and sign the files of a release
+
+name: Build release
+
+# release.yml calls this workflow for a version tag. The files are built and signed here,
+# so the provenance names this workflow, and a caller can hand in neither files nor
+# digests to be signed: there are no inputs and no secrets. The signing job has no
+# checkout and no tool of the build; it checks the files against their list and signs them
+# and the list.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+# The caller holds a group of its own; the same name here would wait for itself.
+concurrency:
+  group: build-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12.16"
+          cache: pip
+          cache-dependency-path: |
+            requirements/bootstrap.txt
+            requirements/ci.txt
+            requirements/runtime.txt
+      - name: Build release artifacts
+        run: |
+          python -m pip install --require-hashes -r requirements/bootstrap.txt
+          python -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt
+          python -m tools.check_release_tag "$GITHUB_REF_NAME"
+          python -m tools.check_changelog --release "${GITHUB_REF_NAME#v}"
+          python -m build --no-isolation
+          python -m tools.check_distribution_metadata --prepare dist/*.whl
+          python -m twine check dist/*
+          test "$(find dist -maxdepth 1 -type f -name '*.whl' | wc -l)" -eq 1
+          test "$(find dist -maxdepth 1 -type f -name '*.tar.gz' | wc -l)" -eq 1
+      - name: Inventory installed release runtime
+        run: |
+          runtime="$RUNNER_TEMP/rigor-release-runtime"
+          python -m venv --without-pip "$runtime"
+          python -m pip --python "$runtime" install \
+            --require-hashes --only-binary=:all: -r requirements/runtime.txt
+          python -m pip --python "$runtime" install --no-index --no-deps dist/*.whl
+          python -m pip --python "$runtime" check
+          env -u SOURCE_DATE_EPOCH cyclonedx-py environment "$runtime/bin/python" \
+            --pyproject pyproject.toml --mc-type library --sv 1.6 --output-reproducible \
+            --output-file dist/rigor-foundry.cdx.json
+      - name: Bind release files to source and checksums
+        working-directory: dist
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf '%s\n' "$GITHUB_SHA" > SOURCE_COMMIT
+          sha256sum -- *.whl *.tar.gz rigor-foundry.cdx.json SOURCE_COMMIT > SHA256SUMS
+          sha256sum --strict --check SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-files
+          path: dist/
+          if-no-files-found: error
+
+  sign:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      attestations: write
+      contents: read
+      id-token: write
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-files
+          path: release-files/
+      - name: Compare the files with their list
+        working-directory: release-files
+        run: sha256sum --check --strict SHA256SUMS
+      - name: Sign the provenance of every file
+        id: provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: release-files/*
+      - name: Name the bundle after the release
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          mkdir -p release-provenance
+          cp "$BUNDLE" "release-provenance/rigor-foundry-${GITHUB_REF_NAME}-provenance.sigstore.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-provenance
+          path: release-provenance/
+          if-no-files-found: error

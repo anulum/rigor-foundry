@@ -37,6 +37,7 @@ REQUIRED_PATHS = (
     ".github/pull_request_template.md",
     ".github/release.yml",
     ".github/workflows/ci.yml",
+    ".github/workflows/build-release.yml",
     ".github/workflows/codeql.yml",
     ".github/workflows/dependency-review.yml",
     ".github/workflows/clusterfuzzlite.yml",

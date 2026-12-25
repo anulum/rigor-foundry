@@ -321,7 +321,7 @@ def test_repository_guard_clis_validate_release_tag(
     assert (completed.returncode, completed.stdout, completed.stderr) == (code, output, "")
 
 
-@pytest.mark.parametrize("workflow", ["release.yml", "docker.yml", "publish.yml"])
+@pytest.mark.parametrize("workflow", ["build-release.yml", "docker.yml", "publish.yml"])
 @pytest.mark.parametrize("tag", ["v1.0.0", "v9.9.9"])
 def test_repository_guard_clis_replay_release_workflow(
     release_repository: Path, workflow: str, tag: str

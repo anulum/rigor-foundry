@@ -85,7 +85,7 @@ def test_fresh_git_checkout_keeps_local_inputs_out_of_index(tmp_path: Path) -> N
 
 def test_tagged_release_inventories_the_locked_installed_wheel() -> None:
     """The release workflow inventories a real installation and binds its four inputs."""
-    job = read_workflow(ROOT / ".github/workflows/release.yml")["jobs"]["release"]
+    job = read_workflow(ROOT / ".github/workflows/build-release.yml")["jobs"]["build"]
     steps = {step["name"]: step for step in job["steps"] if "run" in step}
     inventory = steps["Inventory installed release runtime"]["run"]
     assert 'python -m venv --without-pip "$runtime"' in inventory
@@ -451,7 +451,7 @@ def test_ci_grants_user_namespaces_only_to_bubblewrap() -> None:
         ".github/workflows/docs.yml",
         ".github/workflows/pre-commit.yml",
         ".github/workflows/security.yml",
-        ".github/workflows/release.yml",
+        ".github/workflows/build-release.yml",
         ".github/workflows/publish.yml",
         ".github/workflows/fuzz.yml",
         "action.yml",

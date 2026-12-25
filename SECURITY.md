@@ -89,8 +89,10 @@ reviews prioritise:
   recovery path accepts the named tag or the repository default branch as its
   dispatch ref, then checks out the fully qualified release tag and verifies
   its published release. Package content always comes from that tag. Both
-  rebuilt distributions must match the published release assets byte for byte
-  before the job signs or publishes them.
+  rebuilt distributions must match the published release assets byte for byte.
+  The job that holds the publishing identity builds nothing: it takes the two
+  released files only when their provenance names this release's commit, its tag,
+  `build-release.yml` and a runner that GitHub hosts.
   Required-reviewer environment protection remains a separate
   promotion gate.
 

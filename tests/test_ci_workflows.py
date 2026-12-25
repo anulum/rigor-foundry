@@ -68,6 +68,7 @@ def copy_workflow_repository(destination: Path) -> Path:
         "tools/ci_workflows.py",
         "tools/ci_native_workflows.py",
         "tools/ci_editor_workflows.py",
+        "tools/ci_release_workflows.py",
         "tools/check_ci_workflows.py",
         "tools/check_action_pins.py",
         "tools/workflow_downloads.py",

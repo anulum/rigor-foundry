@@ -258,8 +258,19 @@ The pre-release workflow supplies the separate optional provenance inventory.
 
 Download the wheel, source distribution, SBOM, `SOURCE_COMMIT` and
 `SHA256SUMS` into the same directory. Run `sha256sum --strict --check SHA256SUMS`
-there and compare `SOURCE_COMMIT` with the expected release commit. Use the
-published signatures and provenance to authenticate the release.
+there and compare `SOURCE_COMMIT` with the expected release commit.
+
+Releases after 1.0.0 also carry `rigor-foundry-<tag>-provenance.sigstore.json`, one
+signed SLSA provenance for every other file of the release, `SHA256SUMS` included. Check
+each file with the GitHub CLI and the commit that you expect:
+
+```bash
+gh attestation verify rigor_foundry-1.1.0-py3-none-any.whl --repo anulum/rigor-foundry \
+  --bundle rigor-foundry-v1.1.0-provenance.sigstore.json \
+  --signer-workflow anulum/rigor-foundry/.github/workflows/build-release.yml \
+  --signer-digest "$commit" --source-digest "$commit" \
+  --source-ref refs/tags/v1.1.0 --deny-self-hosted-runners
+```
 
 ## Reproducible container build
 
@@ -339,17 +350,14 @@ status text that publication would contradict. Automated package publication
 uses the repository owner actor; an explicitly confirmed owner-only dispatch is
 available for recovery from the named tag or the repository default branch,
 always checks out its fully qualified tag ref, and first verifies an existing
-published GitHub Release. The job compares the rebuilt wheel and source
-distribution byte for byte with the same-named downloads from that release.
-Missing or different assets stop the job before signing. The publication job's
-write permission is limited to attaching Sigstore bundles to that release.
-The signing action's native release
-uploader is disabled because its upload set includes signed inputs and source
-archives. Both paths require exactly two generated package bundles, move them
-out of the distribution directory, and revalidate the wheel and source
-distribution before attestation and publication. One repository-controlled
-upload attaches only those two bundle paths. Checkout credentials are not
-persisted. The PyPI environment normally admits only `v*` tags; default-branch
+published GitHub Release. A job without any write permission rebuilds the wheel
+and the source distribution and compares them byte for byte with the same-named
+downloads from that release. Missing or different assets stop the publication. The
+job with the publishing identity builds nothing. It downloads the release, checks
+`SHA256SUMS`, and takes the two distributions only when the provenance beside them
+names the build workflow of this repository, the tag's commit, the tag and a runner
+that GitHub hosts. A release without that provenance, such as 1.0.0, is not published
+again. Checkout credentials are not persisted. The PyPI environment normally admits only `v*` tags; default-branch
 recovery uses a time-bounded `main` deployment policy that is removed after the
 run. Required owner review remains active. See the repository
 [validation matrix](https://github.com/anulum/rigor-foundry/blob/main/VALIDATION.md).

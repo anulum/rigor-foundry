@@ -41,7 +41,7 @@ specified in [Security](security.md), the
 | Scanner → native analyser | A bounded read-only snapshot of clean tracked files | The analyser runs with explicit consent in a no-network Bubblewrap sandbox; its output is still untrusted. |
 | Operator → write path | An explicit command and an ignored destination | Writes are refused outside validated ignored paths. |
 | Signer → verifier | Signed packs, reviewer attestations, the key trust store | Only keys in the integrity-bound trust store; labels and digest-shaped strings grant nothing. |
-| Source → published artefact | Pinned actions, hash-locked dependencies, the base image, release assets | Publication needs an exact tag, an owner-published release and OIDC; rebuilt artefacts must match byte for byte. |
+| Source → published artefact | Pinned actions, hash-locked dependencies, the base image, release assets | Publication needs an exact tag, an owner-published release and OIDC. Rebuilt artefacts must match byte for byte, and their provenance must name the release. The files are signed in a job without a checkout and without a tool of the build. |
 
 ## Threats and controls
 

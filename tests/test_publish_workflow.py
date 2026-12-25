@@ -9,9 +9,12 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+import shlex
 
-ROOT = Path(__file__).resolve().parents[1]
+from tools._repository import ROOT
+from tools.ci_release_workflows import BUILD_RELEASE_WORKFLOW, RELEASE_WORKFLOW
+from tools.ci_workflows import read_workflow
+
 PUBLISH_WORKFLOW = ROOT / ".github" / "workflows" / "publish.yml"
 RELEASE_TAG_EXPRESSION = "${{ github.event.release.tag_name || inputs.release_tag }}"
 QUALIFIED_TAG_EXPRESSION = f"refs/tags/{RELEASE_TAG_EXPRESSION}"
@@ -37,7 +40,7 @@ def test_publish_workflow_has_owner_confirmed_manual_recovery() -> None:
     assert "github.ref_name == github.event.repository.default_branch" in workflow
     assert "inputs.confirm_public_pypi == 'publish'" in workflow
     assert "github.event.release.author.login" not in workflow
-    assert workflow.count(RELEASE_TAG_EXPRESSION) == 5
+    assert workflow.count(RELEASE_TAG_EXPRESSION) == 7
 
 
 def test_publish_workflow_requires_a_published_release_and_oidc() -> None:
@@ -51,17 +54,9 @@ def test_publish_workflow_requires_a_published_release_and_oidc() -> None:
     assert "select(.isDraft == false and .publishedAt != null)" in workflow
     assert 'test "$published_tag" = "$RELEASE_TAG"' in workflow
     assert "name: pypi" in workflow
-    assert (
-        "    permissions:\n"
-        "      contents: write\n"
-        "      id-token: write\n"
-        "      attestations: write\n"
-    ) in workflow
-    assert f"          ref: {QUALIFIED_TAG_EXPRESSION}" in workflow
+    assert workflow.count(f"          ref: {QUALIFIED_TAG_EXPRESSION}") == 2
     assert f"          ref: {RELEASE_TAG_EXPRESSION}" not in workflow
-    assert "          persist-credentials: false" in workflow
-    assert "release-signing-artifacts: false" in workflow
-    assert "release-signing-artifacts: true" not in workflow
+    assert workflow.count("          persist-credentials: false") == 2
     assert "uses: ./.github/actions/pypi-publish" in workflow
     publisher = (ROOT / ".github/actions/pypi-publish/action.yml").read_text(encoding="utf-8")
     assert (
@@ -71,39 +66,77 @@ def test_publish_workflow_requires_a_published_release_and_oidc() -> None:
     assert "password:" not in workflow
 
 
-def test_publish_workflow_checks_release_asset_bytes_before_signing() -> None:
-    """Require both exact released distributions before signature generation."""
+def test_the_job_with_the_publishing_identity_builds_nothing() -> None:
+    """Rebuild in a job that can write nothing; publish in one that runs no build tool."""
+    workflow = read_workflow(PUBLISH_WORKFLOW)
+    assert workflow["permissions"] == {"contents": "read"}
+    rebuild, publish = workflow["jobs"]["rebuild"], workflow["jobs"]["pypi"]
+    assert list(workflow["jobs"]) == ["rebuild", "pypi"]
+    assert "permissions" not in rebuild
+    assert publish["needs"] == "rebuild"
+    assert "if" not in publish
+    assert publish["permissions"] == {"contents": "read", "id-token": "write"}
+    assert publish["environment"]["name"] == "pypi"
+    used = [step["uses"].split("@")[0] for step in publish["steps"] if "uses" in step]
+    assert used == [
+        "step-security/harden-runner",
+        "actions/checkout",
+        "./.github/actions/pypi-publish",
+    ]
+    text = _workflow_text()
+    for signer in ("actions/attest", "gh-action-sigstore-python", "gh release upload"):
+        assert signer not in text
+
+
+def test_the_rebuilt_files_equal_the_release_before_anything_is_published() -> None:
+    """Compare both exact released distributions with an independent build."""
     workflow = _workflow_text()
     build_step = workflow.index("name: Build and validate distributions")
     verify_step = workflow.index("name: Verify distributions match release assets")
-    sign_step = workflow.index("uses: sigstore/gh-action-sigstore-python@")
+    publish_job = workflow.index("\n  pypi:\n")
 
-    assert build_step < verify_step < sign_step
-    guard = workflow[verify_step:sign_step]
+    assert build_step < verify_step < publish_job
+    guard = workflow[verify_step:publish_job]
     assert f"RELEASE_TAG: {RELEASE_TAG_EXPRESSION}" in guard
     assert "set -euo pipefail" in guard
     assert 'python -m tools.compare_release_assets --repository "$GITHUB_REPOSITORY"' in guard
     assert '--tag "$RELEASE_TAG" dist/*.whl dist/*.tar.gz' in guard
 
 
-def test_publish_workflow_keeps_signatures_out_of_distribution_uploads() -> None:
-    """Sigstore bundles leave ``dist`` before attestation and publication."""
-    workflow = _workflow_text()
-
-    isolate_step = workflow.index("name: Isolate signing bundles")
-    attest_step = workflow.index("actions/attest-build-provenance@")
-    publish_step = workflow.index("uses: ./.github/actions/pypi-publish")
-
-    assert isolate_step < attest_step < publish_step
-    assert "mkdir --mode=0700 signing-bundles" in workflow
-    assert "mv dist/*.sigstore.json signing-bundles/" in workflow
-    assert 'test "$(find dist -maxdepth 1 -type f | wc -l)" -eq 2' in workflow
-    assert "name: Attach signing bundles" in workflow
-    assert "name: Attach recovery signing bundles" not in workflow
-    assert "if: github.event_name == 'workflow_dispatch'" not in workflow
-    assert f"          RELEASE_TAG: {RELEASE_TAG_EXPRESSION}" in workflow
-    assert 'test "$bundle_count" -eq 2' in workflow
-    assert 'gh release upload "$RELEASE_TAG" signing-bundles/*.sigstore.json' in workflow
-    assert workflow.count("gh release upload") == 1
-    assert "--clobber" in workflow
-    assert "softprops/action-gh-release@" not in workflow
+def test_only_files_with_the_provenance_of_this_release_are_published() -> None:
+    """The provenance binds the signing workflow, the commit, the tag and a hosted runner."""
+    steps = read_workflow(PUBLISH_WORKFLOW)["jobs"]["pypi"]["steps"]
+    assert "gh release download" in steps[2]["run"]
+    assert steps[3] == read_workflow(ROOT / RELEASE_WORKFLOW)["jobs"]["release"]["steps"][3]
+    step = steps[4]
+    script = step["run"].replace("\\\n", " ")
+    assert step["env"]["RELEASE_TAG"] == RELEASE_TAG_EXPRESSION
+    assert script.startswith("set -euo pipefail\n")
+    verify = next(line for line in script.split("\n") if "gh attestation verify" in line)
+    assert shlex.split(verify) == [
+        "gh",
+        "attestation",
+        "verify",
+        "$file",
+        "--repo",
+        "$GITHUB_REPOSITORY",
+        "--bundle",
+        "release-files/rigor-foundry-$RELEASE_TAG-provenance.sigstore.json",
+        "--signer-workflow",
+        f"$GITHUB_REPOSITORY/{BUILD_RELEASE_WORKFLOW}",
+        "--signer-digest",
+        "$commit",
+        "--source-digest",
+        "$commit",
+        "--source-ref",
+        "refs/tags/$RELEASE_TAG",
+        "--deny-self-hosted-runners",
+    ]
+    before, after = script.split(verify)
+    assert 'commit="$(git rev-parse HEAD)"\n' in before
+    assert "for file in release-files/*.whl release-files/*.tar.gz; do\n" in before
+    assert after.split("\n")[1:-1] == [
+        '  mv -- "$file" dist/',
+        "done",
+        'test "$(find dist -maxdepth 1 -type f | wc -l)" -eq 2',
+    ]

@@ -96,11 +96,18 @@ and archive members as adversarial input.
   must be untracked and ignored. The system pre-commit hook requires a
   separately hash-locked RigorFoundry installation. Both defaults are
   observe-only and carry no promotion or remediation command.
+- `build-release.yml` builds and signs the files of a release for a version tag. It
+  takes no input. Its signing job has no checkout and no tool of the build; it holds
+  only `id-token: write`, `attestations: write` and `contents: read`. The CI workflow
+  guard reads this workflow with the code of the release gate, so a change that the
+  gate would refuse is found before a release.
 - Package publication uses a protected OIDC environment rather than a stored
-  package credential. The rebuilt wheel and source distribution must match the
-  same-named published GitHub Release assets before signing. The comparison
-  fetches them with `python -m tools.compare_release_assets`, which repeats a
-  failed transfer but no comparison.
+  package credential. One job, which can write nothing, rebuilds the wheel and the
+  source distribution, and both must match the same-named published GitHub Release
+  assets. The comparison fetches them with `python -m tools.compare_release_assets`,
+  which repeats a failed transfer but no comparison. The job with the publishing
+  identity then downloads the release, checks `SHA256SUMS` and the provenance of both
+  files, and uploads them.
 
 ## Dependency advisory audits
 
