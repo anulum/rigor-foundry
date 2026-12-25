@@ -224,7 +224,7 @@ def audit_repository(
     snapshot = Tier0Snapshot(
         remote=remote or RemoteFacts(),
         pypi_published=pypi_published,
-        release_tags=committed.release_tags(),
+        release_tags=tuple(committed.release_tags()),
         approved_decision_digests=frozenset(named.values()),
         row_exceptions=row_exceptions,
         slsa_verification_packets=(

@@ -22,7 +22,13 @@ from importlib import resources
 from typing import Final
 
 RULE_MODULES: Final = (
+    "jcs",
     "language_capabilities",
+    "model_primitives",
+    "same_repository_signer",
+    "signing_commands",
+    "standards_release_records",
+    "standards_release_workflow",
     "tier0_commit_hooks",
     "tier0_core_evidence",
     "tier0_core_languages",

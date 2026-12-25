@@ -193,7 +193,21 @@ started the core rows and the languages of the first-party source. Under
   out. See [Rows that do not apply by decision](#rows-that-do-not-apply-by-decision).
 - **The evidence folder** (`--evidence-root`) is searched for sealed SLSA
   verification packets. Release row R02 is `y` only when one of them verifies the
-  repository's signer workflow.
+  newest release against the signer workflow that this release called.
+    - The newest release is the `v*` tag with the highest version in the audited history.
+      Its workflows are read at its commit, so a later repair of a workflow changes
+      nothing about it.
+    - The release gate and this row read a build workflow of the repository with the
+      same code. A local call has to hold every condition of `qualifying-same-repository`
+      in [the release gate](#standards-audit-provisional). A call by commit stays `check`, because
+      only a reviewed policy entry can show that such a workflow builds what it signs.
+    - A packet for the repository's own workflow holds a `gh attestation verify` command
+      with `--signer-digest` and `--source-digest` (both the release's commit),
+      `--source-ref refs/tags/<tag>` and `--deny-self-hosted-runners`, beside `--repo`,
+      `--signer-workflow` and `--bundle`. A packet for the SLSA generator holds a
+      `slsa-verifier verify-artifact` command with `--source-uri` and `--source-tag`.
+    - Without a tag, or in a shallow clone, no release is known. The row then reads the
+      audited commit and is at most `check`.
 - **An allowed-signers file** (`--allowed-signers`) is the SSH allowed-signers list
   against which the signed-head row reads the audited commit's signature. Without
   it, Git uses whatever the repository's or the host's configuration names, so the
@@ -584,7 +598,9 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   Releases are named by their Git tag. Each bundle is verified in process under the
   root for the release's repository, source commit and tag, and for a runner that
   GitHub hosts; no `gh` process runs and
-  no recorded output is trusted. The signed subjects must be exactly the
+  no recorded output is trusted. A recorded command may bind the signer digest, the
+  source digest and the source reference too, and end with `--deny-self-hosted-runners`,
+  so one record serves this gate and release row R02 of `tier0-audit`. The signed subjects must be exactly the
   distributions, the tag object must be the release's annotated tag held by the
   audited repository, and the source commit must be in the audited history. The
   block then reports the authenticated classification: `inline` when the

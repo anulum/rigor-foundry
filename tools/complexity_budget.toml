@@ -385,10 +385,6 @@ has_docstring_enforcement = 12
 packet_verifies_repo = 11
 parse_bundle_info = 16
 
-[ceilings."src/rigor_foundry/tier0_slsa_workflows.py"]
-_is_valid_reusable_build_attest_target = 11
-matching_l3_signer_workflows = 14
-
 [ceilings."src/rigor_foundry/tier0_workflow_yaml.py"]
 _consume_step_property = 15
 _parse_jobs_block = 15

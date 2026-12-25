@@ -137,9 +137,17 @@ def _tag_header(tree: CommittedTree, tag_object: str) -> dict[str, str]:
     return {key: fields.get(key, "") for key in ("object", "type", "tag")}
 
 
+_GH_BOUND: Final = {
+    "--signer-digest": "signer_digest",
+    "--source-digest": "source_digest",
+    "--source-ref": "source_ref",
+}
+"""Each option that binds a claim, and the claim it must name when it is given."""
 _GH_FLAGS: Final = frozenset(
-    {"--bundle", "--repo", "--signer-workflow", "--custom-trusted-root", "--format"}
+    {"--bundle", "--repo", "--signer-workflow", "--custom-trusted-root", "--format", *_GH_BOUND}
 )
+_GH_HOSTED: Final = "--deny-self-hosted-runners"
+"""The option without a value, accepted as the last word of a command."""
 
 
 def _dig(value: object, *keys: str) -> object:
@@ -209,7 +217,7 @@ def _verification_problem(
 ) -> str:
     """Return why one sealed ``gh`` verification does not bind, or ``""`` when it does."""
     command = list(item.command)
-    rest = command[4:]
+    rest = command[4:-1] if command[-1:] == [_GH_HOSTED] else command[4:]
     flags = dict(zip(rest[0::2], rest[1::2], strict=False))
     if (
         command[:3] != ["gh", "attestation", "verify"]
@@ -229,6 +237,10 @@ def _verification_problem(
         or flags.get("--repo") != github
         or flags.get("--signer-workflow") != signer
         or flags.get("--format") != "json"
+        or any(
+            flags.get(flag, signed.claims[of]) != signed.claims[of]
+            for flag, of in _GH_BOUND.items()
+        )
         or not path
         or paths.setdefault(path, item.bundle_sha256) != item.bundle_sha256
         or paths.setdefault(f"digest:{item.bundle_sha256}", path) != path

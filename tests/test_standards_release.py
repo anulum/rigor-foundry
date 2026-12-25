@@ -299,6 +299,11 @@ def _gh_cases() -> list[dict[str, Any]]:
         _changed(0, bundle_sha256="0" * 64),
         _changed(0, command=["git", *command[1:]]),
         _changed(0, command=[*command, "--extra"]),
+        _changed(0, command=[*command, "--deny-self-hosted-runners=false"]),
+        _changed(0, command=[*command, "--deny-self-hosted-runners", "--extra"]),
+        _changed(0, command=[*command, "--signer-digest", "a" * 40]),
+        _changed(0, command=[*command, "--source-digest", "a" * 40]),
+        _changed(0, command=[*command, "--source-ref", "refs/tags/other"]),
         _changed(0, command=[*command, "--unknown", "x"]),
         _changed(0, command=[*command, "--repo", "pypa/build"]),
         _changed_command(0, 3, "other.whl"),
@@ -332,6 +337,21 @@ def test_the_real_gh_record_binds_and_a_foreign_one_is_reported(tree: CommittedT
     assert "release-gh-record-mismatch" not in _codes(_block(tree, _inputs()))
     unnamed = _inputs(verification=PinnedInput(packet(gh_verification_record_sha256="0" * 64)))
     assert "release-gh-record-mismatch" in _codes(_block(tree, unnamed))
+
+
+def test_a_gh_command_may_also_bind_the_commit_the_tag_and_the_runner(tree: CommittedTree) -> None:
+    """The audit's release row asks for these options, so one record serves both."""
+    record = json.loads(gh_record())
+    bound = ["--signer-digest", SOURCE, "--source-digest", SOURCE]
+    bound += ["--source-ref", "refs/tags/1.4.4", "--deny-self-hosted-runners"]
+    for verification in record["verifications"]:
+        verification["command"] += bound
+    data = json.dumps(record).encode()
+    inputs = _inputs(
+        verification=PinnedInput(packet(gh_verification_record_sha256=digest(data))),
+        gh_record=PinnedInput(data),
+    )
+    assert "release-gh-record-mismatch" not in _codes(_block(tree, inputs))
 
 
 def test_a_historical_packet_has_no_publication_time_of_its_own(tree: CommittedTree) -> None:

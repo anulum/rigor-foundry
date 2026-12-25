@@ -5,21 +5,24 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Tier 0 v2 SLSA verification packets
-"""Read sealed SLSA verification packets and decide whether one verifies a repository (R02).
+"""Read sealed SLSA verification packets and decide whether one verifies a release (R02).
 
 Ported from the ecosystem's reviewed Tier 0 v2 checker (its R02 verification
 rules; sha256 ``78c962c9…``). A packet is a directory whose ``SHA256SUMS`` names
 and hashes every file. Its JSON files are attestation bundles; its other files
-are verification transcripts. A packet verifies a repository when one
+are verification transcripts. A packet verifies a release when one
 transcript segment runs ``gh attestation verify`` against a bundle of that
 repository's signer workflow, or ``slsa-verifier verify-artifact`` against a
 generator provenance of its source, with a matching subject digest and no
 failure in that segment.
 
-Two changes from the checker, neither altering a verdict: each file is read once
-and the same bytes are hashed and parsed, so no file can change between the two;
-and packets are found both directly under a group folder and one level deeper,
-under a project folder, which is where evidence is filed today. The module stays
+Three changes from the checker. Each file is read once and the same bytes are hashed and
+parsed, so no file can change between the two. Packets are found both directly under a
+group folder and one level deeper, under a project folder, which is where evidence is
+filed today. And the command has to bind the release, not only the repository: a packet
+of an earlier release proves nothing about the newest one. For ``gh`` that means the
+release's commit as signer and source digest, its tag as source reference and no
+self-hosted runner; for ``slsa-verifier`` its source tag. The module stays
 AGPL-3.0-or-later as one of RIGOR-FOUNDRY's hybrid modules, by the rights
 holder's decision recorded in ``REUSE.toml``.
 """
@@ -34,7 +37,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from .tier0_slsa_workflows import EXPECTED_OWNER
+from .tier0_slsa_workflows import EXPECTED_OWNER, Release
 
 SLSA_EVIDENCE_NAME_RE = re.compile(
     r"(?:attest|slsa|provenance|(?<![a-z0-9])r02(?![a-z0-9]))", re.IGNORECASE
@@ -346,7 +349,7 @@ def bundle_matches_signer_predicate(info: BundleInfo, kind: str, slug: str, work
     info : BundleInfo
         The bundle.
     kind : str
-        ``reusable`` or ``generator``.
+        ``same-repository`` or ``generator``.
     slug : str
         The repository's lower-case name.
     workflow : str
@@ -355,10 +358,10 @@ def bundle_matches_signer_predicate(info: BundleInfo, kind: str, slug: str, work
     Returns
     -------
     bool
-        For a reusable workflow, whether a predicate names the repository and the
-        workflow file; for the generator, whether one names the SLSA generator.
+        For the repository's own workflow, whether a predicate names the repository and
+        the workflow file; for the generator, whether one names the SLSA generator.
     """
-    if kind == "reusable":
+    if kind == "same-repository":
         relative = ".github/workflows/" + workflow.split("/.github/workflows/", 1)[1].lower()
         reference = f"{EXPECTED_OWNER}/{slug}"
         return any(
@@ -369,10 +372,26 @@ def bundle_matches_signer_predicate(info: BundleInfo, kind: str, slug: str, work
     )
 
 
+def _given(command: str, option: str) -> list[str]:
+    """Return every value that a command gives an option."""
+    return re.findall(rf"(?:^|\s){option}(?:=|\s+)[\"']?([^\"'\s]+)", command)
+
+
+def _gh_binds(command: str, release: Release) -> bool:
+    """Return whether ``gh`` was told to accept only the release's commit, tag and runner."""
+    runners = re.findall(r"(?:^|\s)--deny-self-hosted-runners(\S*)", command)
+    return (
+        _given(command, "--signer-digest") == [release.commit]
+        and _given(command, "--source-digest") == [release.commit]
+        and _given(command, "--source-ref") == [f"refs/tags/{release.tag}"]
+        and runners in ([""], ["=true"])
+    )
+
+
 def packet_verifies_repo(
-    packet: VerifiedPacket, slug: str, matches: list[tuple[str, str]]
+    packet: VerifiedPacket, slug: str, matches: list[tuple[str, str]], release: Release
 ) -> bool:
-    """Return whether a packet verifies the repository against one of its signer workflows.
+    """Return whether a packet verifies a release against one of its signer workflows.
 
     Parameters
     ----------
@@ -381,12 +400,15 @@ def packet_verifies_repo(
     slug : str
         The repository's lower-case name.
     matches : list[tuple[str, str]]
-        The repository's signer workflows.
+        The signer workflows that the release calls, each with its kind. One of the kind
+        ``by-commit`` needs a reviewed policy entry, so no packet verifies it.
+    release : Release
+        The release's tag and commit, which the command has to name.
 
     Returns
     -------
     bool
-        Whether a segment without failure verifies a bundle of that repository's
+        Whether a segment without failure verifies a bundle of the release's own
         signer, or a generator provenance of its source, with a matching subject.
     """
     if not packet.artifact_digests:
@@ -414,6 +436,7 @@ def packet_verifies_repo(
             ),
         )
         for kind, workflow in matches
+        if kind == "same-repository"
     ]
     for text in packet.transcripts:
         joined = re.sub(r"\\\r?\n\s*", " ", text)
@@ -450,6 +473,7 @@ def packet_verifies_repo(
                     info is not None
                     and info.subject_digests & digests
                     and gh_repo_re.search(command)
+                    and _gh_binds(command, release)
                 ):
                     for kind, workflow, signer_re in signers:
                         if signer_re.search(command) and bundle_matches_signer_predicate(
@@ -473,6 +497,7 @@ def packet_verifies_repo(
                     info is not None
                     and info.subject_digests & digests
                     and slsa_src_re.search(command)
+                    and _given(command, "--source-tag") == [release.tag]
                     and bundle_matches_signer_predicate(info, "generator", slug, "")
                 ):
                     return True

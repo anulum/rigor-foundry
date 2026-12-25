@@ -21,13 +21,14 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from release_workflow_support import changed
 from tier0_release_support import (
-    SAMPLE_GH_BUNDLE,
+    OWN_BUILD,
     SAMPLE_SLSA_PROVENANCE,
-    VALID_CALLER_WF,
     VALID_GENERATOR_WF,
-    VALID_REUSABLE_WF,
+    committed_repository,
     git_runner,
+    make_gh_bundle,
     release_view,
     seal_packet,
     valid_gh_transcript,
@@ -44,7 +45,7 @@ from rigor_foundry.tier0_rules_r import R_ROWS, evaluate_release_rows
 from rigor_foundry.tier0_view import build_view
 
 RELEASE = ".github/workflows/release.yml"
-REUSABLE = ".github/workflows/reusable-build.yml"
+BUILD = ".github/workflows/build-release.yml"
 WORKFLOW = (
     "on: push\njobs:\n  release:\n    steps:\n"
     "      - run: pypa/gh-action-pypi-publish attest-build-provenance\n"
@@ -168,53 +169,67 @@ def test_the_image_scan_applies_to_images_that_someone_runs_or_receives(
 
 def test_slsa_provenance_is_pending_before_a_release(tmp_path: Path) -> None:
     """Ported: an unreleased repository with a signer workflow is ``pending``."""
-    files = {RELEASE: VALID_CALLER_WF, REUSABLE: VALID_REUSABLE_WF}
-    assert (
-        evaluate_release_rows(release_view(tmp_path / "demo", files, pypi=False))["R02"]
-        == "pending"
-    )
+    view = release_view(tmp_path / "demo", OWN_BUILD, pypi=False)
+    assert evaluate_release_rows(view)["R02"] == "pending"
 
 
-def test_slsa_provenance_needs_a_sealed_packet_for_the_signer(tmp_path: Path) -> None:
-    """Ported: the reusable pattern is ``check`` alone and ``y`` with a sealed packet that verifies it."""
-    files = {RELEASE: VALID_CALLER_WF, REUSABLE: VALID_REUSABLE_WF}
-    empty = tmp_path / "empty"
+def test_slsa_provenance_needs_a_sealed_packet_for_the_release(tmp_path: Path) -> None:
+    """The own workflow is ``check`` alone and ``y`` with a packet that names its commit."""
+    root, evidence, empty = tmp_path / "demo", tmp_path / "evidence", tmp_path / "empty"
+    repository = committed_repository(root, OWN_BUILD)
+    repository.git_command("tag", "-a", "-m", "release", "v0.1.0")
+    commit = repository.git_command("rev-parse", "HEAD").stdout.strip()
     (empty / "GROUP-A").mkdir(parents=True)
-    assert (
-        evaluate_release_rows(release_view(tmp_path / "a" / "demo", files, evidence=empty))["R02"]
-        == "check"
-    )
-    evidence = tmp_path / "evidence"
+    assert evaluate_release_rows(release_view(root, evidence=empty))["R02"] == "check"
+    transcript = valid_gh_transcript(reusable="build-release.yml", commit=commit)
+    bundle = make_gh_bundle(workflow=".github/workflows/build-release.yml")
     seal_packet(
         evidence / "GROUP-A" / "DEMO" / "slsa_attest_20261207T100000Z",
-        {"attestation-bundle.jsonl": SAMPLE_GH_BUNDLE, "verify.txt": valid_gh_transcript()},
+        {"attestation-bundle.jsonl": bundle, "verify.txt": transcript},
     )
-    assert (
-        evaluate_release_rows(release_view(tmp_path / "b" / "demo", files, evidence=evidence))[
-            "R02"
-        ]
-        == "y"
-    )
+    view = release_view(root, evidence=evidence)
+    assert evaluate_release_rows(view)["R02"] == "y"
+    unnamed = release_view(root, evidence=evidence, name="")
+    assert evaluate_release_rows(unnamed)["R02"] == "gap"
+    repository.git_command("tag", "v0.2.0")
+    assert evaluate_release_rows(release_view(root, evidence=evidence))["R02"] == "check"
 
 
-def test_slsa_provenance_generator_path_and_unnamed_trees(tmp_path: Path) -> None:
-    """Ported: the generator is ``y`` with its packet; a tree read without a name is never verified."""
+def test_slsa_provenance_reads_the_workflows_of_the_newest_release(tmp_path: Path) -> None:
+    """A repair after the release signs nothing, and a later change breaks no release."""
+    broken = {**OWN_BUILD, BUILD: changed(("needs: build", "needs: sign"))}
+    for name, first, later, status in (
+        ("a", OWN_BUILD, broken, "check"),
+        ("b", broken, OWN_BUILD, "gap"),
+    ):
+        root = tmp_path / name / "demo"
+        repository = committed_repository(root, first)
+        repository.git_command("tag", "v0.1.0")
+        repository.write_text(BUILD, later[BUILD])
+        repository.commit("later")
+        assert evaluate_release_rows(release_view(root))["R02"] == status
+
+
+def test_slsa_provenance_without_a_tag_reads_the_audited_commit(tmp_path: Path) -> None:
+    """A package on PyPI without a tag has no commit that a packet could name."""
     evidence = tmp_path / "evidence"
     seal_packet(
         evidence / "GROUP-A" / "slsa_verify_demo",
         {"multiple.intoto.jsonl": SAMPLE_SLSA_PROVENANCE, "verify.txt": valid_slsa_transcript()},
     )
-    files = {RELEASE: VALID_GENERATOR_WF}
-    view = release_view(tmp_path / "demo", files, evidence=evidence)
-    assert evaluate_release_rows(view)["R02"] == "y"
-    unnamed = release_view(tmp_path / "demo", evidence=evidence, name="")
+    root = tmp_path / "demo"
+    repository = committed_repository(root, {RELEASE: VALID_GENERATOR_WF})
+    assert evaluate_release_rows(release_view(root, evidence=evidence))["R02"] == "check"
+    repository.git_command("tag", "v0.1.0")
+    assert evaluate_release_rows(release_view(root, evidence=evidence))["R02"] == "y"
+    unnamed = release_view(root, evidence=evidence, name="")
     assert evaluate_release_rows(unnamed)["R02"] == "check"
 
 
 def test_slsa_provenance_reads_only_verified_packets_from_the_snapshot(tmp_path: Path) -> None:
     """A snapshot value that is not a verified packet is ignored."""
     root = tmp_path / "demo"
-    release_view(root, {RELEASE: VALID_GENERATOR_WF})
+    committed_repository(root, {RELEASE: VALID_GENERATOR_WF}).git_command("tag", "v0.1.0")
     committed = read_committed_tree(git_runner(), "demo", root, RepoKind.FLAGSHIP)
     snapshot = Tier0Snapshot(pypi_published=True, slsa_verification_packets=("not a packet",))
     assert evaluate_release_rows(build_view(committed, snapshot))["R02"] == "check"

@@ -22,6 +22,7 @@ import json
 from functools import cache
 from pathlib import Path
 
+from release_workflow_support import BUILD_RELEASE
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.git_provenance import GitRunner
@@ -42,6 +43,8 @@ SHA_WHEELS = "9f8e7d6c5b4a392817162534435261708998a7b6"
 SHA_GENERATOR = "b8c7d6e5f4a39281706f5e4d3c2b1a0987654321"
 WHEEL_DIGEST = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 OTHER_DIGEST = "1" * 64
+RELEASE_TAG = "v0.1.0"
+RELEASE_COMMIT = "c" * 40
 
 VALID_CALLER_WF = f"""name: Release
 on:
@@ -57,6 +60,15 @@ jobs:
       attestations: write
     uses: anulum/demo/.github/workflows/reusable-build.yml@{SHA_REUSABLE}
 """
+
+OWN_BUILD = {
+    ".github/workflows/release.yml": VALID_CALLER_WF.replace(
+        f"anulum/demo/.github/workflows/reusable-build.yml@{SHA_REUSABLE}",
+        "./.github/workflows/build-release.yml",
+    ),
+    ".github/workflows/build-release.yml": BUILD_RELEASE,
+}
+"""A release workflow and the build workflow of the same repository that it calls."""
 
 VALID_REUSABLE_WF = f"""name: Reusable Build and Attest
 on:
@@ -228,8 +240,9 @@ def valid_gh_transcript(
     bundle_name: str = "attestation-bundle.jsonl",
     *,
     multiline: bool = False,
+    commit: str = RELEASE_COMMIT,
 ) -> str:
-    """Return a transcript of a successful ``gh attestation verify`` for the repository."""
+    """Return a transcript of a successful ``gh attestation verify`` for a release."""
     separator = " \\\n  " if multiline else " "
     wheel = f"dist/{slug.replace('-', '_')}-0.1.0-py3-none-any.whl"
     return (
@@ -238,7 +251,9 @@ def valid_gh_transcript(
         f"$ gh attestation verify {wheel}{separator}"
         f"--bundle {bundle_name}{separator}"
         f"--repo anulum/{slug}{separator}"
-        f"--signer-workflow anulum/{slug}/.github/workflows/{reusable}\n"
+        f"--signer-workflow anulum/{slug}/.github/workflows/{reusable}{separator}"
+        f"--signer-digest {commit} --source-digest {commit}{separator}"
+        f"--source-ref refs/tags/{RELEASE_TAG} --deny-self-hosted-runners\n"
         f"Loaded digest sha256:{WHEEL_DIGEST} for file://{wheel}\n"
         "Verification succeeded!\n"
     )
@@ -251,7 +266,7 @@ def valid_slsa_transcript(slug: str = "demo", provenance: str = "multiple.intoto
         f"{WHEEL_DIGEST}  {slug}-0.1.0-py3-none-any.whl\n"
         f"$ slsa-verifier verify-artifact dist/{slug}-0.1.0-py3-none-any.whl "
         f"--provenance-path {provenance} "
-        f"--source-uri github.com/anulum/{slug} --source-tag v0.1.0\n"
+        f"--source-uri github.com/anulum/{slug} --source-tag {RELEASE_TAG}\n"
         "PASSED: Verified SLSA provenance\n"
     )
 

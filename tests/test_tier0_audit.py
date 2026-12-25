@@ -19,9 +19,8 @@ from typing import Any
 import pytest
 from repository_audit_git_repository import GitRepository
 from tier0_release_support import (
-    SAMPLE_GH_BUNDLE,
-    VALID_CALLER_WF,
-    VALID_REUSABLE_WF,
+    OWN_BUILD,
+    make_gh_bundle,
     seal_packet,
     valid_gh_transcript,
 )
@@ -118,22 +117,20 @@ def test_every_row_of_every_family_is_evaluated_once(tmp_path: Path) -> None:
 def test_an_audit_reads_tags_decisions_and_packets(tmp_path: Path) -> None:
     """A tagged repository is released; decisions and packets reach F32 and R02; digests are recorded."""
     root = tmp_path / "demo"
-    _repository(
-        root,
-        {
-            ".github/workflows/release.yml": VALID_CALLER_WF,
-            ".github/workflows/reusable-build.yml": VALID_REUSABLE_WF,
-        },
-        tag="v1.0.0",
+    repository = _repository(root, OWN_BUILD, tag="v0.1.0")
+    transcript = valid_gh_transcript(
+        reusable="build-release.yml",
+        commit=repository.git_command("rev-parse", "HEAD").stdout.strip(),
     )
+    bundle = make_gh_bundle(workflow=".github/workflows/build-release.yml")
     evidence = tmp_path / "evidence"
     seal_packet(
         evidence / "GROUP" / "DEMO" / "slsa_attest_demo",
-        {"attestation-bundle.jsonl": SAMPLE_GH_BUNDLE, "verify.txt": valid_gh_transcript()},
+        {"attestation-bundle.jsonl": bundle, "verify.txt": transcript},
     )
     profile = parse_tier0_profile(PROFILE, expected_sha256=PROFILE_SHA256)
     committed = read_committed_tree(_runner(), "demo", root, RepoKind.FLAGSHIP)
-    assert committed.release_tags() == ("v1.0.0",)
+    assert tuple(committed.release_tags()) == ("v0.1.0",)
     result = audit_repository(
         profile,
         committed,

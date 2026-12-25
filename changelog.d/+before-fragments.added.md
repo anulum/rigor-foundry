@@ -417,10 +417,9 @@ RigorFoundry — unreleased changes
   `rigor_foundry.tier0_rules_r` evaluates R01–R25 once a repository is published
   or carries a release tag. R02 asks for an SLSA Build L3 signer workflow:
   `rigor_foundry.tier0_slsa_workflows` finds the SLSA generator, or the
-  repository's own build-and-attest workflow, called at a full commit id or
-  locally, with exact attestation scopes and every action pinned. The row is
-  `y` only when a sealed verification packet verifies the repository against
-  that workflow. `rigor_foundry.tier0_slsa_packets` reads such packets, with
+  repository's own build workflow as the release gate reads it, at the commit of the
+  newest release. The row is `y` only when a sealed verification packet verifies that
+  release against that workflow. `rigor_foundry.tier0_slsa_packets` reads such packets, with
   every file checked against its `SHA256SUMS`, finds them under group or
   project evidence folders, and judges each transcript segment on its own. A
   committed tree can now read a file at another commit it holds. Ported from

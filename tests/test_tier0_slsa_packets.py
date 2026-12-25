@@ -25,6 +25,8 @@ from pathlib import Path
 import pytest
 from tier0_release_support import (
     OTHER_DIGEST,
+    RELEASE_COMMIT,
+    RELEASE_TAG,
     SAMPLE_GH_BUNDLE,
     SAMPLE_SLSA_PROVENANCE,
     STUB_EMPTY_BUNDLE,
@@ -47,8 +49,15 @@ from rigor_foundry.tier0_slsa_packets import (
     parse_bundle_info,
     read_verified_packet,
 )
+from rigor_foundry.tier0_slsa_workflows import Release
 
-REUSABLE = [("reusable", "anulum/demo/.github/workflows/reusable-build.yml")]
+RELEASE = Release(RELEASE_TAG, RELEASE_COMMIT)
+REUSABLE = [("same-repository", "anulum/demo/.github/workflows/reusable-build.yml")]
+BOUND = (
+    f"--signer-digest {RELEASE_COMMIT} --source-digest {RELEASE_COMMIT} "
+    f"--source-ref refs/tags/{RELEASE_TAG} --deny-self-hosted-runners"
+)
+"""The options that bind a command of ``gh`` to the release."""
 GENERATOR = [
     (
         "generator",
@@ -66,7 +75,7 @@ def _verifies(
     """Seal ``files`` and return whether the packet verifies the repository."""
     packet = read_verified_packet(seal_packet(packet_dir, files))
     assert packet is not None
-    return packet_verifies_repo(packet, slug, matches)
+    return packet_verifies_repo(packet, slug, matches, RELEASE)
 
 
 def test_a_full_gh_packet_verifies_and_each_tamper_does_not(tmp_path: Path) -> None:
@@ -79,6 +88,10 @@ def test_a_full_gh_packet_verifies_and_each_tamper_does_not(tmp_path: Path) -> N
         {**bundle, "verify.txt": valid_gh_transcript(multiline=True)},
         REUSABLE,
     )
+    hosted = good.replace("--deny-self-hosted-runners", "--deny-self-hosted-runners=true")
+    assert _verifies(tmp_path / "hosted", {**bundle, "verify.txt": hosted}, REUSABLE)
+    by_commit = [("by-commit", REUSABLE[0][1])]
+    assert not _verifies(tmp_path / "by-commit", {**bundle, "verify.txt": good}, by_commit)
     host = good.replace("--signer-workflow anulum/", "--signer-workflow github.com/anulum/")
     assert _verifies(tmp_path / "host", {**bundle, "verify.txt": host}, REUSABLE)
     defects = {
@@ -93,6 +106,23 @@ def test_a_full_gh_packet_verifies_and_each_tamper_does_not(tmp_path: Path) -> N
         "no-success": good.replace("Verification succeeded!", "Done."),
         "other-signer": good.replace("reusable-build.yml", "other.yml"),
         "no-bundle-flag": good.replace("--bundle attestation-bundle.jsonl ", ""),
+        "earlier-signer": good.replace(
+            f"--signer-digest {RELEASE_COMMIT}", f"--signer-digest {'d' * 40}"
+        ),
+        "earlier-source": good.replace(
+            f"--source-digest {RELEASE_COMMIT}", f"--source-digest {'d' * 40}"
+        ),
+        "no-signer-digest": good.replace(f"--signer-digest {RELEASE_COMMIT} ", ""),
+        "no-source-digest": good.replace(f"--source-digest {RELEASE_COMMIT} ", ""),
+        "two-signer-digests": good.replace(
+            "--signer-digest", f"--signer-digest {'d' * 40} --signer-digest"
+        ),
+        "other-tag": good.replace("refs/tags/v0.1.0", "refs/tags/v0.1.01"),
+        "a-branch": good.replace("refs/tags/v0.1.0", "refs/heads/v0.1.0"),
+        "any-runner": good.replace(" --deny-self-hosted-runners", ""),
+        "own-runner": good.replace(
+            "--deny-self-hosted-runners", "--deny-self-hosted-runners=false"
+        ),
         "other-bundle": good.replace(
             "--bundle attestation-bundle.jsonl", "--bundle missing.jsonl"
         ),
@@ -102,7 +132,8 @@ def test_a_full_gh_packet_verifies_and_each_tamper_does_not(tmp_path: Path) -> N
     splice = (
         "gh version 2.63.2 (2026-12-01)\n"
         "$ gh attestation verify dist/other-0.1.0.whl --bundle attestation-bundle.jsonl "
-        "--repo anulum/other --signer-workflow anulum/demo/.github/workflows/reusable-build.yml\n"
+        "--repo anulum/other --signer-workflow anulum/demo/.github/workflows/reusable-build.yml "
+        f"{BOUND}\n"
         "Note: next command will run --repo anulum/demo\n"
         f"Loaded digest sha256:{WHEEL_DIGEST}\n"
         "Verification succeeded!\n"
@@ -122,7 +153,7 @@ def test_bundle_subjects_and_predicates_must_match(tmp_path: Path) -> None:
         packet = read_verified_packet(
             seal_packet(tmp_path / name, {"attestation-bundle.jsonl": bundle, **transcript})
         )
-        assert packet is None or not packet_verifies_repo(packet, "demo", REUSABLE), name
+        assert packet is None or not packet_verifies_repo(packet, "demo", REUSABLE, RELEASE), name
 
 
 def test_the_generator_path_verifies_with_slsa_verifier(tmp_path: Path) -> None:
@@ -142,6 +173,9 @@ def test_the_generator_path_verifies_with_slsa_verifier(tmp_path: Path) -> None:
     assert not _verifies(
         tmp_path / "source", {**provenance, "verify.txt": other_source}, GENERATOR
     )
+    for name, option in (("earlier", "--source-tag v0.0.9"), ("untagged", "")):
+        other = valid_slsa_transcript().replace("--source-tag v0.1.0", option)
+        assert not _verifies(tmp_path / name, {**provenance, "verify.txt": other}, GENERATOR)
     no_flag = valid_slsa_transcript().replace("--provenance-path multiple.intoto.jsonl ", "")
     assert not _verifies(tmp_path / "flag", {**provenance, "verify.txt": no_flag}, GENERATOR)
     no_version = valid_slsa_transcript().replace("slsa-verifier version v2.6.0\n", "")
@@ -157,7 +191,7 @@ def test_the_generator_path_verifies_with_slsa_verifier(tmp_path: Path) -> None:
                 {"multiple.intoto.jsonl": body, "verify.txt": valid_slsa_transcript()},
             )
         )
-        assert packet is None or not packet_verifies_repo(packet, "demo", GENERATOR), name
+        assert packet is None or not packet_verifies_repo(packet, "demo", GENERATOR, RELEASE), name
 
 
 def test_a_failure_in_one_segment_does_not_taint_another(tmp_path: Path) -> None:
@@ -169,7 +203,8 @@ def test_a_failure_in_one_segment_does_not_taint_another(tmp_path: Path) -> None
         "--signer-workflow anulum/other/.github/workflows/reusable-build.yml\n"
         "Error: verification failed for other\n"
         "$ gh attestation verify dist/demo-0.1.0-py3-none-any.whl --bundle attestation-bundle.jsonl "
-        "--repo anulum/demo --signer-workflow anulum/demo/.github/workflows/reusable-build.yml\n"
+        "--repo anulum/demo --signer-workflow anulum/demo/.github/workflows/reusable-build.yml "
+        f"{BOUND}\n"
         f"Loaded digest sha256:{WHEEL_DIGEST} for file://dist/demo-0.1.0-py3-none-any.whl\n"
         "Verification succeeded!\n"
     )
@@ -183,7 +218,8 @@ def test_a_failure_in_one_segment_does_not_taint_another(tmp_path: Path) -> None
         "--source-uri github.com/anulum/other\n"
         "Error: verification failed for other\n"
         "$ slsa-verifier verify-artifact dist/demo-0.1.0-py3-none-any.whl "
-        "--provenance-path multiple.intoto.jsonl --source-uri github.com/anulum/demo\n"
+        "--provenance-path multiple.intoto.jsonl --source-uri github.com/anulum/demo "
+        "--source-tag v0.1.0\n"
         "PASSED: Verified SLSA provenance\n"
     )
     assert _verifies(
@@ -199,14 +235,14 @@ def test_prose_and_aborted_commands_do_not_verify(tmp_path: Path) -> None:
         repo_slug="rigor-foundry", workflow=".github/workflows/build-attest.yml"
     )
     scpn = make_gh_bundle(repo_slug="scpn-mif-core", workflow=".github/workflows/build-attest.yml")
-    matches = [("reusable", "anulum/rigor-foundry/.github/workflows/build-attest.yml")]
+    matches = [("same-repository", "anulum/rigor-foundry/.github/workflows/build-attest.yml")]
     rigor_command = (
         "gh attestation verify dist/r.tar.gz --bundle rigor-bundle.jsonl --repo anulum/rigor-foundry "
-        "--signer-workflow anulum/rigor-foundry/.github/workflows/build-attest.yml\n"
+        f"--signer-workflow anulum/rigor-foundry/.github/workflows/build-attest.yml {BOUND}\n"
     )
     scpn_run = (
         "$ gh attestation verify dist/s.tar.gz --bundle scpn-bundle.jsonl --repo anulum/scpn-mif-core "
-        "--signer-workflow anulum/scpn-mif-core/.github/workflows/build-attest.yml\n"
+        f"--signer-workflow anulum/scpn-mif-core/.github/workflows/build-attest.yml {BOUND}\n"
         f"Loaded digest sha256:{WHEEL_DIGEST} for file://dist/s.tar.gz\n"
         "Verification succeeded!\n"
     )
@@ -226,7 +262,7 @@ def test_prose_and_aborted_commands_do_not_verify(tmp_path: Path) -> None:
         )
     )
     assert transcript_only is not None and not packet_verifies_repo(
-        transcript_only, "rigor-foundry", matches
+        transcript_only, "rigor-foundry", matches, RELEASE
     )
 
 
@@ -329,7 +365,7 @@ def test_packets_are_found_under_groups_and_projects(tmp_path: Path) -> None:
     (evidence / "GROUP-A" / "notes.md").write_text("# notes\n", encoding="utf-8")
     found = find_slsa_verification_packets(evidence)
     assert len(found) == 2
-    assert all(packet_verifies_repo(packet, "demo", REUSABLE) for packet in found)
+    assert all(packet_verifies_repo(packet, "demo", REUSABLE, RELEASE) for packet in found)
     assert find_slsa_verification_packets(tmp_path / "absent") == ()
 
 
@@ -417,4 +453,4 @@ def test_command_segments_end_at_the_next_command_or_prompt() -> None:
 def test_a_packet_without_artefact_digests_verifies_nothing(tmp_path: Path) -> None:
     """Without a 64-hex artefact digest a packet verifies no repository."""
     packet = read_verified_packet(seal_packet(tmp_path / "p", {"verify.txt": "gh version 2.1\n"}))
-    assert packet is not None and not packet_verifies_repo(packet, "demo", REUSABLE)
+    assert packet is not None and not packet_verifies_repo(packet, "demo", REUSABLE, RELEASE)

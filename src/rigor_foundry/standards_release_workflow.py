@@ -82,7 +82,7 @@ _PINNED_USES: Final = re.compile(
 )
 _SUBJECTS: Final = frozenset({"subject-path", "subject-digest", "subject-checksums"})
 _NOT_UTF8: Final = "the callee's committed bytes are not valid UTF-8"
-_UNREVIEWED: Final = (
+UNREVIEWED_CALLEE: Final = (
     "the callee's build is not established by a reviewed callee policy entry for its exact bytes"
 )
 
@@ -331,7 +331,7 @@ def _callee(
     entry = (
         None if policy is None else policy.callees.get((call.repository, call.path, call.commit))
     )
-    if call.repository == github and tree.object_type(call.commit) == "commit":
+    if call.repository.lower() == github.lower() and tree.object_type(call.commit) == "commit":
         data = tree.blob_at(call.commit, call.path)
         text = _text(data or b"")
         if text is None:
@@ -345,7 +345,7 @@ def _callee(
             and (entry.workflow_sha256, entry.attest_action, entry.permissions)
             == (hashlib.sha256(data).hexdigest(), shape.action, shape.permissions)
         )
-        problem = () if reviewed or not shape.attests else (_UNREVIEWED,)
+        problem = () if reviewed or not shape.attests else (UNREVIEWED_CALLEE,)
         return Callee(shape.attests, shape.action, shape.permissions, shape.problems + problem)
     if entry is None:
         return None

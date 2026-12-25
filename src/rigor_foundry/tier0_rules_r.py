@@ -10,9 +10,9 @@
 Ported from the ecosystem's reviewed Tier 0 v2 checker (its release rows and the
 R02, R23 and R25 rules; sha256 ``78c962c9…``), marker for marker. A release row
 is ``pending`` until the repository is published on PyPI or carries a ``v*``
-release tag. R02 asks for an SLSA Build L3 signer workflow
-(:mod:`rigor_foundry.tier0_slsa_workflows`) and is ``y`` only when a sealed
-verification packet in the snapshot verifies the repository against it
+release tag. R02 asks for an SLSA Build L3 signer workflow at the commit of the newest
+release (:mod:`rigor_foundry.tier0_slsa_workflows`) and is ``y`` only when a sealed
+verification packet in the snapshot verifies that release against it
 (:mod:`rigor_foundry.tier0_slsa_packets`); with the workflow alone it is
 ``check``. The module stays AGPL-3.0-or-later as one of RIGOR-FOUNDRY's hybrid
 modules, by the rights holder's decision recorded in ``REUSE.toml``.
@@ -23,9 +23,10 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
+from .tier0_repository import CommittedTree, read_committed_tree
 from .tier0_rules_p import generated
 from .tier0_slsa_packets import VerifiedPacket, packet_verifies_repo
-from .tier0_slsa_workflows import matching_l3_signer_workflows
+from .tier0_slsa_workflows import Release, matching_l3_signer_workflows, newest_release
 from .tier0_view import Rule, Status, Tier0View, always, at, words_in_order
 
 CLE_CONTENT_RE = re.compile(r'"(?:events|definitions|cleVersion)"\s*:|ECMA-428', re.IGNORECASE)
@@ -70,8 +71,21 @@ def has_image_to_scan(view: Tier0View) -> bool:
     )
 
 
+def _at_release(tree: CommittedTree, release: Release | None) -> CommittedTree:
+    """Return the repository as it was at a release, or as audited when none is known."""
+    if release is None or release.commit == tree.revision:
+        return tree
+    return read_committed_tree(
+        tree.runner, tree.name, tree.path, tree.kind, revision=release.commit
+    )
+
+
 def slsa_provenance_status(view: Tier0View) -> Status:
     """R02: an SLSA Build L3 signer workflow, verified by a sealed packet.
+
+    Both belong to the newest release in the audited history. Where the history shows
+    none, as for a package without tags, the audited commit is read and nothing can
+    verify it.
 
     Parameters
     ----------
@@ -82,12 +96,15 @@ def slsa_provenance_status(view: Tier0View) -> Status:
     -------
     Status
         ``pending`` before a release; ``gap`` without a conforming signer
-        workflow; ``y`` when a packet in the snapshot verifies the repository
+        workflow; ``y`` when a packet in the snapshot verifies the release
         against one; otherwise ``check``.
     """
     if not view.released:
         return "pending"
-    matches = matching_l3_signer_workflows(view)
+    release = newest_release(view.committed)
+    matches = matching_l3_signer_workflows(
+        _at_release(view.committed, release), "" if release is None else release.tag
+    )
     if not matches:
         return "gap"
     name = view.committed.name
@@ -96,8 +113,10 @@ def slsa_provenance_status(view: Tier0View) -> Status:
         for packet in view.snapshot.slsa_verification_packets
         if isinstance(packet, VerifiedPacket)
     ]
-    verified = bool(name) and any(
-        packet_verifies_repo(packet, name.lower(), matches) for packet in packets
+    if release is None or not name:
+        return "check"
+    verified = any(
+        packet_verifies_repo(packet, name.lower(), matches, release) for packet in packets
     )
     return "y" if verified else "check"
 

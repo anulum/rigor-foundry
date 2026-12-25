@@ -311,18 +311,20 @@ class CommittedTree:
             signatures=_signatures(commit_object),
         )
 
-    def release_tags(self) -> tuple[str, ...]:
-        """Return the names of the repository's ``v*`` tags, sorted.
+    def release_tags(self) -> dict[str, str]:
+        """Return the repository's ``v*`` tags, sorted by name.
 
         Returns
         -------
-        tuple[str, ...]
-            Every tag under ``refs/tags/`` whose name starts with ``v``.
+        dict[str, str]
+            Each tag's name with the id of the object that it tags.
         """
-        _code, data = _run(
-            self.runner, self.path, "for-each-ref", "--format=%(refname:strip=2)", "refs/tags/v*"
-        )
-        return tuple(sorted(data.decode("utf-8", errors="replace").split()))
+        form = "--format=%(refname:strip=2) %(objectname) %(*objectname)"
+        _code, data = _run(self.runner, self.path, "for-each-ref", form, "refs/tags/v*")
+        rows = [line.split(" ") for line in data.decode("utf-8", errors="replace").split("\n")]
+        return {
+            name: tagged or own for name, own, tagged in sorted(row for row in rows if row[1:])
+        }
 
     def contains_commit(self, commit: str) -> bool:
         """Return whether the repository holds ``commit`` as a commit object.

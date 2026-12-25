@@ -5,50 +5,118 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Tier 0 v2 SLSA Build L3 signer workflows
-"""Find the SLSA Build L3 signer workflows of a released repository (R02).
+"""Find the newest release of a repository and its SLSA Build L3 signer workflows (R02).
 
-Ported from the ecosystem's reviewed Tier 0 v2 checker (its R02 workflow rules;
-sha256 ``78c962c9…``), rule for rule. A signer workflow is either the SLSA
-GitHub generator, called at a full commit id, or a reusable build-and-attest
-workflow of the repository itself, called locally or at a full commit id. A
-caller may not hold write permissions; the attesting job holds exactly the
-attestation scopes; every external action is pinned to a full commit id; and the
-build-provenance attestation names its subject. The module stays
-AGPL-3.0-or-later as one of RIGOR-FOUNDRY's hybrid modules, by the rights
-holder's decision recorded in ``REUSE.toml``.
+The rule for the SLSA GitHub generator is ported from the ecosystem's reviewed profile
+checker (sha256 ``78c962c9…``): the caller may not hold write permissions, and the call is
+pinned to a full commit id with the generator's own scopes.
+
+A build workflow of the repository itself is read by the release gate
+(:func:`rigor_foundry.standards_release_workflow.release_shape`), so the audit and the gate
+have one opinion about one workflow. All of it is read at the commit of the newest
+release, because a workflow that was repaired later signed nothing. The module stays
+AGPL-3.0-or-later as one of RIGOR-FOUNDRY's hybrid modules, by the rights holder's
+decision recorded in ``REUSE.toml``.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
+from typing import NamedTuple
 
-from .tier0_view import Tier0View
-from .tier0_workflow_yaml import Workflow, WorkflowStep, parse_workflow, workflow_map
+from .standards_release_workflow import SAME_REPOSITORY, UNREVIEWED_CALLEE, release_shape
+from .tier0_repository import CommittedTree, RepositoryError
+from .tier0_workflow_yaml import Workflow, parse_workflow
 
 Permissions = dict[str, str] | str | None
 
-FULL_SHA_USES_RE = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)@([0-9a-f]{40})$")
-REUSABLE_CALL_RE = re.compile(
-    r"^([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/\.github/workflows/([A-Za-z0-9_.-]+\.ya?ml)@([0-9a-f]{40})$"
-)
-LOCAL_REUSABLE_CALL_RE = re.compile(r"^\./\.github/workflows/([A-Za-z0-9_.-]+\.ya?ml)$")
 SLSA_GENERATOR_CALL_RE = re.compile(
     r"^slsa-framework/slsa-github-generator/\.github/workflows/([A-Za-z0-9_.-]+\.ya?ml)@([0-9a-f]{40})$"
 )
-ATTEST_PROVENANCE_SHA_RE = re.compile(r"^actions/attest-build-provenance@([0-9a-f]{40})$")
-ATTEST_GENERIC_SHA_RE = re.compile(r"^actions/attest@([0-9a-f]{40})$")
-ATTEST_CUSTOM_PREDICATE_KEYS = frozenset({"predicate", "predicate-path", "predicate-type"})
-BUILD_DIST_RUN_RE = re.compile(
-    r"\b(?:python3?\s+-m\s+build|uv\s+build|hatch\s+build|flit\s+build|pdm\s+build|poetry\s+build"
-    r"|pyproject-build|maturin\s+build|cibuildwheel|cargo\s+build|pip\s+wheel|build_release_payload)\b"
-)
-BUILD_DIST_ACTION_RE = re.compile(r"^(?:pypa/cibuildwheel|PyO3/maturin-action)@[0-9a-f]{40}$")
-DOCKER_DIGEST_RE = re.compile(r"@sha256:[0-9a-f]{64}$")
-ATTEST_SUBJECT_KEYS = frozenset({"subject-path", "subject-checksums", "subject-digest"})
-EXACT_ATTEST_JOB_PERMS = {"id-token": "write", "attestations": "write", "contents": "read"}
-OPTIONAL_ATTEST_JOB_PERMS = {"actions": "read", "artifact-metadata": "write"}
 EXPECTED_OWNER = "anulum"
 _WORKFLOWS = ".github/workflows/"
+_WORKFLOW_FILE = re.compile(r"\.github/workflows/[^/]+\.ya?ml")
+"""A file that GitHub reads as a workflow; it reads none in a folder below."""
+
+
+_TAG = re.compile(r"v([0-9]{1,18}(?:\.[0-9]{1,18})*)(?!\.?[0-9])(.*)", re.DOTALL)
+_PART = re.compile(r"([0-9]{1,18})|([a-z]+)")
+_AFTER = re.compile(r"\+|[-._]?post")
+"""The start of an ending that makes a release later than its plain number."""
+
+
+class Release(NamedTuple):
+    """One release of a repository.
+
+    Attributes
+    ----------
+    tag : str
+        The name of its tag.
+    commit : str
+        The commit that the tag names.
+    """
+
+    tag: str
+    commit: str
+
+
+class _Version(NamedTuple):
+    """What orders the tags of two releases: numbers, then the kind of ending, then its parts."""
+
+    numbers: tuple[int, ...]
+    ending: int
+    parts: tuple[tuple[bool, int, str], ...]
+
+
+def _version(tag: str) -> _Version | None:
+    """Return the version of a ``v*`` tag, or ``None`` when it does not start with a number.
+
+    ``v1.0`` and ``v1.0.0`` are one version. An ending such as ``rc1`` or ``-beta.2`` comes
+    before the plain number, ``.post1`` and ``+build`` after it. The parts of two endings
+    are compared in turn: a number before a word, and ``dev`` before every other word.
+    """
+    found = _TAG.fullmatch(tag)
+    if found is None:
+        return None
+    numbers = [int(number) for number in found[1].split(".")]
+    while numbers[-1:] == [0]:
+        numbers.pop()
+    ending = found[2].lower()
+    kind = 1 if not ending else 2 if _AFTER.match(ending) else 0
+    parts = tuple(
+        (bool(word), int(number or 0), "" if word == "dev" else word)
+        for number, word in _PART.findall(ending)
+    )
+    return _Version(tuple(numbers), kind, parts)
+
+
+def newest_release(tree: CommittedTree) -> Release | None:
+    """Return the release with the highest version in the history of a revision.
+
+    Parameters
+    ----------
+    tree : CommittedTree
+        The repository at the audited revision.
+
+    Returns
+    -------
+    Release | None
+        The release, or ``None`` when no ``v*`` tag with a version names a commit of that
+        history, or when the history cannot be read completely.
+    """
+    found = [
+        (version, tag, commit)
+        for tag, commit in tree.release_tags().items()
+        if (version := _version(tag)) is not None
+    ]
+    try:
+        for _order, tag, commit in sorted(found, reverse=True):
+            if tree.object_type(commit) == "commit" and tree.is_ancestor(commit, tree.revision):
+                return Release(tag, commit)
+    except RepositoryError:
+        return None
+    return None
 
 
 def _no_write_permissions(permissions: Permissions) -> bool:
@@ -73,151 +141,63 @@ def _valid_generator_job_permissions(permissions: Permissions) -> bool:
     return permissions.get("attestations", "none") in {"write", "read", "none"}
 
 
-def _all_external_uses_sha_pinned(workflow: Workflow) -> bool:
-    """Return whether every external action and reusable call is pinned to a full commit id."""
-    for job in workflow.jobs.values():
-        if job.uses and not job.uses.startswith("./") and not FULL_SHA_USES_RE.fullmatch(job.uses):
-            return False
-        for step in job.steps:
-            if not step.uses or step.uses.startswith("./"):
-                continue
-            if step.uses.startswith("docker://"):
-                if not DOCKER_DIGEST_RE.search(step.uses):
-                    return False
-            elif not FULL_SHA_USES_RE.fullmatch(step.uses):
-                return False
-    return True
+def _generators(caller: Workflow) -> Iterator[tuple[str, str]]:
+    """Yield each conforming call of the SLSA GitHub generator."""
+    if not _no_write_permissions(caller.permissions):
+        return
+    for job in caller.jobs.values():
+        generator = SLSA_GENERATOR_CALL_RE.fullmatch(job.uses)
+        if generator and _valid_generator_job_permissions(job.permissions):
+            yield (
+                "generator",
+                f"slsa-framework/slsa-github-generator/{_WORKFLOWS}{generator[1]}",
+            )
 
 
-def _valid_attest_job_permissions(permissions: Permissions) -> bool:
-    """Return whether a job holds exactly the attestation scopes, plus only the optional ones."""
-    if not isinstance(permissions, dict):
-        return False
-    for key, value in EXACT_ATTEST_JOB_PERMS.items():
-        if permissions.get(key) != value:
-            return False
-    return all(
-        key in EXACT_ATTEST_JOB_PERMS or OPTIONAL_ATTEST_JOB_PERMS.get(key) == value
-        for key, value in permissions.items()
+def _own(tree: CommittedTree, path: str, tag: str) -> Iterator[tuple[str, str]]:
+    """Yield the repository's own build workflow when the release gate accepts its call."""
+    shape = release_shape(
+        tree,
+        github=f"{EXPECTED_OWNER}/{tree.name.lower()}",
+        source_commit=tree.revision,
+        tag_name=tag,
+        caller_path=path,
+        policy=None,
     )
+    if shape.call is None:
+        return
+    workflow = f"{shape.call.repository}/{shape.call.path}"
+    if shape.classification == SAME_REPOSITORY:
+        yield "same-repository", workflow
+    elif [reason["detail"] for reason in shape.reasons] == [UNREVIEWED_CALLEE]:
+        yield "by-commit", workflow
 
 
-def _is_build_provenance_attest_step(step: WorkflowStep) -> bool:
-    """Return whether a step attests build provenance (never a custom-predicate attestation)."""
-    action = step.uses.split("@", 1)[0]
-    if action == "actions/attest-build-provenance":
-        return True
-    return action == "actions/attest" and not (step.with_keys & ATTEST_CUSTOM_PREDICATE_KEYS)
-
-
-def _is_valid_reusable_build_attest_target(target: Workflow) -> bool:
-    """Return whether a reusable workflow builds and attests under the L3 constraints."""
-    if "workflow_call" not in target.triggers:
-        return False
-    if not _no_write_permissions(target.permissions):
-        return False
-    if not _all_external_uses_sha_pinned(target):
-        return False
-    has_build = False
-    attest_jobs = 0
-    for job in target.jobs.values():
-        attest_steps = [step for step in job.steps if _is_build_provenance_attest_step(step)]
-        if any(
-            BUILD_DIST_RUN_RE.search(step.run) or BUILD_DIST_ACTION_RE.fullmatch(step.uses)
-            for step in job.steps
-        ):
-            has_build = True
-        if attest_steps:
-            attest_jobs += 1
-            if not _valid_attest_job_permissions(job.permissions):
-                return False
-            for step in attest_steps:
-                pinned = bool(
-                    ATTEST_PROVENANCE_SHA_RE.fullmatch(step.uses)
-                    or ATTEST_GENERIC_SHA_RE.fullmatch(step.uses)
-                )
-                if not pinned or not (step.with_keys & ATTEST_SUBJECT_KEYS):
-                    return False
-        elif not _no_write_permissions(job.permissions):
-            return False
-    return has_build and attest_jobs >= 1
-
-
-def _resolve_reusable_target(
-    view: Tier0View, reusable_file: str, pinned_sha: str, parsed: dict[str, Workflow]
-) -> Workflow | None:
-    """Return the reusable workflow at its pinned commit, or at the audited revision.
-
-    The pinned commit is read when the repository holds it; a commit it holds
-    without that workflow yields no target. A commit it does not hold falls back
-    to the workflow at the audited revision.
-    """
-    if view.committed.contains_commit(pinned_sha):
-        data = view.committed.blob_at(pinned_sha, _WORKFLOWS + reusable_file) or b""
-        text = data.decode("utf-8", errors="replace")
-        return parse_workflow(text) if text.strip() else None
-    return parsed.get(_WORKFLOWS + reusable_file)
-
-
-def matching_l3_signer_workflows(view: Tier0View) -> list[tuple[str, str]]:
-    """Return the repository's SLSA Build L3 signer workflows.
+def matching_l3_signer_workflows(tree: CommittedTree, tag: str) -> list[tuple[str, str]]:
+    """Return the SLSA Build L3 signer workflows that a release calls.
 
     Parameters
     ----------
-    view : Tier0View
-        The repository.
+    tree : CommittedTree
+        The repository at the commit of the release.
+    tag : str
+        The release's tag; empty when no release is known.
 
     Returns
     -------
     list[tuple[str, str]]
-        ``("generator", workflow)`` for each conforming call of the SLSA GitHub
-        generator and ``("reusable", owner/repository/workflow)`` for each
-        conforming call of the repository's own build-and-attest workflow.
+        A kind and ``owner/repository/workflow`` for each: ``generator`` for a conforming
+        call of the SLSA GitHub generator, ``same-repository`` for a local call of a build
+        workflow that holds every condition of the release gate, and ``by-commit`` for a
+        call of the repository's own workflow at a commit, whose build only a reviewed
+        policy entry can establish.
     """
-    # Every key of the workflow map already lies under .github/workflows/.
-    parsed = {relative: parse_workflow(body) for relative, body in workflow_map(view).items()}
-    name = view.committed.name
     matches: list[tuple[str, str]] = []
-    for caller in parsed.values():
-        if not (caller.triggers - {"workflow_call"}):
+    for path in filter(_WORKFLOW_FILE.fullmatch, tree.files):
+        caller = parse_workflow(tree.show(path))
+        if not caller.triggers - {"workflow_call"}:
             continue
-        if not _no_write_permissions(caller.permissions):
-            continue
-        for job in caller.jobs.values():
-            generator = SLSA_GENERATOR_CALL_RE.fullmatch(job.uses)
-            if generator and _valid_generator_job_permissions(job.permissions):
-                matches.append(
-                    (
-                        "generator",
-                        "slsa-framework/slsa-github-generator/" + _WORKFLOWS + generator.group(1),
-                    )
-                )
-                continue
-            local = LOCAL_REUSABLE_CALL_RE.fullmatch(job.uses)
-            if local:
-                reusable_file = local.group(1)
-                if not name or not _valid_attest_job_permissions(job.permissions):
-                    continue
-                target = parsed.get(_WORKFLOWS + reusable_file)
-                if target is not None and _is_valid_reusable_build_attest_target(target):
-                    matches.append(
-                        (
-                            "reusable",
-                            f"{EXPECTED_OWNER}/{name.lower()}/{_WORKFLOWS}{reusable_file}",
-                        )
-                    )
-                continue
-            reusable = REUSABLE_CALL_RE.fullmatch(job.uses)
-            if not reusable:
-                continue
-            owner, slug, reusable_file, pinned_sha = reusable.groups()
-            if owner.lower() != EXPECTED_OWNER:
-                continue
-            if not name or slug.lower() != name.lower():
-                continue
-            if not _valid_attest_job_permissions(job.permissions):
-                continue
-            target = _resolve_reusable_target(view, reusable_file, pinned_sha, parsed)
-            if target is not None and _is_valid_reusable_build_attest_target(target):
-                matches.append(("reusable", f"{owner}/{slug}/{_WORKFLOWS}{reusable_file}"))
+        matches.extend(_generators(caller))
+        if tree.name:
+            matches.extend(_own(tree, path, tag))
     return matches
