@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 from release_export_support import CLAIMS, REPOSITORY, SOURCES, Parts, Release, build_release
 
-from rigor_foundry.addendum_g import generate
+from rigor_foundry.addendum_g import declared_paths, generate
 from rigor_foundry.conformance import OUTPUTS, STATEMENT
 from rigor_foundry.public_licence import declared_licence_texts, refuse_open_source_claims
 from rigor_foundry.release_export import export_release
@@ -260,6 +260,22 @@ def test_other_sentences_pass(text: str) -> None:
 def test_a_manifest_without_an_own_licence_asks_for_no_text(manifest: bytes) -> None:
     """A malformed manifest is left to the generator, which refuses it when it reads it."""
     assert declared_licence_texts(manifest) == frozenset()
+
+
+@pytest.mark.parametrize(("visibility", "read"), [("public", {TEXT}), ("private", set())])
+@pytest.mark.parametrize("table", ["project", "package"])
+def test_only_a_public_document_needs_the_text_of_an_own_licence(
+    visibility: str, read: set[str], table: str
+) -> None:
+    """A private repository may lack the text, so nothing asks its commit for the file."""
+    manifest = f'[{table}]\nlicense = "{NAME}"\n'.encode()
+    paths = declared_paths(
+        {"visibility": visibility},
+        pylock=False,
+        manifest=manifest if table == "project" else b"",
+        cargo=manifest if table == "package" else None,
+    )
+    assert {path for path in paths if path.startswith("LICENSES/LicenseRef-")} == read
 
 
 @pytest.mark.parametrize("newline", ["\n", "\r\n"])
