@@ -83,6 +83,16 @@ _STANDARD_ALGORITHM_NAMES = re.compile(r"(?<![A-Za-z0-9])MLDSA(?:44|65|87)(?=[A-
 # spell a planning-code shape by chance, so only an exact key encoding is set aside.
 _SSH_ED25519_KEY = re.compile(r"(?<![A-Za-z0-9+/=])ssh-ed25519 (?P<key>[A-Za-z0-9+/]+={0,2})")
 _SSH_ED25519_HEADER = b"\x00\x00\x00\x0bssh-ed25519\x00\x00\x00\x20"
+# A quoted value of exactly the length of a public key or a signature of Ed25519 (32 and
+# 64 bytes), of ML-DSA-65 (1952 and 3309 bytes) or, in URL-safe base64, of both together.
+_HYBRID_VALUE = re.compile(
+    r'(?P<quote>\\?")(?:[A-Za-z0-9+/]{43}=|[A-Za-z0-9+/]{86}==|[A-Za-z0-9+/]{2603}='
+    r"|[A-Za-z0-9+/]{4412}|[A-Za-z0-9_-]{2646}==|[A-Za-z0-9_-]{4498}==)(?P=quote)"
+)
+# The payload of a signed envelope is read as the text that it encodes.
+_ENVELOPE_PAYLOAD = re.compile(
+    r'(?P<name>\\?"payload\\?": ?)\\?"(?P<value>[A-Za-z0-9+/]+={0,2})\\?"'
+)
 
 
 def _is_private(path: Path) -> bool:
@@ -175,7 +185,8 @@ def _content_errors(
     if path.suffix == ".svg":
         text = _SVG_PATH_DATA.sub(' d=""', text)
     for line_number, raw_line in enumerate(text.splitlines(), start=1):
-        line = _STANDARD_ALGORITHM_NAMES.sub("MLDSA", _without_ssh_public_keys(raw_line))
+        line = _HYBRID_VALUE.sub('""', _with_plain_payloads(_without_ssh_public_keys(raw_line)))
+        line = _STANDARD_ALGORITHM_NAMES.sub("MLDSA", line)
         for label, pattern in _PLANNING_PATTERNS:
             if pattern.search(line):
                 errors.append(f"{path.as_posix()}:{line_number}: {label} is public")
@@ -194,6 +205,30 @@ def _content_errors(
     if path.suffix == ".py":
         errors.extend(_python_prose_errors(path, text))
     return errors
+
+
+def _with_plain_payloads(line: str) -> str:
+    """Write the payload of each signed envelope as the text that it encodes.
+
+    Parameters
+    ----------
+    line : str
+        One line of project-authored text.
+
+    Returns
+    -------
+    str
+        The line with every base64 payload decoded; one that is no text stays as it is.
+    """
+
+    def plain(match: re.Match[str]) -> str:
+        try:
+            text = base64.b64decode(match.group("value"), validate=True).decode("utf-8")
+        except ValueError:
+            return match.group(0)
+        return match.group("name") + text
+
+    return _ENVELOPE_PAYLOAD.sub(plain, line)
 
 
 def _without_ssh_public_keys(line: str) -> str:

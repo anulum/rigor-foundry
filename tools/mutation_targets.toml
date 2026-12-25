@@ -66,6 +66,27 @@ tests = ["tests/test_standards_release_signature.py"]
 floor = "1/1"
 timeout = 300
 
+[[target]]
+name = "hub-evidence-bundle"
+module = "src/rigor_foundry/hub_evidence_bundle.py"
+tests = ["tests/test_hub_evidence_bundle.py"]
+floor = "1/1"
+timeout = 300
+
+[[target]]
+name = "attempt-judge"
+module = "src/rigor_foundry/attempt_judge.py"
+tests = ["tests/test_attempt_judge.py", "tests/test_attempt_statement_vectors.py"]
+floor = "1/1"
+timeout = 300
+
+[[target]]
+name = "attempt-statement"
+module = "src/rigor_foundry/attempt_statement.py"
+tests = ["tests/test_attempt_statement.py", "tests/test_attempt_statement_vectors.py"]
+floor = "1/1"
+timeout = 300
+
 # Eight changes stay without a failed test here, because they change nothing that a caller can
 # see:
 # - Three set the value that stands in for a missing O_CLOEXEC, which every POSIX system has.

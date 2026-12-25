@@ -176,6 +176,7 @@ explicit policy/evidence paths and no remediation authority.
 | `rigor advisory-draft` / `advisory-publish` / `advisory-delay` | Bind prepare-only fixed-vulnerability advisory evidence; never publish. |
 | `rigor cra-pack` | Emit the CRA StandardPack signed by a caller-supplied Ed25519 key. |
 | `rigor plan-admission` | Sign a plan change set's admission with the operator's Ed25519 and ML-DSA-65 gate keys. |
+| `rigor attempt-judge` | Judge one attempt of an operation from the hub's signed evidence bundle and sign the statement with the operator's gate keys. |
 | `rigor project-profile-seal` | Compute the digests of a project profile that was written by hand. |
 | `rigor profile-lock` | Resolve the profile lock of a repository from its profiles, the standards registry and the signed packs. |
 | `rigor release-export` | Derive the claims of a release from the audit, the profile lock, the captured settings and CI jobs of one commit. |

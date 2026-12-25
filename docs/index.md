@@ -30,6 +30,8 @@ This site describes the branch `main`. Every release after 1.0.0 keeps its own p
   export against a Git commit and prepare six files for review.
 - [Locking the gate tools](adapter-statements.md) defines the four digests of an
   adapter lock and how a release host checks them.
+- [Judging an attempt](attempt-statements.md) describes the signed statement about one
+  attempt of an operation and every reason of a refusal.
 - [Record folders of registered projects](record-folders.md) describes the file that
   names them and what a registry cutover checks.
 - [Validation](validation.md) distinguishes focused local evidence from the

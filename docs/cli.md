@@ -880,6 +880,23 @@ The command refuses:
 A signature grants nothing. The release host checks the certificate of the key, the
 revocation list and the time from its own trust records. The keys are never retained.
 
+## Judging an attempt (provisional)
+
+```bash
+rigor attempt-judge --bundle bundle.json --hub-trust trust.json \
+  --operation-id op-1 --attempt-id <32 hexadecimal digits> \
+  --ed25519-key gate-ed25519.pem --ml-dsa-65-key gate-ml-dsa-65.pem \
+  --key-epoch 1 --out statement.json
+```
+
+The provisional `attempt-judge` command reads the evidence bundle that a coordination
+hub signed for one attempt of an operation, judges it and signs the statement. It ends
+with 0 for an admission, with 1 for a refusal, which is signed as well, with 3 when the
+verified evidence does not hold what a judgement needs, and with 2 for an input that it
+cannot read or trust. The keys are opened only after the judgement and never retained.
+[Judging an attempt](attempt-statements.md) lists every reason and the form of the
+statement.
+
 ## Project profile (provisional)
 
 ```bash

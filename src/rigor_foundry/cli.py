@@ -20,6 +20,7 @@ from typing import NoReturn
 from .adapter_statement_cli import add_adapter_commands
 from .adapters import run_native_audits
 from .adopter_doctor_cli import add_doctor_command
+from .attempt_judge_cli import add_attempt_judge_command
 from .bootstrap import bootstrap_repository
 from .campaign_identity import InferenceIdentity
 from .campaign_promotion import validate_promotion_campaign
@@ -702,6 +703,7 @@ def _with_commands(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     add_offline_verify_command(subparsers)
     add_cra_commands(subparsers)
     add_plan_admission_command(subparsers)
+    add_attempt_judge_command(subparsers)
     add_conformance_sign_command(subparsers)
     add_project_profile_seal_command(subparsers)
     add_profile_lock_command(subparsers)

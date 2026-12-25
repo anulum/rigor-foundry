@@ -10,8 +10,10 @@
 from __future__ import annotations
 
 import base64
+import itertools
 import json
 import re
+import string
 import subprocess
 import sys
 from pathlib import Path
@@ -116,6 +118,9 @@ def test_real_guard_accepts_standard_ml_dsa_class_names_but_not_codes_beside_the
     ]
 
 
+_CAMEL_CODE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]+[AGEMCDRP][0-9]{1,2}[A-Z][A-Za-z0-9]*")
+
+
 def _planning_shaped_ed25519_key() -> bytes:
     """Return a real Ed25519 public key whose OpenSSH base64 spells a coded identifier.
 
@@ -124,12 +129,11 @@ def _planning_shaped_ed25519_key() -> bytes:
     bytes
         The OpenSSH wire encoding of the first such key from fixed private seeds.
     """
-    shaped = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]+[AGEMCDRP][0-9]{1,2}[A-Z][A-Za-z0-9]*")
     for seed in range(256):
         key = Ed25519PrivateKey.from_private_bytes(bytes([seed]) * 32).public_key()
         line = key.public_bytes(Encoding.OpenSSH, PublicFormat.OpenSSH).decode("ascii")
         blob = base64.b64decode(line.split(" ")[1])
-        if shaped.search(line.split(" ")[1]):
+        if _CAMEL_CODE.search(line.split(" ")[1]):
             return blob
     raise AssertionError("no fixed seed gives a planning-shaped key")
 
@@ -156,9 +160,64 @@ def test_real_guard_sets_aside_exact_ssh_keys_but_not_codes_or_lookalikes(
     assert descriptive_naming_errors(root) == finding
     longer = base64.b64encode(blob + b"\x00\x00\x00").decode("ascii")
     other_type = base64.b64encode(blob[:4] + b"ssh-ed25518" + blob[15:]).decode("ascii")
-    for lookalike in (longer, other_type, key[:8] + "=" + key[8:]):
+    for lookalike in (longer, other_type, key[:8] + "=" + key[8:], key[:-1]):
         _write(root, ".github/allowed_signers", f"SIGNER ssh-ed25519 {lookalike}\n")
         assert descriptive_naming_errors(root) == finding, lookalike
+
+
+def _code_shaped_value(length: int) -> str:
+    """Return base64 of ``length`` bytes that spells a coded identifier inside."""
+    text = "abcdefghR" + "12" + "Store" + "a" * (4 * (length // 3) - 16)
+    text += ("", "AA==", "AAA=")[length % 3]
+    assert len(base64.b64decode(text, validate=True)) == length
+    return text
+
+
+@pytest.mark.parametrize("quote", ['"', '\\"'])
+def test_real_guard_sets_aside_exact_keys_and_signatures_but_not_lookalikes(
+    tmp_path: Path, quote: str
+) -> None:
+    """A quoted key or signature passes; another length or a code beside it does not."""
+    root = _repository(tmp_path)
+    for length in (32, 64, 1952, 3309, 1984, 3373):
+        _write(root, "vectors.json", f"{quote}{_code_shaped_value(length)}{quote}\n")
+        assert descriptive_naming_errors(root) == [], length
+
+    planted = "Release" + "D" + "12" + "Store"
+    key = _code_shaped_value(1952)
+    for value in (
+        f"{quote}{planted}{quote}: {quote}{key}{quote}",
+        f"{quote}{_code_shaped_value(1955)}{quote}",
+        f"{quote}{_code_shaped_value(3312)}{quote}",
+        f"{quote}{key[:-1]}{quote}",
+        f"{quote}x {key}{quote}",
+    ):
+        _write(root, "vectors.json", f"{value}\n")
+        assert descriptive_naming_errors(root) == [
+            "vectors.json:1: coded camel-case identifier is public"
+        ], value[:20]
+
+
+def test_real_guard_reads_the_payload_of_an_envelope_as_text(tmp_path: Path) -> None:
+    """A code hidden in the payload is found, one that base64 spells by chance is not."""
+    root = _repository(tmp_path)
+    texts = ("name " + "".join(end) for end in itertools.product(string.ascii_letters, repeat=4))
+    text = next(
+        value
+        for value in texts
+        if _CAMEL_CODE.search(base64.b64encode(value.encode("ascii")).decode("ascii"))
+    )
+    planted = '{"name": "' + "Release" + "D" + "12" + 'Store"}'
+    finding = ["envelope.json:1: coded camel-case identifier is public"]
+    for content, expected in ((text, []), (planted, finding)):
+        payload = base64.b64encode(content.encode()).decode("ascii")
+        for line in (f'{{"payload": "{payload}"}}', f'"{{\\"payload\\":\\"{payload}\\"}}"'):
+            _write(root, "envelope.json", line + "\n")
+            assert descriptive_naming_errors(root) == expected, line
+    not_text = _code_shaped_value(33)
+    for value in (not_text, not_text[:-1]):
+        _write(root, "envelope.json", f'{{"payload": "{value}"}}\n')
+        assert descriptive_naming_errors(root) == finding, value
 
 
 def test_real_guard_rejects_codes_in_paths_identifiers_runtime_text_and_docs(

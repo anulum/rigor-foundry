@@ -69,6 +69,7 @@ type = "protected"
 protected_modules = [
     "rigor_foundry.adapter_statement_cli",
     "rigor_foundry.adopter_doctor_cli",
+    "rigor_foundry.attempt_judge_cli",
     "rigor_foundry.condition_evaluation_cli",
     "rigor_foundry.conformance_signing_cli",
     "rigor_foundry.cra_cli",
@@ -131,6 +132,7 @@ ignored_imports = [
     "rigor_foundry.native_analysis -> tree_sitter_julia",
     "rigor_foundry.native_analysis -> tree_sitter_rust",
     "rigor_foundry.native_analysis -> tree_sitter_typescript",
+    "rigor_foundry.hub_evidence_bundle -> cryptography",
     "rigor_foundry.operator_keys -> cryptography",
     "rigor_foundry.plan_admission -> cryptography",
     "rigor_foundry.provenance_attestation -> packaging",

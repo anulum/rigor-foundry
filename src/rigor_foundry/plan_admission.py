@@ -83,8 +83,26 @@ def _base64(data: bytes) -> str:
     return base64.b64encode(data).decode("ascii")
 
 
-def _utc_second(value: str, field_name: str) -> datetime:
-    """Parse one UTC timestamp written to the second, ``YYYY-MM-DDTHH:MM:SSZ``."""
+def parse_utc_second(value: str, field_name: str) -> datetime:
+    """Parse one UTC timestamp written to the second, ``YYYY-MM-DDTHH:MM:SSZ``.
+
+    Parameters
+    ----------
+    value : str
+        The timestamp.
+    field_name : str
+        The name of the field, for the refusal.
+
+    Returns
+    -------
+    datetime
+        The instant, without a time zone.
+
+    Raises
+    ------
+    ValueError
+        If the text has another form or names no calendar time.
+    """
     if _UTC_SECOND.fullmatch(value) is None:
         raise ValueError(f"{field_name} must be a UTC timestamp to the second, ending in Z")
     try:
@@ -173,8 +191,8 @@ class AdmissionClaim:
             )
             for pack, digest in self.standard_pack_sha256s.items()
         }
-        issued = _utc_second(self.issued_at_utc, "claim.issued_at_utc")
-        expires = _utc_second(self.expires_at_utc, "claim.expires_at_utc")
+        issued = parse_utc_second(self.issued_at_utc, "claim.issued_at_utc")
+        expires = parse_utc_second(self.expires_at_utc, "claim.expires_at_utc")
         if expires <= issued:
             raise ValueError("claim.expires_at_utc must follow claim.issued_at_utc")
         object.__setattr__(self, "standard_pack_sha256s", MappingProxyType(packs))

@@ -93,6 +93,17 @@ PROVISIONAL_CLI_COMMANDS: Mapping[str, CliCommandContract] = MappingProxyType(
             "--json",
             "--root",
         ),
+        "attempt-judge": _command(
+            "--attempt-id",
+            "--bundle",
+            "--corrects",
+            "--ed25519-key",
+            "--hub-trust",
+            "--key-epoch",
+            "--ml-dsa-65-key",
+            "--operation-id",
+            "--out",
+        ),
         "plan-admission": _command(
             "--changeset",
             "--ed25519-key",

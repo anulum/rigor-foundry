@@ -12,12 +12,8 @@ It is signed as it stands, byte for byte, and only when it binds the other five
 staged files, names the repository and the commit the operator named, and is not a
 rehearsal.
 
-The result is a DSSE envelope of the domain ``gotm.hybrid-dsse.v1``. Both halves of
-the hybrid pair sign the same message: the domain, a zero byte, the full stem of the
-signer's ``gotm-key-bundle.v1``, a zero byte and the DSSE pre-authentication encoding
-of the statement. The ML-DSA-65 signature also carries the domain as its context. The
-Ed25519 signature comes first. An envelope that has lost one signature fails under
-this rule, and so does each signature under plain DSSE.
+The result is a DSSE envelope of the domain ``gotm.hybrid-dsse.v1``, as the module
+``hybrid_envelope`` describes it.
 
 A signature grants nothing. The release host checks the certificate chain, the
 revocation list and the time from its own trust records.
@@ -25,15 +21,15 @@ revocation list and the time from its own trust records.
 
 from __future__ import annotations
 
-import base64
 import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
 from .conformance import OUTPUTS, PREDICATE, STATEMENT, digest
+from .hybrid_envelope import sign_hybrid_envelope
 from .jcs import canonical_json_bytes, load_json_document
-from .plan_admission import MEDIA_TYPE, ML_DSA_CONTEXT, STATEMENT_TYPE, GateKey, dsse_pae
+from .plan_admission import STATEMENT_TYPE, GateKey
 
 _FIELDS: Final = frozenset({"_type", "predicateType", "subject", "predicate"})
 
@@ -61,27 +57,6 @@ class SignedConformance:
     statement_sha256: str
     signer_key_id: str
     key_bundle: dict[str, object]
-
-
-def hybrid_dsse_message(stem: str, payload_type: str, payload: bytes) -> bytes:
-    """Return the message both signatures of a ``gotm.hybrid-dsse.v1`` envelope sign.
-
-    Parameters
-    ----------
-    stem : str
-        The full key stem of the signing pair.
-    payload_type : str
-        The media type of the payload.
-    payload : bytes
-        The exact payload.
-
-    Returns
-    -------
-    bytes
-        The domain, the stem and the DSSE pre-authentication encoding, separated by
-        zero bytes.
-    """
-    return b"\x00".join((ML_DSA_CONTEXT, stem.encode("utf-8"), dsse_pae(payload_type, payload)))
 
 
 def release_statement(staged: Mapping[str, bytes], *, repository: str, revision: str) -> bytes:
@@ -157,26 +132,11 @@ def sign_conformance(
         The canonical envelope, its digest, and the signer's public identity.
     """
     payload = release_statement(staged, repository=repository, revision=revision)
-    stem = key.stem()
-    message = hybrid_dsse_message(stem, MEDIA_TYPE, payload)
-    signatures = (
-        ("ed25519", key.ed25519.sign(message)),
-        ("ml-dsa-65", key.ml_dsa_65.sign(message, context=ML_DSA_CONTEXT)),
-    )
-    envelope = canonical_json_bytes(
-        {
-            "payloadType": MEDIA_TYPE,
-            "payload": base64.b64encode(payload).decode("ascii"),
-            "signatures": [
-                {"keyid": f"{stem}:{name}", "sig": base64.b64encode(value).decode("ascii")}
-                for name, value in signatures
-            ],
-        }
-    )
+    envelope = sign_hybrid_envelope(payload, key)
     return SignedConformance(
         envelope=envelope,
         envelope_sha256=hashlib.sha256(envelope).hexdigest(),
         statement_sha256=digest(payload),
-        signer_key_id=stem,
+        signer_key_id=key.stem(),
         key_bundle=key.bundle(),
     )

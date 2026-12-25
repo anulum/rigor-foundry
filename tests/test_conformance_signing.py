@@ -33,7 +33,8 @@ from rigor_foundry.conformance import (
     render_inputs,
     verify_release,
 )
-from rigor_foundry.conformance_signing import hybrid_dsse_message, sign_conformance
+from rigor_foundry.conformance_signing import sign_conformance
+from rigor_foundry.hybrid_envelope import hybrid_dsse_message
 from rigor_foundry.plan_admission import GateKey
 
 REPOSITORY = "example/example"
