@@ -52,6 +52,7 @@ def test_a_line_keeps_the_number_that_it_has_in_the_page() -> None:
     page = "# T\n\n```python\na = 1\n```\n\n```bash\nls\n```\n\n- b\n\n  ~~~py\n  b = a\n\n  c = b\n  ~~~\n"
     program = program_of(page)
     assert program.splitlines() == ["", "", "", "a = 1", *[""] * 9, "b = a", "", "c = b"]
+    assert program_of("\n```py\na = 1\n```\n").splitlines() == ["", "", "a = 1"]
     assert program_of("# T\n\n```json\n{}\n```\n") == ""
 
 

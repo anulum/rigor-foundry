@@ -122,9 +122,19 @@ def test_the_reason_names_the_languages_that_the_rows_leave_out(tmp_path: Path) 
     assert "| measured 99% for Rust |" in page.decode()
 
 
-def test_a_practice_that_no_language_has_whole_stays_planned(tmp_path: Path) -> None:
-    """Rows that leave out every language between them prove the practice for none."""
-    export = _export(build_release(tmp_path / "demo", Parts(unjudged={"F04": ("python", "rust")})))
+@pytest.mark.parametrize(
+    "parts",
+    [
+        pytest.param(Parts(unjudged={"F04": ("python", "rust")}), id="every language"),
+        pytest.param(
+            Parts(languages=("python", "shell"), unjudged={"F04": ("python",)}),
+            id="all but a helper script",
+        ),
+    ],
+)
+def test_a_practice_that_no_language_has_whole_stays_planned(tmp_path: Path, parts: Parts) -> None:
+    """A practice needs one language that every row judges, and a shell helper is not one."""
+    export = _export(build_release(tmp_path / "demo", parts))
     assert _statuses(export)["practices/static-typing"] == (
         "planned",
         "no language of the source is judged by every checker row",

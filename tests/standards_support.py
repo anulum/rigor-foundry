@@ -287,10 +287,11 @@ def tier0_result_for(
     cells: Mapping[str, str] | None = None,
     repository: str = "demo",
     unjudged: Mapping[str, tuple[LanguageName, ...]] | None = None,
+    languages: tuple[LanguageName, ...] = ("python", "rust"),
 ) -> Tier0Result:
-    """Return a result for one commit of a repository with Python and Rust source.
+    """Return a result for one commit of a repository with source in the given languages.
 
-    Every row is y unless ``cells`` says otherwise, and judges both languages unless
+    Every row is y unless ``cells`` says otherwise, and judges every language unless
     ``unjudged`` names one.
     """
     profile = parse_tier0_profile(TIER0_PROFILE_BYTES, expected_sha256=TIER0_PROFILE_SHA256)
@@ -301,7 +302,7 @@ def tier0_result_for(
         RepoKind.FLAGSHIP,
         commit,
         statuses,
-        core_stage=CoreStage(CoreStart.SOURCE, ("python", "rust")),
+        core_stage=CoreStage(CoreStart.SOURCE, languages),
         unjudged_languages=unjudged,
         rules_sha256="d" * 64,
     )

@@ -121,19 +121,21 @@ def test_a_weak_test_lets_a_mutant_survive_and_the_target_fails(
 def test_a_test_of_the_boundary_kills_the_mutant(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The commit is measured, not the working tree.
+    """The commit is measured, not the working tree, and the report's folder may exist.
 
     Parameters
     ----------
     tmp_path : Path
-        Holds the repository.
+        Holds the repository and the report.
     capsys : pytest.CaptureFixture[str]
         Captures the result.
     """
     repository = _room(tmp_path, _STRONG)
     repository.write_text("tests/test_room.py", _WEAK)
-    assert main(["--root", str(repository.root), "--target", "room"]) == 0
+    options = ["--target", "room", "--report", str(tmp_path)]
+    assert main(["--root", str(repository.root), *options]) == 0
     assert capsys.readouterr().out == "pass room: killed 1/1, floor 1, invalid 0\n"
+    assert json.loads((tmp_path / "room.json").read_text(encoding="utf-8"))["passed"] is True
 
 
 def test_tests_that_fail_without_a_mutant_fail_the_target(tmp_path: Path) -> None:
@@ -250,9 +252,11 @@ def test_a_module_that_no_mutant_can_load_fails_the_target(tmp_path: Path) -> No
     [
         (_TARGET, "target = [", "cannot be read"),
         (_TARGET, "", "names no target"),
+        (_TARGET, "target = []", "names no target"),
         (_TARGET, "target = [1]", "is a table"),
         (_TARGET, _TARGET + _TARGET, "repeats the target 'room'"),
         ('name = "room"\n', "", "needs the text 'name'"),
+        ('name = "room"\n', 'name = ""\n', "needs the text 'name'"),
         ('["tests/test_room.py"]', "[]", "needs a list of tests"),
         ('["tests/test_room.py"]', '["tests/test_room.py", 1]', "needs a list of tests"),
         ("test_room.py", "test_hall.py", "does not exist: tests/test_hall.py"),
@@ -285,6 +289,20 @@ def test_targets_that_cannot_be_measured_are_refused(
     repository.write_text(TARGETS, _TARGET.replace(before, after))
     with pytest.raises(TargetError, match=reason):
         load_targets(repository.root)
+
+
+def test_one_second_is_the_shortest_limit(tmp_path: Path) -> None:
+    """The limit just above a refused one is taken as it stands.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    """
+    repository = _room(tmp_path, _STRONG)
+    repository.write_text(TARGETS, _TARGET.replace("= 120", "= 1"))
+    (target,) = load_targets(repository.root)
+    assert target.timeout == 1
 
 
 def test_a_wrong_input_has_its_own_status(
