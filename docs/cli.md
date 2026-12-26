@@ -1223,6 +1223,10 @@ option-surface digest, and derived provenance identity.
 Built-in profiles use the same consent flag and emit structured fail-closed
 evidence; see [Built-in adapter profiles](adapter-profiles.md).
 
+A command cannot write to the repository there. pytest warns when it cannot store its
+cache, and a project that turns warnings into errors fails for that reason alone. Give such
+a command the option `-p no:cacheprovider`.
+
 ## Rule maturity
 
 `rigor maturity-evaluate --cases CASES.json [--output MATURITY.json]` reads an
