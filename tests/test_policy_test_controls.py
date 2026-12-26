@@ -34,6 +34,12 @@ def test_the_policy_has_controls_that_run_tests() -> None:
     assert len(_CONTROLS) >= 6
 
 
+def test_the_limit_of_every_control_ends_a_hang_and_not_a_slow_machine() -> None:
+    """A control that needs 28 seconds alone needed more than 180 beside other work."""
+    limits = {control["name"]: control["timeout_seconds"] for control in _POLICY["native_audits"]}
+    assert limits == dict.fromkeys(limits, HANG_GUARD_SECONDS)
+
+
 @pytest.mark.parametrize("name", _CONTROLS)
 def test_a_control_passes_in_a_checkout_that_it_cannot_write(tmp_path: Path, name: str) -> None:
     """The sandbox mounts the repository read-only, and every warning fails a test run.

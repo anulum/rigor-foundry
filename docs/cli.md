@@ -1227,6 +1227,10 @@ A command cannot write to the repository there. pytest warns when it cannot stor
 cache, and a project that turns warnings into errors fails for that reason alone. Give such
 a command the option `-p no:cacheprovider`.
 
+`timeout_seconds` ends a command that hangs, and a command that is ended has failed. A busy
+machine can need many times the seconds that the command needs alone, so set the limit far
+above them. This repository's own policy gives each control 600.
+
 ## Rule maturity
 
 `rigor maturity-evaluate --cases CASES.json [--output MATURITY.json]` reads an
