@@ -152,12 +152,12 @@ function active(
 
 void test("locates the npm program bundled beside official Node.js layouts", () => {
   assert.equal(
-    npmCli("C:\\hostedtoolcache\\node\\26.14.0\\x64\\node.exe", "win32"),
-    "C:\\hostedtoolcache\\node\\26.14.0\\x64\\node_modules\\npm\\bin\\npm-cli.js",
+    npmCli("C:\\hostedtoolcache\\node\\26.15.1\\x64\\node.exe", "win32"),
+    "C:\\hostedtoolcache\\node\\26.15.1\\x64\\node_modules\\npm\\bin\\npm-cli.js",
   );
   assert.equal(
-    npmCli("/opt/node-v26.14.0-linux-x64/bin/node", "linux"),
-    "/opt/node-v26.14.0-linux-x64/lib/node_modules/npm/bin/npm-cli.js",
+    npmCli("/opt/node-v26.15.1-linux-x64/bin/node", "linux"),
+    "/opt/node-v26.15.1-linux-x64/lib/node_modules/npm/bin/npm-cli.js",
   );
   assert.equal(utcDay(new Date("2026-12-04T23:59:59.999Z")), "2026-12-04");
   assert.equal(maxWaiverDays, 7);

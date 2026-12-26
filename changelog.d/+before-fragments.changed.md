@@ -8,7 +8,7 @@ Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — unreleased changes
 -->
 
-- The pinned tools are Trivy 0.77.0, OSV-Scanner 2.7.1, Typos 1.53.0, Buildx 0.39.1
+- The pinned tools are Trivy 0.77.0, OSV-Scanner 2.8.1, Typos 1.53.0, Buildx 0.39.1
   with BuildKit 0.35.2, and the CodeQL bundle 2.27.7. The workflows use
   `actions/checkout` 7.0.1.
 - The runtime range of `cryptography` is now `>=50,<52`, and the locks install 51.0.1.
@@ -84,11 +84,11 @@ RigorFoundry — unreleased changes
   byte-identical copies with `SHA256SUMS`. REUSE.toml licenses the kit and the
   README logos as owner-supplied marks.
 
-- The editor toolchain moves from Node.js 22.23.3 to Node.js 26.14.0, the
+- The editor toolchain moves from Node.js 22.23.3 to Node.js 26.15.1, the
   current long-term support release. The editor, security and SBOM workflows,
   the workflow policy and the development documentation name the same version.
   Windows native payloads record the Node.js version that built them, so the
-  first build after this change records 26.14.0.
+  first build after this change records 26.15.1.
 
 - `rigor report-diff` emits schema 1.1 and reports related-anchor changes
   for retained candidates when both inputs use audit report 1.4. Historical

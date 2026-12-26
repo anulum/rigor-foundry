@@ -8,5 +8,5 @@ Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — unreleased change
 -->
 
-- `python -m tools.check_prose` reads the text of every Markdown page with Vale 3.30.0 and
+- `python -m tools.check_prose` reads the text of every Markdown page with Vale 3.33.1 and
   refuses phrases that say nothing. The rule is the one of SYNAPSE CHANNEL.

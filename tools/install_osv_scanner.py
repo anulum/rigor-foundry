@@ -18,11 +18,11 @@ from pathlib import Path
 
 from tools.pinned_download import PinnedAsset, fetch
 
-OSV_SCANNER_VERSION = "2.7.1"
+OSV_SCANNER_VERSION = "2.8.1"
 OSV_SCANNER_BINARY_NAME = "osv-scanner_linux_amd64"
 OSV_SCANNER_CHECKSUM_NAME = "osv-scanner_SHA256SUMS"
-OSV_SCANNER_CHECKSUM_DIGEST = "f7d6b86d974ad856e2e944e3556d58033d76b7bb7126c76731129f1f1a12fd89"
-OSV_SCANNER_BINARY_DIGEST = "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8"
+OSV_SCANNER_CHECKSUM_DIGEST = "547e5dcfff04c0cee291ba66d67c904e4f52122a0a17088a19b06f7212a5e6c7"
+OSV_SCANNER_BINARY_DIGEST = "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f"
 _BASE_URL = f"https://github.com/google/osv-scanner/releases/download/v{OSV_SCANNER_VERSION}"
 _CHECKSUMS = PinnedAsset(
     "OSV-Scanner checksum list", f"{_BASE_URL}/{OSV_SCANNER_CHECKSUM_NAME}", 16 * 1024

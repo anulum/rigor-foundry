@@ -204,7 +204,7 @@ campaign contract that the attestation also embeds.
 ## Installation and CI
 
 Semgrep is supplied by the hash-locked Python environment. CI installs Trivy
-`0.77.0` and OSV-Scanner `2.7.1` for Linux x86-64 with:
+`0.77.0` and OSV-Scanner `2.8.1` for Linux x86-64 with:
 
 ```bash
 python -m tools.install_trivy
@@ -240,7 +240,7 @@ and [Trivy reporting](https://trivy.dev/docs/latest/configuration/reporting/),
 and [OSV output](https://google.github.io/osv-scanner/output/)
 interfaces. The installers name the
 [Trivy 0.77.0 release](https://github.com/aquasecurity/trivy/releases/tag/v0.77.0)
-and the [OSV-Scanner 2.7.1 release](https://github.com/google/osv-scanner/releases/tag/v2.7.1)
+and the [OSV-Scanner 2.8.1 release](https://github.com/google/osv-scanner/releases/tag/v2.8.1)
 and bind their files by SHA-256. They never follow a moving latest-release URL.
 
 Trivy 0.77.0 is built with Go 1.27.4. The certificate distrust mitigation for

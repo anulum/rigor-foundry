@@ -48,4 +48,4 @@ inputs:
 
 runs:
   using: docker
-  image: docker://ghcr.io/pypa/gh-action-pypi-publish@sha256:72bce99a396e7ed0635f3fcc0f0a7052314a68c00c1999f5d0f9454b18cd2e40
+  image: docker://ghcr.io/pypa/gh-action-pypi-publish@sha256:a20ee5e9a490ada64fce0c9176418a4fd5afad3b80e70fb4745803c1309dcdfc

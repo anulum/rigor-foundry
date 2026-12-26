@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — image that builds the fuzz targets for ClusterFuzzLite
 
-FROM gcr.io/oss-fuzz-base/base-builder-python:v1@sha256:0a8320abad554f96ef9101c8bb4d084c64ce65102309a873567ce19a4bc2675f
+FROM gcr.io/oss-fuzz-base/base-builder-python:v1@sha256:a90e015e403ee65634d35172325978698c2547af67d04d1dc2fd92b621da8059
 
 COPY requirements/runtime.txt /tmp/runtime.txt
 RUN python3 -m pip install --no-cache-dir --require-hashes --only-binary :all: -r /tmp/runtime.txt

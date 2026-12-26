@@ -188,8 +188,8 @@ def test_build_backend_and_base_image_are_immutable() -> None:
     bases = re.findall(r"^FROM\s+([^\s]+)", dockerfile, re.MULTILINE)
     assert len(bases) == 2
     assert all("@sha256:" in base for base in bases)
-    assert "snapshot.debian.org/archive/debian/20261029T000000Z" in dockerfile
-    assert "snapshot.debian.org/archive/debian-security/20261215T210359Z" in dockerfile
+    assert "snapshot.debian.org/archive/debian/20261225T202854Z" in dockerfile
+    assert "snapshot.debian.org/archive/debian-security/20261224T154318Z" in dockerfile
     # The image runs as the numeric account it creates, and Git's version is exact.
     assert re.findall(r"^USER (.+)$", dockerfile, re.MULTILINE) == ["10001"]
     assert "--uid 10001 rigor" in dockerfile

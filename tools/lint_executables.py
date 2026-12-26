@@ -85,13 +85,13 @@ LYCHEE: Final = ExecutablePin(
 )
 VALE: Final = ExecutablePin(
     name="vale",
-    version="3.30.0",
+    version="3.33.1",
     url=(
-        "https://github.com/vale-cli/vale/releases/download/v3.30.0/"
-        "vale_3.30.0_Linux_64-bit.tar.gz"
+        "https://github.com/vale-cli/vale/releases/download/v3.33.1/"
+        "vale_3.33.1_Linux_64-bit.tar.gz"
     ),
-    download_digest="7405d6da97dc2484650a96fefad003f844ff968def2d7a816e6953f001ab4819",
-    executable_digest="822f87851b183dbc2734cae16ad12df02a4277cf67d1175b7b198d2960531629",
+    download_digest="72ea3b5b3fd73a06c036e30327feba0d0f90b76bb0921164be389f3feeea6bf1",
+    executable_digest="5d0bdcb875d7e50d332ac533ee0140c1a7a498a6673646196951f9c343f7746b",
     member="vale",
 )
 AXE: Final = ExecutablePin(

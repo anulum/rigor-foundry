@@ -22,7 +22,7 @@ jobs:
       GIT_CONFIG_VALUE_0: 'false'
     steps:
     - name: Harden the runner (egress audit)
-      uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -30,7 +30,7 @@ jobs:
         persist-credentials: false
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
       with:
-        node-version: 26.14.0
+        node-version: 26.15.1
         cache: npm
         cache-dependency-path: editors/vscode/package-lock.json
     - name: Install locked native compiler sources
@@ -126,7 +126,7 @@ jobs:
       RIGOR_FOUNDRY_SOURCE_ROOT: ${{ github.workspace }}
     steps:
     - name: Harden the runner (egress audit)
-      uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -151,7 +151,7 @@ jobs:
           requirements/test-windows.txt
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
       with:
-        node-version: 26.14.0
+        node-version: 26.15.1
         cache: npm
         cache-dependency-path: editors/vscode/package-lock.json
     - name: Install canonical CLI and exact locked editor dependencies
@@ -210,7 +210,7 @@ jobs:
     timeout-minutes: 20
     steps:
     - name: Harden the runner (egress audit)
-      uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -218,7 +218,7 @@ jobs:
         persist-credentials: false
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
       with:
-        node-version: 26.14.0
+        node-version: 26.15.1
         cache: npm
         cache-dependency-path: editors/vscode/package-lock.json
     - name: Install locked editor analysis environment

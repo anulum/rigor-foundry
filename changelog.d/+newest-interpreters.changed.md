@@ -10,7 +10,7 @@ RigorFoundry — unreleased change
 
 - The workflows and the GitHub Action run the newest patch releases of Python: 3.11.18,
   3.12.16, 3.13.18, 3.14.11 and 3.15.3. The Action used 3.12.11 until now. The Windows and
-  macOS jobs get theirs from uv 0.13.17.
+  macOS jobs get theirs from uv 0.14.0.
 - `python -m tools.check_action_pins` refuses a Python version that the workflows, the
   Action and the pages name in more than one patch release.
 - The required checks of the interpreter tests are called `test (3.11)`, `test (3.12)` and

@@ -212,7 +212,7 @@ export async function testValidationRaces(api: RigorFoundryApi, fixture: string)
             `private directory DACL ${trace.directorySecurity} is not ${trace.expectedDirectorySecurity}`,
           );
         } else {
-          assert.ok("nodeVersion" in trace && trace.nodeVersion === "v26.14.0");
+          assert.ok("nodeVersion" in trace && trace.nodeVersion === "v26.15.1");
           assert.ok("reportMode" in trace && trace.reportMode === 0o400);
           assert.ok("reviewMode" in trace && trace.reviewMode === 0o400);
           assert.ok("directoryMode" in trace && trace.directoryMode === 0o700);

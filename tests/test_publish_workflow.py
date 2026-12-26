@@ -61,7 +61,7 @@ def test_publish_workflow_requires_a_published_release_and_oidc() -> None:
     publisher = (ROOT / ".github/actions/pypi-publish/action.yml").read_text(encoding="utf-8")
     assert (
         "docker://ghcr.io/pypa/gh-action-pypi-publish@sha256:"
-        "72bce99a396e7ed0635f3fcc0f0a7052314a68c00c1999f5d0f9454b18cd2e40" in publisher
+        "a20ee5e9a490ada64fce0c9176418a4fd5afad3b80e70fb4745803c1309dcdfc" in publisher
     )
     assert "password:" not in workflow
 
