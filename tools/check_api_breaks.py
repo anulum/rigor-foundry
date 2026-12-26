@@ -44,11 +44,15 @@ _DECLARING: Final = ("*.changed.md", "*.removed.md")
 
 def _load(source: Path) -> griffe.Module:
     """Read the package below ``source`` without importing it."""
-    loaded = griffe.load(
-        PACKAGE, search_paths=[source], allow_inspection=False, try_relative_path=False
-    )
+    unread = f"{PACKAGE} is not a package in {source}"
+    try:
+        loaded = griffe.load(
+            PACKAGE, search_paths=[source], allow_inspection=False, try_relative_path=False
+        )
+    except ModuleNotFoundError as error:
+        raise RepositoryError(unread) from error
     if not isinstance(loaded, griffe.Module):
-        raise RepositoryError(f"{PACKAGE} is not a package in {source}")
+        raise RepositoryError(unread)
     return loaded
 
 

@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from contextlib import chdir
 from pathlib import Path
 
 import pytest
@@ -159,3 +160,26 @@ def test_a_side_that_cannot_be_read_does_not_pass(
     for name in ("__init__", "policy", "tools"):
         (repository.root / f"src/rigor_foundry/{name}.py").unlink()
     assert _reports(repository, capsys)
+    (repository.root / "src/rigor_foundry").rmdir()
+    source = repository.root / "src"
+    assert _reports(repository, capsys) == [f"rigor_foundry is not a package in {source}"]
+
+
+def test_the_folder_of_the_call_does_not_replace_the_base(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A call from the folder of the package still compares it with the base commit.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Where the repository is.
+    capsys : pytest.CaptureFixture[str]
+        Captures the messages.
+    """
+    repository = _repository(tmp_path)
+    repository.write_text("src/rigor_foundry/tools.py", "")
+    removed = _reports(repository, capsys)
+    assert len(removed) == 2
+    with chdir(repository.root / "src"):
+        assert _reports(repository, capsys) == removed
