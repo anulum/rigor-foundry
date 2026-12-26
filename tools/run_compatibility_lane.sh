@@ -24,7 +24,14 @@ mkdir -- "$output"
 output=$(realpath -e -- "$output")
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
-uv venv --no-python-downloads --python "$python" "$output/environment"
+# uv makes no environment from the Python of another one, so it gets the installation that
+# an activated environment stands on.
+installed=$("$python" -I -c '
+import sys
+
+print("{0.base_prefix}/bin/python{1.major}.{1.minor}".format(sys, sys.version_info))
+')
+uv venv --no-python-downloads --python "$installed" "$output/environment"
 runtime="$output/environment/bin/python"
 
 # A tool that the package itself depends on is left to the resolution.

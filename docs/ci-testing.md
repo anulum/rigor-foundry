@@ -292,7 +292,7 @@ week and after a change of the declared dependencies:
 
 `python -m tools.dependent_tests` chooses the tests: every file that imports a module of the
 package which itself imports another distribution. They run against the installed package.
-To run a lane here, with `uv` on the path:
+To run a lane here, with `uv` on the path and in an activated environment or without one:
 
 ```bash
 bash tools/run_compatibility_lane.sh lowest-direct /tmp/lowest

@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -115,3 +117,48 @@ def test_the_script_names_a_missing_argument(arguments: list[str], message: str)
     )
     assert completed.returncode != 0
     assert message in completed.stderr
+
+
+def test_the_script_makes_its_environment_from_an_activated_one(tmp_path: Path) -> None:
+    """The Python of an active environment leads to the installation that it stands on.
+
+    No other Python is on the path. Without the network the script ends where it resolves the
+    versions, after that step.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned folder for both environments and the empty cache.
+    """
+    python = Path(os.environ["RIGOR_DOCUMENTATION_PYTHON"])
+    active = tmp_path / "active"
+    subprocess.run([python, "-m", "venv", "--without-pip", active], check=True)
+    for name in ("dirname", "mkdir", "realpath"):
+        program = shutil.which(name)
+        assert program is not None
+        (active / "bin" / name).symlink_to(program)
+    (active / "bin" / "uv").symlink_to(python.with_name("uv"))
+    bash = shutil.which("bash")
+    assert bash is not None
+    completed = subprocess.run(
+        [
+            bash,
+            str(ROOT / "tools/run_compatibility_lane.sh"),
+            "highest",
+            str(tmp_path / "lane"),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+        timeout=HANG_GUARD_SECONDS,
+        env=os.environ
+        | {
+            "PATH": str(active / "bin"),
+            "UV_CACHE_DIR": str(tmp_path / "cache"),
+            "UV_OFFLINE": "1",
+        },
+    )
+    assert completed.returncode != 0
+    assert (tmp_path / "lane/environment/bin/python").exists(), completed.stderr
+    assert "pytest==" in (tmp_path / "lane/tools.in").read_text(encoding="utf-8")
