@@ -58,7 +58,7 @@ from .tier0_repository import CommittedTree
 PUBLIC_SURFACE_POLICY_SCHEMA: Final = "rigor.standards.public-surface-policy.v1"
 PUBLIC_SURFACE_POLICY_RESOURCE: Final = "public_surface_policy.json"
 PUBLIC_SURFACE_POLICY_SHA256: Final = (
-    "dbcf4072cefb8fd1bfb82ca598c436c6b0371b3519f40c5b8f26b262637b72e8"
+    "098874fc9cdce8c7093eb53cf336564ee17fbad2c3d8f9ad9d3bdcb44e10339d"
 )
 
 _RULE_ID: Final = re.compile(r"[a-z][a-z0-9-]{2,63}")

@@ -311,12 +311,12 @@ def test_a_worse_decision_point_never_lowers_the_decision() -> None:
     [
         ("cisco-sa-20190513-secureboot", "cisco-sa-20190513-secureboot.json"),
         ("Example Company - 2019-YH3234", "example_company_-_2019-yh3234.json"),
-        ("RHBA-2019:0024", "rhba-2019_0024.json"),
+        ("Example Advisory 2019:0024", "example_advisory_2019_0024.json"),
         ("2022_#01-A", "2022_01-a.json"),
     ],
 )
 def test_the_file_name_follows_the_standard(identifier: str, name: str) -> None:
-    """The examples of section 5.1 of CSAF 2.0."""
+    """Three examples of section 5.1 of CSAF 2.0, and a colon as public advisories have it."""
     assert csaf_filename(identifier) == name
 
 

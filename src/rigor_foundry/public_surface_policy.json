@@ -954,6 +954,30 @@
       "review": "REVIEW_2026-12-17T051432Z",
       "state": "admitted",
       "prefix": false
+    },
+    {
+      "rule": "internal-work-identifier",
+      "repository": "rigor-foundry",
+      "text": "RHBA\u002d2019",
+      "paths": [
+        "tools/schemas/csaf-2.0/csaf_json_schema.json"
+      ],
+      "reason": "an example of a public advisory identifier in the unchanged CSAF 2.0 schema of OASIS",
+      "review": "REVIEW_2026-12-26T010434Z",
+      "state": "admitted",
+      "prefix": false
+    },
+    {
+      "rule": "internal-work-identifier",
+      "repository": "synapse-channel",
+      "text": "RHBA\u002d2019",
+      "paths": [
+        "vendor/csaf-2.0/csaf_json_schema.json"
+      ],
+      "reason": "an example of a public advisory identifier in the unchanged CSAF 2.0 schema of OASIS",
+      "review": "REVIEW_2026-12-26T010434Z",
+      "state": "admitted",
+      "prefix": false
     }
   ]
 }
