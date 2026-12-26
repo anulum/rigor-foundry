@@ -55,6 +55,8 @@ jobs:
           curl --proto '=https' --tlsv1.2 --fail --location --connect-timeout 10 --max-time 120 --retry 5 --retry-all-errors --output "$RUNNER_TEMP/axe.download" "$(python -m tools.lint_executables url axe.min.js)"
           python -m tools.lint_executables install axe.min.js --download "$RUNNER_TEMP/axe.download"
       - name: Accessibility of every page (axe-core in Chrome)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
         run: python -m tools.check_accessibility
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: github.event_name != 'pull_request' && github.event.repository.private == false

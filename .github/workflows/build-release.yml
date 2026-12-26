@@ -49,7 +49,7 @@ jobs:
           python -m pip install --require-hashes -r requirements/bootstrap.txt
           python -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt
           python -m tools.check_release_tag "$GITHUB_REF_NAME"
-          python -m tools.check_changelog --release "${GITHUB_REF_NAME#v}"
+          PYTHONPATH=src python -m tools.check_changelog --release "${GITHUB_REF_NAME#v}"
           python -m build --no-isolation
           python -m tools.check_distribution_metadata --prepare dist/*.whl
           python -m twine check dist/*
@@ -67,6 +67,8 @@ jobs:
             --pyproject pyproject.toml --mc-type library --sv 1.6 --output-reproducible \
             --output-file dist/rigor-foundry.cdx.json
       - name: Complete the inventory and state the known vulnerabilities (VEX)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
         run: |
           python -m tools.finish_release_sbom dist/rigor-foundry.cdx.json \
             --repository "$GITHUB_REPOSITORY"
@@ -79,11 +81,15 @@ jobs:
           python -m tools.build_release_vex --sbom dist/rigor-foundry.cdx.json \
             --audit "$RUNNER_TEMP/runtime-audit.json" --output dist/rigor-foundry-vex.cdx.json
       - name: Write the lifecycle document (ECMA-428)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
         run: >-
           python -m tools.build_release_cle --tag "$GITHUB_REF_NAME"
           --repository "$GITHUB_REPOSITORY" --output dist/rigor-foundry-cle.json
       # One document for every advisory that this release fixes, usually none.
       - name: Write the security advisories (CSAF 2.0)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
         run: >-
           python -m tools.build_release_csaf --version "${GITHUB_REF_NAME#v}"
           --repository "$GITHUB_REPOSITORY"
