@@ -222,6 +222,11 @@ def test_slsa_provenance_without_a_tag_reads_the_audited_commit(tmp_path: Path) 
     assert evaluate_release_rows(release_view(root, evidence=evidence))["R02"] == "check"
     repository.git_command("tag", "v0.1.0")
     assert evaluate_release_rows(release_view(root, evidence=evidence))["R02"] == "y"
+    owner = valid_slsa_transcript().replace("github.com/anulum/demo", "github.com/anulum/")
+    seal_packet(
+        evidence / "GROUP-A" / "slsa_verify_owner",
+        {"multiple.intoto.jsonl": SAMPLE_SLSA_PROVENANCE, "verify.txt": owner},
+    )
     unnamed = release_view(root, evidence=evidence, name="")
     assert evaluate_release_rows(unnamed)["R02"] == "check"
 

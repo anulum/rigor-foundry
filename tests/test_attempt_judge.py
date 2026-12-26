@@ -163,6 +163,7 @@ REFUSED: dict[str, tuple[str, list[Row]]] = {
             "an urgent request with its reason": decision("requested urgency=emergency :: now"),
             "a rejection of the bare digest": decision("rejected", subject=digest(intent())),
             "a rejection after another state": decision("approved state=rejected"),
+            "a rejection beside a value with equals signs": decision("rejected proof=YQ=="),
         }.items()
     },
     "approved by the declarer": (

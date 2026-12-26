@@ -119,6 +119,16 @@ def test_the_generator_call_holds_only_its_scopes(tmp_path: Path, permissions: s
     assert _matches(tmp_path / "demo", {RELEASE: workflow}) == []
 
 
+@pytest.mark.parametrize("permissions", ["write-all", "{contents: read, packages: write}"])
+def test_a_workflow_that_may_write_calls_no_generator(tmp_path: Path, permissions: str) -> None:
+    """Write scopes of the whole workflow count, although the calling job names its own."""
+    workflow = VALID_GENERATOR_WF.replace(
+        "permissions:\n  contents: read\n", f"permissions: {permissions}\n", 1
+    )
+    assert workflow != VALID_GENERATOR_WF
+    assert _matches(tmp_path / "demo", {RELEASE: workflow}) == []
+
+
 def test_a_generator_call_may_read_or_write_attestations(tmp_path: Path) -> None:
     """``attestations`` may be write, read or none beside the two required scopes."""
     workflow = VALID_GENERATOR_WF.replace("      actions: read\n", "      attestations: write\n")
@@ -489,7 +499,9 @@ def test_the_newest_release_has_the_highest_version_in_the_history(tmp_path: Pat
         ("v1.0.0.dev9", "v1.0.0a1"),
         ("v1.0.0rc9", "v1.0rc10"),
         ("v1.0.0RC1", "v1.0.0rc2"),
+        ("v1.0.0rc1", "v1.0.0RC2"),
         ("v1.0.0", "v1.0.0.post1"),
+        ("v1.0.0", "v1.0.0.POST1"),
         ("v1.0.0.post9", "v1.0.0-post10"),
         ("v1.0.0", "v1.0.0+build"),
         ("v1.0.0.post1", "v1.0.1.dev0"),

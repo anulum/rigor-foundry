@@ -194,6 +194,15 @@ def test_the_generator_path_verifies_with_slsa_verifier(tmp_path: Path) -> None:
         assert packet is None or not packet_verifies_repo(packet, "demo", GENERATOR, RELEASE), name
 
 
+def test_gh_verifies_only_the_own_signer(tmp_path: Path) -> None:
+    """A generator that ``gh`` names as the signer leaves the release unverified."""
+    transcript = valid_gh_transcript().replace(REUSABLE[0][1], GENERATOR[0][1])
+    bundle = make_gh_bundle(workflow=GENERATOR[0][1])
+    packet = {"attestation-bundle.jsonl": bundle, "verify.txt": transcript}
+    assert GENERATOR[0][1] in transcript
+    assert not _verifies(tmp_path / "generator", packet, GENERATOR)
+
+
 def test_a_failure_in_one_segment_does_not_taint_another(tmp_path: Path) -> None:
     """Ported: segments are isolated; another command's failure leaves a clean segment verified."""
     gh = (
