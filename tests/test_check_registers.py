@@ -9,19 +9,22 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from repository_audit_git_repository import GitRepository
 
 from tools._repository import ROOT
-from tools.check_registers import main, register_findings, size_findings
+from tools.check_registers import exclusion_findings, main, register_findings, size_findings
 
 REGISTER = "module-size-decisions.json"
 LONG = "src/pkg/long.py"
+GUARD = "src/pkg/guard.py"
 
 
 def _decision(path: str, lines: int) -> dict[str, object]:
@@ -33,6 +36,43 @@ def _decision(path: str, lines: int) -> dict[str, object]:
         "dependency_boundary": "no dependencies",
         "reassess_when": "a fourth constant appears",
     }
+
+
+def _guarded(comment: str) -> str:
+    """Return a function with one guard and a comment at it."""
+    return f"def read(value):\n    if value is None: raise ValueError{comment}\n"
+
+
+def _register(repository: GitRepository, source: str, *further: str, **changed: object) -> None:
+    """Write a register with an entry about the guard in ``source``, and ``further`` ids."""
+    today = datetime.now(UTC).date()
+    entry: dict[str, object] = {
+        "residual_id": "CR-READ-INVARIANT",
+        "classification": "runtime-invariant",
+        "source_path": GUARD,
+        "symbol": "read",
+        "guard": "if value is None:",
+        "source_digest": hashlib.sha256(source.encode()).hexdigest(),
+        "owner": "tests",
+        "rationale": "the caller gives a value",
+        "public_verification": ["tests/test_read.py::test_read"],
+        "revisit_triggers": ["another caller"],
+        "reviewed_on": today.isoformat(),
+        "review_by": (today + timedelta(days=1)).isoformat(),
+        **changed,
+    }
+    search = {
+        "search_id": "NS-NOTHING",
+        "patterns": ["never written"],
+        "include": ["tests/test_read.py"],
+        "forbidden_import_prefixes": ["never.imported"],
+        "dynamic_import_policy": "forbid-syntax",
+        "rationale": "the register needs one search",
+    }
+    repository.write_text("tests/test_read.py", "def test_read():\n    pass\n")
+    residuals = [entry, *({**entry, "residual_id": name} for name in further)]
+    manifest = {"schema_version": "1.2", "residuals": residuals, "negative_searches": [search]}
+    repository.write_text("coverage-residuals.json", json.dumps(manifest))
 
 
 def _decide(repository: GitRepository, *decisions: dict[str, object]) -> None:
@@ -111,6 +151,93 @@ def test_a_register_that_cannot_be_read_is_a_finding(repository: GitRepository) 
     (repository.root / REGISTER).unlink()
     (missing,) = size_findings(repository.root)
     assert missing == f"{REGISTER}: configured registry is missing or not UTF-8 text"
+
+
+def test_an_excluded_guard_with_its_entry_gives_no_finding(repository: GitRepository) -> None:
+    """The comment and the entry of the class for unreachable guards belong together."""
+    source = _guarded("  # pragma: no cover")
+    repository.write_text(GUARD, source)
+    _register(repository, source)
+    repository.commit()
+    assert exclusion_findings(repository.root) == []
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"symbol": "other"},
+        {"source_path": LONG},
+        {"guard": "raise TypeError"},
+        {"classification": "race-window"},
+    ],
+)
+def test_an_excluded_guard_needs_an_entry_of_its_own(
+    repository: GitRepository, changed: dict[str, object]
+) -> None:
+    """An entry about another place, or about a guard that a race can reach, is none."""
+    source = _guarded("  # pragma: no cover")
+    repository.write_text(GUARD, source)
+    _register(repository, source, **changed)
+    repository.commit()
+    finding, *others = exclusion_findings(repository.root)
+    assert finding == (
+        f"{GUARD}:2: excluded from coverage with 0 entries in coverage-residuals.json, needs one"
+    )
+    assert len(others) == (changed.get("classification") is None)
+
+
+def test_two_entries_about_one_guard_are_named(repository: GitRepository) -> None:
+    """One of them could change its reason and leave the other behind."""
+    source = _guarded("  # pragma: no cover")
+    repository.write_text(GUARD, source)
+    _register(repository, source, "CR-READ-SECOND")
+    repository.commit()
+    assert exclusion_findings(repository.root) == [
+        f"{GUARD}:2: excluded from coverage with 2 entries in coverage-residuals.json, needs one"
+    ]
+
+
+def test_a_comment_that_belongs_to_no_statement_is_named(repository: GitRepository) -> None:
+    """Coverage leaves out the whole ``else``, and no entry can name it as a guard."""
+    source = (
+        "def read(value):\n"
+        "    if value is None:\n"
+        "        raise ValueError\n"
+        "    else:  # pragma: no cover\n"
+        "        return value\n"
+    )
+    repository.write_text(GUARD, source)
+    _register(repository, source)
+    repository.commit()
+    finding, unread = exclusion_findings(repository.root)
+    assert finding == (
+        f"{GUARD}:4: excluded from coverage with 0 entries in coverage-residuals.json, needs one"
+    )
+    assert unread.startswith("CR-READ-INVARIANT: ")
+
+
+def test_an_entry_about_a_measured_guard_is_named(repository: GitRepository) -> None:
+    """Without the comment the guard counts as code that a test has to run."""
+    source = _guarded("")
+    repository.write_text(GUARD, source)
+    _register(repository, source)
+    repository.commit()
+    named = "CR-READ-INVARIANT: no input reaches its guard, but coverage still measures it"
+    assert exclusion_findings(repository.root) == [named]
+    assert register_findings(repository.root) == [named]
+    _register(repository, source, classification="race-window")
+    assert exclusion_findings(repository.root) == []
+
+
+def test_only_the_source_roots_are_compared(repository: GitRepository) -> None:
+    """A test, a page and a file outside the source roots may hold the comment."""
+    source = _guarded("")
+    _register(repository, source, classification="race-window")
+    for path in ("tests/test_guard.py", "scripts/guard.py", "src/pkg/guard.md"):
+        repository.write_text(path, _guarded("  # pragma: no cover"))
+    repository.write_text(GUARD, source)
+    repository.commit()
+    assert exclusion_findings(repository.root) == []
 
 
 def test_both_registers_are_checked(

@@ -17,11 +17,11 @@ The operators and their changes come from ``tools/mutation_gate.py`` of SYNAPSE 
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Container, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Final, NamedTuple
 
-_EXCLUDED: Final = "pragma: no cover"
+from tools.coverage_exclusions import coverage_exclusions
 
 # An order moves by its boundary, which is the case that tests miss.
 _COMPARISONS: Final[Mapping[type[ast.cmpop], type[ast.cmpop]]] = {
@@ -67,9 +67,9 @@ class _Edit(NamedTuple):
     change: str
 
 
-def _behaviour(node: ast.AST, rows: Sequence[str]) -> Iterator[ast.AST]:
+def _behaviour(node: ast.AST, excluded: Container[ast.AST | None]) -> Iterator[ast.AST]:
     """Yield the nodes that run, without annotations and excluded statements."""
-    if isinstance(node, ast.stmt) and _EXCLUDED in rows[node.lineno - 1]:
+    if node in excluded:
         return
     yield node
     for field, value in ast.iter_fields(node):
@@ -77,7 +77,7 @@ def _behaviour(node: ast.AST, rows: Sequence[str]) -> Iterator[ast.AST]:
             continue
         for child in value if isinstance(value, list) else [value]:
             if isinstance(child, ast.AST):
-                yield from _behaviour(child, rows)
+                yield from _behaviour(child, excluded)
 
 
 def _comparison_edits(node: ast.Compare) -> Iterator[_Edit]:
@@ -141,7 +141,12 @@ def module_mutants(source: str) -> tuple[ModuleMutant, ...]:
     """
     tree = ast.parse(source)
     found: list[ModuleMutant] = []
-    edits = [edit for node in _behaviour(tree, source.splitlines()) for edit in _edits(node)]
+    excluded = {
+        exclusion.statement
+        for exclusion in coverage_exclusions(source, tree)
+        if exclusion.kind == "cover"
+    }
+    edits = [edit for node in _behaviour(tree, excluded) for edit in _edits(node)]
     for edit in edits:
         original = getattr(edit.owner, edit.field)
         setattr(edit.owner, edit.field, edit.value)

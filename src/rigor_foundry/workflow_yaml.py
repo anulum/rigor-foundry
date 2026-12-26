@@ -144,7 +144,10 @@ class _EventReader:
             if event.anchor not in self.anchors:
                 raise WorkflowFormatError("unresolved-or-cyclic-alias", _line(event))
             return self.anchors[event.anchor]
-        if not isinstance(event, (ScalarEvent, MappingStartEvent, SequenceStartEvent)):
+        # PyYAML's parser gives a node where one belongs, or raises an error of its own.
+        if not isinstance(
+            event, (ScalarEvent, MappingStartEvent, SequenceStartEvent)
+        ):  # pragma: no cover
             raise WorkflowFormatError("expected-yaml-value", _line(event))
         if event.tag is not None and event.tag not in _TAGS:
             raise WorkflowFormatError("unsupported-yaml-tag", _line(event))

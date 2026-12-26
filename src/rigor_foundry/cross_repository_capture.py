@@ -216,10 +216,8 @@ def _run_git(runner: GitRunner, root: Path, *arguments: str, check: bool = True)
 
 def _decode_field(value: bytes, field: str) -> str:
     """Decode one non-empty Git-controlled UTF-8 field."""
-    # Real Git prints UTF-8 for every field read here: the requested root is a
-    # UTF-8 path that traverses no symbolic link, so the top level Git prints is
-    # that root, and the other fields are object names or the format name. The
-    # arm refuses anything else (CEO §8 note, f636 ruling on C8, 2026-12-17).
+    # The requested root is a UTF-8 path, but `core.worktree` of the repository may
+    # name any other directory as the top level.
     try:
         decoded = value.decode("utf-8").removesuffix("\n")
     except UnicodeDecodeError as exc:

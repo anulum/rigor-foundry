@@ -171,6 +171,20 @@ def test_seal_command_writes_and_verify_command_reads(tmp_path: Path) -> None:
     assert driver.main(["verify", "--certificate", str(output)]) == 0
 
 
+@pytest.mark.parametrize("arguments", [[], ["publish"]])
+def test_only_the_two_commands_reach_a_handler(arguments: list[str]) -> None:
+    """The parser ends the program before it asks for the handler of another command.
+
+    Parameters
+    ----------
+    arguments : list[str]
+        A command line without one of the two commands.
+    """
+    with pytest.raises(SystemExit) as refused:
+        driver.main(arguments)
+    assert refused.value.code == 2
+
+
 def test_verify_rejects_a_tampered_certificate(tmp_path: Path) -> None:
     """A certificate whose sealed digest was altered fails CLI verification."""
     manifest_path = _manifest(tmp_path)

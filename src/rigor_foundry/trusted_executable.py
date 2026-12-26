@@ -181,7 +181,8 @@ def open_trusted_executable(
     try:
         parent_descriptor = _open_parent(path)
         no_follow = getattr(os, "O_NOFOLLOW", None)
-        if no_follow is None:
+        # Opening the parent has refused such a platform already.
+        if no_follow is None:  # pragma: no cover
             raise RuntimeError("component-safe executable inspection is unavailable")
         descriptor = os.open(
             path.name,
@@ -279,7 +280,8 @@ def run_trusted_command(
         )
     except OSError as exc:
         raise RuntimeError("trusted executable metadata query failed") from exc
-    if process.stdout is None or process.stderr is None:
+    # Popen makes both streams when it is given PIPE for them.
+    if process.stdout is None or process.stderr is None:  # pragma: no cover
         _terminate_process_group(process)
         raise RuntimeError("trusted executable output pipes were not created")
     buffers = {"stdout": bytearray(), "stderr": bytearray()}

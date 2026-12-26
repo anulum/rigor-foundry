@@ -88,7 +88,8 @@ def _tokens(expression: str) -> tuple[_Token, ...]:
                     index += 1
                     break
             else:
-                raise WorkflowFormatError("invalid-actions-expression")
+                # The extraction ends a body outside quotes alone, so each string is closed.
+                raise WorkflowFormatError("invalid-actions-expression")  # pragma: no cover
             result.append(_Token("string", value.casefold()))
         elif character.isalpha() or character == "_":
             end = index + 1

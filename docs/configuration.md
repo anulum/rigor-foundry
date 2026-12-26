@@ -210,6 +210,12 @@ rigor residuals-check --root .
 run the same validator. Residuals never count as covered lines and do not lower
 the aggregate branch-coverage threshold.
 
+A guard of the class `runtime-invariant` cannot be reached by any input, so a
+`# pragma: no cover` comment takes it out of the measurement. In this repository
+`python -m tools.check_registers` holds the two against each other: no comment without
+one entry of that class, and no such entry without a comment. The other two classes
+stay in the measurement as uncovered lines.
+
 The audit also requires `.venv` to be a physical directory. It accepts one exact
 relative link, `GROUP_ENVIRONMENT_LINK` in `tools/audit.py`: the environment that a
 project group's checkouts share, and only from a checkout inside the group's

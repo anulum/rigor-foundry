@@ -110,3 +110,5 @@ def test_annotations_and_excluded_statements_are_not_changed() -> None:
     """No test can notice a change in either of them."""
     assert _changes("def f(a: Literal[1]) -> Literal[2]:\n    b: Literal[3] = 4\n") == ["4 -> 5"]
     assert _changes("if a == b:  # pragma: no cover\n    c = 1\nd = 2\n") == ["2 -> 3"]
+    assert _changes("if (\n    a == b\n):  # pragma: no cover\n    c = 1\n") == []
+    assert _changes("while a == 1:  # pragma: no branch\n    b\n") == ["Eq -> NotEq", "1 -> 2"]

@@ -217,6 +217,26 @@ def test_path_chain_and_budget_boundaries(tmp_path: Path, case: str) -> None:
         )
 
 
+def test_budgets_of_the_exact_sizes_are_enough(tmp_path: Path) -> None:
+    """A file of the largest admitted size is read whole, and one byte less refuses it."""
+    base, _, expected = packet(tmp_path)
+    sizes = [path.stat().st_size for path in tmp_path.iterdir()]
+    exact = ProgressLimits(sum(sizes), max(sizes), 2, 2, 2)
+    digest = canonical_digest(base)
+    result = replay_discovery_progress(
+        tmp_path, "base.json", ("change.json",), base_sha256=digest, limits=exact
+    )
+    assert result["state"] == expected
+    for smaller in (
+        replace(exact, total_bytes=exact.total_bytes - 1),
+        replace(exact, file_bytes=exact.file_bytes - 1),
+    ):
+        with pytest.raises(RuntimeError, match="exceeds the read limit"):
+            replay_discovery_progress(
+                tmp_path, "base.json", ("change.json",), base_sha256=digest, limits=smaller
+            )
+
+
 @pytest.mark.parametrize("case", ["duplicate", "unused"])
 def test_receipt_additions_must_be_new_and_used(tmp_path: Path, case: str) -> None:
     """Refuse repeated receipt registration and evidence unrelated to any change."""

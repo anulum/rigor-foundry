@@ -454,7 +454,8 @@ def stream_process(
             ) from exc
     finally:
         launcher.close()
-    if process.stdout is None or process.stderr is None:
+    # Popen makes both streams when it is given PIPE for them.
+    if process.stdout is None or process.stderr is None:  # pragma: no cover
         _terminate_process_tree(process)
         raise RuntimeError("native audit output pipes were not created")
     deadline = time.monotonic() + timeout_seconds

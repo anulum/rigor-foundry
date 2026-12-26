@@ -136,7 +136,10 @@ after the test lock with `--require-hashes`.
   `coverage-residuals.json` against the files, as a pre-commit hook. After a change to
   a file or function that an entry names, read it again and renew the entry in the
   same change. A file above the size threshold needs a split or a decision, and so does
-  a file above the number of lines that its own decision names.
+  a file above the number of lines that its own decision names. A guard that no input can
+  reach keeps its code: put `# pragma: no cover` at it with the reason beside it, test what
+  makes it unreachable, and enter both as a `runtime-invariant`. The check refuses the
+  comment without the entry and the entry without the comment.
 - Strict MyPy and Ruff must report zero errors on touched scope.
 - `python -m basedpyright --warnings` is the second type checker, with the standard rules
   of Pyright and the settings in `[tool.basedpyright]`. It reads the same trees as MyPy and

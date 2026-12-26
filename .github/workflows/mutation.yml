@@ -15,6 +15,9 @@ on:
     branches: [main]
     paths:
       - .github/workflows/mutation.yml
+      - tools/_repository.py
+      - tools/command_limit.py
+      - tools/coverage_exclusions.py
       - tools/module_mutants.py
       - tools/mutation_gate.py
       - tools/mutation_targets.toml

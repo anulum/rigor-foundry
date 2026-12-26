@@ -26,6 +26,7 @@ from hang_guard import HANG_GUARD_SECONDS
 from repository_audit_git_repository import GitRepository
 
 from tools._repository import ROOT
+from tools.ci_workflows import read_workflow
 from tools.module_mutants import module_mutants
 from tools.mutation_gate import (
     TARGETS,
@@ -424,3 +425,24 @@ def test_the_workflow_runs_every_target() -> None:
     job = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]["targets"]
     commands = [step["run"] for step in job["steps"] if "tools.mutation_gate" in str(step)]
     assert commands == ['python -m tools.mutation_gate --report "$RUNNER_TEMP/mutation"']
+
+
+def test_a_change_of_each_tool_that_the_gate_loads_starts_the_workflow() -> None:
+    """Without its path a changed tool would wait for the weekly run."""
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys, tools.mutation_gate\n"
+            "print(*(name for name in sys.modules if name.startswith('tools.')))",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=HANG_GUARD_SECONDS,
+    )
+    loaded = {name.replace(".", "/") + ".py" for name in completed.stdout.split()}
+    assert "tools/module_mutants.py" in loaded
+    paths = read_workflow(ROOT / ".github/workflows/mutation.yml")["on"]["push"]["paths"]
+    assert loaded <= set(paths)

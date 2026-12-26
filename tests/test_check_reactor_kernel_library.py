@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -153,6 +154,14 @@ def test_real_git_object_and_cli_pass(tmp_path: Path, capsys: pytest.CaptureFixt
         argv.extend(("--device-repo", str(device)))
     assert main(argv) == 0
     assert capsys.readouterr().out == "reactor-kernel-library: PASS\n"
+    completed = subprocess.run(
+        [sys.executable, "-m", "tools.check_reactor_kernel_library", *argv],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert (completed.returncode, completed.stdout) == (0, "reactor-kernel-library: PASS\n")
 
 
 def test_git_resolution_ignores_untrusted_path(

@@ -7,7 +7,7 @@
       "source_path": "src/rigor_foundry/adapter_runtime.py",
       "symbol": "stream_process",
       "guard": "native audit output pipes were not created",
-      "source_digest": "62d702a5260af9a382f3342f034c1516443b48d0a06782514d1236c8dc7e3e65",
+      "source_digest": "9cd819c176d7535d9e8cf8bdd3f9b7a341bdaa3e205f1d92eb0883f6b47a3672",
       "owner": "runtime-security",
       "rationale": "subprocess.PIPE makes both streams non-null under the supported Python contract; replacing Popen to manufacture a null stream would test a simulation rather than the public adapter boundary, so the fail-closed guard remains explicit and expiring",
       "public_verification": [
@@ -17,8 +17,8 @@
         "a supported Python runtime permits null PIPE streams",
         "the adapter process transport changes"
       ],
-      "reviewed_on": "2026-12-18",
-      "review_by": "2027-01-17"
+      "reviewed_on": "2026-12-26",
+      "review_by": "2027-01-25"
     },
     {
       "residual_id": "CR-ADAPTER-PROFILE-PROVENANCE-RACE",
@@ -102,6 +102,120 @@
       "review_by": "2027-01-17"
     },
     {
+      "residual_id": "CR-DISCOVERY-PROGRESS-BUFFER-INVARIANT",
+      "classification": "runtime-invariant",
+      "source_path": "src/rigor_foundry/discovery_progress.py",
+      "symbol": "_Reader.read",
+      "guard": "progress-buffer-unavailable",
+      "source_digest": "03abd29e963a64e88d53775ad8bd8f9db673347faf218a982a2d46512db6e7c9",
+      "owner": "discovery",
+      "rationale": "the reader gets one number as its buffer limit and as its size limit, and refuses a larger file before it reads, so a result always carries its bytes",
+      "public_verification": [
+        "tests/test_discovery_progress.py::test_budgets_of_the_exact_sizes_are_enough"
+      ],
+      "revisit_triggers": [
+        "the shared stable reader returns a result without bytes below its buffer limit",
+        "the two limits of the read become different numbers"
+      ],
+      "reviewed_on": "2026-12-26",
+      "review_by": "2027-01-25"
+    },
+    {
+      "residual_id": "CR-DISCOVERY-SOURCE-BUFFER-INVARIANT",
+      "classification": "runtime-invariant",
+      "source_path": "src/rigor_foundry/discovery_source_validation.py",
+      "symbol": "_CaptureReader.read",
+      "guard": "capture-buffer-unavailable",
+      "source_digest": "62e174998d46a07af4fdc6fb3536404de347195f7a63021381f89a2e18d909a9",
+      "owner": "discovery",
+      "rationale": "the reader gets one number as its buffer limit and as its size limit, and refuses a larger file before it reads, so a result always carries its bytes",
+      "public_verification": [
+        "tests/test_discovery_source_validation.py::test_one_below_each_budget_refuses"
+      ],
+      "revisit_triggers": [
+        "the shared stable reader returns a result without bytes below its buffer limit",
+        "the two limits of the read become different numbers"
+      ],
+      "reviewed_on": "2026-12-26",
+      "review_by": "2027-01-25"
+    },
+    {
+      "residual_id": "CR-MEMORY-CURRENT-SUPERSESSION-INVARIANT",
+      "classification": "runtime-invariant",
+      "source_path": "src/rigor_foundry/project_memory_store.py",
+      "symbol": "_validate_transition",
+      "guard": "a superseded record cannot remain current",
+      "source_digest": "f50637f3d37714abb1becfe951534d47b6cec25e71f518c1092f6958da247c59",
+      "owner": "project-memory",
+      "rationale": "every manifest is parsed before a transition is compared, and the parser refuses a record that supersedes another record of the same manifest",
+      "public_verification": [
+        "tests/test_project_memory_models.py::test_manifest_rejects_active_supersession_and_record_overflow"
+      ],
+      "revisit_triggers": [
+        "a transition is compared from a manifest that was not parsed",
+        "the parser admits a record together with its successor"
+      ],
+      "reviewed_on": "2026-12-26",
+      "review_by": "2027-01-25"
+    },
+    {
+      "residual_id": "CR-MEMORY-HISTORY-CYCLE-INVARIANT",
+      "classification": "runtime-invariant",
+      "source_path": "src/rigor_foundry/project_memory_store.py",
+      "symbol": "verify_project_memory_history",
+      "guard": "project-memory history contains a digest cycle",
+      "source_digest": "9dc30bf99d1eac3c6467f903eb0d4898cee1a14b92f42b6dec299d3313125062",
+      "owner": "project-memory",
+      "rationale": "the walk goes only to a predecessor with an earlier generation time, so no manifest comes up twice",
+      "public_verification": [
+        "tests/test_project_memory_history.py::test_history_rejects_rehashed_project_or_time_discontinuity"
+      ],
+      "revisit_triggers": [
+        "the order of the generation times is no longer compared before the walk goes on"
+      ],
+      "reviewed_on": "2026-12-26",
+      "review_by": "2027-01-25"
+    },
+    {
+      "residual_id": "CR-MEMORY-HISTORY-DIGEST-INVARIANT",
+      "classification": "runtime-invariant",
+      "source_path": "src/rigor_foundry/project_memory_store.py",
+      "symbol": "verify_project_memory_history",
+      "guard": "project-memory history digest resolves to other metadata",
+      "source_digest": "9dc30bf99d1eac3c6467f903eb0d4898cee1a14b92f42b6dec299d3313125062",
+      "owner": "project-memory",
+      "rationale": "both manifests are parsed from canonical bytes and their digests are computed again, so two of them under one digest would need a SHA-256 collision",
+      "public_verification": [
+        "tests/test_project_memory_history.py::test_history_verifier_rejects_missing_and_nonregular_entries"
+      ],
+      "revisit_triggers": [
+        "a manifest enters the history without its digest computed from its bytes",
+        "the digest of a manifest leaves out a compared field"
+      ],
+      "reviewed_on": "2026-12-26",
+      "review_by": "2027-01-25"
+    },
+    {
+      "residual_id": "CR-QUORUM-HANDLER-INVARIANT",
+      "classification": "runtime-invariant",
+      "source_path": "tools/seal_release_quorum.py",
+      "symbol": "main",
+      "guard": "if not callable(handler):",
+      "source_digest": "9e07023fcd3e7cbf9c89ebb87d87fb174d4e121fba2e2722da61d19557326d15",
+      "owner": "release-engineering",
+      "rationale": "the parser needs one of its two commands and each of them sets a function as its handler; the guard narrows the untyped value for the type checker",
+      "public_verification": [
+        "tests/test_seal_release_quorum.py::test_only_the_two_commands_reach_a_handler",
+        "tests/test_seal_release_quorum.py::test_seal_command_writes_and_verify_command_reads"
+      ],
+      "revisit_triggers": [
+        "a command is added",
+        "the command becomes optional"
+      ],
+      "reviewed_on": "2026-12-26",
+      "review_by": "2027-01-25"
+    },
+    {
       "residual_id": "CR-TRUSTED-DESCRIPTOR-ROOT",
       "classification": "platform-primitive",
       "source_path": "src/rigor_foundry/trusted_executable.py",
@@ -122,12 +236,31 @@
       "review_by": "2027-01-17"
     },
     {
+      "residual_id": "CR-TRUSTED-NOFOLLOW-INVARIANT",
+      "classification": "runtime-invariant",
+      "source_path": "src/rigor_foundry/trusted_executable.py",
+      "symbol": "open_trusted_executable",
+      "guard": "component-safe executable inspection is unavailable",
+      "source_digest": "30568e2a092126f1ebd9ce97fe430cb91abcb1b3b719300ed62a67c76f2104b0",
+      "owner": "runtime-security",
+      "rationale": "the parent directory is opened first, and that step refuses a platform without O_NOFOLLOW with the same error; the second look narrows the value for the type checker",
+      "public_verification": [
+        "tests/test_trusted_executable.py::test_trusted_executable_refuses_actual_unsafe_filesystem_objects"
+      ],
+      "revisit_triggers": [
+        "the executable is opened before its parent directory",
+        "the parent directory is opened without O_NOFOLLOW"
+      ],
+      "reviewed_on": "2026-12-26",
+      "review_by": "2027-01-25"
+    },
+    {
       "residual_id": "CR-TRUSTED-PIPE-INVARIANT",
       "classification": "runtime-invariant",
       "source_path": "src/rigor_foundry/trusted_executable.py",
       "symbol": "run_trusted_command",
       "guard": "trusted executable output pipes were not created",
-      "source_digest": "fd2bf73164c4b3a531ff03758f50e32903d066480525370e3f99fcf960ce149e",
+      "source_digest": "6d55c032e28da0fcfef1c582180e181136b08b08df85469e0d5b116c8a2be5e5",
       "owner": "runtime-security",
       "rationale": "subprocess.PIPE makes both streams non-null under the supported Python contract; monkeypatching Popen to return an invalid process shape would not exercise the real descriptor-pinned command boundary",
       "public_verification": [
@@ -138,8 +271,8 @@
         "a supported Python runtime permits null PIPE streams",
         "trusted command process transport changes"
       ],
-      "reviewed_on": "2026-12-23",
-      "review_by": "2027-01-22"
+      "reviewed_on": "2026-12-26",
+      "review_by": "2027-01-25"
     },
     {
       "residual_id": "CR-WORKFLOW-EXPRESSION-QUOTE-INVARIANT",
@@ -158,9 +291,9 @@
         "a supported public expression input reaches the lexer fallback",
         "expression extraction or tokenisation changes"
       ],
-      "reviewed_on": "2026-12-18",
-      "review_by": "2027-01-17",
-      "source_digest": "164b6e7d05600dfbc5d4b410a6c602325fa412d385d4d6cae3397655148f948a"
+      "reviewed_on": "2026-12-26",
+      "review_by": "2027-01-25",
+      "source_digest": "a727bbe590b45d415607cf4bbee62980a2101f695d87b721a029870fa579a4a8"
     },
     {
       "residual_id": "CR-WORKFLOW-YAML-EVENT-INVARIANT",
@@ -180,9 +313,9 @@
         "a supported public YAML input reaches the unexpected-event fallback",
         "workflow document or collection event consumption changes"
       ],
-      "reviewed_on": "2026-12-18",
-      "review_by": "2027-01-17",
-      "source_digest": "5dee70347ec007d4e01e3365847c927f572ae9f31602eec8c41b438ae79c2933"
+      "reviewed_on": "2026-12-26",
+      "review_by": "2027-01-25",
+      "source_digest": "d569373c739b5923fbdbe630f9c6b63b17efb220e35a3c9f5fce7804d4a9c1e9"
     }
   ],
   "negative_searches": [

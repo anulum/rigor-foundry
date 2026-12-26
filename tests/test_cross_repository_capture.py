@@ -468,6 +468,22 @@ def test_a_non_utf8_root_is_refused_before_any_git_process(tmp_path: Path) -> No
     assert not [program for program in started if program.endswith('/git"')]
 
 
+def test_a_worktree_with_a_non_utf8_name_fails_the_capture(tmp_path: Path) -> None:
+    """The configuration of a repository can name another directory as its top level."""
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_text("src/module.py", "VALUE = 1\n")
+    head = repository.commit()
+    elsewhere = tmp_path / os.fsdecode(b"\xff")
+    elsewhere.mkdir()
+    repository.git_command("config", "core.worktree", str(elsewhere))
+    with pytest.raises(RuntimeError, match="Git returned non-UTF-8 repository root"):
+        capture_cross_repository_campaign(
+            campaign_id="worktree-elsewhere",
+            frozen_at=FROZEN_AT,
+            requests=(request(repository, "repo", head),),
+        )
+
+
 def test_git_that_cannot_read_the_requested_commit_fails_the_capture(tmp_path: Path) -> None:
     """A real corrupt object of the requested commit cannot be read as unavailable.
 
