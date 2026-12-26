@@ -894,8 +894,9 @@ hub signed for one attempt of an operation, judges it and signs the statement. I
 with 0 for an admission, with 1 for a refusal, which is signed as well, with 3 when the
 verified evidence does not hold what a judgement needs, and with 2 for an input that it
 cannot read or trust. The keys are opened only after the judgement and never retained.
-[Judging an attempt](attempt-statements.md) lists every reason and the form of the
-statement.
+It needs a hub that records the settlement of an operation, which no published version
+of Synapse Channel does yet. [Judging an attempt](attempt-statements.md) lists every
+reason and the form of the statement.
 
 ## Project profile (provisional)
 

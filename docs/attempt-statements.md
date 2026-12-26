@@ -15,6 +15,11 @@ observed. Somebody who took no part in it then has to say whether that evidence
 suffices. `rigor attempt-judge` reads the hub's signed evidence bundle, judges one
 attempt and signs a statement about it.
 
+The command and the form of the statement are provisional: their fields can change before
+RigorFoundry 1.1.0. The command also needs a hub that records the settlement of an
+operation. No published version of Synapse Channel does that yet, so there is no bundle
+to judge outside the test vectors below.
+
 ```sh
 rigor attempt-judge --bundle bundle.json --hub-trust trust.json \
   --operation-id op-1 --attempt-id 0123456789abcdef0123456789abcdef \
@@ -146,6 +151,6 @@ flawless in themselves and contradict the evidence in one value: the intent, the
 the observation or the generation of the rules. Only a comparison with the bundle and
 with the admission in the hub finds these. Beside each statement stands
 the evidence bundle that it judges, or the name of a
-[journal that a real hub wrote](https://github.com/anulum/rigor-foundry/blob/main/tests/fixtures/hub-settlement/settlement_v2_vectors.json).
+[journal that a development version of the hub wrote](https://github.com/anulum/rigor-foundry/blob/main/tests/fixtures/hub-settlement/settlement_v2_vectors.json).
 The public keys of the gate and of the hub are in the file. The private ones were never
 kept.

@@ -11,7 +11,8 @@ The statement is an in-toto Statement v1. Its subject is the evidence bundle tha
 judged, named ``<operation_id>:<attempt_id>``, with the digest that the bundle has in
 ``synapse.evidence-bundle.v1``. The predicate repeats the values that the hub keeps in
 its admission row, so a program can compare the two. It says nothing about that row
-itself, which is written later and names the digest of the signed statement.
+itself, which is written later and names the digest of the signed statement. The form is
+provisional: the fields of the predicate can change before RigorFoundry 1.1.0.
 
 A refusal names one reason of ``REFUSAL_REASONS``: the first that applies, in the order in
 which they stand there. A bundle that cannot be read, or
@@ -37,6 +38,7 @@ from .jcs import MAX_SAFE_INTEGER, canonical_json_bytes, load_json_document
 from .model_primitives import require_digest, require_semantic_version
 from .plan_admission import MEDIA_TYPE, STATEMENT_TYPE, GateKey, parse_utc_second
 
+# Provisional until RigorFoundry 1.1.0.
 PREDICATE_TYPE: Final = "https://anulum.li/attestations/rigor-foundry.attempt-judgement.v1"
 PREDICATE_SCHEMA: Final = "attempt_judgement_predicate.v1"
 MAX_ENVELOPE_BYTES: Final = 64 * 1024
