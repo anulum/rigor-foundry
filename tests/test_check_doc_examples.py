@@ -80,6 +80,23 @@ def test_examples_that_hold_are_accepted(
     assert capsys.readouterr().out == "Every documented Python example holds\n"
 
 
+def test_pages_that_need_no_value_of_the_host_are_only_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Without a declared value nothing is left for the type check, and the runs decide.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Where the repository is.
+    capsys : pytest.CaptureFixture[str]
+        Captures the messages.
+    """
+    root = _repository(tmp_path, runs=_page("from numbers_ import double\nassert double(2) == 4"))
+    assert main(["--root", str(root)]) == 0
+    assert capsys.readouterr().out == "Every documented Python example holds\n"
+
+
 def test_every_example_that_does_not_hold_is_named_with_its_line(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
