@@ -197,9 +197,7 @@ jobs:
       - name: Licence conformance
         run: python -m reuse lint
       - name: Tests that need the libraries of this job
-        run: >-
-          python -m pytest -p no:cacheprovider tests/test_owner_mark_licences.py
-          tests/test_build_release_csaf.py
+        run: python -m pytest -p no:cacheprovider tests/test_owner_mark_licences.py tests/test_build_release_csaf.py
       - name: Run repository self-audit and native controls
         run: |
           python -m rigor_foundry scan --root . --policy rigor-foundry-policy.json --json-out self-audit-report.json --markdown-out self-audit-report.md
