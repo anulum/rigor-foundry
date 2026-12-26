@@ -326,7 +326,11 @@ def test_trusted_command_accepts_a_leader_that_closes_streams_before_exit(tmp_pa
 def test_actual_process_interrupt_and_spent_deadline_reap_the_closed_pipe_leader(
     tmp_path: Path, phase: str
 ) -> None:
-    """Real interruption and elapsed time still reap a live leader after pipe EOF."""
+    """Real interruption and elapsed time still reap a live leader after pipe EOF.
+
+    The worker takes Python's own handler for SIGINT back: a shell starts a
+    background job with that signal ignored, and the worker would inherit it.
+    """
     import json
     import signal
     import sys
@@ -354,8 +358,9 @@ def test_actual_process_interrupt_and_spent_deadline_reap_the_closed_pipe_leader
         return False
 
     worker = """
-import json,os,sys
+import json,os,signal,sys
 from pathlib import Path
+signal.signal(signal.SIGINT,signal.default_int_handler)
 sys.path.insert(0,sys.argv[3])
 from project_registry_syscall_scheduler import arm_native_trace
 from rigor_foundry.trusted_executable import open_trusted_executable,run_trusted_command
