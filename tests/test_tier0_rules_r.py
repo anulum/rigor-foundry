@@ -104,7 +104,12 @@ def test_an_empty_released_repository_shows_gaps_owners_checks_and_inapplicable_
     tmp_path: Path,
 ) -> None:
     """A bare released repository: gaps, owner rows, a check row and the rows that do not apply."""
-    statuses = evaluate_release_rows(release_view(tmp_path / "bare", {"README.md": "# x\n"}))
+    bare = RemoteFacts(
+        present=True, branches=frozenset({"main"}), tag_verified="", pypi_reviewer=False
+    )
+    statuses = evaluate_release_rows(
+        release_view(tmp_path / "bare", {"README.md": "# x\n"}, remote=bare)
+    )
     assert {row for row, status in statuses.items() if status == "owner"} == {"R08", "R09"}
     assert {row for row, status in statuses.items() if status == "check"} == {"R19"}
     assert {row for row, status in statuses.items() if status == "n/a"} == {

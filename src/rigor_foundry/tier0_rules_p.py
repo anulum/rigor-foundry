@@ -25,7 +25,18 @@ from collections.abc import Callable, Iterator
 from urllib.parse import unquote
 
 from .tier0_repository import RepoKind
-from .tier0_view import LINE_START, Rule, Status, Tier0View, always, at, stage, words_in_order
+from .tier0_view import (
+    LINE_START,
+    Rule,
+    Status,
+    Tier0View,
+    all_hold,
+    always,
+    at,
+    stage,
+    when_read,
+    words_in_order,
+)
 
 RESERVATION_HEADING = re.compile(
     r"^(#{1,6})\s++[^\n]*(text[- ]and[- ]data[- ]mining|\bTDM\b|scraping)[^\n]*$",
@@ -208,11 +219,11 @@ def has_ci_and_docs_badges(readme: str, *, docs: bool = True) -> bool:
     return any(DOCS_ALT_RE.match(alt.strip()) for alt, _url in badge_entries(readme))
 
 
-def generated(view: Tier0View, letter: str, present: bool, applies: bool = True) -> Status:
+def generated(view: Tier0View, letter: str, present: bool | None, applies: bool = True) -> Status:
     """Return the status of a row whose marker is generated output.
 
     An absent marker is a ``gap``; a present one is ``check`` until the generator
-    signs it, so such a row never reads ``y`` here.
+    signs it, and so is one that nobody read. Such a row never reads ``y`` here.
 
     Parameters
     ----------
@@ -220,8 +231,8 @@ def generated(view: Tier0View, letter: str, present: bool, applies: bool = True)
         The repository.
     letter : str
         The row's stage.
-    present : bool
-        Whether the generated output is present.
+    present : bool | None
+        Whether the generated output is present; ``None`` when nobody looked.
     applies : bool
         The row's applicability.
 
@@ -230,10 +241,13 @@ def generated(view: Tier0View, letter: str, present: bool, applies: bool = True)
     Status
         The row's status.
     """
-    return stage(view, letter, lambda: False, applies, "check" if present else "gap")
+    return stage(view, letter, lambda: False, applies, "gap" if present is False else "check")
 
 
-def _p(ok: Callable[[Tier0View], bool], applies: Callable[[Tier0View], bool] = always) -> Rule:
+def _p(
+    ok: Callable[[Tier0View], bool | None],
+    applies: Callable[[Tier0View], bool | None] = always,
+) -> Rule:
     """Return the rule of a publication row."""
     return at("P", ok, applies)
 
@@ -247,22 +261,22 @@ P_ROWS: tuple[tuple[str, Rule], ...] = (
     (
         "P01",
         _p(
-            lambda view: (
-                "gh-pages" in view.remote.branches
-                and view.remote.has_pages
-                and bool(view.remote.homepage)
+            lambda view: all_hold(
+                when_read(view.remote.branches, lambda names: "gh-pages" in names),
+                view.remote.has_pages,
+                when_read(view.remote.homepage, bool),
             )
         ),
     ),
     (
         "P02",
         _p(
-            lambda view: (
-                bool(view.remote.checks)
-                and view.remote.secret_scanning
-                and view.remote.push_protection
-                and view.remote.pvr
-                and view.remote.discussions
+            lambda view: all_hold(
+                when_read(view.remote.checks, bool),
+                view.remote.secret_scanning,
+                view.remote.push_protection,
+                view.remote.pvr,
+                view.remote.discussions,
             )
         ),
     ),
@@ -300,7 +314,7 @@ P_ROWS: tuple[tuple[str, Rule], ...] = (
             "P",
             view.has(LINE_START + r'"?Compliance"?\s*=', view.pyproject)
             and view.has(LINE_START + r'"?Practices"?\s*=', view.pyproject)
-            and bool(view.remote.topics),
+            and when_read(view.remote.topics, bool),
         ),
     ),
 )

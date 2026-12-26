@@ -179,8 +179,14 @@ started the core rows and the languages of the first-party source. Under
   Its own `v*` tags decide whether it is released.
 - **The GitHub mirror's settings and the PyPI state** come from a captured
   `rigor.tier0.snapshot.v1` or `rigor.tier0.snapshot.v2` file (`--snapshot`). The
-  command makes no network call. Without a snapshot there is no mirror and no
-  publication, so the publication rows stay `pending`.
+  command makes no network call. Without a snapshot nobody read these facts.
+    - A row that depends on a fact which nobody read is `check`, and never `y`, `gap` or
+      `n/a`. For example, R21 is `n/a` only for a package that is known not to be on PyPI.
+      A row stays a `gap` when another part of it is known to fail.
+    - Rows whose stage is not known to have started stay `pending`: the publication rows
+      without a known visibility, F11 and F30 without a mirror, and the release rows
+      without a `v*` tag or a known publication.
+    - A field that the file leaves out was not read. `null` is refused.
     - The second form has the same facts and two more fields, both required:
       `repository` (`owner/name` on GitHub) and `revision` (the full commit identifier).
     - The command refuses a snapshot whose `revision` is not the audited commit. It does

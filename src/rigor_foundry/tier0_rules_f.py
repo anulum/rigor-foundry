@@ -38,6 +38,7 @@ from rigor_foundry.tier0_view import (
     always,
     at,
     remote_row,
+    when_read,
     words_in_order,
 )
 
@@ -187,7 +188,7 @@ def declared_editions(view: Tier0View) -> bool:
     return all(checks) if checks else True
 
 
-def signed_head(view: Tier0View) -> bool:
+def signed_head(view: Tier0View) -> bool | None:
     """F20: the mirror requires signatures and a trusted key signed the audited commit.
 
     Trusted means Git reports ``G`` for the commit against the snapshot's pinned
@@ -206,21 +207,22 @@ def signed_head(view: Tier0View) -> bool:
 
     Returns
     -------
-    bool
+    bool | None
         Whether the mirror requires signatures and the head's signature is ``G``.
+        ``None`` when it is and nobody read what the mirror requires.
     """
     allowed = view.snapshot.allowed_signers
-    return (
-        view.remote.signatures
-        and bool(view.revision)
+    trusted = (
+        bool(view.revision)
         and allowed is not None
         and view.committed.signature_status(allowed) == "G"
     )
+    return trusted and view.remote.signatures
 
 
 def _f(
-    ok: Callable[[Tier0View], bool],
-    applies: Callable[[Tier0View], bool] = always,
+    ok: Callable[[Tier0View], bool | None],
+    applies: Callable[[Tier0View], bool | None] = always,
     absent: Status = "gap",
 ) -> Rule:
     """Return the rule of a foundation row."""
@@ -238,16 +240,21 @@ F_ROWS: tuple[tuple[str, Rule], ...] = (
         "F07",
         _f(
             lambda r: (
-                (r.has(r"codeql", r.wf) or r.remote.codeql_default)
-                and r.has(r"scorecard", r.wf)
+                r.has(r"scorecard", r.wf)
                 and r.has(r"sbom|cyclonedx|\bsyft\b|spdx[-_.]json", r.wf)
+                and (r.has(r"codeql", r.wf) or r.remote.codeql_default)
             )
         ),
     ),
     ("F08", _f(lambda r: r.has(r"harden-runner", r.wf))),
     ("F09", _f(lambda r: r.has(r"osv-scanner"))),
     ("F10", _f(lambda r: r.file(r"^\.devcontainer/|^(pixi\.toml|flake\.nix|shell\.nix)$"))),
-    ("F11", remote_row(lambda m: m.branches <= {"main", "metrics", "gh-pages"})),
+    (
+        "F11",
+        remote_row(
+            lambda m: when_read(m.branches, lambda names: names <= {"main", "metrics", "gh-pages"})
+        ),
+    ),
     ("F12", _f(lambda r: r.site)),
     ("F13", _f(lambda r: r.has(r"lychee|linkcheck|link-check|markdown-link-check"))),
     ("F14", _f(lambda r: r.has(r"pa11y|axe-core|@axe-core|lighthouse"), lambda r: r.site)),

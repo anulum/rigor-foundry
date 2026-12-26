@@ -27,7 +27,7 @@ from .tier0_repository import CommittedTree, read_committed_tree
 from .tier0_rules_p import generated
 from .tier0_slsa_packets import VerifiedPacket, packet_verifies_repo
 from .tier0_slsa_workflows import Release, matching_l3_signer_workflows, newest_release
-from .tier0_view import Rule, Status, Tier0View, always, at, words_in_order
+from .tier0_view import Rule, Status, Tier0View, always, at, when_read, words_in_order
 
 CLE_CONTENT_RE = re.compile(r'"(?:events|definitions|cleVersion)"\s*:|ECMA-428', re.IGNORECASE)
 CREDIT_ROLE_RE = re.compile(
@@ -164,8 +164,8 @@ def paper_disclosure_and_credit(view: Tier0View) -> bool:
 
 
 def _r(
-    ok: Callable[[Tier0View], bool],
-    applies: Callable[[Tier0View], bool] = always,
+    ok: Callable[[Tier0View], bool | None],
+    applies: Callable[[Tier0View], bool | None] = always,
     absent: Status = "gap",
 ) -> Rule:
     """Return the rule of a release row."""
@@ -191,13 +191,13 @@ R_ROWS: tuple[tuple[str, Rule], ...] = (
             lambda view: view.native,
         ),
     ),
-    ("R04", _r(lambda view: view.remote.tag_verified == "true")),
+    ("R04", _r(lambda view: when_read(view.remote.tag_verified, lambda state: state == "true"))),
     (
         "R05",
         _r(
             lambda view: (
-                view.snapshot.pypi_published
-                and view.has(r"pypi(\.org|/v/)|badge\.fury|shields\.io/pypi/v", view.readme)
+                view.has(r"pypi(\.org|/v/)|badge\.fury|shields\.io/pypi/v", view.readme)
+                and view.snapshot.pypi_published
             )
         ),
     ),
@@ -206,8 +206,8 @@ R_ROWS: tuple[tuple[str, Rule], ...] = (
         _r(
             lambda view: (
                 view.has(r"refs/heads/metrics|pypistats|pepy", view.wf)
-                and "metrics" in view.remote.branches
                 and view.has(r"pepy|pypi/dm", view.readme)
+                and when_read(view.remote.branches, lambda names: "metrics" in names)
             )
         ),
     ),

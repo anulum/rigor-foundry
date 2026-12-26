@@ -291,14 +291,15 @@ def release_view(
     files: dict[str, str] | None = None,
     *,
     evidence: Path | None = None,
-    pypi: bool = True,
+    pypi: bool | None = True,
     name: str | None = None,
     remote: RemoteFacts | None = None,
     tags: tuple[str, ...] = (),
 ) -> Tier0View:
     """Return the view of a committed repository under a captured snapshot.
 
-    The repository is published when ``pypi``, carries the release ``tags``, has the
+    The repository is published when ``pypi``, unless it is ``None`` because nobody
+    looked. It carries the release ``tags``, has the
     mirror settings ``remote``, and the snapshot holds the packets under ``evidence``.
     """
     if files is not None:

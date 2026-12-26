@@ -72,24 +72,24 @@ class RepoKind(StrEnum):
 
 @dataclass(frozen=True)
 class RemoteFacts:
-    """Settings of the repository's GitHub mirror; ``present`` is false without a mirror."""
+    """Settings of the repository's GitHub mirror; ``None`` where nobody read the setting."""
 
-    present: bool = False
-    visibility: str = ""
-    has_pages: bool = False
-    homepage: str = ""
-    discussions: bool = False
-    secret_scanning: bool = False
-    push_protection: bool = False
-    branches: frozenset[str] = frozenset()
-    checks: tuple[str, ...] = ()
-    linear: bool = False
-    signatures: bool = False
-    pypi_reviewer: bool = False
-    pvr: bool = False
-    codeql_default: bool = False
-    tag_verified: str = ""
-    topics: tuple[str, ...] = ()
+    present: bool = False  # also when nobody looked for a mirror
+    visibility: str = ""  # empty when nobody read it
+    has_pages: bool | None = None
+    homepage: str | None = None
+    discussions: bool | None = None
+    secret_scanning: bool | None = None
+    push_protection: bool | None = None
+    branches: frozenset[str] | None = None
+    checks: tuple[str, ...] | None = None
+    linear: bool | None = None
+    signatures: bool | None = None
+    pypi_reviewer: bool | None = None
+    pvr: bool | None = None
+    codeql_default: bool | None = None
+    tag_verified: str | None = None
+    topics: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -97,7 +97,7 @@ class Tier0Snapshot:
     """Evidence from outside the committed tree, captured once and passed to every rule."""
 
     remote: RemoteFacts = field(default_factory=RemoteFacts)
-    pypi_published: bool = False
+    pypi_published: bool | None = None  # None when nobody looked
     release_tags: tuple[str, ...] = ()
     approved_decision_digests: frozenset[str] = frozenset()
     row_exceptions: tuple[RowException, ...] = ()

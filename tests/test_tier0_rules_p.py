@@ -58,6 +58,19 @@ PROTECTED = RemoteFacts(
     pvr=True,
     topics=("assurance",),
 )
+BARE = RemoteFacts(
+    present=True,
+    visibility="public",
+    has_pages=False,
+    homepage="",
+    discussions=False,
+    secret_scanning=False,
+    push_protection=False,
+    branches=frozenset({"main"}),
+    checks=(),
+    pvr=False,
+    topics=(),
+)
 END = """# Project
 
 ## Licence
@@ -150,7 +163,10 @@ def test_publication_rows_wait_for_a_public_mirror(tmp_path: Path) -> None:
 
 def test_an_empty_public_repository_shows_each_rows_gap(tmp_path: Path) -> None:
     """A bare public repository is ``gap`` except P11 (no badge claims) and the n/a rows."""
-    statuses = evaluate_publication_rows(_view(tmp_path / "bare", {"README.md": "# x\n"}))
+    snapshot = Tier0Snapshot(remote=BARE, pypi_published=False)
+    statuses = evaluate_publication_rows(
+        _view(tmp_path / "bare", {"README.md": "# x\n"}, snapshot)
+    )
     assert statuses["P11"] == "y"
     assert statuses["P12"] == statuses["P13"] == "n/a"
     assert {row for row, status in statuses.items() if status == "gap"} == set(statuses) - {
@@ -248,7 +264,8 @@ def test_project_urls_need_both_links_and_topics(tmp_path: Path) -> None:
         remote=RemoteFacts(present=True, visibility="public", topics=("sarif",))
     )
     assert _row(_view(tmp_path / "both", {"pyproject.toml": URLS}, topics), "P14") == "check"
-    assert _row(_view(tmp_path / "no-topics", {"pyproject.toml": URLS}), "P14") == "gap"
+    none = Tier0Snapshot(remote=BARE)
+    assert _row(_view(tmp_path / "no-topics", {"pyproject.toml": URLS}, none), "P14") == "gap"
     one = {"pyproject.toml": 'Compliance = "u"\n'}
     assert _row(_view(tmp_path / "one-url", one, topics), "P14") == "gap"
 
@@ -262,7 +279,8 @@ def test_vulnerability_timeline_applies_only_once_released(tmp_path: Path) -> No
         _row(_view(tmp_path / "y", {"Makefile": "rigor vuln-timeline\n"}, released), "P13") == "y"
     )
     assert _row(_view(tmp_path / "tagged", {"Makefile": "cra-report\n"}, tagged), "P13") == "y"
-    assert _row(_view(tmp_path / "unreleased", {"README.md": "# x\n"}), "P13") == "n/a"
+    unreleased = Tier0Snapshot(remote=PUBLIC, pypi_published=False)
+    assert _row(_view(tmp_path / "none", {"README.md": "# x\n"}, unreleased), "P13") == "n/a"
     private = Tier0Snapshot(
         remote=RemoteFacts(present=True, visibility="private"), pypi_published=True
     )

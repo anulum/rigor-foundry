@@ -160,11 +160,15 @@ def test_a_sha256_repository_head_is_refused(tmp_path: Path, runner: GitRunner) 
 
 
 def test_the_snapshot_and_its_remote_facts_default_to_absent_evidence() -> None:
-    """Without captured evidence the snapshot states an absent mirror and nothing published."""
+    """Without captured evidence the snapshot has no mirror and says that nobody looked."""
     snapshot = Tier0Snapshot()
     assert snapshot.remote == RemoteFacts()
     assert not snapshot.remote.present
-    assert not snapshot.pypi_published
+    assert {value for name, value in vars(snapshot.remote).items() if name != "present"} == {
+        "",
+        None,
+    }
+    assert snapshot.pypi_published is None
     assert snapshot.release_tags == ()
     assert snapshot.approved_decision_digests == frozenset()
     assert snapshot.slsa_verification_packets == ()

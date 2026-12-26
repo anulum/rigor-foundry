@@ -144,7 +144,8 @@ def test_f07_accepts_default_codeql_setup_from_the_mirror(tmp_path: Path) -> Non
     files = dict(COMPLETE, **{".github/workflows/ci.yml": WORKFLOW.replace("codeql", "scan")})
     snapshot = Tier0Snapshot(remote=RemoteFacts(present=True, codeql_default=True))
     assert evaluate_foundation_rows(_view(tmp_path / "codeql", files, snapshot))["F07"] == "y"
-    assert evaluate_foundation_rows(_view(tmp_path / "plain", files))["F07"] == "gap"
+    off = Tier0Snapshot(remote=RemoteFacts(present=True, codeql_default=False))
+    assert evaluate_foundation_rows(_view(tmp_path / "plain", files, off))["F07"] == "gap"
 
 
 def test_f20_needs_required_signatures_and_a_pinned_trusted_signature(tmp_path: Path) -> None:
@@ -171,9 +172,10 @@ def test_f20_needs_required_signatures_and_a_pinned_trusted_signature(tmp_path: 
     assert dict(F_ROWS)["F20"](build_view(committed, Tier0Snapshot(remote=signatures))) == "gap"
     pinned = Tier0Snapshot(remote=signatures, allowed_signers=allowed)
     assert dict(F_ROWS)["F20"](build_view(committed, pinned)) == "y"
-    assert (
-        dict(F_ROWS)["F20"](build_view(committed, Tier0Snapshot(allowed_signers=allowed))) == "gap"
-    )
+    optional = RemoteFacts(present=True, signatures=False)
+    for remote, status in ((optional, "gap"), (RemoteFacts(present=True), "check")):
+        snapshot = Tier0Snapshot(remote=remote, allowed_signers=allowed)
+        assert dict(F_ROWS)["F20"](build_view(committed, snapshot)) == status
 
 
 def test_f20_reads_no_signature_on_an_unborn_head(tmp_path: Path) -> None:
@@ -277,7 +279,10 @@ def test_view_properties_read_the_committed_texts_and_the_snapshot(tmp_path: Pat
 
 
 def test_stage_orders_pending_before_applicability_and_marker(tmp_path: Path) -> None:
-    """A row is pending before its stage, n/a when it does not apply, then marker-driven."""
+    """A row is pending before its stage, n/a when it does not apply, then marker-driven.
+
+    An applicability or a marker that depends on an unread fact gives ``check``.
+    """
     private = _view(tmp_path / "private", {"README.md": "# x\n"})
     project = _view(tmp_path / "project", {"pyproject.toml": '[project]\nname = "x"\n'})
     assert stage(private, "P", lambda: True) == "pending"
@@ -286,6 +291,9 @@ def test_stage_orders_pending_before_applicability_and_marker(tmp_path: Path) ->
     assert stage(project, "C", lambda: True, applies=False) == "n/a"
     assert stage(project, "C", lambda: True) == "y"
     assert stage(project, "C", lambda: False, absent="owner") == "owner"
+    assert stage(private, "C", lambda: True, applies=None) == "pending"
+    assert stage(project, "C", lambda: True, applies=None) == "check"
+    assert stage(project, "C", lambda: None, absent="owner") == "check"
     assert at("T", lambda view: view.project)(project) == "y"
 
 

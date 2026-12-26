@@ -124,7 +124,7 @@ def tier0_run(
         args.profile, maximum_bytes=MAX_PROFILE_BYTES, label="Tier 0 profile"
     )
     profile = parse_tier0_profile(profile_bytes, expected_sha256=args.profile_sha256)
-    remote, published = RemoteFacts(), False
+    remote, published = RemoteFacts(), None
     source: SnapshotSource | None = None
     inputs: dict[str, str] = {}
     if args.snapshot is not None:

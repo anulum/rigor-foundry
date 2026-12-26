@@ -22,6 +22,7 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import cached_property
+from typing import TypeVar
 
 from rigor_foundry.language_capabilities import LanguageName
 from rigor_foundry.tier0_commit_hooks import TOOL_SCRIPT_RE
@@ -218,9 +219,12 @@ class Tier0View:
         return self.core_stage.started_by is not None
 
     @property
-    def released(self) -> bool:
-        """Return whether the package is published or the repository has a ``v*`` release tag."""
-        return self.snapshot.pypi_published or bool(self.snapshot.release_tags)
+    def released(self) -> bool | None:
+        """Return whether the package is published or the repository has a ``v*`` release tag.
+
+        ``None`` without such a tag when nobody looked at PyPI.
+        """
+        return True if self.snapshot.release_tags else self.snapshot.pypi_published
 
     @property
     def public(self) -> bool:
@@ -361,16 +365,58 @@ Rule = Callable[[Tier0View], Status]
 """A profile row's evaluation over one repository view."""
 
 
-def flag(ok: bool) -> Status:
-    """Return ``y`` when ``ok`` holds, otherwise ``gap``."""
-    return "y" if ok else "gap"
+_Fact = TypeVar("_Fact")
+
+
+def when_read(fact: _Fact | None, holds: Callable[[_Fact], bool]) -> bool | None:
+    """Ask a question about a captured fact that may not have been read.
+
+    Parameters
+    ----------
+    fact : _Fact | None
+        The fact, ``None`` when nobody read it.
+    holds : Callable[[_Fact], bool]
+        The question.
+
+    Returns
+    -------
+    bool | None
+        The answer, ``None`` without the fact.
+    """
+    return None if fact is None else holds(fact)
+
+
+def all_hold(*facts: bool | None) -> bool | None:
+    """Join facts of which some may not have been read.
+
+    Parameters
+    ----------
+    *facts : bool | None
+        The facts, ``None`` for one that nobody read.
+
+    Returns
+    -------
+    bool | None
+        ``False`` when one fact is known not to hold, whatever the others are. Otherwise
+        ``None`` when one was not read, and ``True`` when all of them hold.
+    """
+    if any(fact is False for fact in facts):
+        return False
+    return None if None in facts else True
+
+
+def flag(ok: bool | None, absent: Status = "gap") -> Status:
+    """Return ``y`` when ``ok`` holds, ``check`` when nobody read it, otherwise ``absent``."""
+    if ok is None:
+        return "check"
+    return "y" if ok else absent
 
 
 def stage(
     view: Tier0View,
     letter: str,
-    ok: Callable[[], bool],
-    applies: bool = True,
+    ok: Callable[[], bool | None],
+    applies: bool | None = True,
     absent: Status = "gap",
 ) -> Status:
     """Combine a row's stage, applicability and marker into one status.
@@ -381,18 +427,20 @@ def stage(
         The repository.
     letter : str
         The row's stage: ``F``, ``C``, ``P``, ``R`` or ``T``.
-    ok : Callable[[], bool]
-        The marker, evaluated only when the row applies at its stage.
-    applies : bool
-        The row's applicability condition.
+    ok : Callable[[], bool | None]
+        The marker, evaluated only when the row applies at its stage. ``None`` when it
+        depends on a fact that nobody read.
+    applies : bool | None
+        The row's applicability condition, ``None`` in the same case.
     absent : Status
         The status when the marker is absent.
 
     Returns
     -------
     Status
-        ``pending`` before the stage is reached, ``n/a`` when the row does not
-        apply, ``y`` when the marker is present, otherwise ``absent``.
+        ``pending`` before the stage is known to be reached, ``n/a`` when the row does
+        not apply, ``check`` when the answer depends on a fact that nobody read, ``y``
+        when the marker is present, otherwise ``absent``.
     """
     if letter == "P" and not view.public:
         return "pending"
@@ -400,9 +448,9 @@ def stage(
         return "pending"
     if letter == "R" and not view.released:
         return "pending"
-    if not applies:
-        return "n/a"
-    return "y" if ok() else absent
+    if applies is None:
+        return "check"
+    return flag(ok(), absent) if applies else "n/a"
 
 
 def always(_view: Tier0View) -> bool:
@@ -412,8 +460,8 @@ def always(_view: Tier0View) -> bool:
 
 def at(
     letter: str,
-    ok: Callable[[Tier0View], bool],
-    applies: Callable[[Tier0View], bool] = always,
+    ok: Callable[[Tier0View], bool | None],
+    applies: Callable[[Tier0View], bool | None] = always,
     absent: Status = "gap",
 ) -> Rule:
     """Return the rule of a row of stage ``letter`` with its marker and applicability.
@@ -422,9 +470,9 @@ def at(
     ----------
     letter : str
         The row's stage.
-    ok : Callable[[Tier0View], bool]
+    ok : Callable[[Tier0View], bool | None]
         The marker.
-    applies : Callable[[Tier0View], bool]
+    applies : Callable[[Tier0View], bool | None]
         The applicability condition.
     absent : Status
         The status when the marker is absent.
@@ -436,12 +484,12 @@ def at(
     return check
 
 
-def remote_row(ok: Callable[[RemoteFacts], bool]) -> Rule:
+def remote_row(ok: Callable[[RemoteFacts], bool | None]) -> Rule:
     """Return the rule of a row read from the GitHub mirror: ``pending`` without one.
 
     Parameters
     ----------
-    ok : Callable[[RemoteFacts], bool]
+    ok : Callable[[RemoteFacts], bool | None]
         The marker over the captured mirror facts.
     """
 

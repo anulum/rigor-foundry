@@ -74,31 +74,37 @@ def _decided_rows(view: Tier0View, statuses: Mapping[str, Status]) -> dict[str, 
     }
 
 
-def _flag(remote: Mapping[str, object], name: str) -> bool:
-    """Return a true/false mirror fact, false when absent."""
-    value = remote.get(name, False)
+def _flag(facts: Mapping[str, object], name: str, where: str = "remote.") -> bool | None:
+    """Return a true/false fact, ``None`` when the snapshot does not have it."""
+    if name not in facts:
+        return None
+    value = facts[name]
     if not isinstance(value, bool):
-        raise Tier0AuditError(f"snapshot remote.{name} must be true or false")
+        raise Tier0AuditError(f"snapshot {where}{name} must be true or false")
     return value
 
 
-def _text(remote: Mapping[str, object], name: str) -> str:
-    """Return a text mirror fact, empty when absent."""
-    value = remote.get(name, "")
+def _text(remote: Mapping[str, object], name: str) -> str | None:
+    """Return a text mirror fact, ``None`` when the snapshot does not have it."""
+    if name not in remote:
+        return None
+    value = remote[name]
     if not isinstance(value, str):
         raise Tier0AuditError(f"snapshot remote.{name} must be a string")
     return value
 
 
-def _names(remote: Mapping[str, object], name: str) -> tuple[str, ...]:
-    """Return a list-of-names mirror fact, empty when absent."""
-    value = remote.get(name, [])
+def _names(remote: Mapping[str, object], name: str) -> tuple[str, ...] | None:
+    """Return a list-of-names mirror fact, ``None`` when the snapshot does not have it."""
+    if name not in remote:
+        return None
+    value = remote[name]
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         raise Tier0AuditError(f"snapshot remote.{name} must be a list of strings")
     return tuple(value)
 
 
-def parse_snapshot_facts(document: object) -> tuple[RemoteFacts, bool]:
+def parse_snapshot_facts(document: object) -> tuple[RemoteFacts, bool | None]:
     """Return the mirror facts and the PyPI state of a captured snapshot.
 
     Parameters
@@ -109,9 +115,9 @@ def parse_snapshot_facts(document: object) -> tuple[RemoteFacts, bool]:
 
     Returns
     -------
-    tuple[RemoteFacts, bool]
-        The mirror's settings, absent fields at their defaults, and whether the
-        package is published on PyPI.
+    tuple[RemoteFacts, bool | None]
+        The mirror's settings and whether the package is published on PyPI. A field that
+        the document leaves out was not read and has the default of :class:`RemoteFacts`.
 
     Raises
     ------
@@ -120,24 +126,23 @@ def parse_snapshot_facts(document: object) -> tuple[RemoteFacts, bool]:
         unknown field, or gives a field of the wrong type.
     """
     fields, _source = snapshot_fields(document)
-    published = fields.get("pypi_published", False)
-    if not isinstance(published, bool):
-        raise Tier0AuditError("snapshot pypi_published must be true or false")
+    published = _flag(fields, "pypi_published", "")
     remote = fields.get("remote", {})
     if not isinstance(remote, dict):
         raise Tier0AuditError("snapshot remote must be an object")
     unknown = set(remote) - {field.name for field in dataclasses.fields(RemoteFacts)}
     if unknown:
         raise Tier0AuditError(f"snapshot remote has unknown fields: {sorted(unknown)}")
+    branches = _names(remote, "branches")
     facts = RemoteFacts(
-        present=_flag(remote, "present"),
-        visibility=_text(remote, "visibility"),
+        present=_flag(remote, "present") is True,
+        visibility=_text(remote, "visibility") or "",
         has_pages=_flag(remote, "has_pages"),
         homepage=_text(remote, "homepage"),
         discussions=_flag(remote, "discussions"),
         secret_scanning=_flag(remote, "secret_scanning"),
         push_protection=_flag(remote, "push_protection"),
-        branches=frozenset(_names(remote, "branches")),
+        branches=None if branches is None else frozenset(branches),
         checks=_names(remote, "checks"),
         linear=_flag(remote, "linear"),
         signatures=_flag(remote, "signatures"),
@@ -181,7 +186,7 @@ def audit_repository(
     committed: CommittedTree,
     *,
     remote: RemoteFacts | None = None,
-    pypi_published: bool = False,
+    pypi_published: bool | None = None,
     decisions: Mapping[str, str] | None = None,
     row_exceptions: tuple[RowException, ...] = (),
     evidence_root: Path | None = None,
@@ -197,9 +202,9 @@ def audit_repository(
     committed : CommittedTree
         The repository at its audited revision.
     remote : RemoteFacts | None
-        The captured mirror settings; absent means no mirror.
-    pypi_published : bool
-        Whether the package is published on PyPI.
+        The captured mirror settings; absent means that nobody read them.
+    pypi_published : bool | None
+        Whether the package is published on PyPI; ``None`` when nobody looked.
     decisions : Mapping[str, str] | None
         Owner decision records by name and SHA-256; their digests are the
         approved decisions F32 accepts.

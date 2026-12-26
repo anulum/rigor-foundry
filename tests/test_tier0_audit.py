@@ -184,8 +184,8 @@ PUBLIC_FACTS: dict[str, Any] = {
 }
 
 
-def test_a_snapshot_reads_every_mirror_fact_and_defaults_the_rest() -> None:
-    """Every field of the snapshot is read in its type; absent fields keep their defaults."""
+def test_a_snapshot_reads_every_mirror_fact_and_no_other() -> None:
+    """Every field of the snapshot is read in its type; absent fields count as not read."""
     full = {
         "present": True,
         "visibility": "public",
@@ -226,8 +226,8 @@ def test_a_snapshot_reads_every_mirror_fact_and_defaults_the_rest() -> None:
         tag_verified="true",
         topics=("sarif",),
     )
-    empty, unpublished = parse_snapshot_facts({"schema_version": TIER0_SNAPSHOT_SCHEMA})
-    assert empty == RemoteFacts() and not unpublished
+    empty, unread = parse_snapshot_facts({"schema_version": TIER0_SNAPSHOT_SCHEMA})
+    assert empty == RemoteFacts() and unread is None
 
 
 def _v2(**fields: object) -> dict[str, object]:
@@ -270,7 +270,14 @@ def test_a_second_schema_snapshot_needs_both_names_and_the_first_takes_none(fiel
         ([], "must be a JSON object"),
         ({"schema_version": "other"}, "schema must be"),
         ({"schema_version": TIER0_SNAPSHOT_SCHEMA, "extra": 1}, "unknown fields"),
-        ({"schema_version": TIER0_SNAPSHOT_SCHEMA, "pypi_published": "yes"}, "pypi_published"),
+        (
+            {"schema_version": TIER0_SNAPSHOT_SCHEMA, "pypi_published": "yes"},
+            "snapshot pypi_published must be true or false",
+        ),
+        (_v2(pypi_published=None), "snapshot pypi_published must be true or false"),
+        (_v2(remote={"linear": None}), "snapshot remote.linear must be true or false"),
+        (_v2(remote={"homepage": None}), "snapshot remote.homepage must be a string"),
+        (_v2(remote={"branches": None}), "snapshot remote.branches must be a list"),
         ({"schema_version": TIER0_SNAPSHOT_SCHEMA, "remote": []}, "remote must be an object"),
         ({"schema_version": TIER0_SNAPSHOT_SCHEMA, "remote": {"stars": 3}}, "unknown fields"),
         (
