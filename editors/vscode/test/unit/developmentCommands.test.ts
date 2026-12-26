@@ -112,6 +112,9 @@ async function run(): Promise<void> {
       errorOnExist: true,
       force: false,
     });
+    // Both are copied under the build output by now; a failed test keeps them for diagnosis.
+    await rm(root, { recursive: true });
+    await rm(scenario, { recursive: true });
   });
 
   for (const [moduleName, diagnostic] of [

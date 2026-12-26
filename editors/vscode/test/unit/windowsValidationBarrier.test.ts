@@ -13,7 +13,7 @@
  */
 
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { editorRuntimeEnvironment } from "../../scripts/editor-runtime-environment.mjs";
 import test from "node:test";
@@ -99,5 +99,12 @@ void test(
       }) + "\n",
       "utf8",
     );
+    await cp(directory, path.join(fixture.artifactRoot, entry.name), {
+      recursive: true,
+      errorOnExist: true,
+      force: false,
+    });
+    // The streams are under the build output by now; a failed test keeps the worktree.
+    await rm(fixture.root, { recursive: true });
   },
 );
