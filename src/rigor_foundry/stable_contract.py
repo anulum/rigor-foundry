@@ -113,6 +113,7 @@ PROVISIONAL_CLI_COMMANDS: Mapping[str, CliCommandContract] = MappingProxyType(
             "--ml-dsa-65-key",
             "--out",
             "--pack",
+            "--prior-definitions",
             "--profile-lock-sha256",
             "--valid-minutes",
         ),

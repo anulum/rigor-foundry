@@ -22,10 +22,11 @@ Each key identifier is the full stem of the signer's ``gotm-key-bundle.v1``,
 ``gotm:key:rigor_gate:e<epoch>:<sha256 of the bundle's RFC 8785 bytes>``, followed
 by the algorithm.
 
-Emission grants nothing. The verifier resolves the signer's bundle from its own
-trust records, checks namespace approvals separately and refuses any key it does
-not trust. The keys stay with the operator: this module never generates, stores
-or retains them.
+:func:`emit_plan_admission` signs nothing before :mod:`rigor_foundry.plan_evaluation`
+has read the findings and compared the namespaces and the base definitions. Emission
+grants nothing. The verifier resolves the signer's bundle from its own trust records,
+checks namespace approvals separately and refuses any key it does not trust. The keys
+stay with the operator: this module never generates, stores or retains them.
 """
 
 from __future__ import annotations
@@ -33,7 +34,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from types import MappingProxyType
@@ -45,6 +46,11 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from .jcs import MAX_SAFE_INTEGER, canonical_json_bytes, jcs_sha256
 from .model_primitives import require_digest, require_identifier, require_semantic_version
+from .plan_evaluation import (
+    require_known_bases,
+    require_named_owners,
+    require_passing_findings,
+)
 from .trust import ed25519_signature_message
 
 MEDIA_TYPE: Final = "application/vnd.in-toto+json"
@@ -353,6 +359,9 @@ def emit_plan_admission(
     changeset: Mapping[str, object],
     claim: AdmissionClaim,
     key: GateKey,
+    *,
+    findings: Sequence[object],
+    prior_definitions: Mapping[str, object],
 ) -> PlanAdmission:
     """Sign and return the plan admission attestation of one change set.
 
@@ -364,6 +373,10 @@ def emit_plan_admission(
         The evaluation's profile lock, packs, findings, version and window.
     key : GateKey
         The operator's ``rigor_gate`` hybrid pair.
+    findings : Sequence[object]
+        The findings whose digest the claim names; none may be blocking.
+    prior_definitions : Mapping[str, object]
+        The definition digest of each item in the graph from before the change.
 
     Returns
     -------
@@ -373,8 +386,15 @@ def emit_plan_admission(
     Raises
     ------
     ValueError
-        If the change set or the claim is refused.
+        If the change set, the claim, the findings, the namespaces or the base definitions
+        are refused.
     """
+    require_passing_findings(findings)
+    if jcs_sha256(list(findings)) != claim.findings_jcs_sha256:
+        raise ValueError("claim.findings_jcs_sha256 is not the digest of the findings")
+    _changeset_id, namespaces, base_definitions = _changeset_bindings(changeset)
+    require_named_owners(changeset["patches"], namespaces)
+    require_known_bases(changeset["patches"], base_definitions, prior_definitions)
     stem = key.stem()
     statement = plan_admission_statement(changeset, claim, attester_key_id=stem)
     payload = canonical_json_bytes(statement)

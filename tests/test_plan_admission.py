@@ -31,6 +31,7 @@ from rigor_foundry.plan_admission import (
     MEDIA_TYPE,
     AdmissionClaim,
     GateKey,
+    PlanAdmission,
     changeset_jcs_sha256,
     dsse_pae,
     emit_plan_admission,
@@ -102,7 +103,7 @@ def _changeset(**changes: object) -> dict[str, object]:
         "changeset_id": "cs-019a2f00-1111-7222-8333-444455556666",
         "effective_profile_lock_sha256": "a" * 64,
         "namespaces": ["FOUNDRY", "AGENTIC"],
-        "patches": [{"op": "add", "path": "/items/AGENTIC-42", "value": {"id": "AGENTIC-42"}}],
+        "patches": [{"op": "replace", "path": "/items/AGENTIC-1", "value": {"id": "AGENTIC-1"}}],
         "pending_requests": ["FOUNDRY"],
         "plan_admission_attestation_sha256": "c" * 64,
         "schema_version": "plan_changeset.v1",
@@ -111,6 +112,24 @@ def _changeset(**changes: object) -> dict[str, object]:
     }
     changeset.update(changes)
     return changeset
+
+
+def _emit(
+    gate: GateKey,
+    *,
+    claim: AdmissionClaim | None = None,
+    findings: list[object] | None = None,
+    prior: Mapping[str, object] | None = None,
+    **changes: object,
+) -> PlanAdmission:
+    """Emit the admission of ``_changeset``, with the given parts of it replaced."""
+    return emit_plan_admission(
+        _changeset(**changes),
+        _claim() if claim is None else claim,
+        gate,
+        findings=[] if findings is None else findings,
+        prior_definitions={"AGENTIC-1": "b" * 64} if prior is None else prior,
+    )
 
 
 def _sorted_compact_sha256(value: object) -> str:
@@ -160,7 +179,7 @@ def test_the_pre_authentication_encoding_and_its_message() -> None:
 def test_an_emitted_attestation_verifies_from_the_specification(gate: GateKey) -> None:
     """Canonical envelope, full key stem, both signatures over one message, exact statement."""
     changeset = _changeset()
-    admission = emit_plan_admission(changeset, _claim(), gate)
+    admission = _emit(gate)
 
     envelope = json.loads(admission.envelope)
     assert (
@@ -300,7 +319,28 @@ def test_a_change_set_missing_a_field_is_refused() -> None:
 def test_a_change_set_for_another_profile_lock_is_refused(gate: GateKey) -> None:
     """The evaluation's active profile lock must be the one the change set names."""
     with pytest.raises(ValueError, match="another effective profile lock"):
-        emit_plan_admission(_changeset(), _claim(profile_lock_sha256="f" * 64), gate)
+        _emit(gate, claim=_claim(profile_lock_sha256="f" * 64))
+
+
+def test_nothing_is_signed_before_the_evaluation_is_read(gate: GateKey) -> None:
+    """The digest, the findings, the owners and the graph are compared before a signature."""
+    finding: dict[str, object] = {
+        "blocking": False,
+        "code": "draft-incomplete",
+        "message": "No acceptance test is named.",
+        "subject": "AGENTIC-1",
+    }
+    claim = _claim(findings_jcs_sha256=jcs_sha256([finding]))
+    assert _emit(gate, claim=claim, findings=[finding]).attester_key_id == gate.stem()
+    with pytest.raises(ValueError, match="is not the digest of the findings"):
+        _emit(gate, findings=[finding])
+    blocking = {**finding, "blocking": True}
+    with pytest.raises(ValueError, match=r"findings\[0\] is blocking: draft-incomplete"):
+        _emit(gate, claim=_claim(findings_jcs_sha256=jcs_sha256([blocking])), findings=[blocking])
+    with pytest.raises(ValueError, match=r"does not name the owner of: AGENTIC-1$"):
+        _emit(gate, namespaces=["FOUNDRY"])
+    with pytest.raises(ValueError, match="the graph has another definition of: AGENTIC-1"):
+        _emit(gate, prior={"AGENTIC-1": "c" * 64})
 
 
 @pytest.mark.parametrize(

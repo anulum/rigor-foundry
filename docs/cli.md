@@ -797,6 +797,7 @@ once the audit is complete.
 
 ```bash
 rigor plan-admission --changeset changeset.json --findings findings.json \
+  --prior-definitions prior-definitions.json \
   --profile-lock-sha256 <active profile lock> --pack <pack id>=<pack sha256> \
   --ed25519-key gate-ed25519.pem --ml-dsa-65-key gate-ml-dsa-65.pem \
   --key-epoch 1 --valid-minutes 30 --out changeset.dsse.json
@@ -827,13 +828,36 @@ The command prints:
 - the validity window;
 - that digest.
 
+`findings.json` is an array. Each finding is an object with exactly four members:
+
+- `code`: a portable identifier;
+- `subject`: the id of an item, such as `AGENTIC-7`, or `null`;
+- `blocking`: `true` or `false`;
+- `message`: a text.
+
+`prior-definitions.json` is an object. It names the definition digest of each item in
+the graph from before the change, and may hold items that the change set does not touch.
+
+The command signs one kind of change set, the publication of drafted items: each patch
+replaces one whole item, `/items/<item id>`, by a value with the same `id`.
+
 The command refuses:
 
+- a blocking finding, and a finding of another form;
+- a patch that does something else than such a replacement, and a second one for the
+  same item;
+- an item whose namespace, the part of its id before the hyphen, is not among the
+  change set's `namespaces`: its owner would not be asked;
+- base definitions that name other items than the patches, or another digest than
+  `prior-definitions.json`;
 - a key file that grants group or other permissions, is encrypted or holds another
   kind of key;
 - a change set whose profile lock differs from `--profile-lock-sha256`;
 - a `--key-epoch` outside 1 to 2^53 − 1, the range Core and ORDINANTIA decode;
 - an existing output file.
+
+The statement holds the digest of the findings and the base definitions, and not the
+graph. A verifier that relies on the state of the graph has to compare it again.
 
 Emission grants nothing. The verifier resolves the signer's key bundle from its own
 trust records and checks namespace approvals separately. The keys are never

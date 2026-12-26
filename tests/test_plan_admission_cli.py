@@ -31,13 +31,14 @@ _CHANGESET: dict[str, object] = {
     "changeset_id": "cs-019a2f00-1111-7222-8333-444455556666",
     "effective_profile_lock_sha256": "a" * 64,
     "namespaces": ["FOUNDRY", "AGENTIC"],
-    "patches": [{"op": "add", "path": "/items/AGENTIC-42", "value": {"id": "AGENTIC-42"}}],
+    "patches": [{"op": "replace", "path": "/items/AGENTIC-1", "value": {"id": "AGENTIC-1"}}],
     "pending_requests": [],
     "schema_version": "plan_changeset.v1",
     "template_id": "feature_programme",
     "template_version": "1.0.0",
 }
-_FINDINGS = [{"rule": "licence-file", "status": "pass"}]
+_FINDINGS = [{"blocking": False, "code": "licence-file", "message": "found", "subject": None}]
+_PRIOR = {"AGENTIC-1": "b" * 64, "AGENTIC-2": "c" * 64}
 
 
 def _pem(key: Ed25519PrivateKey | MLDSA65PrivateKey, path: Path, mode: int = 0o600) -> Path:
@@ -68,6 +69,7 @@ class Operator:
         self.ml_dsa = _pem(self.key.ml_dsa_65, root / "gate-ml-dsa-65.pem")
         self.changeset = _json(root / "changeset.json", _CHANGESET)
         self.findings = _json(root / "findings.json", _FINDINGS)
+        self.prior = _json(root / "prior-definitions.json", _PRIOR)
         self.out = root / "envelope.dsse.json"
 
     def argv(self, *extra: str) -> list[str]:
@@ -78,6 +80,8 @@ class Operator:
             str(self.changeset),
             "--findings",
             str(self.findings),
+            "--prior-definitions",
+            str(self.prior),
             "--profile-lock-sha256",
             "a" * 64,
             "--pack",
@@ -136,10 +140,8 @@ def test_the_cli_signs_a_verifiable_attestation_once(
     predicate = json.loads(payload)["predicate"]
     assert predicate["rigor_foundry_version"] == __version__
     assert predicate["standard_pack_sha256s"] == {"other": "e" * 64, "pack": "d" * 64}
-    assert (
-        predicate["findings_jcs_sha256"]
-        == hashlib.sha256(b'[{"rule":"licence-file","status":"pass"}]').hexdigest()
-    )
+    findings = b'[{"blocking":false,"code":"licence-file","message":"found","subject":null}]'
+    assert predicate["findings_jcs_sha256"] == hashlib.sha256(findings).hexdigest()
 
     assert main(operator.argv("--issued-at", "2026-12-07T01:00:00Z")) == 2
     assert "output path already exists" in capsys.readouterr().err
@@ -163,7 +165,7 @@ def test_the_issue_time_defaults_to_now(
 def test_documents_of_the_wrong_kind_are_refused(
     operator: Operator, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The change set must be an object and the findings an array; names must not repeat."""
+    """Two documents must be objects and the findings an array; names must not repeat."""
     _json(operator.changeset, [_CHANGESET])
     assert main(operator.argv()) == 2
     assert "plan change set must be a JSON object" in capsys.readouterr().err
@@ -174,6 +176,24 @@ def test_documents_of_the_wrong_kind_are_refused(
     operator.findings.write_text('[{"rule": "licence-file", "rule": "readme"}]', encoding="utf-8")
     assert main(operator.argv()) == 2
     assert "evaluation findings repeats the member name 'rule'" in capsys.readouterr().err
+    _json(operator.findings, _FINDINGS)
+    _json(operator.prior, [_PRIOR])
+    assert main(operator.argv()) == 2
+    assert "prior definitions must be a JSON object" in capsys.readouterr().err
+    assert not operator.out.exists()
+
+
+def test_a_blocking_finding_and_a_changed_graph_are_refused(
+    operator: Operator, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The command signs nothing that its own evaluation speaks against."""
+    _json(operator.findings, [{**_FINDINGS[0], "blocking": True}])
+    assert main(operator.argv()) == 2
+    assert "findings[0] is blocking: licence-file" in capsys.readouterr().err
+    _json(operator.findings, _FINDINGS)
+    _json(operator.prior, {"AGENTIC-2": "c" * 64})
+    assert main(operator.argv()) == 2
+    assert "the graph has another definition of: AGENTIC-1" in capsys.readouterr().err
     assert not operator.out.exists()
 
 

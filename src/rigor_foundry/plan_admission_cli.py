@@ -75,6 +75,9 @@ def _plan_admission_command(args: argparse.Namespace) -> int:
     findings = _document(args.findings, "evaluation findings")
     if not isinstance(findings, list):
         raise ValueError("evaluation findings must be a JSON array")
+    prior = _document(args.prior_definitions, "prior definitions")
+    if not isinstance(prior, dict):
+        raise ValueError("prior definitions must be a JSON object")
     packs: dict[str, str] = {}
     for pack, digest in args.pack:
         if pack in packs:
@@ -98,7 +101,9 @@ def _plan_admission_command(args: argparse.Namespace) -> int:
         ml_dsa_65=load_ml_dsa_65_private_key(args.ml_dsa_65_key, label="gate ML-DSA-65 key"),
         epoch=args.key_epoch,
     )
-    admission = emit_plan_admission(changeset, claim, key)
+    admission = emit_plan_admission(
+        changeset, claim, key, findings=findings, prior_definitions=prior
+    )
     write_new_output(args.out, admission.envelope.decode("utf-8"))
     print(
         json_text(
@@ -122,12 +127,13 @@ def add_plan_admission_command(subparsers: SubParsers) -> None:
     parser = subparsers.add_parser(
         "plan-admission",
         help=(
-            "Sign a plan change set's admission with the operator's rigor_gate "
-            "Ed25519 and ML-DSA-65 keys; the verifier decides whether it trusts them."
+            "Check the findings and base definitions of a plan change set and sign its "
+            "admission with the operator's rigor_gate Ed25519 and ML-DSA-65 keys."
         ),
     )
     parser.add_argument("--changeset", type=Path, required=True)
     parser.add_argument("--findings", type=Path, required=True)
+    parser.add_argument("--prior-definitions", type=Path, required=True)
     parser.add_argument("--profile-lock-sha256", required=True)
     parser.add_argument("--pack", type=_pack, action="append", required=True)
     parser.add_argument("--ed25519-key", type=Path, required=True)

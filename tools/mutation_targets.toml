@@ -103,3 +103,10 @@ module = "src/rigor_foundry/safe_output.py"
 tests = ["tests/test_safe_output.py"]
 floor = "30/38"
 timeout = 300
+
+[[target]]
+name = "plan-evaluation"
+module = "src/rigor_foundry/plan_evaluation.py"
+tests = ["tests/test_plan_evaluation.py"]
+floor = "1/1"
+timeout = 300

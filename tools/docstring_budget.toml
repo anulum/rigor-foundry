@@ -429,7 +429,6 @@ LedgerAdmissionLeaseV2 = ["DOC605"]
 [findings."src/rigor_foundry/plan_admission.py"]
 AdmissionClaim = ["DOC601", "DOC603"]
 changeset_jcs_sha256 = ["DOC502"]
-emit_plan_admission = ["DOC502"]
 
 [findings."src/rigor_foundry/policy_hold.py"]
 "PolicyHold1.build" = ["DOC502"]
