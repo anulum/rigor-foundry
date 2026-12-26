@@ -49,6 +49,12 @@ PUBLISHED = {
     "cvss-v3.1.json": "77ff3df106e4588e2bb5c9cf0237f962c62d35c5002443c4bf7cc7ca16ee171f",
     "cvss-v4.0.json": "04040e0917f5b9162e529ca9cac8d69e42ec80b0cd2e2cdcbc004fe391f8c92c",
 }
+# The digest and the first line of data/csv/cisa/cisa_coordinator_2_0_3.csv in CERTCC/SSVC.
+SSVC_PUBLISHED = "b8ab4ac8739b9eb0e1f90e67f7de4a03485fe4070bc1b3d2397be3dd3e2a478d"
+SSVC_HEAD = (
+    "row,Exploitation v1.1.0,Automatable v2.0.0,Technical Impact v1.0.0,"
+    "Mission and Well-Being Impact v1.0.0,CISA Levels v1.1.0 (cisa)"
+)
 
 
 def _advisory(**changes: object) -> dict[str, object]:
@@ -123,6 +129,14 @@ def test_the_schemas_are_the_published_files(name: str) -> None:
 def test_the_committed_register_is_valid() -> None:
     """The register of the repository passes every check that a release makes."""
     assert isinstance(read_register(REGISTER, Schemas(SCHEMAS)), list)
+
+
+def test_the_versions_of_an_entry_are_compared_as_numbers(tmp_path: Path) -> None:
+    """A fault of 1.9.0 can be repaired in 1.10.0."""
+    register = tmp_path / "register.json"
+    entry = _advisory(introduced="1.9.0", fixed="1.10.0")
+    register.write_text(json.dumps({"advisories": [entry]}), encoding="utf-8")
+    assert read_register(register, Schemas(SCHEMAS)) == [entry]
 
 
 def test_the_example_of_the_validation_page_is_a_valid_register(tmp_path: Path) -> None:
@@ -202,6 +216,11 @@ def test_another_release_writes_nothing(
             _exploited(cvss_v4_threat={"vector": "CVSS:4.0/E:A", "score": 8.7}),
             "does not extend the base",
         ),
+        (_exploited(cvss_v4_threat={"vector": V4, "score": 8.7}), "does not extend the base"),
+        (
+            _exploited(cvss_v4_threat={"vector": f"{V4}/E:A", "score": 8.75}),
+            "a CVSS score has one decimal place",
+        ),
         (
             _advisory(cvss_v4={"vector": f"{V4}/XX:Y", "score": 8.7}),
             r"CVSS v4\.0: \$\.vectorString",
@@ -223,6 +242,7 @@ def test_a_wrong_entry_is_refused(tmp_path: Path, entry: dict[str, object], mess
     [
         ([_advisory(), _advisory()], {}, "an advisory occurs twice"),
         ([_advisory()], {"version": "v1.1.0"}, "version 'v1.1.0' is not X.Y.Z"),
+        ([_advisory()], {"version": "1.1.0rc1"}, "version '1.1.0rc1' is not X.Y.Z"),
         ([_advisory()], {"timestamp": "2026-12-30T11:00:00"}, "has no time zone"),
         ([_advisory()], {"timestamp": "yesterday"}, "yesterday"),
         ([_advisory()], {"register": "no-such-register"}, "no-such-register"),
@@ -282,6 +302,18 @@ def test_the_severity_changes_exactly_at_its_limits() -> None:
     scores = (0.0, 0.1, 3.9, 4.0, 6.9, 7.0, 8.9, 9.0, 10.0)
     names = ["NONE", "LOW", "LOW", "MEDIUM", "MEDIUM", "HIGH", "HIGH", "CRITICAL", "CRITICAL"]
     assert [severity(score) for score in scores] == names
+
+
+def test_the_decision_table_is_the_published_one() -> None:
+    """Written in the form of the published file, the table has the same bytes."""
+    cases = (
+        (*points, impact, decision.lower())
+        for points, decisions in SSVC_TABLE.items()
+        for impact, decision in zip(IMPACTS, decisions, strict=True)
+    )
+    lines = [SSVC_HEAD, *(f"{row},{','.join(case)}" for row, case in enumerate(cases))]
+    text = "\n".join(lines) + "\n"
+    assert hashlib.sha256(text.encode()).hexdigest() == SSVC_PUBLISHED
 
 
 def test_a_worse_decision_point_never_lowers_the_decision() -> None:

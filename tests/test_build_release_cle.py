@@ -79,8 +79,8 @@ def test_the_first_release_only_records_itself() -> None:
     [
         ("1.1.0", ["v0.1.1", "v1.0.0", "v1.1.0", "nightly", "v1.0", "v1.0.5rc1"], "1.0.0"),
         ("1.1.0", ["v1.1.0"], None),
-        ("1.1.0", ["1.0.0"], None),
-        ("0.10.0", ["v0.9.1", "v0.8.2", "v0.10.1"], "0.9.1"),
+        ("1.1.0", ["1.0.0", "11.0.0"], None),
+        ("0.11.0", ["v0.9.1", "v0.10.2", "v0.8.2", "v0.11.1"], "0.10.2"),
         ("1.0.0", [], None),
     ],
     ids=["others-are-ignored", "only-itself", "no-v", "by-number", "no-tags"],
@@ -97,9 +97,11 @@ def test_the_previous_release_is_the_newest_tag_below(
     [
         ({"version": "1.1"}, "version '1.1' is not X.Y.Z"),
         ({"version": "1.01.0"}, "version '1.01.0' is not X.Y.Z"),
+        ({"version": "1.1.0rc1"}, "version '1.1.0rc1' is not X.Y.Z"),
         ({"previous": "1.0"}, "version '1.0' is not X.Y.Z"),
         ({"previous": "1.1.0"}, "the earlier release 1.1.0 is not below 1.1.0"),
         ({"repository": "owner"}, "repository 'owner' is not owner/name"),
+        ({"repository": "a/b/c"}, "repository 'a/b/c' is not owner/name"),
         ({"moment": datetime(2027, 1, 7)}, "the release time has no time zone"),
     ],
     ids=lambda value: next(iter(value.items()))[0] if isinstance(value, dict) else None,
@@ -152,11 +154,17 @@ def test_a_document_that_breaks_the_schema_is_refused() -> None:
 
 
 def test_the_command_reads_the_release_from_the_repository(tmp_path: Path) -> None:
-    """Tag, history and time come from Git; an existing file is not written over."""
+    """Tag, history and time come from Git; an existing file is not written over.
+
+    The tag of another history does not count, and the time is the one of the commit, not
+    the one at which its author wrote the change.
+    """
     repository = GitRepository.create(tmp_path / "release")
-    for number, tag in enumerate(("v1.0.0", "v1.1.0")):
-        repository.write_text("version.txt", f"{number}\n")
+    for branch, tag in (("main", "v1.0.0"), ("aside", "v0.9.9"), ("main", "v1.1.0")):
+        repository.git_command("checkout", "-q", "-B", branch, *(["v1.0.0"] * (tag != "v1.0.0")))
+        repository.write_text("version.txt", f"{tag}\n")
         repository.commit()
+        repository.git_command("commit", "-q", "--amend", "--no-edit", "--date", "2020-01-01T00Z")
         repository.git_command("tag", tag)
     output = tmp_path / "cle.json"
 
@@ -166,9 +174,10 @@ def test_the_command_reads_the_release_from_the_repository(tmp_path: Path) -> No
             *("--root", str(repository.root), "--output", str(output)),
         )
 
-    earlier = write("v1.0.0")
-    assert (earlier.returncode, output.exists()) == (1, False)
-    assert "the tag v1.0.0 does not name the commit of the checkout" in earlier.stderr
+    for other in ("v1.0.0", "v1.1"):
+        refused = write(other)
+        assert (refused.returncode, output.exists()) == (1, False)
+        assert f"the tag {other} does not name the commit of the checkout" in refused.stderr
     completed = write("v1.1.0")
     assert (completed.returncode, completed.stderr) == (0, "")
     assert completed.stdout == f"{output}: lifecycle of rigor-foundry 1.1.0\n"
@@ -179,6 +188,11 @@ def test_the_command_reads_the_release_from_the_repository(tmp_path: Path) -> No
     again = write("v1.1.0")
     assert (again.returncode, "File exists" in again.stderr) == (1, True)
     assert json.loads(output.read_bytes()) == document
+    # The first release follows none, although a lower tag stands in another history.
+    repository.git_command("checkout", "-q", "--detach", "v1.0.0")
+    output.unlink()
+    assert write("v1.0.0").returncode == 0
+    assert [event["type"] for event in json.loads(output.read_bytes())["events"]] == ["released"]
 
 
 def test_a_folder_without_a_repository_is_refused(tmp_path: Path) -> None:
@@ -188,5 +202,5 @@ def test_a_folder_without_a_repository_is_refused(tmp_path: Path) -> None:
         *("--root", str(tmp_path), "--output", str(tmp_path / "cle.json")),
     )
     assert completed.returncode == 1
-    assert completed.stderr.startswith("lifecycle document refused: ")
+    assert completed.stderr.startswith("lifecycle document refused: Git does not answer: fatal:")
     assert not (tmp_path / "cle.json").exists()

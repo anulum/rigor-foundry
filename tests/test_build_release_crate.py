@@ -94,6 +94,15 @@ def test_a_release_is_described_under_its_download_addresses(tmp_path: Path) -> 
     assert (entities[PAGE]["name"], entities[PAGE]["version"]) == ("RigorFoundry v1.2.3", "1.2.3")
 
 
+def test_the_address_of_a_file_is_a_valid_one(tmp_path: Path) -> None:
+    """A sign with a meaning of its own in an address is escaped there and not in the name."""
+    folder = _release(tmp_path)
+    name = "rigor_foundry-1.2.3+local-py3-none-any.whl"
+    (folder / "rigor_foundry-1.2.3-py3-none-any.whl").rename(folder / name)
+    entities = _sound(release_crate(folder, "1.2.3", REPOSITORY, MOMENT))
+    assert entities[DOWNLOAD + name.replace("+", "%2B")]["name"] == name
+
+
 def test_both_licences_of_the_package_are_named(tmp_path: Path) -> None:
     """The document says the same as the licence expression of ``pyproject.toml``."""
     entities = _sound(release_crate(_release(tmp_path), "1.2.3", REPOSITORY, MOMENT))
@@ -117,6 +126,7 @@ def test_a_release_without_one_of_its_files_is_refused(tmp_path: Path, name: str
     [
         ("rigor_foundry-1.2.4.tar.gz", "has 2 files"),
         ("notes.txt", r"without a description: notes\.txt"),
+        ("notes.json", r"without a description: notes\.json"),
         ("source_commit", "without a description: source_commit"),
     ],
 )
@@ -131,7 +141,9 @@ def test_a_second_or_an_unknown_file_is_refused(tmp_path: Path, name: str, reaso
     [
         ("1.2", REPOSITORY, MOMENT, "is not X.Y.Z"),
         ("v1.2.3", REPOSITORY, MOMENT, "is not X.Y.Z"),
+        ("1.2.3rc1", REPOSITORY, MOMENT, "is not X.Y.Z"),
         ("1.2.3", "rigor", MOMENT, "is not owner/name"),
+        ("1.2.3", "example/rigor/more", MOMENT, "is not owner/name"),
         ("1.2.3", REPOSITORY, MOMENT.replace(tzinfo=None), "no time zone"),
     ],
 )

@@ -26,6 +26,7 @@ from tools.docs_release_archive import (
     BUNDLE,
     FOLDER,
     RECORD,
+    SITE,
     ArchiveError,
     apply,
     archived,
@@ -106,6 +107,7 @@ def test_each_release_keeps_its_pages_and_the_newest_one_is_latest(tmp_path: Pat
         seen = archived(site, commit)
         page = (site / FOLDER / tag / "index.html").read_text(encoding="utf-8")
         assert f"Pages of {tag}" in page
+        assert f'<link rel="canonical" href="{SITE}{FOLDER}/' in page
         assert latest in (site / FOLDER / "latest" / "index.html").read_text(encoding="utf-8")
     assert set(seen) == {"v1.1.0", "v1.1.1", "v1.2.0"}
     assert (site / "index.html").read_text(encoding="utf-8") == "main\n"
@@ -138,16 +140,37 @@ def test_a_page_that_mkdocs_refuses_stops_the_release(tmp_path: Path) -> None:
     assert source.git_command("worktree", "list", "--porcelain").stdout.count("worktree ") == 1
 
 
+def test_pages_beside_those_of_the_release_stop_it(tmp_path: Path) -> None:
+    """The tool that builds the pages adds a missing ``.nojekyll``, which is no page of a release."""
+    source = GitRepository.create(tmp_path / "source")
+    source.write_text("mkdocs.yml", "site_name: Demo\n")
+    source.write_text("docs/index.md", "# Home\n")
+    source.commit()
+    source.git_command("tag", "v1.1.0")
+    source.git_command("branch", "gh-pages")
+    output = tmp_path / "out"
+    built = _tool("prepare", "--repository", source.root, "--tag", "v1.1.0", "--output", output)
+    assert (built.returncode, output.exists()) == (1, False)
+    assert "refused: a page outside of releases/ changes: .nojekyll" in built.stderr
+
+
 def _new_release(site: GitRepository) -> None:
     _add(site, "v1.1.0", "v1.0.0")
 
 
-def test_the_change_that_adds_one_release_is_accepted(tmp_path: Path) -> None:
-    """The control for every refusal below."""
-    site = _site(tmp_path / "site", "v1.0.0")
+@pytest.mark.parametrize(
+    ("earlier", "tag"),
+    [("v1.0.0", "v1.1.0"), ("v1.9.0", "v1.10.0")],
+    ids=["next", "by-number"],
+)
+def test_the_change_that_adds_one_release_is_accepted(
+    tmp_path: Path, earlier: str, tag: str
+) -> None:
+    """The control for every refusal below; the newest release is found by its numbers."""
+    site = _site(tmp_path / "site", earlier)
     before = site.git_command("rev-parse", "HEAD").stdout.strip()
-    _new_release(site)
-    verify(site.root, before, site.commit(), "v1.1.0")
+    _add(site, tag, earlier)
+    verify(site.root, before, site.commit(), tag)
 
 
 def _outside(site: GitRepository) -> None:
@@ -174,6 +197,14 @@ def _link(site: GitRepository) -> None:
     site.symlink(f"{FOLDER}/v1.1.0/other.html", "index.html")
 
 
+def _submodule(site: GitRepository) -> None:
+    _new_release(site)
+    commit = site.git_command("rev-parse", "HEAD").stdout.strip()
+    (site.root / FOLDER / "v1.1.0" / "part").mkdir()
+    entry = f"160000,{commit},{FOLDER}/v1.1.0/part"
+    site.git_command("update-index", "--add", "--cacheinfo", entry)
+
+
 def _without_page(site: GitRepository) -> None:
     _new_release(site)
     (site.root / FOLDER / "v1.1.0" / "index.html").rename(
@@ -184,6 +215,11 @@ def _without_page(site: GitRepository) -> None:
 def _unlisted(site: GitRepository) -> None:
     _new_release(site)
     site.write_text(f"{FOLDER}/versions.json", _versions("v1.0.0"))
+
+
+def _without_folder(site: GitRepository) -> None:
+    _new_release(site)
+    site.write_text(f"{FOLDER}/versions.json", _versions("v1.1.0", "v1.0.0", "v0.9.0"))
 
 
 def _unnamed_folder(site: GitRepository) -> None:
@@ -209,8 +245,10 @@ def _another_release(site: GitRepository) -> None:
         (_two, "the pages of another release change"),
         (_another_release, "the pages of another release change"),
         (_link, "a link in place of a page: releases/v1.1.0/other.html"),
+        (_submodule, "a link in place of a page: releases/v1.1.0/part"),
         (_without_page, "the pages of v1.1.0 are missing"),
         (_unlisted, "do not name the same releases"),
+        (_without_folder, "do not name the same releases"),
         (_unnamed_folder, "do not name the same releases"),
         (_wrong_latest, "latest does not lead to v1.1.0, the newest release"),
     ],
@@ -329,6 +367,7 @@ def test_the_command_takes_a_bundle_once(
         ({"before": "HEAD"}, "does not name a tag and two commits"),
         ({"tag": 1}, "'1' is not a release tag vX.Y.Z"),
         ({"tag": "1.1.0"}, "'1.1.0' is not a release tag vX.Y.Z"),
+        ({"tag": "v1.1.0rc1"}, "'v1.1.0rc1' is not a release tag vX.Y.Z"),
         ({"tag": "v1.2.0"}, "the pages of another release change"),
     ],
 )

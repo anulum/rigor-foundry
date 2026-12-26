@@ -63,6 +63,7 @@ WRITTEN: dict[str, Any] = {
     "components": [YAML],
 }
 REPORTED = {"id": "PYSEC-2099-1", "fix_versions": [], "aliases": ["GHSA-b", "CVE-2099-1"]}
+CFFI = {"name": "cffi", "version": "2.0.0", "vulns": []}
 REASON = "code_not_reachable"
 REVIEWED = Analysis("CVE-2099-1", "pyyaml", "not_affected", "Never loads tags.", REASON)
 
@@ -218,6 +219,7 @@ def test_a_vulnerability_and_an_analysis_belong_together(
     [
         ({"dependencies": []}, "exactly the components"),
         ({"dependencies": [{"name": "pyyaml", "version": "6.0.4", "vulns": []}]}, "exactly the"),
+        ({"dependencies": [CFFI, *_audit()["dependencies"]]}, "exactly the components"),
         ({"dependencies": [{"name": "pyyaml", "skip_reason": "x"}]}, "no answer for"),
         ({"dependencies": {}}, "no JSON report of pip-audit"),
         ([], "no JSON report of pip-audit"),
@@ -227,6 +229,22 @@ def test_a_partial_audit_is_no_answer(audit: object, reason: str) -> None:
     """The report has to hold every component of the inventory and no other."""
     with pytest.raises(VexError, match=reason):
         build_vex(_finished(), audit, [], MOMENT)
+
+
+def test_the_audit_may_spell_a_component_in_another_way() -> None:
+    """Names are compared in their normal form, as the package index does."""
+    spelled = {"dependencies": [{**_audit()["dependencies"][0], "name": "Py_YAML"}]}
+    inventory = {**_finished(), "components": [{**YAML, "name": "Py.YAML"}]}
+    document = build_vex(inventory, spelled, [], MOMENT)
+    assert document["metadata"]["properties"][1]["value"] == "1"
+
+
+def test_a_release_without_a_reference_of_its_own_gets_none() -> None:
+    """CycloneDX lets the root go without ``bom-ref``, and nothing is made up for it."""
+    inventory = _finished()
+    del inventory["metadata"]["component"]["bom-ref"]
+    component = build_vex(inventory, _audit(), [], MOMENT)["metadata"]["component"]
+    assert set(component) == {"name", "version", "type", "purl"}
 
 
 def test_only_a_finished_inventory_is_read() -> None:
@@ -338,6 +356,14 @@ def test_the_commands_describe_a_committed_release(tmp_path: Path) -> None:
     assert "vulnerability statements refused: " in again.stderr
     assert "File exists" in again.stderr
 
+    altered = _finished()
+    altered["metadata"]["component"]["type"] = "nonsense"
+    sbom.write_text(json.dumps(altered), encoding="utf-8")
+    vex.unlink()
+    refused = _tool(*build)
+    assert (refused.returncode, vex.exists()) == (1, False)
+    assert "refused: the document does not hold against CycloneDX 1.6" in refused.stderr
+
 
 def test_a_document_against_the_schema_is_not_written(tmp_path: Path) -> None:
     """The inventory stays as it was when its completed form does not hold."""
@@ -358,6 +384,17 @@ def test_a_document_against_the_schema_is_not_written(tmp_path: Path) -> None:
     assert refused.returncode == 1
     assert "inventory refused: the document does not hold against CycloneDX 1.6" in refused.stderr
     assert sbom.read_text(encoding="utf-8") == before
+
+
+def test_a_project_without_a_version_is_refused(tmp_path: Path) -> None:
+    """The missing name is said in one line, and the inventory stays as it was."""
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "demo-package"\n', "utf-8")
+    sbom = tmp_path / "sbom.json"
+    sbom.write_text(json.dumps(WRITTEN), encoding="utf-8")
+    command = ("finish_release_sbom", str(sbom), "--repository", "owner/repository")
+    refused = _tool(*command, "--root", str(tmp_path))
+    assert (refused.returncode, refused.stderr) == (1, "inventory refused: 'version'\n")
+    assert json.loads(sbom.read_text(encoding="utf-8")) == WRITTEN
 
 
 def test_the_committed_analyses_are_read() -> None:
