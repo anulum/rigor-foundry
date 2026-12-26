@@ -165,6 +165,66 @@ def test_a_side_that_cannot_be_read_does_not_pass(
     assert _reports(repository, capsys) == [f"rigor_foundry is not a package in {source}"]
 
 
+@pytest.mark.parametrize(
+    "files",
+    [
+        pytest.param({"rigor_foundry/policy.py": _POLICY}, id="folder-without-an-init-file"),
+        pytest.param({"rigor_foundry/__init__.py": ""}, id="empty-init-file"),
+        pytest.param({"rigor_foundry/__init__.pyi": _POLICY}, id="stub-file-alone"),
+        pytest.param({"rigor_foundry.py": _POLICY}, id="one-module"),
+        pytest.param(
+            {"rigor_foundry.py": _POLICY, "rigor_foundry/__init__.py": _POLICY},
+            id="module-beside-a-package",
+        ),
+        pytest.param(
+            {"rigor_foundry/__init__.py": _POLICY, "rigor_foundry-stubs/__init__.pyi": _POLICY},
+            id="package-with-its-stubs-beside-it",
+        ),
+        pytest.param(
+            {"rigor_foundry/__init__.py": "from rigor_foundry import rigor_foundry\n"},
+            id="package-that-imports-its-own-name",
+        ),
+        pytest.param(
+            {
+                "rigor_foundry/__init__.py": "from .rigor_foundry import rigor_foundry\n",
+                "rigor_foundry/rigor_foundry.py": "class rigor_foundry:\n    pass\n",
+            },
+            id="class-with-the-name-of-the-package",
+        ),
+        pytest.param(
+            {
+                "rigor_foundry/__init__.py": (
+                    "from pkgutil import extend_path\n\n"
+                    "__path__ = extend_path(__path__, __name__)\n"
+                )
+            },
+            id="package-over-several-folders",
+        ),
+    ],
+)
+def test_every_form_of_a_package_is_read_as_a_module(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], files: dict[str, str]
+) -> None:
+    """No form on disk gives another object, which the comparison would refuse.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Where the repository is.
+    capsys : pytest.CaptureFixture[str]
+        Captures the messages.
+    files : dict[str, str]
+        The files below ``src`` and their text.
+    """
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_text("pyproject.toml", _PROJECT)
+    repository.write_text("CHANGELOG.md", "# Changelog\n")
+    for name, text in files.items():
+        repository.write_text(f"src/{name}", text)
+    repository.commit()
+    assert _reports(repository, capsys) == []
+
+
 def test_the_folder_of_the_call_does_not_replace_the_base(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -51,7 +51,7 @@ def _load(source: Path) -> griffe.Module:
         )
     except ModuleNotFoundError as error:
         raise RepositoryError(unread) from error
-    if not isinstance(loaded, griffe.Module):
+    if not isinstance(loaded, griffe.Module):  # pragma: no cover -- Griffe reads files as modules
         raise RepositoryError(unread)
     return loaded
 

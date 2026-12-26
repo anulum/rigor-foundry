@@ -61,6 +61,26 @@
       "review_by": "2027-01-22"
     },
     {
+      "residual_id": "CR-API-PACKAGE-MODULE-INVARIANT",
+      "classification": "runtime-invariant",
+      "source_path": "tools/check_api_breaks.py",
+      "symbol": "_load",
+      "guard": "if not isinstance(loaded, griffe.Module):",
+      "source_digest": "777e8fa07e1ebbdf0586d94c68ec0ea733215c7bc7938750e936703573503591",
+      "owner": "release-engineering",
+      "rationale": "Griffe declares that loading a name returns an object or an alias, because the name may be a dotted path to a member. The tool passes the name of a package and forbids inspection, so Griffe builds a module from the files or raises an error, which the tool reports. Nine forms of a package on disk were compared through the command and each was read as a module. A replaced loader would not exercise that boundary, so the refusal stays.",
+      "public_verification": [
+        "tests/test_check_api_breaks.py::test_a_side_that_cannot_be_read_does_not_pass",
+        "tests/test_check_api_breaks.py::test_every_form_of_a_package_is_read_as_a_module"
+      ],
+      "revisit_triggers": [
+        "Griffe changes what loading a package returns",
+        "a form of a package on disk is read as another object"
+      ],
+      "reviewed_on": "2026-12-26",
+      "review_by": "2027-01-25"
+    },
+    {
       "residual_id": "CR-BOOTSTRAP-LEDGER-POSTCHECK",
       "classification": "race-window",
       "source_path": "src/rigor_foundry/bootstrap.py",
