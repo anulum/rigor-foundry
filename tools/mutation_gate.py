@@ -8,9 +8,10 @@
 """Change chosen modules and require that their own tests notice.
 
 A target in ``tools/mutation_targets.toml`` names one module, the tests that guard it and the
-smallest accepted share of noticed changes. The files of ``HEAD`` are exported to a temporary
-directory and each mutant is written there, so the checkout is only read and work that is
-not committed is not measured. It needs a POSIX system.
+smallest accepted share of noticed changes. The files of ``HEAD`` are exported to temporary
+directories and each mutant is written there, so the checkout is only read and work that is
+not committed is not measured. Four mutants run at a time, each in a directory of its own.
+It needs a POSIX system.
 
 A mutant is killed only when a test fails. It survives when the tests pass, is invalid when
 they cannot run, and is unknown when they exceed the time limit or die. The share is
@@ -31,19 +32,26 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
+import time
 import tomllib
 from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from fractions import Fraction
 from pathlib import Path
+from queue import SimpleQueue
 from typing import Final
 
 from tools._repository import ROOT, RepositoryError, run
-from tools.module_mutants import module_mutants
+from tools.module_mutants import ModuleMutant, module_mutants
 
 TARGETS: Final = "tools/mutation_targets.toml"
+AT_ONCE: Final = 4
+"""Mutants that run at the same time; a hosted Linux machine has four processors."""
+_POLL_SECONDS: Final = 0.05
 KILLED: Final = "killed"
 SURVIVED: Final = "survived"
 INVALID: Final = "invalid"
@@ -166,21 +174,22 @@ def load_targets(root: Path) -> tuple[Target, ...]:
 
 
 @contextmanager
-def _exported_head(root: Path) -> Iterator[Path]:
-    """Yield a temporary directory with the files of ``HEAD``."""
+def _exported_heads(root: Path) -> Iterator[tuple[Path, ...]]:
+    """Yield temporary directories that each hold the files of ``HEAD``."""
     with tempfile.TemporaryDirectory(prefix="rigor-mutants-") as scratch:
         archive = Path(scratch) / "head.tar"
         made = run("git", "archive", "--format=tar", f"--output={archive}", "HEAD", cwd=root)
         if made.returncode != 0:
             raise RepositoryError(f"cannot export HEAD: {made.stderr.strip()}")
-        work = Path(scratch) / "tree"
-        with tarfile.open(archive, mode="r:") as files:
-            files.extractall(work, filter="data")
-        yield work
+        works = tuple(Path(scratch) / f"tree-{number}" for number in range(AT_ONCE))
+        for work in works:
+            with tarfile.open(archive, mode="r:") as files:
+                files.extractall(work, filter="data")
+        yield works
 
 
-def _status(work: Path, target: Target) -> str:
-    """Run the tests of a target in ``work``; the first failure decides."""
+def _status(work: Path, target: Target, stopped: threading.Event) -> str:
+    """Run the tests of a target in ``work`` until ``stopped``; the first failure decides."""
     paths = os.pathsep.join(str(path) for path in (work / "src", work, work / "tests"))
     command = [
         sys.executable,
@@ -204,16 +213,40 @@ def _status(work: Path, target: Target) -> str:
         stderr=subprocess.DEVNULL,
         start_new_session=True,
     ) as tests:
+        end = time.monotonic() + target.timeout
         try:
-            code = tests.wait(timeout=target.timeout)
-        except subprocess.TimeoutExpired:
-            return UNKNOWN
+            while (code := tests.poll()) is None:
+                if stopped.wait(_POLL_SECONDS) or time.monotonic() > end:
+                    return UNKNOWN
         finally:
             if tests.returncode is None:
                 os.killpg(tests.pid, signal.SIGKILL)
     if code < 0:
         return UNKNOWN
     return {0: SURVIVED, 1: KILLED}.get(code, INVALID)
+
+
+def _readings(target: Target, works: Sequence[Path], stopped: threading.Event) -> list[Reading]:
+    """Run the tests against each mutant, one mutant at a time in each directory."""
+    free: SimpleQueue[Path] = SimpleQueue()
+    for work in works:
+        free.put(work)
+
+    def reading(mutant: ModuleMutant) -> Reading:
+        work = free.get()
+        try:
+            (work / target.module).write_text(mutant.source, encoding="utf-8")
+            return Reading(mutant.line, mutant.change, _status(work, target, stopped))
+        finally:
+            free.put(work)
+
+    source = (works[0] / target.module).read_text(encoding="utf-8")
+    with ThreadPoolExecutor(len(works)) as pool:
+        try:
+            return list(pool.map(reading, module_mutants(source)))
+        finally:
+            # After an interrupt or an error the other mutants have to end as well.
+            stopped.set()
 
 
 def _judge(target: Target, readings: tuple[Reading, ...]) -> TargetReport:
@@ -242,15 +275,12 @@ def run_target(root: Path, target: Target) -> TargetReport:
     TargetReport
         One reading for each mutant, or none when the tests do not pass without a mutant.
     """
-    with _exported_head(root) as work:
-        if _status(work, target) != SURVIVED:
+    stopped = threading.Event()
+    with _exported_heads(root) as works:
+        if _status(works[0], target, stopped) != SURVIVED:
             detail = "the tests do not pass without a mutant"
             return TargetReport(target.name, target.module, False, detail, ())
-        module = work / target.module
-        readings: list[Reading] = []
-        for mutant in module_mutants(module.read_text(encoding="utf-8")):
-            module.write_text(mutant.source, encoding="utf-8")
-            readings.append(Reading(mutant.line, mutant.change, _status(work, target)))
+        readings = _readings(target, works, stopped)
     return _judge(target, tuple(readings))
 
 

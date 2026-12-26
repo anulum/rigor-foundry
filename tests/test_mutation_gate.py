@@ -41,6 +41,9 @@ from tools.mutation_gate import (
 _ROOM = "def has_room(count: int, limit: int) -> bool:\n    return count < limit\n"
 _WEAK = "from room import has_room\n\n\ndef test_room():\n    assert has_room(1, 5)\n"
 _STRONG = _WEAK + "    assert not has_room(5, 5)\n"
+_BELOW = "def has_room(count, limit):\n    return count < limit and not count > limit\n"
+"""A module with four mutants; the tests below notice all but the last one."""
+_SEEN = "(has_room(5, 5), has_room(1, 5), has_room(5, 1)) == (False, True, False)"
 _TARGET = (
     '[[target]]\nname = "room"\nmodule = "src/room.py"\n'
     'tests = ["tests/test_room.py"]\nfloor = "1/1"\ntimeout = 120\n'
@@ -81,12 +84,12 @@ def _wait_for(state: Callable[[], bool], otherwise: str) -> None:
         time.sleep(0.05)
 
 
-def _require_end(note: Path) -> None:
-    """Require that the process whose number stands in ``note`` ends."""
+def _require_end(process: int) -> None:
+    """Require that the process ends."""
 
     def ended() -> bool:
         try:
-            os.kill(int(note.read_text(encoding="utf-8")), 0)
+            os.kill(process, 0)
         except ProcessLookupError:
             return True
         return False
@@ -176,24 +179,60 @@ def test_a_mutant_that_never_ends_is_unknown_and_leaves_no_process(tmp_path: Pat
     report = run_target(root, target)
     assert [reading.status for reading in report.readings] == ["unknown"]
     assert (report.passed, report.detail) == (False, "killed 0/1, floor 1, invalid 0")
-    _require_end(note)
+    _require_end(int(note.read_text(encoding="utf-8")))
 
 
-def test_an_interrupt_ends_the_tests_as_well(tmp_path: Path) -> None:
+def test_mutants_run_beside_each_other(tmp_path: Path) -> None:
+    """The tests of a mutant wait for those of another one, so alone they would never end.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository and the numbers of the processes that met.
+    """
+    met = tmp_path / "met"
+    met.mkdir()
+    test = (
+        "import os, pathlib, time\nfrom room import has_room\n\n\ndef test_room():\n"
+        f"    if {_SEEN}:\n        return\n"
+        f"    met = pathlib.Path({str(met)!r})\n"
+        "    (met / str(os.getpid())).touch()\n"
+        "    while len(list(met.iterdir())) < 3:\n        time.sleep(0.05)\n"
+        "    raise AssertionError\n"
+    )
+    root = _room(tmp_path, test, _BELOW).root
+    target = Target("room", "src/room.py", ("tests/test_room.py",), Fraction(3, 4), 120)
+    report = run_target(root, target)
+    assert [(reading.change, reading.status) for reading in report.readings] == [
+        ("And -> Or", "killed"),
+        ("Lt -> LtE", "killed"),
+        ("Not -> removed", "killed"),
+        ("Gt -> GtE", "survived"),
+    ]
+    assert (report.passed, report.detail) == (True, "killed 3/4, floor 3/4, invalid 0")
+
+
+@pytest.mark.parametrize("whose", ["the module", "each mutant"])
+def test_an_interrupt_ends_the_tests_as_well(tmp_path: Path, whose: str) -> None:
     """The tests have a session of their own, so the terminal does not reach them.
 
     Parameters
     ----------
     tmp_path : Path
-        Holds the repository and the number of the process.
+        Holds the repository and the numbers of the processes.
+    whose : str
+        Whether the tests hang without a mutant or only with one.
     """
-    note = tmp_path / "process"
+    notes = tmp_path / "processes"
+    notes.mkdir()
     test = (
-        "import os, pathlib, time\n\n\ndef test_wait():\n"
-        f"    pathlib.Path({str(note)!r}).write_text(str(os.getpid()))\n"
+        "import os, pathlib, time\nfrom room import has_room\n\n\ndef test_wait():\n"
+        f"    if {whose == 'each mutant'} and {_SEEN}:\n        return\n"
+        f"    (pathlib.Path({str(notes)!r}) / str(os.getpid())).touch()\n"
         "    while True:\n        time.sleep(1)\n"
     )
-    root = _room(tmp_path, test).root
+    root = _room(tmp_path, test, _BELOW).root
+    hanging = 1 if whose == "the module" else 3
     # A shell starts background work with interrupts ignored, and Python keeps that.
     program = (
         "import signal; signal.signal(signal.SIGINT, signal.default_int_handler); "
@@ -202,13 +241,14 @@ def test_an_interrupt_ends_the_tests_as_well(tmp_path: Path) -> None:
     command = [sys.executable, "-c", program, "--root", str(root)]
     with subprocess.Popen(command, cwd=ROOT, stderr=subprocess.PIPE) as gate:
         try:
-            _wait_for(lambda: note.exists() and bool(note.read_bytes()), "the test never began")
+            _wait_for(lambda: len(list(notes.iterdir())) >= hanging, "the tests never began")
             gate.send_signal(signal.SIGINT)
             _, errors = gate.communicate(timeout=HANG_GUARD_SECONDS)
         finally:
             gate.kill()
     assert errors.rstrip().endswith(b"KeyboardInterrupt")
-    _require_end(note)
+    for note in notes.iterdir():
+        _require_end(int(note.name))
 
 
 def test_a_mutant_whose_tests_die_is_unknown(tmp_path: Path) -> None:

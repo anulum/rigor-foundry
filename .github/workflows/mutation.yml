@@ -9,6 +9,7 @@
 name: Mutation
 
 # Each mutant runs the tests of its module in a new interpreter, which takes a few seconds.
+# Four run at a time, one on each processor of the machine.
 on:
   push:
     branches: [main]

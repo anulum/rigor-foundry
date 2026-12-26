@@ -276,7 +276,8 @@ accepted share of changes that a test notices. To run one target here:
 python -m tools.mutation_gate --target trust
 ```
 
-The tool works on an export of `HEAD`, so commit first; it changes nothing in the checkout.
+The tool works on exports of `HEAD`, so commit first; it changes nothing in the checkout.
+Four changed modules are tested at a time.
 It lists each change that no test noticed. Write a test for it, or explain in the targets
 file why the module behaves the same with the change.
 
