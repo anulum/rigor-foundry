@@ -104,7 +104,7 @@ def test_a_sealed_profile_stays_as_it_is() -> None:
     ("change", "message"),
     [
         (lambda d: d["packs"][0].update(selection_digest="a" * 64), "pack-selection digest"),
-        (lambda d: d["packs"][0].update(note="more"), "pack-selection digest"),
+        (lambda d: d["packs"][0].update(note="more"), "pack_selection has fields that its"),
         (lambda d: d["packs"][0].pop("pack_digest"), "pack_selection.pack_digest"),
         (lambda d: d["intent"]["requirements"].pop(), "intent is missing categories"),
         (lambda d: d.update(intent=[]), "intent must be"),

@@ -64,10 +64,10 @@ def test_original_evidence_and_signed_review_keep_complete_owner_wire(signed_rev
         assert "schema_version" not in source.to_dict() and "object_kind" not in source.to_dict()
 
 
-def test_fixed_legacy_evidence_reader_closes_the_permissive_original_before_parsing(
+def test_fixed_legacy_evidence_reader_and_its_original_refuse_an_extra_field(
     pytestconfig: pytest.Config,
 ) -> None:
-    """An actual original positive control demonstrates why header/extra keys must refuse first."""
+    """Neither reader passes over a key, and the closed one refuses it before the original parser."""
     original = evidence()
     data = original.to_dict()
     extensions: tuple[dict[str, object], ...] = (
@@ -77,7 +77,8 @@ def test_fixed_legacy_evidence_reader_closes_the_permissive_original_before_pars
     )
     for extension in extensions:
         extended = {**data, **extension}
-        assert EvidenceReference.from_dict(extended) == original
+        with pytest.raises(ValueError, match="has fields that its schema does not know"):
+            EvidenceReference.from_dict(extended)
         with pytest.raises(ValueError, match="original evidence reference"):
             PolicyComponent1.from_dict("evidence-reference", extended, budget=budget())
     alias = {**data, "observed_at": original.observed_at.replace("Z", "+00:00")}
@@ -316,7 +317,7 @@ def test_original_parser_refuses_normalization_unknown_child_fields_and_finite_o
     data = original.to_dict()
     remediation = cast(dict[str, object], data["remediation"])
     remediation["ignored_extension"] = True
-    with pytest.raises(ValueError, match="remain unchanged"):
+    with pytest.raises(ValueError, match="remediation_contract has fields that its schema"):
         PolicyComponent1.from_dict("control-definition", data, budget=budget())
     data = deepcopy(original.to_dict())
     expression = cast(dict[str, object], data["condition"])
@@ -496,16 +497,15 @@ def test_review_sources_refuse_wrong_direct_children_before_original_serializati
         PolicyComponent1.from_dict("adapter-lock", data, budget=budget())
 
 
-def test_original_adapter_permissive_parser_does_not_relax_the_new_closed_source_boundary() -> (
-    None
-):
-    """Exercise the real original extra-field behavior and require exact pre-parser keys."""
+def test_original_adapter_parser_and_the_closed_source_boundary_refuse_an_extra_field() -> None:
+    """The original parser refuses an extra field too; the boundary wants the exact keys first."""
     from rigor_foundry.effective_profile import AdapterLock
 
     source = adapter_source()
     original = source.to_dict()
     extended = {**original, "unexpected": True}
-    assert AdapterLock.from_dict(extended).to_dict() == original
+    with pytest.raises(ValueError, match="adapter has fields that its schema does not know"):
+        AdapterLock.from_dict(extended)
     for invalid in [extended, {key: value for key, value in original.items() if key != "domains"}]:
         with pytest.raises(ValueError, match="fields do not match"):
             PolicyComponent1.from_dict("adapter-lock", invalid, budget=budget())
