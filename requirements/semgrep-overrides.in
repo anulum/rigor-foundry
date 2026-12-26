@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Repaired versions inside the isolated Semgrep lock
 
-# Semgrep 1.189.0 asks for mcp==1.29.0 and wcmatch~=8.3. Both have published
+# Semgrep 1.190.0 asks for mcp==1.29.0 and wcmatch~=8.3. Both have published
 # advisories, and both are repaired in the releases below. The lock is compiled
 # with them, so it installs with --no-deps. Remove a line as soon as Semgrep
 # itself accepts a repaired release.

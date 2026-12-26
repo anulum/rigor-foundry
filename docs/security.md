@@ -195,7 +195,7 @@ Report suspected vulnerabilities through a private channel listed in the
 ## Security-tool lock maintenance
 
 The security lock pins Bandit, pip-audit and PyYAML. Semgrep has its own
-isolated lock, `requirements/semgrep.txt`, which pins Semgrep `1.189.0`.
+isolated lock, `requirements/semgrep.txt`, which pins Semgrep `1.190.0`.
 The security lock is made with `pip-compile` on Python 3.11: use an environment
 with the `pip-tools` version pinned in `requirements/ci.txt` and retain the
 complete CI constraints. The Semgrep lock is made with the `uv` pinned there,
@@ -210,7 +210,7 @@ python3.11 -m piptools compile --allow-unsafe --generate-hashes --strip-extras \
   --output-file requirements/security.txt requirements/security.in
 python3.11 -m uv pip compile requirements/semgrep.in \
   --override requirements/semgrep-overrides.in --generate-hashes \
-  --python-version 3.11.5 --exclude-newer "7 days" --upgrade \
+  --python-version 3.11.5 --upgrade \
   --output-file requirements/semgrep.txt
 ```
 
@@ -220,7 +220,7 @@ security profile in a fresh environment, then run pip check and Bandit.
 
 ### Semgrep in its own environment
 
-Semgrep `1.189.0` and the packages only it needs stay out of every other
+Semgrep `1.190.0` and the packages only it needs stay out of every other
 profile, as the owner decided on 2026-11-23, because every Semgrep release
 demands versions with published advisories. This one asks for `mcp==1.29.0` and
 `wcmatch~=8.3`. `requirements/semgrep-overrides.in` names the repaired releases,

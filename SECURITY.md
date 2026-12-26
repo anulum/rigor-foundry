@@ -109,7 +109,7 @@ for regeneration. The waiver manifest holds no Python entry. Its guard allows on
 for development packages of the extension's npm lock, for at most seven days each.
 
 The Security workflow audits every committed dependency lock and runs the
-repository Semgrep policy with errors blocking the job. Semgrep `1.189.0` stays
+repository Semgrep policy with errors blocking the job. Semgrep `1.190.0` stays
 apart from every other profile: the scanner tests and the policy scan use a separate
 environment whose audited lock holds two repaired versions. The scan runs without a
 network and cannot write to the workspace. The
