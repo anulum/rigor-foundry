@@ -215,10 +215,9 @@ started the core rows and the languages of the first-party source. Under
     - Without a tag, or in a shallow clone, no release is known. The row then reads the
       audited commit and is at most `check`.
 - **An allowed-signers file** (`--allowed-signers`) is the SSH allowed-signers list
-  against which the signed-head row reads the audited commit's signature. Without
-  it, Git uses whatever the repository's or the host's configuration names, so the
-  result can differ between hosts; with it, the result depends only on the file,
-  whose digest is recorded.
+  against which the signed-head row F20 reads the audited commit's signature. The
+  result then depends only on the file, whose digest is recorded. Without it the row is
+  a `gap`, because Git would read a list that the repository or the host names.
 
 Most rows are read from committed text, so a `y` means that the repository names the
 practice where it configures or runs it. It does not prove that the last run passed.
