@@ -72,6 +72,9 @@ The first reason that applies, in this order, is the one that the statement name
 | `observed_effect_not_named` | the observation carries no digest of the effect |
 | `observed_effect_differs` | the observed digest is not the declared one |
 
+A decision is a request, an approval or a rejection. Its note may name the digest with or
+without `sha256:` and may hold other fields, as the hub reads it too.
+
 The digest of the intent is computed here, from the declared intent, and never taken
 from the hub. The observed effect is compared by digest alone:
 

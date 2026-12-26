@@ -153,6 +153,18 @@ REFUSED: dict[str, tuple[str, list[Row]]] = {
         "approval_replaced_before_opening",
         [declared(), decision(), decision("rejected"), opened(), ended(), observed()],
     ),
+    **{
+        f"replaced before the opening by {name}": (
+            "approval_replaced_before_opening",
+            [declared(), decision(), note, opened(), ended(), observed()],
+        )
+        for name, note in {
+            "a request to a named approver": decision("requested approver=P/other"),
+            "an urgent request with its reason": decision("requested urgency=emergency :: now"),
+            "a rejection of the bare digest": decision("rejected", subject=digest(intent())),
+            "a rejection after another state": decision("approved state=rejected"),
+        }.items()
+    },
     "approved by the declarer": (
         "approver_not_independent",
         _replaced(decision=decision(author="P/worker")),
@@ -307,6 +319,18 @@ ADMITTED: dict[str, list[Row]] = {
         observed(),
     ],
     "an approval with its reason": _replaced(decision=decision("approved :: read\nin full")),
+    "an approval of the bare digest": _replaced(decision=decision(subject=digest(intent()))),
+    "notes that the hub does not take for a decision": [
+        declared(),
+        decision(),
+        decision("refused"),
+        decision("rejected", subject=""),
+        ("ledger_progress", {**decision("rejected")[1], "text": "approvals state=rejected"}),
+        ("ledger_progress", {**decision("rejected")[1], "text": " :: state=rejected"}),
+        opened(),
+        ended(),
+        observed(),
+    ],
     "a start before the end": [*journal()[:3], ended("started"), ended(), observed()],
     "an end that the stop chain read back": _replaced(
         ended=_about("operation_stop_readback", "S/seal", result="applied")

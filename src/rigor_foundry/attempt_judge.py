@@ -31,7 +31,10 @@ from .jcs import CanonicalJsonError, jcs_sha256
 
 OBSERVATION_SCHEMA: Final = "synapse.result-verification.v2"
 PROSE_RULES_GENERATION: Final = 0
-_APPROVAL: Final = re.compile(r"approval subject=(\S+) state=(\S+)(?: :: .*)?", re.DOTALL)
+_NOTE_WORD: Final = "approval"
+_NOTE_REASON: Final = " :: "
+_NOTE_STATES: Final = frozenset({"requested", "approved", "rejected"})
+_SUBJECT_DIGEST: Final = re.compile(r"(?:sha256:)?([0-9a-f]{64})")
 _OUTCOMES: Final = frozenset({"not_started", "confirmed_done", "confirmed_failed"})
 _WITHOUT_EFFECT: Final = frozenset({"not_started", "confirmed_failed", "sealed"})
 _EFFECTS: Final[Mapping[str, tuple[tuple[str, str], ...]]] = MappingProxyType(
@@ -76,7 +79,11 @@ class _Row(NamedTuple):
 
 
 class _Decision(NamedTuple):
-    """One decision note about an intent."""
+    """One decision note about an intent.
+
+    ``subject`` is the digest that the note names, without its prefix, or the whole
+    subject when it names none.
+    """
 
     seq: int
     author: str
@@ -166,9 +173,7 @@ _CONDITIONS: Final[Mapping[str, Callable[[_Attempt], bool]]] = MappingProxyType(
         "intent_not_the_declared_one": lambda seen: (
             seen.opening.text("intent_sha256") != seen.intent_sha256
         ),
-        "approval_for_another_intent": lambda seen: (
-            seen.approval.subject != f"sha256:{seen.intent_sha256}"
-        ),
+        "approval_for_another_intent": lambda seen: seen.approval.subject != seen.intent_sha256,
         "approval_replaced_before_opening": lambda seen: seen.replaced,
         "approver_not_independent": lambda seen: seen.approval.author in seen.actors,
         "attempt_without_effect": lambda seen: any(
@@ -218,6 +223,24 @@ def _intent_digest(intent: Mapping[str, object]) -> str:
         raise NoJudgementError("the declared intent has no canonical form") from exc
 
 
+def _noted(text: str) -> tuple[str, str] | None:
+    """Return the subject and the state of a decision note, or None when it is none.
+
+    The hub reads a note word by word: other fields may stand beside these two, the last
+    of two equal names counts, and a digest may have its prefix or not. A note that only
+    the hub understands would hide a rejection from the judge.
+    """
+    words = text.partition(_NOTE_REASON)[0].split()
+    if words[:1] != [_NOTE_WORD]:
+        return None
+    fields = dict(word.split("=", 1) for word in words[1:] if "=" in word)
+    subject, state = fields.get("subject", ""), fields.get("state")
+    if not subject or state not in _NOTE_STATES:
+        return None
+    digest = _SUBJECT_DIGEST.fullmatch(subject)
+    return subject if digest is None else digest[1], state
+
+
 def _decisions(rows: tuple[JournalRow, ...]) -> dict[int, _Decision]:
     """Return every decision note of the bundle by its place in the journal."""
     found: dict[int, _Decision] = {}
@@ -227,9 +250,9 @@ def _decisions(rows: tuple[JournalRow, ...]) -> dict[int, _Decision]:
         author, text = row.payload.get("author"), row.payload.get("text")
         if row.payload.get("kind") != "approval" or not isinstance(author, str):
             continue
-        note = _APPROVAL.fullmatch(text) if isinstance(text, str) else None
+        note = _noted(text) if isinstance(text, str) else None
         if note is not None:
-            found[row.seq] = _Decision(row.seq, author, note[1], note[2])
+            found[row.seq] = _Decision(row.seq, author, *note)
     return found
 
 
