@@ -141,6 +141,24 @@ def test_a_test_of_the_boundary_kills_the_mutant(
     assert json.loads((tmp_path / "room.json").read_text(encoding="utf-8"))["passed"] is True
 
 
+def test_a_run_without_a_folder_writes_no_report(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The result is printed all the same.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    capsys : pytest.CaptureFixture[str]
+        Captures the result.
+    """
+    repository = _room(tmp_path, _STRONG)
+    assert main(["--root", str(repository.root)]) == 0
+    assert capsys.readouterr().out == "pass room: killed 1/1, floor 1, invalid 0\n"
+    assert not list(tmp_path.rglob("room.json"))
+
+
 def test_tests_that_fail_without_a_mutant_fail_the_target(tmp_path: Path) -> None:
     """No mutant is tried, because every one would seem killed.
 
