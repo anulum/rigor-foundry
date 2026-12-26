@@ -251,7 +251,7 @@ build from the matching GitHub run and refuses a local receipt. This artifact
 check supplements the native runtime and host qualification gates.
 
 The versioned host definitions select Windows and Linux at minimum 1.125.0 and
-current 1.145.2. The installation action verifies each official archive digest;
+current 1.151.1. The installation action verifies each official archive digest;
 the actual executable must report its exact version, application commit and
 architecture before tests begin. Each profile runs the complete check, both real
 host journeys and the independent workbench cases. Linux also runs its required

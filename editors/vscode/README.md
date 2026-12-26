@@ -57,7 +57,7 @@ The runtime checks that resolution and its digest before loading the image.
 matching binding metadata without replacing its compiler provenance or binary.
 The required CI Windows producer builds those assets once from locked compiler
 inputs. Four host jobs cover Windows and Linux at the declared minimum 1.125.0
-and pinned current 1.145.2. Each verifies the same native artifact before its
+and pinned current 1.151.1. Each verifies the same native artifact before its
 complete platform checks and real single-folder, multi-root and workbench
 journeys. The required union checks source and emitted-code identities, original
 V8 data, host versions and every maintained runtime, test, support, script and

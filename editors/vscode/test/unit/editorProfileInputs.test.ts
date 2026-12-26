@@ -40,7 +40,7 @@ void test("locates ordinary CLI files in legacy and versioned host layouts", asy
   const executable = path.join(allocation, "Code.exe");
   const editor = path.resolve(__dirname, "../../..");
   const source = await readFile(path.join(editor, "scripts/run-editor-profile.mjs"));
-  for (const relative of ["resources/app/out/cli.js", "c4453f8ea4/resources/app/out/cli.js"]) {
+  for (const relative of ["resources/app/out/cli.js", "5333c1dd67/resources/app/out/cli.js"]) {
     const filename = path.join(allocation, ...relative.split("/"));
     await mkdir(path.dirname(filename), { recursive: true });
     await writeFile(filename, source, { flag: "wx" });
@@ -79,9 +79,9 @@ void test("binds all current source owners and exact terminal evidence files", a
     profiles.map((profile) => [profile["platform"], profile["version"]]),
     [
       ["linux", "1.125.0"],
-      ["linux", "1.145.2"],
+      ["linux", "1.151.1"],
       ["win32", "1.125.0"],
-      ["win32", "1.145.2"],
+      ["win32", "1.151.1"],
     ],
   );
   const allocation = await mkdtemp(path.join(tmpdir(), "rigor-editor-inputs-"));
