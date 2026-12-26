@@ -215,7 +215,7 @@ def _steps(job: Mapping[str, WorkflowValue]) -> tuple[WorkflowValue, ...]:
 
 def _signs(step: WorkflowValue) -> bool:
     """Tell whether a step makes an attestation."""
-    return _text(_fields(step).get("uses")).split("@", 1)[0] in ATTEST_ACTIONS
+    return _text(_fields(step).get("uses")).partition("@")[0] in ATTEST_ACTIONS
 
 
 def _waits(name: str, job: Mapping[str, WorkflowValue], jobs: Mapping[str, object]) -> bool:
@@ -262,8 +262,9 @@ def _action(uses: WorkflowValue, inputs: WorkflowValue | None, where: str) -> It
     allowed, given = _INPUTS[pinned["action"]], _fields(inputs)
     if inputs is not None and inputs.kind != "mapping":
         yield f"{where} takes its inputs from an expression"
-    if allowed is not None and not given.keys() <= allowed:
-        yield f"{where} gives {pinned['action']} {sorted(given.keys() - allowed)}"
+    unknown = [] if allowed is None else sorted(given.keys() - allowed)
+    if unknown:
+        yield f"{where} gives {pinned['action']} {unknown}"
     downloads = pinned["action"] == "actions/download-artifact"
     if downloads and "path" in given and not lies_below(_text(given["path"])):
         yield f"{where} puts an artefact outside the workspace"
@@ -273,8 +274,9 @@ def _apart(
     workflow: Mapping[str, WorkflowValue], job: Mapping[str, WorkflowValue]
 ) -> Iterator[str]:
     """Yield what ties the signing job to more than its own closed list of steps."""
-    if not job.keys() <= _JOB_FIELDS:
-        yield f"the signing job has {sorted(job.keys() - _JOB_FIELDS)}"
+    unknown = sorted(job.keys() - _JOB_FIELDS)
+    if unknown:
+        yield f"the signing job has {unknown}"
     if _UBUNTU.fullmatch(_text(job.get("runs-on"))) is None:
         yield "the signing job does not name an Ubuntu runner"
     yield from _loading(workflow.get("env"), "the workflow")
@@ -284,7 +286,7 @@ def _apart(
     for number, step in enumerate(_steps(job), 1):
         where, fields = f"step {number}", _fields(step)
         kinds = [fields[key].kind for key in ("run", "uses") if key in fields]
-        if not fields.keys() <= _STEP_FIELDS or kinds != ["scalar"]:
+        if fields.keys() - _STEP_FIELDS or kinds != ["scalar"]:
             yield f"{where} has a form that this reader does not know"
         yield from _loading(fields.get("env"), where)
         yield from _shell(fields, where)

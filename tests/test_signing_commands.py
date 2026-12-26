@@ -111,6 +111,18 @@ READ: dict[str, tuple[str, bool, tuple[str, ...]]] = {
         False,
         ("echo", "test", "sort"),
     ),
+    "names of files that no shell expands": (
+        'sort \'*\' "*" \\* && test "\\*" = x || test a = b',
+        False,
+        ("sort", "test", "test"),
+    ),
+    "a loop over nothing": ("for name in; do echo; done", False, ("echo",)),
+    "more substitutions than may be nested": (
+        "echo " + "$(true)" * 17,
+        False,
+        (*("true",) * 17, "echo"),
+    ),
+    "a folder after two dashes": ("mkdir -p -- out", True, ("mkdir",)),
     "nothing": ("\n  # only a remark\n", False, ()),
 }
 
@@ -183,6 +195,8 @@ REFUSED: dict[str, tuple[str, str]] = {
     "a wrapper around a command": ("xargs sort", "the command xargs"),
     "a command in a pipe": ("echo x | sh", "the command sh"),
     "a command after a test": ("true && sh", "the command sh"),
+    "a command right after a test": ("true &&sh", "the command sh"),
+    "a command after an escaped letter": ("\\sh x", "the command sh"),
     "a command after a condition": ("if true; then sh; fi", "the command sh"),
     "a command after an exclamation mark": ("! sh", "the command sh"),
     "a command behind a value": ("LC_ALL=C sh", "the command sh"),
@@ -190,6 +204,9 @@ REFUSED: dict[str, tuple[str, str]] = {
     "a command in a file substitution": ("diff <(sh) x", "the command sh"),
     "a command in a list of a loop": ("for x in $(sh); do true; done", "the command sh"),
     "a quoted word of the shell": ("'if' true", "the command if"),
+    "a value for a quoted name": ("'x'=1", "the command x=1"),
+    "a value after an empty quote": ('""x=1', "the command x=1"),
+    "a value for an expansion": ("$x=1", "the command from an expansion"),
     "a command from a pattern": ("/usr/bin/so?t x", "the command from an expansion"),
     "a command from a variable": ("$tool x", "the command from an expansion"),
     "a command from a substitution": ("$(echo sh)", "the command from an expansion"),
@@ -210,7 +227,7 @@ REFUSED: dict[str, tuple[str, str]] = {
     "backquotes in quotes": ('echo "`sh`"', "a backquote"),
     "a brace expansion": ("sort {-o,x}", "a brace expansion"),
     "a job in the background": ("true & sh", "in the background"),
-    "both outputs in a pipe": ("true |& sort", "in the background"),
+    "both outputs in a pipe": ("sh |& sort", "in the background"),
     "both outputs in a file": ("true &> /dev/null", "in the background"),
     "a here document": ("sort << X\nX", "a here document"),
     "a here string": ("sort <<< x", "a here document"),
@@ -244,6 +261,8 @@ REFUSED: dict[str, tuple[str, str]] = {
     "a name of the runner": ("GITHUB_OUTPUT=x", "a value for GITHUB_OUTPUT"),
     "the place of the bundle": ("BUNDLE=x", "a value for BUNDLE"),
     "the search path from a file": ("read -r PATH < x", "a value for PATH"),
+    "the search path after a delimiter": ("read -r -d '' PATH < x", "a value for PATH"),
+    "a name from a variable": ("read -r -d '' $x", "no plain name"),
     "a delimiter from a pattern": ("read -r -d * x", "that could be several words"),
     "a delimiter from split words": ("read -d $x y", "that could be several words"),
     "an element of an array": ("read -r 'x[$(sh)]'", "no plain name"),
@@ -264,6 +283,7 @@ REFUSED: dict[str, tuple[str, str]] = {
     "a test of names in a folder": ("test -f dist/*.whl", "a test that this reader"),
     "a test of split words": ("test $x", "a test that this reader"),
     "an unknown comparison": ("test a '<' b", "a test that this reader"),
+    "a comparison with a backslash": ('test a "\\=" b', "a test that this reader"),
     "find and a command": ("find dist -exec sh {} +", "a brace expansion"),
     "find with a command": ("find dist -execdir sh ';'", "an action of find"),
     "find and ask": ("find dist -ok sh ';'", "an action of find"),
@@ -316,6 +336,11 @@ WRITTEN: dict[str, tuple[str, str]] = {
     "a copy over a program": ('cp "$BUNDLE" /usr/bin/sort', "outside the working directory"),
     "a copy with its target first": ("cp -t /usr/bin dist/sort", "an option of cp"),
     "a copy of another variable": ('cp "$other" x', "that could be an option"),
+    "a copy of a longer name": ('cp "${BUNDLE}x" y', "that could be an option"),
+    "a copy of split words": ("cp $BUNDLE y", "that could be an option"),
+    "a copy of an empty name": ("cp '' /x", "outside the working directory"),
+    "an output of the runner and more": ('echo x > "${GITHUB_OUTPUT}x"', "place is not known"),
+    "a folder after two dashes": ("mkdir -- /usr/b a", "outside the working directory"),
     "a copy of nothing": ("cp -r", "names no target"),
     "a folder of the system": ("mkdir a /usr/b", "outside the working directory"),
 }
@@ -338,12 +363,22 @@ def test_nothing_is_written_before_the_signature(script: str) -> None:
     assert read_signing_commands(script, signed=True)
 
 
-def test_a_refusal_names_the_line() -> None:
+@pytest.mark.parametrize(
+    ("script", "refusal"),
+    [
+        ("true\necho a \\\n; sh", "line 3: the command sh"),
+        ("\nsh", "line 2: the command sh"),
+        ("\n${{ x }}", "line 2: a workflow expression"),
+        ("if true; then true; fi \\\n sh", "line 1: words after the end of a block"),
+        ("for \\\n x", "line 1: a loop without a list"),
+        ("for PATH \\\n in a; do true; done", "line 1: a value for PATH"),
+    ],
+)
+def test_a_refusal_names_the_line(script: str, refusal: str) -> None:
     """A reader of the report finds the command without counting."""
-    with pytest.raises(UnreadableCommandsError, match=r"^line 3: the command sh$"):
-        read_signing_commands("true\necho a \\\n; sh", signed=False)
-    with pytest.raises(UnreadableCommandsError, match=r"^line 2: a workflow expression$"):
-        read_signing_commands("true\n${{ x }}", signed=False)
+    with pytest.raises(UnreadableCommandsError) as refused:
+        read_signing_commands(script, signed=False)
+    assert str(refused.value) == refusal
 
 
 def test_sixteen_substitutions_may_be_nested() -> None:
@@ -353,8 +388,9 @@ def test_sixteen_substitutions_may_be_nested() -> None:
         if known:
             assert read_signing_commands(script, signed=False) == ("echo",) * 17
         else:
-            with pytest.raises(UnreadableCommandsError, match="nested too deeply"):
-                read_signing_commands(script, signed=False)
+            for before in ("", "true $(true)\n"):
+                with pytest.raises(UnreadableCommandsError, match="nested too deeply"):
+                    read_signing_commands(before + script, signed=False)
 
 
 @pytest.mark.parametrize(

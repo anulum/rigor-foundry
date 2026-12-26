@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+from dataclasses import FrozenInstanceError
+
 import pytest
 from release_workflow_support import BUILD_RELEASE, EXACT, PIN, changed
 
@@ -72,6 +74,9 @@ def test_a_condition_says_what_it_found() -> None:
         "holds": False,
         "problems": ["the signing job has another set of permissions"],
     }
+    for field in ("name", "problems"):
+        with pytest.raises(FrozenInstanceError):
+            setattr(second, field, ())
 
 
 APART: dict[str, tuple[tuple[str, str], str]] = {

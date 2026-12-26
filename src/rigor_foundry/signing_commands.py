@@ -45,7 +45,10 @@ _BRACED: Final = re.compile(
     r"(?P<trim>(?:##?|%%?)[^}$`'\"\\{\n]*)?\}"
 )
 _ASSIGNMENT: Final = re.compile(r"(?P<name>[A-Za-z_][A-Za-z0-9_]*)\+?=")
-_SPECIAL: Final = frozenset("?#@*$!-0123456789")
+_SHORT: Final = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[0-9?#@*$!-]")
+_BLANKS: Final = re.compile(r"(?:[ \t]|\\\n|#[^\n]*)+")
+_IN_SINGLE_QUOTES: Final = re.compile(r"'([^']*)'")
+_ESCAPED: Final = re.compile(r"\\([^\n])")
 _CONTROL: Final = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]|\$\{\{")
 _PATTERN: Final = re.compile(r"[*?\[]|^~")
 _PLAIN_TEXT: Final = re.compile(r"[!#%*+,./0-9:=?@A-Z\[\]^_a-z{}~-]+")
@@ -138,7 +141,7 @@ class _Part(NamedTuple):
 
     kind: Literal["text", "variable", "trimmed", "output", "file"]
     value: str
-    quoted: bool
+    quoted: bool = True
 
 
 class _Word(NamedTuple):
@@ -208,18 +211,12 @@ class _Reader:
         """Return the characters that follow, without taking them."""
         return self.text[self.place : self.place + length]
 
-    def blanks(self) -> None:
-        """Take blanks, continued lines and a remark."""
-        while True:
-            if self.next() in (" ", "\t"):
-                self.place += 1
-            elif self.next(2) == "\\\n":
-                self.place += 2
-            elif self.next() == "#":
-                end = self.text.find("\n", self.place)
-                self.place = len(self.text) if end < 0 else end
-            else:
-                return
+    def take(self, form: re.Pattern[str]) -> re.Match[str] | None:
+        """Take what has the form ``form`` here, or nothing."""
+        found = form.match(self.text, self.place)
+        if found is not None:
+            self.place = found.end()
+        return found
 
     def inner(self) -> None:
         """Take the commands of a substitution."""
@@ -233,7 +230,7 @@ class _Reader:
         """Take commands up to a closing parenthesis, or to the end of the script."""
         words: list[_Word] = []
         while True:
-            self.blanks()
+            self.take(_BLANKS)
             here = self.next()
             if here == end:
                 self.command(words)
@@ -274,7 +271,7 @@ class _Reader:
             return
         if self.next() in ("<", ">", "&", "|", "("):
             raise self.refuse("a here document or a redirection that this reader does not know")
-        self.blanks()
+        self.take(_BLANKS)
         word = self.word()
         if word.literal() == "/dev/null":
             return
@@ -290,18 +287,17 @@ class _Reader:
         parts: list[_Part] = []
         while (here := self.next()) and (here not in _WORD_ENDS or self.next(2) == "<("):
             if here == "'":
-                end = self.text.find("'", self.place + 1)
-                if end < 0:
+                closed = self.take(_IN_SINGLE_QUOTES)
+                if closed is None:
                     raise self.refuse("a quote that nothing closes")
-                parts.append(_Part("text", self.text[self.place + 1 : end], True))
-                self.place = end + 1
+                parts.append(_Part("text", closed[1]))
             elif here == '"':
                 self.place += 1
                 parts.extend(self.quoted())
             elif here == "<":
                 self.place += 2
                 self.inner()
-                parts.append(_Part("file", "<", True))
+                parts.append(_Part("file", "<"))
             else:
                 parts.append(self.unquoted(here))
         word = _Word(tuple(parts), place)
@@ -314,39 +310,36 @@ class _Reader:
         """Take a run of plain characters, one escaped character or one expansion."""
         if here == "$":
             return self.expansion(quoted=False)
-        plain = _PLAIN_TEXT.match(self.text, self.place)
+        plain = self.take(_PLAIN_TEXT)
         if plain is not None:
-            self.place = plain.end()
-            return _Part("text", plain[0], False)
+            return _Part("text", plain[0], quoted=False)
         if here == "\\":
             return self.escaped()
         raise self.refuse("a backquote or an unusual character outside quotes")
 
     def escaped(self) -> _Part:
         """Take a backslash and the character after it, which is no line end."""
-        character = self.next(2)[1:]
-        if character in ("", "\n"):
+        escaped = self.take(_ESCAPED)
+        if escaped is None:
             raise self.refuse("a line that continues inside a word")
-        self.place += 2
-        return _Part("text", character, True)
+        return _Part("text", escaped[1])
 
     def quoted(self) -> Iterable[_Part]:
         """Take the rest of a text in double quotes."""
-        yield _Part("text", "", True)
+        yield _Part("text", "")
         while (here := self.next()) != '"':
             if here == "$":
                 yield self.expansion(quoted=True)
                 continue
             if here in ("", "`"):
                 raise self.refuse("a backquote, or a quote that nothing closes")
-            plain = _QUOTED_TEXT.match(self.text, self.place)
+            plain = self.take(_QUOTED_TEXT)
             if plain is not None:
-                self.place = plain.end()
-                yield _Part("text", plain[0], True)
+                yield _Part("text", plain[0])
                 continue
             escaped = self.escaped()
             kept = "" if escaped.value in ("$", "`", '"', "\\") else "\\"
-            yield _Part("text", kept + escaped.value, True)
+            yield _Part("text", kept + escaped.value)
         self.place += 1
 
     def expansion(self, *, quoted: bool) -> _Part:
@@ -359,17 +352,12 @@ class _Reader:
             self.place += 1
             self.inner()
             return _Part("output", "$", quoted)
-        braced = _BRACED.match(self.text, self.place)
-        named = _NAME.match(self.text, self.place)
+        braced = self.take(_BRACED)
         if braced is not None:
-            self.place = braced.end()
             return self.variable(braced["name"], quoted=quoted, trimmed=bool(braced["trim"]))
+        named = self.take(_SHORT)
         if named is not None:
-            self.place = named.end()
             return self.variable(named[0], quoted=quoted, trimmed=False)
-        if here and here in _SPECIAL:
-            self.place += 1
-            return _Part("variable", here, quoted)
         if here in ("{", "[") or (here in ("'", '"') and not quoted):
             raise self.refuse("an expansion that this reader does not know")
         return _Part("text", "$", quoted)

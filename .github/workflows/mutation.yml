@@ -49,10 +49,11 @@ jobs:
             requirements/bootstrap.txt
             requirements/test.txt
             requirements/runtime.txt
+            requirements/provenance.txt
       - name: Install hash-locked test environment
         run: |
           python -m pip install --require-hashes -r requirements/bootstrap.txt
-          python -m pip install --require-hashes --no-build-isolation -r requirements/test.txt -r requirements/runtime.txt
+          python -m pip install --require-hashes --no-build-isolation -r requirements/test.txt -r requirements/runtime.txt -r requirements/provenance.txt
           python -m pip install --no-build-isolation --no-deps .
       - name: Change each target and run its tests
         run: python -m tools.mutation_gate --report "$RUNNER_TEMP/mutation"
