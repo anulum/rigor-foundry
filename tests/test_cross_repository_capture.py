@@ -484,6 +484,20 @@ def test_a_worktree_with_a_non_utf8_name_fails_the_capture(tmp_path: Path) -> No
         )
 
 
+def test_a_repository_without_a_worktree_fails_the_capture(tmp_path: Path) -> None:
+    """Git ends with an error here and does not print an empty top level."""
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_text("src/module.py", "VALUE = 1\n")
+    head = repository.commit()
+    repository.git_command("config", "core.bare", "true")
+    with pytest.raises(RuntimeError, match="failed with exit status 128"):
+        capture_cross_repository_campaign(
+            campaign_id="no-worktree",
+            frozen_at=FROZEN_AT,
+            requests=(request(repository, "repo", head),),
+        )
+
+
 def test_git_that_cannot_read_the_requested_commit_fails_the_capture(tmp_path: Path) -> None:
     """A real corrupt object of the requested commit cannot be read as unavailable.
 

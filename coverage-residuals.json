@@ -2,6 +2,26 @@
   "schema_version": "1.2",
   "residuals": [
     {
+      "residual_id": "CR-ADAPTER-EXECUTABLE-RACE",
+      "classification": "race-window",
+      "source_path": "src/rigor_foundry/adapter_runtime.py",
+      "symbol": "stream_process",
+      "guard": "Bubblewrap executable changed after provenance inspection",
+      "source_digest": "9cd819c176d7535d9e8cf8bdd3f9b7a341bdaa3e205f1d92eb0883f6b47a3672",
+      "owner": "runtime-security",
+      "rationale": "only root can replace the attested Bubblewrap between its inspection and its start; in a user namespace the file belongs to the overflow user and the inspection refuses it first",
+      "public_verification": [
+        "tests/test_sandbox_provenance.py::test_inspection_detects_executable_replacement_during_metadata_queries",
+        "tests/test_trusted_executable.py::test_trusted_command_executes_open_descriptor_after_path_replacement"
+      ],
+      "revisit_triggers": [
+        "Bubblewrap may belong to another user than root",
+        "the tests may run as root"
+      ],
+      "reviewed_on": "2026-12-26",
+      "review_by": "2027-01-25"
+    },
+    {
       "residual_id": "CR-ADAPTER-PIPE-INVARIANT",
       "classification": "runtime-invariant",
       "source_path": "src/rigor_foundry/adapter_runtime.py",
@@ -61,6 +81,26 @@
       "review_by": "2027-01-22"
     },
     {
+      "residual_id": "CR-ADAPTER-REAPING-RACE",
+      "classification": "race-window",
+      "source_path": "src/rigor_foundry/adapter_runtime.py",
+      "symbol": "stream_process",
+      "guard": "process.wait(timeout=max(deadline - time.monotonic(), 0))",
+      "source_digest": "9cd819c176d7535d9e8cf8bdd3f9b7a341bdaa3e205f1d92eb0883f6b47a3672",
+      "owner": "runtime-security",
+      "rationale": "Bubblewrap holds both streams until it exits, so the wait runs out only when the deadline falls between the end of the streams and the end of the process",
+      "public_verification": [
+        "tests/test_adapters.py::test_adapter_timeout_kills_tree_after_output_pipes_close",
+        "tests/test_adapters.py::test_adapter_waits_for_process_after_output_pipes_close"
+      ],
+      "revisit_triggers": [
+        "the deadline is measured in another way",
+        "the sandbox closes its standard streams before it exits"
+      ],
+      "reviewed_on": "2026-12-26",
+      "review_by": "2027-01-25"
+    },
+    {
       "residual_id": "CR-API-PACKAGE-MODULE-INVARIANT",
       "classification": "runtime-invariant",
       "source_path": "tools/check_api_breaks.py",
@@ -102,6 +142,44 @@
       "review_by": "2027-01-17"
     },
     {
+      "residual_id": "CR-CAPTURE-EMPTY-FIELD-PLATFORM",
+      "classification": "platform-primitive",
+      "source_path": "src/rigor_foundry/cross_repository_capture.py",
+      "symbol": "_decode_field",
+      "guard": "Git returned empty",
+      "source_digest": "2c53661d1cef84d7c162afef68b122ef52c2e2010ba7a4a7022c02c9b553c97b",
+      "owner": "git-security",
+      "rationale": "Git before 2.25 prints an empty top level where later releases end with status 128, and an operator may admit such a Git",
+      "public_verification": [
+        "tests/test_cross_repository_capture.py::test_a_repository_without_a_worktree_fails_the_capture",
+        "tests/test_cross_repository_capture.py::test_a_worktree_with_a_non_utf8_name_fails_the_capture"
+      ],
+      "revisit_triggers": [
+        "another field of Git is read here",
+        "the lowest Git that an operator can admit is 2.25 or later"
+      ],
+      "reviewed_on": "2026-12-26",
+      "review_by": "2027-01-25"
+    },
+    {
+      "residual_id": "CR-CAPTURE-OBJECT-FORMAT-PLATFORM",
+      "classification": "platform-primitive",
+      "source_path": "src/rigor_foundry/cross_repository_capture.py",
+      "symbol": "_assert_repository_root",
+      "guard": "Git repository uses unsupported object format",
+      "source_digest": "ba277e993ba5df0b4c374e2baf00653cddcb82f7f791f261f088340e0fbf8442",
+      "owner": "git-security",
+      "rationale": "Git knows sha1 and sha256 alone and ends with status 128 for any other configured format, so only a later Git can print a third one",
+      "public_verification": [
+        "tests/test_cross_repository_capture.py::test_capture_supports_real_sha256_repository_objects"
+      ],
+      "revisit_triggers": [
+        "Git adds an object format"
+      ],
+      "reviewed_on": "2026-12-26",
+      "review_by": "2027-01-25"
+    },
+    {
       "residual_id": "CR-DISCOVERY-PROGRESS-BUFFER-INVARIANT",
       "classification": "runtime-invariant",
       "source_path": "src/rigor_foundry/discovery_progress.py",
@@ -135,6 +213,25 @@
       "revisit_triggers": [
         "the shared stable reader returns a result without bytes below its buffer limit",
         "the two limits of the read become different numbers"
+      ],
+      "reviewed_on": "2026-12-26",
+      "review_by": "2027-01-25"
+    },
+    {
+      "residual_id": "CR-IGNORED-NAMES-PLATFORM",
+      "classification": "platform-primitive",
+      "source_path": "src/rigor_foundry/ignored_inventory.py",
+      "symbol": "_directory_entries",
+      "guard": "if names != after_names or before != after:",
+      "source_digest": "194cd63af2c085a4636987deab6bacf3ff2363f012e308279b2799892823ed68",
+      "owner": "git-security",
+      "rationale": "a changed entry moves the directory's change time, which the second half compares; the names alone decide on a file system with coarse or cached times, which needs root or a mount of its own",
+      "public_verification": [
+        "tests/test_ignored_inventory.py::test_directory_digest_rejects_entry_inserted_during_manifest_read"
+      ],
+      "revisit_triggers": [
+        "the snapshot of a directory no longer holds its change time",
+        "the tests may mount such a file system"
       ],
       "reviewed_on": "2026-12-26",
       "review_by": "2027-01-25"
@@ -211,6 +308,26 @@
       "revisit_triggers": [
         "a command is added",
         "the command becomes optional"
+      ],
+      "reviewed_on": "2026-12-26",
+      "review_by": "2027-01-25"
+    },
+    {
+      "residual_id": "CR-SARIF-IMPORT-CHILD-RACE",
+      "classification": "race-window",
+      "source_path": "src/rigor_foundry/sarif_import_execution.py",
+      "symbol": "_sandbox_child",
+      "guard": "the sandbox info does not name this run's sandbox child",
+      "source_digest": "97890e6430ea7006e1822c9525da193b600abe03ccc508f69a95354ab1fe75bb",
+      "owner": "runtime-security",
+      "rationale": "the attested Bubblewrap alone writes the information and names its own child; another process is found only when that child was killed from outside and its number given again before the read",
+      "public_verification": [
+        "tests/test_sarif_import_execution.py::test_a_real_semgrep_run_writes_sarif_that_imports_as_executed",
+        "tests/test_sarif_import_execution.py::test_the_wrapped_launch_reports_its_child_and_waits_for_the_bound"
+      ],
+      "revisit_triggers": [
+        "Bubblewrap can hand over a descriptor of its child",
+        "another process can write the information"
       ],
       "reviewed_on": "2026-12-26",
       "review_by": "2027-01-25"
