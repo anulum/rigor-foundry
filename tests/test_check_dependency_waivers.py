@@ -320,7 +320,7 @@ def test_invalid_scanner_shell_quoting_refuses(tmp_path: Path) -> None:
     """
     root = _waiver_root(tmp_path)
     path = root / ".github/workflows/security.yml"
-    path.write_text(path.read_text().replace("--workdir /src", '--workdir "/src'))
+    path.write_text(path.read_text().replace("bash tools/run_policy", 'bash "tools/run_policy'))
     assert any(
         "cannot parse security workflow run step" in error
         for error in dependency_waiver_errors(root)
@@ -330,21 +330,20 @@ def test_invalid_scanner_shell_quoting_refuses(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("old", "new"),
     [
-        ("--network none ", ""),
-        ("--read-only ", ""),
-        ("--ulimit stack=8388608:8388608 ", ""),
-        ('--volume "$PWD:/src:ro"', '--volume "$PWD:/src"'),
-        ("--env SEMGREP_SEND_METRICS=off ", ""),
-        ("--metrics off", "--metrics on"),
-        ("docker run --rm", "echo docker run --rm"),
-        ("--config .semgrep.yml src tools", "--config .semgrep.yml src tools || true"),
-        ("@sha256:", "@sha256:0"),
+        ("--property=PrivateNetwork=yes ", ""),
+        ("ProtectSystem=strict", "ProtectSystem=full"),
+        ("--property=PrivateTmp=yes ", ""),
+        ("--property=NoNewPrivileges=yes ", ""),
+        ("--property=CapabilityBoundingSet=", ""),
+        ("--property=LimitSTACK=8388608 ", ""),
+        ('--uid="$(id -u)" ', ""),
+        ("sudo systemd-run", "echo sudo systemd-run"),
+        ("bash tools/run_policy_scan.sh", "bash tools/run_policy_scan.sh || true"),
+        ("bash tools/run_policy_scan.sh", "semgrep scan --config .semgrep.yml src tools"),
     ],
 )
-def test_policy_scan_keeps_the_offline_digest_pinned_profile(
-    tmp_path: Path, old: str, new: str
-) -> None:
-    """The image scan stays offline, read-only, bounded and pinned by digest.
+def test_policy_scan_keeps_its_isolated_profile(tmp_path: Path, old: str, new: str) -> None:
+    """The scan stays offline, read-only, unprivileged, bounded and blocking.
 
     Parameters
     ----------
@@ -353,13 +352,13 @@ def test_policy_scan_keeps_the_offline_digest_pinned_profile(
     old : str
         Part of the actual policy-scan command that the change removes or weakens.
     new : str
-        Replacement that disables isolation, hides failures or breaks the digest.
+        Replacement that drops an isolation, hides failures or leaves the script out.
     """
     root = _waiver_root(tmp_path)
     workflow = root / ".github/workflows/security.yml"
     text = workflow.read_text(encoding="utf-8")
     assert text.count(old) == 1
     workflow.write_text(text.replace(old, new), encoding="utf-8")
-    assert "security workflow is missing the digest-pinned Semgrep policy scan" in (
+    assert "security workflow is missing the isolated Semgrep policy scan" in (
         dependency_waiver_errors(root)
     )

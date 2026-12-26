@@ -228,19 +228,25 @@ the lock is made with them, and the dependency audit reads this lock like every
 other one. Semgrep's own metadata refuses the two versions, so the lock is
 installed with `--no-deps`. The scanner tests show that Semgrep works with them.
 
-**The repository policy scan** runs the official image
-`docker.io/semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40`
-without network access, with a read-only root and a read-only workspace, an
-explicit finite stack limit, and metrics and the version check off:
+**The repository policy scan** runs this Semgrep in a transient system service: no network,
+a read-only file system with a private `/tmp`, no privileges, an explicit finite stack
+limit, and metrics and the version check off:
 
 ```sh
-docker run --rm --network none --read-only --tmpfs /tmp:rw,size=256m \
-  --ulimit stack=8388608:8388608 --user "$(id -u):$(id -g)" --env HOME=/tmp \
-  --env SEMGREP_SEND_METRICS=off --env SEMGREP_ENABLE_VERSION_CHECK=0 \
-  --volume "$PWD:/src:ro" --workdir /src \
-  docker.io/semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 \
-  semgrep scan --error --metrics off --config .semgrep.yml src tools
+sudo systemd-run --quiet --pipe --wait --collect --service-type=exec \
+  --uid="$(id -u)" --gid="$(id -g)" --working-directory="$PWD" \
+  --property=PrivateNetwork=yes --property=ProtectSystem=strict \
+  --property=PrivateTmp=yes --property=PrivateDevices=yes \
+  --property=NoNewPrivileges=yes --property=CapabilityBoundingSet= \
+  --property=LimitSTACK=8388608 --setenv=HOME=/tmp --setenv=PATH="$PATH" \
+  --setenv=LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" \
+  bash tools/run_policy_scan.sh
 ```
+
+systemd can leave out an isolation that it cannot set up and report nothing, for example
+in the service manager of an ordinary user. `tools/run_policy_scan.sh` therefore looks for
+itself: it exits with status 2, before it reads a source file, when it finds an interface
+other than `lo` or a workspace that it can write to.
 
 - **The scanner tests** use the hash-locked `requirements/semgrep.txt`,
   installed into its own environment at `$pythonLocation/rigor-semgrep-venv`.
@@ -251,64 +257,25 @@ docker run --rm --network none --read-only --tmpfs /tmp:rw,size=256m \
   `python -m tools.check_semgrep_isolation` refuses a virtual environment, an
   importable `semgrep` module and any distribution that only the isolated
   lock pins.
-- **One version in both places.** The dependency audit guard requires the image
-  tag to equal the isolated lock's Semgrep pin, the image to carry a digest,
-  and no other lock to pin Semgrep. Move the image digest and the isolated
-  lock in the same change.
+- **One source.** The dependency audit guard requires exactly one Semgrep pin in the
+  isolated lock, none in another lock, and no Semgrep image in the security workflow. The
+  official image brings Semgrep's own versions of its packages, which `pip-audit` does not
+  read; on 2026-12-24 they had 23 published advisories.
 - **Advisories that no audit reports.** Some maintainers publish an advisory
   only in the repository of their package, and `pip-audit` does not know it.
   Four packages of this lock had such advisories on 2026-12-24.
   `tests/test_repaired_releases.py` keeps the locks at the repaired releases.
-  `anyio` 4.16.0, in the lock and in the image, has GHSA-g36m-r6gw-cj73 and no
+  `anyio` 4.16.0 has GHSA-g36m-r6gw-cj73 and no
   repaired release: `run_process` and `open_process` run a single path through
   the shell. Of the locked packages only `mcp` calls one of them, with a list,
   and no check here starts its client. Review this by 2027-01-22.
-- **The advisories only the image still carries.** The official image brings
-  Semgrep's own versions of the packages below, and `pip-audit` does not read
-  it. The scan starts no MCP server and has no network. `wcmatch`, which expands
-  braces with `bracex`, compares the paths of the scanned commit, which on a
-  pull request can come from outside: hostile paths can make the scan slow, and
-  the job's time limit then ends it. The image also holds pip 25.1.1 and
-  setuptools 80.9.0, which have eight known advisories. The lock does not need
-  them, and the scan installs and builds nothing, so the table leaves them out.
-  Each advisory is named here with its package, the version in the image and a
-  review-by date. Review every row by its date, or at the next Semgrep release if
-  that comes first, and remove it when the image no longer carries that version.
-  A test refuses a row whose version the audited lock pins, a row of another
-  Semgrep version and a row whose review-by date has passed.
-
-    | Advisory | Package | Version in the image | Semgrep | Review by |
-    |---|---|---|---|---|
-    | GHSA-pp9p-82pw-f8cj | bracex | 3.2.4 | 1.189.0 | 2027-01-22 |
-    | GHSA-qx49-fqc8-xw99 | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
-    | GHSA-rwrf-2pqf-9j8j | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
-    | GHSA-w4fh-qvv9-3v23 | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
-    | GHSA-5h93-6whr-6q8j | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
-    | GHSA-84m7-p3x7-pcfv | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
-    | GHSA-fmmv-w9g8-j3gc | mcp | 1.29.0 | 1.189.0 | 2027-01-22 |
-    | GHSA-qj86-fwff-p8c8 | python-multipart | 0.0.34 | 1.189.0 | 2027-01-22 |
-    | GHSA-v2qr-c7qm-5hwr | python-multipart | 0.0.34 | 1.189.0 | 2027-01-22 |
-    | GHSA-2mhv-3mch-9wvq | python-multipart | 0.0.34 | 1.189.0 | 2027-01-22 |
-    | GHSA-g2cf-gvmv-xqv6 | starlette | 1.10.0 | 1.189.0 | 2027-01-22 |
-    | GHSA-r9ph-x68w-rx5r | starlette | 1.10.0 | 1.189.0 | 2027-01-22 |
-    | GHSA-c375-xmjr-3hg8 | starlette | 1.10.0 | 1.189.0 | 2027-01-22 |
-    | GHSA-x93w-7jmp-whwp | starlette | 1.10.0 | 1.189.0 | 2027-01-22 |
-    | GHSA-rhw4-jf8v-p749 | urllib3 | 2.8.0 | 1.189.0 | 2027-01-22 |
-    | GHSA-8qhf-47q9-4g2j | urllib3 | 2.8.0 | 1.189.0 | 2027-01-22 |
-    | GHSA-3964-798m-7ccq | urllib3 | 2.8.0 | 1.189.0 | 2027-01-22 |
-    | GHSA-c576-wqhc-7pm8 | urllib3 | 2.8.0 | 1.189.0 | 2027-01-22 |
-    | GHSA-53pm-wgxf-c6qf | wcmatch | 8.5.2 | 1.189.0 | 2027-01-22 |
-    | GHSA-5fhc-4v76-7q52 | wcmatch | 8.5.2 | 1.189.0 | 2027-01-22 |
-    | GHSA-84v8-qmgq-9g88 | wcmatch | 8.5.2 | 1.189.0 | 2027-01-22 |
-    | GHSA-pr9p-wrrx-w388 | wcmatch | 8.5.2 | 1.189.0 | 2027-01-22 |
-    | GHSA-q36h-9cxh-6vvp | wcmatch | 8.5.2 | 1.189.0 | 2027-01-22 |
 
 The security job uses Python `3.15.3` and installs the hash-locked security and
 test profiles and the isolated Semgrep environment. Before dependency audits,
 it exercises the actual clean scan, both repository-rule refusals and a missing
 scanner through `tests/test_semgrep_runtime.py`, requiring 100% coverage of that
 complete test owner. The dependency-waiver guard requires this unconditional
-step, the isolation guard and the image policy scan.
+step, the isolation guard and the isolated policy scan.
 The dependency audit checks the optional provenance verifier lock with
 the same hash verification and blocking result as the runtime lock.
 

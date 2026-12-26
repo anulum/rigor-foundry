@@ -112,12 +112,14 @@ jobs:
       - name: Repository Semgrep policy
         shell: bash
         run: >-
-          docker run --rm --network none --read-only --tmpfs /tmp:rw,size=256m
-          --ulimit stack=8388608:8388608 --user "$(id -u):$(id -g)" --env HOME=/tmp
-          --env SEMGREP_SEND_METRICS=off --env SEMGREP_ENABLE_VERSION_CHECK=0
-          --volume "$PWD:/src:ro" --workdir /src
-          docker.io/semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
-          semgrep scan --error --metrics off --config .semgrep.yml src tools
+          sudo systemd-run --quiet --pipe --wait --collect --service-type=exec
+          --uid="$(id -u)" --gid="$(id -g)" --working-directory="$PWD"
+          --property=PrivateNetwork=yes --property=ProtectSystem=strict
+          --property=PrivateTmp=yes --property=PrivateDevices=yes
+          --property=NoNewPrivileges=yes --property=CapabilityBoundingSet=
+          --property=LimitSTACK=8388608 --setenv=HOME=/tmp --setenv=PATH="$PATH"
+          --setenv=LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
+          bash tools/run_policy_scan.sh
 
   npm-audit:
     runs-on: ubuntu-24.04

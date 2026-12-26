@@ -45,7 +45,7 @@ TOOL_STEPS = {
     "CodeQL": ("codeql.yml", "github/codeql-action/analyze@"),
     "OpenSSF Scorecard": ("scorecard.yml", "ossf/scorecard-action@"),
     "Bandit": ("security.yml", "python -m bandit"),
-    "Semgrep": ("security.yml", "semgrep scan"),
+    "Semgrep": ("security.yml", "bash tools/run_policy_scan.sh"),
     "pip-audit": ("security.yml", "python -m pip_audit"),
     "Trivy": ("docker.yml", '"$RUNNER_TEMP/trivy" image'),
     "Atheris": ("fuzz.yml", "atheris"),

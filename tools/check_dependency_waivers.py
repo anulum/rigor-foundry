@@ -18,7 +18,7 @@ from pathlib import Path
 import yaml
 
 from tools._repository import ROOT, redacted_guard_exit_code
-from tools.check_dependency_audits import NODE_LOCK, SEMGREP_IMAGE, dependency_audit_errors
+from tools.check_dependency_audits import NODE_LOCK, dependency_audit_errors
 
 WAIVER_PATH = Path(".github/dependency-waivers.json")
 WAIVER_SCHEMA = "1.1"
@@ -38,29 +38,20 @@ REQUIRED_COMMANDS = (
     "python -m pip_audit -r requirements/ci.txt --require-hashes --disable-pip --strict",
     "python -m pip_audit -r requirements/security.txt --require-hashes --disable-pip --strict",
 )
-# The repository policy scan runs offline from the digest-pinned image: no network, a
-# read-only root and workspace, an explicit finite stack and no metrics or version check.
-SEMGREP_SCAN_PREFIX = tuple(
+# The repository policy scan runs the audited Semgrep in a transient service: no network, a
+# read-only file system, no privileges and an explicit finite stack. The script refuses to
+# scan when it finds a network or a writable workspace.
+SEMGREP_SCAN = tuple(
     shlex.split(
-        "docker run --rm --network none --read-only --tmpfs /tmp:rw,size=256m "
-        '--ulimit stack=8388608:8388608 --user "$(id -u):$(id -g)" --env HOME=/tmp '
-        "--env SEMGREP_SEND_METRICS=off --env SEMGREP_ENABLE_VERSION_CHECK=0 "
-        '--volume "$PWD:/src:ro" --workdir /src'
+        "sudo systemd-run --quiet --pipe --wait --collect --service-type=exec "
+        '--uid="$(id -u)" --gid="$(id -g)" --working-directory="$PWD" '
+        "--property=PrivateNetwork=yes --property=ProtectSystem=strict "
+        "--property=PrivateTmp=yes --property=PrivateDevices=yes "
+        "--property=NoNewPrivileges=yes --property=CapabilityBoundingSet= "
+        '--property=LimitSTACK=8388608 --setenv=HOME=/tmp --setenv=PATH="$PATH" '
+        '--setenv=LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" bash tools/run_policy_scan.sh'
     )
 )
-SEMGREP_SCAN_SUFFIX = tuple(
-    shlex.split("semgrep scan --error --metrics off --config .semgrep.yml src tools")
-)
-
-
-def _semgrep_policy_scan(command: tuple[str, ...]) -> bool:
-    prefix, suffix = len(SEMGREP_SCAN_PREFIX), len(SEMGREP_SCAN_SUFFIX)
-    return (
-        len(command) == prefix + 1 + suffix
-        and command[:prefix] == SEMGREP_SCAN_PREFIX
-        and command[prefix + 1 :] == SEMGREP_SCAN_SUFFIX
-        and SEMGREP_IMAGE.fullmatch(command[prefix]) is not None
-    )
 
 
 def _day(value: str) -> date | None:
@@ -191,8 +182,8 @@ def dependency_waiver_errors(root: Path = ROOT, today: date | None = None) -> li
     for command in REQUIRED_COMMANDS:
         if tuple(shlex.split(command)) not in commands:
             errors.append(f"security workflow is missing guarded command: {command}")
-    if not any(_semgrep_policy_scan(command) for command in commands):
-        errors.append("security workflow is missing the digest-pinned Semgrep policy scan")
+    if SEMGREP_SCAN not in commands:
+        errors.append("security workflow is missing the isolated Semgrep policy scan")
     if re.search(r"--ignore-vuln(?:\s|=|$)", workflow):
         errors.append("security workflow must not ignore vulnerability findings")
     return [*errors, *dependency_audit_errors(root)]

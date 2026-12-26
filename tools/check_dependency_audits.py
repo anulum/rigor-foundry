@@ -41,13 +41,9 @@ EXPORTED_LOCK = "pylock.toml"
 NODE_LOCK = "editors/vscode/package-lock.json"
 # The owner's 2026-11-23 decision keeps Semgrep and the packages only it needs out of every
 # other lock. This lock installs only into a separate environment, and the repository policy
-# scan runs from the digest-pinned image of the same version. Its two repaired versions come
-# from requirements/semgrep-overrides.in, so it is audited like every other lock.
+# scan runs from it too. Its two repaired versions come from
+# requirements/semgrep-overrides.in, so it is audited like every other lock.
 SEMGREP_LOCK = "requirements/semgrep.txt"
-SEMGREP_IMAGE = re.compile(
-    r"docker\.io/semgrep/semgrep:(?P<version>[0-9]+\.[0-9]+\.[0-9]+)"
-    r"@sha256:[0-9a-f]{64}(?![0-9A-Za-z])"
-)
 SEMGREP_PIN = re.compile(r"^semgrep==(?P<version>[0-9]+\.[0-9]+\.[0-9]+) \\$", re.MULTILINE)
 AUDIT_FLAGS = "--require-hashes --disable-pip --strict"
 PYTHON_COMMANDS = (
@@ -126,21 +122,21 @@ def _blocking_commands(job: object, label: str, errors: list[str]) -> list[tuple
 
 
 def semgrep_isolation_errors(root: Path, workflow: str) -> list[str]:
-    """Check that the isolated Semgrep lock and the policy-scan image name one version.
+    """Check that Semgrep comes from its isolated lock alone.
 
     Parameters
     ----------
     root:
         Actual Git worktree containing the isolated lock and every other Python lock.
     workflow:
-        Security workflow text, which names the digest-pinned policy-scan image.
+        Security workflow text, which may not bring Semgrep in as a container image.
 
     Returns
     -------
     list[str]
         Findings for a lock without exactly one Semgrep pin, another lock that
-        installs Semgrep, an image reference without a digest or used more than once,
-        or an image version that differs from the isolated lock.
+        installs Semgrep, or a workflow that names a Semgrep image, whose packages no
+        audit here reads.
     """
     try:
         lock = (root / SEMGREP_LOCK).read_text(encoding="utf-8")
@@ -149,15 +145,12 @@ def semgrep_isolation_errors(root: Path, workflow: str) -> list[str]:
         return ["cannot read the isolated Semgrep lock and the other locks"]
     errors: list[str] = []
     pins = SEMGREP_PIN.findall(lock)
-    images = SEMGREP_IMAGE.findall(workflow)
     if len(pins) != 1:
         errors.append("isolated Semgrep lock must pin exactly one Semgrep version")
     if any(SEMGREP_PIN.search(text) for text in others):
         errors.append("only the isolated lock may install Semgrep")
-    if len(images) != 1 or workflow.count("semgrep/semgrep") != 1:
-        errors.append("security workflow must name one digest-pinned Semgrep image once")
-    elif len(pins) == 1 and images[0] != pins[0]:
-        errors.append("Semgrep image version differs from the isolated Semgrep lock")
+    if "semgrep/semgrep" in workflow:
+        errors.append("security workflow must scan with the isolated lock, not with an image")
     return errors
 
 
@@ -173,8 +166,8 @@ def dependency_audit_errors(root: Path = ROOT) -> list[str]:
     -------
     list[str]
         Findings for missing locks, unenrolled lock formats, weakened commands,
-        event filters, a gate that does not require both audit jobs, or an isolated
-        Semgrep lock that differs from its image. No advisory query is performed; the
+        event filters, a gate that does not require both audit jobs, or a Semgrep that
+        does not come from its isolated lock. No advisory query is performed; the
         actual CI scanner results remain separate evidence.
     """
     errors: list[str] = []
