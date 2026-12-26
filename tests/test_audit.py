@@ -25,6 +25,7 @@ from rigor_foundry.group_workspace import GROUP_WORKSPACE
 from tools._repository import (
     ROOT,
     RepositoryError,
+    files_read_once,
     read_text,
     redacted_guard_exit_code,
     run,
@@ -286,6 +287,59 @@ def test_repository_text_reader_rejects_invalid_utf8(tmp_path: Path) -> None:
     (tmp_path / "invalid.txt").write_bytes(b"\xff")
 
     assert read_text(Path("invalid.txt"), tmp_path) is None
+
+
+def test_files_are_read_once_only_inside_the_block(tmp_path: Path) -> None:
+    """The first reading counts until the block ends, for text and for binary content.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the files that change between two readings.
+    """
+    text, binary = tmp_path / "page.md", tmp_path / "data.bin"
+    text.write_text("first", encoding="utf-8")
+    binary.write_bytes(b"\0")
+    with files_read_once():
+        assert read_text(Path("page.md"), tmp_path) == "first"
+        assert read_text(Path("data.bin"), tmp_path) is None
+        with pytest.raises(FileNotFoundError):
+            read_text(Path("late.md"), tmp_path)
+        text.write_text("second", encoding="utf-8")
+        binary.write_bytes(b"text now")
+        (tmp_path / "late.md").write_text("late", encoding="utf-8")
+        assert read_text(Path("page.md"), tmp_path) == "first"
+        assert read_text(Path("data.bin"), tmp_path) is None
+        assert read_text(Path("late.md"), tmp_path) == "late"
+        with files_read_once():
+            assert read_text(Path("page.md"), tmp_path) == "second"
+        assert read_text(Path("page.md"), tmp_path) == "first"
+    assert read_text(Path("page.md"), tmp_path) == "second"
+    assert read_text(Path("data.bin"), tmp_path) == "text now"
+
+
+def test_the_guards_of_one_audit_share_the_reading_of_a_page() -> None:
+    """A page that every guard judges is opened once.
+
+    The interpreter reports each opened file to an audit hook, so the count is the real one.
+    """
+    page = ROOT / "CODE_OF_CONDUCT.md"
+    program = (
+        "import sys\nfrom tools.audit import audit_errors\nopened = []\n"
+        "sys.addaudithook(lambda event, given: event == 'open' and opened.append(str(given[0])))\n"
+        "print(audit_errors(), opened.count(sys.argv[1]))\n"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", program, str(page)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+        timeout=HANG_GUARD_SECONDS,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout == "[] 1\n"
 
 
 def test_redacted_guard_exit_code_keeps_validator_exceptions_private(

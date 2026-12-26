@@ -10,13 +10,16 @@
 from __future__ import annotations
 
 import subprocess
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 from rigor_foundry.git_provenance import GitRunner
 from tools.command_limit import COMMAND_SECONDS
 
 ROOT = Path(__file__).resolve().parents[1]
+_TEXTS: ContextVar[dict[Path, str | None] | None] = ContextVar("texts", default=None)
 
 
 class RepositoryError(RuntimeError):
@@ -123,8 +126,29 @@ def visible_files(root: Path = ROOT) -> tuple[Path, ...]:
     return tuple(sorted(paths, key=lambda path: path.as_posix()))
 
 
+@contextmanager
+def files_read_once() -> Iterator[None]:
+    """Let ``read_text`` read each file once until the block ends.
+
+    Several guards judge the same files. Inside the block they all get the text of the first
+    reading, so a slow disk is asked once and every guard judges the same state.
+
+    Yields
+    ------
+    None
+        The block that shares the texts. They are forgotten when it ends.
+    """
+    before = _TEXTS.set({})
+    try:
+        yield
+    finally:
+        _TEXTS.reset(before)
+
+
 def read_text(path: Path, root: Path = ROOT) -> str | None:
     """Read a visible text file, returning ``None`` for binary content.
+
+    Inside ``files_read_once`` a file that was read before is not read again.
 
     Parameters
     ----------
@@ -138,7 +162,18 @@ def read_text(path: Path, root: Path = ROOT) -> str | None:
     str | None
         UTF-8 text, or ``None`` when the file is binary or not UTF-8.
     """
-    data = (root / path).read_bytes()
+    place = root / path
+    texts = _TEXTS.get()
+    if texts is None:
+        return _text_of(place)
+    if place not in texts:
+        texts[place] = _text_of(place)
+    return texts[place]
+
+
+def _text_of(place: Path) -> str | None:
+    """Return the UTF-8 text at ``place``, or ``None`` for binary content."""
+    data = place.read_bytes()
     if b"\0" in data:
         return None
     try:

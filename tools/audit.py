@@ -17,7 +17,14 @@ from pathlib import Path
 
 from rigor_foundry.coverage_residuals import coverage_residual_errors
 from rigor_foundry.group_workspace import GROUP_WORKSPACE
-from tools._repository import ROOT, read_text, redacted_guard_exit_code, run, visible_files
+from tools._repository import (
+    ROOT,
+    files_read_once,
+    read_text,
+    redacted_guard_exit_code,
+    run,
+    visible_files,
+)
 from tools.check_action_pins import action_pin_errors
 from tools.check_data_boundary import data_boundary_errors
 from tools.check_dependency_waivers import dependency_waiver_errors
@@ -177,6 +184,7 @@ def group_environment_linked(root: Path, uid: int) -> bool:
     )
 
 
+@files_read_once()
 def audit_errors(root: Path = ROOT, *, strict_authoring: bool = False) -> list[str]:
     """Return repository conformance failures.
 
