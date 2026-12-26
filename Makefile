@@ -84,7 +84,7 @@ fmt:
 
 typecheck:
 	$(PYTHON) -m mypy --strict src tools tests fuzz benchmarks
-	$(PYTHON) -m basedpyright --warnings
+	$(PYTHON) -m basedpyright --warnings --pythonpath "$(PYTHON)"
 
 bandit:
 	$(PYTHON) -m bandit -q -c pyproject.toml -r src/rigor_foundry tools

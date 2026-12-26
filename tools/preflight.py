@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -91,6 +92,9 @@ def preflight_commands(
 def run_preflight_steps(steps: tuple[PreflightStep, ...], root: Path) -> int:
     """Run explicit preflight steps and stop on the first failure.
 
+    Each step finds the programs of the current interpreter's environment first, as if that
+    were activated. A checker that asks ``PATH`` for its Python then reads the same packages.
+
     Parameters
     ----------
     steps:
@@ -98,6 +102,8 @@ def run_preflight_steps(steps: tuple[PreflightStep, ...], root: Path) -> int:
     root:
         Existing repository root used as every command's working directory.
     """
+    programs = [str(Path(sys.executable).parent), os.environ.get("PATH", os.defpath)]
+    environment = os.environ | {"PATH": os.pathsep.join(programs)}
     for step in steps:
         command = step.argv
         for pattern in step.distribution_outputs:
@@ -116,6 +122,7 @@ def run_preflight_steps(steps: tuple[PreflightStep, ...], root: Path) -> int:
             result = subprocess.run(
                 command,
                 cwd=root,
+                env=environment,
                 check=False,
                 timeout=step.timeout_seconds,
             )
