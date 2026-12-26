@@ -188,7 +188,7 @@ def test_every_page_is_checked_before_the_site_is_uploaded() -> None:
     assert not any("if" in steps[place] for place in places[:-1])
 
 
-def test_documentation_upload_is_bounded_to_built_site() -> None:
+def test_documentation_uploads_are_bounded_to_the_site_and_the_release_archive() -> None:
     """Changing the approved output/upload roots requires a new boundary review."""
     configuration = (ROOT / "mkdocs.yml").read_text()
     assert "docs_dir:" not in configuration
@@ -196,9 +196,17 @@ def test_documentation_upload_is_bounded_to_built_site() -> None:
     workflow = (ROOT / ".github/workflows/docs.yml").read_text()
     producer = "      - run: python -m mkdocs build --strict\n"
     assert workflow.count(producer) == 1
-    assert workflow.count("uses: actions/upload-artifact@") == 1
+    uploads = [
+        (step["with"]["name"], step["with"]["path"], step["with"]["if-no-files-found"])
+        for job in yaml.safe_load(workflow)["jobs"].values()
+        for step in job.get("steps", ())
+        if step.get("uses", "").startswith("actions/upload-artifact@")
+    ]
+    assert uploads == [
+        ("rigor-foundry-site", "site", "error"),
+        ("rigor-foundry-archive", "${{ runner.temp }}/archive", "error"),
+    ]
     assert workflow.index(producer) < workflow.index("uses: actions/upload-artifact@")
     assert workflow.count("          name: rigor-foundry-site\n          path: site\n") == 2
-    assert "          if-no-files-found: error\n" in workflow
     assert "    needs: build\n" in workflow
     assert '          cp --archive site/. "$PAGES_DIR/"\n' in workflow
