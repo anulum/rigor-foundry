@@ -28,7 +28,8 @@ is. Run `make install-hooks` where you commit.
 
 The installer first installs the hash-locked source-build backends from
 `requirements/bootstrap.txt`, then installs the development lock without
-build isolation and the verifier profile used by the signed provenance tests.
+build isolation, the verifier profile used by the signed provenance tests and the grammars
+of the native analysis, which the second type checker reads.
 Source distributions therefore use the admitted backends
 rather than downloading a separate build environment. Native source builds
 require a C/C++ compiler and the interpreter's development headers; PyYAML's

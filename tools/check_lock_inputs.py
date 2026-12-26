@@ -26,7 +26,7 @@ from pathlib import Path
 from tools._repository import ROOT
 
 FOLDER = "requirements"
-TYPE_CHECK_LOCKS = (f"{FOLDER}/ci.txt", f"{FOLDER}/provenance.txt")
+TYPE_CHECK_LOCKS = tuple(f"{FOLDER}/{name}.txt" for name in ("ci", "provenance", "native"))
 PIN = re.compile(r"(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)==(?P<version>[^\s;\\]+)")
 _COMMENT = re.compile(r"(?:^|\s)#.*")
 _ORIGIN = re.compile(r"^ +# +(?:via )?(?:-r|--override) (?P<path>\S+)$")

@@ -239,8 +239,8 @@ mypy_path = ["src"]
 files = ["src/", "tools/", "tests/", "fuzz/", "benchmarks/"]
 
 # The optional native tree-sitter runtime and grammars ship no type stubs and are
-# absent whenever the `[native]` extra is not installed (for example the CI type
-# gate). native_analysis imports them only inside a guarded, gracefully-degrading
+# absent whenever the `[native]` extra is not installed (for example the pre-commit
+# job). native_analysis imports them only inside a guarded, gracefully-degrading
 # helper, so mypy tolerates their absence for these modules alone.
 [[tool.mypy.overrides]]
 module = [

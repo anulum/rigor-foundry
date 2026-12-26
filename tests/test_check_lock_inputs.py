@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
@@ -17,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from tools._repository import ROOT
-from tools.check_lock_inputs import main
+from tools.check_lock_inputs import TYPE_CHECK_LOCKS, main
 
 HASH = "    --hash=sha256:" + "0" * 64
 # The forms that pip-compile and uv write: one origin on the line of "via", several below it,
@@ -60,6 +61,14 @@ backports-tarfile==1.2.0 \\
 pyyaml==6.0.5 \\
 {HASH}
     # via -r requirements/provenance.in
+""",
+    "requirements/native.in": "tree-sitter==0.27.0\n",
+    "requirements/native.txt": f"""#
+#    pip-compile --generate-hashes --output-file=requirements/native.txt
+#
+tree-sitter==0.27.0 \\
+{HASH}
+    # via -r requirements/native.in
 """,
     "requirements/test.txt": f"""#
 #    pip-compile --constraint=requirements/runtime.txt --override requirements/test-overrides.in
@@ -117,6 +126,22 @@ def test_the_locks_of_the_repository_fit_their_inputs(capsys: pytest.CaptureFixt
     """
     assert main() == 0
     assert capsys.readouterr().out == "Every dependency lock fits its input files\n"
+
+
+@pytest.mark.parametrize("path", [".github/workflows/ci-quality.yml", "Makefile"])
+def test_the_type_check_has_exactly_the_locks_that_the_check_reads(path: str) -> None:
+    """The hosted job and ``make install`` give both type checkers the same packages.
+
+    Parameters
+    ----------
+    path : str
+        The file whose command installs them.
+    """
+    lines = (ROOT / path).read_text(encoding="utf-8").splitlines()
+    installed = [
+        re.findall(r"-r (\S+)", line) for line in lines if "requirements/ci.txt -r" in line
+    ]
+    assert installed == [list(TYPE_CHECK_LOCKS)]
 
 
 @pytest.mark.parametrize(

@@ -87,10 +87,11 @@ jobs:
             requirements/bootstrap.txt
             requirements/ci.txt
             requirements/provenance.txt
+            requirements/native.txt
       - name: Install hash-locked quality environment
         run: |
           python -m pip install --require-hashes -r requirements/bootstrap.txt
-          python -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt -r requirements/provenance.txt
+          python -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt -r requirements/provenance.txt -r requirements/native.txt
           python -m pip install --no-build-isolation --no-deps .
       - name: Spelling (pinned Typos)
         run: |

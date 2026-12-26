@@ -15,7 +15,7 @@ EDITOR_DIR ?= editors/vscode
 .PHONY: bootstrap install lock lock-bootstrap lock-export lint fmt typecheck bandit typos lint-shell lint-formats audit audit-authoring residuals proofs test test-file preflight preflight-fast build docs docs-build docker-build docker-smoke install-hooks clean editor-install editor-check editor-coverage editor-package
 
 install: bootstrap
-	$(PYTHON) -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt -r requirements/provenance.txt
+	$(PYTHON) -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt -r requirements/provenance.txt -r requirements/native.txt
 	$(PYTHON) -m pip install --no-build-isolation --no-deps -e .
 	$(MAKE) editor-install
 
