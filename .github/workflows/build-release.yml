@@ -13,7 +13,8 @@ name: Build release
 # digests to be signed: there are no inputs and no secrets. The signing job has no
 # checkout and no tool of the build; it checks the files against their list and signs them
 # and the list. It waits for the comparison with an independent build, so a signed release
-# is one that was reproduced.
+# is one that was reproduced. No job restores a cache, so no other run can put a file into a
+# build of a release.
 on:
   workflow_call:
 
@@ -43,11 +44,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12.16"
-          cache: pip
-          cache-dependency-path: |
-            requirements/bootstrap.txt
-            requirements/ci.txt
-            requirements/runtime.txt
       - name: Build release artifacts
         run: |
           python -m pip install --require-hashes -r requirements/bootstrap.txt
@@ -129,8 +125,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.13.18"
-          cache: pip
-          cache-dependency-path: requirements/bootstrap.txt
       - name: Rebuild the packages independently
         run: |
           python -m pip install --require-hashes -r requirements/bootstrap.txt

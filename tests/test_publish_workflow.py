@@ -101,6 +101,7 @@ def test_the_rebuilt_files_equal_the_release_before_anything_is_published() -> N
     assert "set -euo pipefail" in guard
     assert 'python -m tools.compare_release_assets --repository "$GITHUB_REPOSITORY"' in guard
     assert '--tag "$RELEASE_TAG" dist/*.whl dist/*.tar.gz' in guard
+    assert "cache" not in workflow
 
 
 def test_only_files_with_the_provenance_of_this_release_are_published() -> None:

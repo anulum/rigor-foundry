@@ -628,7 +628,9 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
       action, each pinned by its full commit. Its `run` steps hold only commands
       from a closed list that can neither start another program nor write a file
       before the signature. A script that cannot be read completely is refused
-      with its line.
+      with its line. Two things are not judged. GitHub also finds a commit of a fork
+      under the name of an action, so compare each pin with the releases of that
+      action. And a build job can restore a cache that another run has stored.
 
 - **The `surfaces` block.** It reports what an audited commit shows publicly, under
   RIGOR's own committed public-surface policy, whose SHA-256 the block records with

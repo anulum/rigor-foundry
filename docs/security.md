@@ -100,7 +100,8 @@ and archive members as adversarial input.
   takes no input. Its signing job has no checkout and no tool of the build; it holds
   only `id-token: write`, `attestations: write` and `contents: read`. The CI workflow
   guard reads this workflow with the code of the release gate, so a change that the
-  gate would refuse is found before a release.
+  gate would refuse is found before a release. No job that builds a release restores a
+  cache, so another run of the repository cannot put a file into it.
 - Package publication uses a protected OIDC environment rather than a stored
   package credential. One job, which can write nothing, rebuilds the wheel and the
   source distribution, and both must match the same-named published GitHub Release

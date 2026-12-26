@@ -15,10 +15,11 @@ commit, and it allows one caller with exactly the scopes that a signature needs.
 
 from __future__ import annotations
 
+from collections.abc import Iterator, Mapping
 from typing import Final
 
 from rigor_foundry.same_repository_signer import signer_conditions
-from rigor_foundry.workflow_yaml import parse_workflow_yaml
+from rigor_foundry.workflow_yaml import WorkflowValue, parse_workflow_yaml
 
 BUILD_RELEASE_WORKFLOW: Final = ".github/workflows/build-release.yml"
 RELEASE_WORKFLOW: Final = ".github/workflows/release.yml"
@@ -33,8 +34,23 @@ _CALLED: Final = {"workflow_call": "scalar"}
 """The only trigger; inputs, outputs or secrets would make it a mapping."""
 
 
+def _jobs_with_a_cache(jobs: Mapping[str, WorkflowValue]) -> Iterator[str]:
+    """Yield each job that can restore files which another run has stored."""
+    for name, job in jobs.items():
+        steps = job.mapping().get("steps")
+        for step in () if steps is None else steps.sequence():
+            fields = step.mapping()
+            uses, inputs = fields.get("uses"), fields.get("with")
+            restores = uses is not None and uses.scalar().startswith("actions/cache")
+            if restores or (inputs is not None and "cache" in inputs.mapping()):
+                yield name
+
+
 def check_release_build(text: str) -> None:
-    """Refuse a build workflow that takes an input or that the release gate does not accept.
+    """Refuse a build workflow that the release gate does not accept, or that is not alone.
+
+    The workflow takes no input, and none of its jobs restores a cache: another run of the
+    repository could have stored a changed file there.
 
     Parameters
     ----------
@@ -44,8 +60,9 @@ def check_release_build(text: str) -> None:
     Raises
     ------
     ValueError
-        The build workflow has another trigger or a field that is not expected, or one of
-        the gate's conditions does not hold; the message names the condition.
+        The build workflow has another trigger or a field that is not expected, one of the
+        gate's conditions does not hold, or a job restores a cache; the message names the
+        condition or the job.
     """
     build = parse_workflow_yaml(text).mapping()
     triggers = build["on"].mapping() if set(build) == _FIELDS else {}
@@ -54,3 +71,8 @@ def check_release_build(text: str) -> None:
     failed = [condition.name for condition in signer_conditions(build) if condition.problems]
     if failed:
         raise ValueError(f"the build workflow of a release does not hold {', '.join(failed)}")
+    cached = sorted(set(_jobs_with_a_cache(build["jobs"].mapping())))
+    if cached:
+        raise ValueError(
+            f"the build workflow of a release restores a cache in {', '.join(cached)}"
+        )

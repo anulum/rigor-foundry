@@ -102,6 +102,17 @@ def test_every_file_that_the_draft_holds_is_signed() -> None:
         ("    needs: [build, compare]\n", "", "one-signing-job"),
         ("    permissions:\n", "    container: alpine\n    permissions:\n", "signing-job-apart"),
         ('          cp "$BUNDLE"', '          mv "$BUNDLE"', "signing-commands"),
+        (
+            '          python-version: "3.13.18"\n',
+            '          python-version: "3.13.18"\n          cache: pip\n',
+            "restores a cache in reproduce$",
+        ),
+        (
+            "      - name: Rebuild the packages independently\n",
+            f"      - uses: actions/cache/restore@{'0' * 40}\n"
+            "      - name: Rebuild the packages independently\n",
+            "restores a cache in reproduce$",
+        ),
     ],
 )
 def test_a_change_that_the_gate_would_refuse_is_found_before_a_release(
@@ -111,6 +122,13 @@ def test_a_change_that_the_gate_would_refuse_is_found_before_a_release(
     text = (ROOT / BUILD_RELEASE_WORKFLOW).read_text(encoding="utf-8")
     with pytest.raises(ValueError, match=message):
         check_release_build(changed((old, new), text=text))
+
+
+def test_a_called_job_without_steps_restores_no_cache() -> None:
+    """A job that only calls another workflow has no steps to read."""
+    text = (ROOT / BUILD_RELEASE_WORKFLOW).read_text(encoding="utf-8")
+    call = f"jobs:\n  extra:\n    uses: anulum/example/.github/workflows/x.yml@{'0' * 40}\n"
+    check_release_build(changed(("jobs:\n", call), text=text))
 
 
 @pytest.mark.parametrize(
