@@ -95,8 +95,11 @@ def test_the_caller_policy_binds_the_release_workflow_at_its_tag() -> None:
         other.verify(certificate)
 
 
-def _certificate(runner: str) -> x509.Certificate:
-    """Return a new certificate with the real one's build claims and another runner."""
+def _certificate(claim: int, said: str) -> x509.Certificate:
+    """Return a new certificate with the real one's build claims, one of them replaced.
+
+    ``claim`` is the last number of the claim's object identifier at Fulcio.
+    """
     real = Bundle.from_json(bundle()).signing_certificate
     key = Ed25519PrivateKey.generate()
     builder = (
@@ -111,8 +114,8 @@ def _certificate(runner: str) -> x509.Certificate:
     for extension in real.extensions:
         if isinstance(extension.value, x509.UnrecognizedExtension):
             value = extension.value
-            if value.oid.dotted_string == "1.3.6.1.4.1.57264.1.11":
-                value = x509.UnrecognizedExtension(value.oid, asn1.encode_der(runner))
+            if value.oid.dotted_string == f"1.3.6.1.4.1.57264.1.{claim}":
+                value = x509.UnrecognizedExtension(value.oid, asn1.encode_der(said))
             builder = builder.add_extension(value, critical=False)
     return builder.sign(key, None)
 
@@ -121,10 +124,29 @@ def test_only_a_runner_that_github_hosts_is_accepted() -> None:
     """A runner of the project's own could have been changed by an earlier job."""
     policy = certificate_policy(BUILD_SOURCE)
     policy.verify(Bundle.from_json(bundle()).signing_certificate)
-    policy.verify(_certificate("github-hosted"))
-    assert certificate_claims(_certificate("self-hosted"))["runner_environment"] == "self-hosted"
+    policy.verify(_certificate(11, "github-hosted"))
+    owned = _certificate(11, "self-hosted")
+    assert certificate_claims(owned)["runner_environment"] == "self-hosted"
     with pytest.raises(VerificationError, match="github-hosted"):
-        policy.verify(_certificate("self-hosted"))
+        policy.verify(owned)
+
+
+@pytest.mark.parametrize(
+    ("claim", "said"),
+    [
+        pytest.param(8, "https://token.actions.example.com", id="issuer"),
+        pytest.param(12, "https://github.com/pypa/another", id="repository"),
+        pytest.param(13, "0" * 40, id="commit"),
+        pytest.param(14, "refs/tags/1.4.3", id="tag"),
+        pytest.param(18, WORKFLOW.replace("1.4.4", "1.4.3"), id="caller at another tag"),
+        pytest.param(18, WORKFLOW.replace("pypa/build", "pypa/another"), id="caller elsewhere"),
+        pytest.param(19, "0" * 40, id="commit of the caller"),
+    ],
+)
+def test_one_wrong_claim_is_enough_to_refuse_a_certificate(claim: int, said: str) -> None:
+    """Every claim is judged by itself, also where the others still name the release."""
+    with pytest.raises(VerificationError):
+        certificate_policy(BUILD_SOURCE).verify(_certificate(claim, said))
 
 
 @pytest.mark.parametrize(

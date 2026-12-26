@@ -178,6 +178,7 @@ def test_a_local_call_qualifies_when_every_condition_holds(
     )
     shape = _shape(tree, commit)
     assert (shape["classification"], shape["reasons"]) == (SAME_REPOSITORY, [])
+    assert shape["classification"] == "qualifying-same-repository"
     assert shape["callee_sha256"] == hashlib.sha256(text.encode()).hexdigest()
     conditions = shape["conditions"]
     assert isinstance(conditions, list)
@@ -189,6 +190,24 @@ def test_a_local_call_qualifies_when_every_condition_holds(
         "https://github.com/anulum/demo/.github/workflows/build-release.yml@refs/tags/v1.0.0"
     )
     assert (shape["attest_action"], shape["permissions"]) == kinds
+
+
+def test_a_local_call_that_signs_nothing_is_not_judged_as_a_signer(tmp_path: Path) -> None:
+    """A release may call its own checks too; the conditions are for the signing call."""
+    checks = "on:\n  workflow_call:\njobs:\n  check:\n    steps:\n      - run: make test\n"
+    tree, commit = _repository(
+        tmp_path,
+        {
+            ".github/workflows/checks.yml": checks,
+            ".github/workflows/build-release.yml": BUILD_RELEASE,
+            ".github/workflows/release.yml": caller(
+                "./.github/workflows/checks.yml", "./.github/workflows/build-release.yml"
+            ),
+        },
+    )
+    shape = _shape(tree, commit)
+    assert (shape["classification"], shape["reasons"]) == (SAME_REPOSITORY, [])
+    assert shape["callee_sha256"] == hashlib.sha256(BUILD_RELEASE.encode()).hexdigest()
 
 
 def test_a_local_call_that_breaks_a_condition_is_unclassified(tmp_path: Path) -> None:
