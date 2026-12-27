@@ -31,15 +31,23 @@ unknown kind, a file without a list, a near link, and an entry that somebody wro
 
 ## Make a release
 
-Set the version in `pyproject.toml` first, then run:
+Set the version in `pyproject.toml`, `src/rigor_foundry/version.py`, `CITATION.cff`,
+`codemeta.json` and `.zenodo.json` first, then run:
 
 ```bash
+python -m tools.check_metadata
+python -m tools.render_sarif_fixtures
 python -m towncrier build --version X.Y.Z --date YYYY-MM-DD --yes
 python -m tools.check_changelog --release X.Y.Z
 ```
 
-The first command writes the section and removes the fragments. The second fails when a
-fragment is left or the version has no section. The release workflow repeats it for the tag,
+The first command compares the five places. The second renews the expected reports, which
+name the version. The third writes the section and removes the fragments. The last one fails
+when a fragment is left or the version has no section. The release workflow repeats it for the tag,
 and the section becomes the text of the release on GitHub. GitHub takes 125,000 characters
 and shows each line end as a line break. So `--notes FILE` joins the lines of an entry, and a
 fragment holds no code block.
+
+Search the pages for the version before (`git grep -nF 'A.B.C' -- '*.md'`). The install command
+in `README.md` must name the new one, or the check of the wheel refuses the build. Read each
+other place: some speak about the release before and stay.
