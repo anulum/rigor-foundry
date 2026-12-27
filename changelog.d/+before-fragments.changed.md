@@ -12,8 +12,6 @@ RigorFoundry — unreleased changes
   with BuildKit 0.35.2, and the CodeQL bundle 2.27.7. The workflows use
   `actions/checkout` 7.0.1.
 - The runtime range of `cryptography` is now `>=50,<52`, and the locks install 51.0.1.
-- The Python locks hold the newest compatible releases of 2026-12-15, seven days old
-  or more.
 - `make lock` also makes the lock of the Windows tests, from its own input file
   `requirements/test-windows.in`. It lacked pydoclint and the format checkers. The `uv`
   that makes the Semgrep lock is pinned in the CI lock.
