@@ -140,6 +140,13 @@ candidates. Both inputs must use audit report `1.4` for this comparison. The
 `report-diff-legacy` reader keeps schema `1.0` replayable with its original
 fields and digest. Operator anchor-match documents continue to use schema `1.0`.
 
+Remediation authority `1.1` and remediation executor `1.1`, from 2026-12-27, each add one
+digest-bound field, `authority_notice` and `execution_notice`, that states what the
+[record](remediation-executor.md#the-notice-in-each-record) does not do. The readers keep
+schema `1.0` under `remediation-authority-legacy` and `remediation-executor-legacy`, with
+its original fields and digests. Budgets, step outcomes and lane executions have no new
+field and stay at `1.0`.
+
 ## Compatibility rules
 
 - A published schema identifier is never reinterpreted. An incompatible wire

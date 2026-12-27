@@ -26,7 +26,9 @@ from .models import canonical_digest, require_integer, require_mapping, require_
 from .remediation_authority import ExecutionAuthority
 from .remediation_plan import RemediationLane, RemediationPlan
 
-EXECUTOR_SCHEMA_VERSION = "1.0"
+EXECUTOR_SCHEMA_VERSION = "1.1"
+LEGACY_EXECUTOR_SCHEMA_VERSION = "1.0"
+"""A ledger without its notice. Step outcomes and lane executions stay at this version."""
 
 StepStatus = Literal["succeeded", "failed", "skipped", "rolled-back"]
 LaneStatus = Literal["succeeded", "failed", "skipped", "rolled-back"]
@@ -132,7 +134,7 @@ class StepOutcome:
         if status in {"succeeded", "failed"} and rolled:
             raise ValueError("only a rolled-back step outcome may record a rollback")
         body: dict[str, object] = {
-            "schema_version": EXECUTOR_SCHEMA_VERSION,
+            "schema_version": LEGACY_EXECUTOR_SCHEMA_VERSION,
             "step_id": identifier,
             "idempotency_key": key,
             "status": status,
@@ -159,7 +161,7 @@ class StepOutcome:
     def to_dict(self) -> dict[str, object]:
         """Serialise one step outcome."""
         return {
-            "schema_version": EXECUTOR_SCHEMA_VERSION,
+            "schema_version": LEGACY_EXECUTOR_SCHEMA_VERSION,
             "step_id": self.step_id,
             "idempotency_key": self.idempotency_key,
             "status": self.status,
@@ -179,7 +181,7 @@ class StepOutcome:
     def from_dict(cls, value: object) -> StepOutcome:
         """Parse and integrity-check one step outcome."""
         data = require_record(value, cls, "outcome", "schema_version")
-        if data.get("schema_version") != EXECUTOR_SCHEMA_VERSION:
+        if data.get("schema_version") != LEGACY_EXECUTOR_SCHEMA_VERSION:
             raise ValueError("unsupported outcome schema version")
         outcome = cls.build(
             step_id=require_string(data.get("step_id"), "outcome.step_id"),
@@ -281,7 +283,7 @@ class LaneExecution:
         if status != expected:
             raise ValueError(f"lane_execution.status must be {expected} for these step outcomes")
         body: dict[str, object] = {
-            "schema_version": EXECUTOR_SCHEMA_VERSION,
+            "schema_version": LEGACY_EXECUTOR_SCHEMA_VERSION,
             "lane_id": identifier,
             "claim_id": claim,
             "status": status,
@@ -298,7 +300,7 @@ class LaneExecution:
     def to_dict(self) -> dict[str, object]:
         """Serialise one lane execution."""
         return {
-            "schema_version": EXECUTOR_SCHEMA_VERSION,
+            "schema_version": LEGACY_EXECUTOR_SCHEMA_VERSION,
             "lane_id": self.lane_id,
             "claim_id": self.claim_id,
             "status": self.status,
@@ -310,7 +312,7 @@ class LaneExecution:
     def from_dict(cls, value: object) -> LaneExecution:
         """Parse and integrity-check one lane execution."""
         data = require_record(value, cls, "lane_execution", "schema_version")
-        if data.get("schema_version") != EXECUTOR_SCHEMA_VERSION:
+        if data.get("schema_version") != LEGACY_EXECUTOR_SCHEMA_VERSION:
             raise ValueError("unsupported lane execution schema version")
         outcomes = data.get("step_outcomes")
         if not isinstance(outcomes, list):
@@ -344,6 +346,13 @@ def _derive_lane_status(step_outcomes: tuple[StepOutcome, ...]) -> LaneStatus:
     raise ValueError("lane step outcomes are inconsistent: a skipped step requires a failure")
 
 
+def _versioned_notice(notice: str) -> dict[str, object]:
+    """Return the schema version of a ledger and the notice that version 1.1 added."""
+    if not notice:
+        return {"schema_version": LEGACY_EXECUTOR_SCHEMA_VERSION}
+    return {"schema_version": EXECUTOR_SCHEMA_VERSION, "execution_notice": notice}
+
+
 @dataclass(frozen=True)
 class ExecutionLedger:
     """An attested, authority-bound, isolated remediation execution record.
@@ -352,6 +361,9 @@ class ExecutionLedger:
     exact approved plan, an explicit authority, and covering isolation claims. It
     proves budget, idempotency, rollback, evidence, and dependency invariants; it
     never executes anything itself.
+
+    ``execution_notice`` states that boundary in the record, as :data:`EXECUTION_NOTICE`.
+    It is empty for a record of version 1.0, which has no notice.
     """
 
     authority: ExecutionAuthority
@@ -361,6 +373,7 @@ class ExecutionLedger:
     finished_at: str
     resolution: Resolution
     ledger_digest: str
+    execution_notice: str = ""
 
     @classmethod
     def admit(
@@ -407,6 +420,7 @@ class ExecutionLedger:
             started_at=started,
             finished_at=finished,
             resolution=resolution,
+            execution_notice=EXECUTION_NOTICE,
         )
 
     @classmethod
@@ -419,10 +433,11 @@ class ExecutionLedger:
         started_at: str,
         finished_at: str,
         resolution: Resolution,
+        execution_notice: str,
     ) -> ExecutionLedger:
         """Assemble and content-address a validated ledger."""
         body: dict[str, object] = {
-            "schema_version": EXECUTOR_SCHEMA_VERSION,
+            **_versioned_notice(execution_notice),
             "authority": authority.to_dict(),
             "plan_digest": plan_digest,
             "lane_executions": [item.to_dict() for item in lane_executions],
@@ -438,12 +453,13 @@ class ExecutionLedger:
             finished_at=finished_at,
             resolution=resolution,
             ledger_digest=canonical_digest(body),
+            execution_notice=execution_notice,
         )
 
     def to_dict(self) -> dict[str, object]:
         """Serialise the whole attested execution ledger."""
         return {
-            "schema_version": EXECUTOR_SCHEMA_VERSION,
+            **_versioned_notice(self.execution_notice),
             "authority": self.authority.to_dict(),
             "plan_digest": self.plan_digest,
             "lane_executions": [item.to_dict() for item in self.lane_executions],
@@ -455,7 +471,7 @@ class ExecutionLedger:
 
     @classmethod
     def from_dict(cls, value: object) -> ExecutionLedger:
-        """Parse and integrity-check one ledger without its plan or claims.
+        """Parse and integrity-check one ledger of version 1.0 or 1.1 without plan or claims.
 
         Structural integrity, the resolution, and the mode, budget, and
         idempotency invariants that are self-contained are re-verified. The
@@ -463,14 +479,21 @@ class ExecutionLedger:
         admission gate in :meth:`admit`.
         """
         data = require_record(value, cls, "ledger", "schema_version")
-        if data.get("schema_version") != EXECUTOR_SCHEMA_VERSION:
+        legacy = data.get("schema_version") == LEGACY_EXECUTOR_SCHEMA_VERSION
+        if legacy:
+            refuse_unknown_fields(data, data.keys() - {"execution_notice"}, "ledger")
+        elif data.get("schema_version") != EXECUTOR_SCHEMA_VERSION:
             raise ValueError("unsupported ledger schema version")
+        elif data.get("execution_notice") != EXECUTION_NOTICE:
+            raise ValueError("ledger must carry the exact execution notice")
         executions = data.get("lane_executions")
         if not isinstance(executions, list):
             raise ValueError("ledger.lane_executions must be an array")
         if not executions:
             raise ValueError("ledger.lane_executions must not be empty")
         authority = ExecutionAuthority.from_dict(data.get("authority"))
+        if legacy and authority.authority_notice:
+            raise ValueError("a ledger of version 1.0 holds an authority of version 1.0 only")
         lane_executions = tuple(
             LaneExecution.from_dict(item) for item in cast(list[object], executions)
         )
@@ -484,6 +507,7 @@ class ExecutionLedger:
             started_at=require_utc_timestamp(data.get("started_at"), "ledger.started_at"),
             finished_at=require_utc_timestamp(data.get("finished_at"), "ledger.finished_at"),
             resolution=resolution,
+            execution_notice="" if legacy else EXECUTION_NOTICE,
         )
         if data.get("ledger_digest") != ledger.ledger_digest:
             raise ValueError("ledger digest does not match its content")

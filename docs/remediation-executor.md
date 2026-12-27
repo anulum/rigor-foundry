@@ -85,6 +85,31 @@ print(ledger.resolution)
 
 `ExecutionLedger.from_dict` re-verifies structural integrity, the resolution, and
 the self-contained mode, budget, and idempotency invariants; the plan-bound
-checks are the admission gate in `admit`. Both surfaces are reachable via
-submodule import (`rigor_foundry.remediation_authority` and
+checks are the admission gate in `admit`.
+
+## The notice in each record
+
+Each record states its own boundary, so that a reader who sees only the JSON does not take
+an authority for an execution or a ledger for the program that ran it:
+
+| Record | Schema | Field | Text |
+|---|---|---|---|
+| `ExecutionAuthority` | `1.1` | `authority_notice` | `remediation_authority.AUTHORITY_NOTICE` |
+| `ExecutionLedger` | `1.1` | `execution_notice` | `remediation_executor.EXECUTION_NOTICE` |
+
+`ExecutionAuthority.build` and `ExecutionLedger.admit` write schema `1.1`. The digest of the
+record covers the notice, and `from_dict` refuses a record of schema `1.1` whose notice is
+missing or differs from the exact text.
+
+Records of schema `1.0` have no notice. They are read with their original fields and
+digests, `to_dict` writes them back unchanged, and their notice attribute is an empty string.
+A record of schema `1.0` that holds a notice is refused. A ledger of schema `1.1` may hold an
+authority of schema `1.0`, granted before the notice existed; a ledger of schema `1.0` holds
+an authority of schema `1.0` only. `ExecutionBudget`, `StepOutcome` and `LaneExecution` have
+no new field and stay at schema `1.0`.
+
+RigorFoundry 1.0.0 reads schema `1.0` only and refuses a record of schema `1.1` as an
+unsupported version.
+
+Both surfaces are reachable via submodule import (`rigor_foundry.remediation_authority` and
 `rigor_foundry.remediation_executor`).

@@ -130,9 +130,5 @@ findings = [
 [[reason]]
 text = "OPEN: a public name of the package that nothing in this repository uses yet."
 findings = [
-    "src/rigor_foundry/remediation_authority.py: unused variable 'AUTHORITY_NOTICE'",
-    "src/rigor_foundry/remediation_executor.py: unused variable 'EXECUTION_NOTICE'",
     "src/rigor_foundry/tier0_builtin/atomic_replace_refusal_v2.py: unused variable 'PRE_RENAME_CODES_V2'",
-    "src/rigor_foundry/work_models.py: unused variable 'ARCHIVABLE_STATES'",
-    "src/rigor_foundry/work_models.py: unused variable 'TERMINAL_STATES'",
 ]

@@ -1,0 +1,97 @@
+{
+  "authority": {
+    "authority_digest": "c77472948d4b44a9820256e4020c7b5d2c8d5a08fe2a81687a534b2867b0eb55",
+    "authority_id": "authority-1",
+    "budget": {
+      "budget_digest": "8ddacf2b245d04187c6cebb79727c4cf083cc48afa1ab14c91680d7c9db1ddf3",
+      "cpu_seconds": 3600,
+      "max_steps": 10,
+      "memory_mb": 1024,
+      "schema_version": "1.0",
+      "wall_seconds": 3600
+    },
+    "expires_at": "2026-07-15T18:10:00Z",
+    "granted_at": "2026-07-15T12:10:00Z",
+    "granted_by": "execution-owner",
+    "lock_digest": "a64194181c58ca20accab144d079b68f30e96917723448ba20530de22ed5209c",
+    "mode": "execute",
+    "plan_digest": "e8ce8f52f8aced15f48623ca1b5e411ac4980fc95e4dd84a23507d83f15695d9",
+    "repository_id": "rigor-foundry",
+    "schema_version": "1.0"
+  },
+  "finished_at": "2026-07-15T12:20:00Z",
+  "lane_executions": [
+    {
+      "claim_id": "claim-lane-base",
+      "lane_digest": "1ce059e97e341f8831a6f62ac8f825f355edbcb90bb3a4eb3b2884db95bc344f",
+      "lane_id": "lane-base",
+      "schema_version": "1.0",
+      "status": "rolled-back",
+      "step_outcomes": [
+        {
+          "attempts": 1,
+          "consumed_cpu_seconds": 5,
+          "consumed_wall_seconds": 10,
+          "evidence": [
+            {
+              "evidence_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "output_id": "step-base-a-evidence"
+            }
+          ],
+          "idempotency_key": "repair-base-a-v1",
+          "outcome_digest": "e0c2cc6d4fe6efe2876d939ad8005cec54e2c24555717b7735e1caba3178ad55",
+          "peak_memory_mb": 256,
+          "rollback_ran": true,
+          "schema_version": "1.0",
+          "status": "rolled-back",
+          "step_id": "step-base-a"
+        },
+        {
+          "attempts": 1,
+          "consumed_cpu_seconds": 5,
+          "consumed_wall_seconds": 10,
+          "evidence": [
+            {
+              "evidence_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "output_id": "step-base-b-evidence"
+            }
+          ],
+          "idempotency_key": "repair-base-b-v1",
+          "outcome_digest": "cb51132f8d436d78a76047efbace6fa85e0de9ddee71415935120adf50aa9ece",
+          "peak_memory_mb": 256,
+          "rollback_ran": false,
+          "schema_version": "1.0",
+          "status": "failed",
+          "step_id": "step-base-b"
+        }
+      ]
+    },
+    {
+      "claim_id": "claim-lane-dependent",
+      "lane_digest": "9fe4629ae1c4dde2adee348caf09a5c03c43d8766d29250d69f4b75a6e8dc6b8",
+      "lane_id": "lane-dependent",
+      "schema_version": "1.0",
+      "status": "skipped",
+      "step_outcomes": [
+        {
+          "attempts": 0,
+          "consumed_cpu_seconds": 0,
+          "consumed_wall_seconds": 0,
+          "evidence": [],
+          "idempotency_key": "repair-dependent-v1",
+          "outcome_digest": "910965a202d8958f315b8b088b6446b0985ea42db13c248dd20c4a94c571d399",
+          "peak_memory_mb": 0,
+          "rollback_ran": false,
+          "schema_version": "1.0",
+          "status": "skipped",
+          "step_id": "step-dependent"
+        }
+      ]
+    }
+  ],
+  "ledger_digest": "413b2781000a858372b4dd7f228a51acd88baa4e625f07b5272b96f4d4bc4a72",
+  "plan_digest": "e8ce8f52f8aced15f48623ca1b5e411ac4980fc95e4dd84a23507d83f15695d9",
+  "resolution": "rolled-back",
+  "schema_version": "1.0",
+  "started_at": "2026-07-15T12:15:00Z"
+}

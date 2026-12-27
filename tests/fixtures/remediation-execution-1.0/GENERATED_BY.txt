@@ -1,0 +1,4 @@
+An execution ledger of schema 1.0 with its authority, budget, lane executions and step outcomes, written by
+RigorFoundry 1.0.0 (tag v1.0.0) from the plan rollback_base_plan() of tests/remediation_execution_support.py: one step
+rolled back, one failed and one lane skipped. Commit af2a22a2, the last before schema 1.1, writes the same bytes. It
+witnesses that a record of schema 1.0 is read with its own fields and digests and is written back to these exact bytes.

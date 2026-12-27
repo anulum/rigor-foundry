@@ -52,6 +52,11 @@ WorkState = Literal[
     "archived",
 ]
 
+ARCHIVABLE_STATES: frozenset[WorkState] = frozenset({"closed", "superseded", "invalid"})
+"""The states that end a lane; only the archive follows them."""
+TERMINAL_STATES: frozenset[WorkState] = frozenset({*ARCHIVABLE_STATES, "archived"})
+"""The states from which no work goes on. Each but a closure needs a reason and evidence."""
+
 ALLOWED_TRANSITIONS: dict[WorkState, frozenset[WorkState]] = {
     "proposed-task": frozenset({"revalidated", "needs-evidence", "superseded", "invalid"}),
     "needs-evidence": frozenset({"revalidated", "superseded", "invalid"}),
@@ -62,14 +67,9 @@ ALLOWED_TRANSITIONS: dict[WorkState, frozenset[WorkState]] = {
         {"independently-verified", "in-progress", "needs-evidence"}
     ),
     "independently-verified": frozenset({"closed", "in-progress"}),
-    "closed": frozenset({"archived"}),
-    "superseded": frozenset({"archived"}),
-    "invalid": frozenset({"archived"}),
+    **dict.fromkeys(sorted(ARCHIVABLE_STATES), frozenset({"archived"})),
     "archived": frozenset(),
 }
-
-ARCHIVABLE_STATES = frozenset({"closed", "superseded", "invalid"})
-TERMINAL_STATES = frozenset({"closed", "superseded", "invalid", "archived"})
 
 
 @dataclass(frozen=True)
@@ -574,9 +574,7 @@ def _validate_state_fields(
         raise ValueError(f"{state} requires verifier and resolving commit identity")
     if state == "independently-verified" and not evidence:
         raise ValueError("independent verification requires reproducible evidence")
-    if state in {"needs-evidence", "superseded", "invalid", "archived"} and (
-        not reason or not evidence
-    ):
+    if state in TERMINAL_STATES - {"closed"} | {"needs-evidence"} and (not reason or not evidence):
         raise ValueError(f"{state} requires a reason and evidence")
 
 

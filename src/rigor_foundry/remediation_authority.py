@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal, cast
 
-from .audit_primitives import require_record
+from .audit_primitives import refuse_unknown_fields, require_record
 from .model_primitives import (
     parse_utc_timestamp,
     require_digest,
@@ -22,7 +22,9 @@ from .model_primitives import (
 from .models import canonical_digest, require_integer, require_string
 from .remediation_plan import ProcedureStep, RemediationPlan
 
-AUTHORITY_SCHEMA_VERSION = "1.0"
+AUTHORITY_SCHEMA_VERSION = "1.1"
+LEGACY_AUTHORITY_SCHEMA_VERSION = "1.0"
+"""An authority without its notice. The budget has no notice and stays at this version."""
 
 ExecutionMode = Literal["observe", "execute"]
 _MODES: frozenset[str] = frozenset({"observe", "execute"})
@@ -74,7 +76,7 @@ class ExecutionBudget:
     ) -> ExecutionBudget:
         """Build one validated, content-addressed aggregate budget ceiling."""
         fields: dict[str, object] = {
-            "schema_version": AUTHORITY_SCHEMA_VERSION,
+            "schema_version": LEGACY_AUTHORITY_SCHEMA_VERSION,
             "wall_seconds": require_integer(wall_seconds, "budget.wall_seconds", minimum=1),
             "cpu_seconds": require_integer(cpu_seconds, "budget.cpu_seconds", minimum=1),
             "memory_mb": require_integer(memory_mb, "budget.memory_mb", minimum=16),
@@ -123,7 +125,7 @@ class ExecutionBudget:
     def to_dict(self) -> dict[str, object]:
         """Serialise one aggregate budget."""
         return {
-            "schema_version": AUTHORITY_SCHEMA_VERSION,
+            "schema_version": LEGACY_AUTHORITY_SCHEMA_VERSION,
             "wall_seconds": self.wall_seconds,
             "cpu_seconds": self.cpu_seconds,
             "memory_mb": self.memory_mb,
@@ -135,7 +137,7 @@ class ExecutionBudget:
     def from_dict(cls, value: object) -> ExecutionBudget:
         """Parse and integrity-check one aggregate budget."""
         data = require_record(value, cls, "budget", "schema_version")
-        if data.get("schema_version") != AUTHORITY_SCHEMA_VERSION:
+        if data.get("schema_version") != LEGACY_AUTHORITY_SCHEMA_VERSION:
             raise ValueError("unsupported budget schema version")
         budget = cls.build(
             wall_seconds=require_integer(
@@ -148,6 +150,13 @@ class ExecutionBudget:
         if data.get("budget_digest") != budget.budget_digest:
             raise ValueError("budget digest does not match its content")
         return budget
+
+
+def _versioned_notice(notice: str) -> dict[str, object]:
+    """Return the schema version of an authority and the notice that version 1.1 added."""
+    if not notice:
+        return {"schema_version": LEGACY_AUTHORITY_SCHEMA_VERSION}
+    return {"schema_version": AUTHORITY_SCHEMA_VERSION, "authority_notice": notice}
 
 
 @dataclass(frozen=True)
@@ -175,6 +184,9 @@ class ExecutionAuthority:
         authorises attested mutation.
     budget:
         The aggregate resource ceiling the execution may consume.
+    authority_notice:
+        The boundary of the grant, :data:`AUTHORITY_NOTICE`; empty for a record of
+        version 1.0, which has no notice.
 
     """
 
@@ -188,6 +200,7 @@ class ExecutionAuthority:
     mode: ExecutionMode
     budget: ExecutionBudget
     authority_digest: str
+    authority_notice: str = ""
 
     @classmethod
     def build(
@@ -218,6 +231,7 @@ class ExecutionAuthority:
             expires_at=expires_at,
             mode=mode,
             budget=budget,
+            authority_notice=AUTHORITY_NOTICE,
         )
 
     @classmethod
@@ -233,6 +247,7 @@ class ExecutionAuthority:
         expires_at: str,
         mode: ExecutionMode,
         budget: ExecutionBudget,
+        authority_notice: str,
     ) -> ExecutionAuthority:
         """Assemble and content-address an authority from validated fields."""
         if mode not in _MODES:
@@ -245,7 +260,7 @@ class ExecutionAuthority:
         ):
             raise ValueError("authority.expires_at must be later than granted_at")
         body: dict[str, object] = {
-            "schema_version": AUTHORITY_SCHEMA_VERSION,
+            **_versioned_notice(authority_notice),
             "authority_id": require_identifier(authority_id, "authority.authority_id"),
             "repository_id": require_identifier(repository_id, "authority.repository_id"),
             "plan_digest": require_digest(plan_digest, "authority.plan_digest"),
@@ -267,6 +282,7 @@ class ExecutionAuthority:
             mode=mode,
             budget=budget,
             authority_digest=canonical_digest(body),
+            authority_notice=authority_notice,
         )
 
     def authorises(self, plan: RemediationPlan) -> bool:
@@ -281,7 +297,7 @@ class ExecutionAuthority:
     def to_dict(self) -> dict[str, object]:
         """Serialise one execution authority."""
         return {
-            "schema_version": AUTHORITY_SCHEMA_VERSION,
+            **_versioned_notice(self.authority_notice),
             "authority_id": self.authority_id,
             "repository_id": self.repository_id,
             "plan_digest": self.plan_digest,
@@ -296,15 +312,20 @@ class ExecutionAuthority:
 
     @classmethod
     def from_dict(cls, value: object) -> ExecutionAuthority:
-        """Parse and integrity-check one execution authority.
+        """Parse and integrity-check one execution authority of version 1.0 or 1.1.
 
         Structural integrity and the content digest are re-verified. The
         author-exclusion check is a grant-time gate in :meth:`build`; it is not
         re-checkable here because the plan author is not stored in the record.
         """
         data = require_record(value, cls, "authority", "schema_version")
-        if data.get("schema_version") != AUTHORITY_SCHEMA_VERSION:
+        legacy = data.get("schema_version") == LEGACY_AUTHORITY_SCHEMA_VERSION
+        if legacy:
+            refuse_unknown_fields(data, data.keys() - {"authority_notice"}, "authority")
+        elif data.get("schema_version") != AUTHORITY_SCHEMA_VERSION:
             raise ValueError("unsupported authority schema version")
+        elif data.get("authority_notice") != AUTHORITY_NOTICE:
+            raise ValueError("authority must carry the exact authority notice")
         authority = cls._assemble(
             authority_id=require_string(data.get("authority_id"), "authority.authority_id"),
             repository_id=require_string(data.get("repository_id"), "authority.repository_id"),
@@ -315,6 +336,7 @@ class ExecutionAuthority:
             expires_at=require_utc_timestamp(data.get("expires_at"), "authority.expires_at"),
             mode=cast(ExecutionMode, require_string(data.get("mode"), "authority.mode")),
             budget=ExecutionBudget.from_dict(data.get("budget")),
+            authority_notice="" if legacy else AUTHORITY_NOTICE,
         )
         if data.get("authority_digest") != authority.authority_digest:
             raise ValueError("authority digest does not match its content")
