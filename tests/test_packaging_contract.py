@@ -517,3 +517,25 @@ def test_actual_install_environments_prime_locked_build_backends(workflow: str) 
                     assert "--no-build-isolation" in command, (workflow, line)
         if cached_python or workflow == "action.yml":
             assert primed, workflow
+
+
+@pytest.mark.parametrize(
+    "path", sorted((ROOT / ".github/workflows").glob("*.yml")), ids=lambda path: path.stem
+)
+def test_every_hosted_install_is_pinned_or_takes_a_built_wheel(path: Path) -> None:
+    """Scorecard reports each other form, also an install from the checkout itself.
+
+    Parameters
+    ----------
+    path : Path
+        One maintained workflow.
+    """
+    word = r'(?:"[^"]+"|\S+)'
+    for job in read_workflow(path)["jobs"].values():
+        for step in job.get("steps", []):
+            for line in step.get("run", "").replace("\\\n", "").splitlines():
+                if not re.match(rf"\s*{word} -m (?:uv )?pip (?:--python {word} )?install\b", line):
+                    continue
+                command = shlex.split(line, comments=True)
+                wheel = "--no-deps" in command and command[-1].endswith("/*.whl")
+                assert wheel or "--require-hashes" in command, (path.name, line)

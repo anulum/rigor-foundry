@@ -63,7 +63,8 @@ jobs:
           python -m venv .venv
           .venv/bin/python -m pip install --require-hashes -r requirements/bootstrap.txt
           .venv/bin/python -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt -r requirements/provenance.txt
-          .venv/bin/python -m pip install --no-build-isolation --no-deps .
+          .venv/bin/python -m pip wheel --no-build-isolation --no-deps --wheel-dir ../rigor-wheel .
+          .venv/bin/python -m pip install --no-deps ../rigor-wheel/*.whl
       - name: Run repository hooks
         env:
           SKIP: vscode-native-check

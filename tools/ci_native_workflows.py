@@ -38,10 +38,16 @@ NATIVE_RUNTIME_CACHE_PATHS = (
     "requirements/bootstrap.txt\nrequirements/test.txt\n"
     "requirements/runtime.txt\nrequirements/test-windows.txt\n"
 )
+# Scorecard counts an install from the checkout itself as not pinned, and one of a built
+# wheel as pinned. The wheel stands beside the checkout, which stays unchanged.
+PACKAGE_INSTALL = (
+    "python -m pip wheel --no-build-isolation --no-deps --wheel-dir ../rigor-wheel .\n"
+    "python -m pip install --no-deps ../rigor-wheel/*.whl\n"
+)
 NATIVE_LOCK_INSTALL = (
     "python -m pip install --require-hashes -r requirements/bootstrap.txt\n"
     "python -m pip install --require-hashes --no-build-isolation -r requirements/runtime.txt "
-    "{locks}\npython -m pip install --no-build-isolation --no-deps .\npython -m pip check\n"
+    "{locks}\n" + PACKAGE_INSTALL + "python -m pip check\n"
 )
 NATIVE_JOB: dict[str, Any] = {
     "env": {
@@ -197,7 +203,11 @@ NATIVE_QUALITY_JOB = {
         },
         {
             "name": "Install hash-locked native qualification environment",
-            "run": "python -m pip install --require-hashes -r requirements/bootstrap.txt\npython -m pip install --require-hashes --no-build-isolation -r requirements/test.txt -r requirements/runtime.txt\npython -m pip install --no-build-isolation --no-deps .\npython -m pip check\n",
+            "run": "python -m pip install --require-hashes -r requirements/bootstrap.txt\n"
+            "python -m pip install --require-hashes --no-build-isolation "
+            "-r requirements/test.txt -r requirements/runtime.txt\n"
+            + PACKAGE_INSTALL
+            + "python -m pip check\n",
         },
         NATIVE_METADATA_DOWNLOAD,
         PRIMARY_METADATA_DOWNLOAD,

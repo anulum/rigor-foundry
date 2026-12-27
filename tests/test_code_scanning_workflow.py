@@ -84,7 +84,7 @@ def test_the_upload_checks_the_checkout_before_it_writes_and_uploads_the_profile
     install = runs[3]
     assert "--require-hashes -r requirements/bootstrap.txt" in install
     assert "--require-hashes --no-build-isolation -r requirements/runtime.txt" in install
-    assert "pip install --no-build-isolation --no-deps ." not in install
+    assert "rigor-wheel" not in install
 
 
 def test_the_upload_uses_the_scorecard_upload_pin_and_is_inventoried() -> None:

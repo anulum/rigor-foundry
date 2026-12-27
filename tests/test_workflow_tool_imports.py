@@ -26,7 +26,7 @@ from tools.ci_workflows import read_workflow
 
 _WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 _TOOL = re.compile(r"(?P<path>PYTHONPATH=src )?\bpython3? -m tools\.(?P<name>\w+)")
-_INSTALLED = re.compile(r"pip install --no-build-isolation --no-deps \.(?:\s|$)")
+_INSTALLED = re.compile(r"pip install --no-deps \.\./rigor-wheel/\*\.whl(?:\s|$)")
 
 
 def _imports(path: Path) -> Iterator[str]:
@@ -92,7 +92,7 @@ def test_every_tool_of_a_workflow_finds_the_package(path: Path) -> None:
             {
                 "steps": [
                     {"run": "python -m tools.check_links"},
-                    {"run": "python -m pip install --no-build-isolation --no-deps ."},
+                    {"run": "python -m pip install --no-deps ../rigor-wheel/*.whl"},
                     {"run": "python -m tools.check_links"},
                 ]
             },

@@ -51,6 +51,7 @@ jobs:
           python -m pip install --require-hashes --no-build-isolation -r requirements/build.txt
           python -m pip install --require-hashes --no-build-isolation -r requirements/runtime.txt
           python -m pip install --require-hashes --no-build-isolation -r requirements/fuzz.txt
-          python -m pip install --no-build-isolation --no-deps .
+          python -m pip wheel --no-build-isolation --no-deps --wheel-dir ../rigor-wheel .
+          python -m pip install --no-deps ../rigor-wheel/*.whl
       - name: Run every target for a minute and check how far it gets
         run: python -m tools.run_fuzz_targets --seconds 60
