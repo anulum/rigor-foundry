@@ -59,8 +59,8 @@ def test_the_python_lock_holds_the_repaired_release(
         ("flatted", "3.6.1"),
         # GHSA-x9jh-v8j6-qjhm
         ("linkify-it", "5.0.4"),
-        # GHSA-jhpg-x5vq-g93g, GHSA-j5w4-mvg7-mr9m, GHSA-fr4w-pm8g-6jv6
-        ("markdown-it", "14.4.0"),
+        # GHSA-jhpg-x5vq-g93g, GHSA-j5w4-mvg7-mr9m, GHSA-fr4w-pm8g-6jv6, GHSA-jjvp-r8pp-c49x
+        ("markdown-it", "14.4.1"),
         # GHSA-86h8-372j-hxmj
         ("path-scurry", "3.0.2"),
     ],
