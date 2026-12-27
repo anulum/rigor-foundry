@@ -122,6 +122,9 @@ production-boundary tests. A minor release may refine or remove a provisional
 import after an explicit changelog entry. Any independently frozen serialised
 protocol retains its own compatibility and migration requirements.
 
+The package loads a public name from its module when the name is used for the first time. An
+error in such a module therefore appears at that place and not at `import rigor_foundry`.
+
 Every change is compared with the commit before it. A break of a stable name is refused
 until the major version changes. Any other break in a public module is refused until a
 changelog entry names its full path. The comparison sees removed names and base classes,

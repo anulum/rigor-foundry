@@ -24,6 +24,12 @@ from rigor_foundry.api_stability import (
     public_api_manifest,
 )
 
+
+def _bindings() -> dict[str, object]:
+    """Return the object behind each exported name."""
+    return {name: getattr(rigor_foundry, name) for name in rigor_foundry.__all__}
+
+
 _EXPECTED_STABLE_API = frozenset(
     {
         "AuditPolicy",
@@ -44,7 +50,7 @@ _EXPECTED_STABLE_API = frozenset(
 def test_exact_top_level_exports_have_one_stability_class() -> None:
     """Every current ``__all__`` name is importable and classified exactly once."""
     assert STABLE_PUBLIC_API == _EXPECTED_STABLE_API
-    assert public_api_contract_errors(rigor_foundry.__all__, vars(rigor_foundry)) == ()
+    assert public_api_contract_errors(rigor_foundry.__all__, _bindings()) == ()
     assert set(rigor_foundry.__all__) == (
         STABLE_PUBLIC_API | PROVISIONAL_PUBLIC_API | {item.name for item in DEPRECATED_PUBLIC_API}
     )
@@ -105,7 +111,7 @@ def test_contract_rejects_unclassified_overlap_and_unknown_names() -> None:
 
 def test_contract_rejects_incompatible_stable_export_rebinding() -> None:
     """A stable name cannot retain its spelling while changing runtime identity."""
-    bindings = dict(vars(rigor_foundry))
+    bindings = _bindings()
     bindings["AuditPolicy"] = 7
     errors = public_api_contract_errors(rigor_foundry.__all__, bindings)
     assert "AuditPolicy: stable export kind changed" in errors
@@ -117,7 +123,7 @@ def test_contract_rejects_incompatible_stable_export_rebinding() -> None:
     canonical = rigor_foundry.scan_repository
     replacement.__module__ = canonical.__module__
     replacement.__qualname__ = canonical.__qualname__
-    bindings = dict(vars(rigor_foundry))
+    bindings = _bindings()
     bindings["scan_repository"] = replacement
     assert "scan_repository: stable export object changed" in public_api_contract_errors(
         rigor_foundry.__all__, bindings

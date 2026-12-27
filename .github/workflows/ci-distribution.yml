@@ -61,7 +61,7 @@ jobs:
           cd /tmp
           /tmp/rigor-wheel/bin/rigor --help
           /tmp/rigor-wheel/bin/rigor --version
-          /tmp/rigor-wheel/bin/python -c 'import rigor_foundry as package; from rigor_foundry.api_stability import public_api_contract_errors, public_api_manifest; assert public_api_contract_errors(package.__all__, vars(package)) == (); assert public_api_manifest()["schema_version"] == "1.1"'
+          /tmp/rigor-wheel/bin/python -c 'import rigor_foundry as package; from rigor_foundry.api_stability import public_api_contract_errors, public_api_manifest; assert public_api_contract_errors(package.__all__, {name: getattr(package, name) for name in package.__all__}) == (); assert public_api_manifest()["schema_version"] == "1.1"'
           rm -rf /tmp/rigor-source-e2e
           mkdir /tmp/rigor-source-e2e
           cd /tmp/rigor-source-e2e

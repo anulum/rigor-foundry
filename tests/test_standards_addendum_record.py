@@ -529,7 +529,8 @@ def _init_outsiders(source: bytes) -> list[str]:
 
     The closure digest leaves the package ``__init__`` out because it may hold only
     its docstring, ``from .module import name`` statements and one ``__all__`` of
-    names; anything else could run code the generator's identity does not cover.
+    names; anything else could run code the generator's identity does not cover. An
+    ``if TYPE_CHECKING`` may choose between two lists of such imports.
     """
     outsiders: list[str] = []
     seen_all = False
@@ -540,7 +541,13 @@ def _init_outsiders(source: bytes) -> list[str]:
             and isinstance(node.value, ast.Constant)
             and isinstance(node.value.value, str)
         )
-        relative = isinstance(node, ast.ImportFrom) and node.level == 1 and bool(node.module)
+        chosen = isinstance(node, ast.If) and ast.unparse(node.test) == "TYPE_CHECKING"
+        imports = [*node.body, *node.orelse] if isinstance(node, ast.If) and chosen else [node]
+        relative = all(
+            isinstance(item, ast.ImportFrom) and item.level == 1 and bool(item.module)
+            for item in imports
+        )
+        flag = ast.unparse(node) == "from typing import TYPE_CHECKING"
         names = (
             isinstance(node, ast.Assign)
             and [ast.unparse(target) for target in node.targets] == ["__all__"]
@@ -552,16 +559,17 @@ def _init_outsiders(source: bytes) -> list[str]:
             and not seen_all
         )
         seen_all = seen_all or names
-        if not (docstring or relative or names):
+        if not (docstring or relative or flag or names):
             outsiders.append(ast.unparse(node).splitlines()[0])
     return outsiders
 
 
 def test_the_package_init_left_out_of_the_closure_runs_nothing_else() -> None:
-    """Hold the package ``__init__`` to its docstring, relative imports and one ``__all__``."""
+    """Hold the package ``__init__`` to its docstring, imports and one ``__all__``."""
     source = resources.files("rigor_foundry").joinpath("__init__.py").read_bytes()
     assert _init_outsiders(source) == []
     assert any(isinstance(node, ast.ImportFrom) for node in ast.parse(source).body)
+    assert _init_outsiders(b"if TYPE_CHECKING:\n    from .a import b\n") == []
 
 
 @pytest.mark.parametrize(
@@ -578,6 +586,9 @@ def test_the_package_init_left_out_of_the_closure_runs_nothing_else() -> None:
         (b"__all__ = [1]\n", "__all__ = [1]"),
         (b"__all__ = names = []\n", "__all__ = names = []"),
         (b"if True:\n    from .a import b\n", "if True:"),
+        (b"if TYPE_CHECKING:\n    import json\n", "if TYPE_CHECKING:"),
+        (b"if TYPE_CHECKING:\n    from .a import b\nelse:\n    b = 1\n", "if TYPE_CHECKING:"),
+        (b"from typing import TYPE_CHECKING as x\n", "from typing import TYPE_CHECKING as x"),
     ],
 )
 def test_any_other_statement_in_the_package_init_is_refused(source: bytes, outsider: str) -> None:

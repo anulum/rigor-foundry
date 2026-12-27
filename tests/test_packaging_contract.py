@@ -348,6 +348,29 @@ def test_an_image_needs_its_signature_provenance_and_inventory(job: str) -> None
         assert f"--require {kind}" in script
 
 
+def test_the_smoke_of_the_wheel_accepts_the_public_contract() -> None:
+    """What the hosted job asks of the installed wheel holds for this package too."""
+    lines = [
+        line
+        for job in ci_jobs(ROOT).values()
+        for step in job.get("steps", [])
+        for line in step.get("run", "").splitlines()
+        if "public_api_contract_errors" in line
+    ]
+    assert len(lines) == 1
+    interpreter, option, program = shlex.split(lines[0])
+    assert (interpreter, option) == ("/tmp/rigor-wheel/bin/python", "-c")
+    assert 'public_api_manifest()["schema_version"] == "1.1"' in program
+    completed = subprocess.run(
+        [sys.executable, option, program],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD_SECONDS,
+    )
+    assert completed.returncode == 0, completed.stderr
+
+
 def test_ci_grants_user_namespaces_only_to_bubblewrap() -> None:
     """Ubuntu CI keeps global mediation and grants only the bwrap user namespace."""
     jobs = ci_jobs(ROOT)
@@ -355,8 +378,6 @@ def test_ci_grants_user_namespaces_only_to_bubblewrap() -> None:
         step.get("run", "") for job in jobs.values() for step in job.get("steps", [])
     )
     assert "/tmp/rigor-wheel/bin/rigor --version" in workflow
-    assert "public_api_contract_errors(package.__all__, vars(package)) == ()" in workflow
-    assert 'public_api_manifest()["schema_version"] == "1.1"' in workflow
     assert "cd /tmp/rigor-source-e2e" in workflow
     assert "/tmp/rigor-wheel/bin/rigor source-capture" in workflow
     assert "/tmp/rigor-wheel/bin/rigor source-verify" in workflow
