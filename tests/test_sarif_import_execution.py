@@ -74,7 +74,7 @@ spec = AdapterSpec.from_dict(
         "profile": sys.argv[3],
         "configuration_path": sys.argv[4],
         "target_paths": [sys.argv[5]],
-        "timeout_seconds": 120,
+        "timeout_seconds": HANG_GUARD_SECONDS,
         "scope": "full",
         "working_directory": ".",
         "required": True,
@@ -83,7 +83,7 @@ spec = AdapterSpec.from_dict(
 )
 result = adapters.run_adapter(Path(sys.argv[1]), spec, trusted=True)
 print(result.complete, result.command_digest)
-"""
+""".replace("HANG_GUARD_SECONDS", str(HANG_GUARD_SECONDS))
 # Runs the Semgrep import profile on the checkout's current content and prints its status,
 # after printing the target of an inheritable pipe it holds open through the run.
 RUN_IMPORT = """
@@ -104,11 +104,11 @@ run = run_import_profile(
     import_profile_by_name("semgrep-local-sarif-import-v1"),
     configuration_path="security/semgrep.yml",
     target_paths=("src",),
-    timeout_seconds=120,
+    timeout_seconds=HANG_GUARD_SECONDS,
     expected_tracked_content_digest=load_git_inventory(root).tracked_content_digest,
 )
 print(run.evidence.status)
-"""
+""".replace("HANG_GUARD_SECONDS", str(HANG_GUARD_SECONDS))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -173,7 +173,7 @@ def _spec(name: str, profile: str, configuration: str, target: str) -> AdapterSp
             "profile": profile,
             "configuration_path": configuration,
             "target_paths": [target],
-            "timeout_seconds": 120,
+            "timeout_seconds": HANG_GUARD_SECONDS,
             "scope": "full",
             "working_directory": ".",
             "required": True,
@@ -318,7 +318,7 @@ def test_a_real_semgrep_run_writes_sarif_that_imports_as_executed(tmp_path: Path
         PROFILE,
         configuration_path="security/semgrep.yml",
         target_paths=("src",),
-        timeout_seconds=120,
+        timeout_seconds=HANG_GUARD_SECONDS,
         expected_tracked_content_digest=_digest(repository),
     )
     assert (
@@ -415,7 +415,7 @@ def test_a_cap_below_the_output_size_fails_the_run_instead_of_cutting_it(tmp_pat
             PROFILE,
             configuration_path="security/semgrep.yml",
             target_paths=("src",),
-            timeout_seconds=600,
+            timeout_seconds=HANG_GUARD_SECONDS,
             expected_tracked_content_digest=_digest(repository),
         )
     assert refused.value.reason == "incomplete-evidence"
@@ -439,7 +439,7 @@ def test_an_incomplete_run_never_reads_its_second_output(tmp_path: Path) -> None
             PROFILE,
             configuration_path="security/semgrep.yml",
             target_paths=("src",),
-            timeout_seconds=120,
+            timeout_seconds=HANG_GUARD_SECONDS,
             expected_tracked_content_digest=_digest(repository),
         )
     assert refused.value.reason == "incomplete-evidence"
@@ -489,7 +489,7 @@ def test_a_checkout_that_moves_between_inventory_and_run_is_refused(tmp_path: Pa
             PROFILE,
             configuration_path="security/semgrep.yml",
             target_paths=("src",),
-            timeout_seconds=120,
+            timeout_seconds=HANG_GUARD_SECONDS,
             expected_tracked_content_digest=expected,
         )
     moved = _digest(repository)
@@ -498,7 +498,7 @@ def test_a_checkout_that_moves_between_inventory_and_run_is_refused(tmp_path: Pa
         PROFILE,
         configuration_path="security/semgrep.yml",
         target_paths=("src",),
-        timeout_seconds=120,
+        timeout_seconds=HANG_GUARD_SECONDS,
         expected_tracked_content_digest=moved,
     )
     assert run.tracked_content_digest == moved != expected

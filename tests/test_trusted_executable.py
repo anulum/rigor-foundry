@@ -126,7 +126,7 @@ def test_trusted_command_kills_unbounded_producer_at_streaming_limit(tmp_path: P
             handle,
             (),
             environment=_TEST_ENVIRONMENT,
-            timeout_seconds=120,
+            timeout_seconds=HANG_GUARD_SECONDS,
             output_limit=127,
         )
 
@@ -147,7 +147,7 @@ def test_trusted_command_executes_open_descriptor_after_path_replacement(tmp_pat
             handle,
             (),
             environment=_TEST_ENVIRONMENT,
-            timeout_seconds=120,
+            timeout_seconds=HANG_GUARD_SECONDS,
             output_limit=128,
         )
         assert completed.stdout == b"original\n"
@@ -196,7 +196,7 @@ def test_trusted_command_combines_both_streams_under_one_limit(tmp_path: Path) -
             handle,
             (),
             environment=_TEST_ENVIRONMENT,
-            timeout_seconds=120,
+            timeout_seconds=HANG_GUARD_SECONDS,
             output_limit=8,
             cwd=tmp_path,
         )
@@ -206,7 +206,7 @@ def test_trusted_command_combines_both_streams_under_one_limit(tmp_path: Path) -
                 handle,
                 (),
                 environment=_TEST_ENVIRONMENT,
-                timeout_seconds=120,
+                timeout_seconds=HANG_GUARD_SECONDS,
                 output_limit=7,
                 cwd=tmp_path,
             )
@@ -296,7 +296,7 @@ def test_trusted_command_reaps_a_producer_ignoring_termination(tmp_path: Path) -
             handle,
             (),
             environment=_TEST_ENVIRONMENT,
-            timeout_seconds=120,
+            timeout_seconds=HANG_GUARD_SECONDS,
             output_limit=127,
         )
     pid = int(pid_path.read_text(encoding="utf-8"))
@@ -315,7 +315,7 @@ def test_trusted_command_accepts_a_leader_that_closes_streams_before_exit(tmp_pa
             handle,
             (),
             environment=_TEST_ENVIRONMENT,
-            timeout_seconds=120,
+            timeout_seconds=HANG_GUARD_SECONDS,
             output_limit=128,
         )
     handle.close()

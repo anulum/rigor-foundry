@@ -60,7 +60,7 @@ RigorFoundry — unreleased changes
   `timeout_seconds` counts when it is longer.
 - The output check of the consumer Action gave each Git call ten seconds, so a busy
   runner could end the Action before the scan. This check and the other tools here now
-  have the same 300 seconds for each command that they call.
+  give each command that they call 1800 seconds.
 - A failed transfer of a pinned tool no longer ends a hosted run at the first attempt.
   - The installers share `tools/pinned_download.py`: five attempts with growing waits
     for connection failures, bodies that end early and server errors. A client error,

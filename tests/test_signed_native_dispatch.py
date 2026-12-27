@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from native_dispatch_support import instant, issued_state, repository_and_spec
 
 from rigor_foundry.adapters import AdapterInvocation, AdapterResult, run_adapter
@@ -124,8 +125,8 @@ def test_signed_native_scan_binds_actual_receipt_and_all_effects(
         "delete-owned-workspace",
         "execute",
     }
-    assert json.loads(request.payload)["version_timeout_seconds"] == 120
-    assert operation.spec.timeout_seconds == 120
+    assert json.loads(request.payload)["version_timeout_seconds"] == HANG_GUARD_SECONDS
+    assert operation.spec.timeout_seconds == HANG_GUARD_SECONDS
     assert list(operation.workspace_parent.iterdir()) == []
     assert (operation.repository / "untracked.txt").read_text() == "untracked sentinel\n"
     assert (operation.repository / "private/note.txt").read_text() == "private sentinel\n"

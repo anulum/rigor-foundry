@@ -80,13 +80,13 @@ try:
         ("--ro-bind", "/", "/", "--", "/bin/true"),
         sandbox=sandbox,
         environment={"PATH": "/usr/bin:/bin"},
-        timeout_seconds=30,
+        timeout_seconds=HANG_GUARD_SECONDS,
     )
 except RuntimeError as refused:
     print(type(refused).__name__, type(refused.__cause__).__name__)
 else:
     print("started")
-"""
+""".replace("HANG_GUARD_SECONDS", str(HANG_GUARD_SECONDS))
 
 
 def _await_end(pid: int) -> bool:

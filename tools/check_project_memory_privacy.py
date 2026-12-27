@@ -22,7 +22,7 @@ PRIVATE_ROOT = "agentic_project_memory"
 PORTABLE_IGNORE_RULE = f"/{PRIVATE_ROOT}/"
 _GIT = "/usr/bin/git"
 
-COMMAND_SECONDS: Final = 300
+COMMAND_SECONDS: Final = 1800
 """The limit of ``tools.command_limit``; this file also runs alone, without that one."""
 
 _MAX_ENTRIES = 10_000

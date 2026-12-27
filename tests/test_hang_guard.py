@@ -11,9 +11,14 @@ import ast
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from rigor_foundry.audit_primitives import DEFAULT_COMMAND_TIMEOUT_SECONDS
-from tools import check_consumer_outputs, check_project_memory_privacy, command_limit
+from tools import (
+    check_consumer_outputs,
+    check_project_memory_privacy,
+    command_limit,
+)
 from tools._repository import ROOT
 
 _STARTS = frozenset({"run", "call", "check_call", "check_output"})
@@ -107,12 +112,13 @@ def test_no_tool_waits_for_a_number_of_seconds() -> None:
         check_project_memory_privacy.COMMAND_SECONDS,
     ],
 )
-def test_the_tools_and_the_package_share_one_limit(seconds: int) -> None:
-    """A copy for a tool that starts without the package holds the value of the package.
+def test_the_tools_share_one_limit_below_the_one_of_the_tests(seconds: int) -> None:
+    """A tool names the command that hangs before the test that waits for the tool ends it.
 
     Parameters
     ----------
     seconds : int
         The limit that one such module states.
     """
-    assert seconds == DEFAULT_COMMAND_TIMEOUT_SECONDS
+    assert seconds == command_limit.COMMAND_SECONDS
+    assert DEFAULT_COMMAND_TIMEOUT_SECONDS < seconds < HANG_GUARD_SECONDS

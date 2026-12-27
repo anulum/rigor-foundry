@@ -14,6 +14,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
 from instruction_dispatch_support import instruction_rule, policy_for_rules
 from repository_audit_git_repository import GitRepository
 from signing_fixtures import public_key_hex, sign_message
@@ -51,7 +52,7 @@ def repository_and_spec(root: Path) -> tuple[GitRepository, AdapterSpec]:
             "profile": "semgrep-local-json-v1",
             "configuration_path": "config.yml",
             "target_paths": ["src"],
-            "timeout_seconds": 120,
+            "timeout_seconds": HANG_GUARD_SECONDS,
             "scope": "full",
             "working_directory": ".",
             "required": True,

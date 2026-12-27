@@ -107,7 +107,7 @@
         "src/rigor_foundry",
         "tools"
       ],
-      "timeout_seconds": 600,
+      "timeout_seconds": 3600,
       "scope": "full",
       "working_directory": ".",
       "required": true,
@@ -122,7 +122,7 @@
         "-m",
         "tools.check_dependency_waivers"
       ],
-      "timeout_seconds": 600,
+      "timeout_seconds": 3600,
       "scope": "full",
       "working_directory": ".",
       "required": true,
@@ -141,7 +141,7 @@
         "-q",
         "tests/test_models.py"
       ],
-      "timeout_seconds": 600,
+      "timeout_seconds": 3600,
       "scope": "full",
       "working_directory": ".",
       "required": true,
@@ -160,7 +160,7 @@
         "-q",
         "tests/test_profile_resolution.py"
       ],
-      "timeout_seconds": 600,
+      "timeout_seconds": 3600,
       "scope": "full",
       "working_directory": ".",
       "required": true,
@@ -180,7 +180,7 @@
         "-q",
         "tests/test_campaign_store.py"
       ],
-      "timeout_seconds": 600,
+      "timeout_seconds": 3600,
       "scope": "full",
       "working_directory": ".",
       "required": true,
@@ -199,7 +199,7 @@
         "-q",
         "tests/test_work_models.py"
       ],
-      "timeout_seconds": 600,
+      "timeout_seconds": 3600,
       "scope": "full",
       "working_directory": ".",
       "required": true,
@@ -218,7 +218,7 @@
         "-q",
         "tests/test_cli.py"
       ],
-      "timeout_seconds": 600,
+      "timeout_seconds": 3600,
       "scope": "full",
       "working_directory": ".",
       "required": true,
@@ -234,7 +234,7 @@
         "-m",
         "tools.check_data_boundary"
       ],
-      "timeout_seconds": 600,
+      "timeout_seconds": 3600,
       "scope": "full",
       "working_directory": ".",
       "required": true,
@@ -253,7 +253,7 @@
         "-q",
         "tests/test_packaging_contract.py"
       ],
-      "timeout_seconds": 600,
+      "timeout_seconds": 3600,
       "scope": "full",
       "working_directory": ".",
       "required": true,
@@ -268,7 +268,7 @@
         "-m",
         "tools.audit"
       ],
-      "timeout_seconds": 600,
+      "timeout_seconds": 3600,
       "scope": "full",
       "working_directory": ".",
       "required": true,

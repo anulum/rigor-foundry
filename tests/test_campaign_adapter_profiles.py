@@ -17,6 +17,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.adapters import AdapterResult
@@ -41,7 +42,7 @@ def _profile(
         "profile": profile,
         "configuration_path": configuration_path,
         "target_paths": [target_path],
-        "timeout_seconds": 60,
+        "timeout_seconds": HANG_GUARD_SECONDS,
         "scope": "full",
         "working_directory": ".",
         "required": True,

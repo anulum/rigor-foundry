@@ -53,7 +53,9 @@ def preflight_commands(
     """
     python = sys.executable
     commands = [
-        PreflightStep((python, "-m", "tools.check_descriptive_production_naming"), 60),
+        PreflightStep(
+            (python, "-m", "tools.check_descriptive_production_naming"), COMMAND_SECONDS
+        ),
         *(
             PreflightStep((python, "-m", *arguments), COMMAND_SECONDS)
             for arguments in hosted_checks(root)
@@ -62,7 +64,7 @@ def preflight_commands(
     if not fast:
         commands.extend(
             [
-                PreflightStep((python, "-m", "mkdocs", "build", "--strict"), 180),
+                PreflightStep((python, "-m", "mkdocs", "build", "--strict"), COMMAND_SECONDS),
                 PreflightStep(
                     (
                         python,
@@ -72,16 +74,16 @@ def preflight_commands(
                         "--outdir",
                         str(distribution_directory),
                     ),
-                    300,
+                    COMMAND_SECONDS,
                 ),
                 PreflightStep(
                     (python, "-m", "tools.check_distribution_metadata", "--prepare"),
-                    180,
+                    COMMAND_SECONDS,
                     (distribution_directory / "*.whl",),
                 ),
                 PreflightStep(
                     (python, "-m", "twine", "check"),
-                    180,
+                    COMMAND_SECONDS,
                     (distribution_directory / "*.whl", distribution_directory / "*.tar.gz"),
                 ),
             ]

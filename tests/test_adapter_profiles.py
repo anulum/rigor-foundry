@@ -19,6 +19,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from repository_audit_git_repository import GitRepository
 
@@ -42,7 +43,7 @@ def _profile_spec(name: str, profile: str, configuration: str, target: str) -> A
             "profile": profile,
             "configuration_path": configuration,
             "target_paths": [target],
-            "timeout_seconds": 60,
+            "timeout_seconds": HANG_GUARD_SECONDS,
             "scope": "full",
             "working_directory": ".",
             "required": True,
@@ -969,7 +970,7 @@ def test_the_version_call_may_take_as_long_as_the_policy_allows(tmp_path: Path) 
             "security/trivy.yaml",
             "infra",
         ),
-        timeout_seconds=300,
+        timeout_seconds=HANG_GUARD_SECONDS,
     )
     invocations: list[AdapterInvocation] = []
     executable = Path(sys.prefix) / "bin" / "trivy"

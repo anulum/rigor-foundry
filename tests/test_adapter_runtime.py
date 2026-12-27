@@ -84,7 +84,7 @@ def test_runtime_hashes_and_streams_real_bounded_process_output(tmp_path: Path) 
         ),
         sandbox=bubblewrap,
         environment={"PATH": "/usr/bin:/bin"},
-        timeout_seconds=120,
+        timeout_seconds=HANG_GUARD_SECONDS,
     )
     assert successful.returncode == 0
     assert successful.stdout == b"out"
@@ -97,7 +97,7 @@ def test_runtime_hashes_and_streams_real_bounded_process_output(tmp_path: Path) 
         (*SANDBOX, sys.executable, "-c", f"print('x' * {OUTPUT_LIMIT + 1})"),
         sandbox=bubblewrap,
         environment={"PATH": "/usr/bin:/bin"},
-        timeout_seconds=120,
+        timeout_seconds=HANG_GUARD_SECONDS,
     )
     assert truncated.returncode == 125
     assert truncated.output_bytes == OUTPUT_LIMIT
@@ -157,7 +157,7 @@ listings = [
         (*sandbox, sys.executable, "-c", listing),
         sandbox=inspect_bubblewrap(),
         environment={"PATH": "/usr/bin:/bin"},
-        timeout_seconds=30,
+        timeout_seconds=HANG_GUARD_SECONDS,
         pass_fds=pass_fds,
     ).stdout.decode()
     for pass_fds in ((), (passed,))
@@ -167,7 +167,7 @@ print(json.dumps({
     "passed": [str(passed), os.readlink(f"/proc/self/fd/{passed}")],
     "listings": listings,
 }))
-"""
+""".replace("HANG_GUARD_SECONDS", str(HANG_GUARD_SECONDS))
 
 
 # Streams a sandboxed loop that beats into a file until it is stopped; when interrupted,
@@ -189,13 +189,13 @@ try:
          "--bind", str(root), str(root), "--", "/bin/sh", "-c", loop),
         sandbox=inspect_bubblewrap(),
         environment={"PATH": "/usr/bin:/bin"},
-        timeout_seconds=60,
+        timeout_seconds=HANG_GUARD_SECONDS,
     )
 except KeyboardInterrupt:
     size = (root / "beats").stat().st_size
     time.sleep(1)
     print("interrupted", "running" if (root / "beats").stat().st_size > size else "stopped")
-"""
+""".replace("HANG_GUARD_SECONDS", str(HANG_GUARD_SECONDS))
 
 
 def test_an_interrupted_stream_ends_the_sandbox_before_it_propagates(tmp_path: Path) -> None:

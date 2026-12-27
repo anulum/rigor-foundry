@@ -17,7 +17,7 @@ from typing import Final
 
 _GIT = "/usr/bin/git"
 
-COMMAND_SECONDS: Final = 300
+COMMAND_SECONDS: Final = 1800
 """The limit of ``tools.command_limit``; the Action starts this file alone, without that one."""
 
 

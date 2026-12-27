@@ -18,6 +18,7 @@ from hang_guard import HANG_GUARD_SECONDS
 
 from rigor_foundry.version import __version__
 from tools._repository import ROOT
+from tools.command_limit import COMMAND_SECONDS
 from tools.preflight import (
     PreflightStep,
     preflight_commands,
@@ -34,7 +35,7 @@ def test_local_preflight_never_embeds_the_exhaustive_test_suite() -> None:
         assert sys.executable in rendered
         assert "tools.check_typos" in rendered
         assert not any("pytest" in step.argv for step in steps)
-        assert all(step.timeout_seconds > 0 for step in steps)
+        assert {step.timeout_seconds for step in steps} == {COMMAND_SECONDS}
 
 
 def test_fast_preflight_omits_distribution_and_documentation_builds() -> None:

@@ -33,13 +33,14 @@ import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
+from tools.command_limit import COMMAND_SECONDS
+
 BRANCH = "gh-pages"
 FOLDER = "releases"
 LATEST = "latest"
 SITE = "https://anulum.github.io/rigor-foundry/"
 BUNDLE = "archive.bundle"
 RECORD = "archive.json"
-SECONDS = 300
 MAX_DOCUMENT_BYTES = 262_144
 _GIT = "/usr/bin/git"
 _CANDIDATE = "refs/rigor/docs-candidate"
@@ -83,7 +84,7 @@ def _run(command: Sequence[str], folder: Path, **variables: str) -> str:
         env={**os.environ, **variables},
         capture_output=True,
         text=True,
-        timeout=SECONDS,
+        timeout=COMMAND_SECONDS,
         check=False,
     )
     if completed.returncode != 0:

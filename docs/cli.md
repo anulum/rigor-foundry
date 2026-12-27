@@ -1258,7 +1258,7 @@ a command the option `-p no:cacheprovider`.
 
 `timeout_seconds` ends a command that hangs, and a command that is ended has failed. A busy
 machine can need many times the seconds that the command needs alone, so set the limit far
-above them. This repository's own policy gives each control 600.
+above them. This repository's own policy gives each control 3600.
 
 ## Rule maturity
 

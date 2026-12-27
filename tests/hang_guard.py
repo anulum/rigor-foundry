@@ -8,10 +8,13 @@
 """The one limit for everything a test starts and then waits for.
 
 A test host can be busy: a child that needs one second alone needed more than ten beside
-other work. The limit is there to end a child that hangs, so it is far above what a slow one
-needs. A test whose subject is a deadline states that deadline itself.
+other work, and one that needs forty seconds needed more than ten minutes on a server with
+many times more work than processors. The limit is there to end a child that hangs, so it is
+far above what a slow one needs, and above the limit of the commands that a tool calls: the
+tool then names the command itself. It is also the limit in a policy whose scanner a test
+runs. A test whose subject is a deadline states that deadline.
 """
 
 from typing import Final
 
-HANG_GUARD_SECONDS: Final = 600
+HANG_GUARD_SECONDS: Final = 3600
