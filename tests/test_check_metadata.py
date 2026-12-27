@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -17,9 +16,20 @@ from pathlib import Path
 import pytest
 import yaml
 from hang_guard import HANG_GUARD_SECONDS
+from metadata_copy_support import copy_metadata
 
 from tools._repository import ROOT
 from tools.check_metadata import metadata_errors
+
+_METADATA = (
+    ".zenodo.json",
+    "CITATION.cff",
+    "codemeta.json",
+    "LICENSE",
+    "LICENSES/AGPL-3.0-or-later.txt",
+    "pyproject.toml",
+    "src/rigor_foundry/version.py",
+)
 
 
 def test_release_metadata_is_consistent_across_public_surfaces() -> None:
@@ -30,19 +40,7 @@ def test_release_metadata_is_consistent_across_public_surfaces() -> None:
 def test_release_metadata_rejects_drift_in_the_version_owner(tmp_path: Path) -> None:
     """The public metadata guard binds releases to the single version module."""
     repository = tmp_path / "repository"
-    for relative in (
-        ".zenodo.json",
-        "CITATION.cff",
-        "codemeta.json",
-        "LICENSE",
-        "LICENSES/AGPL-3.0-or-later.txt",
-        "pyproject.toml",
-        "src/rigor_foundry/version.py",
-    ):
-        source = ROOT / relative
-        destination = repository / relative
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, destination)
+    copy_metadata(repository, _METADATA)
     version = repository / "src/rigor_foundry/version.py"
     version.write_text(
         version.read_text(encoding="utf-8").replace('"1.0.0"', '"1.0.1"'),
@@ -56,22 +54,16 @@ def test_release_metadata_rejects_drift_in_the_version_owner(tmp_path: Path) -> 
 def metadata_repository(tmp_path: Path) -> Path:
     """Copy the actual maintained metadata and CLI into an isolated repository."""
     repository = tmp_path / "repository"
-    for relative in (
-        ".zenodo.json",
-        "CITATION.cff",
-        "codemeta.json",
-        "LICENSE",
-        "LICENSES/AGPL-3.0-or-later.txt",
-        "pyproject.toml",
-        "src/rigor_foundry/version.py",
-        "tools/__init__.py",
-        "tools/_repository.py",
-        "tools/command_limit.py",
-        "tools/check_metadata.py",
-    ):
-        destination = repository / relative
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / relative, destination)
+    copy_metadata(
+        repository,
+        (
+            *_METADATA,
+            "tools/__init__.py",
+            "tools/_repository.py",
+            "tools/command_limit.py",
+            "tools/check_metadata.py",
+        ),
+    )
     return repository
 
 
