@@ -81,6 +81,7 @@ SOURCES = {
     "REUSE.toml": '[[annotations]]\npath = ["**"]\nSPDX-License-Identifier = "Apache-2.0"\n',
     "pyproject.toml": '[project]\nname = "demo"\nversion = "1.2.0"\nlicense = "Apache-2.0"\n',
     "coverage.json": '{"value": "99%"}\n',
+    "CHANGELOG.md": "# Changelog\n\n## [1.2.0] - 2026-12-31\n\n## [1.1.0] - 2026-07-21\n",
     WORKFLOW: "name: CI\non: push\njobs:\n  quality:\n    runs-on: ubuntu-24.04\n",
 }
 
@@ -164,7 +165,7 @@ class Parts:
     missing_adapters: frozenset[str] = frozenset()
     waived: frozenset[str] = frozenset()
     accepted: frozenset[str] = frozenset()
-    tag: str | None = "v1.2.0"
+    tag: str | None = None
     name: str = "demo"
     facts: Mapping[str, str] | None = field(default_factory=dict)
     audited_tools: tuple[AdapterLock, ...] | None = (scanner(),)
@@ -266,7 +267,7 @@ def _lock(audit: Mapping[str, Any], packs: tuple[StandardPack, ...], parts: Part
 
 
 def build_release(root: Path, parts: Parts | None = None) -> Release:
-    """Commit, tag and audit one release and return the files an export reads."""
+    """Commit and audit one release, tag it when asked, and return the files an export reads."""
     parts = parts or Parts()
     repository = GitRepository.create(root)
     sources = {**SOURCES, **parts.sources}

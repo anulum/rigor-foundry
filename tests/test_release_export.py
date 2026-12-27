@@ -15,7 +15,6 @@ import subprocess
 import sys
 from collections.abc import Mapping
 from dataclasses import replace
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -44,7 +43,12 @@ from rigor_foundry.cli import main
 from rigor_foundry.effective_profile import AdapterLock
 from rigor_foundry.jcs import jcs_sha256
 from rigor_foundry.release_claims import parse_release_claims
-from rigor_foundry.release_export import ReleaseExport, ReleaseFiles, export_release
+from rigor_foundry.release_export import (
+    ReleaseExport,
+    ReleaseFiles,
+    export_release,
+    read_release_commit,
+)
 
 
 def _claims(**changes: Mapping[str, str] | None) -> dict[str, Mapping[str, str]]:
@@ -55,6 +59,11 @@ def _claims(**changes: Mapping[str, str] | None) -> dict[str, Mapping[str, str]]
         if change is not None:
             claims[name] = claim(name, **change)
     return claims
+
+
+def _dated(section: str) -> Parts:
+    """Return a release whose changelog holds one section."""
+    return Parts(sources={"CHANGELOG.md": f"# Changelog\n\n{section}"})
 
 
 def _export(release: Release, files: ReleaseFiles | None = None) -> ReleaseExport:
@@ -148,13 +157,10 @@ def test_the_document_holds_only_what_the_files_say(release: Release) -> None:
     document = _export(release).document
     revision = release.tree.revision
     lock = json.loads(release.files.lock)
-    made = release.repository.git_command(
-        "for-each-ref", "--format=%(taggerdate:unix)", "refs/tags"
-    ).stdout
     assert document["repository"] == REPOSITORY
     assert "package" not in document
     assert document["visibility"] == "public"
-    assert document["date"] == datetime.fromtimestamp(int(made), UTC).date().isoformat()
+    assert document["date"] == "2026-12-31"
     assert document["deployable_and_sellable"] is True
     assert document["rehearsal"] is True
     assert document["receipts"] == [jcs_sha256({"a": 2, "b": 1})]
@@ -280,8 +286,12 @@ def test_what_is_not_proven_is_planned(
             Parts(claims=_claims(test_coverage={"path": "coverage.json", "value": "98%"})),
             " measurement mismatch$",
         ),
-        (Parts(tag=None), "there is no release tag v1.2.0"),
-        (Parts(tag="v1.1.0"), "there is no release tag v1.2.0"),
+        (_dated(""), "CHANGELOG.md needs one section ## .1.2.0. - YYYY-MM-DD"),
+        (_dated("## [1.1.0] - 2026-12-31\n"), "CHANGELOG.md needs one section"),
+        (_dated("## [1.2.0] - Unreleased\n"), "CHANGELOG.md needs one section"),
+        (_dated("## [1.2.0] - 2026-12-31 [YANKED]\n"), "CHANGELOG.md needs one section"),
+        (_dated("## [1.2.0] - 2026-12-31\n" * 2), "CHANGELOG.md needs one section"),
+        (_dated("## [1.2.0] - 2026-13-31\n"), "month must be in 1..12"),
         (Parts(profile={"deployable_and_sellable": None}), "leaves deployable_and_sellable open"),
         (Parts(name="other"), "^the audit is for other, the captures anulum/demo$"),
     ],
@@ -475,31 +485,42 @@ def test_a_real_audit_is_no_rehearsal(release: Release) -> None:
 
 
 @pytest.mark.parametrize("arguments", [("--no-annotate",), ("--annotate", "--message", "x")])
-def test_only_an_annotated_tag_of_the_commit_gives_the_date(
+def test_the_tag_can_hold_the_documents_of_the_release(
     tmp_path: Path, arguments: tuple[str, ...]
 ) -> None:
-    """A light tag holds no date, and a tag of another commit dates another release."""
-    release = build_release(tmp_path / "demo", Parts(tag=None))
-    target = [release.tree.revision]
-    if "--annotate" in arguments:
-        release.repository.write_text("later.txt", "later\n")
-        target = [release.repository.commit()]
-    release.repository.git_command("tag", *arguments, "v1.2.0", *target)
-    with pytest.raises(ValueError, match=r"^v1\.2\.0 is not an annotated tag of the commit$"):
-        _export(release)
+    """The documents are made and committed first, so every address in them exists in the tag."""
+    release = build_release(tmp_path / "demo")
+    document = _export(release).document
+    revision = release.tree.revision
+    staged = generate(release.tree.path, json.loads(json.dumps(document)), revision=revision)
+    for name, data in staged.items():
+        release.repository.write_text(name, data.decode())
+    release.repository.commit()
+    release.repository.git_command("tag", *arguments, "v1.2.0")
+    links = json.loads(staged["discoverability.json"])["links"].values()
+    base = f"https://github.com/{REPOSITORY}/blob/v1.2.0/"
+    linked = {address.removeprefix(base) for address in links}
+    assert linked == {"COMPLIANCE.md", "PRACTICES.md"}
+    tagged = release.repository.git_command("ls-tree", "--name-only", "v1.2.0").stdout
+    assert linked <= set(tagged.split())
+    assert _export(release).document == document
 
 
-def test_the_date_is_the_utc_day_of_the_tag(release: Release, tmp_path: Path) -> None:
-    """A tag made shortly after midnight in Zurich belongs to the day before in UTC."""
-    other = build_release(tmp_path / "demo", Parts(tag=None))
-    tag = (
-        f"object {other.tree.revision}\ntype commit\ntag v1.2.0\n"
-        "tagger Release <release@example.org> 1798757400 +0100\n\nrelease\n"
+def test_a_version_that_another_commit_released_is_refused(tmp_path: Path) -> None:
+    """A commit after the release still names its version until somebody raises it."""
+    first = build_release(tmp_path / "demo", Parts(tag="v1.2.0"))
+    assert _export(first).document["date"] == "2026-12-31"
+    first.repository.write_text("later.txt", "later\n")
+    revision = first.repository.commit()
+    files = first.with_json("audit", commit_sha=revision)
+    files = replace(
+        files,
+        jobs=first.with_json("jobs", revision=revision).jobs,
+        snapshot=first.with_json("snapshot", revision=revision).snapshot,
     )
-    path = other.repository.write_text("../tag.txt", tag)
-    made = other.repository.git_command("hash-object", "-t", "tag", "-w", str(path))
-    other.repository.git_command("update-ref", "refs/tags/v1.2.0", made.stdout.strip())
-    assert _export(other).document["date"] == "2026-12-31"
+    tree = read_release_commit(first.tree.path, files)
+    with pytest.raises(ValueError, match=r"^v1\.2\.0 is another release, its history lacks"):
+        export_release(tree, files, claims_path=CLAIMS)
 
 
 @pytest.mark.parametrize(

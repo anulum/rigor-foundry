@@ -13,9 +13,10 @@ to name the same commit. No status is stated by hand: ``release_claims`` derives
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import date
 from pathlib import Path
 from typing import Final, cast
 
@@ -45,6 +46,10 @@ from .tier0_result import TIER0_RESULT_SCHEMA
 
 Document = Mapping[str, object]
 _SOURCES: Final = ("openssf", "ssdf")
+_SECTION: Final = re.compile(
+    r"^## \[([^\]\n]+)\] - ([0-9]{4}-[0-9]{2}-[0-9]{2})[ \t\r]*$", re.MULTILINE
+)
+"""The heading of a released version in a changelog, with its name and its day."""
 
 
 class ReleaseExportError(ValueError):
@@ -182,20 +187,15 @@ def _input_digests(files: ReleaseFiles, claims: bytes) -> dict[str, str | None]:
 
 
 def _release_date(tree: CommittedTree, version: str) -> str:
-    """Return the UTC date of the annotated tag of a version, which has to name the commit."""
+    """Return the day that the changelog of the commit gives the release of a version."""
     name = f"v{version}"
-    if name not in tree.release_tags():
-        raise ReleaseExportError(f"there is no release tag {name}")
-    header = tree.runner.run(
-        tree.path, "-c", f"safe.directory={tree.path}", "cat-file", "-p", f"refs/tags/{name}"
-    ).stdout.split(b"\n\n", 1)[0]
-    parts = (line.partition(b" ") for line in header.splitlines())
-    fields = {key: value for key, _, value in parts}
-    named = (fields.get(b"object"), fields.get(b"type"), fields.get(b"tag"))
-    if named != (tree.revision.encode(), b"commit", name.encode()):
-        raise ReleaseExportError(f"{name} is not an annotated tag of the commit")
-    seconds = int(fields[b"tagger"].rsplit(b" ", 2)[1])
-    return datetime.fromtimestamp(seconds, UTC).date().isoformat()
+    tagged = tree.release_tags().get(name)
+    if tagged is not None and not tree.is_ancestor(tree.revision, tagged):
+        raise ReleaseExportError(f"{name} is another release, its history lacks the commit")
+    days = [day for named, day in _SECTION.findall(tree.show("CHANGELOG.md")) if named == version]
+    if len(days) != 1:
+        raise ReleaseExportError(f"CHANGELOG.md needs one section ## [{version}] - YYYY-MM-DD")
+    return date.fromisoformat(days[0]).isoformat()
 
 
 def _facts(
@@ -280,9 +280,10 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
     ------
     ReleaseExportError
         When the files name different commits, repositories or inputs, the lock was not
-        resolved with the facts that the audit used, the commit has no annotated release
-        tag of its version, the lock leaves out a control that the audit applies or
-        leaves open, or the claims do not cover the lock.
+        resolved with the facts that the audit used, the changelog of the commit does not
+        date its version, the tag of that version names a history without the commit, the
+        lock leaves out a control that the audit applies or leaves open, or the claims do
+        not cover the lock.
 
     Notes
     -----

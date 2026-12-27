@@ -35,9 +35,20 @@ rigor release-export --root CHECKOUT \
 
 Exit 0 writes the file and prints the status of every claim with its reason. Exit 2 writes
 nothing and says why. The export is refused when the files name different commits or
-repositories, or when a file is not the one that the audit read. The date is the UTC day of
-the annotated tag for the release version in the selected manifest. Without such a tag
-on the commit there is no export.
+repositories, or when a file is not the one that the audit read.
+
+The date is the day in `CHANGELOG.md` of the commit, in the heading
+`## [X.Y.Z] - YYYY-MM-DD` for the version in the selected manifest. Without exactly one
+such heading there is no export. The tag comes last:
+
+1. Audit the release commit and make the documents.
+2. Commit the documents and nothing else.
+3. Tag this second commit as `vX.Y.Z`. The addresses in the documents point into the tag, so
+   the tag has to hold them.
+
+The documents and their signed statement speak about the audited commit, the parent of the
+tagged one. When the tag exists already, its history has to hold the audited commit.
+Otherwise the version belongs to another release, and the export is refused.
 
 ### Claims file
 
