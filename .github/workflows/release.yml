@@ -53,10 +53,17 @@ jobs:
       - name: Compare the files with their list
         working-directory: release-files
         run: sha256sum --check --strict SHA256SUMS
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-notes
+          path: release-notes/
+      # The next action goes on without a text when it cannot read the file.
+      - name: Require the text of the release
+        run: test -s release-notes/release-notes.md
       - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           draft: true
-          generate_release_notes: true
+          body_path: release-notes/release-notes.md
           fail_on_unmatched_files: true
           files: |
             release-files/*

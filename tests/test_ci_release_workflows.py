@@ -74,10 +74,31 @@ def test_a_version_tag_of_the_owner_is_the_only_caller() -> None:
     assert not any(step.get("uses", "").startswith("actions/checkout@") for step in draft["steps"])
     assert draft["steps"][-1]["with"] == {
         "draft": True,
-        "generate_release_notes": True,
+        "body_path": "release-notes/release-notes.md",
         "fail_on_unmatched_files": True,
         "files": "release-files/*\nrelease-provenance/*\n",
     }
+
+
+def test_the_draft_carries_the_text_of_the_changelog(tmp_path: Path) -> None:
+    """The build writes the text where the draft reads it, and a missing text stops the draft."""
+    build = read_workflow(ROOT / BUILD_RELEASE_WORKFLOW)["jobs"]["build"]["steps"]
+    draft = read_workflow(ROOT / RELEASE_WORKFLOW)["jobs"]["release"]["steps"]
+    (check,) = [step for step in build if "tools.check_changelog" in step.get("run", "")]
+    assert '--notes "$RUNNER_TEMP/release-notes.md"' in check["run"]
+    assert build[-1]["with"] == {
+        "name": "release-notes",
+        "path": "${{ runner.temp }}/release-notes.md",
+        "if-no-files-found": "error",
+    }
+    assert draft[4]["with"] == {"name": "release-notes", "path": "release-notes/"}
+    text = tmp_path / draft[-1]["with"]["body_path"]
+    assert _run(draft[5], tmp_path) == 1
+    text.parent.mkdir()
+    text.write_text("", encoding="utf-8")
+    assert _run(draft[5], tmp_path) == 1
+    text.write_text("### Added\n", encoding="utf-8")
+    assert _run(draft[5], tmp_path) == 0
 
 
 def test_every_file_that_the_draft_holds_is_signed() -> None:

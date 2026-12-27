@@ -18,7 +18,7 @@ from hang_guard import HANG_GUARD_SECONDS
 from repository_audit_git_repository import GitRepository
 
 from tools._repository import ROOT
-from tools.check_changelog import changelog_reports, main
+from tools.check_changelog import changelog_reports, main, release_notes
 
 _README = (ROOT / "changelog.d/README.md").read_text(encoding="utf-8")
 _HEADER = _README[: _README.index("# Change fragments")]
@@ -71,6 +71,11 @@ def test_the_fragments_of_this_repository_are_ready() -> None:
             "+a.added.md",
             f"{_HEADER}- [a][b]\n\n[b]: ../docs/a.md\n",
             "the link to ../docs/a.md needs its full address",
+        ),
+        (
+            "+a.added.md",
+            f"{_HEADER}- One.\n\n  ```bash\n  ls\n  ```\n",
+            "the text of a release joins the lines, so it cannot hold a code block",
         ),
     ],
 )
@@ -168,8 +173,10 @@ def test_a_real_release_collects_the_fragments_in_order(
     assert main(["--root", str(root), "--release", "1.0.0"]) == 1
     left = "changelog.d: run towncrier build before the release of 1.0.0\n"
     assert capsys.readouterr().err == left
-    assert main(["--root", str(root)]) == 1
+    notes = tmp_path / "notes.md"
+    assert main(["--root", str(root), "--notes", str(notes)]) == 1
     assert "the section of version 1.1.0 must come first" in capsys.readouterr().err
+    assert not notes.exists()
     subprocess.run(
         [
             sys.executable,
@@ -193,10 +200,49 @@ def test_a_real_release_collects_the_fragments_in_order(
         "README.md",
         "template.md.j2",
     ]
-    assert main(["--root", str(root), "--release", "1.1.0"]) == 0
+    assert main(["--root", str(root), "--release", "1.1.0", "--notes", str(notes)]) == 0
     assert capsys.readouterr().out == (
         "The change fragments and CHANGELOG.md are ready for a release\n"
     )
+    assert notes.read_text(encoding="utf-8") == (
+        "### Added\n\n- New thing.\n  - Part.\n- Second.\n\n### Security\n\n- Safe.\n"
+    )
+
+
+def test_the_text_of_a_release_keeps_its_paragraphs() -> None:
+    """Only a line end inside a paragraph goes; an older section without entries is short."""
+    section = "\n## [1.1.0] - 2027-01-02\n\n### Added\n\n- One\n  two.\n\n  Three\n  four.\n"
+    assert release_notes(section) == "### Added\n\n- One two.\n\n  Three four.\n"
+    assert release_notes("") == "\n"
+
+
+@pytest.mark.parametrize(("extra", "refused"), [(0, False), (1, True)])
+def test_a_text_that_github_would_cut_is_refused(
+    tmp_path: Path, extra: int, refused: bool
+) -> None:
+    """The limit holds for the fragments of the next release and for the released section.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Where the repositories are.
+    extra : int
+        The characters above the limit.
+    refused : bool
+        Whether the text is too long.
+    """
+    entry = "- " + "a" * (125_000 + extra - len("### Added\n\n- \n")) + "\n"
+    ahead = _repository(tmp_path / "ahead", **{"+a.added.md": f"{_HEADER}{entry}"})
+    section = f"\n## [1.1.0] - 2027-01-02\n\n### Added\n\n{entry}"
+    done = _repository(
+        tmp_path / "done",
+        version="1.1.0",
+        changelog=_RELEASED.replace(_MARKER, f"{_MARKER}{section}"),
+    )
+    text = f"the text of the release has {125_000 + extra} characters and GitHub takes 125000"
+    expected = (text,) if refused else ()
+    assert changelog_reports(ahead.root) == expected
+    assert changelog_reports(done.root, release="1.1.0") == expected
 
 
 def test_a_folder_that_is_no_repository_is_refused(

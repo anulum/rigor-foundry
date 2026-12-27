@@ -39,4 +39,7 @@ python -m tools.check_changelog --release X.Y.Z
 ```
 
 The first command writes the section and removes the fragments. The second fails when a
-fragment is left or the version has no section. The release workflow repeats it for the tag.
+fragment is left or the version has no section. The release workflow repeats it for the tag,
+and the section becomes the text of the release on GitHub. GitHub takes 125,000 characters
+and shows each line end as a line break. So `--notes FILE` joins the lines of an entry, and a
+fragment holds no code block.

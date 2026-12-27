@@ -14,6 +14,7 @@ release.
 
 The newest section of ``CHANGELOG.md`` is the version of ``pyproject.toml``, so nobody can
 write an entry past the fragments. With ``--release VERSION`` no fragment may be left either.
+``--notes FILE`` writes the newest section as the text of the release on GitHub.
 
 The patterns of the header and of the links, and the check for a release, come from the
 fragment check of SYNAPSE CHANNEL and keep its licence.
@@ -46,6 +47,50 @@ _LINK: Final = re.compile(r"\]\(\s*<?([^)\s>]+)|^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)
 """The target of a Markdown link, in the text or in a definition."""
 _FULL_ADDRESS: Final = re.compile(r"(?:https?://|mailto:)")
 _DRAFT: Final = ("build", "--draft", "--version=0.0.0", "--date=2000-01-01")
+_NEXT_SECTION: Final = re.compile(r"(?<=\n)\n(?=## \[)")
+_WRAPPED: Final = re.compile(r"(?<=\S)\n +(?!- )(?=\S)")
+"""A line end inside a paragraph of a list entry, with the indentation of the next line."""
+_NOTES_LIMIT: Final = 125_000
+"""The characters that GitHub takes as the text of a release."""
+
+
+def newest_section(root: Path = ROOT) -> str:
+    """Return the newest section of the changelog with its heading.
+
+    Parameters
+    ----------
+    root : Path, default=ROOT
+        The repository.
+
+    Returns
+    -------
+    str
+        Everything between the line where towncrier writes and the next section; empty when
+        that line is not there exactly once.
+    """
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    settings = project["tool"]["towncrier"]
+    changelog = (root / settings["filename"]).read_text(encoding="utf-8")
+    _, *parts = changelog.split(settings["start_string"])
+    return _NEXT_SECTION.split(parts[0])[0] if len(parts) == 1 else ""
+
+
+def release_notes(section: str) -> str:
+    """Return a section of the changelog as the text of a release on GitHub.
+
+    Parameters
+    ----------
+    section : str
+        The section with its heading, which the title of the release repeats.
+
+    Returns
+    -------
+    str
+        The entries with one line for each paragraph, because GitHub shows every line end
+        of a release text as a line break.
+    """
+    _, _, entries = section.strip().partition("\n")
+    return _WRAPPED.sub(" ", entries.strip()) + "\n"
 
 
 def fragment_reports(name: str, text: str, draft: str) -> list[str]:
@@ -74,6 +119,8 @@ def fragment_reports(name: str, text: str, draft: str) -> list[str]:
         reports.append("the header of seven lines and an empty line must come first")
     elif not entries.startswith("- "):
         reports.append("the entries must be a list")
+    elif "```" in entries:
+        reports.append("the text of a release joins the lines, so it cannot hold a code block")
     elif entries.strip() not in draft:
         reports.append("the release would not hold these entries as they are written")
     reports += [
@@ -119,11 +166,14 @@ def changelog_reports(root: Path = ROOT, *, release: str | None = None) -> tuple
     ]
     if release and fragments:
         reports.append(f"{FRAGMENTS}: run towncrier build before the release of {release}")
-    changelog = (root / settings["filename"]).read_text(encoding="utf-8")
-    _, *parts = changelog.split(settings["start_string"])
-    released = parts[0] if len(parts) == 1 else ""
+    newest = newest_section(root)
+    size = len(release_notes(newest if release else completed.stdout))
+    if size > _NOTES_LIMIT:
+        reports.append(
+            f"the text of the release has {size} characters and GitHub takes {_NOTES_LIMIT}"
+        )
     version = release or project["project"]["version"]
-    if not released.startswith(f"\n## [{version}] - "):
+    if not newest.startswith(f"\n## [{version}] - "):
         reports.append(
             f"{settings['filename']}: the section of version {version} must come first after "
             "the one line where towncrier writes; an unreleased change belongs into a fragment"
@@ -137,7 +187,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     Parameters
     ----------
     argv : Sequence[str] | None, default=None
-        ``[--root PATH] [--release VERSION]``; None reads the process arguments.
+        ``[--root PATH] [--release VERSION] [--notes FILE]``; None reads the process
+        arguments.
 
     Returns
     -------
@@ -147,9 +198,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--release", metavar="VERSION")
+    parser.add_argument("--notes", type=Path, metavar="FILE")
     arguments = parser.parse_args(argv)
+    root = arguments.root.resolve()
     try:
-        reports = changelog_reports(arguments.root.resolve(), release=arguments.release)
+        reports = changelog_reports(root, release=arguments.release)
+        if arguments.notes and not reports:
+            arguments.notes.write_text(release_notes(newest_section(root)), encoding="utf-8")
     except (OSError, UnicodeError, RepositoryError) as error:
         print(error, file=sys.stderr)
         return 1
