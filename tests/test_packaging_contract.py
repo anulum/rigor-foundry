@@ -355,12 +355,12 @@ def test_the_image_carries_every_licence_of_the_package(tmp_path: Path) -> None:
 
 
 def test_an_image_follows_a_published_release_and_is_scanned_before_its_signature() -> None:
-    """A tag alone publishes no image, and a run that publishes one is not cancelled."""
+    """A pushed tag publishes no image, and no other run for the tag cancels the publication."""
     workflow = read_workflow(ROOT / ".github/workflows/docker.yml")
     assert workflow["on"]["push"] == {"branches": ["main"]}
     assert workflow["on"]["release"] == {"types": ["published"]}
     assert workflow["concurrency"]["cancel-in-progress"] == (
-        "${{ github.event_name != 'release' }}"
+        "${{ !startsWith(github.ref, 'refs/tags/') }}"
     )
     jobs = workflow["jobs"]
     assert "github.event_name == 'release'" in jobs["publish"]["if"].split(" && ")
@@ -392,9 +392,9 @@ def test_the_image_is_signed_apart_from_its_build_and_then_checked() -> None:
     }
     used = [step["uses"].split("@")[0] for step in sign["steps"] if "uses" in step]
     assert "actions/checkout" not in used
-    assert [step["run"] for step in sign["steps"] if "run" in step] == [
-        'cosign sign --yes "$IMAGE@$IMAGE_DIGEST"'
-    ]
+    signature, tags = (step["run"] for step in sign["steps"] if "run" in step)
+    assert signature == 'cosign sign --yes "$IMAGE@$IMAGE_DIGEST"'
+    assert tags == sign["steps"][-1]["run"]
     subjects = [step["with"] for step in sign["steps"] if "/attest" in step.get("uses", "")]
     digest = "${{ needs.publish.outputs.digest }}"
     assert [subject["subject-digest"] for subject in subjects] == [digest, digest]

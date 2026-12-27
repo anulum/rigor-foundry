@@ -153,3 +153,51 @@ def test_the_tags_of_the_image_wait_for_the_comparison() -> None:
     assert read + 1 < names.index("meta") < names.index("build")
     flavor = steps[names.index("meta")]["with"]["flavor"]
     assert flavor == "latest=${{ steps.newest.outputs.latest }}"
+
+
+def test_an_image_needs_the_provenance_that_the_packages_need() -> None:
+    """The container and PyPI ask GitHub for the same signer, commit, tag and runner."""
+    steps = read_workflow(_WORKFLOW)["jobs"]["publish"]["steps"]
+    step = _container_step("publish", "Require the provenance of the release")
+    build = next(item for item in steps if item.get("id") == "build")
+    assert steps.index(step) < steps.index(build)
+    packages = read_workflow(ROOT / ".github/workflows/publish.yml")["jobs"]["pypi"]["steps"]
+    (other,) = (item["run"] for item in packages if "gh attestation verify" in item.get("run", ""))
+
+    def flags(script: str) -> list[str]:
+        """Return the options of the verification, with one name for the tag."""
+        command = script.replace("\\\n", " ").partition("gh attestation verify ")[2]
+        return command.replace("$RELEASE_TAG", "$GITHUB_REF_NAME").splitlines()[0].split()
+
+    ours, theirs = flags(step["run"]), flags(other)
+    assert ours[0] == '"$RUNNER_TEMP/release/SHA256SUMS"'
+    assert ours[ours.index("--signer-workflow") :] == theirs[theirs.index("--signer-workflow") :]
+    signer = read_workflow(ROOT / ".github/workflows/build-release.yml")["jobs"]["sign"]
+    (subject,) = (item for item in signer["steps"] if item.get("id") == "provenance")
+    assert subject["with"]["subject-path"] == "release-files/*"
+
+
+def test_an_image_has_no_tag_before_its_signature() -> None:
+    """The build pushes a digest alone, and the last step of the signing job names it."""
+    jobs = read_workflow(_WORKFLOW)["jobs"]
+    (build,) = (step for step in jobs["publish"]["steps"] if step.get("id") == "build")
+    assert not {"tags", "push", "load"} & build["with"].keys()
+    assert "push-by-digest=true" in build["with"]["outputs"].split(",")
+    assert jobs["publish"]["outputs"]["tags"] == "${{ steps.meta.outputs.tags }}"
+    names = [step.get("name") for step in jobs["sign"]["steps"]]
+    assert names[-2:] == ["Sign the image", "Give the signed image its tags"]
+
+
+@pytest.mark.parametrize(
+    ("name", "job"),
+    [
+        ("Give the signed image its tags", "sign"),
+        ("Require that every tag names the signed image", "verify"),
+    ],
+)
+def test_the_throwaway_image_proves_the_commands_for_the_tags(name: str, job: str) -> None:
+    """Every push runs the same script against two registries of its own."""
+    tried, published = _container_step("referrers", name), _container_step(job, name)
+    assert tried["run"] == published["run"]
+    assert published["env"] == {"TAGS": "${{ needs.publish.outputs.tags }}"}
+    assert len(tried["env"]["TAGS"].splitlines()) == 2

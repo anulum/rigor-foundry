@@ -8,8 +8,9 @@
 
 name: Container
 
-# The image follows a release that its owner has published. The files of that release were
-# built twice, compared and signed before, so no image exists of a release that failed.
+# The image follows a release that its owner has published. The job `publish` requires the
+# signed provenance that `build-release.yml` makes at the end, so a release that failed or
+# that somebody made by hand gets no image.
 on:
   pull_request:
     branches: [main]
@@ -24,7 +25,7 @@ permissions:
 
 concurrency:
   group: container-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'release' }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   smoke:
@@ -131,6 +132,33 @@ jobs:
           python3 -m tools.check_image_referrers --registry http://localhost:5000 \
             --repository "${IMAGE#*/}" --digest "$IMAGE_DIGEST" \
             --require provenance --require sbom --require signature
+      # The job `sign` gives the image its tags in the same way.
+      - name: Give the signed image its tags
+        env:
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          TAGS: |-
+            localhost:5000/anulum/referrers-smoke:v1
+            localhost:5000/anulum/referrers-smoke:latest
+        run: |
+          set -euo pipefail
+          tags=()
+          while IFS= read -r tag; do tags+=(--tag "$tag"); done <<< "$TAGS"
+          docker buildx imagetools create --prefer-index=false "${tags[@]}" "$IMAGE@$IMAGE_DIGEST"
+      - name: Require that every tag names the signed image
+        env:
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          TAGS: |-
+            localhost:5000/anulum/referrers-smoke:v1
+            localhost:5000/anulum/referrers-smoke:latest
+        run: |
+          set -euo pipefail
+          while IFS= read -r tag; do
+            named="$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}')"
+            if test "$named" != "$IMAGE_DIGEST"; then
+              echo "::error::$tag names $named and not the signed image $IMAGE_DIGEST"
+              exit 1
+            fi
+          done <<< "$TAGS"
 
   publish:
     if: >-
@@ -147,6 +175,7 @@ jobs:
       packages: write
     outputs:
       digest: ${{ steps.build.outputs.digest }}
+      tags: ${{ steps.meta.outputs.tags }}
     steps:
       - name: Harden the runner (egress audit)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -157,6 +186,21 @@ jobs:
           persist-credentials: false
       - name: Validate exact release tag
         run: python -m tools.check_release_tag "$GITHUB_REF_NAME"
+      # The list of the files is itself a subject of the provenance, so the two are enough.
+      - name: Require the provenance of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          commit="$(git rev-parse HEAD)"
+          bundle="rigor-foundry-$GITHUB_REF_NAME-provenance.sigstore.json"
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --dir "$RUNNER_TEMP/release" --pattern SHA256SUMS --pattern "$bundle"
+          gh attestation verify "$RUNNER_TEMP/release/SHA256SUMS" --repo "$GITHUB_REPOSITORY" \
+            --bundle "$RUNNER_TEMP/release/$bundle" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/build-release.yml" \
+            --signer-digest "$commit" --source-digest "$commit" \
+            --source-ref "refs/tags/$GITHUB_REF_NAME" --deny-self-hosted-runners
       # A release of an older line may follow a newer one. The tag `latest` of the image and
       # the mark of GitHub then have to stay with the newer one.
       - name: Read the published releases
@@ -213,12 +257,12 @@ jobs:
           # GitHub knows the licence of the file LICENSE alone, and the action would take it.
           labels: |
             org.opencontainers.image.licenses=Apache-2.0 AND AGPL-3.0-or-later
+      # Without a tag nobody finds an image that the scan refuses or that has no signature yet.
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          outputs: type=image,name=ghcr.io/anulum/rigor-foundry,push-by-digest=true,name-canonical=true,push=true
           labels: ${{ steps.meta.outputs.labels }}
           provenance: mode=max
           sbom: true
@@ -236,7 +280,7 @@ jobs:
           if-no-files-found: error
 
   # This job alone may sign. It checks nothing out and runs nothing of the repository; it
-  # gets the digest of the image and the SBOM.
+  # gets the digest of the image, its tags and the SBOM. The tags come last.
   sign:
     needs: publish
     runs-on: ubuntu-24.04
@@ -284,6 +328,14 @@ jobs:
           cosign-release: v3.1.7
       - name: Sign the image
         run: cosign sign --yes "$IMAGE@$IMAGE_DIGEST"
+      - name: Give the signed image its tags
+        env:
+          TAGS: ${{ needs.publish.outputs.tags }}
+        run: |
+          set -euo pipefail
+          tags=()
+          while IFS= read -r tag; do tags+=(--tag "$tag"); done <<< "$TAGS"
+          docker buildx imagetools create --prefer-index=false "${tags[@]}" "$IMAGE@$IMAGE_DIGEST"
 
   verify:
     needs: [publish, sign]
@@ -334,3 +386,15 @@ jobs:
           name: image-referrers
           path: image-referrers.json
           if-no-files-found: error
+      - name: Require that every tag names the signed image
+        env:
+          TAGS: ${{ needs.publish.outputs.tags }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r tag; do
+            named="$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}')"
+            if test "$named" != "$IMAGE_DIGEST"; then
+              echo "::error::$tag names $named and not the signed image $IMAGE_DIGEST"
+              exit 1
+            fi
+          done <<< "$TAGS"

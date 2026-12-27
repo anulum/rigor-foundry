@@ -444,12 +444,19 @@ publication workflow produces its own provenance and SBOM.
 ## Signed container image
 
 When a release is published, the container workflow builds `ghcr.io/anulum/rigor-foundry`
-from its tag. It scans the image that the registry holds and signs none with a known
-vulnerability of high severity that has a fix. A separate job then signs the digest of the
-image with cosign and attests its provenance and its SBOM. That job checks no source out and
-runs no code of the repository. The registry keeps all three as referrers of the digest. A
-last job, which has no right to write, verifies the signature and fails when one of the
-three is missing. An image without all three is not a finished one.
+from its tag. It first requires the signed provenance that the release workflow made for this
+tag and commit, so a release that somebody made by hand gets no image. It scans the image that
+the registry holds and signs none with a known vulnerability of high severity that has a fix.
+
+A separate job then signs the digest of the image with cosign and attests its provenance and
+its SBOM. That job checks no source out and runs no code of the repository. The registry keeps
+all three as referrers of the digest. Until then the image has no tag, and only this job gives
+it one. A last job, which has no right to write, verifies the signature, and fails when one of
+the three is missing or a tag names another image. An image without all three is not a finished
+one.
+
+A run that somebody starts by hand publishes nothing. When a publication failed, run its failed
+jobs again.
 
 The tag `latest` of the image names the newest published version. A release of an older line
 that follows a newer one gets its own tags alone. When GitHub marks such a release as the
