@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -282,6 +283,7 @@ def test_what_is_not_proven_is_planned(
         (Parts(tag=None), "there is no release tag v1.2.0"),
         (Parts(tag="v1.1.0"), "there is no release tag v1.2.0"),
         (Parts(profile={"deployable_and_sellable": None}), "leaves deployable_and_sellable open"),
+        (Parts(name="other"), "^the audit is for other, the captures anulum/demo$"),
     ],
 )
 def test_a_release_that_contradicts_itself_is_refused(
@@ -291,6 +293,58 @@ def test_a_release_that_contradicts_itself_is_refused(
     release = build_release(tmp_path / "demo", parts)
     with pytest.raises(ValueError, match=message):
         _export(release)
+
+
+def test_the_name_of_the_audited_repository_is_compared_without_case(tmp_path: Path) -> None:
+    """A checkout can write the name of its GitHub repository in capitals."""
+    export = _export(build_release(tmp_path / "demo", Parts(name="DEMO")))
+    assert export.document["repository"] == REPOSITORY
+
+
+def test_the_document_names_every_file_that_it_was_made_from(release: Release) -> None:
+    """Another audit or capture gives another document, even when it says the same."""
+    files, claims = release.files, release.tree.blob(CLAIMS)
+    assert claims is not None and files.standards_profile is not None
+    named = {
+        "audit": files.audit,
+        "claims": claims,
+        "jobs": files.jobs,
+        "lock": files.lock,
+        "profile": files.profile,
+        "registry": files.registry,
+        "snapshot": files.snapshot,
+        "standards_profile": files.standards_profile,
+    }
+    export = _export(release)
+    assert export.document["inputs"] == {
+        f"{name}_sha256": hashlib.sha256(data).hexdigest() for name, data in named.items()
+    }
+    later = _export(release, replace(files, jobs=files.jobs + b"\n"))
+    assert later.claims == export.claims
+    statements = [
+        generate(release.tree.path, item.document, revision=release.tree.revision)[
+            "conformance.intoto.json"
+        ]
+        for item in (export, later)
+    ]
+    digests = {json.loads(statement)["predicate"]["input_sha256"] for statement in statements}
+    assert len(digests) == 2
+
+
+def test_the_regulatory_trigger_is_the_one_of_the_repository_profile(tmp_path: Path) -> None:
+    """A repository that nobody sells is not turned into a product."""
+    parts = Parts(profile={"deployable_and_sellable": False})
+    export = _export(build_release(tmp_path / "demo", parts))
+    assert export.document["deployable_and_sellable"] is False
+    assert "core/market-law" not in _statuses(export)
+
+
+def test_a_release_without_a_standards_profile_says_so(tmp_path: Path) -> None:
+    """An input that the audit did not have stays empty and is not left out."""
+    inputs: Any = _export(build_release(tmp_path / "demo", Parts(standards=None))).document[
+        "inputs"
+    ]
+    assert inputs["standards_profile_sha256"] is None
 
 
 def test_a_job_that_failed_stops_the_export_although_no_status_needs_it(release: Release) -> None:

@@ -27,7 +27,7 @@ rigor release-export --root CHECKOUT \
 | Argument | File |
 | --- | --- |
 | claims | Path of the claims file in the commit, see below |
-| audit | Result of `rigor standards-audit`. Its commit is the one that is exported |
+| audit | Result of `rigor standards-audit`. Its commit is the one that is exported. The name of its repository has to be that of the captures, without the owner and without regard to case |
 | lock | The file that `rigor profile-lock` writes, an EffectiveProfileLock of schema 1.2. The repository, its kind and the digests of profile and registry must be those of the audit, and its tools those of the audit's adapter locks |
 | snapshot, jobs | Both files of `tools/capture_release_facts.py` for that commit |
 | profile, registry, standards-profile | The same files that the audit read. Leave standards-profile out when the audit had none |
@@ -102,6 +102,7 @@ SHA-256. Use the same repository and full Git commit ID throughout.
 | date | ISO calendar date |
 | deployable_and_sellable | Boolean regulatory trigger |
 | rehearsal | Boolean. True when a standard pack of the lock has no production signature |
+| inputs | Written by the release exporter: the SHA-256 of each file that it read, by its argument, such as `audit_sha256`. A file that the audit did not have is null, and the receipts have their own key. The generator does not read `inputs`. The statement binds it with the digest of the whole document |
 | receipts | Nonempty array of completion receipt digests |
 | lock | Complete serialised EffectiveProfileLock |
 | scan | Object with repository, revision, lock_digest and claims |

@@ -127,7 +127,7 @@ def _audit(files: ReleaseFiles, tree: CommittedTree) -> Document:
 
 
 def _visibility(files: ReleaseFiles, runs: HostedRuns, tree: CommittedTree) -> str:
-    """Return who can see the repository, refusing captures of another commit."""
+    """Return who can see the repository, refusing captures of another repository or commit."""
     snapshot = _object(files.snapshot, "settings snapshot")
     source = parse_snapshot_source(snapshot)
     if source is None:
@@ -136,6 +136,8 @@ def _visibility(files: ReleaseFiles, runs: HostedRuns, tree: CommittedTree) -> s
         raise ReleaseExportError("the settings snapshot and the hosted jobs need the same commit")
     if source.repository != runs.repository:
         raise ReleaseExportError("the settings snapshot and the hosted jobs differ in repository")
+    if runs.repository.rsplit("/", 1)[-1].casefold() != tree.name.casefold():
+        raise ReleaseExportError(f"the audit is for {tree.name}, the captures {runs.repository}")
     visibility = parse_snapshot_facts(snapshot)[0].visibility
     if visibility not in {"public", "private"}:
         raise ReleaseExportError(f"the visibility {visibility!r} is neither public nor private")
@@ -160,6 +162,23 @@ def _lock(files: ReleaseFiles, audit: Document) -> EffectiveProfileLock:
     if locks != used["adapter_locks_sha256"]:
         raise ReleaseExportError("the lock names other tools than the adapter locks of the audit")
     return lock
+
+
+def _input_digests(files: ReleaseFiles, claims: bytes) -> dict[str, str | None]:
+    """Return the SHA-256 of every file the export reads but the receipts, by its argument."""
+    read: dict[str, bytes | None] = {
+        "audit": files.audit,
+        "claims": claims,
+        "jobs": files.jobs,
+        "lock": files.lock,
+        "profile": files.profile,
+        "registry": files.registry,
+        "snapshot": files.snapshot,
+        "standards_profile": files.standards_profile,
+    }
+    return {
+        f"{name}_sha256": None if data is None else digest(data) for name, data in read.items()
+    }
 
 
 def _release_date(tree: CommittedTree, version: str) -> str:
@@ -305,6 +324,7 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
         "date": _release_date(tree, metadata["version"]),
         "deployable_and_sellable": sellable,
         "rehearsal": audit["dry_run"],
+        "inputs": _input_digests(files, committed),
         "receipts": [
             jcs_sha256(_object(receipt, "completion receipt")) for receipt in files.receipts
         ],

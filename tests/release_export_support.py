@@ -146,6 +146,7 @@ CONTROLS = {
 class Parts:
     """What a test changes; the defaults give a release that is exported.
 
+    ``name`` is the repository that the audit, its profile and the lock name.
     ``facts`` changes the repository facts of the lock; None leaves them out.
     ``audited_tools`` are the adapter locks that the audit reads; None gives it none.
     ``locked_tools`` are the tools that the lock names.
@@ -164,6 +165,7 @@ class Parts:
     waived: frozenset[str] = frozenset()
     accepted: frozenset[str] = frozenset()
     tag: str | None = "v1.2.0"
+    name: str = "demo"
     facts: Mapping[str, str] | None = field(default_factory=dict)
     audited_tools: tuple[AdapterLock, ...] | None = (scanner(),)
     locked_tools: tuple[AdapterLock, ...] = (scanner(),)
@@ -278,8 +280,8 @@ def build_release(root: Path, parts: Parts | None = None) -> Release:
     revision = repository.commit()
     if parts.tag is not None:
         repository.git_command("tag", "--annotate", "--message", "release", parts.tag)
-    tree = read_committed_tree(GitRunner(), "demo", root, RepoKind.FLAGSHIP)
-    profile_data = json.dumps(profile(**parts.profile)).encode()
+    tree = read_committed_tree(GitRunner(), parts.name, root, RepoKind.FLAGSHIP)
+    profile_data = json.dumps(profile(**{"repository": parts.name, **parts.profile})).encode()
     claimed = None if parts.standards is None else sources[STANDARDS].encode()
     tools = (
         None if parts.audited_tools is None else render_adapter_locks(parts.audited_tools).encode()
@@ -288,7 +290,11 @@ def build_release(root: Path, parts: Parts | None = None) -> Release:
     audit = audit_standards(
         StandardsInputs(
             tier0=tier0_result_for(
-                revision, parts.cells, unjudged=parts.unjudged, languages=parts.languages
+                revision,
+                parts.cells,
+                parts.name,
+                unjudged=parts.unjudged,
+                languages=parts.languages,
             ),
             tree=tree,
             registry_data=registry_bytes(REGISTRY),

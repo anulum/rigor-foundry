@@ -17,19 +17,30 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from release_export_support import CLAIMS, REGISTRY, Release, build_release, scanner
+from release_export_support import (
+    CLAIMS,
+    REGISTRY,
+    STANDARDS,
+    Release,
+    build_release,
+    scanner,
+)
 from signing_fixtures import trust_store
 from standards_support import (
     DECISION_SHA256,
     DECISION_TEXT,
     DRY_RUN_VERSION,
+    TIER0_PROFILE_BYTES,
+    TIER0_PROFILE_SHA256,
     compile_pack,
     profile,
     registry_bytes,
     registry_sha256,
 )
+from test_standards_publication import decision_document
 
 from rigor_foundry.cli import main
+from rigor_foundry.conformance import OUTPUTS, STATEMENT, digest, encode
 from rigor_foundry.effective_profile import EffectiveProfileLock
 from rigor_foundry.profile_locking import LockFiles, lock_profile
 from rigor_foundry.project_profile import (
@@ -42,7 +53,9 @@ from rigor_foundry.project_profile import (
 )
 from rigor_foundry.release_export import export_release
 from rigor_foundry.standard_pack import StandardPack
+from rigor_foundry.standards_applicability import parse_repository_profile
 from rigor_foundry.standards_assessment import render_adapter_locks
+from rigor_foundry.standards_publication import repository_profile_digest
 from rigor_foundry.standards_registry import PINNED_REGISTRY_SHA256
 
 NOW = "2026-07-15T12:00:00Z"
@@ -277,3 +290,87 @@ def test_the_export_takes_the_lock_of_the_command(tmp_path: Path) -> None:
     exported = export_release(release.tree, made, claims_path=CLAIMS)
     expected = export_release(release.tree, release.files, claims_path=CLAIMS)
     assert exported.claims == expected.claims
+
+
+def _decision(release: Release) -> bytes:
+    """Return a publication decision for the commit and the repository profile of a release."""
+    facts = parse_repository_profile(json.loads(release.files.profile))
+    return json.dumps(
+        decision_document(
+            commit_sha=release.tree.revision,
+            tier0_profile_sha256=TIER0_PROFILE_SHA256,
+            repository_profile_digest=repository_profile_digest(facts),
+        )
+    ).encode()
+
+
+def test_the_commands_lead_from_the_audit_to_the_documents(tmp_path: Path) -> None:
+    """The audit, the lock, the export and the staging run on one commit, each from files."""
+    release = build_release(tmp_path / "demo")
+    files = replace(_files(), repository_profile=release.files.profile)
+    folder = tmp_path / "files"
+    folder.mkdir()
+    assert files.adapters is not None and release.files.standards_profile is not None
+    contents = {
+        "tier0": TIER0_PROFILE_BYTES,
+        "registry": files.registry,
+        "profile": files.repository_profile,
+        "trust": files.trust_store,
+        "adapters": files.adapters,
+        "decision": _decision(release),
+        "standards": release.files.standards_profile,
+        "snapshot": release.files.snapshot,
+        "jobs": release.files.jobs,
+        "receipt": release.files.receipts[0],
+        **{f"pack{number}": data for number, data in enumerate(files.packs)},
+    }
+    for name, data in contents.items():
+        (folder / name).write_bytes(data)
+
+    def run(command: str, *options: str, **named: str) -> None:
+        """Run a command with options and with arguments that name files of the folder."""
+        paths = [(name.replace("_", "-"), str(folder / file)) for name, file in named.items()]
+        assert main([command, *options, *(part for n, p in paths for part in (f"--{n}", p))]) == 0
+
+    root = str(release.tree.path)
+    packs = [part for number in range(3) for part in ("--pack", str(folder / f"pack{number}"))]
+    run(
+        "standards-audit",
+        *("--repository", root, "--profile-sha256", TIER0_PROFILE_SHA256, "--dry-run"),
+        *("--registry-sha256", REGISTRY_PIN, "--standards-profile-path", STANDARDS, *packs),
+        profile="tier0",
+        snapshot="snapshot",
+        registry="registry",
+        repository_profile="profile",
+        trust_store="trust",
+        adapter_locks="adapters",
+        publication_decision="decision",
+        out="audit.json",
+    )
+    assert Command(folder, files).run() == 0
+    run(
+        "release-export",
+        *("--root", root, "--claims", CLAIMS),
+        audit="audit.json",
+        lock="lock.json",
+        snapshot="snapshot",
+        jobs="jobs",
+        profile="profile",
+        registry="registry",
+        standards_profile="standards",
+        receipt="receipt",
+        output="input.json",
+    )
+    run("release-stage", "--root", root, input="input.json", output="staged")
+
+    audit = (folder / "audit.json").read_bytes()
+    document = json.loads((folder / "input.json").read_bytes())
+    statement = json.loads((folder / "staged" / STATEMENT).read_bytes())
+    decided = json.loads(audit)["inputs"]["publication_decision_sha256"]
+    assert decided == digest(contents["decision"])
+    assert document["inputs"]["audit_sha256"] == digest(audit)
+    assert document["deployable_and_sellable"] is True
+    assert {path.name for path in (folder / "staged").iterdir()} == set(OUTPUTS)
+    predicate = statement["predicate"]
+    assert predicate["input_sha256"] == digest(encode(document))
+    assert (predicate["revision"], predicate["rehearsal"]) == (release.tree.revision, True)
