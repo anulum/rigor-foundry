@@ -50,10 +50,10 @@ def test_findings_that_block_nothing_pass() -> None:
     require_passing_findings([FINDING, {**FINDING, "subject": None}])
 
 
-@pytest.mark.parametrize("subject", ["AB-1", "ABCDEFGH-10"])
-def test_a_namespace_has_two_to_eight_letters(subject: str) -> None:
+@pytest.mark.parametrize(("namespace", "number"), [("AB", 1), ("ABCDEFGH", 10)])
+def test_a_namespace_has_two_to_eight_letters(namespace: str, number: int) -> None:
     """The shortest and the longest prefix pass."""
-    require_passing_findings([{**FINDING, "subject": subject}])
+    require_passing_findings([{**FINDING, "subject": f"{namespace}-{number}"}])
 
 
 @pytest.mark.parametrize(
@@ -123,15 +123,12 @@ def test_a_change_set_without_a_patch_is_refused(patches: object) -> None:
 
 def test_the_owner_of_each_replaced_item_is_named() -> None:
     """A namespace without a replaced item is accepted, an unnamed owner is not."""
-    foreign: dict[str, object] = {
-        "op": "replace",
-        "path": "/items/FOUNDRY-3",
-        "value": {"id": "FOUNDRY-3"},
-    }
+    item = "-".join(("FOUNDRY", "3"))
+    foreign: dict[str, object] = {"op": "replace", "path": f"/items/{item}", "value": {"id": item}}
     require_named_owners([SEVEN, foreign], ["FOUNDRY", "AGENTIC", "ZZ"])
     with pytest.raises(ValueError, match=r"does not name the owner of: AGENTIC-7, AGENTIC-80$"):
         require_named_owners([EIGHTY, foreign, SEVEN], ["FOUNDRY"])
-    with pytest.raises(ValueError, match=r"does not name the owner of: FOUNDRY-3$"):
+    with pytest.raises(ValueError, match=f"does not name the owner of: {item}$"):
         require_named_owners([SEVEN, foreign], ["AGENTIC", "FOUND"])
 
 

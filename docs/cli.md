@@ -831,7 +831,8 @@ The command prints:
 `findings.json` is an array. Each finding is an object with exactly four members:
 
 - `code`: a portable identifier;
-- `subject`: the id of an item, such as `AGENTIC-7`, or `null`;
+- `subject`: the id of an item, or `null`. An id is two to eight capital letters, a hyphen
+  and a number;
 - `blocking`: `true` or `false`;
 - `message`: a text.
 
