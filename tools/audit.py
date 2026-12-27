@@ -113,16 +113,19 @@ ADOPTER_LICENCE_FILES = frozenset({"src/rigor_foundry/conformance.py", "tests/te
 # foundation tests, whose fixtures declare other repositories' licences, may name
 # the identifier. So may the StandardPack admission, whose licence policy admits
 # that identifier as the packs' baseline licence. SECURITY-INSIGHTS.yml declares
-# the published expression like codemeta.json and CITATION.cff. Both terms stay
-# forbidden everywhere else.
+# the published expression like codemeta.json and CITATION.cff, and so does the label of
+# the container image in Dockerfile and docker.yml. Both terms stay forbidden everywhere
+# else.
 COMMERCIAL_LICENCE_TERM = "".join(("Commercial ", "license available"))
 UNRELEASED_CHANGES = "changelog.d/+"
 """Where the texts start that a release moves into ``CHANGELOG.md``."""
 LICENCE_IDENTIFIER_FILES = frozenset(
     {
+        ".github/workflows/docker.yml",
         "CHANGELOG.md",
         "CITATION.cff",
         "CONTRIBUTING.md",
+        "Dockerfile",
         "NOTICE",
         "README.md",
         "REUSE.toml",
