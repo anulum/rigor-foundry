@@ -188,6 +188,7 @@
       "owner": "@anulum",
       "category": "release",
       "jobs": [
+        "checks",
         "files",
         "release"
       ]

@@ -34,21 +34,6 @@ concurrency:
 
 jobs:
   rebuild:
-    if: >-
-      github.actor == github.repository_owner &&
-      github.event.repository.private == false &&
-      (
-        (github.event_name == 'release' &&
-         github.event.action == 'published') ||
-        (github.event_name == 'workflow_dispatch' &&
-         inputs.confirm_public_pypi == 'publish' &&
-         (
-           (github.ref_type == 'tag' &&
-            github.ref_name == inputs.release_tag) ||
-           (github.ref_type == 'branch' &&
-            github.ref_name == github.event.repository.default_branch)
-         ))
-      )
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -56,6 +41,28 @@ jobs:
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
+      # As a condition of the job this would only skip both jobs, and nobody would be told.
+      - name: Require the owner and a release or a confirmed recovery
+        if: >-
+          ${{ !(github.actor == github.repository_owner &&
+          github.event.repository.private == false &&
+          (
+            (github.event_name == 'release' &&
+             github.event.action == 'published') ||
+            (github.event_name == 'workflow_dispatch' &&
+             inputs.confirm_public_pypi == 'publish' &&
+             (
+               (github.ref_type == 'tag' &&
+                github.ref_name == inputs.release_tag) ||
+               (github.ref_type == 'branch' &&
+                github.ref_name == github.event.repository.default_branch)
+             ))
+          )) }}
+        run: |
+          echo "::error::Nothing is published to PyPI: $GITHUB_ACTOR started this run at $GITHUB_REF"
+          echo "Only $GITHUB_REPOSITORY_OWNER may, by publishing a release or by a confirmed recovery"
+          echo "that runs from its tag or from the default branch of the public repository."
+          exit 1
       - name: Validate published release
         env:
           GH_TOKEN: ${{ github.token }}

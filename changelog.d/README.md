@@ -35,15 +35,17 @@ Set the version in `pyproject.toml`, `src/rigor_foundry/version.py`, `CITATION.c
 `codemeta.json` and `.zenodo.json` first, then run:
 
 ```bash
+python -m pip install --no-build-isolation --no-deps -e .
 python -m tools.check_metadata
 python -m tools.render_sarif_fixtures
 python -m towncrier build --version X.Y.Z --date YYYY-MM-DD --yes
 python -m tools.check_changelog --release X.Y.Z
 ```
 
-The first command compares the five places. The second renews the expected reports, which
-name the version. The third writes the section and removes the fragments. The last one fails
-when a fragment is left or the version has no section. The release workflow repeats it for the tag,
+The first command installs the package again, because tests read the version of the installed
+one. The second compares the five places. The third renews the expected reports, which name
+the version. The fourth writes the section and removes the fragments. The last one fails when
+a fragment is left or the version has no section. The release workflow repeats it for the tag,
 and the section becomes the text of the release on GitHub. GitHub takes 125,000 characters
 and shows each line end as a line break. So `--notes FILE` joins the lines of an entry, and a
 fragment holds no code block.
@@ -51,3 +53,15 @@ fragment holds no code block.
 Search the pages for the version before (`git grep -nF 'A.B.C' -- '*.md'`). The install command
 in `README.md` must name the new one, or the check of the wheel refuses the build. Read each
 other place: some speak about the release before and stay.
+
+Push the release commit to `main` and wait until its hosted checks are green. Then push the
+tag. The release workflow asks for these checks first and builds nothing when one is missing,
+still runs or failed; [the page on validation](../docs/validation.md#hosted-checks-before-a-release)
+names them. When it has made the draft, read it and publish it:
+
+```bash
+gh release edit vX.Y.Z --draft=false --latest
+```
+
+For a release of an older line say `--latest=false`, or GitHub may show it in place of the
+newer one. The container workflow stops when that happened.

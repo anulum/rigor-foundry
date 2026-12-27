@@ -20,6 +20,7 @@ import pytest
 from hang_guard import HANG_GUARD_SECONDS
 from release_workflow_support import changed
 from repository_audit_git_repository import GitRepository
+from test_check_commit_checks import COMMIT, check_run, pages
 from test_ci_workflows import copy_workflow_repository
 
 from rigor_foundry.git_provenance import GitRunner
@@ -78,6 +79,49 @@ def test_a_version_tag_of_the_owner_is_the_only_caller() -> None:
         "fail_on_unmatched_files": True,
         "files": "release-files/*\nrelease-provenance/*\n",
     }
+
+
+def test_nothing_is_built_before_the_hosted_checks_of_the_tagged_commit() -> None:
+    """The first job alone may read check runs, and the build waits for it."""
+    jobs = read_workflow(ROOT / RELEASE_WORKFLOW)["jobs"]
+    checks = jobs["checks"]
+    assert list(jobs) == ["checks", "files", "release"]
+    assert not {"if", "needs", "continue-on-error"} & set(checks)
+    assert checks["permissions"] == {"checks": "read", "contents": "read"}
+    assert [name for name, job in jobs.items() if "checks" in job["permissions"]] == ["checks"]
+    assert jobs["files"]["needs"] == "checks"
+    asked, judged = checks["steps"][-2:]
+    assert asked["env"] == {"GH_TOKEN": "${{ github.token }}"}
+    assert asked["run"] == (
+        "gh api --paginate --slurp "
+        '"repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" '
+        '> "$RUNNER_TEMP/check-runs.json"'
+    )
+    assert not any({"if", "continue-on-error"} & set(step) for step in (asked, judged))
+
+
+@pytest.mark.parametrize(("conclusion", "code"), [("success", 0), ("failure", 1)])
+def test_a_tag_on_a_red_commit_stops_the_release(
+    tmp_path: Path, conclusion: str, code: int
+) -> None:
+    """Run the last step as it is on an answer that GitHub could have given."""
+    step = read_workflow(ROOT / RELEASE_WORKFLOW)["jobs"]["checks"]["steps"][-1]
+    document = pages(check_run(90, "CI gate", conclusion=conclusion), without="CI gate")
+    (tmp_path / "check-runs.json").write_text(json.dumps(document), encoding="utf-8")
+    assert _run(step, ROOT, RUNNER_TEMP=str(tmp_path), GITHUB_SHA=COMMIT) == code
+
+
+def test_a_run_that_may_not_release_fails_with_a_message(tmp_path: Path) -> None:
+    """The step stands for exactly those runs that the build would leave out without a word."""
+    step = read_workflow(ROOT / RELEASE_WORKFLOW)["jobs"]["checks"]["steps"][1]
+    assert step["if"] == f"${{{{ !({RELEASE_FILES_CALL['if']}) }}}}"
+    actor = {
+        "GITHUB_ACTOR": "somebody",
+        "GITHUB_REF": "refs/tags/v9.9.9",
+        "GITHUB_REPOSITORY_OWNER": "anulum",
+    }
+    assert _run(step, tmp_path, **actor) == 1
+    assert '"::error::Nothing is released: $GITHUB_ACTOR started this run at' in step["run"]
 
 
 def test_the_draft_carries_the_text_of_the_changelog(tmp_path: Path) -> None:
@@ -161,7 +205,8 @@ def test_a_called_job_without_steps_restores_no_cache() -> None:
             "      id-token: write\n      packages: write\n",
         ),
         (RELEASE_WORKFLOW, "build-release.yml\n", "build-release.yml\n    secrets: inherit\n"),
-        (RELEASE_WORKFLOW, "github.actor == github.repository_owner", "true"),
+        (RELEASE_WORKFLOW, "    needs: checks\n", ""),
+        (RELEASE_WORKFLOW, "github.actor == github.repository_owner\n", "true\n"),
         (BUILD_RELEASE_WORKFLOW, "    needs: [build, compare]\n", ""),
         (
             ".github/workflows/sbom.yml",

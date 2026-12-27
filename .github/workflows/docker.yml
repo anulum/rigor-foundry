@@ -35,6 +35,17 @@ jobs:
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
+      # The job `publish` would only be skipped, and the run of the release would be green.
+      - name: Require a version tag from the owner for a release
+        if: >-
+          ${{ github.event_name == 'release' &&
+          !(startsWith(github.ref, 'refs/tags/v') &&
+          github.actor == github.repository_owner &&
+          github.event.repository.private == false) }}
+        run: |
+          echo "::error::No image is published: $GITHUB_ACTOR published the release of $GITHUB_REF"
+          echo "Only $GITHUB_REPOSITORY_OWNER may, from a version tag of the public repository."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
@@ -146,6 +157,36 @@ jobs:
           persist-credentials: false
       - name: Validate exact release tag
         run: python -m tools.check_release_tag "$GITHUB_REF_NAME"
+      # A release of an older line may follow a newer one. The tag `latest` of the image and
+      # the mark of GitHub then have to stay with the newer one.
+      - name: Read the published releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 1000
+          --exclude-drafts --exclude-pre-releases --json isLatest,tagName
+          --jq '.[] | "\(.tagName) \(.isLatest)"' > "$RUNNER_TEMP/releases.txt"
+      - name: Compare the version with every published release
+        id: newest
+        run: |
+          set -euo pipefail
+          releases="$RUNNER_TEMP/releases.txt"
+          if ! grep --quiet --line-regexp --fixed-strings \
+            --regexp "$GITHUB_REF_NAME true" --regexp "$GITHUB_REF_NAME false" "$releases"; then
+            echo "::error::$GITHUB_REF_NAME is not among the published releases"
+            exit 1
+          fi
+          newest="$(grep --line-regexp --extended-regexp \
+            'v[0-9]+\.[0-9]+\.[0-9]+ (true|false)' "$releases" |
+            sort --version-sort | tail --lines=1 | cut --delimiter=' ' --fields=1)"
+          if test "$newest" = "$GITHUB_REF_NAME"; then latest=true; else latest=false; fi
+          if test "$latest" = false &&
+            grep --quiet --line-regexp --fixed-strings "$GITHUB_REF_NAME true" "$releases"; then
+            echo "::error::GitHub marks $GITHUB_REF_NAME as the latest release instead of $newest"
+            echo "Run: gh release edit $newest --latest. Then run the failed jobs again."
+            exit 1
+          fi
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
       - name: Install verified Buildx and select digest-bound BuildKit
         run: |
           python3 -m tools.install_buildx
@@ -165,6 +206,7 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302
         with:
           images: ghcr.io/anulum/rigor-foundry
+          flavor: latest=${{ steps.newest.outputs.latest }}
           tags: |
             type=ref,event=tag
             type=sha

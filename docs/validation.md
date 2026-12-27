@@ -257,6 +257,42 @@ its platform-specific optional bindings. It describes the lock, which can
 contain bindings for multiple targets, while installed VSIX and container
 artifacts require their own inventory evidence.
 
+## Hosted checks before a release
+
+Nothing is built for a version tag before the first job of `release.yml` has passed. The job
+reads the check runs of the tagged commit from GitHub and hands them to
+`tools/check_commit_checks.py`. One check speaks for each workflow that runs on every push to
+`main`:
+
+| Check | Workflow |
+| --- | --- |
+| `CI gate` | `ci.yml` |
+| `security-gate` | `security.yml` |
+| `analyse` | `codeql.yml` |
+| `atheris` | `fuzz.yml` |
+| `build` | `docs.yml` |
+| `hooks` | `pre-commit.yml` |
+| `lean` | `formal.yml` |
+| `smoke` | `docker.yml` |
+
+The first two judge every other job of their workflow. `code-scanning.yml` and
+`scorecard.yml` are not asked, because they hand a report to GitHub and judge no commit. A
+workflow that runs only for some paths or on a schedule may have no run for a commit, so it is
+not asked either.
+
+- Each check has to be a job of GitHub Actions for exactly this commit, and its newest run has
+  to have the conclusion `success`. A check that is missing, still runs, was skipped or ended
+  in any other way stops the release. So does an answer that holds fewer check runs than
+  GitHub counts.
+- A newer push to `main` cancels most checks of the commit before it that still run. Run them
+  again before you tag that commit.
+- When the tag came too early, wait for the checks and run the failed jobs of the release
+  again.
+
+The same job fails with a message when somebody other than the owner pushed the tag, or when
+the workflow was started from a branch. The publications to PyPI and to the container registry
+do the same for a release that somebody else published.
+
 ## Tagged release assets
 
 The release assembly workflow inventories the wheel installed with the base
@@ -415,6 +451,11 @@ runs no code of the repository. The registry keeps all three as referrers of the
 last job, which has no right to write, verifies the signature and fails when one of the
 three is missing. An image without all three is not a finished one.
 
+The tag `latest` of the image names the newest published version. A release of an older line
+that follows a newer one gets its own tags alone. When GitHub marks such a release as the
+latest one, the workflow stops before it builds the image and names the command that repairs
+the mark.
+
 Take the digest of the image from the registry and check the signature and the two
 attestations yourself:
 
@@ -435,7 +476,9 @@ two registries of its own with a throwaway image and a throwaway key.
 
 ## Documentation of a release
 
-The site of `main` changes with every push. When a release is published, `docs.yml` builds
+The site of `main` changes with every push. Only a run for the newest commit of `main`
+replaces it: a run for a tag or another branch, and an old run that is started again, fail
+instead of publishing older pages. When a release is published, `docs.yml` builds
 its pages once more from the tag, with mike, and keeps them under `releases/vX.Y.Z/`.
 
 - The job that builds the pages may write nothing. It hands the new commits of the branch

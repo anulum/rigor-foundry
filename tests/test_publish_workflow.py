@@ -9,7 +9,11 @@
 
 from __future__ import annotations
 
+import os
 import shlex
+import subprocess
+
+from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
 from tools.ci_release_workflows import BUILD_RELEASE_WORKFLOW, RELEASE_WORKFLOW
@@ -41,6 +45,39 @@ def test_publish_workflow_has_owner_confirmed_manual_recovery() -> None:
     assert "inputs.confirm_public_pypi == 'publish'" in workflow
     assert "github.event.release.author.login" not in workflow
     assert workflow.count(RELEASE_TAG_EXPRESSION) == 7
+
+
+def test_a_refused_publication_fails_with_a_message() -> None:
+    """As a condition of the job the same words would skip the whole run without one."""
+    rebuild = read_workflow(PUBLISH_WORKFLOW)["jobs"]["rebuild"]
+    assert "if" not in rebuild
+    step = rebuild["steps"][1]
+    assert " ".join(step["if"].split()) == (
+        "${{ !(github.actor == github.repository_owner && "
+        "github.event.repository.private == false && "
+        "( (github.event_name == 'release' && github.event.action == 'published') || "
+        "(github.event_name == 'workflow_dispatch' && inputs.confirm_public_pypi == 'publish' && "
+        "( (github.ref_type == 'tag' && github.ref_name == inputs.release_tag) || "
+        "(github.ref_type == 'branch' && "
+        "github.ref_name == github.event.repository.default_branch) )) )) }}"
+    )
+    completed = subprocess.run(
+        ["/bin/bash", "-e", "-c", step["run"]],
+        env={
+            "PATH": os.environ["PATH"],
+            "GITHUB_ACTOR": "somebody",
+            "GITHUB_REF": "refs/tags/v9.9.9",
+            "GITHUB_REPOSITORY_OWNER": "anulum",
+        },
+        capture_output=True,
+        text=True,
+        timeout=HANG_GUARD_SECONDS,
+        check=False,
+    )
+    assert completed.returncode == 1
+    assert completed.stdout.startswith(
+        "::error::Nothing is published to PyPI: somebody started this run at refs/tags/v9.9.9\n"
+    )
 
 
 def test_publish_workflow_requires_a_published_release_and_oidc() -> None:

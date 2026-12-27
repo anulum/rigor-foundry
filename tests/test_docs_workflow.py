@@ -59,11 +59,19 @@ def test_docs_workflow_uses_only_immutable_action_revisions() -> None:
     assert "actions/upload-pages-artifact" not in workflow
 
 
-def test_a_new_site_of_main_keeps_the_pages_of_the_releases(tmp_path: Path) -> None:
-    """Run the publishing step as it is, against a real remote repository on disk."""
+def _publish(tmp_path: Path, started_at: str) -> tuple[GitRepository, int, str]:
+    """Run the publishing step as it is, against a real remote repository on disk.
+
+    The remote has two commits: ``v1.0.0`` and, after it, ``main``. The step runs for the one
+    that is named. The remote, the exit code and the output are returned.
+    """
     origin = GitRepository.create(tmp_path / "origin")
     origin.write_text("README.md", "source\n")
-    commit = origin.commit()
+    origin.commit()
+    origin.git_command("tag", "v1.0.0")
+    origin.write_text("README.md", "newer source\n")
+    origin.commit()
+    commit = origin.git_command("rev-parse", started_at).stdout.strip()
     origin.git_command("checkout", "-q", "--orphan", "gh-pages")
     origin.git_command("rm", "-r", "-q", "--force", ".")
     for page in ("index.html", "old/index.html", "releases/v1.1.0/index.html"):
@@ -94,10 +102,26 @@ def test_a_new_site_of_main_keeps_the_pages_of_the_releases(tmp_path: Path) -> N
         timeout=HANG_GUARD_SECONDS,
         check=False,
     )
-    assert published.returncode == 0, published.stderr
+    return origin, published.returncode, published.stdout
+
+
+def test_a_new_site_of_main_keeps_the_pages_of_the_releases(tmp_path: Path) -> None:
+    """The run of the newest commit replaces the pages of ``main`` and nothing else."""
+    origin, code, _ = _publish(tmp_path, "main")
+    assert code == 0
     files = origin.git_command("ls-tree", "-r", "--name-only", "gh-pages").stdout.split()
     assert files == [".nojekyll", "index.html", "releases/v1.1.0/index.html"]
     assert origin.git_command("show", "gh-pages:index.html").stdout == "after\n"
+
+
+def test_an_older_commit_never_replaces_the_newer_site(tmp_path: Path) -> None:
+    """A run for a tag, or an old run that is started again, changes no page and says why."""
+    origin, code, output = _publish(tmp_path, "v1.0.0")
+    main = origin.git_command("rev-parse", "main").stdout.strip()
+    old = origin.git_command("rev-parse", "v1.0.0").stdout.strip()
+    assert code == 1
+    assert f"::error::The site shows main, and main is at {main}, not at {old}\n" in output
+    assert origin.git_command("show", "gh-pages:index.html").stdout == "index.html before\n"
 
 
 def test_the_pages_of_a_release_are_built_without_a_right_to_write() -> None:

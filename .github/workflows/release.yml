@@ -21,7 +21,45 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Nothing is built before this job has passed. It ends the run with a message when nobody
+  # may release here, because the next job alone would only be skipped, and when a hosted
+  # check of the tagged commit has not succeeded.
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      checks: read
+      contents: read
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - name: Require a version tag from the owner
+        if: >-
+          ${{ !(startsWith(github.ref, 'refs/tags/v') &&
+          github.actor == github.repository_owner) }}
+        run: |
+          echo "::error::Nothing is released: $GITHUB_ACTOR started this run at $GITHUB_REF"
+          echo "Only $GITHUB_REPOSITORY_OWNER releases, and only from a version tag."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Read the check runs of the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh api --paginate --slurp
+          "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100"
+          > "$RUNNER_TEMP/check-runs.json"
+      - name: Require the hosted checks of the tagged commit
+        run: >-
+          python3 -m tools.check_commit_checks --commit "$GITHUB_SHA"
+          "$RUNNER_TEMP/check-runs.json"
+
   files:
+    needs: checks
     if: >-
       startsWith(github.ref, 'refs/tags/v') &&
       github.actor == github.repository_owner

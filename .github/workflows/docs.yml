@@ -109,6 +109,14 @@ jobs:
             git worktree add --detach "$PAGES_DIR"
             git -C "$PAGES_DIR" switch --orphan gh-pages
           fi
+          # A run for a tag or a branch, or an old run that is started again, would replace
+          # newer pages. The branch was read before: if a newer run publishes meanwhile, the
+          # push below is refused.
+          newest="$(git ls-remote --exit-code origin refs/heads/main | cut --fields=1)"
+          if test "$newest" != "$GITHUB_SHA"; then
+            echo "::error::The site shows main, and main is at $newest, not at $GITHUB_SHA"
+            exit 1
+          fi
           # The pages of the releases stay; only the jobs below add to them.
           git -C "$PAGES_DIR" rm -r --force --quiet --ignore-unmatch -- . ':(exclude)releases'
           cp --archive site/. "$PAGES_DIR/"

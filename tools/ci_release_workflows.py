@@ -24,11 +24,13 @@ from rigor_foundry.workflow_yaml import WorkflowValue, parse_workflow_yaml
 BUILD_RELEASE_WORKFLOW: Final = ".github/workflows/build-release.yml"
 RELEASE_WORKFLOW: Final = ".github/workflows/release.yml"
 RELEASE_FILES_CALL: Final = {
+    "needs": "checks",
     "if": "startsWith(github.ref, 'refs/tags/v') && github.actor == github.repository_owner",
     "permissions": {"attestations": "write", "contents": "read", "id-token": "write"},
     "uses": f"./{BUILD_RELEASE_WORKFLOW}",
 }
-"""The one call of the build workflow: a version tag of the owner, and nothing passed in."""
+"""The one call of the build workflow: a version tag of the owner on a commit whose hosted
+checks succeeded, and nothing passed in."""
 _FIELDS: Final = {"name", "on", "permissions", "concurrency", "jobs"}
 _CALLED: Final = {"workflow_call": "scalar"}
 """The only trigger; inputs, outputs or secrets would make it a mapping."""
