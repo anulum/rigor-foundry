@@ -252,20 +252,43 @@ CVE-2026-111943 came with Go 1.27.3, so this release has it too.
 descriptor-bound Bubblewrap execution path against a committed seven-file
 fixture with Dockerfile, Python, requirements, and Rust targets. It emits
 machine-readable JSON including
-host, Python and tool versions plus minimum, median, and maximum wall time.
+host, Python and tool versions plus minimum, median, and maximum wall time. Since
+schema version 1.1 it also states the mean with its uncertainty.
 
 ```bash
 .venv/bin/python benchmarks/adapter_profiles.py --iterations 3
 ```
 
+For each profile, `mean_wall_time` gives the type A evaluation of JCGM 100:2008, the
+Guide to the Expression of Uncertainty in Measurement:
+
+- `mean`, in the `unit` that stands beside it, over the number of `observations`;
+- `experimental_standard_deviation`, the scatter of the single runs;
+- `standard_uncertainty`, that deviation divided by the square root of the number of runs;
+- `coverage_factor`, Student's t for the `degrees_of_freedom` (one fewer than the runs) and
+  the `level_of_confidence` of 95 %, from Table G.2 of the Guide. Three runs need 4.30; a
+  factor of 2 would stand for about 82 % there;
+- `expanded_uncertainty`, the coverage factor times the standard uncertainty. The interval
+  is the mean plus and minus this value.
+
+Wall times are not normally distributed but have a long upper tail, so with few runs the
+95 % is approximate, and the symmetric interval can begin below the fastest run: read it
+beside the minimum, median and maximum. `uncertainty_scope` in the output names what the
+interval does not cover: other machines and other load, systematic effects, which are not
+corrected, and correlation between successive runs. One run shows no scatter, so the
+benchmark takes 2 to 20 runs of each profile and refuses any other number.
+
 On 2026-12-18, three bounded integration runs per profile on a non-isolated
 Linux 7.0 x86-64 workstation (12 logical CPUs, CPython 3.12.3) measured:
 
-| Profile/tool | Minimum | Median | Maximum |
-| --- | ---: | ---: | ---: |
-| OSV-Scanner 2.4.0 | 1204.8 ms | 1219.7 ms | 1265.5 ms |
-| Semgrep 1.184.0 | 3370.8 ms | 3394.6 ms | 3397.0 ms |
-| Trivy 0.76.1 | 1819.0 ms | 1821.2 ms | 1838.1 ms |
+| Profile/tool | Minimum | Median | Maximum | Mean and expanded uncertainty |
+| --- | ---: | ---: | ---: | ---: |
+| OSV-Scanner 2.4.0 | 1204.8 ms | 1219.7 ms | 1265.5 ms | 1230 ± 79 ms |
+| Semgrep 1.184.0 | 3370.8 ms | 3394.6 ms | 3397.0 ms | 3387 ± 36 ms |
+| Trivy 0.76.1 | 1819.0 ms | 1821.2 ms | 1838.1 ms | 1826 ± 26 ms |
+
+The last column was calculated later from the three runs in its row, with the coverage
+factor 4.30 for 95 % and 2 degrees of freedom. It is no new measurement.
 
 Results are non-isolated workstation observations, not throughput guarantees.
 External analyser startup dominates this orchestration boundary. There is no

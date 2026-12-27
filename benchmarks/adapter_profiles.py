@@ -13,6 +13,7 @@ import argparse
 import hashlib
 import io
 import json
+import math
 import os
 import platform
 import statistics
@@ -21,13 +22,52 @@ import sys
 import tempfile
 import time
 import zipfile
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Final
 
 from rigor_foundry.adapters import run_adapter
 from rigor_foundry.models import AdapterSpec
 from rigor_foundry.osv_database import OSVDatabaseArchive, OSVDatabaseManifest
 
 _GIT = "/usr/bin/git"
+
+_T_FACTORS_95: Final = {
+    1: 12.71,
+    2: 4.30,
+    3: 3.18,
+    4: 2.78,
+    5: 2.57,
+    6: 2.45,
+    7: 2.36,
+    8: 2.31,
+    9: 2.26,
+    10: 2.23,
+    11: 2.20,
+    12: 2.18,
+    13: 2.16,
+    14: 2.14,
+    15: 2.13,
+    16: 2.12,
+    17: 2.11,
+    18: 2.10,
+    19: 2.09,
+}
+"""Student's t for 95 percent by degrees of freedom: JCGM 100:2008, Annex G, Table G.2."""
+
+_MOST_OBSERVATIONS: Final = max(_T_FACTORS_95) + 1
+
+_UNCERTAINTY_SCOPE: Final = {
+    "covers": "the scatter of the runs of this one invocation",
+    "method": "type A evaluation, JCGM 100:2008, 4.2, with the t-factor of its Table G.2",
+    "not_covered": [
+        "other machines and other load",
+        "systematic effects, which are not corrected, such as a cold file cache in the first run",
+        "correlation between successive runs",
+        "the long upper tail of wall times: the factor assumes a normal distribution",
+    ],
+}
+"""What the stated uncertainty means, and what a reader must not take from it."""
 
 
 def _git(root: Path, *arguments: str) -> None:
@@ -156,20 +196,73 @@ def _spec(profile: str) -> AdapterSpec:
     )
 
 
-def _summary(samples: list[float]) -> dict[str, float]:
-    """Return bounded descriptive timing statistics in milliseconds."""
+def type_a_uncertainty(durations: Sequence[float]) -> dict[str, float]:
+    """Return the mean of repeated durations with its type A uncertainty.
+
+    The evaluation is that of JCGM 100:2008 (GUM): the experimental standard deviation of
+    4.2.2, the standard uncertainty of the mean of 4.2.3, and Student's t of Annex G as the
+    coverage factor, because a factor of 2 stands for less than 95 percent when the
+    observations are few.
+
+    Parameters
+    ----------
+    durations : Sequence[float]
+        Two to 20 independent observations of one duration, all in the same unit.
+
+    Returns
+    -------
+    dict[str, float]
+        The number of observations, their mean, the uncertainty and how it was formed, in
+        the unit of the durations and not rounded. Equal observations give 0, which says
+        that the clock did not resolve their scatter.
+
+    Raises
+    ------
+    ValueError
+        For fewer than two observations, whose scatter nobody knows, for more than the
+        table of factors covers, and for a duration that is negative or not finite.
+    """
+    observations = len(durations)
+    if not 2 <= observations <= _MOST_OBSERVATIONS:
+        raise ValueError(
+            f"a type A uncertainty needs 2 to {_MOST_OBSERVATIONS} observations, "
+            f"not {observations}"
+        )
+    for duration in durations:
+        if not math.isfinite(duration) or duration < 0:
+            raise ValueError(f"a duration must be finite and not negative, not {duration}")
+    degrees_of_freedom = observations - 1
+    deviation = statistics.stdev(durations)
+    standard_uncertainty = deviation / math.sqrt(observations)
+    coverage_factor = _T_FACTORS_95[degrees_of_freedom]
+    return {
+        "observations": observations,
+        "mean": statistics.fmean(durations),
+        "experimental_standard_deviation": deviation,
+        "standard_uncertainty": standard_uncertainty,
+        "degrees_of_freedom": degrees_of_freedom,
+        "coverage_factor": coverage_factor,
+        "level_of_confidence": 0.95,
+        "expanded_uncertainty": coverage_factor * standard_uncertainty,
+    }
+
+
+def _summary(samples: list[float]) -> dict[str, object]:
+    """Return the timing statistics of one profile in milliseconds."""
     milliseconds = [sample * 1000 for sample in samples]
+    mean = {name: round(value, 3) for name, value in type_a_uncertainty(milliseconds).items()}
     return {
         "minimum_ms": round(min(milliseconds), 3),
         "median_ms": round(statistics.median(milliseconds), 3),
         "maximum_ms": round(max(milliseconds), 3),
+        "mean_wall_time": {"unit": "ms", **mean},
     }
 
 
 def run_benchmark(iterations: int) -> dict[str, object]:
     """Run all real profiles and return machine-readable measurements."""
-    if iterations < 1 or iterations > 20:
-        raise ValueError("iterations must be between 1 and 20")
+    if iterations < 2 or iterations > _MOST_OBSERVATIONS:
+        raise ValueError(f"iterations must be between 2 and {_MOST_OBSERVATIONS}")
     profiles = (
         "osv-lockfile-offline-json-v1",
         "semgrep-local-json-v1",
@@ -199,9 +292,10 @@ def run_benchmark(iterations: int) -> dict[str, object]:
             else:
                 os.environ["OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY"] = previous_database
     return {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "benchmark": "built-in-adapter-profiles",
         "iterations_per_profile": iterations,
+        "uncertainty_scope": _UNCERTAINTY_SCOPE,
         "isolation": "non-isolated-workstation",
         "logical_cpu_count": os.cpu_count(),
         "machine": platform.machine(),
@@ -222,7 +316,12 @@ def run_benchmark(iterations: int) -> dict[str, object]:
 def main(argv: list[str] | None = None) -> int:
     """Run the benchmark CLI and print canonical JSON."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--iterations", type=int, default=3)
+    parser.add_argument(
+        "--iterations",
+        type=int,
+        default=3,
+        help=f"runs of each profile, 2 to {_MOST_OBSERVATIONS} (default: 3)",
+    )
     arguments = parser.parse_args(argv)
     result = run_benchmark(arguments.iterations)
     print(json.dumps(result, sort_keys=True, separators=(",", ":")))
