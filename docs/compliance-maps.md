@@ -6,6 +6,9 @@ assessment results. These surfaces are for triage and reporting only. They are
 **not** a certification, an attestation, or a claim of compliance with any
 standard.
 
+These templates map the evidence about an audited repository. How RigorFoundry itself is
+developed is the subject of the [NIST SSDF practice map](ssdf-practice-map.md).
+
 ## What a template is
 
 An evidence-map template names one external standard and maps every RigorFoundry

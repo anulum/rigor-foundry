@@ -47,6 +47,8 @@ extend-ignore-re = [
     "https?://[^ )>]+",
     '\]\([^)]+\)',
     '<p align="center">',
+    # The official names of the groups and practices of NIST SP 800-218, as headings.
+    '(?m)^#{2,3} .+ \((PO|PS|PW|RV)(\.[0-9])?\)$',
 ]
 
 [type.pages.extend-identifiers]

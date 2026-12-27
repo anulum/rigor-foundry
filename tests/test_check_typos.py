@@ -57,6 +57,9 @@ def test_the_configuration_of_the_directory_applies(tmp_path: Path) -> None:
         ("See [the behavior](page.md).", 2),
         ("```text\nbehavior\n```", 0),
         ("```text\ncode\n```\nbehavior\n```text\ncode\n```", 2),
+        ("### Review the behavior (PW.2)", 0),
+        ("### Review the behavior", 2),
+        ("The behavior (PW.2)", 2),
     ],
 )
 def test_the_prose_of_a_page_is_british_english(
