@@ -354,6 +354,29 @@ def test_the_image_carries_every_licence_of_the_package(tmp_path: Path) -> None:
     assert labels.splitlines() == [f"{label}{project['license']}"]
 
 
+def test_an_image_follows_a_published_release_and_is_scanned_before_its_signature() -> None:
+    """A tag alone publishes no image, and a run that publishes one is not cancelled."""
+    workflow = read_workflow(ROOT / ".github/workflows/docker.yml")
+    assert workflow["on"]["push"] == {"branches": ["main"]}
+    assert workflow["on"]["release"] == {"types": ["published"]}
+    assert workflow["concurrency"]["cancel-in-progress"] == (
+        "${{ github.event_name != 'release' }}"
+    )
+    jobs = workflow["jobs"]
+    assert "github.event_name == 'release'" in jobs["publish"]["if"].split(" && ")
+    assert (jobs["sign"]["needs"], jobs["verify"]["needs"]) == ("publish", ["publish", "sign"])
+    names = [step.get("name") for step in jobs["publish"]["steps"]]
+    scan = jobs["publish"]["steps"][
+        names.index("Scan the published image and list its contents (SBOM)")
+    ]
+    assert scan["env"] == {
+        "IMAGE": "ghcr.io/anulum/rigor-foundry@${{ steps.build.outputs.digest }}"
+    }
+    assert (
+        '" image --exit-code 1 --ignore-unfixed --severity CRITICAL,HIGH "$IMAGE"' in scan["run"]
+    )
+
+
 def test_the_image_is_signed_apart_from_its_build_and_then_checked() -> None:
     """Only one job may sign; it runs nothing of the repository and signs one digest."""
     jobs = read_workflow(ROOT / ".github/workflows/docker.yml")["jobs"]

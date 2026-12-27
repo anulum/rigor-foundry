@@ -8,12 +8,15 @@
 
 name: Container
 
+# The image follows a release that its owner has published. The files of that release were
+# built twice, compared and signed before, so no image exists of a release that failed.
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
-    tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -21,7 +24,7 @@ permissions:
 
 concurrency:
   group: container-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'release' }}
 
 jobs:
   smoke:
@@ -102,7 +105,7 @@ jobs:
           cosign generate-key-pair
           printf '%s' '{"buildDefinition":{"buildType":"https://example.test/smoke"},"runDetails":{"builder":{"id":"https://example.test/smoke"}}}' > provenance.json
           printf '%s' '{"spdxVersion":"SPDX-2.3","SPDXID":"SPDXRef-DOCUMENT","name":"smoke","dataLicense":"CC0-1.0","documentNamespace":"https://example.test/smoke","creationInfo":{"created":"2026-01-01T00:00:00Z","creators":["Tool: smoke"]}}' > sbom.spdx.json
-          # cosign 3.1.6 signs with a key and without the public log only when it has no
+          # cosign 3.1 signs with a key and without the public log only when it has no
           # signing configuration and uploads nothing.
           common=(--key cosign.key --yes --use-signing-config=false --tlog-upload=false --allow-http-registry)
           cosign sign "${common[@]}" "$IMAGE@$IMAGE_DIGEST"
@@ -120,6 +123,7 @@ jobs:
 
   publish:
     if: >-
+      github.event_name == 'release' &&
       startsWith(github.ref, 'refs/tags/v') &&
       github.actor == github.repository_owner &&
       github.event.repository.private == false
@@ -176,13 +180,13 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           provenance: mode=max
           sbom: true
-      - name: List the contents of the published image (SBOM)
+      - name: Scan the published image and list its contents (SBOM)
         env:
-          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE: ghcr.io/anulum/rigor-foundry@${{ steps.build.outputs.digest }}
         run: |
           python3 -m tools.install_trivy --destination "$RUNNER_TEMP/trivy"
-          "$RUNNER_TEMP/trivy" image --format spdx-json --output image.spdx.json \
-            "ghcr.io/anulum/rigor-foundry@$IMAGE_DIGEST"
+          "$RUNNER_TEMP/trivy" image --exit-code 1 --ignore-unfixed --severity CRITICAL,HIGH "$IMAGE"
+          "$RUNNER_TEMP/trivy" image --format spdx-json --output image.spdx.json "$IMAGE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: image-inventory

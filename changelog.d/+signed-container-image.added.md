@@ -9,5 +9,7 @@ RigorFoundry — unreleased change
 -->
 
 - The container image of a release is signed with cosign, and its provenance and its SBOM
-  are attested. All three are kept in the registry with the image. The release stops when
-  one of them is missing. The page on validation shows how to check them.
+  are attested. All three are kept in the registry with the image, and the workflow fails
+  when one of them is missing. The page on validation shows how to check them.
+- The image follows the published release and no longer its tag. An image with a known
+  vulnerability of high severity that has a fix is not signed.
