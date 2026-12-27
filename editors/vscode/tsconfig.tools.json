@@ -1,7 +1,9 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
+    "lib": ["ES2022", "DOM"],
     "noEmit": true
   },
-  "include": ["*.config.mjs"]
+  "include": ["*.config.mjs", "scripts/build-api-docs.mjs"],
+  "exclude": []
 }

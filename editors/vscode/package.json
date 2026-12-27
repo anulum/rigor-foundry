@@ -171,7 +171,7 @@
     "format:check": "prettier --check \"{src,test,scripts}/**/*.{ts,mjs}\" \"*.mjs\" package.json tsconfig.json tsconfig.tools.json typedoc.json c8.config.json README.md",
     "format": "prettier --write \"{src,test,scripts}/**/*.{ts,mjs}\" \"*.mjs\" package.json tsconfig.json tsconfig.tools.json typedoc.json c8.config.json README.md",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tools.json --noEmit",
-    "docs": "typedoc --options typedoc.json",
+    "docs": "node scripts/build-api-docs.mjs",
     "test:coverage": "c8 --config c8.config.json npm run verify",
     "verify": "npm run check && npm run test:linux-filesystem && node scripts/run-workspace-tests.mjs && node scripts/run-integration-tests.mjs && node --test out/test/integration/*.test.js",
     "test:linux-filesystem": "node --test out/test/linux/*.test.js",
@@ -213,9 +213,6 @@
   },
   "overrides": {
     "glob": "15.0.14",
-    "minimatch": "11.0.26",
-    "typedoc": {
-      "minimatch": "10.2.6"
-    }
+    "minimatch": "11.0.26"
   }
 }

@@ -1,6 +1,4 @@
 {
-  "entryPoints": ["src", "scripts", "test"],
-  "entryPointStrategy": "expand",
   "tsconfig": "tsconfig.json",
   "out": "out/api",
   "readme": "README.md",
@@ -24,6 +22,5 @@
     "Enum",
     "EnumMember"
   ],
-  "treatWarningsAsErrors": true,
   "disableSources": true
 }

@@ -129,22 +129,21 @@ GHSA-ph72-6qx5-m2gq in glob and GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw,
 GHSA-c859-jr93-m5j4, GHSA-2mvf-44v5-7m6v, GHSA-49wm-jrhm-7jr8 and
 GHSA-x3pc-7mcg-p4r2 in minimatch on those paths. cross-spawn is locked at 7.1.2 inside
 ESLint's declared range (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh) and needs no
-override. typedoc 0.28.20 is the one exception: it
-calls minimatch's `matchOne`, which minimatch 11 made private
-([TypeStrong/typedoc#3150](https://github.com/TypeStrong/typedoc/issues/3150)),
-so it keeps minimatch 10.2.6. The npm audit reports that path until a compatible
-release exists. `tests/test_editor_dependency_overrides.py` pins the override set
-and fails if any other package resolves an unpatched copy. The npm audit does not
+override. The typedoc 0.28.20 command searches for its source files with minimatch's
+`matchOne`, which minimatch 11 made private
+([TypeStrong/typedoc#3150](https://github.com/TypeStrong/typedoc/issues/3150)).
+`editors/vscode/scripts/build-api-docs.mjs` therefore hands typedoc the files of the
+TypeScript project through its public interface, and the search does not run.
+`tests/test_editor_dependency_overrides.py` pins the override set
+and fails if a package resolves an unpatched copy. The npm audit does not
 report the advisories that six further packages repair in the lock;
 `tests/test_repaired_releases.py` names them and holds the releases. None of these
 development tools is packaged into the extension.
 
 ### Expiring npm development waivers
 
-On 2026-12-04 the owner granted a time-boxed waiver for the two advisories on
-typedoc's minimatch 10.2.6 copy, GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4.
-The register `.github/dependency-waivers.json` names the current grant and the day
-on which it expires. Both CI audit steps run
+The register `.github/dependency-waivers.json` holds no waiver at present. An entry names
+the owner's grant and the day on which it expires. Both CI audit steps run
 `editors/vscode/scripts/npm-audit-gate.mjs`, which runs the plain `npm audit --json`
 in the extension directory and fails on every finding unless an active waiver
 names its advisory, its exact lock path and its locked version. The lock must

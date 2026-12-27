@@ -32,7 +32,11 @@ const shared = {
     parserOptions: {
       projectService: {
         defaultProject: "tsconfig.tools.json",
-        allowDefaultProject: ["eslint.config.mjs", "prettier.config.mjs"],
+        allowDefaultProject: [
+          "eslint.config.mjs",
+          "prettier.config.mjs",
+          "scripts/build-api-docs.mjs",
+        ],
       },
       tsconfigRootDir: import.meta.dirname,
     },

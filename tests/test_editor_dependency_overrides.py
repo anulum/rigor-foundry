@@ -5,14 +5,13 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — the editor tooling's npm overrides, pinned to their reviewed scope
-"""Pin the VS Code extension's npm ``overrides`` so the one exception cannot widen.
+"""Pin the VS Code extension's npm ``overrides``, so no tool takes an affected copy.
 
 The extension's development tools still declare minimatch 10 and glob 13. ``docs/security.md``
 names the advisories that glob 15.0.5 and minimatch 11.0.14 repair, so ``overrides`` installs a
-later release of both everywhere, except under typedoc: typedoc 0.28.20 calls minimatch's ``matchOne``, which
-minimatch 11 made private (TypeStrong/typedoc#3150). That one path keeps minimatch 10.2.6 and stays
-in the npm audit. Only an expiring waiver in ``.github/dependency-waivers.json`` lets the CI gate
-accept it, until a compatible upstream release exists.
+later release of both everywhere. The typedoc 0.28.20 command calls minimatch's ``matchOne``, which
+minimatch 11 made private (TypeStrong/typedoc#3150), so ``scripts/build-api-docs.mjs`` of the
+extension builds the documentation without that command.
 
 These tests read the committed ``package.json`` and ``package-lock.json`` and resolve every
 dependency as npm resolves it, by walking up the ``node_modules`` directories.
@@ -28,8 +27,8 @@ import pytest
 from tools._repository import ROOT
 
 EDITOR = ROOT / "editors" / "vscode"
-OVERRIDES = {"glob": "15.0.14", "minimatch": "11.0.26", "typedoc": {"minimatch": "10.2.6"}}
-EXCEPTED = "node_modules/typedoc"
+OVERRIDES = {"glob": "15.0.14", "minimatch": "11.0.26"}
+TYPEDOC = "node_modules/typedoc"
 
 
 def _packages() -> dict[str, dict[str, Any]]:
@@ -77,18 +76,15 @@ def _dependents(packages: dict[str, dict[str, Any]], name: str) -> list[str]:
     )
 
 
-def test_the_overrides_are_exactly_the_reviewed_three() -> None:
-    """Both packages are overridden everywhere, and minimatch is 10.2.6 under typedoc only."""
+def test_the_overrides_are_exactly_the_reviewed_two() -> None:
+    """Both packages are overridden for every tool, and none has an entry of its own."""
     package = json.loads((EDITOR / "package.json").read_text(encoding="utf-8"))
     assert package["overrides"] == OVERRIDES
-    assert package["devDependencies"]["typedoc"] == "0.28.20"
 
 
-@pytest.mark.parametrize(("name", "version"), [("minimatch", "11.0.26"), ("glob", "15.0.14")])
-def test_every_requirer_resolves_the_patched_release_except_typedoc(
-    name: str, version: str
-) -> None:
-    """Each package that requires the module gets the fix; only typedoc keeps minimatch 10.2.6.
+@pytest.mark.parametrize(("name", "version"), OVERRIDES.items())
+def test_every_requirer_resolves_the_patched_release(name: str, version: str) -> None:
+    """Each package that requires the module gets the fix, and no other copy is installed.
 
     Parameters
     ----------
@@ -101,27 +97,22 @@ def test_every_requirer_resolves_the_patched_release_except_typedoc(
     dependents = _dependents(packages, name)
     assert dependents, name
     resolved = {path: _resolve(packages, path, name) for path in dependents}
-    excepted = {EXCEPTED} if name == "minimatch" else set()
     for path, node in resolved.items():
         assert node is not None, (path, name)
-        expected = "10.2.6" if path in excepted else version
-        assert packages[node]["version"] == expected, (path, node)
+        assert packages[node]["version"] == version, (path, node)
     nodes = {path for path in packages if path.rsplit("node_modules/", 1)[-1] == name}
     assert nodes == set(resolved.values()), "every installed copy is one a requirer resolves"
 
 
-def test_the_excepted_path_is_typedoc_0_28_20_which_still_requires_minimatch_10() -> None:
-    """The exception is removed once typedoc accepts minimatch 11; this pin makes that visible."""
-    packages = _packages()
-    typedoc = packages[EXCEPTED]
-    assert typedoc["version"] == "0.28.20"
+def test_the_documentation_is_built_without_the_typedoc_command() -> None:
+    """The command fails with minimatch 11 while typedoc asks for release 10; then this pin ends."""
+    package = json.loads((EDITOR / "package.json").read_text(encoding="utf-8"))
+    typedoc = _packages()[TYPEDOC]
+    assert typedoc["version"] == package["devDependencies"]["typedoc"]
     assert typedoc["dependencies"]["minimatch"].startswith("^10.")
-    unpatched = sorted(
-        path
-        for path, entry in packages.items()
-        if path.rsplit("node_modules/", 1)[-1] == "minimatch" and entry["version"] != "11.0.26"
-    )
-    assert unpatched == [_resolve(packages, EXCEPTED, "minimatch")]
+    assert package["scripts"]["docs"] == "node scripts/build-api-docs.mjs"
+    assert (EDITOR / "scripts" / "build-api-docs.mjs").is_file()
+    assert not [name for name, line in package["scripts"].items() if "typedoc " in line]
 
 
 @pytest.mark.parametrize(

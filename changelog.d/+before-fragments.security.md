@@ -37,10 +37,9 @@ RigorFoundry — unreleased changes
   on one development-only lock path and version, resolved by exactly one direct development
   tool, and lasts at most seven days. The dependency-waiver guard refuses every other waiver,
   all Python waivers and expired ones.
-  - The two waivers cover the copy of minimatch 10.2.6 under TypeDoc
-    (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). TypeDoc 0.28.20 is the newest release and
-    calls a function that minimatch 11 made private. No repaired minimatch 10 exists, and the
-    repair of TypeDoc (TypeStrong/typedoc#3177) is not released.
+  - The register holds no waiver. The TypeDoc 0.28.20 command calls a function that
+    minimatch 11 made private (TypeStrong/typedoc#3150), so a program of the extension hands
+    TypeDoc the source files, and no tool needs an affected minimatch any more.
 - The development lock of the VS Code extension takes repaired releases of these packages. No
   package of the extension itself changes.
   - glob (GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c), minimatch 11 (GHSA-g3hv-75wg-m249,

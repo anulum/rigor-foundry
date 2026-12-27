@@ -71,17 +71,12 @@ def _errors_for(tmp_path: Path, waivers: list[object], today: date) -> list[str]
     return dependency_waiver_errors(root, today)
 
 
-def test_repository_waivers_are_valid_until_they_expire() -> None:
-    """The canonical register passes today and fails the day its waivers expire."""
+def test_the_repository_needs_no_waiver() -> None:
+    """The canonical register is empty, so no day turns it into a failure."""
+    register = json.loads((ROOT / ".github/dependency-waivers.json").read_text(encoding="utf-8"))
+    assert register == {"schema_version": "1.1", "waivers": []}
     assert dependency_waiver_errors() == []
     assert main() == 0
-    register = json.loads((ROOT / ".github/dependency-waivers.json").read_text(encoding="utf-8"))
-    for waiver in register["waivers"]:
-        expired = date.fromisoformat(waiver["expires"])
-        assert any(
-            f"for {waiver['advisory']} expired on {expired.isoformat()}" in error
-            for error in dependency_waiver_errors(ROOT, expired)
-        )
 
 
 def test_an_npm_development_waiver_applies_until_its_expiry_day(tmp_path: Path) -> None:
