@@ -164,6 +164,9 @@ jobs:
           tags: |
             type=ref,event=tag
             type=sha
+          # GitHub knows the licence of the file LICENSE alone, and the action would take it.
+          labels: |
+            org.opencontainers.image.licenses=Apache-2.0 AND AGPL-3.0-or-later
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:

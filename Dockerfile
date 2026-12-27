@@ -13,6 +13,7 @@ COPY requirements/bootstrap.txt requirements/bootstrap.txt
 RUN python -m pip install --no-cache-dir --require-hashes -r requirements/bootstrap.txt
 
 COPY LICENSE NOTICE README.md pyproject.toml ./
+COPY LICENSES/ LICENSES/
 COPY src/ src/
 RUN python -m build --wheel --no-isolation
 
@@ -21,7 +22,7 @@ FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf6
 LABEL org.opencontainers.image.title="RigorFoundry"
 LABEL org.opencontainers.image.description="Evidence-bound repository auditing and remediation planning"
 LABEL org.opencontainers.image.source="https://github.com/anulum/rigor-foundry"
-LABEL org.opencontainers.image.licenses="Apache-2.0"
+LABEL org.opencontainers.image.licenses="Apache-2.0 AND AGPL-3.0-or-later"
 LABEL org.opencontainers.image.vendor="ANULUM / Fortis Studio"
 
 # Freeze security upgrades independently of the older digest-pinned base image. The git

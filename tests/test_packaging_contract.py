@@ -18,6 +18,7 @@ import sys
 import tarfile
 import tomllib
 import zipfile
+from email.parser import BytesParser
 from pathlib import Path
 
 import pytest
@@ -308,6 +309,49 @@ def test_container_job_smokes_the_built_image_with_the_local_target() -> None:
         "TMPDIR": "${{ runner.temp }}",
     }
     assert steps.index(build) < steps.index(smoke)
+
+
+def test_the_image_carries_every_licence_of_the_package(tmp_path: Path) -> None:
+    """Build the wheel from what the image recipe copies, and read what it names.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Owned folder in place of the first stage.
+    """
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    recipe = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    builder = recipe.partition(" AS builder\n")[2].partition("\nFROM ")[0]
+    for line in builder.splitlines():
+        if line.startswith("COPY "):
+            *sources, target = line.split()[1:]
+            for source in sources:
+                if (ROOT / source).is_dir():
+                    shutil.copytree(ROOT / source, tmp_path / target)
+                else:
+                    (tmp_path / target).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(ROOT / source, tmp_path / target)
+    subprocess.run(
+        [sys.executable, "-m", "build", "--wheel", "--no-isolation"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+        timeout=HANG_GUARD_SECONDS,
+    )
+    (wheel,) = (tmp_path / "dist").glob("*.whl")
+    with zipfile.ZipFile(wheel) as archive:
+        (name,) = (item for item in archive.namelist() if item.endswith(".dist-info/METADATA"))
+        metadata = BytesParser().parsebytes(archive.read(name))
+        for path in project["license-files"]:
+            held = archive.read(name.replace("METADATA", f"licenses/{path}"))
+            assert held == (ROOT / path).read_bytes(), path
+    assert metadata["License-Expression"] == project["license"]
+
+    steps = read_workflow(ROOT / ".github/workflows/docker.yml")["jobs"]["publish"]["steps"]
+    (labels,) = (step["with"]["labels"] for step in steps if step.get("id") == "meta")
+    label = "org.opencontainers.image.licenses="
+    assert f'LABEL {label}"{project["license"]}"\n' in recipe
+    assert labels.splitlines() == [f"{label}{project['license']}"]
 
 
 def test_the_image_is_signed_apart_from_its_build_and_then_checked() -> None:
