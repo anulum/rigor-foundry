@@ -70,14 +70,24 @@ WARNINGS_ARE_ERRORS = "|".join(
 )
 """Python or pytest told to raise on every warning; a compiler's ``-Werror`` is not enough."""
 
-UNCERTAINTY_FIELD = (
-    r"uncertainty\w*[\"']?[[:space:]]*[:=]"
-    r"|(^|,)[\"']?\w*uncertainty\w*[\"']?(,|$)"
+_NAMED_UNCERTAINTY = r"uncertainty\w*[\"']?[[:space:]]*[:=][[:space:]]*"
+_MORE_THAN_ZERO = r"[-+]?[0-9.]*[1-9]"
+_STATED_UNCERTAINTY = (
+    (
+        rf"{_NAMED_UNCERTAINTY}([\"']?{_MORE_THAN_ZERO}|[[{{]([^]}}[:space:]]|$))",
+        ("json", "jsonl", "toml", "yaml", "yml"),
+    ),
+    ("(^|[,;\t])[\"']?\\w*uncertainty\\w*[\"']?([,;\t\r]|$)", ("csv", "tsv")),
+    (r"\|[^|]*uncertainty[^|]*\|", ("md",)),
 )
-"""A named field for the uncertainty: a key, an attribute, or a column of a CSV file.
+"""How a file of results states an uncertainty: a value, a column, or a column of a table."""
 
-The word in prose states none, and neither do the digits 21031 inside a measured number.
-"""
+_CALCULATED_UNCERTAINTY = (
+    rf"^[[:space:]]*([^[:space:]#/*%;][^#]*)?{_NAMED_UNCERTAINTY}"
+    rf"({_MORE_THAN_ZERO}|[\"'][^\"']*[1-9]|[_(&*[{{]|[a-mo-su-z]"
+    r"|n([^aiou]|a[^n]|i[^l]|o[^n]|u[^l])|t[^ob])"
+)
+"""A program that gives the field a value, never ``None``, ``null``, ``nan`` or a TODO."""
 
 BENCHMARK_TOOL = (
     r"^[ \t]*criterion(?:\s*=\s*(?:\{|[\"'][\d^~=<>*])|\.workspace\s*=)"
@@ -224,3 +234,17 @@ def fuzz_targets(view: Tier0View) -> bool:
 def benchmarks(view: Tier0View) -> bool:
     """Return whether the repository holds benchmarks."""
     return view.file(r"(^|/)bench(marks)?/") or view.has(BENCHMARK_TOOL)
+
+
+def measured_uncertainty(view: Tier0View) -> bool:
+    """Return whether a benchmark folder states an uncertainty and not only its name.
+
+    An empty value, ``null`` and zero state none, and neither does the word in prose.
+    """
+    folders = (":(glob)**/bench/**", ":(glob)**/benchmarks/**")
+    for pattern, kinds in _STATED_UNCERTAINTY:
+        paths = (f"{folder}/*.{kind}" for folder in folders for kind in kinds)
+        if view.tree(pattern, *paths, icase=True):
+            return True
+    results = (f":(exclude,glob)**/*.{kind}" for _, kinds in _STATED_UNCERTAINTY for kind in kinds)
+    return view.tree(_CALCULATED_UNCERTAINTY, *folders, *results, icase=True)

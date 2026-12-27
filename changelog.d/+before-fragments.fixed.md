@@ -101,8 +101,9 @@ RigorFoundry — unreleased changes
     and C49 where the text does not name CODATA 2022.
   - C29 asks for the `error` action on every warning. A filter for one class, such as
     `error::DeprecationWarning`, no longer satisfies it.
-  - C50 asks for a named uncertainty field in a benchmark folder. The word in prose, or
-    the digits 21031 inside a number, no longer satisfy it.
+  - C50 asks for a stated uncertainty in a benchmark folder: a field with a value, a
+    column, or a program that calculates one. The word in prose, the digits 21031 inside a
+    number, `null`, zero and an empty field no longer satisfy it.
   - C49 is met only when first-party source names CODATA 2022. The title of the standard in
     a page, a test or the claims file of a release satisfied it before.
   - Fragments in `changelog.d/` satisfy no row, like `CHANGELOG.md`.

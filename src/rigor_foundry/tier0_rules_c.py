@@ -33,10 +33,10 @@ from .tier0_core_evidence import (
     NEXT_PYTHON,
     SANITIZER,
     TEST_PATH,
-    UNCERTAINTY_FIELD,
     WARNINGS_ARE_ERRORS,
     benchmarks,
     fuzz_targets,
+    measured_uncertainty,
     notebooks,
     python_mutation_tests,
     python_property_tests,
@@ -561,14 +561,5 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
             absent="check",
         ),
     ),
-    (
-        "C50",
-        _c(
-            lambda view: view.tree(
-                UNCERTAINTY_FIELD, ":(glob)**/bench/**", ":(glob)**/benchmarks/**"
-            ),
-            benchmarks,
-            absent="check",
-        ),
-    ),
+    ("C50", _c(measured_uncertainty, benchmarks, absent="check")),
 )
