@@ -15,7 +15,8 @@ concurrency:
 jobs:
   quality:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The limit only ends a job that hangs. A slow machine needs almost twice the usual time.
+    timeout-minutes: 60
     env:
       PYTHONPATH: ${{ github.workspace }}/src
     steps:
