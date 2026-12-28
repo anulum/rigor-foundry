@@ -11,7 +11,10 @@ name: Security
 on:
   pull_request:
     branches: [main]
+  # Every branch and no tag. The release waits for the finished checks of its commit, and a
+  # run for the tag itself would be a new one that has not ended.
   push:
+    branches: ["**"]
   schedule:
     - cron: "43 3 * * 3"
   workflow_dispatch:

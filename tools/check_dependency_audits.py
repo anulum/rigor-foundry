@@ -189,12 +189,15 @@ def dependency_audit_errors(root: Path = ROOT) -> list[str]:
     if not isinstance(document, dict):
         return [*errors, "dependency audit workflow must be a mapping"]
     events = document.get("on", document.get(True))
+    # A tag names a commit that has its checks, or the release refuses it without them.
     if (
         not isinstance(events, dict)
-        or events.get("push", "missing") is not None
+        or events.get("push") != {"branches": ["**"]}
         or events.get("pull_request") != {"branches": ["main"]}
     ):
-        errors.append("dependency audits must run on every push and pull request to main")
+        errors.append(
+            "dependency audits must run on every push to a branch and pull request to main"
+        )
     if "env" in document or "defaults" in document:
         errors.append("dependency audit workflow must not override environment or shell defaults")
     jobs = document.get("jobs")

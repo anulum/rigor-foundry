@@ -294,6 +294,8 @@ def test_audit_step_cannot_disable_failure(audit_root: Path, field: str, value: 
     "event,value",
     [
         ("push", {"branches": ["main"]}),
+        ("push", {"branches": ["**"], "paths-ignore": ["docs/**"]}),
+        ("push", None),
         ("push", {"paths": ["requirements/**"]}),
         ("pull_request", {"branches": ["other"]}),
         ("pull_request", {"paths": ["src/**"]}),
@@ -302,7 +304,7 @@ def test_audit_step_cannot_disable_failure(audit_root: Path, field: str, value: 
 def test_event_filters_cannot_omit_a_lock_head(
     audit_root: Path, event: str, value: object
 ) -> None:
-    """Every push and every main-targeting pull request must run both audits.
+    """Every push to a branch and every pull request to main must run both audits.
 
     Parameters
     ----------
@@ -317,7 +319,7 @@ def test_event_filters_cannot_omit_a_lock_head(
     document = yaml.safe_load(path.read_text())
     document[True][event] = value
     path.write_text(yaml.safe_dump(document))
-    assert any("every push" in e for e in dependency_audit_errors(audit_root))
+    assert any("every push to a branch" in e for e in dependency_audit_errors(audit_root))
 
 
 @pytest.mark.parametrize(

@@ -284,6 +284,8 @@ not asked either.
   to have the conclusion `success`. A check that is missing, still runs, was skipped or ended
   in any other way stops the release. So does an answer that holds fewer check runs than
   GitHub counts.
+- A version tag starts none of these workflows again. A new run on the tagged commit would not
+  have ended when the first job of the release asks for it.
 - A newer push to `main` cancels most checks of the commit before it that still run. Run them
   again before you tag that commit.
 - When the tag came too early, wait for the checks and run the failed jobs of the release

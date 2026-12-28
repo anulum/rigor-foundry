@@ -283,7 +283,7 @@ def _on_every_push_to_main(workflow: dict[str, Any]) -> bool:
     events = workflow["on"]
     if "push" not in events:
         return False
-    return events["push"] in (None, {"branches": ["main"]})
+    return events["push"] in (None, {"branches": ["main"]}, {"branches": ["**"]})
 
 
 def test_the_required_checks_speak_for_every_workflow_of_a_push_to_main() -> None:
@@ -295,6 +295,17 @@ def test_the_required_checks_speak_for_every_workflow_of_a_push_to_main() -> Non
     }
     assert every == {*REQUIRED_CHECKS.values(), *_REPORTS}
     assert len(set(REQUIRED_CHECKS.values())) == len(REQUIRED_CHECKS)
+
+
+@pytest.mark.parametrize("file", REQUIRED_CHECKS.values())
+def test_a_version_tag_starts_no_required_check_again(file: str) -> None:
+    """A run for the tag belongs to the same commit and has not ended when the release asks.
+
+    GitHub starts a ``push`` workflow for tags unless it names branches and no tags.
+    """
+    events = read_workflow(_WORKFLOWS / file)["on"]
+    assert set(events["push"]) == {"branches"}
+    assert "create" not in events
 
 
 @pytest.mark.parametrize(("name", "file"), REQUIRED_CHECKS.items())

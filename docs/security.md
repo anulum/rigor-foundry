@@ -114,8 +114,9 @@ and archive members as adversarial input.
 
 The Security workflow audits all eleven hash-locked Python profiles (bootstrap,
 build, CI, fuzz, native, provenance, runtime, security, Semgrep, test and
-test-windows) and the VS Code extension's committed npm lock on every push and pull
-request to `main`. Semgrep has its own lock and environment; see
+test-windows) and the VS Code extension's committed npm lock on every push to a
+branch and every pull request to `main`. A version tag names a commit that has these
+checks already, or the release refuses it. Semgrep has its own lock and environment; see
 [Semgrep in its own environment](#semgrep-in-its-own-environment). Python audits
 require hashes, avoid installation and fail when dependency collection fails.
 The npm audit includes development dependencies and uses the default failure
