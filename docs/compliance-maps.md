@@ -7,7 +7,8 @@ assessment results. These surfaces are for triage and reporting only. They are
 standard.
 
 These templates map the evidence about an audited repository. How RigorFoundry itself is
-developed is the subject of the [NIST SSDF practice map](ssdf-practice-map.md).
+developed is the subject of the [NIST SSDF practice map](ssdf-practice-map.md), and how it
+can be found, obtained and reused that of the [FAIR4RS principles map](fair4rs-map.md).
 
 ## What a template is
 
