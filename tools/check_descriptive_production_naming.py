@@ -79,6 +79,8 @@ _PLANNING_PATTERNS = (
 # FIPS 204 names its ML-DSA parameter sets 44, 65 and 87; the class names that carry
 # them are standard identifiers, not planning codes.
 _STANDARD_ALGORITHM_NAMES = re.compile(r"(?<![A-Za-z0-9])MLDSA(?:44|65|87)(?=[A-Z])")
+# The FAIR principles for research software are published under this short name.
+_FAIR_PRINCIPLES_NAME = re.compile(r"(?<![A-Za-z0-9])FAIR4RS(?![A-Za-z0-9])")
 # An OpenSSH Ed25519 public key, as in the committed allowed signers: its base64 can
 # spell a planning-code shape by chance, so only an exact key encoding is set aside.
 _SSH_ED25519_KEY = re.compile(r"(?<![A-Za-z0-9+/=])ssh-ed25519 (?P<key>[A-Za-z0-9+/]+={0,2})")
@@ -187,6 +189,7 @@ def _content_errors(
     for line_number, raw_line in enumerate(text.splitlines(), start=1):
         line = _HYBRID_VALUE.sub('""', _with_plain_payloads(_without_ssh_public_keys(raw_line)))
         line = _STANDARD_ALGORITHM_NAMES.sub("MLDSA", line)
+        line = _FAIR_PRINCIPLES_NAME.sub("FAIR", line)
         for label, pattern in _PLANNING_PATTERNS:
             if pattern.search(line):
                 errors.append(f"{path.as_posix()}:{line_number}: {label} is public")

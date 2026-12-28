@@ -122,6 +122,19 @@ def test_real_guard_accepts_standard_ml_dsa_class_names_but_not_codes_beside_the
     ]
 
 
+def test_real_guard_accepts_the_name_of_the_fair_principles_alone(tmp_path: Path) -> None:
+    """The published short name passes; a longer word and a code beside it do not."""
+    root = _repository(tmp_path)
+    name = "FAIR" + "4" + "RS"
+    _write(root, "docs/map.md", f"The {name} principles, version 1.0\n")
+    assert descriptive_naming_errors(root) == []
+    for other in (f"X{name}", f"{name}2", f"{name} Release" + "D" + "12" + "Store"):
+        _write(root, "docs/map.md", f"The {other} principles\n")
+        assert descriptive_naming_errors(root) == [
+            "docs/map.md:1: coded camel-case identifier is public"
+        ]
+
+
 _CAMEL_CODE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]+[AGEMCDRP][0-9]{1,2}[A-Z][A-Za-z0-9]*")
 
 
