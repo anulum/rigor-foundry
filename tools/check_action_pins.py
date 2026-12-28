@@ -205,9 +205,11 @@ def action_pin_errors(root: Path = ROOT) -> list[str]:
     from tools.workflow_downloads import download_errors
     from tools.workflow_hardening import hardening_errors
     from tools.workflow_rights import rights_errors
+    from tools.workflow_secrets import secret_errors
 
     errors.extend(hardening_errors(root))
     errors.extend(rights_errors(root))
+    errors.extend(secret_errors(root))
     errors.extend(download_errors(root))
     errors.extend(ci_workflow_errors(root))
     return errors

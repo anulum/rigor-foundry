@@ -314,7 +314,8 @@ Every executable job has exactly one declared category and owner.
 
 A job gets the least rights that its steps need. One that may do more than read the source
 has an entry in `tools/workflow_rights.toml` with exactly its rights and the reason;
-`python -m tools.check_action_pins` compares them with every workflow.
+`python -m tools.check_action_pins` compares them with every workflow. It also refuses a
+workflow or an action that reads a stored secret. The token of the job is allowed.
 
 Each supported Python interpreter keeps eight Linux shards. Windows and macOS
 producers provide native data for the same exact interpreter version. Native

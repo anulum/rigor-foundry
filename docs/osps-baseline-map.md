@@ -61,7 +61,7 @@ direct commit to `main` is possible and is used (AC-03.01), which every level re
 | BR-05.01 | 2–3 | Standard tools for dependencies | `pip` installs with hashes ([ci-quality.yml][ci-quality]) and `npm ci` from a lock ([ci-vscode.yml][ci-vscode]). | — |
 | BR-06.01 | 2–3 | Signed files | Release 1.0.0 has a Sigstore bundle for each of its two packages. Releases after 1.0.0 will have a signed provenance for every file ([build-release.yml][build-release]). | In release 1.0.0 the inventory and `SHA256SUMS` have no signature. |
 | BR-07.01 | 1 | No secrets in the history | [check_secrets.py][secrets] refuses credentials in tracked files. GitHub refuses a push that holds a known kind of secret. | — |
-| BR-07.02 | 3 | Rules for secrets | Publication uses an identity of the workflow and no stored password ([SECURITY.md][security-policy]). | No page says how keys and credentials are stored, used and renewed. |
+| BR-07.02 | 3 | Rules for secrets | No secret is stored at GitHub, and a guard refuses a workflow that reads one. [Security](security.md#secrets-and-keys) says where keys are and when they are replaced. | — |
 
 ## Documentation
 

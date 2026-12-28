@@ -173,6 +173,20 @@ option.
 These source checks do not prove that hosted branch protection requires the
 gate or that the current head has passed a hosted audit.
 
+## Secrets and keys
+
+The project stores no secret at GitHub: none for the repository, for an environment, or for
+Dependabot, and no deploy key. A workflow uses the token that GitHub makes for one job, with the
+rights in `tools/workflow_rights.toml`. The token ends with the job. Publication to PyPI uses the
+identity of the workflow. So no stored value has to be renewed. `python -m
+tools.check_action_pins` refuses a workflow or an action that reads any other secret.
+
+The key that signs commits and the access to the accounts stay with the maintainer and never
+enter the repository. A key that is lost, or that somebody else may have read, is withdrawn from
+the account at once and replaced. A credential in a published commit counts as known to
+everybody: it is withdrawn first, and then the file is repaired. `python -m tools.check_secrets`
+refuses known forms of credentials in tracked files.
+
 ## GitHub-hosted AppArmor boundary
 
 Ubuntu 24.04 mediates unprivileged user namespaces and requires applications
