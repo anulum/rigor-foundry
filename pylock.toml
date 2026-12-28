@@ -2052,8 +2052,8 @@ wheels = [{ url = "https://files.pythonhosted.org/packages/fc/fc/d58482c677799db
 
 [[packages]]
 name = "pymdown-extensions"
-version = "14.0.1"
-wheels = [{ url = "https://files.pythonhosted.org/packages/a9/74/1a80db76ce469775a07a1439a0c62d9a950e670319e28905972cc60e4b07/pymdown_extensions-14.0.1-py3-none-any.whl", upload-time = 2026-12-19T21:36:04Z, size = 292885, hashes = { sha256 = "1b55d280bae14180ff4f1322202419b21c9d3e3884a61685cbba3ccb16983c83" } }]
+version = "14.1"
+wheels = [{ url = "https://files.pythonhosted.org/packages/11/d5/db45efb6591e5a8c88c17b465df5de845c20341cfc3a706b2c00f7080324/pymdown_extensions-14.1-py3-none-any.whl", upload-time = 2026-12-28T15:30:04Z, size = 302334, hashes = { sha256 = "b2807d66b11fe7d0f870c0e1a599146c7aeec48799506b871968fcba508ce665" } }]
 
 [[packages]]
 name = "pyparsing"

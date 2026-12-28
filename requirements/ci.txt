@@ -1993,9 +1993,9 @@ pymarkdownlnt==0.9.43 \
     --hash=sha256:6d3e0ca5019b607623787762bcaf131c2dd97a155f7d05753a520016bd2eca33 \
     --hash=sha256:95c5895dd4f41cfc585e0d675c2bdfc2ab22df6da28c0d2b9371f162f1488414
     # via -r requirements/ci.in
-pymdown-extensions==14.0.1 \
-    --hash=sha256:1b55d280bae14180ff4f1322202419b21c9d3e3884a61685cbba3ccb16983c83 \
-    --hash=sha256:5fd246a805a10c0e79f3ef3b9348c06d6554800d02e782b3434c28b7df892331
+pymdown-extensions==14.1 \
+    --hash=sha256:631014f666999ef18724be596a808ed0e88a3b3d44c7fb160048ba031ce8dcbe \
+    --hash=sha256:b2807d66b11fe7d0f870c0e1a599146c7aeec48799506b871968fcba508ce665
     # via mkdocs-material
 pyparsing==3.3.4 \
     --hash=sha256:908d480b884e4c8418067f47abf4c4a90ac920b2b4e9436d6ca18080337b2dac \
