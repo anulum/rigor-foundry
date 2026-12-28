@@ -157,6 +157,10 @@ relative executable must be one basename and is searched only below the roots.
 The root, intervening components, and executable must not be symlinks.
 The executable must be a single-link regular file; POSIX mode checks also
 reject group/world-write, set-user-ID, and set-group-ID bits.
+On Windows the default roots are `C:/Program Files/Git/bin` and then
+`C:/Program Files/Git/cmd`. Git for Windows can install `cmd/git.exe` as one
+file with several names, and such a file is refused. Name `bin/git.exe` when
+you choose the executable yourself.
 Each Git invocation overrides repository-local `core.fsmonitor` and
 `core.hooksPath`. Hooks are redirected to a reserved absent directory below the
 selected trust root; if that reserved path exists, execution fails closed.
