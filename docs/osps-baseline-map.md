@@ -44,7 +44,7 @@ direct commit to `main` is possible and is used (AC-03.01), which every level re
 | AC-03.01 | 1–3 | No direct commit to `main` | A branch rule asks for a pull request and one approval. | The rule does not bind the administrator. The maintainer publishes changes to `main` directly, after the gates that [CONTRIBUTING.md][contributing] describes. |
 | AC-03.02 | 1–3 | `main` cannot be deleted by accident | The branch rule refuses the deletion and a forced push. | — |
 | AC-04.01 | 2–3 | Lowest rights without a statement | A workflow without a statement may only read. | — |
-| AC-04.02 | 3 | Only the needed rights in a job | [check_ci_workflows.py][ci-guard] holds the rights of the CI workflows to a recorded list. In every workflow, [check_action_pins.py][action-pins] asks for a statement of the rights and refuses a right to write that is given to all jobs. | No recorded list says which job of the other workflows may hold which right. |
+| AC-04.02 | 3 | Only the needed rights in a job | [check_ci_workflows.py][ci-guard] holds the CI workflows to their rights. [workflow_rights.toml][rights] records every job that may do more than read the source, with its rights and the reason, and [check_action_pins.py][action-pins] refuses a job that differs. | — |
 
 ## Build and release
 
@@ -163,6 +163,7 @@ reused.
 [release-crate]: https://github.com/anulum/rigor-foundry/blob/main/tools/build_release_crate.py
 [release-tag]: https://github.com/anulum/rigor-foundry/blob/main/tools/check_release_tag.py
 [reuse]: https://github.com/anulum/rigor-foundry/blob/main/REUSE.toml
+[rights]: https://github.com/anulum/rigor-foundry/blob/main/tools/workflow_rights.toml
 [secrets]: https://github.com/anulum/rigor-foundry/blob/main/tools/check_secrets.py
 [security-policy]: https://github.com/anulum/rigor-foundry/blob/main/SECURITY.md
 [security-workflow]: https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/security.yml

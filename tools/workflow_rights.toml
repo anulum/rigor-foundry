@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — rights of the workflow jobs, with the reason for each
+#
+# A job that only reads the source needs no entry. Every other job stands here with exactly
+# the rights that its workflow gives it; tools/workflow_rights.py compares both. Give a job
+# the least that its steps need, and read what it runs before you add a right.
+
+[[entry]]
+workflow = "build-release.yml"
+job = "sign"
+reason = "Signs the provenance of the files of a release and stores it as an attestation."
+rights = { attestations = "write", contents = "read", id-token = "write" }
+
+[[entry]]
+workflow = "ci.yml"
+job = "coverage"
+reason = "Passes the identity on to the coverage workflow that it calls."
+rights = { contents = "read", id-token = "write" }
+
+[[entry]]
+workflow = "ci-coverage.yml"
+job = "coverage"
+reason = "Uploads the coverage report with an identity of the run in place of a stored token."
+rights = { contents = "read", id-token = "write" }
+
+[[entry]]
+workflow = "code-scanning.yml"
+job = "upload"
+reason = "Sends the SARIF result to the code scanning of the repository."
+rights = { contents = "read", security-events = "write" }
+
+[[entry]]
+workflow = "codeql.yml"
+job = "analyse"
+reason = "Sends the findings of CodeQL to the code scanning of the repository."
+rights = { contents = "read", security-events = "write" }
+
+[[entry]]
+workflow = "docker.yml"
+job = "publish"
+reason = "Puts the image into the package registry of the repository."
+rights = { contents = "read", packages = "write" }
+
+[[entry]]
+workflow = "docker.yml"
+job = "sign"
+reason = "Attests the origin and the inventory of the image, signs it and stores both beside it."
+rights = { attestations = "write", contents = "read", id-token = "write", packages = "write" }
+
+[[entry]]
+workflow = "docker.yml"
+job = "verify"
+reason = "Reads the published image, its signature and its attestations."
+rights = { contents = "read", packages = "read" }
+
+[[entry]]
+workflow = "docs.yml"
+job = "deploy"
+reason = "Writes the built site to the branch that GitHub Pages serves."
+rights = { contents = "write" }
+
+[[entry]]
+workflow = "docs.yml"
+job = "add-archive"
+reason = "Adds the documentation of a release to the branch that GitHub Pages serves."
+rights = { contents = "write" }
+
+[[entry]]
+workflow = "publish.yml"
+job = "pypi"
+reason = "Publishes at PyPI as a trusted publisher, with an identity of the run."
+rights = { contents = "read", id-token = "write" }
+
+[[entry]]
+workflow = "pypi-downloads.yml"
+job = "snapshot"
+reason = "Writes the counted downloads to the branch that keeps them."
+rights = { contents = "write" }
+
+[[entry]]
+workflow = "release.yml"
+job = "checks"
+reason = "Reads the results of the checks of the tagged commit."
+rights = { checks = "read", contents = "read" }
+
+[[entry]]
+workflow = "release.yml"
+job = "files"
+reason = "Hands the rights to sign on to the workflow that builds and signs the files."
+rights = { attestations = "write", contents = "read", id-token = "write" }
+
+[[entry]]
+workflow = "release.yml"
+job = "release"
+reason = "Makes the release at GitHub and adds its files."
+rights = { contents = "write" }
+
+[[entry]]
+workflow = "scorecard.yml"
+job = "analysis"
+reason = "Publishes the result of OpenSSF Scorecard and sends it to the code scanning."
+rights = { contents = "read", id-token = "write", security-events = "write" }
+
+[[entry]]
+workflow = "stale.yml"
+job = "stale"
+reason = "Marks and closes issues and pull requests without an answer."
+rights = { contents = "read", issues = "write", pull-requests = "write" }

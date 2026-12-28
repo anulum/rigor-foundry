@@ -297,6 +297,10 @@ distribution integrations and the VS Code host. Update the versioned
 [workflow inventory](.github/ci-workflows.json) whenever jobs or ownership change.
 Every executable job has exactly one declared category and owner.
 
+A job gets the least rights that its steps need. One that may do more than read the source
+has an entry in `tools/workflow_rights.toml` with exactly its rights and the reason;
+`python -m tools.check_action_pins` compares them with every workflow.
+
 Each supported Python interpreter keeps eight Linux shards. Windows and macOS
 producers provide native data for the same exact interpreter version. Native
 jobs and the Windows editor hosts use the isolated CI Python action. It verifies

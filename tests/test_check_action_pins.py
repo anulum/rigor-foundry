@@ -279,6 +279,7 @@ def test_repository_guard_reports_absent_workflows_and_prefixes_nested_failures(
         ".github/actions/example/action.yaml: action must use the composite or Docker runtime",
         "Python 3.12 stands in several patch releases: 3.12.13 in guide.md, 3.12.16 in ci.yaml",
         ".github/workflows/ci.yaml: job check must start by hardening the runner",
+        "tools/workflow_rights.toml: the record cannot be read",
         ".github/workflows/ci.yaml: step fetch must call curl with --retry 5 --retry-all-errors, "
         "--connect-timeout and --max-time",
         "CI workflow inventory or graph is invalid",
