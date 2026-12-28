@@ -67,8 +67,5 @@ def test_the_images_are_refreshed_and_their_languages_are_not() -> None:
     (update,) = [item for item in updates if item["directory"] == "/.devcontainer"]
     assert update["package-ecosystem"] == "docker"
     rules = {rule["dependency-name"]: set(rule["update-types"]) for rule in update["ignore"]}
-    larger = {"version-update:semver-major", "version-update:semver-minor"}
-    assert rules == {
-        "node": {*larger, "version-update:semver-patch"},
-        "devcontainers/python": larger,
-    }
+    every_size = {f"version-update:semver-{size}" for size in ("major", "minor", "patch")}
+    assert rules == {"node": every_size, "devcontainers/python": every_size}

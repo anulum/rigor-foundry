@@ -55,9 +55,9 @@ updates:
       time: "05:30"
       timezone: Europe/Zurich
     open-pull-requests-limit: 3
-    # The version of Node changes together with the workflows, so only its digest comes here.
-    # A tag of the Python image names the image and then Python, 3.3.4-3.12. A shorter tag such
-    # as 3.15 reads like a newer image and is another Python, which the workflows decide.
+    # Node and Python change together with the workflows, so only new digests come here.
+    # A tag of the Python image names the image and then Python, 3.3.4-3.12. Dependabot reads
+    # it as one version, 3.3.4.3.12, and takes 3-3.15 for its patch release 3.3.15.
     ignore:
       - dependency-name: "node"
         update-types:
@@ -65,7 +65,10 @@ updates:
           - "version-update:semver-minor"
           - "version-update:semver-patch"
       - dependency-name: "devcontainers/python"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+          - "version-update:semver-patch"
     labels: [dependencies, container]
   - package-ecosystem: docker
     directory: /.clusterfuzzlite
