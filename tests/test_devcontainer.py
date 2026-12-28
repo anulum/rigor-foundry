@@ -61,12 +61,14 @@ def test_an_editor_sets_the_container_up_as_the_guide_says() -> None:
     assert configuration["remoteEnv"]["PATH"] == f"{folder}/bin:${{containerEnv:PATH}}"
 
 
-def test_the_images_are_refreshed_and_the_node_version_is_not() -> None:
-    """Dependabot renews the digests; the version of Node changes with the workflows."""
+def test_the_images_are_refreshed_and_their_languages_are_not() -> None:
+    """Dependabot renews the digests; Node and Python change with the workflows."""
     updates = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text("utf-8"))["updates"]
     (update,) = [item for item in updates if item["directory"] == "/.devcontainer"]
     assert update["package-ecosystem"] == "docker"
-    (rule,) = update["ignore"]
-    kinds = {f"version-update:semver-{kind}" for kind in ("major", "minor", "patch")}
-    assert rule["dependency-name"] == "node"
-    assert set(rule["update-types"]) == kinds
+    rules = {rule["dependency-name"]: set(rule["update-types"]) for rule in update["ignore"]}
+    larger = {"version-update:semver-major", "version-update:semver-minor"}
+    assert rules == {
+        "node": {*larger, "version-update:semver-patch"},
+        "devcontainers/python": larger,
+    }
