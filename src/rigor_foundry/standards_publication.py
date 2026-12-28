@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Final, cast
@@ -49,8 +49,16 @@ PRACTICE_ROWS: Final = frozenset(
 )
 """The ratified practice rows: F01–F38 except F33, P01–P14, C01–C50, R01–R25, T01–T07."""
 _PROMOTED: Final = frozenset({"certified", "conformance-tested", "implements"})
-_TARGET_ROWS: Final = frozenset(row for row in PRACTICE_ROWS if row.startswith("T"))
-"""The rows of external standards that a repository holds as measured targets."""
+_TARGETS: Final[Mapping[str, str]] = {
+    "T01": "OpenSSF Best Practices gold",
+    "T02": "OpenSSF Scorecard 10",
+    "T03": "OpenSSF OSPS Baseline level 3",
+    "T04": "SLSA level 3",
+    "T05": "NIST SSDF practice map",
+    "T06": "FAIR4RS principles",
+    "T07": "EU Cyber Resilience Act readiness",
+}
+"""The rows of external standards that a repository holds as measured targets, by public name."""
 _RELEASE_ROWS: Final = frozenset(row for row in PRACTICE_ROWS if row.startswith("R"))
 _HEX64: Final = re.compile(r"[0-9a-f]{64}")
 _COMMIT: Final = re.compile(r"[0-9a-f]{40}")
@@ -321,8 +329,7 @@ def _incomplete_rows(facts: PublicationFacts) -> set[str]:
     return {
         row
         for row, status in facts.row_statuses.items()
-        if status in {"gap", "check", "pending"}
-        or (status == "target" and row not in _TARGET_ROWS)
+        if status in {"gap", "check", "pending"} or (status == "target" and row not in _TARGETS)
     }
 
 
@@ -332,13 +339,34 @@ def _targets(facts: PublicationFacts) -> dict[str, list[str]]:
     T04 is about released packages and T07 about software that is deployable and sellable.
     The release rows are all ``pending`` until something is released.
     """
-    targets = {row for row in _TARGET_ROWS if facts.row_statuses.get(row) == "target"}
+    targets = {row for row in _TARGETS if facts.row_statuses.get(row) == "target"}
     unreleased = all(facts.row_statuses.get(row) == "pending" for row in _RELEASE_ROWS)
     waiting = targets & {
         *(["T04"] if unreleased else []),
         *(["T07"] if facts.deployable is False else []),
     }
     return {"open": sorted(targets - waiting), "not_applicable_yet": sorted(waiting)}
+
+
+def named_targets(targets: Mapping[str, Sequence[str]]) -> dict[str, str]:
+    """Return the public name of each target with what a document may say of it.
+
+    Parameters
+    ----------
+    targets : Mapping[str, Sequence[str]]
+        The ``targets`` of a publication block: the rows under ``open`` and under
+        ``not_applicable_yet``.
+
+    Returns
+    -------
+    dict[str, str]
+        The name of the external standard, and ``open`` or ``not applicable yet``.
+    """
+    return {
+        _TARGETS[row]: state
+        for state in ("open", "not applicable yet")
+        for row in targets[state.replace(" ", "_")]
+    }
 
 
 def _row_reasons(

@@ -14,7 +14,7 @@ to name the same commit. No status is stated by hand: ``release_claims`` derives
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -38,6 +38,7 @@ from .standards_applicability import parse_repository_profile
 from .standards_assessment import render_adapter_locks
 from .standards_audit import STANDARDS_RESULT_SCHEMA
 from .standards_claims import ClaimedStandard, parse_standards_profile
+from .standards_publication import named_targets
 from .standards_registry import parse_registry, repository_kinds
 from .tier0_audit import parse_snapshot_facts
 from .tier0_core_languages import answerable_languages
@@ -302,6 +303,7 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
     if sellable is None:
         raise ReleaseExportError("the repository profile leaves deployable_and_sellable open")
     lock = _lock(files, audit)
+    targets = cast(Document, audit["publication"])["targets"]
     committed = tree.blob(claims_path)
     if committed is None:
         raise ReleaseExportError(f"the claims file {claims_path} is not committed")
@@ -328,6 +330,7 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
         "date": _release_date(tree, metadata["version"]),
         "deployable_and_sellable": sellable,
         "rehearsal": audit["dry_run"],
+        "targets": named_targets(cast(Mapping[str, Sequence[str]], targets)),
         "inputs": _input_digests(files, committed),
         "receipts": [
             jcs_sha256(_object(receipt, "completion receipt")) for receipt in files.receipts

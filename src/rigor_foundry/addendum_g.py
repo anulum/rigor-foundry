@@ -577,6 +577,7 @@ def conformance_inputs(inputs: AddendumInputs) -> ConformanceInputs:
         lock_digest=lock.lock_digest,
         receipts=sorted(require_digest(r, "receipt") for r in receipts),
         rehearsal=document["rehearsal"],
+        targets={_match(name, CLAIM_NAME): state for name, state in document["targets"].items()},
         regulatory="Pending determination."
         if document["deployable_and_sellable"]
         else "Not yet applicable.",

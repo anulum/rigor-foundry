@@ -60,6 +60,7 @@ def release(*, rehearsal: bool = False) -> dict[str, bytes]:
             "rehearsal": rehearsal,
             "repository": REPOSITORY,
             "revision": REVISION,
+            "targets": {"SLSA level 3": "open"},
             "version": "1.0.0",
             "visibility": "public",
         }

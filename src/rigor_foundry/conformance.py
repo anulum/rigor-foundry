@@ -8,7 +8,7 @@
 """Render reviewed claims into one consistent set of release surfaces.
 
 The generator reads nothing but one typed object, :class:`ConformanceInputs`,
-whose fields are the declaration of its inputs: the 14 metadata values the
+whose fields are the declaration of its inputs: the 15 metadata values the
 addendum generator passes, the README it rewrites, and the standards and
 practices rows. It opens no file and reads no clock, environment or network, so a
 recorded set of inputs regenerates the same bytes.
@@ -50,9 +50,12 @@ METADATA_KEYS: Final = (
     "rehearsal",
     "repository",
     "revision",
+    "targets",
     "version",
     "visibility",
 )
+TARGET_STATES: Final = ("open", "not applicable yet")
+"""What a document may say of a target; a target that was reached is a claim with its proof."""
 REHEARSAL_NOTICE: Final = (
     "Rehearsal. The standard packs behind this file carry no production signature, "
     "so it proves nothing and must not be published."
@@ -96,11 +99,13 @@ def _strings(value: object, name: str) -> dict[str, str]:
 
 @dataclass(frozen=True)
 class ConformanceMetadata:
-    """The 14 metadata values ``render`` reads, typed, with no default and no extra.
+    """The 15 metadata values ``render`` reads, typed, with no default and no extra.
 
     ``rehearsal`` says that the lock rests on packs without a production signature.
     ``annotations`` holds ``(source line, licence expression)`` pairs in ascending
     line order, so a round trip through sorted JSON keys cannot reorder them.
+    ``targets`` holds the name of each external standard that is only a target, with one
+    of :data:`TARGET_STATES`.
     """
 
     annotations: tuple[tuple[int, str], ...]
@@ -115,12 +120,13 @@ class ConformanceMetadata:
     rehearsal: bool
     repository: str
     revision: str
+    targets: tuple[tuple[str, str], ...]
     version: str
     visibility: str
 
     @classmethod
     def from_mapping(cls, metadata: Mapping[str, object]) -> ConformanceMetadata:
-        """Return the typed metadata of a mapping that holds exactly the 14 declared keys.
+        """Return the typed metadata of a mapping that holds exactly the 15 declared keys.
 
         Parameters
         ----------
@@ -154,6 +160,9 @@ class ConformanceMetadata:
         rehearsal = metadata["rehearsal"]
         if not isinstance(rehearsal, bool):
             raise ValueError("conformance metadata rehearsal must be true or false")
+        targets = _strings(metadata["targets"], "targets")
+        if not all(targets) or not set(targets.values()) <= set(TARGET_STATES):
+            raise ValueError("conformance metadata targets must be open or not applicable yet")
         dated = _text(metadata["date"], "date")
         if calendar_date.fromisoformat(dated).isoformat() != dated:
             raise ValueError("conformance metadata date must be a calendar date")
@@ -170,6 +179,7 @@ class ConformanceMetadata:
             rehearsal=rehearsal,
             repository=_text(metadata["repository"], "repository"),
             revision=_text(metadata["revision"], "revision", _COMMIT),
+            targets=tuple(sorted(targets.items())),
             version=_text(metadata["version"], "version"),
             visibility=_text(metadata["visibility"], "visibility", re.compile("public|private")),
         )
@@ -189,6 +199,7 @@ class ConformanceMetadata:
             "rehearsal": self.rehearsal,
             "repository": self.repository,
             "revision": self.revision,
+            "targets": dict(self.targets),
             "version": self.version,
             "visibility": self.visibility,
         }
@@ -372,6 +383,17 @@ def _readme(original: bytes, standards: Sequence[Claim], notices: Sequence[str])
     return (before + newline.join(lines) + after).encode()
 
 
+def _targets(targets: Sequence[tuple[str, str]]) -> str:
+    """Return the section of the external standards that are only targets, if there are any."""
+    if not targets:
+        return ""
+    listed = "\n".join(f"- {name}: {state}" for name, state in targets)
+    return (
+        "\n## Targets\n\nThe project works towards these external standards. "
+        f"None of them is stated as reached.\n\n{listed}\n"
+    )
+
+
 def _table(rows: Sequence[Claim], *, standards: bool) -> str:
     lines = [
         "| Name | Status | Evidence | "
@@ -399,7 +421,7 @@ def render(
     Parameters
     ----------
     metadata : Mapping[str, object]
-        Exactly the 14 declared metadata values.
+        Exactly the 15 declared metadata values.
     readme : bytes
         The README the generator rewrites.
     standards : Sequence[Claim]
@@ -467,6 +489,7 @@ def render_inputs(inputs: ConformanceInputs) -> dict[str, bytes]:
         + ", ".join(receipts)
         + "\n\n## Standards\n\n"
         + _table(standards, standards=True)
+        + _targets(inputs.metadata.targets)
     )
     paths = "\n".join(
         f"- [Path rules](REUSE.toml#L{line}) — `{expression}`"

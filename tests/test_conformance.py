@@ -52,6 +52,7 @@ META: dict[str, Any] = OLD_META | {
     "files": {"README.md": "d" * 64},
     "input_sha256": "e" * 64,
     "rehearsal": False,
+    "targets": {"OpenSSF Scorecard 10": "open", "SLSA level 3": "not applicable yet"},
     "visibility": "private",
 }
 ROWS = [
@@ -66,12 +67,12 @@ ROWS = [
 PRACTICES = [Claim("Five", "enforced in CI", "ci.md", "five", "OSPS-BR-01")]
 # Output digests for lines 2 and 10. Four are those of the generator before its inputs were
 # typed. The statement has since gained the word about rehearsal, and in it and in
-# COMPLIANCE.md the planned row has lost its proof.
+# COMPLIANCE.md the planned row has lost its proof and the targets are named.
 PINNED = {
-    "COMPLIANCE.md": "6632c6157ef3207d06aa4d896786d9c355bb883c2eb7eb2691af568cccd94b0d",
+    "COMPLIANCE.md": "649c7ca30c8cb23e398d4ff4ebf6318381585c985ccf5d88e67b7ea6dafb9fb9",
     "PRACTICES.md": "b3b0a41845acb47ae96848eb8d5e82064be37629348e564a6217235dde1f5e3d",
     "README.md": "fd62673085cbaff41bcf25aae0aa1ff28f1aa0f096aaa2599e2c8980a865a0ed",
-    STATEMENT: "d330961297a0f14b69da2fa222ecaa1ddc38ce3b83c30f1324e080f038de87c6",
+    STATEMENT: "ff7cd94be539bae34b007fd5c8a972530b1e314c8e060ab93ca91298d446eca7",
     "discoverability.json": "13316d366c0174bcccdf067979048511706ab0958c1784a290397942a3ad4183",
     "software.jsonld": "7513de99f393ba6211eb35ed34bfdda0f215aa9757abb22c622d8558ea6790dc",
 }
@@ -287,6 +288,18 @@ def test_the_nine_key_metadata_is_refused_rather_than_completed() -> None:
         render(OLD_META, LOGO, ROWS, PRACTICES)
 
 
+def test_the_targets_are_named_apart_from_the_claims() -> None:
+    """The document lists them after the table, and one without targets has no such section."""
+    text = render(META, LOGO, ROWS, PRACTICES)["COMPLIANCE.md"].decode()
+    section = text.split("\n## Targets\n")[1].split("\n## ")[0]
+    assert section.endswith(
+        "None of them is stated as reached.\n\n"
+        "- OpenSSF Scorecard 10: open\n- SLSA level 3: not applicable yet\n"
+    )
+    without = render(META | {"targets": {}}, LOGO, ROWS, PRACTICES)["COMPLIANCE.md"].decode()
+    assert without == text.replace(f"\n## Targets\n{section}", "")
+
+
 @pytest.mark.parametrize(
     ("change", "message"),
     [
@@ -309,6 +322,9 @@ def test_the_nine_key_metadata_is_refused_rather_than_completed() -> None:
         ({"project": ""}, "project is malformed"),
         ({"rehearsal": "no"}, "rehearsal must be true or false"),
         ({"rehearsal": 0}, "rehearsal must be true or false"),
+        ({"targets": ["SLSA level 3"]}, "targets must map strings to strings"),
+        ({"targets": {"SLSA level 3": "reached"}}, "targets must be open or not applicable yet"),
+        ({"targets": {"": "open"}}, "targets must be open or not applicable yet"),
     ],
 )
 def test_every_malformed_metadata_value_is_refused(change: dict[str, Any], message: str) -> None:

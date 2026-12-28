@@ -74,7 +74,7 @@ def _digest(data: bytes) -> str:
 
 
 def _metadata(source: str, *, rehearsal: bool = False) -> dict[str, Any]:
-    """Return the 14 metadata values of a render from ``source``."""
+    """Return the 15 metadata values of a render from ``source``."""
     return {
         "annotations": {"2": "Apache-2.0", "10": "LicenseRef-Example"},
         "date": "2026-12-12",
@@ -88,6 +88,7 @@ def _metadata(source: str, *, rehearsal: bool = False) -> dict[str, Any]:
         "rehearsal": rehearsal,
         "repository": "anulum/demo",
         "revision": source,
+        "targets": {"SLSA level 3": "open"},
         "version": "1.0.0",
         "visibility": "public",
     }

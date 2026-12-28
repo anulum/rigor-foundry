@@ -163,6 +163,7 @@ def test_the_document_holds_only_what_the_files_say(release: Release) -> None:
     assert document["date"] == "2026-12-31"
     assert document["deployable_and_sellable"] is True
     assert document["rehearsal"] is True
+    assert document["targets"] == {}
     assert document["receipts"] == [jcs_sha256({"a": 2, "b": 1})]
     assert document["lock"] == lock
     job = {

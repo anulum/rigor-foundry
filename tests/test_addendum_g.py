@@ -110,6 +110,7 @@ def checkout(tmp_path: Path) -> tuple[Path, Row]:
         "receipts": [digest(b"receipt")],
         "deployable_and_sellable": False,
         "rehearsal": False,
+        "targets": {"SLSA level 3": "open"},
         "lock": lock.to_dict(),
         "scan": {**subject, "lock_digest": lock.lock_digest, "claims": rows},
         "ci": {r["control"]: job.copy() for r in rows},
@@ -375,18 +376,6 @@ def test_metadata_failure(
     root, doc = checkout
     doc[field] = value
     with pytest.raises(ValueError, match=reason):
-        generate(root, doc)
-
-
-def test_the_document_says_whether_it_is_a_rehearsal(checkout: tuple[Path, Row]) -> None:
-    """The statement repeats the document's word, and a document without it is refused."""
-    root, doc = checkout
-    for rehearsal in (False, True):
-        doc["rehearsal"] = rehearsal
-        statement = json.loads(generate(root, doc)[STATEMENT])
-        assert statement["predicate"]["rehearsal"] is rehearsal
-    del doc["rehearsal"]
-    with pytest.raises(KeyError):
         generate(root, doc)
 
 

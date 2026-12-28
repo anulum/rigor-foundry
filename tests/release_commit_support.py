@@ -48,6 +48,7 @@ def release_documents(
         "rehearsal": rehearsal,
         "repository": REPOSITORY,
         "revision": revision,
+        "targets": {"SLSA level 3": "open"},
         "version": version,
         "visibility": "public",
     }

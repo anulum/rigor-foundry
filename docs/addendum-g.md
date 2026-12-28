@@ -114,6 +114,7 @@ SHA-256. Use the same repository and full Git commit ID throughout.
 | date | ISO calendar date |
 | deployable_and_sellable | Boolean regulatory trigger |
 | rehearsal | Boolean. True when a standard pack of the lock has no production signature |
+| targets | The external standards that the repository holds only as targets, each by its public name, with `open` or `not applicable yet`. COMPLIANCE.md lists them after its table and states none of them as reached. A target that was reached is a claim with its proof. The release exporter takes them from the publication block of the audit result |
 | inputs | Written by the release exporter: the SHA-256 of each file that it read, by its argument, such as `audit_sha256`. A file that the audit did not have is null, and the receipts have their own key. The generator does not read `inputs`. The statement binds it with the digest of the whole document |
 | receipts | Nonempty array of completion receipt digests |
 | lock | Complete serialised EffectiveProfileLock |

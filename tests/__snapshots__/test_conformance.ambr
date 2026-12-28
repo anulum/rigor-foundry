@@ -19,6 +19,13 @@
       '| <a id="standard-3"></a>Three | implements  | [Proof](example.md) | — |',
       '| <a id="standard-4"></a>Four | planned  | — | — |',
       '',
+      '## Targets',
+      '',
+      'The project works towards these external standards. None of them is stated as reached.',
+      '',
+      '- OpenSSF Scorecard 10: open',
+      '- SLSA level 3: not applicable yet',
+      '',
       '## Licensing and security',
       '',
       'LicenseRef-Example',
@@ -130,6 +137,10 @@
             'topic': 'four',
           }),
         ]),
+        'targets': dict({
+          'OpenSSF Scorecard 10': 'open',
+          'SLSA level 3': 'not applicable yet',
+        }),
         'version': '1.0.0',
         'visibility': 'private',
       }),
@@ -137,7 +148,7 @@
       'subject': list([
         dict({
           'digest': dict({
-            'sha256': '157e21c5a88099b69057a6d217d6347b7d0fc6ea065b095be7bd61f4e82fbb63',
+            'sha256': 'd6387d6329cb21292eea52265e803ae47b0e2e2a0bfec4aef627daeb9c699a30',
           }),
           'name': 'COMPLIANCE.md',
         }),
