@@ -13,7 +13,7 @@ target rows and the README rules behind P06, P10 and P11; sha256
 profile. A publication row is ``pending`` until the
 GitHub mirror is public; it then reads the mirror's captured settings, the
 committed README and ``pyproject.toml``. Rows whose marker is generated output
-(P08, P09, P12 and P14) are at most ``check`` until the generator signs them.
+(P08, P09, P12 and P14) are at most ``check``, because no rule reads the whole marker yet.
 The target rows name what later stages hold and are ``target`` for every
 repository. The module stays AGPL-3.0-or-later as one of RIGOR-FOUNDRY's hybrid
 modules, by the rights holder's decision recorded in ``REUSE.toml``.
@@ -223,8 +223,8 @@ def has_ci_and_docs_badges(readme: str, *, docs: bool = True) -> bool:
 def generated(view: Tier0View, letter: str, present: bool | None, applies: bool = True) -> Status:
     """Return the status of a row whose marker is generated output.
 
-    An absent marker is a ``gap``; a present one is ``check`` until the generator
-    signs it, and so is one that nobody read. Such a row never reads ``y`` here.
+    An absent marker is a ``gap``; a present one is ``check``, and so is one that nobody
+    read. Such a row never reads ``y`` here, because the rest of its marker is not read.
 
     Parameters
     ----------

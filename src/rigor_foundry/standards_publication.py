@@ -49,7 +49,9 @@ PRACTICE_ROWS: Final = frozenset(
 )
 """The ratified practice rows: F01–F38 except F33, P01–P14, C01–C50, R01–R25, T01–T07."""
 _PROMOTED: Final = frozenset({"certified", "conformance-tested", "implements"})
-_BLOCKING_ROWS: Final = frozenset({"gap", "check", "pending", "target"})
+_TARGET_ROWS: Final = frozenset(row for row in PRACTICE_ROWS if row.startswith("T"))
+"""The rows of external standards that a repository holds as measured targets."""
+_RELEASE_ROWS: Final = frozenset(row for row in PRACTICE_ROWS if row.startswith("R"))
 _HEX64: Final = re.compile(r"[0-9a-f]{64}")
 _COMMIT: Final = re.compile(r"[0-9a-f]{40}")
 _FIELDS: Final = frozenset(
@@ -279,24 +281,23 @@ def _listed(names: frozenset[str] | set[str]) -> str:
 def _standard_reasons(
     facts: PublicationFacts, decision: PublicationDecision | None
 ) -> tuple[list[dict[str, str]], list[str]]:
-    """Return the reasons the standards block publication, and the pending standards."""
+    """Return the reasons the standards block publication, and the pending standards.
+
+    ``aligned`` and ``planned`` are honest answers of a published document. They need the
+    owner's word that the standard applies, and block nothing more.
+    """
     reasons: list[dict[str, str]] = []
     if not facts.claims:
         reasons.append(_reason("standards-empty", "the repository claims no standard"))
-    for standard, status in sorted(facts.claims.items()):
-        if status not in _PROMOTED and standard not in facts.applicable:
-            reasons.append(_reason("standard-not-promoted", f"{standard} is only {status}"))
     pending: list[str] = []
     for standard in sorted(facts.applicable):
-        claimed = facts.claims.get(standard)
-        if claimed in _PROMOTED:
+        if facts.claims.get(standard) in _PROMOTED:
             continue
-        if claimed == "aligned":
-            reasons.append(_reason("standard-not-promoted", f"{standard} is only aligned"))
-        elif decision is not None and decision.signed_off(standard):
-            reasons.append(_reason("standard-planned", f"{standard} is applicable but planned"))
-        else:
+        if decision is None or not decision.signed_off(standard):
             pending.append(standard)
+        elif standard not in facts.claims:
+            detail = f"{standard} is applicable and has no status"
+            reasons.append(_reason("standard-unclaimed", detail))
     if pending:
         reasons.append(
             _reason(
@@ -312,6 +313,34 @@ def _standard_reasons(
     return reasons, pending
 
 
+def _incomplete_rows(facts: PublicationFacts) -> set[str]:
+    """Return the rows that are neither met, nor inapplicable, nor a target or the owner's.
+
+    Only a target row may answer ``target``.
+    """
+    return {
+        row
+        for row, status in facts.row_statuses.items()
+        if status in {"gap", "check", "pending"}
+        or (status == "target" and row not in _TARGET_ROWS)
+    }
+
+
+def _targets(facts: PublicationFacts) -> dict[str, list[str]]:
+    """Return the target rows that are open and those that do not apply yet.
+
+    T04 is about released packages and T07 about software that is deployable and sellable.
+    The release rows are all ``pending`` until something is released.
+    """
+    targets = {row for row in _TARGET_ROWS if facts.row_statuses.get(row) == "target"}
+    unreleased = all(facts.row_statuses.get(row) == "pending" for row in _RELEASE_ROWS)
+    waiting = targets & {
+        *(["T04"] if unreleased else []),
+        *(["T07"] if facts.deployable is False else []),
+    }
+    return {"open": sorted(targets - waiting), "not_applicable_yet": sorted(waiting)}
+
+
 def _row_reasons(
     facts: PublicationFacts, decision: PublicationDecision | None
 ) -> list[dict[str, str]]:
@@ -324,7 +353,7 @@ def _row_reasons(
         )
         reasons.append(_reason("checker-rows-incomplete", detail))
     owner = {row for row, status in facts.row_statuses.items() if status == "owner"}
-    blocking = {row for row, status in facts.row_statuses.items() if status in _BLOCKING_ROWS}
+    blocking = _incomplete_rows(facts)
     na = {row for row, status in facts.row_statuses.items() if status == "n/a"}
     if owner:
         reasons.append(_reason("owner-cell-unsettled", f"owner-only rows: {_listed(owner)}"))
@@ -358,9 +387,7 @@ def _inventory_reasons(
     if settled_owner:
         detail = f"settled by decision but still owner rows: {_listed(settled_owner)}"
         reasons.append(_reason("owner-decision-contradicted", detail))
-    blocking = {
-        row for row, status in facts.row_statuses.items() if status in _BLOCKING_ROWS
-    } | set(facts.contradicted)
+    blocking = _incomplete_rows(facts) | facts.contradicted
     triaged = {subject for item in decision.triage for subject in item.subjects}
     if blocking - triaged:
         detail = f"blockers outside the triage inventory: {_listed(blocking - triaged)}"
@@ -393,8 +420,9 @@ def evaluate_publication(
     -------
     dict[str, object]
         Whether publication is complete, the decision's digest, instant and the
-        digest it supersedes, the pending sign-off count and standards, and every
-        coded reason that blocks it.
+        digest it supersedes, the pending sign-off count and standards, every coded
+        reason that blocks it, and the target rows by name. A target blocks nothing and is
+        never reported as reached.
     """
     reasons, pending = _standard_reasons(facts, decision)
     reasons += _row_reasons(facts, decision)
@@ -427,4 +455,5 @@ def evaluate_publication(
         "pending_signoff_count": len(pending),
         "pending_signoff": pending,
         "reasons": reasons,
+        "targets": _targets(facts),
     }

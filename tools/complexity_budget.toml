@@ -344,9 +344,6 @@ evaluate_eligibility = 11
 [ceilings."src/rigor_foundry/standards_generation.py"]
 evaluate_generated = 24
 
-[ceilings."src/rigor_foundry/standards_publication.py"]
-_standard_reasons = 11
-
 [ceilings."src/rigor_foundry/standards_receipt_checks.py"]
 assess_receipt_payload = 11
 

@@ -190,8 +190,14 @@ started the core rows and the languages of the first-party source. Under
     - P02 needs both a named required check and a repository topic, along with the
       other mirror settings. An empty list or one containing only blank names leaves
       a gap. When the snapshot omits topics and the other settings pass, P02 stays
-      `check`. P14 reads the topics separately with the package links. It still
-      needs signed evidence for the generated material.
+      `check`. P14 reads the topics separately with the package links.
+    - P08, P09, P12 and P14 are about generated documents and are at most `check` today, so
+      they keep a publication open. P08 waits for the signature of COMPLIANCE.md under a gate
+      key that is certified from the owner's root; a key that only the repository names proves
+      nothing. The other three wait for rules that read their whole marker: for P09 the body
+      digest and the CI run behind every practice that is `enforced in CI`, for P12 the
+      ecosystem aggregate, and for P14 topics equal to the generated list and the structured
+      data of the documentation site.
     - R19 looks for the descriptor of an RO-Crate in the tree and in `release_files`, the names
       of the files of the newest release. A crate that describes the files of a release is made
       after its commit. Without a descriptor in either place R19 is `check`.
@@ -564,10 +570,13 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   be published, and every coded reason they may not. RIGOR computes it and reads no
   claim of it: the practice rows (exactly F01–F38 except F33, P01–P14, C01–C50,
   R01–R25, T01–T07) come from its own Tier 0 result and must each be `y` or `n/a`
-  (`owner` is an unsettled owner cell, `gap`, `check`, `pending` and `target` are
-  incomplete); every applicable standard needs a promoted claim (an unsigned one is
-  counted as pending sign-off, a signed `planned` or an `aligned` one still blocks);
-  unknown applicability and a contradicted claim block. Decisions only the owner can
+  (a T row may also be `target`; `owner` is an unsettled owner cell, `gap`, `check` and
+  `pending` are incomplete). Every applicable standard needs a status. `aligned` and `planned` are
+  honest answers and block nothing once the owner has signed that the standard applies;
+  until then they are counted as pending sign-off. Unknown applicability and a
+  contradicted claim block. `targets` names the T rows, which block nothing: `open` ones
+  are not reached, and under `not_applicable_yet` stand T04 before the first release and
+  T07 while the repository is not deployable and sellable. Decisions only the owner can
   make come from a publication decision (`--publication-decision`,
   `rigor.standards.publication-decision.v1`) for the exact repository, commit, Tier
   0 profile, repository profile (`repository_profile_digest`, the RFC 8785 digest of
