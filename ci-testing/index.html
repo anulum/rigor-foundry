@@ -2935,7 +2935,7 @@ replaced; only the moment is chosen.</p>
 </ul>
 <h2 id="workflows-shell-scripts-and-container-definitions">Workflows, shell scripts and container definitions<a class="headerlink" href="#workflows-shell-scripts-and-container-definitions" title="Permanent link">&para;</a></h2>
 <p><code>python -m tools.check_shell_and_containers</code> (or <code>make lint-shell</code>) runs the pinned
-Actionlint 1.7.12, ShellCheck 0.12.0 and Hadolint 2.17.0 over the repository.</p>
+Actionlint 1.7.12, ShellCheck 0.12.0 and Hadolint 2.18.0 over the repository.</p>
 <ul>
 <li>Actionlint reads every workflow file and passes its shell steps to that ShellCheck.</li>
 <li>ShellCheck reads every shell script, found by its suffix or its interpreter line,
@@ -2984,7 +2984,7 @@ Markdown and TOML file in the repository.</p>
 <p>To rewrite a TOML file in the accepted format, run
 <code>taplo fmt --config .taplo.toml FILE</code>.</p>
 <h2 id="wording">Wording<a class="headerlink" href="#wording" title="Permanent link">&para;</a></h2>
-<p><code>python -m tools.check_prose</code> reads every Markdown page with Vale 3.33.1. The rule in
+<p><code>python -m tools.check_prose</code> reads every Markdown page with Vale 3.33.2. The rule in
 <code>.vale/styles/House/PlainLanguage.yml</code> names phrases that say nothing. Code in a page is not
 read, and a comment that switches Vale off fails the check.</p>
 <h2 id="mutation-testing">Mutation testing<a class="headerlink" href="#mutation-testing" title="Permanent link">&para;</a></h2>

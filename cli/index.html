@@ -3336,6 +3336,11 @@ started the core rows and the languages of the first-party source. Under
   without a known visibility, F11 and F30 without a mirror, and the release rows
   without a <code>v*</code> tag or a known publication.</li>
 <li>A field that the file leaves out was not read. <code>null</code> is refused.</li>
+<li>P02 needs both a named required check and a repository topic, along with the
+  other mirror settings. An empty list or one containing only blank names leaves
+  a gap. When the snapshot omits topics and the other settings pass, P02 stays
+  <code>check</code>. P14 reads the topics separately with the package links. It still
+  needs signed evidence for the generated material.</li>
 <li>The second form has the same facts and two more fields, both required:
   <code>repository</code> (<code>owner/name</code> on GitHub) and <code>revision</code> (the full commit identifier).</li>
 <li>The command refuses a snapshot whose <code>revision</code> is not the audited commit. It does
@@ -3995,8 +4000,10 @@ SHA-256 is the value of the change set's <code>plan_admission_attestation_sha256
 </ul>
 <p><code>prior-definitions.json</code> is an object. It names the definition digest of each item in
 the graph from before the change, and may hold items that the change set does not touch.</p>
-<p>The command signs one kind of change set, the publication of drafted items: each patch
-replaces one whole item, <code>/items/&lt;item id&gt;</code>, by a value with the same <code>id</code>.</p>
+<p>The command signs one kind of change set: each patch replaces one whole item,
+<code>/items/&lt;item id&gt;</code>, by a value with the same <code>id</code>. Drafted items are published in this
+way. The command does not read the state of an item, so it also signs the replacement of
+an item that was no draft. A verifier that allows only drafts has to check the state.</p>
 <p>The command refuses:</p>
 <ul>
 <li>a blocking finding, and a finding of another form;</li>
