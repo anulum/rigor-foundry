@@ -25,6 +25,7 @@ from standards_support import (
     TIER0_PROFILE_SHA256,
     compile_pack,
     profile,
+    profile_v2,
     registry_bytes,
     tier0_result_for,
 )
@@ -253,6 +254,10 @@ def test_the_profile_digest_follows_every_fact_the_audit_reads() -> None:
     """Give one digest per profile content, and none without a profile."""
     base = parse_repository_profile(profile())
     assert repository_profile_digest(None) is None
+    # The digest that the published version computes: a decision made with it stays valid.
+    assert repository_profile_digest(base) == (
+        "6b22e1a76a162916c85b04b206da8f6cd96eaee7acc12564a47c955e413cabbf"
+    )
     assert repository_profile_digest(base) == repository_profile_digest(
         parse_repository_profile(profile())
     )
@@ -261,7 +266,11 @@ def test_the_profile_digest_follows_every_fact_the_audit_reads() -> None:
         profile(deployable_and_sellable=False),
         profile(include_watch=False),
         profile(domain="audio-wellness"),
+        profile_v2(kind="website"),
     ):
         assert repository_profile_digest(
-            parse_repository_profile(changed)
+            parse_repository_profile(changed, kinds={"website"})
         ) != repository_profile_digest(base)
+    assert repository_profile_digest(
+        parse_repository_profile(profile_v2())
+    ) == repository_profile_digest(base)

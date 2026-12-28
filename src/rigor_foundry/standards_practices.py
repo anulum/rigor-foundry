@@ -90,7 +90,7 @@ def evaluate_practices(
         for control_id, rows in expected.checker_rows:
             control = definitions[control_id]
             applicability, why = control_applicability(
-                expected.scope(control_id), control, profile, tier0.kind.value
+                expected.scope(control_id), control, profile
             )
             statuses = {row: cells.get(row) for row in rows}
             unjudged = {row: left_out[row] for row in rows if row in left_out}

@@ -23,11 +23,17 @@ from standards_support import (
     registry_with_practices,
 )
 
+from rigor_foundry.condition_language import (
+    ConditionExpression,
+    ConditionOperator,
+    ConditionValue,
+)
 from rigor_foundry.standards_registry import (
     PRACTICE_CLASS,
     RegistryScope,
     StandardsRegistryError,
     parse_registry,
+    repository_kinds,
 )
 
 
@@ -173,3 +179,64 @@ def test_malformed_registries_are_refused(data: bytes, message: str) -> None:
     """Refuse a registry whose structure would let a pack be recomputed wrongly."""
     with pytest.raises(StandardsRegistryError, match=message):
         parse_registry(data, expected_sha256=hashlib.sha256(data).hexdigest())
+
+
+def _leaf(operator: ConditionOperator, value: ConditionValue = None) -> ConditionExpression:
+    """Return a condition on the kind of a repository."""
+    return ConditionExpression.build(operator, reference="repo.kind", value=value)
+
+
+def _group(operator: ConditionOperator, *children: ConditionExpression) -> ConditionExpression:
+    """Return a condition made of others."""
+    return ConditionExpression.build(operator, children=children)
+
+
+def _kinds_with(condition: ConditionExpression) -> frozenset[str]:
+    """Return the kinds of the test registry when one more standard has a condition."""
+    return repository_kinds(_parse(changed_registry(condition=condition.to_dict())))
+
+
+def test_the_kinds_come_from_every_condition_of_the_registry() -> None:
+    """Each positive comparison gives a name, also inside others and in a practice."""
+    assert repository_kinds(_parse()) == {"website"}
+    assert _kinds_with(
+        _group(
+            "any",
+            _leaf("eq", "library"),
+            _group("not", _group("not", _leaf("eq", "service"))),
+            _group("not", _leaf("exists")),
+            ConditionExpression.build("eq", reference="repo.kindred", value=" other "),
+        )
+    ) == {"website", "library", "service"}
+    practice = practice_entry("pages", ["F04"], condition=_leaf("eq", "handbook").to_dict())
+    assert repository_kinds(_parse(registry_with_practices(practice))) == {"website", "handbook"}
+
+
+@pytest.mark.parametrize(
+    ("condition", "message"),
+    [
+        (_leaf("ne", "website"), "only be compared by eq with a name"),
+        (_leaf("contains", "web"), "only be compared by eq with a name"),
+        (_leaf("one-of", ("website", "library")), "only be compared by eq with a name"),
+        (_leaf("eq", ""), "only be compared by eq with a name"),
+        (_leaf("eq", " website"), "only be compared by eq with a name"),
+        (_leaf("eq", None), "only be compared by eq with a name"),
+        (_leaf("eq", True), "only be compared by eq with a name"),
+        (
+            ConditionExpression.build("eq", reference="repo.kind.name", value="website"),
+            "only be compared by eq with a name",
+        ),
+        (
+            ConditionExpression.build("exists", reference="repo.kind.name"),
+            "only be compared by eq with a name",
+        ),
+        (_group("not", _leaf("eq", "website")), "cannot be compared under a negation"),
+        (_group("not", _group("all", _leaf("eq", "website"))), "under a negation"),
+    ],
+)
+def test_a_registry_that_leaves_the_kinds_open_is_refused(
+    condition: ConditionExpression, message: str
+) -> None:
+    """Any other use of the kind names the control and is not guessed at."""
+    with pytest.raises(StandardsRegistryError, match=f"^core/sbom-core: repo.kind .*{message}"):
+        _kinds_with(condition)

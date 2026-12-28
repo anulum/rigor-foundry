@@ -255,7 +255,7 @@ def _control_entry(
 ) -> dict[str, object]:
     """Return one control's applicability, status, coded reasons and evidence contract."""
     applicability, why = control_applicability(
-        expected.scope(control.control_id), control, inputs.profile, inputs.tier0.kind.value
+        expected.scope(control.control_id), control, inputs.profile
     )
     reasons = [
         _pack_reason(expected.pack_id, admission),

@@ -56,6 +56,7 @@ from rigor_foundry.standards_audit import (
     StandardsInputs,
     audit_standards,
 )
+from rigor_foundry.standards_registry import parse_registry, repository_kinds
 from rigor_foundry.tier0_repository import CommittedTree, RepoKind, read_committed_tree
 
 WORKFLOW = ".github/workflows/ci.yml"
@@ -301,7 +302,14 @@ def build_release(root: Path, parts: Parts | None = None) -> Release:
             registry_data=registry_bytes(REGISTRY),
             registry_sha256=registry_sha256(REGISTRY),
             packs=raw,
-            profile=parse_repository_profile(json.loads(profile_data)),
+            profile=parse_repository_profile(
+                json.loads(profile_data),
+                kinds=repository_kinds(
+                    parse_registry(
+                        registry_bytes(REGISTRY), expected_sha256=registry_sha256(REGISTRY)
+                    )
+                ),
+            ),
             profile_sha256=hashlib.sha256(profile_data).hexdigest(),
             trust_store=trust_store("trusted-key"),
             decision_digests=frozenset(),

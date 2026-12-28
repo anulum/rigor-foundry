@@ -40,7 +40,7 @@ class LockFiles:
     project_profile : bytes
         The sealed project profile.
     repository_profile : bytes
-        The ``rigor.standards.repository-profile.v1`` document.
+        The repository profile, ``rigor.standards.repository-profile.v1`` or ``v2``.
     registry : bytes
         The standards registry.
     packs : tuple[bytes, ...]

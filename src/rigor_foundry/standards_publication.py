@@ -78,12 +78,14 @@ def repository_profile_digest(profile: RepositoryProfile | None) -> str | None:
 
     The digest covers every fact the audit reads from the profile, so a
     decision bound to it is bound to the scope and regulatory facts the audit
-    actually used, whatever digest of the profile's bytes a caller reports.
+    actually used, whatever digest of the profile's bytes a caller reports. A profile that
+    states no kind has the digest that it had before profiles could state one.
     """
     if profile is None:
         return None
     return canonical_digest(
         {
+            **({} if profile.kind is None else {"kind": profile.kind}),
             "repository": profile.repository,
             "scope_domains": None
             if profile.scope_domains is None

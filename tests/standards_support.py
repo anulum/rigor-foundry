@@ -132,7 +132,7 @@ def registry_document() -> dict[str, Any]:
                         ConditionExpression.build(
                             "eq", reference="repo.domain", value="audio-wellness"
                         ),
-                        ConditionExpression.build("exists", reference="repo.kind"),
+                        ConditionExpression.build("exists", reference="repo.domain"),
                     ),
                 ).to_dict(),
             ),
@@ -319,6 +319,11 @@ def profile(**changes: Any) -> dict[str, Any]:
         "domain": "software-engineering",
         **changes,
     }
+
+
+def profile_v2(**changes: Any) -> dict[str, Any]:
+    """Return the same profile in the second version, which may state a kind."""
+    return profile(**{"schema_version": "rigor.standards.repository-profile.v2", **changes})
 
 
 EVIDENCE_MAP = {

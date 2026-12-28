@@ -15,7 +15,7 @@ makes the answer ``unknown``: an unknown scope is never read as "does not apply"
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Set
 from dataclasses import dataclass
 from enum import Enum
 from typing import Final
@@ -25,6 +25,9 @@ from .standard_pack import ControlDefinition
 from .standards_registry import RegistryScope
 
 REPOSITORY_PROFILE_SCHEMA: Final = "rigor.standards.repository-profile.v1"
+REPOSITORY_PROFILE_V2_SCHEMA: Final = "rigor.standards.repository-profile.v2"
+"""The first version and the optional field ``kind``."""
+
 _PROFILE_FIELDS: Final = frozenset(
     {
         "schema_version",
@@ -35,6 +38,10 @@ _PROFILE_FIELDS: Final = frozenset(
         "domain",
     }
 )
+_FIELDS_BY_SCHEMA: Final = {
+    REPOSITORY_PROFILE_SCHEMA: _PROFILE_FIELDS,
+    REPOSITORY_PROFILE_V2_SCHEMA: _PROFILE_FIELDS | {"kind"},
+}
 
 
 class Applicability(Enum):
@@ -54,15 +61,33 @@ class RepositoryProfile:
     deployable_and_sellable: bool | None
     include_watch: bool | None
     domain: str | None
+    kind: str | None = None
 
 
-def parse_repository_profile(document: object) -> RepositoryProfile:
-    """Return the profile a ``rigor.standards.repository-profile.v1`` document states.
+def _stated_kind(document: Mapping[str, object], kinds: Set[str]) -> str | None:
+    """Return the kind that a profile states, refusing one that the registry does not name."""
+    if not isinstance(kinds, Set):  # In a text, ``in`` would accept a part of a name.
+        raise ValueError("the kinds of the registry must be a set of names")
+    if "kind" not in document:
+        return None
+    kind = document["kind"]
+    if not isinstance(kind, str) or kind not in kinds:
+        raise ValueError(f"kind must be one that the registry names: {sorted(kinds)}")
+    return kind
+
+
+def parse_repository_profile(
+    document: object, *, kinds: Set[str] = frozenset()
+) -> RepositoryProfile:
+    """Return the profile that a document of schema ``v1`` or ``v2`` states.
 
     Parameters
     ----------
     document : object
         The parsed JSON document.
+    kinds : Set[str], default=frozenset()
+        The kinds that the pinned registry names, from ``repository_kinds``. A ``v2``
+        document may state one of them; without them it can state none.
 
     Returns
     -------
@@ -72,15 +97,18 @@ def parse_repository_profile(document: object) -> RepositoryProfile:
     Raises
     ------
     ValueError
-        When the document is not that schema, names an unknown field, or gives a
-        field the wrong type.
+        When the document has another schema, names an unknown field, gives a field the
+        wrong type, or states a kind that is not one of ``kinds``, or when ``kinds`` is
+        no set.
     """
+    schema = document.get("schema_version") if isinstance(document, dict) else None
     if (
         not isinstance(document, dict)
-        or document.get("schema_version") != REPOSITORY_PROFILE_SCHEMA
+        or not isinstance(schema, str)
+        or schema not in _FIELDS_BY_SCHEMA
     ):
-        raise ValueError(f"the repository profile must be {REPOSITORY_PROFILE_SCHEMA}")
-    unknown = sorted(set(document) - _PROFILE_FIELDS)
+        raise ValueError(f"the repository profile must be {' or '.join(_FIELDS_BY_SCHEMA)}")
+    unknown = sorted(set(document) - _FIELDS_BY_SCHEMA[schema])
     if unknown:
         raise ValueError(f"the repository profile has unknown fields {unknown}")
     repository = document.get("repository")
@@ -107,6 +135,7 @@ def parse_repository_profile(document: object) -> RepositoryProfile:
         deployable_and_sellable=flags["deployable_and_sellable"],
         include_watch=flags["include_watch"],
         domain=domain,
+        kind=_stated_kind(document, kinds),
     )
 
 
@@ -160,7 +189,10 @@ def _in_scope(
 
 
 def control_applicability(
-    scope: RegistryScope, control: ControlDefinition, profile: RepositoryProfile | None, kind: str
+    scope: RegistryScope,
+    control: ControlDefinition,
+    profile: RepositoryProfile | None,
+    kind: str = "",
 ) -> tuple[Applicability, str]:
     """Return whether one control applies to the repository, and why.
 
@@ -172,14 +204,17 @@ def control_applicability(
         The control as the admitted pack defines it.
     profile : RepositoryProfile | None
         The repository's profile, or ``None`` when none was supplied.
-    kind : str
-        The repository kind of the joined Tier 0 result.
+    kind : str, default=""
+        The place of the repository in the audit, such as ``flagship``. It decides
+        nothing: what the repository is, a condition reads from the profile. The parameter
+        stays for callers of the earlier form.
 
     Returns
     -------
     tuple[Applicability, str]
         The answer and the reason for it.
     """
+    del kind
     if profile is None:
         return Applicability.UNKNOWN, "no repository profile was supplied"
     outside = _in_scope(scope, control, profile)
@@ -188,7 +223,7 @@ def control_applicability(
     if control.condition is None:
         return Applicability.APPLICABLE, "in scope, without a condition"
     facts = {
-        "kind": kind,
+        "kind": profile.kind,
         "domain": profile.domain,
         "deployable_and_sellable": profile.deployable_and_sellable,
     }

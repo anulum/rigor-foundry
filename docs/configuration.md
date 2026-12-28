@@ -305,11 +305,12 @@ denial win over unauthorised weakening.
 
 `resolve_effective_profile` takes the facts of a repository as its optional
 argument `repository`: the repository profile that `rigor standards-audit` reads,
-the standards registry and the repository kind. Class, scope domain and condition
-of a control are then judged by the same rule as in that audit, and a control whose
-applicability is unknown blocks the lock. The lock has schema `1.2` and names the
-repository and the digests of both files. Without the argument a condition sees the
-project profile and its variables alone, and the lock keeps schema `1.0` or `1.1`.
+the standards registry and the place of the repository in the audit. Class, scope
+domain and condition of a control are then judged by the same rule as in that audit,
+and a control whose applicability is unknown blocks the lock. The lock has schema `1.2`
+and names the repository, its place and the digests of both files. Without the argument
+a condition sees the project profile and its variables alone, and the lock keeps schema
+`1.0` or `1.1`.
 
 Every weakening waiver is exact: control, field, previous value, new value,
 and active time window must match. Risk acceptance uses a dedicated

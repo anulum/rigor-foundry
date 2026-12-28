@@ -31,6 +31,7 @@ from standards_support import (
     TIER0_PROFILE_SHA256,
     compile_pack,
     profile,
+    profile_v2,
     registry_bytes,
     tier0_result_for,
 )
@@ -408,6 +409,25 @@ def test_the_command_refuses_inputs_it_cannot_trust(
         command += ["--practice-mapping", str(_write(tmp_path, "mapping.json", MAPPING))]
     assert main(command) == 2
     assert message in capsys.readouterr().err
+
+
+def test_the_command_reads_the_kind_that_the_registry_names(
+    tmp_path: Path, subject: Subject, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A website gets the rule for websites whatever its place in the audit; a typing error stops."""
+    for kind, status in (("website", 0), ("web-site", 2)):
+        document = profile_v2(scope_domains=["web-publishing"], kind=kind)
+        command = _command(tmp_path, subject)
+        command[command.index("--repository-profile") + 1] = str(
+            _write(tmp_path, f"{kind}.json", document)
+        )
+        assert main(command) == status
+        printed = capsys.readouterr()
+        if status:
+            assert "kind must be one that the registry names: ['website']" in printed.err
+        else:
+            entries = {row["control_id"]: row for row in json.loads(printed.out)["controls"]}
+            assert entries["domain/site-access"]["applicability"] == "applicable"
 
 
 def test_the_command_without_profile_or_trust_store_refuses_and_leaves_unknown(

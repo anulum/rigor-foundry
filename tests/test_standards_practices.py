@@ -23,6 +23,7 @@ from standards_support import (
     compile_pack,
     practice_entry,
     profile,
+    profile_v2,
     registry_bytes,
     registry_with_practices,
     tier0_result_for,
@@ -64,6 +65,7 @@ def _audit(
     cells: dict[str, str] | None = None,
     unjudged: dict[str, tuple[LanguageName, ...]] | None = None,
     with_profile: bool = True,
+    described: dict[str, Any] | None = None,
     claimed: str | None = None,
 ) -> dict[str, Any]:
     """Return the audit of the commit against a registry, as it reads after a JSON round trip.
@@ -82,6 +84,8 @@ def _audit(
         The languages that a checker row leaves out.
     with_profile : bool
         Whether the repository's profile is supplied.
+    described : dict[str, Any] | None
+        That profile, when it is another one than the demo repository's.
     claimed : str | None
         An identifier that the repository's standards profile claims.
     """
@@ -94,7 +98,9 @@ def _audit(
             registry_data=data,
             registry_sha256=hashlib.sha256(data).hexdigest(),
             packs=[compile_pack(name, document=document) for name in packs],
-            profile=parse_repository_profile(profile()) if with_profile else None,
+            profile=parse_repository_profile(described or profile(), kinds={"website"})
+            if with_profile
+            else None,
             profile_sha256="2" * 64 if with_profile else None,
             trust_store=trust_store("trusted-key"),
             decision_digests=frozenset(),
@@ -150,14 +156,18 @@ def test_each_practice_reports_the_rows_of_its_own_commit(tree: CommittedTree) -
 def test_a_practice_keeps_the_version_mode_and_condition_of_its_control(
     tree: CommittedTree,
 ) -> None:
-    """Take all three from the registry's control, and the kind from the audited repository."""
+    """Take all three from the registry's control, and the kind from the repository's profile."""
     condition = ConditionExpression.build("eq", reference="repo.kind", value="website").to_dict()
     document = registry_with_practices(
         practice_entry("page-weight", ["F04"], semver="2.1.0", mode="deny", condition=condition),
     )
-    (entry,) = _audit(tree, document)["practices"]
-    assert (entry["version"], entry["mode"]) == ("2.1.0", "deny")
-    assert entry["applicability"] == "not-applicable"
+    for described, expected in (
+        (profile(), "unknown"),
+        (profile_v2(kind="website"), "applicable"),
+    ):
+        (entry,) = _audit(tree, document, described=described)["practices"]
+        assert (entry["version"], entry["mode"]) == ("2.1.0", "deny")
+        assert entry["applicability"] == expected
 
 
 def test_practices_of_several_packs_come_in_the_order_of_their_names(

@@ -349,6 +349,13 @@ def test_the_regulatory_trigger_is_the_one_of_the_repository_profile(tmp_path: P
     assert "core/market-law" not in _statuses(export)
 
 
+def test_a_profile_that_states_a_kind_is_exported(tmp_path: Path) -> None:
+    """The second version of the profile is read with the names of the audit's registry."""
+    second = {"schema_version": "rigor.standards.repository-profile.v2", "kind": "website"}
+    export = _export(build_release(tmp_path / "demo", Parts(profile=second)))
+    assert export.document["deployable_and_sellable"] is True
+
+
 def test_a_release_without_a_standards_profile_says_so(tmp_path: Path) -> None:
     """An input that the audit did not have stays empty and is not left out."""
     inputs: Any = _export(build_release(tmp_path / "demo", Parts(standards=None))).document[

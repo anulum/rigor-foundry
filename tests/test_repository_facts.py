@@ -140,31 +140,51 @@ def applied(resolution: ProfileResolution) -> set[str]:
 
 
 ALWAYS = {"sbom-core", "signed-releases", "demo-licensing", "demo-badged"}
+_WEB = {
+    "schema_version": "rigor.standards.repository-profile.v2",
+    "scope_domains": ["web-publishing"],
+}
 
 
 @pytest.mark.parametrize(
-    ("changes", "kind", "more"),
+    ("changes", "more"),
     [
-        ({}, "flagship", {"market-law", "future-crypto"}),
-        ({"deployable_and_sellable": False}, "flagship", {"future-crypto"}),
-        ({"include_watch": False}, "flagship", {"market-law"}),
+        ({}, {"market-law", "future-crypto"}),
+        ({"deployable_and_sellable": False}, {"future-crypto"}),
+        ({"include_watch": False}, {"market-law"}),
         (
-            {"scope_domains": ["web-publishing"]},
-            "website",
+            {**_WEB, "kind": "website"},
             {"market-law", "future-crypto", "site-access"},
         ),
-        (
-            {"domain": "audio-wellness"},
-            "flagship",
-            {"market-law", "future-crypto", "audio-safety"},
-        ),
+        ({"domain": "audio-wellness"}, {"market-law", "future-crypto", "audio-safety"}),
     ],
 )
-def test_the_facts_of_the_repository_decide(
-    changes: dict[str, Any], kind: str, more: set[str]
-) -> None:
+def test_the_facts_of_the_repository_decide(changes: dict[str, Any], more: set[str]) -> None:
     """Class, scope domain and condition count, each fact on its own."""
-    assert applied(resolve(registry_bytes(), described(**changes), kind=kind)) == ALWAYS | more
+    assert applied(resolve(registry_bytes(), described(**changes))) == ALWAYS | more
+
+
+@pytest.mark.parametrize("place", ["flagship", "member", "profile"])
+@pytest.mark.parametrize("changes", [{"scope_domains": ["web-publishing"]}, _WEB])
+def test_a_website_that_does_not_say_so_blocks_the_lock(
+    changes: dict[str, Any], place: str
+) -> None:
+    """The place in the audit is no kind, and only the rule that asks for the kind stops."""
+    resolution = resolve(registry_bytes(), described(**changes), kind=place)
+    assert resolution.lock is None
+    assert [(item.code, item.subject, item.detail) for item in resolution.contradictions] == [
+        (
+            "unknown-applicability",
+            "domain/site-access",
+            "the condition needs facts the profile does not give: ['repo.kind']",
+        )
+    ]
+
+
+def test_a_kind_is_compared_with_the_whole_registry() -> None:
+    """A name that no condition knows is refused, whatever the profile leaves out."""
+    with pytest.raises(ValueError, match=r"the registry names: \['website'\]"):
+        resolve(registry_bytes(), described(**{**_WEB, "kind": "web-site"}))
 
 
 def test_without_the_facts_a_condition_on_them_is_false() -> None:
@@ -177,7 +197,13 @@ def test_without_the_facts_a_condition_on_them_is_false() -> None:
 
 
 @pytest.mark.parametrize(
-    "changes", [{}, {"deployable_and_sellable": False, "include_watch": False, "domain": "other"}]
+    "changes",
+    [
+        {},
+        {"deployable_and_sellable": False, "include_watch": False, "domain": "other"},
+        {**_WEB, "kind": "website"},
+        {**_WEB, "kind": "website", "scope_domains": ["software-engineering"]},
+    ],
 )
 def test_the_lock_applies_what_the_audit_applies(tmp_path: Path, changes: dict[str, Any]) -> None:
     """The audit of a real commit and the lock give the same answer and the same reason."""
@@ -239,7 +265,7 @@ def test_a_condition_of_the_wrong_type_blocks_the_lock() -> None:
     """A comparison that cannot be made is no answer."""
     document = registry_document()
     document["standards"][0]["condition"] = ConditionExpression.build(
-        "gt", reference="repo.kind", value=2
+        "gt", reference="repo.domain", value=2
     ).to_dict()
     resolution = resolve(registry_bytes(document), described())
     assert [(item.code, item.subject) for item in resolution.contradictions] == [

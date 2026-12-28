@@ -39,6 +39,9 @@ STANDARD_CLASSES: Final = frozenset({"NOW", "ADOPT", "WHEN", "WATCH"})
 PRACTICE_CLASS: Final = "PRACTICE"
 """The class RIGOR gives a practice, which has none in the registry."""
 
+KIND_REFERENCE: Final = "repo.kind"
+"""The fact of a condition that asks what a repository is, such as a website."""
+
 
 class StandardsRegistryError(ValueError):
     """Raised when the registry is not the pinned one or does not hold its invariants."""
@@ -276,3 +279,74 @@ def parse_registry(
             ),
         )
     return packs
+
+
+def _named_kinds(expression: ConditionExpression, *, positive: bool = True) -> frozenset[str]:
+    """Return the kinds that one condition names, refusing any other use of the kind.
+
+    Parameters
+    ----------
+    expression : ConditionExpression
+        The condition or a part of it.
+    positive : bool, default=True
+        Whether the part stands under an even number of negations.
+
+    Returns
+    -------
+    frozenset[str]
+        The names that the kind of a repository is compared with.
+
+    Raises
+    ------
+    ValueError
+        When the kind is compared in another way than by equality with a name, so that the
+        registry leaves open which kinds there are.
+    """
+    if expression.children:
+        kept = positive if expression.operator != "not" else not positive
+        parts = (_named_kinds(child, positive=kept) for child in expression.children)
+        return frozenset().union(*parts)
+    asks = f"{expression.reference}.".startswith(f"{KIND_REFERENCE}.")
+    if not asks or (expression.operator == "exists" and expression.reference == KIND_REFERENCE):
+        return frozenset()
+    value = expression.value
+    named = isinstance(value, str) and value and value == value.strip()
+    if expression.reference != KIND_REFERENCE or expression.operator != "eq" or not named:
+        raise ValueError(f"{KIND_REFERENCE} can only be compared by eq with a name")
+    if not positive:
+        raise ValueError(f"{KIND_REFERENCE} cannot be compared under a negation")
+    return frozenset({cast(str, value)})
+
+
+def repository_kinds(packs: Mapping[str, RegistryPack]) -> frozenset[str]:
+    """Return the kinds of a repository that the conditions of a registry name.
+
+    A repository profile may state one of these and no other: with a name that no condition
+    knows, a misspelt ``website`` would read as "the rule does not apply".
+
+    Parameters
+    ----------
+    packs : Mapping[str, RegistryPack]
+        Every pack of the registry, as ``parse_registry`` returns them. Packs that an audit
+        does not use count too.
+
+    Returns
+    -------
+    frozenset[str]
+        The names.
+
+    Raises
+    ------
+    StandardsRegistryError
+        When a condition uses the kind in another way than by equality with a name.
+    """
+    kinds: set[str] = set()
+    for pack in packs.values():
+        for control in pack.controls:
+            if control["condition"] is None:
+                continue
+            try:
+                kinds |= _named_kinds(ConditionExpression.from_dict(control["condition"]))
+            except ValueError as error:
+                raise StandardsRegistryError(f"{control['control_id']}: {error}") from error
+    return frozenset(kinds)

@@ -41,7 +41,7 @@ from .standards_contract import (
 from .standards_generation import GenerationInputs
 from .standards_publication import PINNED_PUBLICATION_DECISION_SHA256
 from .standards_receipt_model import ReceiptInputs
-from .standards_registry import PINNED_REGISTRY_SHA256
+from .standards_registry import PINNED_REGISTRY_SHA256, parse_registry, repository_kinds
 from .standards_release import PINNED_SIGSTORE_ROOT_SHA256, PinnedInput, ReleaseInputs
 from .standards_release_records import (
     PINNED_CALLEE_POLICY_SHA256,
@@ -332,7 +332,8 @@ def _run(
     profile, profile_digest = None, None
     if args.repository_profile is not None:
         document, profile_digest = _read(args.repository_profile, "repository profile")
-        profile = parse_repository_profile(document)
+        registry = parse_registry(registry_data, expected_sha256=args.registry_sha256)
+        profile = parse_repository_profile(document, kinds=repository_kinds(registry))
     trust_store = None
     if args.trust_store is not None:
         trust_store = VerificationTrustStore.from_dict(_read(args.trust_store, "trust store")[0])

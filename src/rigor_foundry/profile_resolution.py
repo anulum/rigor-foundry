@@ -44,7 +44,7 @@ from .standards_applicability import (
     control_applicability,
     parse_repository_profile,
 )
-from .standards_registry import RegistryScope, parse_registry
+from .standards_registry import RegistryScope, parse_registry, repository_kinds
 from .trust import VerificationTrustStore
 
 
@@ -73,21 +73,24 @@ class RepositoryFacts:
         Parameters
         ----------
         profile : bytes
-            The ``rigor.standards.repository-profile.v1`` document.
+            The repository profile, ``rigor.standards.repository-profile.v1`` or ``v2``.
         registry : bytes
             The standards registry the packs were compiled from. Its digest is
             recorded; whether it is the pinned one is the caller's decision.
         kind : str
-            The repository kind.
+            The place of the repository in the audit, such as ``flagship``. The
+            lock records it; no condition reads it.
 
         Returns
         -------
         RepositoryFacts
             The facts, with the digests of exactly these bytes.
         """
-        parsed = parse_repository_profile(load_json_document(profile, label="repository profile"))
         registry_sha256 = hashlib.sha256(registry).hexdigest()
         packs = parse_registry(registry, expected_sha256=registry_sha256)
+        parsed = parse_repository_profile(
+            load_json_document(profile, label="repository profile"), kinds=repository_kinds(packs)
+        )
         return cls(
             profile=parsed,
             scopes={name: scope for pack in packs.values() for name, scope in pack.scopes},
@@ -115,7 +118,7 @@ class RepositoryFacts:
         scope = self.scopes.get(control.control_id)
         if scope is None:
             return Applicability.UNKNOWN, "the registry does not hold the control"
-        return control_applicability(scope, control, self.profile, self.locked.kind)
+        return control_applicability(scope, control, self.profile)
 
 
 def _active_waiver(
