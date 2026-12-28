@@ -7,7 +7,7 @@
 # RigorFoundry — Python test lock inputs
 
 build==1.6.1
-coverage==7.18.0
+coverage==7.18.1
 cryptography==51.0.1
 deptry==0.25.1
 griffelib==2.5.0
@@ -21,9 +21,9 @@ pytest==9.2.0
 pytest-cov==7.1.0
 pyyaml==6.0.5
 ruff==0.17.8
-syrupy==7.0.4
+syrupy==8.0.1
 towncrier==26.9.0
 typeguard==4.7.0
-types-PyYAML==6.0.12.20261223
+types-PyYAML==6.0.12.20261226
 vulture==2.16
 yamllint==1.38.0

@@ -12,7 +12,7 @@ backports.tarfile==1.2.0; python_version < "3.12"
 build==1.6.1
 # Keep shared CI/security locks compatible with the pinned security scanner graph.
 click==8.5.1
-coverage==7.18.0
+coverage==7.18.1
 cyclonedx-bom==9.0.2
 deptry==0.25.1
 editables==0.6
@@ -36,13 +36,13 @@ pytest-cov==7.1.0
 pyyaml==6.0.5
 reuse==6.3.0
 ruff==0.17.8
-syrupy==7.0.4
+syrupy==8.0.1
 tomli==2.5.0
 towncrier==26.9.0
 twine==7.0.0
 typeguard==4.7.0
 types-atheris==3.1.0.20261119
-types-PyYAML==6.0.12.20261223
+types-PyYAML==6.0.12.20261226
 uv==0.14.0
 vulture==2.16
 yamllint==1.38.0
