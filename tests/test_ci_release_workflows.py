@@ -33,6 +33,7 @@ from tools.ci_release_workflows import (
     BUILD_RELEASE_WORKFLOW,
     RELEASE_FILES_CALL,
     RELEASE_WORKFLOW,
+    check_caches_at_a_release,
     check_release_build,
 )
 from tools.ci_workflows import read_workflow
@@ -197,9 +198,68 @@ def test_a_called_job_without_steps_restores_no_cache() -> None:
     check_release_build(changed(("jobs:\n", call), text=text))
 
 
+ANOTHER_EVENT = "github.event_name != 'release'"
+CACHED = "{uses: actions/setup-python@0, with: {cache: pip}}"
+
+
+def _workflow(on: str, step: str = CACHED, condition: str = "") -> str:
+    """Return a workflow with one job of one step."""
+    guard = f"if: {condition}, " if condition else ""
+    return f"on: {on}\njobs:\n  build: {{{guard}steps: [{step}]}}\n"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        _workflow("release"),
+        _workflow("[pull_request, release]"),
+        _workflow("{release: {types: [published]}}"),
+        _workflow("{release: {types: [published]}}", condition="github.event_name == 'release'"),
+        _workflow("push"),
+        _workflow("create"),
+        _workflow("{push: {branches: [main]}, create: null}"),
+        _workflow("{push: null}"),
+        _workflow("{push: {paths: [src/**]}}"),
+        _workflow("{push: {branches: [main], tags: ['v*']}}"),
+        _workflow("{push: {branches: [main], tags-ignore: [draft]}}"),
+        _workflow("{push: {tags: ['v*']}, release: null}", condition=ANOTHER_EVENT),
+        _workflow("release", "{uses: Actions/Cache@0}"),
+        _workflow("release", "{uses: actions/cache/restore@0}"),
+        _workflow("release", "{uses: astral-sh/setup-uv@0}"),
+        _workflow("release", "{uses: ./.github/actions/setup-native-python}"),
+        _workflow("release", "{uses: docker/build-push-action@0, with: {cache-from: type=gha}}"),
+    ],
+)
+def test_a_cache_in_a_job_that_can_run_for_a_release_is_refused(text: str) -> None:
+    """Every event of a release or a tag counts, and every way to restore a cache."""
+    with pytest.raises(ValueError, match=r"^x\.yml restores a cache at a release in build$"):
+        check_caches_at_a_release("x.yml", text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        _workflow("pull_request"),
+        _workflow("{push: {branches: [main]}}"),
+        _workflow("{push: {branches-ignore: [old]}, workflow_dispatch: null}"),
+        _workflow("{push: {branches: [main]}, release: null}", condition=ANOTHER_EVENT),
+        _workflow("release", "{uses: actions/setup-python@0, with: {python-version: '3.14'}}"),
+        _workflow("release", "{run: make}"),
+    ],
+)
+def test_a_cache_that_no_release_can_see_is_allowed(text: str) -> None:
+    """A job may restore one when no release and no tag starts it, or its condition says so."""
+    check_caches_at_a_release("x.yml", text)
+
+
 @pytest.mark.parametrize(
     ("workflow", "old", "new"),
     [
+        (
+            ".github/workflows/docs.yml",
+            "github.event_name != 'release'\n",
+            "github.event_name != 'pull_request'\n",
+        ),
         (
             RELEASE_WORKFLOW,
             "      id-token: write\n",

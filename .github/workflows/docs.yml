@@ -147,7 +147,8 @@ jobs:
             git -C "$PAGES_DIR" push origin gh-pages
 
   # The documentation of a published release, built with mike from its tag. This job runs
-  # the packages of the documentation and may write nothing.
+  # the packages of the documentation and may write nothing. It restores no cache, so no
+  # other run can put a file into the documentation of a release.
   archive:
     if: github.event_name == 'release' && github.event.repository.private == false
     runs-on: ubuntu-24.04
@@ -166,10 +167,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12.16"
-          cache: pip
-          cache-dependency-path: |
-            requirements/bootstrap.txt
-            requirements/ci.txt
       - run: |
           python -m pip install --require-hashes -r requirements/bootstrap.txt
           python -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt

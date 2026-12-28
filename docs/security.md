@@ -100,8 +100,11 @@ and archive members as adversarial input.
   takes no input. Its signing job has no checkout and no tool of the build; it holds
   only `id-token: write`, `attestations: write` and `contents: read`. The CI workflow
   guard reads this workflow with the code of the release gate, so a change that the
-  gate would refuse is found before a release. No job that builds a release restores a
-  cache, so another run of the repository cannot put a file into it.
+  gate would refuse is found before a release. No job that can run for a release or for a
+  version tag restores a cache, so another run of the repository cannot put a file into it.
+  This holds for the packages, the image and the documentation, and the same guard reads it
+  in every workflow. It is what the
+  [isolated builds of SLSA](https://slsa.dev/spec/v1.2/build-requirements#isolated) ask for.
 - Package publication uses a protected OIDC environment rather than a stored
   package credential. One job, which can write nothing, rebuilds the wheel and the
   source distribution, and both must match the same-named published GitHub Release

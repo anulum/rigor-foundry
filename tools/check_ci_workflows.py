@@ -27,6 +27,7 @@ from tools.ci_release_workflows import (
     BUILD_RELEASE_WORKFLOW,
     RELEASE_FILES_CALL,
     RELEASE_WORKFLOW,
+    check_caches_at_a_release,
     check_release_build,
 )
 from tools.ci_workflows import (
@@ -493,6 +494,7 @@ def ci_workflow_errors(root: Path = ROOT) -> list[str]:
             _require(all(isinstance(job, dict) for job in actual_jobs.values()))
             _require(list(actual_jobs) == records[relative]["jobs"])
             _require(not workflow_errors(path))
+            check_caches_at_a_release(relative, raw.decode("utf-8"))
             documents[relative] = document
         _check_graph(root, documents, records)
     except (OSError, UnicodeError, ValueError, TypeError, KeyError):
