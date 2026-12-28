@@ -73,7 +73,7 @@ direct commit to `main` is possible and is used (AC-03.01), which every level re
 | DO-03.02 | 3 | How to check who made a release | The commands name the workflow, the commit and the tag that have to stand in the signature. | As in DO-03.01. |
 | DO-04.01 | 3 | Scope and duration of support | [SECURITY.md][security-policy] supports the latest release and `main`. | It names no span of time. |
 | DO-05.01 | 3 | End of security updates | A release ends the support of those before it, as [SECURITY.md][security-policy] says. Releases after 1.0.0 will say it for machines too ([build_release_cle.py][cle]). | — |
-| DO-06.01 | 2–3 | How dependencies are chosen and followed | [CONTRIBUTING.md][contributing] says how they are locked, reviewed and renewed. | No text says how a new dependency is chosen. |
+| DO-06.01 | 2–3 | How dependencies are chosen and followed | [CONTRIBUTING.md][contributing] says how a new one is chosen, and how all are locked, reviewed and renewed. | — |
 | DO-07.01 | 2–3 | How to build the software | [CONTRIBUTING.md][contributing] names the tools, the locks and the system libraries. | — |
 
 ## Governance

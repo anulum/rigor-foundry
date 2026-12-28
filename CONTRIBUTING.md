@@ -37,6 +37,21 @@ LibYAML extension also requires the LibYAML development headers and library.
 
 ## Dependency maintenance
 
+A new dependency needs a reason in the message of its commit: what it does that the standard
+library and the present dependencies do not. Before it comes in, look at:
+
+- its source repository, its latest releases, and its open advisories;
+- its licence, and the licences of the packages that it brings with it;
+- how many packages it brings, and whether they have wheels for every supported Python version
+  and system;
+- whether it can stay out of the package. The package itself needs only `cryptography` and
+  `PyYAML`. What one function needs is an extra, and a tool that runs as a program of its own
+  gets its own lock.
+
+The version comes from the official index and enters the locks with its hashes. An archive that
+no index serves is pinned by its SHA-256 digest in the tool that installs it. From then on the
+audits in [Dependency advisory audits](docs/security.md#dependency-advisory-audits) follow it.
+
 Maintainers review dependency alerts and available versions weekly. Python
 updates use an owner-controlled batch because the automated updater removes
 lock-generation provenance. Regenerate affected hash locks with the pinned
