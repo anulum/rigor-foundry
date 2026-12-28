@@ -138,7 +138,7 @@ RigorFoundry — unreleased changes
     Python-Markdown. Three pages showed nested lists, a command and a table as running
     text or at another level.
 - `python -m tools.check_shell_and_containers` (`make lint-shell`) checks with
-  ShellCheck 0.12.0 and Hadolint 2.17.0.
+  ShellCheck 0.12.0 and Hadolint 2.18.0.
   - It reads every shell script, the shell steps of composite actions and every
     container definition, at every severity.
   - Configuration files, option variables and Hadolint's inline ignore comments

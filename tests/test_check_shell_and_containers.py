@@ -93,7 +93,7 @@ def test_this_repository_passes_with_every_surface_read(
     """
     assert main([]) == 0, capsys.readouterr().err
     assert capsys.readouterr().out == (
-        "Actionlint 1.7.12, ShellCheck 0.12.0 and Hadolint 2.17.0 report nothing\n"
+        "Actionlint 1.7.12, ShellCheck 0.12.0 and Hadolint 2.18.0 report nothing\n"
     )
     assert {".github/workflows/ci.yml", ".github/workflows/ci-quality.yml"} <= set(
         workflow_files()
@@ -410,7 +410,7 @@ def test_the_command_reports_findings_and_refuses_other_executables(
     assert main(["--shellcheck", "/usr/bin/false"]) == 1
     assert "/usr/bin/false is not the pinned shellcheck 0.12.0" in capsys.readouterr().err
     assert main(["--hadolint", "/usr/bin/false"]) == 1
-    assert "/usr/bin/false is not the pinned hadolint 2.17.0" in capsys.readouterr().err
+    assert "/usr/bin/false is not the pinned hadolint 2.18.0" in capsys.readouterr().err
     assert main(["--hadolint", str(tmp_path / "absent")]) == 1
     assert "No such file" in capsys.readouterr().err
     plain = tmp_path / "plain"

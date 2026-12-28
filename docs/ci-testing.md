@@ -203,7 +203,7 @@ replaced; only the moment is chosen.
 ## Workflows, shell scripts and container definitions
 
 `python -m tools.check_shell_and_containers` (or `make lint-shell`) runs the pinned
-Actionlint 1.7.12, ShellCheck 0.12.0 and Hadolint 2.17.0 over the repository.
+Actionlint 1.7.12, ShellCheck 0.12.0 and Hadolint 2.18.0 over the repository.
 
 - Actionlint reads every workflow file and passes its shell steps to that ShellCheck.
 - ShellCheck reads every shell script, found by its suffix or its interpreter line,
@@ -258,7 +258,7 @@ To rewrite a TOML file in the accepted format, run
 
 ## Wording
 
-`python -m tools.check_prose` reads every Markdown page with Vale 3.33.1. The rule in
+`python -m tools.check_prose` reads every Markdown page with Vale 3.33.2. The rule in
 `.vale/styles/House/PlainLanguage.yml` names phrases that say nothing. Code in a page is not
 read, and a comment that switches Vale off fails the check.
 
