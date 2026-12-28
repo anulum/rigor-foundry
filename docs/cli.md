@@ -190,14 +190,24 @@ started the core rows and the languages of the first-party source. Under
     - P02 needs both a named required check and a repository topic, along with the
       other mirror settings. An empty list or one containing only blank names leaves
       a gap. When the snapshot omits topics and the other settings pass, P02 stays
-      `check`. P14 reads the topics separately with the package links.
-    - P08, P09, P12 and P14 are about generated documents and are at most `check` today, so
-      they keep a publication open. P08 waits for the signature of COMPLIANCE.md under a gate
-      key that is certified from the owner's root; a key that only the repository names proves
-      nothing. The other three wait for rules that read their whole marker: for P09 the body
-      digest and the CI run behind every practice that is `enforced in CI`, for P12 the
-      ecosystem aggregate, and for P14 topics equal to the generated list and the structured
-      data of the documentation site.
+      `check`.
+    - P09 and P14 read the documents of the last release, which `conformance.intoto.json`
+      in the same commit has to bind by their digests. A page written by hand, a changed one
+      and one of a rehearsal leave a gap. The statement carries no signature here, so the
+      rows show what the generator wrote, and not who ran it.
+        - P09 is `y` when PRACTICES.md names the commit and the lock of that release and
+          every practice that is `enforced in CI` links the job of a run in the same
+          repository. The generator takes only a job that succeeded on the audited commit.
+          The audit makes no network call and does not open the run.
+        - P14 is `y` when the topics are exactly those of discoverability.json, the package
+          links both pages and a page or template of the documentation site holds the data
+          of software.jsonld in a script of the type `application/ld+json`. Without it, or
+          with other data, the row is `check`, because the site may add it when it is built.
+          A repository without a site needs none.
+    - P08 and P12 are at most `check` today, so they keep a publication open. P08 waits for
+      the signature of COMPLIANCE.md under a gate key that is certified from the owner's
+      root; a key that only the repository names proves nothing. P12 waits for a rule that
+      reads the ecosystem aggregate.
     - R19 looks for the descriptor of an RO-Crate in the tree and in `release_files`, the names
       of the files of the newest release. A crate that describes the files of a release is made
       after its commit. Without a descriptor in either place R19 is `check`.

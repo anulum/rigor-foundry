@@ -13,7 +13,8 @@ target rows and the README rules behind P06, P10 and P11; sha256
 profile. A publication row is ``pending`` until the
 GitHub mirror is public; it then reads the mirror's captured settings, the
 committed README and ``pyproject.toml``. Rows whose marker is generated output
-(P08, P09, P12 and P14) are at most ``check``, because no rule reads the whole marker yet.
+(P08, P09, P12 and P14) are ``y`` only when a rule reads the whole marker: P09 and P14 have
+one in :mod:`rigor_foundry.tier0_generated_pages`, P08 and P12 are at most ``check``.
 The target rows name what later stages hold and are ``target`` for every
 repository. The module stays AGPL-3.0-or-later as one of RIGOR-FOUNDRY's hybrid
 modules, by the rights holder's decision recorded in ``REUSE.toml``.
@@ -25,9 +26,9 @@ import re
 from collections.abc import Callable, Iterator
 from urllib.parse import unquote
 
+from .tier0_generated_pages import generated_discoverability, generated_practices
 from .tier0_repository import RepoKind
 from .tier0_view import (
-    LINE_START,
     Rule,
     Status,
     Tier0View,
@@ -301,7 +302,7 @@ P_ROWS: tuple[tuple[str, Rule], ...] = (
     ),
     ("P07", _p(lambda view: view.has(r"softwareheritage\.org/badge|swh:1:", view.readme))),
     ("P08", lambda view: generated(view, "P", view.file(r"^COMPLIANCE\.md$"))),
-    ("P09", lambda view: generated(view, "P", view.file(r"^PRACTICES\.md$"))),
+    ("P09", _p(generated_practices)),
     ("P10", _p(lambda view: readme_end_order(view.readme))),
     ("P11", _p(lambda view: no_unverified_conformance_badges(view.readme))),
     (
@@ -314,16 +315,7 @@ P_ROWS: tuple[tuple[str, Rule], ...] = (
         ),
     ),
     ("P13", _p(lambda view: view.has(r"vuln-timeline|cra-"), lambda view: view.released)),
-    (
-        "P14",
-        lambda view: generated(
-            view,
-            "P",
-            view.has(LINE_START + r'"?Compliance"?\s*=', view.pyproject)
-            and view.has(LINE_START + r'"?Practices"?\s*=', view.pyproject)
-            and when_read(view.remote.topics, _has_name),
-        ),
-    ),
+    ("P14", _p(generated_discoverability)),
 )
 
 T_ROWS: tuple[tuple[str, Rule], ...] = tuple((f"T{index:02d}", _target) for index in range(1, 8))

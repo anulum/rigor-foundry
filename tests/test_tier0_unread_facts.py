@@ -95,7 +95,7 @@ def _rows(
         ("linear", False, ("F30",)),
         ("tag_verified", "false", ("R04",)),
         ("pypi_reviewer", False, ("R16",)),
-        ("topics", [], ("P02", "P14")),
+        ("topics", [], ("P02",)),
     ],
 )
 def test_a_setting_that_nobody_read_is_neither_met_nor_missing(
@@ -119,9 +119,8 @@ def test_a_setting_that_nobody_read_is_neither_met_nor_missing(
     unread = _rows(tmp_path / "unread", without, pypi_published=True)
     missing = _rows(tmp_path / "missing", {**_REMOTE, fact: off}, pypi_published=True)
     for row in rows:
-        met = "check" if row == "P14" else "y"
-        assert (whole[row], unread[row], missing[row]) == (met, "check", "gap")
-    assert {row for row in whole if whole[row] != unread[row]} == set(rows) - {"P14"}
+        assert (whole[row], unread[row], missing[row]) == ("y", "check", "gap")
+    assert {row for row in whole if whole[row] != unread[row]} == set(rows)
 
 
 def test_a_publication_that_nobody_looked_for_is_open(tmp_path: Path) -> None:

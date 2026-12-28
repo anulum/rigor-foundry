@@ -24,6 +24,7 @@ from .conformance import (
     OUTPUTS,
     PREDICATE,
     STATEMENT,
+    Claim,
     ConformanceMetadata,
     brand_position,
     digest,
@@ -31,7 +32,7 @@ from .conformance import (
 )
 from .git_provenance import GitRunner
 from .jcs import load_json_document
-from .tier0_repository import CommittedTree, RepoKind, read_committed_tree
+from .tier0_repository import CommittedTree, RepoKind, RepositoryError, read_committed_tree
 
 _README: Final = "README.md"
 _ROWS: Final = frozenset({"practices", "standards"})
@@ -69,8 +70,35 @@ class ReleaseCommit:
     documents: tuple[str, ...]
 
 
-def _statement(data: bytes) -> tuple[ConformanceMetadata, dict[str, str]]:
-    """Return what a statement says about its release, and the digest of every document."""
+@dataclass(frozen=True)
+class BoundDocument:
+    """One document of a release and what the statement that binds it says.
+
+    Attributes
+    ----------
+    metadata : ConformanceMetadata
+        The release.
+    practices : tuple[Claim, ...]
+        Its engineering practices.
+    data : bytes
+        The bytes of the document.
+    """
+
+    metadata: ConformanceMetadata
+    practices: tuple[Claim, ...]
+    data: bytes
+
+
+def _claims(rows: object) -> tuple[Claim, ...]:
+    """Return the rows of a statement, refusing one with a field that is no text."""
+    claims = tuple(Claim(**row) for row in cast(list[dict[str, str]], rows))
+    if not all(isinstance(value, str) for claim in claims for value in vars(claim).values()):
+        raise TypeError("a row of a statement holds only texts")
+    return claims
+
+
+def _statement(data: bytes) -> tuple[ConformanceMetadata, tuple[Claim, ...], dict[str, str]]:
+    """Return a statement's release, its practices and the digest of every document."""
     document = load_json_document(data, label=STATEMENT)
     try:
         fields = cast(Mapping[str, object], document)
@@ -80,12 +108,43 @@ def _statement(data: bytes) -> tuple[ConformanceMetadata, dict[str, str]]:
             for row in cast(list[Mapping[str, object]], fields["subject"])
         ]
         kind = fields["predicateType"]
+        practices = _claims(predicate["practices"])
         metadata = {name: value for name, value in predicate.items() if name not in _ROWS}
     except (AttributeError, KeyError, TypeError) as error:
         raise ReleaseCommitError(f"{STATEMENT} is no statement about a release") from error
     if kind != PREDICATE or sorted(name for name, _digest in subjects) != sorted(_BOUND):
         raise ReleaseCommitError(f"{STATEMENT} does not bind the documents of a release")
-    return ConformanceMetadata.from_mapping(metadata), dict(subjects)
+    return ConformanceMetadata.from_mapping(metadata), practices, dict(subjects)
+
+
+def bound_document(tree: CommittedTree, name: str) -> BoundDocument | None:
+    """Return a document of the last release as the statement in the same commit binds it.
+
+    The commit may be any later one. The statement is not signed, so this shows that both
+    files come from the same run of the generator, and nothing about who ran it.
+
+    Parameters
+    ----------
+    tree : CommittedTree
+        The repository at one commit.
+    name : str
+        One of the documents that a statement binds.
+
+    Returns
+    -------
+    BoundDocument | None
+        The document. ``None`` when it or the statement is absent or no regular file, the
+        statement is malformed or that of a rehearsal, or it binds other bytes.
+    """
+    try:
+        statement, data = tree.blob(STATEMENT), tree.blob(name)
+        if statement is None or data is None:
+            return None
+        metadata, practices, digests = _statement(statement)
+    except (RepositoryError, ValueError):
+        return None
+    bound = not metadata.rehearsal and digests.get(name) == digest(data)
+    return BoundDocument(metadata, practices, data) if bound else None
 
 
 def _git(tree: CommittedTree, *arguments: str) -> bytes:
@@ -196,7 +255,7 @@ def check_release_commit(
     statement = tree.blob(STATEMENT)
     if statement is None:
         raise ReleaseCommitError(f"the commit holds no {STATEMENT}")
-    metadata, digests = _statement(statement)
+    metadata, _practices, digests = _statement(statement)
     if metadata.rehearsal:
         raise ReleaseCommitError("the documents are those of a rehearsal")
     if tag not in {None, f"v{metadata.version}"}:

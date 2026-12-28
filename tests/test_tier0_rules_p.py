@@ -136,12 +136,13 @@ def _row(view: Tier0View, row_id: str) -> str:
 
 
 def test_a_complete_public_repository_reaches_every_publication_row(tmp_path: Path) -> None:
-    """Every marker present: plain rows are ``y``, generated ones ``check``, P12 ``n/a``."""
+    """Plain rows are ``y``, P12 is ``n/a``, and pages that no generator wrote do not count."""
     snapshot = Tier0Snapshot(remote=PROTECTED, pypi_published=True)
     statuses = evaluate_publication_rows(_view(tmp_path / "complete", COMPLETE, snapshot))
     assert list(statuses) == [row_id for row_id, _rule in P_ROWS]
     assert list(statuses) == [f"P{index:02d}" for index in range(1, 15)]
-    assert {row for row, status in statuses.items() if status == "check"} == {"P08", "P09", "P14"}
+    assert statuses["P08"] == "check"
+    assert statuses["P09"] == statuses["P14"] == "gap"
     assert statuses["P12"] == "n/a"
     assert {row for row, status in statuses.items() if status == "y"} == set(statuses) - {
         "P08",
@@ -168,7 +169,6 @@ def test_one_nonblank_name_counts_in_either_position(
     snapshot = Tier0Snapshot(remote=remote, pypi_published=True)
     view = _view(tmp_path / "mixed", COMPLETE, snapshot)
     assert _row(view, "P02") == "y"
-    assert _row(view, "P14") == "check"
 
 
 def test_publication_rows_wait_for_a_public_mirror(tmp_path: Path) -> None:
@@ -254,12 +254,15 @@ def test_readme_badge_rows_read_the_committed_readme(
     assert _row(_view(tmp_path / "without", {"README.md": "# x\n"}), row_id) == "gap"
 
 
-@pytest.mark.parametrize(("row_id", "path"), [("P08", "COMPLIANCE.md"), ("P09", "PRACTICES.md")])
+@pytest.mark.parametrize(
+    ("row_id", "path", "present"),
+    [("P08", "COMPLIANCE.md", "check"), ("P09", "PRACTICES.md", "gap")],
+)
 def test_generated_documents_never_pass_on_presence(
-    tmp_path: Path, row_id: str, path: str
+    tmp_path: Path, row_id: str, path: str, present: str
 ) -> None:
-    """Ported: a generated document is ``check`` when present and ``gap`` when absent."""
-    assert _row(_view(tmp_path / "present", {path: "# x\n"}), row_id) == "check"
+    """A page written by hand is no generated one; nobody checks the signature of P08 yet."""
+    assert _row(_view(tmp_path / "present", {path: "# x\n"}), row_id) == present
     assert _row(_view(tmp_path / "absent", {"README.md": "# x\n"}), row_id) == "gap"
 
 
@@ -279,20 +282,6 @@ def test_profile_readme_row_applies_only_to_profile_repositories(tmp_path: Path)
     assert _row(profile, "P12") == "check"
     empty_profile = _view(tmp_path / "empty-profile", {"notes.md": "# x\n"}, kind=RepoKind.PROFILE)
     assert _row(empty_profile, "P12") == "gap"
-
-
-def test_project_urls_need_both_links_and_topics(tmp_path: Path) -> None:
-    """Ported: P14 is ``check`` with both URLs and topics, otherwise ``gap``."""
-    topics = Tier0Snapshot(
-        remote=RemoteFacts(present=True, visibility="public", topics=("sarif",))
-    )
-    assert _row(_view(tmp_path / "both", {"pyproject.toml": URLS}, topics), "P14") == "check"
-    none = Tier0Snapshot(remote=BARE)
-    assert _row(_view(tmp_path / "no-topics", {"pyproject.toml": URLS}, none), "P14") == "gap"
-    blank = Tier0Snapshot(remote=RemoteFacts(present=True, visibility="public", topics=("  ",)))
-    assert _row(_view(tmp_path / "blank", {"pyproject.toml": URLS}, blank), "P14") == "gap"
-    one = {"pyproject.toml": 'Compliance = "u"\n'}
-    assert _row(_view(tmp_path / "one-url", one, topics), "P14") == "gap"
 
 
 def test_vulnerability_timeline_applies_only_once_released(tmp_path: Path) -> None:

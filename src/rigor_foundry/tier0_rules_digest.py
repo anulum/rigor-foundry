@@ -22,9 +22,11 @@ from importlib import resources
 from typing import Final
 
 RULE_MODULES: Final = (
+    "conformance",
     "jcs",
     "language_capabilities",
     "model_primitives",
+    "release_commit",
     "same_repository_signer",
     "signing_commands",
     "standards_release_records",
@@ -32,6 +34,7 @@ RULE_MODULES: Final = (
     "tier0_commit_hooks",
     "tier0_core_evidence",
     "tier0_core_languages",
+    "tier0_generated_pages",
     "tier0_make_recipes",
     "tier0_repository",
     "tier0_reuse_hook",

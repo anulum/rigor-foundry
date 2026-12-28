@@ -181,7 +181,11 @@ def test_the_documents_of_a_rehearsal_are_refused(tmp_path: Path) -> None:
             "is no statement about a release$",
         ),
         (b'{"subject":[],"predicateType":"x","predicate":[]}', "is no statement about a release$"),
-        (b'{"subject":[],"predicateType":"x","predicate":{}}', "does not bind the documents"),
+        (b'{"subject":[],"predicateType":"x","predicate":{}}', "is no statement about a release$"),
+        (
+            b'{"subject":[],"predicateType":"x","predicate":{"practices":[]}}',
+            "does not bind the documents",
+        ),
         (b"{", "not"),
     ],
 )

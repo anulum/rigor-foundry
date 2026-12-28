@@ -32,7 +32,12 @@ def audited_repository(root: Path) -> tuple[GitRepository, str]:
 
 
 def release_documents(
-    revision: str, *, readme: str = README, version: str = "1.0.0", rehearsal: bool = False
+    revision: str,
+    *,
+    readme: str = README,
+    version: str = "1.0.0",
+    rehearsal: bool = False,
+    practices: tuple[Claim, ...] = (),
 ) -> dict[str, bytes]:
     """Return the six documents that the generator makes for a commit."""
     metadata = {
@@ -53,7 +58,7 @@ def release_documents(
         "visibility": "public",
     }
     standards = (Claim("Keep a Changelog", "implements", "README.md", "changelog"),)
-    return render(metadata, readme.encode(), standards, ())
+    return render(metadata, readme.encode(), standards, practices)
 
 
 def commit_documents(repository: GitRepository, documents: dict[str, bytes]) -> str:
