@@ -135,7 +135,7 @@ direct commit to `main` is possible and is used (AC-03.01), which every level re
 | VM-04.02 | 3 | Vulnerabilities that do not affect the project | Releases after 1.0.0 will carry them with a reason ([build_release_vex.py][vex]). | Release 1.0.0 has no such document. |
 | VM-05.01 | 3 | A limit for findings in dependencies | A vulnerability that an audit finds fails its job. A waiver is for development packages of the editor and ends after seven days ([SECURITY.md][security-policy]). | No limit is set for findings about licences. |
 | VM-05.02 | 3 | Findings are settled before a release | A vulnerability without a reviewed analysis stops the build of a release ([build_release_vex.py][vex]). | As in VM-05.01 for licences. |
-| VM-05.03 | 3 | Each change is checked for bad dependencies | [security.yml][security-workflow] audits every lock on each push and pull request. | No list of malicious Python packages is asked. |
+| VM-05.03 | 3 | Each change is checked for bad dependencies | [security.yml][security-workflow] audits every lock on each push and pull request and compares it with OSV, which lists malicious packages too ([check_osv_locks.py][osv-locks]). | As in QA-03.01. |
 | VM-06.01 | 3 | A limit for findings in the source | Any finding of Bandit or Semgrep fails its job ([SECURITY.md][security-policy]). | A finding of CodeQL becomes an alert and fails no job. |
 | VM-06.02 | 3 | Each change is checked for weak code | The same scanners run on each push and pull request ([security.yml][security-workflow]). | As in VM-06.01. |
 
@@ -158,6 +158,7 @@ reused.
 [koffi-source]: https://github.com/anulum/rigor-foundry/blob/main/editors/vscode/native/koffi-source.json
 [licence]: https://github.com/anulum/rigor-foundry/blob/main/LICENSE
 [maintainers]: https://github.com/anulum/rigor-foundry/blob/main/MAINTAINERS.md
+[osv-locks]: https://github.com/anulum/rigor-foundry/blob/main/tools/check_osv_locks.py
 [publish]: https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/publish.yml
 [pyproject]: https://github.com/anulum/rigor-foundry/blob/main/pyproject.toml
 [release-crate]: https://github.com/anulum/rigor-foundry/blob/main/tools/build_release_crate.py

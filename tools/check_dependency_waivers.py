@@ -37,6 +37,7 @@ REQUIRED_COMMANDS = (
     "python -m pytest tests/test_semgrep_runtime.py --cov=test_semgrep_runtime --cov-branch --cov-report=term-missing --cov-fail-under=100",
     "python -m pip_audit -r requirements/ci.txt --require-hashes --disable-pip --strict",
     "python -m pip_audit -r requirements/security.txt --require-hashes --disable-pip --strict",
+    "python -m tools.check_osv_locks",
 )
 # The repository policy scan runs the audited Semgrep in a transient service: no network, a
 # read-only file system, no privileges and an explicit finite stack. ProtectSystem=strict

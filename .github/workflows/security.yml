@@ -109,6 +109,12 @@ jobs:
       - name: Audit the exported lock (PEP 751)
         shell: bash
         run: python -m pip_audit --locked . --strict
+      - name: Install the pinned OSV-Scanner
+        shell: bash
+        run: python -m tools.install_osv_scanner
+      - name: Compare every lock with OSV, malicious packages included
+        shell: bash
+        run: python -m tools.check_osv_locks
       - name: Repository Semgrep policy
         shell: bash
         run: >-

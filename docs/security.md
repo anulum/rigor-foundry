@@ -140,6 +140,14 @@ report the advisories that six further packages repair in the lock;
 `tests/test_repaired_releases.py` names them and holds the releases. None of these
 development tools is packaged into the extension.
 
+After these audits `python -m tools.check_osv_locks` compares all locks with the
+[OSV database](https://osv.dev), which also holds the reports of the OpenSSF about malicious
+packages. The audits above do not ask for those. The scan job installs the pinned OSV-Scanner
+and fails on every entry that no active waiver names, on a lock from which the scanner read
+nothing, and when there is no answer. A file `osv-scanner.toml` beside a lock could hide
+entries, so the scanner gets an empty one in its place. With `--database FOLDER` the command
+reads a local copy of the database and asks nothing over the network.
+
 ### Expiring npm development waivers
 
 The register `.github/dependency-waivers.json` holds no waiver at present. An entry names
