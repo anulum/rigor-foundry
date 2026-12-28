@@ -15,7 +15,8 @@ therefore no proof, and nothing is removed because of it. Each finding stands in
 A finding without a reason fails, and so does a reason without its finding, so the record
 never covers code that has gone. The settings of a project cannot hide a finding here,
 because Vulture reads its settings from the record, which has none. It still obeys a
-``noqa`` comment.
+``noqa`` comment. The private files of a maintainer in ``tools/.internal``, which Git
+ignores, are no part of the repository and are not read.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from tools._repository import ROOT, run
 
 RECORD = "tools/dead_code.toml"
 TREES = ("src", "tools", "tests", "fuzz", "benchmarks")
+PRIVATE = "*/tools/.internal/*"
 _FINDING = re.compile(r"(?P<path>.+?):\d+: (?P<text>.+) \(\d+% confidence(?:, \d+ lines?)?\)")
 
 Finding = str
@@ -78,7 +80,7 @@ def read_record(text: str) -> dict[Finding, tuple[str, int]]:
 
 
 def find(root: Path) -> Counter[Finding]:
-    """Return what Vulture finds in the Python files of the repository.
+    """Return what Vulture finds in the public Python files of the repository.
 
     Parameters
     ----------
@@ -96,7 +98,8 @@ def find(root: Path) -> Counter[Finding]:
         If Vulture fails, cannot parse a file or writes a line of another form.
     """
     trees = [tree for tree in TREES if (root / tree).is_dir()]
-    completed = run(sys.executable, "-m", "vulture", "--config", RECORD, *trees, cwd=root)
+    command = (sys.executable, "-m", "vulture", "--config", RECORD, "--exclude", PRIVATE)
+    completed = run(*command, *trees, cwd=root)
     if completed.returncode not in (0, 3) or completed.stderr:
         raise ValueError(f"Vulture failed: {(completed.stderr or completed.stdout).strip()}")
     found: Counter[Finding] = Counter()

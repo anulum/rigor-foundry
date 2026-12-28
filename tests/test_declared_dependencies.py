@@ -86,7 +86,7 @@ def _package(root: Path) -> Path:
 def test_every_file_is_read_and_uses_declared_packages(
     arguments: list[str], trees: tuple[str, ...]
 ) -> None:
-    """The settings leave out no Python file, and the repository has no finding.
+    """The settings leave out no public Python file, and the repository has no finding.
 
     Parameters
     ----------
@@ -96,7 +96,9 @@ def test_every_file_is_read_and_uses_declared_packages(
         The folders that it reads.
     """
     result = _deptry(ROOT, arguments)
-    files = sum(1 for tree in trees for _ in (ROOT / tree).rglob("*.py"))
+    files = sum(
+        ".internal" not in path.parts for tree in trees for path in (ROOT / tree).rglob("*.py")
+    )
     assert result.returncode == 0, result.stderr
     assert re.findall(r"Scanning (\d+) files", result.stderr) == [str(files)]
 
@@ -178,4 +180,30 @@ def test_the_other_trees_may_use_development_tools_but_no_undeclared_package(
     result = _deptry(tmp_path, OTHER_TREES)
     assert result.returncode == 1
     assert "DEP001 'undeclared_package' imported but missing" in result.stderr
+    assert "Found 1 dependency issue." in result.stderr
+
+
+def test_private_files_of_a_maintainer_are_not_read(tmp_path: Path) -> None:
+    """What Git ignores below ``tools/.internal`` is no part of the repository.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        The folder of the small repository.
+    """
+    shutil.copy(ROOT / "pyproject.toml", tmp_path)
+    for name in TREES:
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "module.py").write_text(f"{DOCSTRING}import pytest\n", encoding="utf-8")
+    private = tmp_path / "tools" / ".internal" / "scripts"
+    private.mkdir(parents=True)
+    source = f"{DOCSTRING}import undeclared_package\n"
+    (private / "local.py").write_text(source, encoding="utf-8")
+    result = _deptry(tmp_path, OTHER_TREES)
+    assert result.returncode == 0, result.stderr
+    assert f"Scanning {len(TREES)} files" in result.stderr
+    (tmp_path / "tools" / "internal.py").write_text(source, encoding="utf-8")
+    result = _deptry(tmp_path, OTHER_TREES)
+    assert result.returncode == 1
+    assert "internal.py:3:8: DEP001 'undeclared_package'" in result.stderr
     assert "Found 1 dependency issue." in result.stderr

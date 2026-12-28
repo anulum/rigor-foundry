@@ -240,6 +240,23 @@ def test_a_missing_record_is_named(tmp_path: Path, capsys: pytest.CaptureFixture
     assert "dead_code.toml" in capsys.readouterr().err
 
 
+def test_private_files_of_a_maintainer_are_not_read(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """What Git ignores below ``tools/.internal`` needs no record; its neighbour does."""
+    root = _repository(tmp_path, FITS)
+    private = root / "tools/.internal/scripts/local.py"
+    private.parent.mkdir(parents=True)
+    private.write_text(READER, encoding="utf-8")
+    assert main(root) == 0
+    capsys.readouterr()
+    (root / "tools/internal.py").write_text(READER, encoding="utf-8")
+    assert main(root) == 1
+    errors = capsys.readouterr().err
+    assert "tools/internal.py: unused class 'Second'" in errors
+    assert ".internal/" not in errors
+
+
 def test_the_record_of_this_repository_fits() -> None:
     """The command of the quality job accepts the files as they are."""
     completed = subprocess.run(

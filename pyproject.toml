@@ -286,9 +286,10 @@ skip_covered = false
 
 # The quality job checks the package alone first, so an import of a development tool in it
 # is a finding. The other trees may import such tools. An empty `exclude` means deptry's
-# own list, which leaves out `tests`.
+# own list, which leaves out `tests`. `tools/.internal` holds a maintainer's private files,
+# which Git ignores.
 [tool.deptry]
-exclude = ["\\.git/"]
+exclude = ["\\.git/", "tools[/\\\\]\\.internal[/\\\\]"]
 known_first_party = ["benchmarks", "fuzz", "rigor_foundry", "tools"]
 
 [tool.deptry.per_rule_ignores]
