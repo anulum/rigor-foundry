@@ -164,7 +164,7 @@ void test("checks native binding configuration before accepting the actual image
       assert.ok("sha256" in observation);
       assert.equal(observation.sha256, createHash("sha256").update(ownedBytes).digest("hex"));
       assert.deepEqual(observation.images, [owned]);
-      assert.ok("version" in observation && observation.version === "3.3.5");
+      assert.ok("version" in observation && observation.version === "3.5.1");
       assert.ok("processHandle" in observation && observation.processHandle !== "0");
     } else if (scenario === "cached-npm") {
       assert.deepEqual(observation.images, [npmImage]);

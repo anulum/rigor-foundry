@@ -26,6 +26,10 @@ from hang_guard import HANG_GUARD_SECONDS
 from tools._repository import ROOT
 from tools.check_descriptive_production_naming import descriptive_naming_errors
 
+# A SHA-512 value in canonical form that contains a planning name. The pinned digests of the
+# repository contain one or none by chance.
+NAMED_DIGEST = "sha512-/" + "G" + "4/" + "A" * 82 + "=="
+
 
 def _repository(root: Path) -> Path:
     """Initialise one real Git worktree for the public guard."""
@@ -327,10 +331,11 @@ def test_repository_has_no_public_internal_planning_identifier() -> None:
 
 
 def test_real_guard_accepts_the_exact_native_dependency_integrity(tmp_path: Path) -> None:
-    """The real pinned dependency digest is opaque data rather than a planning name."""
+    """A dependency digest is opaque data, also where it reads like a planning name."""
     root = _repository(tmp_path)
     source = ROOT / "editors/vscode/native/koffi-source.json"
     _write(root, "native-source.json", source.read_text(encoding="utf-8"))
+    _write(root, "other-source.json", json.dumps({"integrity": NAMED_DIGEST}))
     assert descriptive_naming_errors(root) == []
     completed = _run_guard(root)
     assert completed.returncode == 0
@@ -358,8 +363,7 @@ def test_real_guard_retains_naming_checks_around_integrity_values(
 ) -> None:
     """Malformed digests and public planning prose still fail the API and CLI guards."""
     root = _repository(tmp_path)
-    source = json.loads((ROOT / "editors/vscode/native/koffi-source.json").read_text())
-    integrity = source["integrity"]
+    integrity = NAMED_DIGEST
     document: object = {"integrity": integrity}
     if change == "array":
         document = [document]
