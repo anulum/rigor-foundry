@@ -9,5 +9,5 @@ RigorFoundry — unreleased change
 -->
 
 - The development packages of the VS Code extension are at their newest compatible releases,
-  among them ESLint 10.17.0, Prettier 3.10.3, typescript-eslint 8.77.0 and vsce 4.1.1. CI
+  among them ESLint 10.17.0, Prettier 3.10.3, typescript-eslint 8.78.0 and vsce 4.1.1. CI
   tests the extension in VS Code 1.151.1 beside the oldest supported version 1.125.0.
