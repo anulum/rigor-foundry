@@ -12,8 +12,9 @@ from it whether one of them was blocking, so the signer has to read them first. 
 holds for the base definitions: a verifier finds them in the statement, and only the
 signer had the graph of items from before the change.
 
-One kind of change set is admitted: the publication of drafted items, where each patch
-replaces one whole item that the graph held before. Everything else is refused.
+One kind of change set is admitted: each patch replaces one whole item that the graph
+held before, as the publication of drafted items does. Everything else is refused. The
+state of an item is not read, so whether it was a draft is left to the verifier.
 """
 
 from __future__ import annotations

@@ -844,8 +844,10 @@ The command prints:
 `prior-definitions.json` is an object. It names the definition digest of each item in
 the graph from before the change, and may hold items that the change set does not touch.
 
-The command signs one kind of change set, the publication of drafted items: each patch
-replaces one whole item, `/items/<item id>`, by a value with the same `id`.
+The command signs one kind of change set: each patch replaces one whole item,
+`/items/<item id>`, by a value with the same `id`. Drafted items are published in this
+way. The command does not read the state of an item, so it also signs the replacement of
+an item that was no draft. A verifier that allows only drafts has to check the state.
 
 The command refuses:
 
