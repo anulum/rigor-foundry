@@ -284,7 +284,7 @@ def test_what_is_not_proven_is_planned(
         ),
         (
             Parts(claims=_claims(test_coverage={"path": "coverage.json", "value": "98%"})),
-            " measurement mismatch$",
+            "the measured value differs from the value in its proof$",
         ),
         (_dated(""), "CHANGELOG.md needs one section ## .1.2.0. - YYYY-MM-DD"),
         (_dated("## [1.1.0] - 2026-12-31\n"), "CHANGELOG.md needs one section"),

@@ -398,7 +398,7 @@ def test_a_document_the_generator_refuses_is_a_mismatch(addendum: Addendum) -> N
     assert record["bound"] is True
     [mismatch] = record["mismatches"]
     assert mismatch.startswith("the generator refuses the recorded inputs: ")
-    assert mismatch.endswith(" stale scan")
+    assert mismatch.endswith("the scan belongs to another repository, commit or profile lock")
     assert "surfaces-regeneration-mismatch" in codes
 
 

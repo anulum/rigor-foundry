@@ -99,7 +99,7 @@ def test_consistency() -> None:
     assert b"AGPL" not in files["COMPLIANCE.md"]
     assert json.loads(files["software.jsonld"])["dct:conformsTo"] == ["One"]
     for name, data in files.items():
-        with pytest.raises(ValueError, match="VAL-30"):
+        with pytest.raises(ValueError, match="a release file is missing or differs"):
             verify_release(
                 files, {**files, name: data + b" "}, b"unsigned", verify_hybrid=reject_unsigned
             )

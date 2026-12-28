@@ -133,7 +133,7 @@ def test_stage(checkout: tuple[Path, Row], tmp_path: Path) -> None:
     command = [sys.executable, "-m", "rigor_foundry.addendum_g", *args]
     completed = subprocess.run(command, check=False, capture_output=True, text=True)
     assert completed.returncode == 2
-    assert completed.stderr.endswith(" refused input or destination\n")
+    assert completed.stderr.endswith("the input or the destination is refused\n")
     again = tmp_path / "again"
     command = [sys.executable, "-W", "error", "-m", "rigor_foundry", "release-stage", *args]
     refused = subprocess.run(command, check=False, capture_output=True, text=True)
@@ -253,7 +253,7 @@ def test_an_open_control_carries_only_a_planned_claim(
         del sealed[name]
         sealed[name] = canonical_digest(sealed)
     doc["scan"]["lock_digest"] = lock["lock_digest"]
-    with pytest.raises(ValueError, match=r" incomplete control$"):
+    with pytest.raises(ValueError, match="a control with a waiver or without its adapter"):
         generate(root, doc)
     row = doc["scan"]["claims"][0]
     row.update(status="planned", stage="release")
@@ -397,10 +397,10 @@ def test_scan_failure(checkout: tuple[Path, Row]) -> None:
     row = doc["scan"]["claims"][0]
     for status in ["certified", "green"]:
         row["status"] = status
-        with pytest.raises(ValueError, match=r"certificate|unsupported status"):
+        with pytest.raises(ValueError, match=r"needs a certificate|unsupported status"):
             generate(root, doc)
     doc["scan"]["revision"] = "0" * 40
-    with pytest.raises(ValueError, match="stale scan"):
+    with pytest.raises(ValueError, match="another repository, commit or profile lock"):
         generate(root, doc)
 
 

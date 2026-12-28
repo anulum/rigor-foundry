@@ -578,13 +578,13 @@ def verify_release(
         }
         or dict(staged) != dict(expected)
     ):
-        raise ValueError("VAL-30 missing or inconsistent release surface")
+        raise ValueError("a release file is missing or differs, or the statement is unsigned")
     if json.loads(expected[STATEMENT])["predicate"]["rehearsal"] is not False:
-        raise ValueError("VAL-30 a rehearsal cannot be released")
+        raise ValueError("a rehearsal cannot be released")
     check_statement(expected[STATEMENT], *verify_hybrid(envelope))
 
 
 def check_statement(expected: bytes, media: str, payload: bytes) -> None:
     """Compare the verified bytes returned by the independent trust service."""
     if media != "application/vnd.in-toto+json" or payload != expected:
-        raise ValueError("VAL-30 conformance attestation mismatch")
+        raise ValueError("the signed statement differs from the generated one")

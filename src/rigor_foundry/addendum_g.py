@@ -398,9 +398,9 @@ def _ci_link(inputs: AddendumInputs, meta: Row, job: Row) -> str:
         or job["workflow_sha256"] != digest(config)
         or job["conclusion"] != "success"
     ):
-        raise ValueError("VAL-30 missing or unsuccessful job")
+        raise ValueError("the CI job of a claim is missing, changed or did not succeed")
     if job["revision"] != meta["revision"] or job["repository"] != meta["repository"]:
-        raise ValueError("VAL-30 wrong CI subject")
+        raise ValueError("the CI job of a claim ran on another commit or repository")
     return _match(
         job["url"],
         r"https://github\.com/"
@@ -437,11 +437,11 @@ def _counterparts(row: Row, source: str) -> str:
         or set(mapping) != {"ids", "no_counterpart"}
         or not isinstance(mapping["ids"], list)
     ):
-        raise ValueError("VAL-30 malformed counterparts")
+        raise ValueError("the counterparts of a practice are malformed")
     ids = [_match(identifier, _COUNTERPARTS[source]) for identifier in mapping["ids"]]
     reason = mapping["no_counterpart"]
     if bool(ids) is (reason is not None) or len(set(ids)) != len(ids):
-        raise ValueError("VAL-30 needs distinct counterparts or the reason for none")
+        raise ValueError("a practice needs distinct counterparts or the reason for none")
     return ", ".join(ids) if ids else "no counterpart: " + _match(reason, _REASON)
 
 
@@ -450,21 +450,21 @@ def _claim(inputs: AddendumInputs, meta: Row, row: Row, jobs: Row) -> Claim:
     topic = _match(row["topic"], CLAIM_TOPIC)
     category, status = row["category"], row["status"]
     if status not in {"standard": STANDARD, "practice": PRACTICE}[category]:
-        raise ValueError("VAL-30 unsupported status")
+        raise ValueError("a claim has an unsupported status")
     sources = _COUNTERPARTS if category == "practice" else ()
     mapping = " / ".join(_counterparts(row, source) for source in sources)
     languages = f" for {language_titles(row['languages'])}" if "languages" in row else ""
     if languages and (category == "standard" or status == "planned"):
-        raise ValueError("VAL-30 only a proven practice names its languages")
+        raise ValueError("only a proven practice names its languages")
     if status == "planned":
         if "path" in row or "sha256" in row:
-            raise ValueError("VAL-30 a planned claim cannot name a proof")
+            raise ValueError("a planned claim cannot name a proof")
         stage = _match(row["stage"], CLAIM_STAGE)
         return Claim(name, status, "", topic, mapping, stage)
     path = row["path"]
     proof = _blob(inputs, path)
     if digest(proof) != row["sha256"]:
-        raise ValueError("VAL-30 missing source proof")
+        raise ValueError("the proof of a claim differs from its recorded digest")
     link = path
     if status in ("enforced in CI", "conformance-tested"):
         link = _ci_link(inputs, meta, jobs[row["control"]])
@@ -472,9 +472,9 @@ def _claim(inputs: AddendumInputs, meta: Row, row: Row, jobs: Row) -> Claim:
     if status == "measured":
         detail = _match(row["value"], r"[0-9]+(?:\.[0-9]+)?(?:%| ms| s| bytes)?")
         if json.loads(proof, object_pairs_hook=_unique)["value"] != detail:
-            raise ValueError("VAL-30 measurement mismatch")
+            raise ValueError("the measured value differs from the value in its proof")
     if status == "certified" and not path.lower().endswith((".pdf", ".pem")):
-        raise ValueError("VAL-30 certificate required")
+        raise ValueError("a certified claim needs a certificate as a PDF or PEM file")
     return Claim(name, status, link, topic, mapping, (detail + languages).strip())
 
 
@@ -534,12 +534,12 @@ def _claim_groups(
         or {row["control"] for row in rows} != set(controls)
         or len(controls) != len(rows)
     ):
-        raise ValueError("VAL-30 incomplete control mapping")
+        raise ValueError("the claims do not cover each applicable control exactly once")
     required = {
         r["control"] for r in rows if r["status"] in ("enforced in CI", "conformance-tested")
     }
     if not isinstance(document["ci"], dict) or set(document["ci"]) != required:
-        raise ValueError("VAL-30 inconsistent CI coverage")
+        raise ValueError("the CI jobs do not match the claims that CI proves")
     groups: dict[str, list[Claim]] = {"standard": [], "practice": []}
     for row in sorted(rows, key=lambda r: r["control"]):
         control = controls[row["control"]]
@@ -548,12 +548,12 @@ def _claim_groups(
             or control.risk_acceptance_waiver_ids
             or control.missing_adapter_ids
         ):
-            raise ValueError("VAL-30 incomplete control")
+            raise ValueError("a control with a waiver or without its adapter can only be planned")
         groups[row["category"]].append(_claim(inputs, meta, row, document["ci"]))
     if not all(groups.values()) or len(
         {c.name.casefold() for group in groups.values() for c in group}
     ) != len(rows):
-        raise ValueError("VAL-30 inconsistent claims")
+        raise ValueError("the claims need a standard, a practice and distinct names")
     return groups
 
 
@@ -597,7 +597,7 @@ def conformance_inputs(inputs: AddendumInputs) -> ConformanceInputs:
         or scan["revision"] != meta["revision"]
         or scan["lock_digest"] != lock.lock_digest
     ):
-        raise ValueError("VAL-30 stale scan")
+        raise ValueError("the scan belongs to another repository, commit or profile lock")
     receipts = document["receipts"]
     if not isinstance(receipts, list) or not receipts:
         raise ValueError("missing receipts")
@@ -674,7 +674,7 @@ def stage_files(root: Path, source: Path, output: Path) -> int:
         OSError,
         RuntimeError,
     ):
-        print("VAL-30 refused input or destination", file=sys.stderr)
+        print("the input or the destination is refused", file=sys.stderr)
         return 2
     print("Staged only. A trusted hybrid signature and release verification are required.")
     return 0

@@ -663,20 +663,6 @@
       "prefix": true
     },
     {
-      "rule": "internal-work-identifier",
-      "repository": "rigor-foundry",
-      "text": "VAL-",
-      "paths": [
-        "src/rigor_foundry/addendum_g.py",
-        "src/rigor_foundry/conformance.py",
-        "tests/test_conformance.py"
-      ],
-      "reason": "the published check identifiers of the conformance addendum",
-      "review": "REVIEW_2026-12-17T051432Z",
-      "state": "admitted",
-      "prefix": true
-    },
-    {
       "rule": "vendor-or-model-identity",
       "repository": "rigor-foundry",
       "text": "CLA\u0055DE.md",
