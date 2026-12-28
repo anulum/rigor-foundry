@@ -2717,12 +2717,15 @@ limit, and metrics and the version check off:</p>
 <pre><code class="language-sh">sudo systemd-run --quiet --pipe --wait --collect --service-type=exec \
   --uid=&quot;$(id -u)&quot; --gid=&quot;$(id -g)&quot; --working-directory=&quot;$PWD&quot; \
   --property=PrivateNetwork=yes --property=ProtectSystem=strict \
-  --property=PrivateTmp=yes --property=PrivateDevices=yes \
-  --property=NoNewPrivileges=yes --property=CapabilityBoundingSet= \
-  --property=LimitSTACK=8388608 --setenv=HOME=/tmp --setenv=PATH=&quot;$PATH&quot; \
+  --property=ProtectHome=read-only --property=PrivateTmp=yes \
+  --property=PrivateDevices=yes --property=NoNewPrivileges=yes \
+  --property=CapabilityBoundingSet= --property=LimitSTACK=8388608 \
+  --setenv=HOME=/tmp --setenv=PATH=&quot;$PATH&quot; \
   --setenv=LD_LIBRARY_PATH=&quot;${LD_LIBRARY_PATH:-}&quot; \
   bash tools/run_policy_scan.sh
 </code></pre>
+<p><code>ProtectSystem=strict</code> leaves <code>/home</code>, <code>/root</code> and <code>/run/user</code> writable, and a hosted
+checkout is below <code>/home</code>. <code>ProtectHome=read-only</code> closes them.</p>
 <p>systemd can leave out an isolation that it cannot set up and report nothing, for example
 in the service manager of an ordinary user. <code>tools/run_policy_scan.sh</code> therefore looks for
 itself: it exits with status 2, before it reads a source file, when it finds an interface
