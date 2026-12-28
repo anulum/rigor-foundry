@@ -16,6 +16,12 @@
   text-underline-offset: 0.15em;
 }
 
+/* A line that is too long continues below, so no block has to be scrolled sideways. */
+.md-typeset pre > code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .md-nav__link {
   min-block-size: 24px;
 }
