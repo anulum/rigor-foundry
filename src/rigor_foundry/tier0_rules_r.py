@@ -45,6 +45,10 @@ DISCLOSURE_CONTEXT_RE = re.compile(
 _VEX_FILE = words_in_order(r"\bvex\b", r"\.json", r"[\w.-]")
 """The name of a VEX document, never the instruction encoding of the same name."""
 
+_CRATE = re.compile(r"(?:[^/]+-)?ro-crate-metadata\.json")
+"""The descriptor of an RO-Crate. A crate apart from its files has a prefix and a hyphen
+before the name."""
+
 _PUSHES_IMAGE = r"docker/build-push-action|(?<![-\w])push:\s*true"
 
 
@@ -137,6 +141,30 @@ def cle_on_release(view: Tier0View) -> bool:
     if view.cle_docs and CLE_CONTENT_RE.search(view.cle_docs):
         return True
     return bool(re.search(r"ecma[-_]?428|(?:^|[^a-z0-9_.-])cle\.json\b", view.wf, re.IGNORECASE))
+
+
+def has_research_crate(view: Tier0View) -> bool | None:
+    """R19: an RO-Crate in the tree or among the files of the newest release.
+
+    A crate that describes the files of a release is made with the release, so the tree of
+    its commit cannot hold it.
+
+    Parameters
+    ----------
+    view : Tier0View
+        The repository.
+
+    Returns
+    -------
+    bool | None
+        Whether there is a descriptor, or ``None`` when the tree has none and nobody read
+        the files of the release.
+    """
+    in_tree = any(_CRATE.fullmatch(path.rpartition("/")[2]) for path in view.committed.files)
+    return in_tree or when_read(
+        view.remote.release_files,
+        lambda names: any(_CRATE.fullmatch(name) for name in names),
+    )
 
 
 def paper_disclosure_and_credit(view: Tier0View) -> bool:
@@ -236,7 +264,7 @@ R_ROWS: tuple[tuple[str, Rule], ...] = (
             lambda view: view.has(_PUSHES_IMAGE, view.wf),
         ),
     ),
-    ("R19", _r(lambda view: view.file(r"ro-crate-metadata\.json$"), absent="check")),
+    ("R19", _r(has_research_crate, absent="check")),
     (
         "R20",
         lambda view: generated(

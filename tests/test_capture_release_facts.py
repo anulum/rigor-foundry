@@ -36,6 +36,7 @@ PROTECTION = f"{ROOT}/branches/main/protection"
 RULES = f"{ROOT}/rules/branches/main"
 REPORTS = f"{ROOT}/private-vulnerability-reporting"
 SCANNING = f"{ROOT}/code-scanning/default-setup"
+NEWEST = f"{ROOT}/releases/latest"
 RUNS = f"{ROOT}/actions/runs"
 JOBS = f"{RUNS}/12/jobs"
 PROJECT = "/pypi/demo/json"
@@ -109,6 +110,8 @@ def _answers() -> dict[str, Any]:
         },
         JOBS: {"total_count": 2, "jobs": [_job("quality"), _job("late", None)]},
         f"{RUNS}/100/jobs": {"total_count": 0, "jobs": []},
+        NEWEST: {"id": 7},
+        f"{ROOT}/releases/7/assets": [{"name": "demo.whl"}, {"name": "demo-crate.json"}],
         PROJECT: {"info": {"version": "1.0.0"}},
     }
 
@@ -213,7 +216,7 @@ def test_a_public_repository_is_captured_as_its_answers_say(origin: Origin) -> N
     """Every setting and every job of the commit is taken from its own answer."""
     snapshot, jobs = origin.facts()
     assert snapshot == {
-        "schema_version": "rigor.tier0.snapshot.v2",
+        "schema_version": "rigor.tier0.snapshot.v3",
         "repository": REPOSITORY,
         "revision": REVISION,
         "pypi_published": True,
@@ -234,6 +237,7 @@ def test_a_public_repository_is_captured_as_its_answers_say(origin: Origin) -> N
             "codeql_default": False,
             "tag_verified": "true",
             "topics": ["assurance"],
+            "release_files": ["demo-crate.json", "demo.whl"],
         },
     }
     assert parse_snapshot_source(snapshot) == SnapshotSource(REPOSITORY, REVISION)
@@ -359,6 +363,12 @@ def test_every_release_tag_of_the_commit_needs_a_verified_signature(
     assert origin.facts()[0]["remote"]["tag_verified"] == expected
 
 
+def test_a_repository_without_a_release_has_no_files_of_one(origin: Origin) -> None:
+    """GitHub's 404 is an answer here: the list is empty and not missing."""
+    origin.answers[NEWEST] = Refusal(404, {"message": "Not Found"})
+    assert origin.facts()[0]["remote"]["release_files"] == []
+
+
 @pytest.mark.parametrize("rules", [[], [{"type": "wait_timer"}]])
 def test_a_release_environment_without_a_reviewer_is_not_reviewed(
     origin: Origin, rules: list[object]
@@ -407,6 +417,9 @@ def test_every_page_of_a_list_is_read(origin: Origin, count: int) -> None:
         (SCANNING, Refusal(403, {"message": "Resource not accessible"}), "with status 403"),
         (f"{ROOT}/branches", [{"name": ""}], "a branch has no name"),
         (f"{ROOT}/environments", {"environments": []}, "did not list every entry"),
+        (NEWEST, Refusal(403, {"message": "Not Found"}), "releases/latest with status 403"),
+        (NEWEST, {"id": "7"}, "the newest release has no id"),
+        (f"{ROOT}/releases/7/assets", [{"name": None}], "a file of the release has no name"),
         (RUNS, {"total_count": 3, "workflow_runs": []}, "did not list every entry"),
         (
             RUNS,

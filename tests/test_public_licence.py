@@ -125,7 +125,7 @@ def test_a_missing_snapshot_leaves_private_staging_alone(
     [
         ({"repository": "anulum/other"}, "of another repository or commit"),
         ({"revision": "b" * 40}, "of another repository or commit"),
-        ({"schema_version": "rigor.tier0.snapshot.v3"}, "the snapshot schema must be"),
+        ({"schema_version": "rigor.tier0.snapshot.v4"}, "the snapshot schema must be"),
         ({"note": ""}, "the snapshot has unknown fields"),
     ],
 )

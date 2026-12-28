@@ -22,7 +22,7 @@ import hashlib
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from .settings_snapshot import Tier0AuditError, snapshot_fields
+from .settings_snapshot import TIER0_SNAPSHOT_V3_SCHEMA, Tier0AuditError, snapshot_fields
 from .tier0_core_languages import evaluate_core_rows, unjudged_languages
 from .tier0_profile import Tier0Profile
 from .tier0_repository import CommittedTree, RemoteFacts, Tier0Snapshot
@@ -110,8 +110,7 @@ def parse_snapshot_facts(document: object) -> tuple[RemoteFacts, bool | None]:
     Parameters
     ----------
     document : object
-        The parsed ``rigor.tier0.snapshot.v1`` or ``rigor.tier0.snapshot.v2``
-        JSON document.
+        The parsed JSON document of schema ``rigor.tier0.snapshot.v1``, ``v2`` or ``v3``.
 
     Returns
     -------
@@ -130,7 +129,10 @@ def parse_snapshot_facts(document: object) -> tuple[RemoteFacts, bool | None]:
     remote = fields.get("remote", {})
     if not isinstance(remote, dict):
         raise Tier0AuditError("snapshot remote must be an object")
-    unknown = set(remote) - {field.name for field in dataclasses.fields(RemoteFacts)}
+    known = {field.name for field in dataclasses.fields(RemoteFacts)}
+    if fields["schema_version"] != TIER0_SNAPSHOT_V3_SCHEMA:
+        known.remove("release_files")
+    unknown = set(remote) - known
     if unknown:
         raise Tier0AuditError(f"snapshot remote has unknown fields: {sorted(unknown)}")
     branches = _names(remote, "branches")
@@ -151,6 +153,7 @@ def parse_snapshot_facts(document: object) -> tuple[RemoteFacts, bool | None]:
         codeql_default=_flag(remote, "codeql_default"),
         tag_verified=_text(remote, "tag_verified"),
         topics=_names(remote, "topics"),
+        release_files=_names(remote, "release_files"),
     )
     return facts, published
 

@@ -30,6 +30,7 @@ from rigor_foundry.git_provenance import GitRunner
 from rigor_foundry.settings_snapshot import (
     TIER0_SNAPSHOT_SCHEMA,
     TIER0_SNAPSHOT_V2_SCHEMA,
+    TIER0_SNAPSHOT_V3_SCHEMA,
     SnapshotSource,
     Tier0AuditError,
     parse_snapshot_source,
@@ -203,9 +204,10 @@ def test_a_snapshot_reads_every_mirror_fact_and_no_other() -> None:
         "codeql_default": True,
         "tag_verified": "true",
         "topics": ["sarif"],
+        "release_files": ["x.whl"],
     }
     facts, published = parse_snapshot_facts(
-        {"schema_version": TIER0_SNAPSHOT_SCHEMA, "remote": full, "pypi_published": True}
+        _v2(schema_version=TIER0_SNAPSHOT_V3_SCHEMA, remote=full, pypi_published=True)
     )
     assert published
     assert facts == RemoteFacts(
@@ -225,6 +227,7 @@ def test_a_snapshot_reads_every_mirror_fact_and_no_other() -> None:
         codeql_default=True,
         tag_verified="true",
         topics=("sarif",),
+        release_files=("x.whl",),
     )
     empty, unread = parse_snapshot_facts({"schema_version": TIER0_SNAPSHOT_SCHEMA})
     assert empty == RemoteFacts() and unread is None
@@ -240,23 +243,28 @@ def _v2(**fields: object) -> dict[str, object]:
     }
 
 
+@pytest.mark.parametrize("schema", [TIER0_SNAPSHOT_V2_SCHEMA, TIER0_SNAPSHOT_V3_SCHEMA])
 @pytest.mark.parametrize("revision", ["a" * 40, "0" * 64])
 @pytest.mark.parametrize("repository", ["anulum/rigor-foundry", "an_org/.github", "a/b.c_d"])
-def test_a_second_schema_snapshot_names_its_repository_and_commit(
-    repository: str, revision: str
+def test_a_later_snapshot_names_its_repository_and_commit(
+    repository: str, revision: str, schema: str
 ) -> None:
-    """The second schema gives the same facts and says what they were captured for."""
-    document = _v2(repository=repository, revision=revision, remote=PUBLIC, pypi_published=True)
+    """The later schemas give the same facts and say what they were captured for."""
+    names = {"repository": repository, "revision": revision}
+    document = _v2(schema_version=schema, **names, remote=PUBLIC, pypi_published=True)
     assert parse_snapshot_source(document) == SnapshotSource(repository, revision)
     first = {"schema_version": TIER0_SNAPSHOT_SCHEMA, "remote": PUBLIC, "pypi_published": True}
     assert parse_snapshot_facts(document) == parse_snapshot_facts(first)
     assert parse_snapshot_source(first) is None
 
 
+@pytest.mark.parametrize("schema", [TIER0_SNAPSHOT_V2_SCHEMA, TIER0_SNAPSHOT_V3_SCHEMA])
 @pytest.mark.parametrize("field", ["repository", "revision"])
-def test_a_second_schema_snapshot_needs_both_names_and_the_first_takes_none(field: str) -> None:
-    """Neither name may be left out of the second schema; the first schema knows neither."""
-    document = _v2()
+def test_a_later_snapshot_needs_both_names_and_the_first_takes_none(
+    field: str, schema: str
+) -> None:
+    """Neither name may be left out of a later schema; the first schema knows neither."""
+    document = _v2(schema_version=schema)
     value = document.pop(field)
     with pytest.raises(Tier0AuditError, match=f"snapshot {field}"):
         parse_snapshot_source(document)
@@ -290,6 +298,15 @@ def test_a_second_schema_snapshot_needs_both_names_and_the_first_takes_none(fiel
         ),
         ({"schema_version": TIER0_SNAPSHOT_SCHEMA, "remote": {"topics": "x"}}, "remote.topics"),
         ({"schema_version": TIER0_SNAPSHOT_SCHEMA, "remote": {"checks": [1]}}, "remote.checks"),
+        (
+            _v2(schema_version=TIER0_SNAPSHOT_V3_SCHEMA, remote={"release_files": "x"}),
+            "remote.release_files must be a list",
+        ),
+        (_v2(remote={"release_files": []}), r"unknown fields: \['release_files'\]"),
+        (
+            {"schema_version": TIER0_SNAPSHOT_SCHEMA, "remote": {"release_files": []}},
+            r"unknown fields: \['release_files'\]",
+        ),
         (_v2(extra=1), "unknown fields"),
         (_v2(remote=[]), "remote must be an object"),
         (_v2(repository=7), "snapshot repository"),

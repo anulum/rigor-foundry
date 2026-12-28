@@ -172,6 +172,51 @@ def test_the_image_scan_applies_to_images_that_someone_runs_or_receives(
     assert evaluate_release_rows(view)["R17"] == status
 
 
+@pytest.mark.parametrize(
+    ("in_tree", "release_files", "status"),
+    [
+        (True, None, "y"),
+        (False, ("x.whl", "x-ro-crate-metadata.json"), "y"),
+        (False, ("ro-crate-metadata.json",), "y"),
+        (False, ("x-ro-crate-metadata.json.sha256",), "check"),
+        (False, ("micro-crate-metadata.json",), "check"),
+        (False, ("a/x-ro-crate-metadata.json",), "check"),
+        (False, ("-ro-crate-metadata.json",), "check"),
+        (False, (), "check"),
+        (False, None, "check"),
+    ],
+)
+def test_the_crate_may_be_in_the_tree_or_beside_the_release(
+    tmp_path: Path, in_tree: bool, release_files: tuple[str, ...] | None, status: str
+) -> None:
+    """A crate that describes the files of a release cannot be in the commit it is made of."""
+    files = {"README.md": "# x\n"} | ({"a/ro-crate-metadata.json": "{}\n"} if in_tree else {})
+    remote = RemoteFacts(present=True, release_files=release_files)
+    view = release_view(tmp_path / "crate", files, remote=remote)
+    assert evaluate_release_rows(view)["R19"] == status
+
+
+@pytest.mark.parametrize(
+    ("path", "status"),
+    [
+        ("ro-crate-metadata.json", "y"),
+        ("data/x-ro-crate-metadata.json", "y"),
+        ("micro-crate-metadata.json", "check"),
+        ("data/micro-crate-metadata.json", "check"),
+        ("-ro-crate-metadata.json", "check"),
+        ("ro-crate-metadata.json/note.txt", "check"),
+    ],
+)
+def test_only_the_descriptors_own_name_counts_in_the_tree(
+    tmp_path: Path, path: str, status: str
+) -> None:
+    """A longer word that ends like it is another file."""
+    # The name before this one in Git cannot supply a missing prefix.
+    files = {"!index.txt": "index\n", path: "{}\n"}
+    view = release_view(tmp_path / "crate", files, remote=RemoteFacts(present=True))
+    assert evaluate_release_rows(view)["R19"] == status
+
+
 def test_slsa_provenance_is_pending_before_a_release(tmp_path: Path) -> None:
     """Ported: an unreleased repository with a signer workflow is ``pending``."""
     view = release_view(tmp_path / "demo", OWN_BUILD, pypi=False)

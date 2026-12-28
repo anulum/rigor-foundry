@@ -69,7 +69,7 @@ class ReleaseFiles:
     jobs : bytes
         The ``rigor.github.jobs.v1`` capture.
     snapshot : bytes
-        The ``rigor.tier0.snapshot.v2`` capture.
+        The capture of the settings, which names its repository and commit.
     profile : bytes
         The repository profile of the audit.
     registry : bytes

@@ -110,7 +110,7 @@ SHA-256. Use the same repository and full Git commit ID throughout.
 | repository | GitHub owner/name matching the project name, or bound to it by a committed manifest as described below |
 | package | Required when the package and repository names differ. Use the exact package name from the manifest. The release exporter supplies this field automatically. |
 | visibility | public or private. A LicenseRef project needs private staging, see [below](#a-public-project-under-its-own-licence) |
-| settings_snapshot | The `rigor.tier0.snapshot.v2` document of the same repository and commit. It has to agree with visibility. Required for a public LicenseRef project |
+| settings_snapshot | The settings snapshot of the same repository and commit, in the second form or the third. It has to agree with visibility. Required for a public LicenseRef project |
 | date | ISO calendar date |
 | deployable_and_sellable | Boolean regulatory trigger |
 | rehearsal | Boolean. True when a standard pack of the lock has no production signature |
@@ -188,9 +188,9 @@ A licence that SPDX does not list is written as LicenseRef and a name. The docum
 such a project stay in private staging. They may be public only when the repository
 already is:
 
-* `settings_snapshot` is a `rigor.tier0.snapshot.v2` of the same repository and commit and
-  says `public`. Every other value, a missing snapshot, the first snapshot form and a
-  snapshot of another commit are refused.
+* `settings_snapshot` is a snapshot of the same repository and commit, in the second form
+  or the third, and says `public`. Every other value, a missing snapshot, the first
+  snapshot form and a snapshot of another commit are refused.
 * The commit holds the text of each such licence in `LICENSES/<name>.txt`, and it is not
   empty.
 * The README does not call the project open source, and no claim has that topic. The

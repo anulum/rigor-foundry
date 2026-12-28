@@ -24,6 +24,9 @@ TIER0_SNAPSHOT_SCHEMA: Final = "rigor.tier0.snapshot.v1"
 """Schema of captured mirror and PyPI facts that do not say which commit they belong to."""
 TIER0_SNAPSHOT_V2_SCHEMA: Final = "rigor.tier0.snapshot.v2"
 """Schema of the same facts with the repository and the commit they were captured for."""
+TIER0_SNAPSHOT_V3_SCHEMA: Final = "rigor.tier0.snapshot.v3"
+"""The second schema with the names of the files of the newest release."""
+_SCHEMAS: Final = (TIER0_SNAPSHOT_SCHEMA, TIER0_SNAPSHOT_V2_SCHEMA, TIER0_SNAPSHOT_V3_SCHEMA)
 
 _GITHUB_REPOSITORY: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*/(?!\.{1,2}\Z)[A-Za-z0-9_.-]+\Z")
 
@@ -49,13 +52,12 @@ class SnapshotSource:
 
 
 def snapshot_fields(document: object) -> tuple[Mapping[str, object], SnapshotSource | None]:
-    """Return a snapshot's fields and, for the second schema, what it was captured for.
+    """Return a snapshot's fields and, from the second schema on, what it was captured for.
 
     Parameters
     ----------
     document : object
-        The parsed ``rigor.tier0.snapshot.v1`` or ``rigor.tier0.snapshot.v2``
-        JSON document.
+        The parsed JSON document of schema ``rigor.tier0.snapshot.v1``, ``v2`` or ``v3``.
 
     Returns
     -------
@@ -66,16 +68,14 @@ def snapshot_fields(document: object) -> tuple[Mapping[str, object], SnapshotSou
     ------
     Tier0AuditError
         When the document is not an object of one of these schemas, names an
-        unknown field, or the second schema lacks a repository or a commit.
+        unknown field, or a later schema than the first lacks a repository or a commit.
     """
     if not isinstance(document, dict):
         raise Tier0AuditError("the snapshot must be a JSON object")
     schema = document.get("schema_version")
-    if schema not in (TIER0_SNAPSHOT_SCHEMA, TIER0_SNAPSHOT_V2_SCHEMA):
-        raise Tier0AuditError(
-            f"the snapshot schema must be {TIER0_SNAPSHOT_SCHEMA} or {TIER0_SNAPSHOT_V2_SCHEMA}"
-        )
-    named = {"repository", "revision"} if schema == TIER0_SNAPSHOT_V2_SCHEMA else set()
+    if schema not in _SCHEMAS:
+        raise Tier0AuditError(f"the snapshot schema must be one of {', '.join(_SCHEMAS)}")
+    named = set() if schema == TIER0_SNAPSHOT_SCHEMA else {"repository", "revision"}
     unknown = set(document) - {"schema_version", "remote", "pypi_published"} - named
     if unknown:
         raise Tier0AuditError(f"the snapshot has unknown fields: {sorted(unknown)}")
@@ -97,8 +97,7 @@ def parse_snapshot_source(document: object) -> SnapshotSource | None:
     Parameters
     ----------
     document : object
-        The parsed ``rigor.tier0.snapshot.v1`` or ``rigor.tier0.snapshot.v2``
-        JSON document.
+        The parsed JSON document of schema ``rigor.tier0.snapshot.v1``, ``v2`` or ``v3``.
 
     Returns
     -------

@@ -178,7 +178,7 @@ started the core rows and the languages of the first-party source. Under
 - **The repository** is read at `--revision`, or at `HEAD` when that is omitted.
   Its own `v*` tags decide whether it is released.
 - **The GitHub mirror's settings and the PyPI state** come from a captured
-  `rigor.tier0.snapshot.v1` or `rigor.tier0.snapshot.v2` file (`--snapshot`). The
+  file of schema `rigor.tier0.snapshot.v1`, `v2` or `v3` (`--snapshot`). The
   command makes no network call. Without a snapshot nobody read these facts.
     - A row that depends on a fact which nobody read is `check`, and never `y`, `gap` or
       `n/a`. For example, R21 is `n/a` only for a package that is known not to be on PyPI.
@@ -192,8 +192,13 @@ started the core rows and the languages of the first-party source. Under
       a gap. When the snapshot omits topics and the other settings pass, P02 stays
       `check`. P14 reads the topics separately with the package links. It still
       needs signed evidence for the generated material.
+    - R19 looks for the descriptor of an RO-Crate in the tree and in `release_files`, the names
+      of the files of the newest release. A crate that describes the files of a release is made
+      after its commit. Without a descriptor in either place R19 is `check`.
     - The second form has the same facts and two more fields, both required:
       `repository` (`owner/name` on GitHub) and `revision` (the full commit identifier).
+    - The third form is the second one that may also hold `release_files`. The other two refuse
+      the field.
     - The command refuses a snapshot whose `revision` is not the audited commit. It does
       not compare `repository`, because a local checkout does not prove its name on
       GitHub.
@@ -367,10 +372,11 @@ This program is part of the repository and not of the package, because the packa
 no network connection. It reads from `api.github.com` and `pypi.org`, changes nothing
 there and writes two files:
 
-- `snapshot.json` (`rigor.tier0.snapshot.v2`) has the repository's settings and whether
+- `snapshot.json` (`rigor.tier0.snapshot.v3`) has the repository's settings and whether
   PyPI has a release of the project. `tag_verified` is `true` when GitHub verified the
   signature of every `v*` tag of the commit, `false` when it did not, and empty for a
-  commit without such a tag.
+  commit without such a tag. `release_files` names the files of the newest release, which is no
+  draft and no preview. It is empty when that release has no files or there is none.
 - `ci-jobs.json` (`rigor.github.jobs.v1`) has every workflow run of the commit with its
   workflow file, event and attempt, and the last result and address of each job.
 

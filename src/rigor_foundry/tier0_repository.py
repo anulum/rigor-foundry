@@ -90,6 +90,7 @@ class RemoteFacts:
     codeql_default: bool | None = None
     tag_verified: str | None = None
     topics: tuple[str, ...] | None = None
+    release_files: tuple[str, ...] | None = None  # empty also without a release
 
 
 @dataclass(frozen=True)

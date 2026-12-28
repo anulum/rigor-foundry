@@ -11,7 +11,7 @@ The package opens no network connection, so this program does it apart. It reads
 HTTPS from GitHub's API and from PyPI, changes nothing there, and writes two files to
 a new directory:
 
-- ``snapshot.json``, a ``rigor.tier0.snapshot.v2`` document with the repository's
+- ``snapshot.json``, a ``rigor.tier0.snapshot.v3`` document with the repository's
   settings and its PyPI state,
 - ``ci-jobs.json``, a ``rigor.github.jobs.v1`` document with every workflow run of the
   commit and the last result of each of its jobs.
@@ -34,7 +34,7 @@ from typing import Final, TypeAlias
 from urllib.parse import quote, urlparse
 
 from rigor_foundry.safe_output import write_new_output
-from rigor_foundry.settings_snapshot import TIER0_SNAPSHOT_V2_SCHEMA, parse_snapshot_source
+from rigor_foundry.settings_snapshot import TIER0_SNAPSHOT_V3_SCHEMA, parse_snapshot_source
 from rigor_foundry.tier0_audit import parse_snapshot_facts
 from tools.pinned_download import PinnedAsset, RefusedRequest, fetch
 
@@ -264,6 +264,18 @@ def _tags_verified(github: _GitHub, revision: str) -> str:
     return str(all(verified)).lower() if verified else ""
 
 
+def _release_files(github: _GitHub) -> list[str]:
+    """Return the names of the files of the newest release, none when there is no release."""
+    release = github.read("/releases/latest", absent=(404, "Not Found"))
+    if release is None:
+        return []
+    number = _row(release, "the newest release").get("id")
+    if not isinstance(number, int):
+        raise CaptureError("the newest release has no id")
+    files = github.pages(f"/releases/{number}/assets")
+    return sorted(_text(file, "name", "a file of the release") for file in files)
+
+
 def _settings(github: _GitHub, repository: str, revision: str) -> Row:
     """Return the settings of the repository that ``tier0-audit`` reads."""
     about = _row(github.read(""), "the repository")
@@ -311,6 +323,7 @@ def _settings(github: _GitHub, repository: str, revision: str) -> Row:
         "codeql_default": _optional(scanning, "the default setup").get("state") == "configured",
         "tag_verified": _tags_verified(github, revision),
         "topics": about.get("topics"),
+        "release_files": _release_files(github),
     }
 
 
@@ -373,7 +386,7 @@ def capture(
     Returns
     -------
     tuple[Row, Row]
-        The ``rigor.tier0.snapshot.v2`` and the ``rigor.github.jobs.v1`` document.
+        The ``rigor.tier0.snapshot.v3`` and the ``rigor.github.jobs.v1`` document.
 
     Raises
     ------
@@ -382,7 +395,7 @@ def capture(
         setting has another type than the audit reads.
     """
     names: Row = {"repository": repository, "revision": revision}
-    parse_snapshot_source({"schema_version": TIER0_SNAPSHOT_V2_SCHEMA, **names})
+    parse_snapshot_source({"schema_version": TIER0_SNAPSHOT_V3_SCHEMA, **names})
     if _PROJECT.match(project) is None:
         raise ValueError("the PyPI project name is malformed")
     # The value itself must not reach a message.
@@ -390,7 +403,7 @@ def capture(
         raise ValueError("GITHUB_TOKEN holds no usable token")
     github = _GitHub(services, token, repository)
     snapshot: Row = {
-        "schema_version": TIER0_SNAPSHOT_V2_SCHEMA,
+        "schema_version": TIER0_SNAPSHOT_V3_SCHEMA,
         **names,
         "remote": _settings(github, repository, revision),
         "pypi_published": _published(services, project),
