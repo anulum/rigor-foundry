@@ -23,7 +23,7 @@ from typing import Any
 from tools._repository import ROOT
 
 HARDEN_RUNNER_ACTION = "step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c"
-"""Harden-Runner v2.24.0, pinned by the commit its release tag names."""
+"""Harden-Runner, pinned by the commit of a release tag. Each workflow names the tag beside it."""
 
 HARDEN_RUNNER_STEP: dict[str, Any] = {
     "name": "Harden the runner (egress audit)",
