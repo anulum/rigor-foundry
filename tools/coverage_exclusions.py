@@ -48,7 +48,7 @@ class Exclusion(NamedTuple):
 
 def _last_line_of_head(node: ast.stmt | ast.ExceptHandler) -> int:
     """Return the last line before the body of ``node``, or its last line without one."""
-    body = getattr(node, "body", None)
+    body: list[ast.stmt] = getattr(node, "body", [])
     if body:
         return max(node.lineno, body[0].lineno - 1)
     return node.end_lineno or node.lineno
