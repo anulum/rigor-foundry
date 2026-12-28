@@ -664,6 +664,17 @@ RigorFoundry — link to the repository in the header of the site
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#checking-the-release-commit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checking the release commit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#selecting-a-committed-snapshot" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1731,6 +1742,60 @@ RigorFoundry — link to the repository in the header of the site
   
   
     <li class="md-nav__item">
+      <a href="../fair4rs-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAIR4RS principles map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../osps-baseline-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OSPS Baseline map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../assisted-review/" class="md-nav__link">
         
   
@@ -2532,6 +2597,17 @@ RigorFoundry — link to the repository in the header of the site
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#checking-the-release-commit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checking the release commit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#selecting-a-committed-snapshot" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2637,7 +2713,8 @@ repositories, or when a file is not the one that the audit read.</p>
 such heading there is no export. The tag comes last:</p>
 <ol>
 <li>Audit the release commit and make the documents.</li>
-<li>Commit the documents and nothing else.</li>
+<li>Commit the documents and nothing else. <code>rigor release-commit</code> checks it, see
+   <a href="#checking-the-release-commit">below</a>.</li>
 <li>Tag this second commit as <code>vX.Y.Z</code>. The addresses in the documents point into the tag, so
    the tag has to hold them.</li>
 </ol>
@@ -2721,11 +2798,11 @@ SHA-256. Use the same repository and full Git commit ID throughout.</p>
 <tbody>
 <tr>
 <td>repository</td>
-<td>GitHub owner/name matching the project name or the single Cargo binary described below</td>
+<td>GitHub owner/name matching the project name, or bound to it by a committed manifest as described below</td>
 </tr>
 <tr>
 <td>package</td>
-<td>Required when the Cargo package and repository names differ. Use the exact package name from the manifest. The release exporter supplies this field automatically.</td>
+<td>Required when the package and repository names differ. Use the exact package name from the manifest. The release exporter supplies this field automatically.</td>
 </tr>
 <tr>
 <td>visibility</td>
@@ -2774,11 +2851,21 @@ and string licence. If the table is absent, the generator reads these fields fro
 <code>[package]</code> in the root <code>Cargo.toml</code>. When both tables exist, their names, versions
 and licences must agree. An incomplete table stops generation.</p>
 <p>The repository comparison ignores case and treats runs of hyphens, underscores
-and dots as one hyphen. If the package name still differs, declare exactly one
-<code>[[bin]]</code> in <code>Cargo.toml</code>. Its name must match the repository under the same rule.
-For example, a package named <code>example-atlas</code> can supply a binary named <code>atlas</code>
-for the repository <code>example/atlas</code>. The scanner export then records
-<code>"package": "example-atlas"</code>.</p>
+and dots as one hyphen. If the package name still differs, a committed manifest has to
+name the repository. The owner's name in front of the package name is not enough. A
+package named <code>example-atlas</code> belongs to the repository <code>example/atlas</code> when one of these
+says so:</p>
+<ul>
+<li><strong>A source link in <code>pyproject.toml</code></strong>, such as
+  <code>Repository = "https://github.com/example/atlas"</code> under <code>[project.urls]</code>. The label is
+  one of <code>Source</code>, <code>Repository</code>, <code>Source Code</code> and <code>GitHub</code>, compared by the
+  <a href="https://packaging.python.org/en/latest/specifications/well-known-project-urls/">Python packaging specification</a>.
+  A link into a folder of a repository, or to another host, does not count. When the
+  links name another repository on GitHub, or more than one, the generator stops.</li>
+<li><strong>The only <code>[[bin]]</code> in <code>Cargo.toml</code></strong>, for a package without such a link. Its name must
+  match the repository under the rule above, here <code>atlas</code>.</li>
+</ul>
+<p>The scanner export then records <code>"package": "example-atlas"</code>.</p>
 <p>In <code>README.md</code>, put <code>&lt;!-- logo-block:start --&gt;</code> before the logos and
 <code>&lt;!-- logo-block:end --&gt;</code> after them. The generator places the Standards section
 between <code>&lt;!-- standards:start --&gt;</code> and <code>&lt;!-- standards:end --&gt;</code> immediately
@@ -2863,6 +2950,41 @@ ML-DSA, the current authorised role and trust epoch, reject dry runs and
 withdrawn keys, and return the verified media type and payload bytes.
 Any exception blocks release. The unsigned staging command alone cannot
 satisfy this check.</p>
+<h3 id="checking-the-release-commit">Checking the release commit<a class="headerlink" href="#checking-the-release-commit" title="Permanent link">&para;</a></h3>
+<p>An audit speaks for a release only when the tagged commit is the audited one and its
+documents. This command compares the two commits. It reads committed Git objects, opens no
+connection and writes nothing.</p>
+<pre><code class="language-sh">rigor release-commit --root CHECKOUT
+rigor release-commit --root CHECKOUT --tag vX.Y.Z
+</code></pre>
+<p>Run the first form before the tag is made. It reads <code>HEAD</code>, and <code>--revision</code> names another
+commit by its full ID. The second form reads the commit of a tag. The checkout needs the
+audited commit, so a clone with one commit is not enough.</p>
+<p>A release has two checks, in this order:</p>
+<ol>
+<li><strong>Before the tag</strong>, <code>rigor release-commit</code> compares the two commits.</li>
+<li><strong>Before the publication is approved</strong>, <code>verify_release</code> checks the signed envelope as
+   described <a href="#release-verification">above</a>.</li>
+</ol>
+<p>Exit 0 names both commits and the documents that differ. Exit 2 refuses the commit when one
+of these fails:</p>
+<ul>
+<li>The commit holds <code>conformance.intoto.json</code>, and the statement binds the bytes of the other
+  five documents at the root of the commit.</li>
+<li>The only parent of the commit is the commit that the statement names. A merge, or a
+  commit in between, is refused.</li>
+<li>No other file is new, changed or removed, and no document changes its mode or is a link.</li>
+<li><code>README.md</code> differs in its generated section alone.</li>
+<li>The tag, when it is given, is <code>v</code> and the version of the statement.</li>
+<li>The documents are not those of a rehearsal.</li>
+</ul>
+<p>A tag of RIGOR-FOUNDRY itself goes through the same command: its release build stops when
+the tagged commit holds the statement and the command refuses it.</p>
+<p>The command does not read the signature of the statement. Somebody without the key can make
+a statement that fits another commit, so the release verification above stays necessary.</p>
+<p>Keep the signed envelope outside the commit, because it is made after the commit that it
+speaks for. Publish it with the release under the name <code>conformance.intoto.dsse.json</code>. A
+release host fetches this name and stops when the file is absent.</p>
 <h3 id="selecting-a-committed-snapshot">Selecting a committed snapshot<a class="headerlink" href="#selecting-a-committed-snapshot" title="Permanent link">&para;</a></h3>
 <p>A host can pass the same full commit ID as the keyword argument
 <code>revision</code> to <code>inspect_repository</code> and <code>generate</code>. Without that argument,

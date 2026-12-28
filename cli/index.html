@@ -2033,6 +2033,60 @@ RigorFoundry — link to the repository in the header of the site
   
   
     <li class="md-nav__item">
+      <a href="../fair4rs-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAIR4RS principles map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../osps-baseline-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OSPS Baseline map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../assisted-review/" class="md-nav__link">
         
   
@@ -3606,11 +3660,16 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.</p>
   listed with every reason.</li>
 <li><strong>Applicability</strong> comes from the standard's class and scope domain in the
   registry, the control's condition, and the repository profile
-  (<code>--repository-profile</code>, schema <code>rigor.standards.repository-profile.v1</code>: scope
+  (<code>--repository-profile</code>, schema <code>rigor.standards.repository-profile.v1</code> or <code>v2</code>: scope
   domains, whether the repository is deployable and sellable, whether watched
   standards are included, and its domain). A fact the decision needs and the
   profile does not give makes the control's applicability <code>unknown</code>, never
   "does not apply".</li>
+<li><strong>Kind of the repository.</strong> A <code>v2</code> profile may also state a <code>kind</code>, such as <code>website</code>,
+  and a condition on <code>repo.kind</code> reads it. Only a name that a condition of the registry
+  compares the kind with is accepted, exactly as it stands there. A repository of another
+  kind leaves the field out. A <code>v1</code> profile states no kind. The option <code>--kind</code> is something
+  else: the place of the repository in the audit, <code>flagship</code>, <code>member</code> or <code>profile</code>.</li>
 <li><strong>Coverage.</strong> Every control of the registry appears in the result, whether or
   not its pack was supplied, so a missing pack cannot shrink the audit.</li>
 <li>
@@ -4029,15 +4088,18 @@ retained.</p>
   --audit STANDARDS.json --lock LOCK.json --snapshot snapshot.json --jobs ci-jobs.json \
   --profile PROFILE.json --registry REGISTRY.json --receipt RECEIPT.json --output INPUT.json
 rigor release-stage --root CHECKOUT --input INPUT.json --output NEW_DIR
+rigor release-commit --root CHECKOUT --tag vX.Y.Z
 </code></pre>
 <p>The provisional <code>release-export</code> command derives every claim of a release from files, and
 the provisional <code>release-stage</code> command writes the six documents from that export into a
-new folder. Both open no connection and end with 2 when an input is refused.
-<a href="../addendum-g/">Staging conformance evidence</a> describes each file.</p>
+new folder. The provisional <code>release-commit</code> command then checks that the commit of the
+release adds these documents to the audited commit and nothing else. All three open no
+connection and end with 2 when they refuse something.
+<a href="../addendum-g/">Staging conformance evidence</a> describes each file and each check.</p>
 <h2 id="conformance-statement-signature-provisional">Conformance statement signature (provisional)<a class="headerlink" href="#conformance-statement-signature-provisional" title="Permanent link">&para;</a></h2>
 <pre><code class="language-bash">rigor conformance-sign --staged staged --repository owner/name --revision &lt;full commit&gt; \
   --ed25519-key gate-ed25519.pem --ml-dsa-65-key gate-ml-dsa-65.pem \
-  --key-epoch 1 --out conformance.intoto.json.dsse
+  --key-epoch 1 --out conformance.intoto.dsse.json
 </code></pre>
 <p>The provisional <code>conformance-sign</code> command signs the <code>conformance.intoto.json</code> of the
 six files that the <a href="../addendum-g/">release documents</a> generator stages. It signs the
