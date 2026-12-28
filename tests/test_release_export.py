@@ -643,6 +643,34 @@ def test_export_uses_the_committed_cargo_package(tmp_path: Path, package: str) -
     assert sha256(cargo) in staged["conformance.intoto.json"].decode()
 
 
+def test_export_uses_the_committed_python_distribution(tmp_path: Path) -> None:
+    """Keep the names of the distribution and its repository apart in every staged file."""
+    manifest = (
+        '[project]\nname = "example-demo"\nversion = "1.2.0"\nlicense = "Apache-2.0"\n'
+        f'[project.urls]\nRepository = "https://github.com/{REPOSITORY}"\n'
+    )
+    release = build_release(tmp_path / "demo", Parts(sources={"pyproject.toml": manifest}))
+    document = _export(release).document
+    assert (document["repository"], document["package"]) == (REPOSITORY, "example-demo")
+    staged = generate(release.tree.path, document, revision=release.tree.revision)
+    predicate = json.loads(staged["conformance.intoto.json"])["predicate"]
+    assert (predicate["project"], predicate["repository"]) == ("example-demo", REPOSITORY)
+    assert json.loads(staged["discoverability.json"])["links"]["Compliance"] == (
+        f"https://github.com/{REPOSITORY}/blob/v1.2.0/COMPLIANCE.md"
+    )
+    without = {key: value for key, value in document.items() if key != "package"}
+    with pytest.raises(ValueError, match="repository mismatch"):
+        generate(release.tree.path, without, revision=release.tree.revision)
+
+
+def test_export_requires_a_link_for_a_distinct_distribution(tmp_path: Path) -> None:
+    """The owner's name in front of the repository name binds nothing."""
+    manifest = '[project]\nname = "example-demo"\nversion = "1.2.0"\nlicense = "Apache-2.0"\n'
+    release = build_release(tmp_path / "demo", Parts(sources={"pyproject.toml": manifest}))
+    with pytest.raises(ValueError, match="no source link that names the repository"):
+        _export(release)
+
+
 def test_export_requires_a_matching_cargo_binary(tmp_path: Path) -> None:
     """A distinct package cannot claim an unrelated repository through the export."""
     cargo = (

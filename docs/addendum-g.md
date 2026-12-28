@@ -106,8 +106,8 @@ SHA-256. Use the same repository and full Git commit ID throughout.
 
 | Key | Required value |
 | --- | --- |
-| repository | GitHub owner/name matching the project name or the single Cargo binary described below |
-| package | Required when the Cargo package and repository names differ. Use the exact package name from the manifest. The release exporter supplies this field automatically. |
+| repository | GitHub owner/name matching the project name, or bound to it by a committed manifest as described below |
+| package | Required when the package and repository names differ. Use the exact package name from the manifest. The release exporter supplies this field automatically. |
 | visibility | public or private. A LicenseRef project needs private staging, see [below](#a-public-project-under-its-own-licence) |
 | settings_snapshot | The `rigor.tier0.snapshot.v2` document of the same repository and commit. It has to agree with visibility. Required for a public LicenseRef project |
 | date | ISO calendar date |
@@ -125,11 +125,21 @@ and string licence. If the table is absent, the generator reads these fields fro
 and licences must agree. An incomplete table stops generation.
 
 The repository comparison ignores case and treats runs of hyphens, underscores
-and dots as one hyphen. If the package name still differs, declare exactly one
-`[[bin]]` in `Cargo.toml`. Its name must match the repository under the same rule.
-For example, a package named `example-atlas` can supply a binary named `atlas`
-for the repository `example/atlas`. The scanner export then records
-`"package": "example-atlas"`.
+and dots as one hyphen. If the package name still differs, a committed manifest has to
+name the repository. The owner's name in front of the package name is not enough. A
+package named `example-atlas` belongs to the repository `example/atlas` when one of these
+says so:
+
+* **A source link in `pyproject.toml`**, such as
+  `Repository = "https://github.com/example/atlas"` under `[project.urls]`. The label is
+  one of `Source`, `Repository`, `Source Code` and `GitHub`, compared by the
+  [Python packaging specification](https://packaging.python.org/en/latest/specifications/well-known-project-urls/).
+  A link into a folder of a repository, or to another host, does not count. When the
+  links name another repository on GitHub, or more than one, the generator stops.
+* **The only `[[bin]]` in `Cargo.toml`**, for a package without such a link. Its name must
+  match the repository under the rule above, here `atlas`.
+
+The scanner export then records `"package": "example-atlas"`.
 
 In `README.md`, put `<!-- logo-block:start -->` before the logos and
 `<!-- logo-block:end -->` after them. The generator places the Standards section

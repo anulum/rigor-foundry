@@ -24,7 +24,6 @@ from .addendum_g import (
     collect_addendum_inputs,
     conformance_inputs,
     inspect_repository,
-    project_key,
 )
 from .conformance import digest
 from .effective_profile import EffectiveProfileLock
@@ -33,6 +32,7 @@ from .hosted_jobs import HostedRuns, parse_hosted_runs
 from .jcs import jcs_sha256, load_json_document
 from .language_capabilities import LanguageName
 from .release_claims import ClaimFacts, DerivedClaim, derive_claim, parse_release_claims
+from .release_identity import project_key
 from .settings_snapshot import parse_snapshot_source
 from .standards_applicability import parse_repository_profile
 from .standards_assessment import render_adapter_locks
@@ -339,9 +339,7 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
         "ci": {str(claim.row["control"]): claim.ci for claim in derived if claim.ci is not None},
     }
     package = metadata["project"]
-    if "Cargo.toml" in metadata["files"] and project_key(package) != project_key(
-        runs.repository.rsplit("/", 1)[-1]
-    ):
+    if project_key(package) != project_key(runs.repository.rsplit("/", 1)[-1]):
         document["package"] = package
     conformance_inputs(collect_addendum_inputs(tree.path, document, revision=tree.revision))
     return ReleaseExport(document, derived)

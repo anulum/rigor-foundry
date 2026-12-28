@@ -50,6 +50,7 @@ from .public_licence import (
     refuse_open_source_claims,
     require_public_licence,
 )
+from .release_identity import release_table, require_bound_repository
 from .workflow_yaml import parse_workflow_yaml
 
 Row = dict[str, Any]
@@ -300,61 +301,19 @@ def _annotation_licenses(text: str, baseline: tuple[str, ...]) -> dict[str, str]
     return licenses
 
 
-def project_key(name: str) -> str:
-    """Return the comparison key shared by the scanner and the document generator.
-
-    Parameters
-    ----------
-    name : str
-        The package, binary or repository name without its owner.
-
-    Returns
-    -------
-    str
-        The lowercase name with each run of dots, underscores and hyphens
-        replaced by one hyphen.
-    """
-    return re.sub(r"[-_.]+", "-", name).lower()
-
-
-def _release_table(data: Row, name: str) -> Row:
-    """Require literal release fields in the selected manifest table."""
-    row = data.get(name)
-    if not isinstance(row, dict) or not {"name", "version", "license"} <= row.keys():
-        raise ValueError("invalid release table")
-    return row
-
-
 def _release(inputs: AddendumInputs) -> Row:
     """Use Python metadata when present and require agreement across manifests."""
     python = tomllib.loads(_blob(inputs, "pyproject.toml").decode())
     if "project" not in python:
-        return _release_table(tomllib.loads(_blob(inputs, "Cargo.toml").decode()), "package")
-    project = _release_table(python, "project")
+        return release_table(tomllib.loads(_blob(inputs, "Cargo.toml").decode()), "package")
+    project = release_table(python, "project")
     if "Cargo.toml" in inputs.blobs:
         cargo = tomllib.loads(inputs.blobs["Cargo.toml"].decode())
         if "package" in cargo:
-            package = _release_table(cargo, "package")
+            package = release_table(cargo, "package")
             if any(project[k] != package[k] for k in ("name", "version", "license")):
                 raise ValueError("conflicting release manifests")
     return project
-
-
-def _repository_project(inputs: AddendumInputs, project: str) -> str:
-    """Bind a distinct package name to an explicit scanner field and one Cargo binary."""
-    if "package" not in inputs.document:
-        return project
-    if inputs.document["package"] != project:
-        raise ValueError("package mismatch")
-    cargo = tomllib.loads(_blob(inputs, "Cargo.toml").decode())
-    package = _release_table(cargo, "package")
-    binaries = cargo.get("bin")
-    if package["name"] != project or not isinstance(binaries, list) or len(binaries) != 1:
-        raise ValueError("ambiguous package repository")
-    binary = binaries[0]
-    if not isinstance(binary, dict):
-        raise ValueError("invalid binary")
-    return _match(binary.get("name", ""), r"[A-Za-z0-9_.-]+")
 
 
 def _metadata(inputs: AddendumInputs) -> Row:
@@ -587,9 +546,12 @@ def conformance_inputs(inputs: AddendumInputs) -> ConformanceInputs:
         raise ValueError("the inputs hold a file the document does not declare")
     meta = _metadata(inputs)
     repo = _match(document["repository"], r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
-    expected = _repository_project(inputs, meta["project"])
-    if project_key(repo.split("/")[1]) != project_key(expected):
-        raise ValueError("repository mismatch")
+    require_bound_repository(
+        document,
+        meta["project"],
+        python=_blob(inputs, "pyproject.toml"),
+        cargo=inputs.blobs.get("Cargo.toml"),
+    )
     lock = EffectiveProfileLock.from_dict(document["lock"])
     scan = document["scan"]
     if (

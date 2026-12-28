@@ -86,6 +86,7 @@ REVIEWED_CLOSURE = (
     "project_profile",
     "protocol_fields",
     "public_licence",
+    "release_identity",
     "render_output",
     "rules",
     "settings_snapshot",
