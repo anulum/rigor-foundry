@@ -58,6 +58,7 @@ from mkdocs.yml by tools/check_llms_txt.py; change the navigation, not this file
 - [Compliance maps and OSCAL](https://anulum.github.io/rigor-foundry/compliance-maps/)
 - [NIST SSDF practice map](https://anulum.github.io/rigor-foundry/ssdf-practice-map/)
 - [FAIR4RS principles map](https://anulum.github.io/rigor-foundry/fair4rs-map/)
+- [OSPS Baseline map](https://anulum.github.io/rigor-foundry/osps-baseline-map/)
 - [Assisted-review drafting](https://anulum.github.io/rigor-foundry/assisted-review/)
 - [Claim isolation and fleet views](https://anulum.github.io/rigor-foundry/claim-isolation/)
 - [Cross-repository campaigns](https://anulum.github.io/rigor-foundry/cross-repository-campaigns/)
