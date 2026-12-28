@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import sys
 import venv
 from collections.abc import Mapping
 from pathlib import Path
@@ -25,8 +26,15 @@ def recorded(data: bytes) -> str:
 
 
 def make_environment(prefix: Path) -> Path:
-    """Create a virtual environment and return its installation folder."""
-    venv.EnvBuilder(symlinks=True).create(prefix)
+    """Create a virtual environment and return its installation folder.
+
+    The interpreter is a copy, because everybody can write to the one of a hosted
+    runner and the reader refuses such a program. ``bin/python`` is a link to it.
+    """
+    venv.EnvBuilder(symlinks=False).create(prefix)
+    python = prefix / "bin" / "python"
+    python.unlink()
+    python.symlink_to(f"python{sys.version_info.major}.{sys.version_info.minor}")
     return next(prefix.glob("lib/python*/site-packages"))
 
 

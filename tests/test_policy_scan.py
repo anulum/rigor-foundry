@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -34,9 +35,12 @@ def _workspace(folder: Path, source: str) -> Path:
 
 
 def _scan(root: Path, *isolation: str) -> subprocess.CompletedProcess[str]:
+    """Run the script with what the system service passes on and nothing else."""
+    passed = {name: os.environ[name] for name in ("PATH", "LD_LIBRARY_PATH") if name in os.environ}
     return subprocess.run(
         [*isolation, "bash", str(SCRIPT)],
         cwd=root,
+        env=passed,
         capture_output=True,
         text=True,
         check=False,
