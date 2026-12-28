@@ -56,6 +56,18 @@ jobs:
           python -m twine check dist/*
           test "$(find dist -maxdepth 1 -type f -name '*.whl' | wc -l)" -eq 1
           test "$(find dist -maxdepth 1 -type f -name '*.tar.gz' | wc -l)" -eq 1
+      # The documents of a release describe the commit before it, so nothing else may differ.
+      # A commit without them makes no such statement, and there is nothing to compare.
+      - name: Check the commit of the release documents
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: |
+          stated="$(git ls-tree --name-only "$GITHUB_SHA" -- conformance.intoto.json)"
+          if test -n "$stated"; then
+            python -m rigor_foundry release-commit --root "$PWD" --tag "$GITHUB_REF_NAME"
+          else
+            echo "::notice::This release has no conformance documents"
+          fi
       - name: Inventory installed release runtime
         run: |
           runtime="$RUNNER_TEMP/rigor-release-runtime"

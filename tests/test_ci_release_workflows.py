@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 from hang_guard import HANG_GUARD_SECONDS
+from release_commit_support import audited_repository, commit_documents, release_documents
 from release_workflow_support import changed
 from repository_audit_git_repository import GitRepository
 from test_check_commit_checks import COMMIT, check_run, pages
@@ -242,6 +243,31 @@ def _run(step: dict[str, Any], folder: Path, **variables: str) -> int:
         check=False,
     )
     return completed.returncode
+
+
+@pytest.mark.parametrize(
+    ("commits", "code"),
+    [("no-documents", 0), ("documents", 0), ("documents-and-more", 2), ("unknown", 128)],
+)
+def test_the_build_compares_the_tagged_commit_with_the_audited_one(
+    tmp_path: Path, commits: str, code: int
+) -> None:
+    """Run the step as it is; a commit that Git cannot read is no commit without documents."""
+    repository, commit = audited_repository(tmp_path / "atlas")
+    if commits.startswith("documents"):
+        if commits == "documents-and-more":
+            repository.write_text("later.txt", "later\n")
+        commit = commit_documents(repository, release_documents(commit))
+    repository.git_command("tag", "v1.0.0")
+    steps = read_workflow(ROOT / BUILD_RELEASE_WORKFLOW)["jobs"]["build"]["steps"]
+    (step,) = [one for one in steps if "release-commit" in one.get("run", "")]
+    assert step["env"] == {"PYTHONPATH": "${{ github.workspace }}/src"}
+    variables = {
+        "GITHUB_REF_NAME": "v1.0.0",
+        "GITHUB_SHA": "f" * 40 if commits == "unknown" else commit,
+        "PYTHONPATH": str(ROOT / "src"),
+    }
+    assert _run(step, repository.root, **variables) == code
 
 
 @pytest.mark.parametrize(

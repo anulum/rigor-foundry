@@ -269,6 +269,9 @@ of these fails:
 * The tag, when it is given, is `v` and the version of the statement.
 * The documents are not those of a rehearsal.
 
+A tag of RIGOR-FOUNDRY itself goes through the same command: its release build stops when
+the tagged commit holds the statement and the command refuses it.
+
 The command does not read the signature of the statement. Somebody without the key can make
 a statement that fits another commit, so the release verification above stays necessary.
 
