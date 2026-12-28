@@ -153,6 +153,12 @@ def test_a_tracked_pylock_is_matched(tmp_path: Path) -> None:
     assert _row(_view(tmp_path / "none", {"pyproject.toml": PROJECT}), "C47") == "gap"
 
 
+def test_a_file_name_is_not_read_together_with_the_next(tmp_path: Path) -> None:
+    """A note called ``pylock`` before a manifest ending in ``.toml`` is no lock file."""
+    note = {"pylock.txt": "why there is no lock\n", "pyproject.toml": PROJECT}
+    assert _row(_view(tmp_path / "note", note), "C47") == "gap"
+
+
 @pytest.mark.parametrize(
     ("files", "status"),
     [

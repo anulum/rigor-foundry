@@ -86,7 +86,7 @@ class Tier0View:
         The repository's tracked paths at the audited revision.
     snapshot : Tier0Snapshot
         Evidence captured outside the committed tree.
-    names, cfg, pre_commit, wf, readme, pyproject, license_text, reuse, citation, paper, cle_docs : str
+    cfg, pre_commit, wf, readme, pyproject, license_text, reuse, citation, paper, cle_docs : str
         Committed texts the markers search, built by :func:`build_view`.
     workflows, tool_scripts : Mapping[str, str]
         Committed workflow and repository-script texts, keyed by path.
@@ -96,7 +96,6 @@ class Tier0View:
 
     committed: CommittedTree
     snapshot: Tier0Snapshot
-    names: str
     cfg: str
     pre_commit: str
     wf: str
@@ -136,8 +135,9 @@ class Tier0View:
         )
 
     def file(self, pattern: str) -> bool:
-        """Return whether ``pattern`` matches any tracked path, one path per line."""
-        return bool(re.search(pattern, self.names, re.MULTILINE))
+        """Return whether ``pattern`` matches any tracked path, each path on its own."""
+        search = re.compile(pattern).search
+        return any(search(path) for path in self.committed.files)
 
     def tree(self, pattern: str, *paths: str, icase: bool = False) -> bool:
         """Return whether an extended regular expression matches a tracked text file.
@@ -336,7 +336,6 @@ def build_view(committed: CommittedTree, snapshot: Tier0Snapshot) -> Tier0View:
     return Tier0View(
         committed=committed,
         snapshot=snapshot,
-        names="\n".join(files),
         cfg="\n".join(
             evidence_text(path, show(path)) for path in files if CONFIG_FILE.fullmatch(path)
         ),
