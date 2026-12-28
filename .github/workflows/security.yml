@@ -115,9 +115,10 @@ jobs:
           sudo systemd-run --quiet --pipe --wait --collect --service-type=exec
           --uid="$(id -u)" --gid="$(id -g)" --working-directory="$PWD"
           --property=PrivateNetwork=yes --property=ProtectSystem=strict
-          --property=PrivateTmp=yes --property=PrivateDevices=yes
-          --property=NoNewPrivileges=yes --property=CapabilityBoundingSet=
-          --property=LimitSTACK=8388608 --setenv=HOME=/tmp --setenv=PATH="$PATH"
+          --property=ProtectHome=read-only --property=PrivateTmp=yes
+          --property=PrivateDevices=yes --property=NoNewPrivileges=yes
+          --property=CapabilityBoundingSet= --property=LimitSTACK=8388608
+          --setenv=HOME=/tmp --setenv=PATH="$PATH"
           --setenv=LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
           bash tools/run_policy_scan.sh
 

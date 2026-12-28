@@ -236,12 +236,16 @@ limit, and metrics and the version check off:
 sudo systemd-run --quiet --pipe --wait --collect --service-type=exec \
   --uid="$(id -u)" --gid="$(id -g)" --working-directory="$PWD" \
   --property=PrivateNetwork=yes --property=ProtectSystem=strict \
-  --property=PrivateTmp=yes --property=PrivateDevices=yes \
-  --property=NoNewPrivileges=yes --property=CapabilityBoundingSet= \
-  --property=LimitSTACK=8388608 --setenv=HOME=/tmp --setenv=PATH="$PATH" \
+  --property=ProtectHome=read-only --property=PrivateTmp=yes \
+  --property=PrivateDevices=yes --property=NoNewPrivileges=yes \
+  --property=CapabilityBoundingSet= --property=LimitSTACK=8388608 \
+  --setenv=HOME=/tmp --setenv=PATH="$PATH" \
   --setenv=LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" \
   bash tools/run_policy_scan.sh
 ```
+
+`ProtectSystem=strict` leaves `/home`, `/root` and `/run/user` writable, and a hosted
+checkout is below `/home`. `ProtectHome=read-only` closes them.
 
 systemd can leave out an isolation that it cannot set up and report nothing, for example
 in the service manager of an ordinary user. `tools/run_policy_scan.sh` therefore looks for

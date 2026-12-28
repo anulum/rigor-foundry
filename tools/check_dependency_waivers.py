@@ -39,16 +39,18 @@ REQUIRED_COMMANDS = (
     "python -m pip_audit -r requirements/security.txt --require-hashes --disable-pip --strict",
 )
 # The repository policy scan runs the audited Semgrep in a transient service: no network, a
-# read-only file system, no privileges and an explicit finite stack. The script refuses to
-# scan when it finds a network or a writable workspace.
+# read-only file system, no privileges and an explicit finite stack. ProtectSystem=strict
+# leaves /home writable, where a hosted checkout is, so ProtectHome closes it. The script
+# refuses to scan when it finds a network or a writable workspace.
 SEMGREP_SCAN = tuple(
     shlex.split(
         "sudo systemd-run --quiet --pipe --wait --collect --service-type=exec "
         '--uid="$(id -u)" --gid="$(id -g)" --working-directory="$PWD" '
         "--property=PrivateNetwork=yes --property=ProtectSystem=strict "
-        "--property=PrivateTmp=yes --property=PrivateDevices=yes "
-        "--property=NoNewPrivileges=yes --property=CapabilityBoundingSet= "
-        '--property=LimitSTACK=8388608 --setenv=HOME=/tmp --setenv=PATH="$PATH" '
+        "--property=ProtectHome=read-only --property=PrivateTmp=yes "
+        "--property=PrivateDevices=yes --property=NoNewPrivileges=yes "
+        "--property=CapabilityBoundingSet= --property=LimitSTACK=8388608 "
+        '--setenv=HOME=/tmp --setenv=PATH="$PATH" '
         '--setenv=LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" bash tools/run_policy_scan.sh'
     )
 )
