@@ -42,7 +42,8 @@ The date is the day in `CHANGELOG.md` of the commit, in the heading
 such heading there is no export. The tag comes last:
 
 1. Audit the release commit and make the documents.
-2. Commit the documents and nothing else.
+2. Commit the documents and nothing else. `rigor release-commit` checks it, see
+   [below](#checking-the-release-commit).
 3. Tag this second commit as `vX.Y.Z`. The addresses in the documents point into the tag, so
    the tag has to hold them.
 
@@ -234,6 +235,46 @@ ML-DSA, the current authorised role and trust epoch, reject dry runs and
 withdrawn keys, and return the verified media type and payload bytes.
 Any exception blocks release. The unsigned staging command alone cannot
 satisfy this check.
+
+### Checking the release commit
+
+An audit speaks for a release only when the tagged commit is the audited one and its
+documents. This command compares the two commits. It reads committed Git objects, opens no
+connection and writes nothing.
+
+```sh
+rigor release-commit --root CHECKOUT
+rigor release-commit --root CHECKOUT --tag vX.Y.Z
+```
+
+Run the first form before the tag is made. It reads `HEAD`, and `--revision` names another
+commit by its full ID. The second form reads the commit of a tag. The checkout needs the
+audited commit, so a clone with one commit is not enough.
+
+A release has two checks, in this order:
+
+1. **Before the tag**, `rigor release-commit` compares the two commits.
+2. **Before the publication is approved**, `verify_release` checks the signed envelope as
+   described [above](#release-verification).
+
+Exit 0 names both commits and the documents that differ. Exit 2 refuses the commit when one
+of these fails:
+
+* The commit holds `conformance.intoto.json`, and the statement binds the bytes of the other
+  five documents at the root of the commit.
+* The only parent of the commit is the commit that the statement names. A merge, or a
+  commit in between, is refused.
+* No other file is new, changed or removed, and no document changes its mode or is a link.
+* `README.md` differs in its generated section alone.
+* The tag, when it is given, is `v` and the version of the statement.
+* The documents are not those of a rehearsal.
+
+The command does not read the signature of the statement. Somebody without the key can make
+a statement that fits another commit, so the release verification above stays necessary.
+
+Keep the signed envelope outside the commit, because it is made after the commit that it
+speaks for. Publish it with the release under the name `conformance.intoto.dsse.json`. A
+release host fetches this name and stops when the file is absent.
 
 ### Selecting a committed snapshot
 

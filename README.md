@@ -181,6 +181,7 @@ explicit policy/evidence paths and no remediation authority.
 | `rigor profile-lock` | Resolve the profile lock of a repository from its profiles, the standards registry and the signed packs. |
 | `rigor release-export` | Derive the claims of a release from the audit, the profile lock, the captured settings and CI jobs of one commit. |
 | `rigor release-stage` | Stage the six release documents of one commit for review and signing. |
+| `rigor release-commit` | Check that the commit of a release adds only these documents to the audited commit. |
 | `rigor adapter-statement` | State the files, rules, command and environment of one gate tool's run. |
 | `rigor adapter-locks` | Measure the gate tools' runs again and lock the statements that hold. |
 | `rigor conformance-sign` | Sign the conformance statement of a staged release with the operator's Ed25519 and ML-DSA-65 gate keys. |

@@ -50,6 +50,7 @@ PROVISIONAL_CLI_COMMANDS: Mapping[str, CliCommandContract] = MappingProxyType(
             "--standards-profile",
         ),
         "release-stage": _command("--input", "--output", "--root"),
+        "release-commit": _command("--revision", "--root", "--tag"),
         "conformance-sign": _command(
             "--ed25519-key",
             "--key-epoch",

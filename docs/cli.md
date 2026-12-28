@@ -878,19 +878,22 @@ rigor release-export --root CHECKOUT --claims conformance/claims.json \
   --audit STANDARDS.json --lock LOCK.json --snapshot snapshot.json --jobs ci-jobs.json \
   --profile PROFILE.json --registry REGISTRY.json --receipt RECEIPT.json --output INPUT.json
 rigor release-stage --root CHECKOUT --input INPUT.json --output NEW_DIR
+rigor release-commit --root CHECKOUT --tag vX.Y.Z
 ```
 
 The provisional `release-export` command derives every claim of a release from files, and
 the provisional `release-stage` command writes the six documents from that export into a
-new folder. Both open no connection and end with 2 when an input is refused.
-[Staging conformance evidence](addendum-g.md) describes each file.
+new folder. The provisional `release-commit` command then checks that the commit of the
+release adds these documents to the audited commit and nothing else. All three open no
+connection and end with 2 when they refuse something.
+[Staging conformance evidence](addendum-g.md) describes each file and each check.
 
 ## Conformance statement signature (provisional)
 
 ```bash
 rigor conformance-sign --staged staged --repository owner/name --revision <full commit> \
   --ed25519-key gate-ed25519.pem --ml-dsa-65-key gate-ml-dsa-65.pem \
-  --key-epoch 1 --out conformance.intoto.json.dsse
+  --key-epoch 1 --out conformance.intoto.dsse.json
 ```
 
 The provisional `conformance-sign` command signs the `conformance.intoto.json` of the

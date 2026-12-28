@@ -58,6 +58,7 @@ from .policy_check_cli import add_policy_check_command
 from .profile_lock_cli import add_profile_lock_command
 from .project_profile_cli import add_project_profile_seal_command
 from .provenance_scan_cli import add_provenance_scan_command
+from .release_commit_cli import add_release_commit_command
 from .release_export_cli import add_release_export_command
 from .release_stage_cli import add_release_stage_command
 from .render_output import display_text, json_document, markdown_code_span
@@ -710,6 +711,7 @@ def _with_commands(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     add_adapter_commands(subparsers)
     add_release_export_command(subparsers)
     add_release_stage_command(subparsers)
+    add_release_commit_command(subparsers)
     add_doctor_command(subparsers, _add_git_trust_arguments, _git_trust_policy)
     add_tier0_audit_command(subparsers, _add_git_trust_arguments, _git_trust_policy)
     add_standards_audit_command(subparsers, _add_git_trust_arguments, _git_trust_policy)
