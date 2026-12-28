@@ -27,7 +27,7 @@ import pytest
 from tools._repository import ROOT
 
 EDITOR = ROOT / "editors" / "vscode"
-OVERRIDES = {"glob": "15.0.14", "minimatch": "11.0.26"}
+OVERRIDES = {"glob": "15.0.14", "minimatch": "11.0.28"}
 TYPEDOC = "node_modules/typedoc"
 
 
