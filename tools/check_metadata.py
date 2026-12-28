@@ -26,6 +26,7 @@ EXPECTED_LICENSE = "Apache-2.0 AND AGPL-3.0-or-later"
 EXPECTED_LICENCES = ("Apache-2.0", "AGPL-3.0-or-later")
 EXPECTED_PYTHON = ">=3.11"
 EXPECTED_REPOSITORY = "https://github.com/anulum/rigor-foundry"
+CODEMETA = "https://w3id.org/codemeta/4.0"
 
 
 def _package_version(path: Path) -> str | None:
@@ -83,6 +84,57 @@ def _citation_fields(text: str) -> dict[str, str | tuple[str, ...]]:
             raise ValueError("CITATION.cff identity fields must be strings")
         fields[key.value] = value.value
     return fields
+
+
+def _software_errors(root: Path, project: dict[str, Any], version: str | None) -> list[str]:
+    """Return what ``codemeta.json`` says otherwise than the package metadata."""
+    software = json.loads((root / "codemeta.json").read_text(encoding="utf-8"))
+    names = {
+        item: re.split(r"[^A-Za-z0-9._-]", item, maxsplit=1)[0]
+        for item in project.get("dependencies", [])
+    }
+    requirements = [
+        {
+            "@type": "SoftwareApplication",
+            "identifier": f"pkg:pypi/{name.lower()}",
+            "name": name,
+            "version": item.removeprefix(name),
+        }
+        for item, name in names.items()
+    ]
+    licences = [f"https://spdx.org/licenses/{item}" for item in EXPECTED_LICENCES]
+    compared = (
+        (software.get("version"), version, "version does not match pyproject.toml"),
+        (
+            software.get("license"),
+            licences,
+            "does not declare the SPDX Apache-2.0 and AGPL-3.0-or-later licences",
+        ),
+        (
+            software.get("codeRepository"),
+            EXPECTED_REPOSITORY,
+            "repository does not match the canonical repository",
+        ),
+        (software.get("@context"), CODEMETA, f"does not follow {CODEMETA}"),
+        (
+            software.get("description"),
+            project.get("description"),
+            "description does not match pyproject.toml",
+        ),
+        (
+            software.get("runtimePlatform"),
+            f"Python {EXPECTED_PYTHON}",
+            f"does not name Python {EXPECTED_PYTHON}",
+        ),
+        (
+            software.get("softwareRequirements"),
+            requirements,
+            "softwareRequirements do not match the dependencies of pyproject.toml",
+        ),
+    )
+    return [
+        f"codemeta.json {problem}" for actual, expected, problem in compared if actual != expected
+    ]
 
 
 def metadata_errors(root: Path = ROOT) -> list[str]:
@@ -161,17 +213,7 @@ def metadata_errors(root: Path = ROOT) -> list[str]:
         errors.append(".zenodo.json version does not match pyproject.toml")
     if archive.get("license") != "apache-2.0":
         errors.append(".zenodo.json does not declare the Zenodo Apache-2.0 identifier")
-    software = json.loads((root / "codemeta.json").read_text(encoding="utf-8"))
-    if software.get("version") != version:
-        errors.append("codemeta.json version does not match pyproject.toml")
-    if software.get("license") != [
-        f"https://spdx.org/licenses/{item}" for item in EXPECTED_LICENCES
-    ]:
-        errors.append(
-            "codemeta.json does not declare the SPDX Apache-2.0 and AGPL-3.0-or-later licences"
-        )
-    if software.get("codeRepository") != EXPECTED_REPOSITORY:
-        errors.append("codemeta.json repository does not match the canonical repository")
+    errors.extend(_software_errors(root, project, version))
 
     licence = (root / "LICENSE").read_text(encoding="utf-8")
     if not licence.lstrip().startswith("Apache License") or "Version 2.0" not in licence[:200]:

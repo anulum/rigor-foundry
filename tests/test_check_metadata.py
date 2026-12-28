@@ -206,6 +206,42 @@ def test_metadata_does_not_execute_version_source(metadata_repository: Path) -> 
             "codemeta.json repository does not match the canonical repository",
         ),
         (
+            "codemeta.json",
+            '"@context": "https://w3id.org/codemeta/4.0"',
+            '"@context": "https://doi.org/10.5063/schema/codemeta-2.0"',
+            "codemeta.json does not follow https://w3id.org/codemeta/4.0",
+        ),
+        (
+            "codemeta.json",
+            '"description": "Evidence-bound codebase transformation"',
+            '"description": "Another tool"',
+            "codemeta.json description does not match pyproject.toml",
+        ),
+        (
+            "codemeta.json",
+            '"runtimePlatform": "Python >=3.11"',
+            '"runtimePlatform": "Python >=3.9"',
+            "codemeta.json does not name Python >=3.11",
+        ),
+        (
+            "codemeta.json",
+            '"version": ">=50,<52"',
+            '"version": ">=50,<53"',
+            "codemeta.json softwareRequirements do not match the dependencies of pyproject.toml",
+        ),
+        (
+            "codemeta.json",
+            '"identifier": "pkg:pypi/pyyaml"',
+            '"identifier": "pkg:pypi/yaml"',
+            "codemeta.json softwareRequirements do not match the dependencies of pyproject.toml",
+        ),
+        (
+            "pyproject.toml",
+            'dependencies = ["cryptography>=50,<52", "PyYAML>=6.0.3,<7"]',
+            'dependencies = ["cryptography>=50,<52"]',
+            "codemeta.json softwareRequirements do not match the dependencies of pyproject.toml",
+        ),
+        (
             "LICENSE",
             "Apache License",
             "Different License",

@@ -517,7 +517,7 @@ waiver_errors = 11
 distribution_metadata_errors = 13
 
 [ceilings."tools/check_metadata.py"]
-metadata_errors = 19
+metadata_errors = 16
 
 [ceilings."tools/check_project_memory_privacy.py"]
 _inventory_errors = 12
