@@ -187,6 +187,11 @@ started the core rows and the languages of the first-party source. Under
       without a known visibility, F11 and F30 without a mirror, and the release rows
       without a `v*` tag or a known publication.
     - A field that the file leaves out was not read. `null` is refused.
+    - P02 needs both a named required check and a repository topic, along with the
+      other mirror settings. An empty list or one containing only blank names leaves
+      a gap. When the snapshot omits topics and the other settings pass, P02 stays
+      `check`. P14 reads the topics separately with the package links. It still
+      needs signed evidence for the generated material.
     - The second form has the same facts and two more fields, both required:
       `repository` (`owner/name` on GitHub) and `revision` (the full commit identifier).
     - The command refuses a snapshot whose `revision` is not the audited commit. It does

@@ -151,6 +151,26 @@ def test_a_complete_public_repository_reaches_every_publication_row(tmp_path: Pa
     }
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"checks": ("", "ci")},
+        {"checks": ("ci", "  ")},
+        {"topics": ("", "audit")},
+        {"topics": ("audit", "  ")},
+    ],
+)
+def test_one_nonblank_name_counts_in_either_position(
+    tmp_path: Path, change: dict[str, tuple[str, ...]]
+) -> None:
+    """Count one real check or topic even when another entry is blank."""
+    remote = RemoteFacts(**{**PROTECTED.__dict__, **change})
+    snapshot = Tier0Snapshot(remote=remote, pypi_published=True)
+    view = _view(tmp_path / "mixed", COMPLETE, snapshot)
+    assert _row(view, "P02") == "y"
+    assert _row(view, "P14") == "check"
+
+
 def test_publication_rows_wait_for_a_public_mirror(tmp_path: Path) -> None:
     """Without a mirror, or with a private one, every publication row is ``pending``."""
     for name, remote in (
@@ -195,6 +215,9 @@ def test_target_rows_are_targets_for_every_repository(tmp_path: Path) -> None:
         ({"homepage": ""}, "P01"),
         ({"branches": frozenset({"main"})}, "P01"),
         ({"checks": ()}, "P02"),
+        ({"checks": ("  ",)}, "P02"),
+        ({"topics": ()}, "P02"),
+        ({"topics": ("  ",)}, "P02"),
         ({"secret_scanning": False}, "P02"),
         ({"push_protection": False}, "P02"),
         ({"pvr": False}, "P02"),
@@ -266,6 +289,8 @@ def test_project_urls_need_both_links_and_topics(tmp_path: Path) -> None:
     assert _row(_view(tmp_path / "both", {"pyproject.toml": URLS}, topics), "P14") == "check"
     none = Tier0Snapshot(remote=BARE)
     assert _row(_view(tmp_path / "no-topics", {"pyproject.toml": URLS}, none), "P14") == "gap"
+    blank = Tier0Snapshot(remote=RemoteFacts(present=True, visibility="public", topics=("  ",)))
+    assert _row(_view(tmp_path / "blank", {"pyproject.toml": URLS}, blank), "P14") == "gap"
     one = {"pyproject.toml": 'Compliance = "u"\n'}
     assert _row(_view(tmp_path / "one-url", one, topics), "P14") == "gap"
 

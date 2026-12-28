@@ -9,7 +9,8 @@
 
 Ported from the ecosystem's reviewed Tier 0 v2 checker (its publication and
 target rows and the README rules behind P06, P10 and P11; sha256
-``78c962c9…``), marker for marker. A publication row is ``pending`` until the
+``78c962c9…``). P02 also checks the repository topics required by the
+profile. A publication row is ``pending`` until the
 GitHub mirror is public; it then reads the mirror's captured settings, the
 committed README and ``pyproject.toml``. Rows whose marker is generated output
 (P08, P09, P12 and P14) are at most ``check`` until the generator signs them.
@@ -244,6 +245,11 @@ def generated(view: Tier0View, letter: str, present: bool | None, applies: bool 
     return stage(view, letter, lambda: False, applies, "gap" if present is False else "check")
 
 
+def _has_name(names: tuple[str, ...]) -> bool:
+    """Require a nonblank name for a required check or repository topic."""
+    return any(name.strip() for name in names)
+
+
 def _p(
     ok: Callable[[Tier0View], bool | None],
     applies: Callable[[Tier0View], bool | None] = always,
@@ -272,7 +278,8 @@ P_ROWS: tuple[tuple[str, Rule], ...] = (
         "P02",
         _p(
             lambda view: all_hold(
-                when_read(view.remote.checks, bool),
+                when_read(view.remote.checks, _has_name),
+                when_read(view.remote.topics, _has_name),
                 view.remote.secret_scanning,
                 view.remote.push_protection,
                 view.remote.pvr,
@@ -314,7 +321,7 @@ P_ROWS: tuple[tuple[str, Rule], ...] = (
             "P",
             view.has(LINE_START + r'"?Compliance"?\s*=', view.pyproject)
             and view.has(LINE_START + r'"?Practices"?\s*=', view.pyproject)
-            and when_read(view.remote.topics, bool),
+            and when_read(view.remote.topics, _has_name),
         ),
     ),
 )

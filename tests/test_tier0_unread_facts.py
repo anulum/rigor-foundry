@@ -95,7 +95,7 @@ def _rows(
         ("linear", False, ("F30",)),
         ("tag_verified", "false", ("R04",)),
         ("pypi_reviewer", False, ("R16",)),
-        ("topics", [], ("P14",)),
+        ("topics", [], ("P02", "P14")),
     ],
 )
 def test_a_setting_that_nobody_read_is_neither_met_nor_missing(
@@ -118,10 +118,9 @@ def test_a_setting_that_nobody_read_is_neither_met_nor_missing(
     without = {name: value for name, value in _REMOTE.items() if name != fact}
     unread = _rows(tmp_path / "unread", without, pypi_published=True)
     missing = _rows(tmp_path / "missing", {**_REMOTE, fact: off}, pypi_published=True)
-    met = "check" if rows == ("P14",) else "y"
-    assert {row: (whole[row], unread[row], missing[row]) for row in rows} == dict.fromkeys(
-        rows, (met, "check", "gap")
-    )
+    for row in rows:
+        met = "check" if row == "P14" else "y"
+        assert (whole[row], unread[row], missing[row]) == (met, "check", "gap")
     assert {row for row in whole if whole[row] != unread[row]} == set(rows) - {"P14"}
 
 
