@@ -118,7 +118,7 @@ December 2025. This page does not map it.
 | --- | --- | --- |
 | PW.4.1 | The package declares two runtime dependencies ([pyproject.toml][pyproject]) and locks them with hashes ([runtime.txt][runtime-lock]). A pull request gets a review of its new dependencies ([dependency-review.yml][dependency-review]). | No text says how a new dependency is chosen. |
 | PW.4.2 | Modules such as those for trust and offline verification are the project's own. They pass the same gates as all others, and mutation testing covers them ([mutation_targets.toml][mutation-targets]). | Mutation testing covers the named modules and not the whole package. |
-| PW.4.4 | [security.yml][security-workflow] audits every dependency lock on each push and pull request to `main` and every week. [test_repaired_releases.py][repaired] holds releases whose advisories no audit knows. Trivy scans the container image ([docker.yml][docker]). | No advisory of the extension's lock stands under a waiver at present, as the [register][waivers] shows. The scanner's package `anyio` has an advisory without a repaired release ([Security](security.md)). |
+| PW.4.4 | [security.yml][security-workflow] audits every dependency lock on each push and pull request to `main` and every week. [test_repaired_releases.py][repaired] holds releases whose advisories no audit knows. Trivy scans the container image ([docker.yml][docker]). | No advisory of the extension's lock stands under a waiver at present, as the [register][waivers] shows. |
 
 ### Create Source Code by Adhering to Secure Coding Practices (PW.5)
 

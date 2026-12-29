@@ -293,12 +293,8 @@ other than `lo` or a workspace that it can write to.
   read; on 2026-12-24 they had 23 published advisories.
 - **Advisories that no audit reports.** Some maintainers publish an advisory
   only in the repository of their package, and `pip-audit` does not know it.
-  Four packages of this lock had such advisories on 2026-12-24.
+  Five packages of this lock had such advisories in December 2026.
   `tests/test_repaired_releases.py` keeps the locks at the repaired releases.
-  `anyio` 4.16.0 has GHSA-g36m-r6gw-cj73 and no
-  repaired release: `run_process` and `open_process` run a single path through
-  the shell. Of the locked packages only `mcp` calls one of them, with a list,
-  and no check here starts its client. Review this by 2027-01-22.
 
 The security job uses Python `3.15.3` and installs the hash-locked security and
 test profiles and the isolated Semgrep environment. Before dependency audits,

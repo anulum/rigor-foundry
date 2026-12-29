@@ -60,8 +60,8 @@ RigorFoundry — unreleased changes
   - starlette, python-multipart, bracex and wcmatch end eight advisories that stand only in
     the repositories of these packages. python-dotenv 1.2.5 repairs GHSA-3f4c-pq79-c39p
     (CVE-2026-142609, high). No check of this repository calls the affected command.
-  - anyio 4.16.0 has GHSA-g36m-r6gw-cj73 and no repaired release. `docs/security.md` has the
-    review.
+  - anyio 4.17.0 repairs GHSA-g36m-r6gw-cj73 and GHSA-rj4j-hmqp-rh3q: a single path given to a
+    process call went through the shell, and a link could take the place of a local socket.
 - The hash-locked requirements take filelock 4.7.0, which repairs GHSA-fmp2-7mgr-gp5h, and
   mkdocs-material 9.8.3, which repairs two advisories of a plugin that the site does not use.
 - The pinned Trivy is a release with Go's mitigation for CVE-2026-111943, which distrusts
