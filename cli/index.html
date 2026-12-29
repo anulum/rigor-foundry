@@ -3381,7 +3381,7 @@ started the core rows and the languages of the first-party source. Under
 <li><strong>The repository</strong> is read at <code>--revision</code>, or at <code>HEAD</code> when that is omitted.
   Its own <code>v*</code> tags decide whether it is released.</li>
 <li><strong>The GitHub mirror's settings and the PyPI state</strong> come from a captured
-  <code>rigor.tier0.snapshot.v1</code> or <code>rigor.tier0.snapshot.v2</code> file (<code>--snapshot</code>). The
+  file of schema <code>rigor.tier0.snapshot.v1</code>, <code>v2</code> or <code>v3</code> (<code>--snapshot</code>). The
   command makes no network call. Without a snapshot nobody read these facts.<ul>
 <li>A row that depends on a fact which nobody read is <code>check</code>, and never <code>y</code>, <code>gap</code> or
   <code>n/a</code>. For example, R21 is <code>n/a</code> only for a package that is known not to be on PyPI.
@@ -3393,10 +3393,33 @@ started the core rows and the languages of the first-party source. Under
 <li>P02 needs both a named required check and a repository topic, along with the
   other mirror settings. An empty list or one containing only blank names leaves
   a gap. When the snapshot omits topics and the other settings pass, P02 stays
-  <code>check</code>. P14 reads the topics separately with the package links. It still
-  needs signed evidence for the generated material.</li>
+  <code>check</code>.</li>
+<li>P09 and P14 read the documents of the last release, which <code>conformance.intoto.json</code>
+  in the same commit has to bind by their digests. A page written by hand, a changed one
+  and one of a rehearsal leave a gap. The statement carries no signature here, so the
+  rows show what the generator wrote, and not who ran it.<ul>
+<li>P09 is <code>y</code> when PRACTICES.md names the commit and the lock of that release and
+  every practice that is <code>enforced in CI</code> links the job of a run in the same
+  repository. The generator takes only a job that succeeded on the audited commit.
+  The audit makes no network call and does not open the run.</li>
+<li>P14 is <code>y</code> when the topics are exactly those of discoverability.json, the package
+  links both pages and a page or template of the documentation site holds the data
+  of software.jsonld in a script of the type <code>application/ld+json</code>. Without it, or
+  with other data, the row is <code>check</code>, because the site may add it when it is built.
+  A repository without a site needs none.</li>
+</ul>
+</li>
+<li>P08 and P12 are at most <code>check</code> today, so they keep a publication open. P08 waits for
+  the signature of COMPLIANCE.md under a gate key that is certified from the owner's
+  root; a key that only the repository names proves nothing. P12 waits for a rule that
+  reads the ecosystem aggregate.</li>
+<li>R19 looks for the descriptor of an RO-Crate in the tree and in <code>release_files</code>, the names
+  of the files of the newest release. A crate that describes the files of a release is made
+  after its commit. Without a descriptor in either place R19 is <code>check</code>.</li>
 <li>The second form has the same facts and two more fields, both required:
   <code>repository</code> (<code>owner/name</code> on GitHub) and <code>revision</code> (the full commit identifier).</li>
+<li>The third form is the second one that may also hold <code>release_files</code>. The other two refuse
+  the field.</li>
 <li>The command refuses a snapshot whose <code>revision</code> is not the audited commit. It does
   not compare <code>repository</code>, because a local checkout does not prove its name on
   GitHub.</li>
@@ -3549,10 +3572,11 @@ its rules, so the output always says it there.</p>
 no network connection. It reads from <code>api.github.com</code> and <code>pypi.org</code>, changes nothing
 there and writes two files:</p>
 <ul>
-<li><code>snapshot.json</code> (<code>rigor.tier0.snapshot.v2</code>) has the repository's settings and whether
+<li><code>snapshot.json</code> (<code>rigor.tier0.snapshot.v3</code>) has the repository's settings and whether
   PyPI has a release of the project. <code>tag_verified</code> is <code>true</code> when GitHub verified the
   signature of every <code>v*</code> tag of the commit, <code>false</code> when it did not, and empty for a
-  commit without such a tag.</li>
+  commit without such a tag. <code>release_files</code> names the files of the newest release, which is no
+  draft and no preview. It is empty when that release has no files or there is none.</li>
 <li><code>ci-jobs.json</code> (<code>rigor.github.jobs.v1</code>) has every workflow run of the commit with its
   workflow file, event and attempt, and the last result and address of each job.</li>
 </ul>
@@ -3664,7 +3688,10 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.</p>
   domains, whether the repository is deployable and sellable, whether watched
   standards are included, and its domain). A fact the decision needs and the
   profile does not give makes the control's applicability <code>unknown</code>, never
-  "does not apply".</li>
+  "does not apply". <code>scope_domains</code> may name only the scope domains that the entries of
+  the registry have, each once: with a misspelt name the rules of that domain would
+  otherwise be left out without a word. <code>domain</code> is another fact, which a condition reads,
+  and may have any name.</li>
 <li><strong>Kind of the repository.</strong> A <code>v2</code> profile may also state a <code>kind</code>, such as <code>website</code>,
   and a condition on <code>repo.kind</code> reads it. Only a name that a condition of the registry
   compares the kind with is accepted, exactly as it stands there. A repository of another
@@ -3756,10 +3783,13 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.</p>
   be published, and every coded reason they may not. RIGOR computes it and reads no
   claim of it: the practice rows (exactly F01–F38 except F33, P01–P14, C01–C50,
   R01–R25, T01–T07) come from its own Tier 0 result and must each be <code>y</code> or <code>n/a</code>
-  (<code>owner</code> is an unsettled owner cell, <code>gap</code>, <code>check</code>, <code>pending</code> and <code>target</code> are
-  incomplete); every applicable standard needs a promoted claim (an unsigned one is
-  counted as pending sign-off, a signed <code>planned</code> or an <code>aligned</code> one still blocks);
-  unknown applicability and a contradicted claim block. Decisions only the owner can
+  (a T row may also be <code>target</code>; <code>owner</code> is an unsettled owner cell, <code>gap</code>, <code>check</code> and
+  <code>pending</code> are incomplete). Every applicable standard needs a status. <code>aligned</code> and <code>planned</code> are
+  honest answers and block nothing once the owner has signed that the standard applies;
+  until then they are counted as pending sign-off. Unknown applicability and a
+  contradicted claim block. <code>targets</code> names the T rows, which block nothing: <code>open</code> ones
+  are not reached, and under <code>not_applicable_yet</code> stand T04 before the first release and
+  T07 while the repository is not deployable and sellable. Decisions only the owner can
   make come from a publication decision (<code>--publication-decision</code>,
   <code>rigor.standards.publication-decision.v1</code>) for the exact repository, commit, Tier
   0 profile, repository profile (<code>repository_profile_digest</code>, the RFC 8785 digest of
@@ -4134,9 +4164,9 @@ hub signed for one attempt of an operation, judges it and signs the statement. I
 with 0 for an admission, with 1 for a refusal, which is signed as well, with 3 when the
 verified evidence does not hold what a judgement needs, and with 2 for an input that it
 cannot read or trust. The keys are opened only after the judgement and never retained.
-It needs a hub that records the settlement of an operation, which no published version
-of Synapse Channel does yet. <a href="../attempt-statements/">Judging an attempt</a> lists every
-reason and the form of the statement.</p>
+It needs a hub that records the settlement of an operation: Synapse Channel 0.99.82 or
+later. <a href="../attempt-statements/">Judging an attempt</a> shows how the bundle is made and lists
+every reason and the form of the statement.</p>
 <h2 id="project-profile-provisional">Project profile (provisional)<a class="headerlink" href="#project-profile-provisional" title="Permanent link">&para;</a></h2>
 <pre><code class="language-bash">rigor project-profile-seal --draft profile-draft.json --out project-profile.json
 </code></pre>

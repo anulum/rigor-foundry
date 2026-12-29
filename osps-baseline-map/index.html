@@ -2811,8 +2811,8 @@ direct commit to <code>main</code> is possible and is used (AC-03.01), which eve
 <td>BR-07.02</td>
 <td>3</td>
 <td>Rules for secrets</td>
-<td>Publication uses an identity of the workflow and no stored password (<a href="https://github.com/anulum/rigor-foundry/blob/main/SECURITY.md">SECURITY.md</a>).</td>
-<td>No page says how keys and credentials are stored, used and renewed.</td>
+<td>No secret is stored at GitHub, and a guard refuses a workflow that reads one. <a href="../security/#secrets-and-keys">Security</a> says where keys are and when they are replaced.</td>
+<td>—</td>
 </tr>
 </tbody>
 </table>
@@ -2874,8 +2874,8 @@ direct commit to <code>main</code> is possible and is used (AC-03.01), which eve
 <td>DO-06.01</td>
 <td>2–3</td>
 <td>How dependencies are chosen and followed</td>
-<td><a href="https://github.com/anulum/rigor-foundry/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> says how they are locked, reviewed and renewed.</td>
-<td>No text says how a new dependency is chosen.</td>
+<td><a href="https://github.com/anulum/rigor-foundry/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> says how a new one is chosen, and how all are locked, reviewed and renewed.</td>
+<td>—</td>
 </tr>
 <tr>
 <td>DO-07.01</td>
@@ -3203,8 +3203,8 @@ direct commit to <code>main</code> is possible and is used (AC-03.01), which eve
 <td>VM-05.03</td>
 <td>3</td>
 <td>Each change is checked for bad dependencies</td>
-<td><a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/security.yml">security.yml</a> audits every lock on each push and pull request.</td>
-<td>No list of malicious Python packages is asked.</td>
+<td><a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/security.yml">security.yml</a> audits every lock on each push and pull request and compares it with OSV, which lists malicious packages too (<a href="https://github.com/anulum/rigor-foundry/blob/main/tools/check_osv_locks.py">check_osv_locks.py</a>).</td>
+<td>As in QA-03.01.</td>
 </tr>
 <tr>
 <td>VM-06.01</td>

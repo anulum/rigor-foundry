@@ -639,6 +639,17 @@ RigorFoundry — link to the repository in the header of the site
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#from-the-hub-to-the-statement-and-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From the hub to the statement and back
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-is-read" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2467,6 +2478,17 @@ RigorFoundry — link to the repository in the header of the site
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#from-the-hub-to-the-statement-and-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From the hub to the statement and back
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-is-read" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2569,8 +2591,7 @@ suffices. <code>rigor attempt-judge</code> reads the hub's signed evidence bundl
 attempt and signs a statement about it.</p>
 <p>The command and the form of the statement are provisional: their fields can change before
 RigorFoundry 1.1.0. The command also needs a hub that records the settlement of an
-operation. No published version of Synapse Channel does that yet, so there is no bundle
-to judge outside the test vectors below.</p>
+operation. Synapse Channel does that from version 0.99.82 on.</p>
 <pre><code class="language-sh">rigor attempt-judge --bundle bundle.json --hub-trust trust.json \
   --operation-id op-1 --attempt-id 0123456789abcdef0123456789abcdef \
   --ed25519-key gate-ed25519.pem --ml-dsa-65-key gate-ml-dsa-65.pem \
@@ -2605,6 +2626,24 @@ to judge outside the test vectors below.</p>
 <p>The command opens no connection and writes nothing into the hub. It prints the values
 that an admission of the hub names: the digest of the bundle, the digest of the
 statement, the place of the judged observation and the generation of the rules.</p>
+<h2 id="from-the-hub-to-the-statement-and-back">From the hub to the statement and back<a class="headerlink" href="#from-the-hub-to-the-statement-and-back" title="Permanent link">&para;</a></h2>
+<p>The operator of the hub makes a key for bundles once and gives its trust file to the
+judge. After the attempt has ended and somebody has observed its effect, the operator
+exports the bundle:</p>
+<pre><code class="language-sh">synapse aef pq-key new --out bundle.key --trust-out trust.json
+synapse bundle export hub.db --scope &quot;attempt:op-1:$ATTEMPT&quot; --level full \
+  --signing-key bundle.key --suite ed25519+ml-dsa-65/v1 \
+  --operator OPS/auditor --acl-policy acl.json --output bundle.json
+</code></pre>
+<p>A full bundle shows every row of its range, also those of other tasks. Limit it with
+<code>--from-seq</code> and <code>--to-seq</code>. The range has to reach from the declaration of the operation
+to the latest observation of the attempt.</p>
+<p><code>rigor attempt-judge</code> then prints <code>observation_seq</code>, <code>evidence_bundle_sha256</code> and
+<code>statement_sha256</code>. A seat that holds the grant <code>operation-admit</code> gives these three values
+to the hub with <code>synapse operation admit</code>. The hub opens neither document, so keep both.
+The hub's own page on the
+<a href="https://github.com/anulum/synapse-channel/blob/v0.99.82/docs/coordination-settlement.md">settlement of an attempt</a>
+describes the steps that follow.</p>
 <h2 id="what-is-read">What is read<a class="headerlink" href="#what-is-read" title="Permanent link">&para;</a></h2>
 <p>The bundle is a <code>synapse.evidence-bundle.v1</code> document of the profile <code>forensic</code>, at
 most 64 MiB, exported at the level <code>full</code> with the scope

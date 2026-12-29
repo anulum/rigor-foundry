@@ -2810,7 +2810,7 @@ SHA-256. Use the same repository and full Git commit ID throughout.</p>
 </tr>
 <tr>
 <td>settings_snapshot</td>
-<td>The <code>rigor.tier0.snapshot.v2</code> document of the same repository and commit. It has to agree with visibility. Required for a public LicenseRef project</td>
+<td>The settings snapshot of the same repository and commit, in the second form or the third. It has to agree with visibility. Required for a public LicenseRef project</td>
 </tr>
 <tr>
 <td>date</td>
@@ -2823,6 +2823,10 @@ SHA-256. Use the same repository and full Git commit ID throughout.</p>
 <tr>
 <td>rehearsal</td>
 <td>Boolean. True when a standard pack of the lock has no production signature</td>
+</tr>
+<tr>
+<td>targets</td>
+<td>The external standards that the repository holds only as targets, each by its public name, with <code>open</code> or <code>not applicable yet</code>. COMPLIANCE.md lists them after its table and states none of them as reached. A target that was reached is a claim with its proof. The release exporter takes them from the publication block of the audit result</td>
 </tr>
 <tr>
 <td>inputs</td>
@@ -2909,9 +2913,9 @@ unresolved adapters or waivers.</p>
 such a project stay in private staging. They may be public only when the repository
 already is:</p>
 <ul>
-<li><code>settings_snapshot</code> is a <code>rigor.tier0.snapshot.v2</code> of the same repository and commit and
-  says <code>public</code>. Every other value, a missing snapshot, the first snapshot form and a
-  snapshot of another commit are refused.</li>
+<li><code>settings_snapshot</code> is a snapshot of the same repository and commit, in the second form
+  or the third, and says <code>public</code>. Every other value, a missing snapshot, the first
+  snapshot form and a snapshot of another commit are refused.</li>
 <li>The commit holds the text of each such licence in <code>LICENSES/&lt;name&gt;.txt</code>, and it is not
   empty.</li>
 <li>The README does not call the project open source, and no claim has that topic. The
