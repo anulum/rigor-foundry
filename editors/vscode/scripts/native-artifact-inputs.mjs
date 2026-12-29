@@ -208,7 +208,7 @@ export async function nativeInputs(editor, payload) {
     JSON.parse((await readMember(payload, "native/koffi/provenance.json")).toString("utf8")),
   );
   assert.equal(provenance["producer"], "rigor-foundry-windows-native-v1");
-  assert.equal(provenance["version"], "3.5.1");
+  assert.equal(provenance["version"], "3.6.0");
   assert.equal(provenance["version"], manifest["version"]);
   assert.equal(locked["version"], manifest["version"]);
   assert.equal(locked["integrity"], manifest["integrity"]);

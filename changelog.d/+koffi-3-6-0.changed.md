@@ -8,6 +8,7 @@ Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — unreleased change
 -->
 
-- The Windows part of the VS Code extension uses Koffi 3.5.1. The earlier release 3.3.5 ends
+- The Windows part of the VS Code extension uses Koffi 3.6.0. The earlier release 3.3.5 ends
   the whole process when a member of a structure gets a value of the wrong type, and when
-  the limit of callbacks is reached.
+  the limit of callbacks is reached. On Windows it can also crash when calls and callbacks
+  are nested deeply.

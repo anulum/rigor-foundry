@@ -110,10 +110,10 @@ function report(advisories = ["GHSA-g3hv-75wg-m249", "GHSA-c859-jr93-m5j4"]): un
 function lock(changes: Record<string, unknown> = {}): { packages: Record<string, unknown> } {
   const packages: Record<string, unknown> = {
     "": {
-      dependencies: { koffi: "3.5.1" },
+      dependencies: { koffi: "3.6.0" },
       devDependencies: { typedoc: "^0.28.20", eslint: "^9" },
     },
-    "node_modules/koffi": { version: "3.5.1" },
+    "node_modules/koffi": { version: "3.6.0" },
     "node_modules/typedoc": {
       version: "0.28.20",
       dev: true,

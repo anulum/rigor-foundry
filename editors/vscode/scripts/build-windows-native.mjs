@@ -114,7 +114,7 @@ const manifest = record(
 const locked = record(JSON.parse(await readFile(path.join(root, "package-lock.json"), "utf8")));
 const packages = record(locked["packages"]);
 const koffiLock = record(packages["node_modules/koffi"]);
-assert.equal(manifest["version"], "3.5.1");
+assert.equal(manifest["version"], "3.6.0");
 assert.equal(koffiLock["version"], manifest["version"]);
 assert.equal(koffiLock["integrity"], manifest["integrity"]);
 assert.equal(koffiLock["resolved"], manifest["resolved"]);

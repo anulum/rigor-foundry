@@ -209,7 +209,7 @@
     }
   },
   "dependencies": {
-    "koffi": "3.5.1"
+    "koffi": "3.6.0"
   },
   "overrides": {
     "glob": "15.0.14",
