@@ -91,6 +91,7 @@ def test_a_result_covers_the_profile_in_order_and_serialises() -> None:
         "rules_sha256": RULES,
         "repository": "ALPHA",
         "kind": "flagship",
+        "kind_stated": True,
         "commit_sha": COMMIT,
         "unborn_head": False,
         "core_stage": {"started_by": "project-table", "languages": ["python", "rust"]},

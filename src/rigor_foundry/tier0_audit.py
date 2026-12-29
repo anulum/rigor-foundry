@@ -199,6 +199,7 @@ def audit_repository(
     evidence_root: Path | None = None,
     allowed_signers: Path | None = None,
     deployable_and_sellable: bool | None = None,
+    kind_stated: bool = True,
     input_digests: Mapping[str, str] | None = None,
 ) -> Tier0Result:
     """Audit one committed tree and return its result.
@@ -227,6 +228,9 @@ def audit_repository(
     deployable_and_sellable : bool | None
         The owner's trigger as the repository profile states it, which decides whether
         P13 applies; ``None`` when nobody stated it.
+    kind_stated : bool
+        Whether somebody stated the kind of ``committed``, or it is the default of a
+        command.
     input_digests : Mapping[str, str] | None
         Further inputs to record, by name and SHA-256.
 
@@ -265,6 +269,7 @@ def audit_repository(
         core_stage=view.core_stage,
         unjudged_languages=unjudged_languages(view, cells),
         rules_sha256=audit_rules_sha256(),
+        kind_stated=kind_stated,
         decided_rows=decided,
         row_notes={
             row_id: note

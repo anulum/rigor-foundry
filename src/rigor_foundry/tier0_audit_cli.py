@@ -90,7 +90,14 @@ def add_tier0_input_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--profile-sha256", default=PINNED_PROFILE_SHA256)
     parser.add_argument("--repository", type=Path, required=True)
     parser.add_argument("--name")
-    parser.add_argument("--kind", choices=[kind.value for kind in RepoKind], default="flagship")
+    parser.add_argument(
+        "--kind",
+        choices=[kind.value for kind in RepoKind],
+        help=(
+            "The repository's place in the audit. Without it the audit takes flagship, and "
+            "the result says that nobody stated the kind."
+        ),
+    )
     parser.add_argument("--revision")
     parser.add_argument("--snapshot", type=Path)
     parser.add_argument("--decision-record", type=Path, action="append", default=[])
@@ -162,7 +169,7 @@ def tier0_run(
         GitRunner(git_policy(args)),
         args.name or Path(args.repository).resolve().name,
         args.repository,
-        RepoKind(args.kind),
+        RepoKind.FLAGSHIP if args.kind is None else RepoKind(args.kind),
         revision=args.revision,
     )
     if source is not None and source.revision != committed.revision:
@@ -190,6 +197,7 @@ def tier0_run(
         if args.allowed_signers is not None
         else None,
         deployable_and_sellable=sellable,
+        kind_stated=args.kind is not None,
         input_digests=inputs,
     )
     return Tier0Run(profile, profile_bytes, committed, result, remote)

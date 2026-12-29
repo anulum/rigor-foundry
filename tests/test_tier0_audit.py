@@ -385,7 +385,8 @@ def test_the_command_audits_a_repository_and_prints_its_result(
     assert printed["schema_version"] == "rigor.tier0.v3"
     assert printed["rules_sha256"] == audit_rules_sha256()
     assert printed["core_stage"] == {"started_by": None, "languages": []}
-    assert printed["repository"] == "Demo-Repo" and printed["kind"] == "member"
+    assert printed["repository"] == "Demo-Repo"
+    assert (printed["kind"], printed["kind_stated"]) == ("member", True)
     assert printed["profile_sha256"] == PROFILE_SHA256
     assert len(printed["cells"]) == 133
     assert printed["cells"]["R01"] == "gap" and printed["cells"]["P04"] == "gap"
@@ -425,6 +426,7 @@ def test_the_command_takes_a_named_snapshot_only_for_the_audited_commit(
     unnamed = json.loads(capsys.readouterr().out)
     head = unnamed["commit_sha"]
     assert unnamed["cells"]["P04"] == "pending"
+    assert (unnamed["kind"], unnamed["kind_stated"]) == ("flagship", False)
     own = _write(tmp_path / "own.json", json.dumps(_v2(revision=head, remote=PUBLIC)).encode())
     assert main([*arguments, "--snapshot", str(own)]) == 0
     result = json.loads(capsys.readouterr().out)

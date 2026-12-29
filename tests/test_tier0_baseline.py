@@ -390,6 +390,12 @@ def test_the_command_compares_a_run_with_a_stored_result(
     same = capsys.readouterr()
     assert same.out == stored.read_text(encoding="utf-8")
     assert same.err.splitlines()[-1] == "baseline held"
+    default = "nobody stated the kind; flagship is the default of --kind"
+    assert same.err.splitlines()[1] == default
+    assert main([*with_baseline, "--kind", "flagship"]) == 0
+    stated = capsys.readouterr()
+    assert json.loads(stated.out) == json.loads(same.out) | {"kind_stated": True}
+    assert default not in stated.err
 
     (repository.root / ".editorconfig").unlink()
     repository.commit("drop the editor settings")

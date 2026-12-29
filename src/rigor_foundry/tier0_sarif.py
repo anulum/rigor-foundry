@@ -197,6 +197,7 @@ def tier0_sarif(
                     "profile_sha256": result.profile_sha256,
                     "repository": result.repository,
                     "kind": result.kind.value,
+                    "kind_stated": result.kind_stated,
                     "commit_sha": result.commit_sha,
                     "summary_counts": result.summary_counts(),
                     "met_with_unjudged_language": result.met_with_unjudged_language,

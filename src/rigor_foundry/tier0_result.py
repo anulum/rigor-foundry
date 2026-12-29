@@ -61,6 +61,7 @@ class Tier0Result:
     evidence_digests: tuple[tuple[str, str], ...] = ()
     unjudged_languages: tuple[tuple[str, tuple[LanguageName, ...]], ...] = ()
     row_notes: tuple[tuple[str, str], ...] = ()
+    kind_stated: bool = True
 
     @property
     def unborn_head(self) -> bool:
@@ -95,6 +96,7 @@ class Tier0Result:
             "rules_sha256": self.rules_sha256,
             "repository": self.repository,
             "kind": self.kind.value,
+            "kind_stated": self.kind_stated,
             "commit_sha": self.commit_sha,
             "unborn_head": self.unborn_head,
             "core_stage": {
@@ -163,6 +165,7 @@ def build_result(
     unjudged_languages: Mapping[str, tuple[LanguageName, ...]] | None = None,
     decided_rows: Mapping[str, str] | None = None,
     row_notes: Mapping[str, str] | None = None,
+    kind_stated: bool = True,
 ) -> Tier0Result:
     """Return a result after checking that it covers the profile exactly.
 
@@ -171,6 +174,7 @@ def build_result(
     ``decided_rows`` gives the rows that owner decisions took out, with the digest of
     the decision record; each of them has to be ``n/a``.
     ``row_notes`` gives what a reader has to know about the answer of a row, on one line.
+    ``kind_stated`` says whether somebody stated the kind or it is a default.
 
     Raises
     ------
@@ -217,6 +221,7 @@ def build_result(
         decided_rows=tuple(sorted(decided.items())),
         evidence_digests=tuple(sorted(digests.items())),
         row_notes=tuple((row_id, notes[row_id]) for row_id in profile.row_ids if row_id in notes),
+        kind_stated=kind_stated,
     )
 
 

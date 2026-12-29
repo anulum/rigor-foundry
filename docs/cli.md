@@ -175,6 +175,10 @@ started the core rows and the languages of the first-party source. Under
 
 - **The profile** is read from the path given and refused unless its SHA-256 is the
   pinned digest. `--profile-sha256` names another digest for another revision.
+- **The kind** (`--kind`) is the place of the repository in the audit: `flagship`, `member`
+  or `profile`, the last one for the repository that shows an account's profile. Only P12
+  reads it, and results of two kinds are not compared. Without the option the audit takes
+  `flagship`, and the result has `"kind_stated": false`: such a value is no classification.
 - **The repository** is read at `--revision`, or at `HEAD` when that is omitted.
   Its own `v*` tags decide whether it is released.
 - **The GitHub mirror's settings and the PyPI state** come from a captured

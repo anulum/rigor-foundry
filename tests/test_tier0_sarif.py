@@ -122,6 +122,7 @@ def test_a_finding_and_the_run_name_the_languages_that_a_row_leaves_out() -> Non
     assert run["properties"]["unjudged_languages"] == {"F02": ["rust"], "C01": ["go", "rust"]}
     assert run["properties"]["met_with_unjudged_language"] == 1
     assert run["properties"]["schema"] == "rigor.tier0.v3"
+    assert run["properties"]["kind_stated"] is True
 
 
 def test_rules_carry_no_profile_text_unless_asked() -> None:

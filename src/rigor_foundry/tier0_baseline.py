@@ -218,6 +218,8 @@ class Tier0Comparison:
         """Return the comparison as text, one line for each kind of change."""
         commit = self.baseline.commit_sha or "a repository without a commit"
         lines = [f"compared with {self.baseline.repository} at {commit}"]
+        if not self.result.kind_stated:
+            lines.append(f"nobody stated the kind; {self.result.kind} is the default of --kind")
         if self.baseline.rules_sha256 != self.result.rules_sha256:
             lines.append(
                 "the baseline was not made with the audit rules of this run, so a changed rule can "
