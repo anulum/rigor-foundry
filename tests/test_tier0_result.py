@@ -73,7 +73,9 @@ def test_a_result_covers_the_profile_in_order_and_serialises() -> None:
         rules_sha256=RULES,
         unjudged_languages={"F02": ("rust",), "F01": ("python", "rust")},
         decided_rows={"C01": DIGEST},
+        row_notes={"C01": "One line.", "F02": "Another line."},
     )
+    assert result.row_notes == (("F02", "Another line."), ("C01", "One line."))
     assert result.unjudged_languages == (("F01", ("python", "rust")), ("F02", ("rust",)))
     assert result.cells == (("F01", "y"), ("F02", "gap"), ("C01", "n/a"))
     assert result.status("F02") == "gap"
@@ -95,11 +97,30 @@ def test_a_result_covers_the_profile_in_order_and_serialises() -> None:
         "cells": {"F01": "y", "F02": "gap", "C01": "n/a"},
         "unjudged_languages": {"F01": ["python", "rust"], "F02": ["rust"]},
         "not_applicable_by_decision": {"C01": DIGEST},
+        "row_notes": {"F02": "Another line.", "C01": "One line."},
         "summary_counts": result.summary_counts(),
         "met_with_unjudged_language": 1,
         "evidence_digests": {"profile": DIGEST},
     }
     assert result.to_json().endswith("}\n")
+
+
+@pytest.mark.parametrize(
+    ("row", "note"), [("X01", "One line."), ("F01", ""), ("F01", "  "), ("F01", "Two\nlines.")]
+)
+def test_a_note_is_one_line_about_a_row(row: str, note: str) -> None:
+    """A note on an unknown row, an empty one and one of two lines are refused."""
+    with pytest.raises(ResultError, match=f"the note on row {row} is not a line of text"):
+        build_result(
+            PROFILE,
+            "ALPHA",
+            RepoKind.FLAGSHIP,
+            COMMIT,
+            {"F01": "y", "F02": "gap", "C01": "y"},
+            core_stage=STAGE,
+            rules_sha256=RULES,
+            row_notes={row: note},
+        )
 
 
 def _unjudged(rows: dict[str, tuple[LanguageName, ...]]) -> Tier0Result:

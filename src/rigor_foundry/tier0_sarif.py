@@ -112,6 +112,9 @@ def _result(
     if unjudged is not None:
         at += f", with no answer for {', '.join(unjudged)}"
         properties["unjudged_languages"] = list(unjudged)
+    note = dict(result.row_notes).get(row_id)
+    if note is not None:
+        at += f". {note.removesuffix('.')}"
     finding: dict[str, object] = {
         "ruleId": f"tier0/{row_id}",
         "level": LEVELS[status],

@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -29,6 +30,7 @@ from rigor_foundry.standards_applicability import (
     RepositoryProfile,
     control_applicability,
     parse_repository_profile,
+    stated_sale_trigger,
 )
 from rigor_foundry.standards_registry import parse_registry
 
@@ -257,6 +259,35 @@ def test_a_profile_needs_the_names_of_the_registry() -> None:
         parse_repository_profile(profile())
     read = parse_repository_profile(profile_v2(scope_domains=None))
     assert read == parsed_profile(profile(scope_domains=None))
+
+
+@pytest.mark.parametrize("stated", [True, False, None])
+@pytest.mark.parametrize("form", [profile, profile_v2])
+def test_the_sale_is_read_without_a_registry(
+    form: Callable[..., dict[str, Any]], stated: bool | None
+) -> None:
+    """The names that only a registry has are left alone, also a kind that no registry has."""
+    kind = {"kind": "website"} if form is profile_v2 else {}
+    document = form(deployable_and_sellable=stated, scope_domains=["web-publishing"], **kind)
+    assert stated_sale_trigger(document, "demo") is stated
+    del document["deployable_and_sellable"]
+    assert stated_sale_trigger(document, "demo") is None
+
+
+@pytest.mark.parametrize(
+    ("document", "message"),
+    [
+        ([], "must be rigor.standards.repository-profile.v1"),
+        (profile(kind="website"), "unknown fields"),
+        (profile(repository=None), "the repository profile is for no repository, not demo"),
+        (profile(repository="other"), "the repository profile is for other, not demo"),
+        (profile(deployable_and_sellable="yes"), "deployable_and_sellable must be true or false"),
+    ],
+)
+def test_the_sale_of_another_profile_is_refused(document: object, message: str) -> None:
+    """A malformed profile and one of another repository state nothing about this one."""
+    with pytest.raises(ValueError, match=message):
+        stated_sale_trigger(document, "demo")
 
 
 def test_the_place_in_the_audit_is_no_kind() -> None:

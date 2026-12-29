@@ -110,6 +110,62 @@ def _stated_kind(document: Mapping[str, object], kinds: Set[str]) -> str | None:
     return kind
 
 
+def _known_document(document: object) -> dict[str, object]:
+    """Return the document when it has a known schema and only the fields of that schema."""
+    schema = document.get("schema_version") if isinstance(document, dict) else None
+    if (
+        not isinstance(document, dict)
+        or not isinstance(schema, str)
+        or schema not in _FIELDS_BY_SCHEMA
+    ):
+        raise ValueError(f"the repository profile must be {' or '.join(_FIELDS_BY_SCHEMA)}")
+    unknown = sorted(set(document) - _FIELDS_BY_SCHEMA[schema])
+    if unknown:
+        raise ValueError(f"the repository profile has unknown fields {unknown}")
+    return document
+
+
+def _flag(document: Mapping[str, object], field: str) -> bool | None:
+    """Return a true/false field, or ``None`` when the document leaves it open."""
+    value = document.get(field)
+    if value is not None and not isinstance(value, bool):
+        raise ValueError(f"{field} must be true or false")
+    return value
+
+
+def stated_sale_trigger(document: object, repository: str) -> bool | None:
+    """Return whether a repository profile calls the software deployable and sellable.
+
+    An audit without a standards registry reads this one fact. It cannot check the kind and
+    the scope domains, whose names only a registry has, and says nothing about them.
+
+    Parameters
+    ----------
+    document : object
+        The parsed JSON document of schema ``v1`` or ``v2``.
+    repository : str
+        The repository that the audit is about.
+
+    Returns
+    -------
+    bool | None
+        The field ``deployable_and_sellable``; ``None`` when the profile leaves it open.
+
+    Raises
+    ------
+    ValueError
+        When the document has another schema, names an unknown field, is for another
+        repository, or gives the field the wrong type.
+    """
+    known = _known_document(document)
+    named = _plain_name(known, "repository")
+    if named != repository:
+        raise ValueError(
+            f"the repository profile is for {named or 'no repository'}, not {repository}"
+        )
+    return _flag(known, "deployable_and_sellable")
+
+
 def parse_repository_profile(
     document: object, *, kinds: Set[str] = frozenset(), domains: Set[str] = frozenset()
 ) -> RepositoryProfile:
@@ -139,32 +195,18 @@ def parse_repository_profile(
         not one of ``domains``, or states a scope domain twice, or when ``kinds`` or
         ``domains`` is no set.
     """
-    schema = document.get("schema_version") if isinstance(document, dict) else None
-    if (
-        not isinstance(document, dict)
-        or not isinstance(schema, str)
-        or schema not in _FIELDS_BY_SCHEMA
-    ):
-        raise ValueError(f"the repository profile must be {' or '.join(_FIELDS_BY_SCHEMA)}")
-    unknown = sorted(set(document) - _FIELDS_BY_SCHEMA[schema])
-    if unknown:
-        raise ValueError(f"the repository profile has unknown fields {unknown}")
-    repository = _plain_name(document, "repository")
+    known = _known_document(document)
+    repository = _plain_name(known, "repository")
     if repository is None:
         raise ValueError("the repository profile names no repository")
-    flags: dict[str, bool | None] = {}
-    for field in ("deployable_and_sellable", "include_watch"):
-        value = document.get(field)
-        if value is not None and not isinstance(value, bool):
-            raise ValueError(f"{field} must be true or false")
-        flags[field] = value
+    sellable, watch = _flag(known, "deployable_and_sellable"), _flag(known, "include_watch")
     return RepositoryProfile(
         repository=repository,
-        scope_domains=_stated_domains(document, _known_names(domains, "scope domains")),
-        deployable_and_sellable=flags["deployable_and_sellable"],
-        include_watch=flags["include_watch"],
-        domain=_plain_name(document, "domain"),
-        kind=_stated_kind(document, _known_names(kinds, "kinds")),
+        scope_domains=_stated_domains(known, _known_names(domains, "scope domains")),
+        deployable_and_sellable=sellable,
+        include_watch=watch,
+        domain=_plain_name(known, "domain"),
+        kind=_stated_kind(known, _known_names(kinds, "kinds")),
     )
 
 

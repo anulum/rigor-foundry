@@ -396,7 +396,6 @@ def add_standards_audit_command(
     parser.add_argument("--registry", type=Path, required=True)
     parser.add_argument("--registry-sha256", default=PINNED_REGISTRY_SHA256)
     parser.add_argument("--pack", type=Path, action="append", default=[])
-    parser.add_argument("--repository-profile", type=Path)
     parser.add_argument("--trust-store", type=Path)
     parser.add_argument("--owner-decision", type=Path, action="append", default=[])
     claims = parser.add_mutually_exclusive_group()

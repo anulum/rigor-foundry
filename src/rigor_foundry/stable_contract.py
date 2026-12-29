@@ -217,6 +217,7 @@ PROVISIONAL_CLI_COMMANDS: Mapping[str, CliCommandContract] = MappingProxyType(
             "--profile",
             "--profile-sha256",
             "--repository",
+            "--repository-profile",
             "--revision",
             "--sarif-out",
             "--sarif-profile-text",

@@ -34,12 +34,15 @@ from rigor_foundry.tier0_repository import (
 )
 from rigor_foundry.tier0_rules_p import (
     P_ROWS,
+    RELEASED_AND_NOT_FOR_SALE,
+    SALE_NOT_STATED,
     T_ROWS,
     badge_entries,
     evaluate_publication_rows,
     evaluate_target_rows,
     has_ci_and_docs_badges,
     no_unverified_conformance_badges,
+    publication_notes,
     readme_end_order,
 )
 from rigor_foundry.tier0_view import Tier0View, build_view
@@ -284,11 +287,11 @@ def test_profile_readme_row_applies_only_to_profile_repositories(tmp_path: Path)
     assert _row(empty_profile, "P12") == "gap"
 
 
-def test_vulnerability_timeline_applies_only_once_released(tmp_path: Path) -> None:
-    """Ported: P13 applies to a released repository, whose marker is then read."""
+def test_without_a_statement_a_release_stands_in_for_the_sale(tmp_path: Path) -> None:
+    """P13 waits for a statement about a released repository unless the handling is there."""
     released = Tier0Snapshot(remote=PUBLIC, pypi_published=True)
     tagged = Tier0Snapshot(remote=PUBLIC, release_tags=("v1.0.0",))
-    assert _row(_view(tmp_path / "gap", {"README.md": "# x\n"}, released), "P13") == "gap"
+    assert _row(_view(tmp_path / "check", {"README.md": "# x\n"}, released), "P13") == "check"
     assert (
         _row(_view(tmp_path / "y", {"Makefile": "rigor vuln-timeline\n"}, released), "P13") == "y"
     )
@@ -299,6 +302,81 @@ def test_vulnerability_timeline_applies_only_once_released(tmp_path: Path) -> No
         remote=RemoteFacts(present=True, visibility="private"), pypi_published=True
     )
     assert _row(_view(tmp_path / "private", {"README.md": "# x\n"}, private), "P13") == "pending"
+
+
+@pytest.mark.parametrize("released", [True, False, None])
+@pytest.mark.parametrize(
+    ("sellable", "text", "status"),
+    [
+        (True, "rigor vuln-timeline\n", "y"),
+        (True, "true\n", "gap"),
+        (False, "rigor vuln-timeline\n", "n/a"),
+        (False, "true\n", "n/a"),
+    ],
+)
+def test_the_owners_statement_decides_whether_sold_software_is_asked(
+    tmp_path: Path, released: bool | None, sellable: bool, text: str, status: str
+) -> None:
+    """A release changes nothing about P13 once the profile says what is for sale.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    released : bool | None
+        Whether the package is published; ``None`` when nobody looked.
+    sellable : bool
+        What the repository profile states.
+    text : str
+        The Makefile, with or without the handling of vulnerabilities.
+    status : str
+        The status of the row.
+    """
+    snapshot = Tier0Snapshot(
+        remote=PUBLIC, pypi_published=released, deployable_and_sellable=sellable
+    )
+    view = _view(tmp_path / "stated", {"Makefile": f"check:\n\t{text}"}, snapshot)
+    statuses = evaluate_publication_rows(view)
+    assert statuses["P13"] == status
+    hidden = {"P13": RELEASED_AND_NOT_FOR_SALE} if released and not sellable else {}
+    assert publication_notes(view, statuses) == hidden
+
+
+@pytest.mark.parametrize(
+    ("remote", "published", "text", "notes"),
+    [
+        (PUBLIC, True, "true\n", {"P13": SALE_NOT_STATED}),
+        (PUBLIC, None, "true\n", {"P13": SALE_NOT_STATED}),
+        (PUBLIC, True, "rigor vuln-timeline\n", {}),
+        (PUBLIC, False, "true\n", {}),
+        (RemoteFacts(present=True, visibility="private"), True, "true\n", {}),
+    ],
+)
+def test_a_missing_statement_is_noted_only_where_the_answer_waits_for_it(
+    tmp_path: Path,
+    remote: RemoteFacts,
+    published: bool | None,
+    text: str,
+    notes: dict[str, str],
+) -> None:
+    """A repository that need not answer yet is not asked.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    remote : RemoteFacts
+        The mirror, public or private.
+    published : bool | None
+        Whether the package is published; ``None`` when nobody looked.
+    text : str
+        The Makefile, with or without the handling of vulnerabilities.
+    notes : dict[str, str]
+        The notes on the rows.
+    """
+    snapshot = Tier0Snapshot(remote=remote, pypi_published=published)
+    view = _view(tmp_path / "silent", {"Makefile": f"check:\n\t{text}"}, snapshot)
+    assert publication_notes(view, evaluate_publication_rows(view)) == notes
 
 
 def test_end_order_accepts_the_required_order() -> None:

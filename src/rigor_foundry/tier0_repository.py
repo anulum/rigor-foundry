@@ -104,6 +104,7 @@ class Tier0Snapshot:
     row_exceptions: tuple[RowException, ...] = ()
     slsa_verification_packets: tuple[object, ...] = ()
     allowed_signers: Path | None = None
+    deployable_and_sellable: bool | None = None  # None when no repository profile states it
 
 
 @dataclass(frozen=True)

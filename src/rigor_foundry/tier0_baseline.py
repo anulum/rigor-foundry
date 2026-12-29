@@ -14,8 +14,9 @@ that starts between them adds no lost row and no open one.
 
 Rows are comparable only between results of the same repository, kind and profile. A
 baseline that had a settings snapshot is not compared with a run that has none,
-because the missing settings would read as lost rows. Other audit rules do not stop
-the comparison; the report then says that a changed rule can be the reason.
+because the missing settings would read as lost rows. The same holds for a baseline
+that had the repository's profile. Other audit rules do not stop the comparison; the
+report then says that a changed rule can be the reason.
 """
 
 from __future__ import annotations
@@ -70,6 +71,8 @@ class Tier0Baseline:
         Whether the run had a settings snapshot.
     cells : Mapping[str, str]
         Row id to status.
+    repository_profile : bool, default=False
+        Whether the run had the repository's profile.
     """
 
     repository: str
@@ -79,6 +82,7 @@ class Tier0Baseline:
     rules_sha256: str | None
     snapshot: bool
     cells: Mapping[str, str]
+    repository_profile: bool = False
 
 
 class ChangeKind(StrEnum):
@@ -235,6 +239,7 @@ class Tier0Comparison:
             f"open among the {measured} rows measured in both runs: {before} before, {now} now"
         )
         lines.extend(self._met_rows())
+        lines.extend(f"note on {row_id}: {note}" for row_id, note in self.result.row_notes)
         lines.append(
             f"baseline not held: {'; '.join(self.failures)}" if self.failures else "baseline held"
         )
@@ -308,6 +313,7 @@ def parse_tier0_baseline(document: object) -> Tier0Baseline:
         rules_sha256=rules,
         snapshot="snapshot" in _object(document, "evidence_digests"),
         cells=MappingProxyType(cells),
+        repository_profile="repository-profile" in _object(document, "evidence_digests"),
     )
 
 
@@ -330,7 +336,8 @@ def compare_with_baseline(baseline: Tier0Baseline, result: Tier0Result) -> Tier0
     ------
     BaselineError
         When the two results are of different repositories, kinds or profiles,
-        when their rows differ, or when only the baseline had a settings snapshot.
+        when their rows differ, or when only the baseline had a settings snapshot or
+        the repository's profile.
     """
     if baseline.repository != result.repository:
         raise BaselineError(
@@ -351,5 +358,10 @@ def compare_with_baseline(baseline: Tier0Baseline, result: Tier0Result) -> Tier0
     if baseline.snapshot and "snapshot" not in dict(result.evidence_digests):
         raise BaselineError(
             "the baseline had a settings snapshot and this run has none; pass --snapshot"
+        )
+    if baseline.repository_profile and "repository-profile" not in dict(result.evidence_digests):
+        raise BaselineError(
+            "the baseline had a repository profile and this run has none; "
+            "pass --repository-profile"
         )
     return Tier0Comparison(baseline, result)

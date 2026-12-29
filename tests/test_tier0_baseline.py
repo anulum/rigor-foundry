@@ -54,20 +54,24 @@ def _result(
     commit: str = "b" * 40,
     rules: str = RULES,
     snapshot: bool = True,
+    repository_profile: bool = False,
     languages: tuple[LanguageName, ...] = ("python", "shell"),
     unjudged: dict[str, tuple[LanguageName, ...]] | None = None,
+    notes: dict[str, str] | None = None,
 ) -> Tier0Result:
     """Return a result in which every row is met unless ``cells`` says otherwise."""
+    given = {"snapshot": snapshot, "repository-profile": repository_profile}
     return build_result(
         PROFILE,
         "demo",
         RepoKind.FLAGSHIP,
         commit,
         MET | cells,
-        {"snapshot": "e" * 64} if snapshot else {},
+        {name: "e" * 64 for name, present in given.items() if present},
         core_stage=CoreStage(CoreStart.SOURCE, languages),
         rules_sha256=rules,
         unjudged_languages=unjudged,
+        row_notes=notes,
     )
 
 
@@ -228,6 +232,13 @@ def test_the_report_names_the_decision_that_took_a_row_out() -> None:
     ) in report
 
 
+def test_the_report_repeats_the_notes_of_this_run() -> None:
+    """A note stands before the verdict, whether its row changed or not."""
+    noted = _result({"P01": "check"}, notes={"P01": "State it.", "F01": "Read it."})
+    lines = compare_with_baseline(_baseline({"P01": "check"}), noted).report().splitlines()
+    assert lines[-3:] == ["note on F01: Read it.", "note on P01: State it.", "baseline held"]
+
+
 def test_the_report_says_which_stage_started() -> None:
     """Rows of a stage that starts between the runs are open and not lost."""
     waiting: dict[str, str] = dict.fromkeys(("P01", "C01", "C02", "R01"), "pending")
@@ -334,6 +345,17 @@ def test_a_run_without_the_settings_is_not_compared_with_one_that_had_them() -> 
     with pytest.raises(BaselineError, match="this run has none; pass --snapshot"):
         compare_with_baseline(_baseline({}), _result({}, snapshot=False))
     assert not compare_with_baseline(_baseline({}, snapshot=False), _result({})).failures
+
+
+def test_a_run_without_the_profile_is_not_compared_with_one_that_had_it() -> None:
+    """The sale that the profile states decides a row; stating it later is no loss."""
+    stated = _baseline({"P01": "n/a"}, repository_profile=True)
+    assert stated.repository_profile
+    with pytest.raises(BaselineError, match="this run has none; pass --repository-profile"):
+        compare_with_baseline(stated, _result({"P01": "check"}))
+    now = _result({"P01": "n/a"}, repository_profile=True)
+    assert not compare_with_baseline(stated, now).failures
+    assert not compare_with_baseline(_baseline({"P01": "check"}), now).failures
 
 
 def _command(root: Path, profile: Path, *extra: str) -> list[str]:

@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 from repository_audit_git_repository import GitRepository
+from standards_support import profile as repository_profile
 from tier0_release_support import (
     OWN_BUILD,
     make_gh_bundle,
@@ -51,7 +52,12 @@ from rigor_foundry.tier0_repository import (
 from rigor_foundry.tier0_rules_c import C_ROWS
 from rigor_foundry.tier0_rules_digest import audit_rules_sha256
 from rigor_foundry.tier0_rules_f import F_ROWS
-from rigor_foundry.tier0_rules_p import P_ROWS, T_ROWS
+from rigor_foundry.tier0_rules_p import (
+    P_ROWS,
+    RELEASED_AND_NOT_FOR_SALE,
+    SALE_NOT_STATED,
+    T_ROWS,
+)
 from rigor_foundry.tier0_rules_r import R_ROWS
 from rigor_foundry.tier0_view import build_view
 
@@ -623,3 +629,50 @@ def test_the_command_records_the_allowed_signers_file(
         "allowed-signers": hashlib.sha256(allowed.read_bytes()).hexdigest()
     }
     assert printed["cells"]["F20"] == "gap"
+
+
+def test_the_command_reads_the_sale_from_the_repository_profile(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``--repository-profile`` decides P13 of a released repository, and its digest is recorded."""
+    root = tmp_path / "demo"
+    repository = _repository(root, {"README.md": "# x\n"}, tag="v0.1.0")
+    head = repository.git_command("rev-parse", "HEAD").stdout.strip()
+    snapshot = _write(
+        tmp_path / "own.json", json.dumps(_v2(revision=head, remote=PUBLIC)).encode()
+    )
+    arguments = [
+        "tier0-audit",
+        "--profile",
+        str(_write(tmp_path / "profile.json", PROFILE)),
+        "--profile-sha256",
+        PROFILE_SHA256,
+        "--repository",
+        str(root),
+        "--snapshot",
+        str(snapshot),
+    ]
+    assert main(arguments) == 0
+    unstated = json.loads(capsys.readouterr().out)
+    assert unstated["cells"]["P13"] == "check"
+    assert unstated["row_notes"] == {"P13": SALE_NOT_STATED}
+    assert set(unstated["evidence_digests"]) == {"snapshot"}
+    for name, sellable, status, notes in (
+        ("sold", True, "gap", {}),
+        ("free", False, "n/a", {"P13": RELEASED_AND_NOT_FOR_SALE}),
+    ):
+        document = repository_profile(deployable_and_sellable=sellable)
+        stated = _write(tmp_path / f"{name}.json", json.dumps(document).encode())
+        assert main([*arguments, "--repository-profile", str(stated)]) == 0
+        printed = json.loads(capsys.readouterr().out)
+        assert printed["cells"] == unstated["cells"] | {"P13": status}
+        assert printed["row_notes"] == notes
+        digest = hashlib.sha256(stated.read_bytes()).hexdigest()
+        assert printed["evidence_digests"]["repository-profile"] == digest
+    foreign = _write(
+        tmp_path / "foreign.json", json.dumps(repository_profile(repository="other")).encode()
+    )
+    assert main([*arguments, "--repository-profile", str(foreign)]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "the repository profile is for other, not demo" in captured.err

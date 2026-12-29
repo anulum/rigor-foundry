@@ -24,6 +24,7 @@ from .git_provenance import GitRunner, GitTrustPolicy
 from .jcs import load_json_document
 from .safe_output import write_new_output
 from .settings_snapshot import SnapshotSource, Tier0AuditError, parse_snapshot_source
+from .standards_applicability import stated_sale_trigger
 from .tier0_audit import audit_repository, decision_digests, parse_snapshot_facts
 from .tier0_baseline import Tier0Comparison, compare_with_baseline, parse_tier0_baseline
 from .tier0_profile import PINNED_PROFILE_SHA256, Tier0Profile, parse_tier0_profile
@@ -95,6 +96,14 @@ def add_tier0_input_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--decision-record", type=Path, action="append", default=[])
     parser.add_argument("--evidence-root", type=Path)
     parser.add_argument("--allowed-signers", type=Path)
+    parser.add_argument(
+        "--repository-profile",
+        type=Path,
+        help=(
+            "The repository's profile; its deployable_and_sellable decides whether the row "
+            "about the handling of vulnerabilities for sold software (P13) applies."
+        ),
+    )
 
 
 def tier0_run(
@@ -118,7 +127,8 @@ def tier0_run(
     ------
     Tier0AuditError
         When the evidence root is no directory, or the snapshot names another
-        commit than the audited one.
+        commit than the audited one. A malformed input and the profile of another
+        repository are refused too, by the readers of these files.
     """
     profile_bytes, _profile_digest = read_import_file(
         args.profile, maximum_bytes=MAX_PROFILE_BYTES, label="Tier 0 profile"
@@ -160,6 +170,14 @@ def tier0_run(
             f"the snapshot was captured for commit {source.revision}, "
             f"the audited commit is {committed.revision}"
         )
+    sellable: bool | None = None
+    if args.repository_profile is not None:
+        payload, inputs["repository-profile"] = read_import_file(
+            args.repository_profile, maximum_bytes=MAX_PROFILE_BYTES, label="repository profile"
+        )
+        sellable = stated_sale_trigger(
+            load_json_document(payload, label="repository profile"), committed.name
+        )
     result = audit_repository(
         profile,
         committed,
@@ -171,6 +189,7 @@ def tier0_run(
         allowed_signers=args.allowed_signers.resolve()
         if args.allowed_signers is not None
         else None,
+        deployable_and_sellable=sellable,
         input_digests=inputs,
     )
     return Tier0Run(profile, profile_bytes, committed, result, remote)

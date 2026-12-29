@@ -286,6 +286,25 @@ def test_the_command_leaves_the_rows_open_without_the_record(
     assert result["not_applicable_by_decision"] == {}
 
 
+def test_a_row_that_a_decision_takes_out_keeps_no_note(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The note on a missing statement goes with the question that the owner has answered."""
+    text = f"{HEADER}\n{DECISION_LINE} anulum/demo: P13\n"
+    digest = hashlib.sha256(text.encode()).hexdigest()
+    files = {"GOVERNANCE.md": _cite(digest), "README.md": "# Demo\n"}
+    results = {}
+    for name, records in (("open", []), ("decided", [_record(tmp_path, text)])):
+        (tmp_path / name).mkdir()
+        _status, out, _err = _audit(tmp_path / name, files, capsys, *records)
+        results[name] = json.loads(out)
+    assert results["open"]["cells"]["P13"] == "check"
+    assert set(results["open"]["row_notes"]) == {"P13"}
+    assert results["decided"]["cells"]["P13"] == "n/a"
+    assert results["decided"]["not_applicable_by_decision"] == {"P13": digest}
+    assert results["decided"]["row_notes"] == {}
+
+
 def test_a_met_row_stays_met_and_a_documentation_site_asks_for_its_badge_again(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

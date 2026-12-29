@@ -60,6 +60,7 @@ class Tier0Result:
     decided_rows: tuple[tuple[str, str], ...] = ()
     evidence_digests: tuple[tuple[str, str], ...] = ()
     unjudged_languages: tuple[tuple[str, tuple[LanguageName, ...]], ...] = ()
+    row_notes: tuple[tuple[str, str], ...] = ()
 
     @property
     def unborn_head(self) -> bool:
@@ -105,6 +106,7 @@ class Tier0Result:
                 row_id: list(languages) for row_id, languages in self.unjudged_languages
             },
             "not_applicable_by_decision": dict(self.decided_rows),
+            "row_notes": dict(self.row_notes),
             "summary_counts": self.summary_counts(),
             "met_with_unjudged_language": self.met_with_unjudged_language,
             "evidence_digests": dict(self.evidence_digests),
@@ -141,6 +143,13 @@ def _require_languages(
             raise ResultError(f"row {row_id} names unjudged languages that the source lacks")
 
 
+def _require_notes(notes: Mapping[str, str], statuses: Mapping[str, str]) -> None:
+    """Refuse a note on a row that the profile lacks, and a note that says nothing."""
+    for row_id, note in notes.items():
+        if row_id not in statuses or not note.strip() or not note.isprintable():
+            raise ResultError(f"the note on row {row_id} is not a line of text about a row")
+
+
 def build_result(
     profile: Tier0Profile,
     repository: str,
@@ -153,6 +162,7 @@ def build_result(
     rules_sha256: str,
     unjudged_languages: Mapping[str, tuple[LanguageName, ...]] | None = None,
     decided_rows: Mapping[str, str] | None = None,
+    row_notes: Mapping[str, str] | None = None,
 ) -> Tier0Result:
     """Return a result after checking that it covers the profile exactly.
 
@@ -160,6 +170,7 @@ def build_result(
     out.
     ``decided_rows`` gives the rows that owner decisions took out, with the digest of
     the decision record; each of them has to be ``n/a``.
+    ``row_notes`` gives what a reader has to know about the answer of a row, on one line.
 
     Raises
     ------
@@ -167,8 +178,8 @@ def build_result(
         When the repository name is empty, the commit is neither a full commit id
         nor empty (unborn), a row is missing or unknown, a status is outside the
         vocabulary, the digest of an evidence file or of the audit rules is
-        malformed, or a row names unjudged languages without an answer or without one
-        in the source.
+        malformed, a row names unjudged languages without an answer or without one in
+        the source, or a note is empty or about no row.
     """
     if not repository:
         raise ResultError("result lacks a repository name")
@@ -189,6 +200,8 @@ def build_result(
     for row_id, digest in decided.items():
         if statuses.get(row_id) != "n/a" or not _DIGEST.match(digest):
             raise ResultError(f"row {row_id} is not taken out by a decision record's digest")
+    notes = dict(row_notes or {})
+    _require_notes(notes, statuses)
     return Tier0Result(
         profile_revision=profile.revision,
         profile_sha256=profile.sha256,
@@ -203,6 +216,7 @@ def build_result(
         ),
         decided_rows=tuple(sorted(decided.items())),
         evidence_digests=tuple(sorted(digests.items())),
+        row_notes=tuple((row_id, notes[row_id]) for row_id in profile.row_ids if row_id in notes),
     )
 
 

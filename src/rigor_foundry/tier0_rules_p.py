@@ -23,7 +23,8 @@ modules, by the rights holder's decision recorded in ``REUSE.toml``.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
+from typing import Final
 from urllib.parse import unquote
 
 from .tier0_generated_pages import generated_discoverability, generated_practices
@@ -38,6 +39,15 @@ from .tier0_view import (
     stage,
     when_read,
     words_in_order,
+)
+
+SALE_NOT_STATED: Final = (
+    "No repository profile states deployable_and_sellable. State it in the file that "
+    "--repository-profile names."
+)
+RELEASED_AND_NOT_FOR_SALE: Final = (
+    "The repository profile states that the software is not deployable and sellable, and the "
+    "repository has a release. The profile holds no reason for that."
 )
 
 RESERVATION_HEADING = re.compile(
@@ -264,6 +274,49 @@ def _target(_view: Tier0View) -> Status:
     return "target"
 
 
+def _vulnerability_handling(view: Tier0View) -> Status:
+    """Return the status of P13, which applies once the software is deployable and sellable.
+
+    The owner states that in the repository profile. Without the statement a release stands
+    in for it: a repository without one does not need the row, and a released one is asked
+    to state it, unless the handling is in place.
+    """
+    stated = view.snapshot.deployable_and_sellable
+    return stage(
+        view,
+        "P",
+        lambda: view.has(r"vuln-timeline|cra-"),
+        view.released if stated is None else stated,
+        "check" if stated is None else "gap",
+    )
+
+
+def publication_notes(view: Tier0View, statuses: Mapping[str, Status]) -> dict[str, str]:
+    """Return what a reader has to know about the answer of a publication row.
+
+    P13 has a note when nobody stated whether the software is for sale, and when a
+    repository with a release is stated as not for sale: only the owner can answer the
+    first, and a wrong word in the second hides a duty.
+
+    Parameters
+    ----------
+    view : Tier0View
+        The repository.
+    statuses : Mapping[str, Status]
+        Row id to status, before an owner decision takes a row out.
+
+    Returns
+    -------
+    dict[str, str]
+        Row id to one or two sentences, only for the rows that need them.
+    """
+    if statuses["P13"] == "check":  # only a missing statement leaves the answer open
+        return {"P13": SALE_NOT_STATED}
+    if statuses["P13"] == "n/a" and view.released:  # only a statement says no after a release
+        return {"P13": RELEASED_AND_NOT_FOR_SALE}
+    return {}
+
+
 P_ROWS: tuple[tuple[str, Rule], ...] = (
     (
         "P01",
@@ -314,7 +367,7 @@ P_ROWS: tuple[tuple[str, Rule], ...] = (
             view.committed.kind is RepoKind.PROFILE,
         ),
     ),
-    ("P13", _p(lambda view: view.has(r"vuln-timeline|cra-"), lambda view: view.released)),
+    ("P13", _vulnerability_handling),
     ("P14", _p(generated_discoverability)),
 )
 

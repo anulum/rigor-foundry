@@ -30,7 +30,11 @@ from .tier0_result import OPEN_STATUSES, Tier0Result, build_result
 from .tier0_row_exceptions import RowException
 from .tier0_rules_digest import audit_rules_sha256
 from .tier0_rules_f import evaluate_foundation_rows
-from .tier0_rules_p import evaluate_publication_rows, evaluate_target_rows
+from .tier0_rules_p import (
+    evaluate_publication_rows,
+    evaluate_target_rows,
+    publication_notes,
+)
 from .tier0_rules_r import evaluate_release_rows
 from .tier0_slsa_packets import find_slsa_verification_packets
 from .tier0_view import Status, Tier0View, build_view
@@ -194,6 +198,7 @@ def audit_repository(
     row_exceptions: tuple[RowException, ...] = (),
     evidence_root: Path | None = None,
     allowed_signers: Path | None = None,
+    deployable_and_sellable: bool | None = None,
     input_digests: Mapping[str, str] | None = None,
 ) -> Tier0Result:
     """Audit one committed tree and return its result.
@@ -219,6 +224,9 @@ def audit_repository(
         The evidence folder whose sealed SLSA packets R02 may cite.
     allowed_signers : Path | None
         The SSH allowed-signers file F20 verifies the head's signature against.
+    deployable_and_sellable : bool | None
+        The owner's trigger as the repository profile states it, which decides whether
+        P13 applies; ``None`` when nobody stated it.
     input_digests : Mapping[str, str] | None
         Further inputs to record, by name and SHA-256.
 
@@ -239,6 +247,7 @@ def audit_repository(
             find_slsa_verification_packets(evidence_root) if evidence_root is not None else ()
         ),
         allowed_signers=allowed_signers,
+        deployable_and_sellable=deployable_and_sellable,
     )
     evidence = {f"decision:{name}": digest for name, digest in named.items()}
     evidence.update(input_digests or {})
@@ -257,4 +266,9 @@ def audit_repository(
         unjudged_languages=unjudged_languages(view, cells),
         rules_sha256=audit_rules_sha256(),
         decided_rows=decided,
+        row_notes={
+            row_id: note
+            for row_id, note in publication_notes(view, statuses).items()
+            if row_id not in decided
+        },
     )

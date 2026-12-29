@@ -69,7 +69,7 @@ def _profile() -> Tier0Profile:
     return parse_tier0_profile(data, expected_sha256=hashlib.sha256(data).hexdigest())
 
 
-def _result(commit: str = "a" * 40) -> Tier0Result:
+def _result(commit: str = "a" * 40, notes: dict[str, str] | None = None) -> Tier0Result:
     """Return a result with one row of every status."""
     return build_result(
         _profile(),
@@ -81,6 +81,7 @@ def _result(commit: str = "a" * 40) -> Tier0Result:
         core_stage=CoreStage(CoreStart.SOURCE, ("go", "python", "rust")),
         rules_sha256="d" * 64,
         unjudged_languages={"F02": ("rust",), "C01": ("go", "rust")},
+        row_notes=notes,
     )
 
 
@@ -166,6 +167,15 @@ def test_code_scanning_keeps_only_anchored_findings() -> None:
     assert [finding["ruleId"] for finding in kept] == ["tier0/C01"]
     full = _run(tier0_sarif(_result(), _profile(), anchor=partial))["results"]
     assert [("locations" in finding) for finding in full] == [False, True, False]
+
+
+def test_a_note_on_an_open_row_ends_its_message() -> None:
+    """The other messages stay as they are, and a row that is no finding shows no note."""
+    plain = _run(tier0_sarif(_result(), _profile()))["results"]
+    noted = {"F01": "State it in the profile.", "F02": "Nobody sees this."}
+    first, *others = _run(tier0_sarif(_result(notes=noted), _profile()))["results"]
+    assert first["message"]["text"] == f"{plain[0]['message']['text']} State it in the profile."
+    assert others == plain[1:]
 
 
 def test_an_unborn_head_is_named_in_the_message() -> None:

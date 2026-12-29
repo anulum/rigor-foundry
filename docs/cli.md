@@ -220,6 +220,22 @@ started the core rows and the languages of the first-party source. Under
       GitHub.
     - `python -m tools.capture_release_facts` writes such a file from a checkout of this
       repository. See [Capturing the facts of a commit](#capturing-the-facts-of-a-commit).
+- **The repository profile** (`--repository-profile`, the file that `standards-audit` reads)
+  states with `deployable_and_sellable` whether the software is for sale. The audit reads
+  this field alone, compares the name of the repository, and records the digest of the
+  file. P13, the handling of vulnerabilities in sold software, depends on it.
+    - With `true`, P13 is `y` when the handling is in place and otherwise a `gap`.
+    - With `false`, P13 is `n/a`, also after a release.
+    - Without the field or the file, P13 is `n/a` before the first release. After it P13 is
+      `y` when the handling is in place and otherwise `check`.
+    - The row also needs a determined role under the Cyber Resilience Act. The audit does not
+      read the role, so a `gap` can also mean that it is still to be determined.
+    - The scope domains and the kind of the profile are not checked here, because only a
+      standards registry has their names.
+    - The result explains two answers under `row_notes`, and so do the SARIF message and the
+      comparison with an earlier result. A `check` says that nobody made the statement and
+      where it belongs. An `n/a` of a repository with a release says that the profile holds
+      no reason, because a wrong `false` would hide a duty.
 - **Owner decision records** (`--decision-record`, repeatable) are hashed. Their
   digests are the decisions the AGPL baseline row accepts. A record can also take rows
   out. See [Rows that do not apply by decision](#rows-that-do-not-apply-by-decision).
@@ -370,6 +386,8 @@ cases:
   unless `--name` sets it.
 - The earlier run had a settings snapshot and this one has none. The missing settings
   would read as lost rows.
+- The earlier run had the repository profile and this one has none. P13 would be asked
+  for again.
 
 A different `rules_sha256` does not stop the comparison. The output then says that a
 changed rule can be the reason for a changed row. To tell the two apart, audit the
@@ -473,8 +491,8 @@ the StandardPacks that ORDINANTIA compiles from its standards registry. It emits
 `rigor.standards.v1` result for the commit and names every input by its digest.
 It computes the commit's `rigor.tier0.v3` result in the same run, with the same
 inputs as `tier0-audit` (`--profile`, `--repository`, `--revision`, `--snapshot`,
-`--decision-record`, `--evidence-root`, `--allowed-signers` and the Git trust
-options), and embeds it, so the Tier 0 cells it relies on are its own.
+`--decision-record`, `--evidence-root`, `--allowed-signers`, `--repository-profile` and
+the Git trust options), and embeds it, so the cells it relies on are its own.
 
 - **The registry** is read from `--registry` and refused unless its SHA-256 is the
   pinned digest. `--registry-sha256` names another, which is admitted only in a dry
