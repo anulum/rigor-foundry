@@ -244,7 +244,7 @@ def test_the_names_of_the_registry_are_a_set(
     for stated in ({}, {"kind": "web"}):
         with (
             pytest.raises(ValueError, match=f"the {what} of the registry must be a set of names"),
-            invalid_arguments(pytestconfig, "standards_applicability", argument, argument),
+            invalid_arguments(pytestconfig, "standards_applicability", argument, "names"),
         ):
             parse_repository_profile(profile_v2(scope_domains=None, **stated), **{argument: names})
 
