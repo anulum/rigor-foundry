@@ -60,6 +60,7 @@ from rigor_foundry.tier0_rules_p import (
 )
 from rigor_foundry.tier0_rules_r import R_ROWS
 from rigor_foundry.tier0_view import build_view
+from rigor_foundry.workflow_yaml import MAX_WORKFLOW_BYTES
 
 ROW_IDS = [row_id for rows in (F_ROWS, P_ROWS, C_ROWS, R_ROWS, T_ROWS) for row_id, _rule in rows]
 PUBLIC = {"present": True, "visibility": "public", "topics": ["assurance"], "branches": ["main"]}
@@ -444,7 +445,7 @@ def test_the_command_refuses_a_profile_of_other_bytes_and_bad_inputs(
 ) -> None:
     """The pinned digest guards the profile; malformed snapshots and missing evidence folders are refused."""
     root = tmp_path / "demo"
-    _repository(root, {"README.md": "# x\n"})
+    repository = _repository(root, {"README.md": "# x\n"})
     profile = _write(tmp_path / "profile.json", PROFILE)
     base = ["tier0-audit", "--profile", str(profile), "--repository", str(root)]
     assert main(base) == 2
@@ -456,6 +457,10 @@ def test_the_command_refuses_a_profile_of_other_bytes_and_bad_inputs(
     assert "snapshot schema" in capsys.readouterr().err
     assert main([*pinned, "--evidence-root", str(tmp_path / "absent")]) == 2
     assert "is not a directory" in capsys.readouterr().err
+    (root / "action.yml").write_text("runs: {using: composite}\n" + "#" * MAX_WORKFLOW_BYTES)
+    repository.commit("add an action that nobody can read")
+    assert main(pinned) == 2
+    assert "cannot assess 'action.yml': yaml-byte-limit" in capsys.readouterr().err
 
 
 def _pretty_profile() -> bytes:

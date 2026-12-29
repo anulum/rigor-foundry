@@ -11,9 +11,13 @@ The core stage of the audit starts with implemented capability, not with a packa
 table, so the audit asks whether a committed tree holds first-party source in a language
 of :mod:`rigor_foundry.language_capabilities`. CI files, documentation code, tests,
 vendored and generated files, symbolic links and bare package markers are not
-first-party source; YAML is configuration. Every other file counts, repository tools and
-scripts included. When a file cannot be read as one of these kinds, it counts as source,
-so a doubt starts the stage and never hides it.
+first-party source. Every other file counts, repository tools and scripts included. When
+a file cannot be read as one of these kinds, it counts as source, so a doubt starts the
+stage and never hides it.
+
+YAML is configuration, but a composite action keeps its program in the steps of its
+``action.yml``. Its shell and Python steps count. An action beyond the limits of the
+reader ends the audit, because nobody can say then in which language it is written.
 """
 
 from __future__ import annotations
@@ -34,7 +38,8 @@ from rigor_foundry.language_capabilities import (
     repository_path_has_root,
     repository_path_under_roots,
 )
-from rigor_foundry.tier0_repository import CommittedTree, OversizedReadError
+from rigor_foundry.tier0_repository import CommittedTree, OversizedReadError, RepositoryError
+from rigor_foundry.workflow_yaml import WorkflowFormatError, WorkflowValue, parse_workflow_yaml
 
 _TEST_ROOTS: Final = ("tests", "test", "__tests__")
 _VENDORED_ROOTS: Final = (
@@ -172,19 +177,23 @@ def _is_bare_python(text: str) -> bool:
     return True
 
 
+def _generated(language: LanguageName, text: str) -> bool:
+    """Return whether the comments before the first statement say that a tool wrote the text."""
+    header = re.match(rf"(?:\s|{_COMMENT[language]})*", text, re.DOTALL)
+    return bool(header and _GENERATED_CLAIM.search(header.group()))
+
+
 def _text_exclusion(language: LanguageName, text: str) -> SourceExclusion | None:
     """Return why a file's text shows that it is not first-party source.
 
     A file's own claim to be generated counts only in the comments before its first
     statement, so a string, a docstring or a later comment cannot make it.
     """
-    comment = _COMMENT[language]
-    header = re.match(rf"(?:\s|{comment})*", text, re.DOTALL)
-    if header and _GENERATED_CLAIM.search(header.group()):
+    if _generated(language, text):
         return SourceExclusion.GENERATED
     if language == "python":
         return SourceExclusion.MARKER if _is_bare_python(text) else None
-    remainder = re.sub(comment, " ", text, flags=re.DOTALL).strip()
+    remainder = re.sub(_COMMENT[language], " ", text, flags=re.DOTALL).strip()
     bare = re.fullmatch(_BARE_REMAINDER.get(language, ""), remainder)
     return SourceExclusion.MARKER if bare else None
 
@@ -225,6 +234,66 @@ def source_exclusion(committed: CommittedTree, path: str) -> SourceExclusion | N
     return _text_exclusion(language, text)
 
 
+_ACTION_FILES: Final = frozenset({"action.yml", "action.yaml"})
+_BUILT_IN_SHELLS: Final[Mapping[str, LanguageName]] = MappingProxyType(
+    {"bash": "shell", "sh": "shell", "python": "python"}
+)
+"""The shells that the runner of GitHub knows by name and that have a source language here."""
+
+_SCRIPT_PLACE: Final = "{0}"
+_PYTHON_PROGRAM: Final = re.compile(r"python[\d.]*")
+
+
+def _shell_language(shell: str) -> LanguageName | None:
+    """Return the language of a step's shell, read as the runner of GitHub reads it.
+
+    A name alone has to be one that the runner knows. Any other shell is a command with a
+    place for the script, and the last interpreter before that place runs it.
+    """
+    command, place, _rest = shell.partition(_SCRIPT_PLACE)
+    if not place:
+        return _BUILT_IN_SHELLS.get(shell.strip().lower())
+    for word in reversed(re.split(r"[\s'\"]+", command)):
+        name = PurePosixPath(word).name
+        if _PYTHON_PROGRAM.fullmatch(name):
+            return "python"
+        if name in _BUILT_IN_SHELLS:
+            return _BUILT_IN_SHELLS[name]
+    return None
+
+
+def _step_language(step: WorkflowValue) -> LanguageName | None:
+    """Return the language of a composite action's step, or ``None`` when it runs no script."""
+    try:
+        fields = step.mapping()
+        language = _shell_language(fields["shell"].scalar())
+        script = fields["run"].scalar()
+    except (KeyError, WorkflowFormatError):
+        return None
+    if "uses" in fields or language is None or _text_exclusion(language, script) is not None:
+        return None
+    return language
+
+
+def _action_languages(committed: CommittedTree, path: str) -> set[LanguageName]:
+    """Return the languages of the scripts that a first-party composite action holds."""
+    if path in committed.symlinks or _path_exclusion(path) is not None:
+        return set()
+    text = committed.show(path)
+    try:
+        runs = parse_workflow_yaml(text).mapping()["runs"].mapping()
+        if runs["using"].scalar().lower() != "composite" or _generated("shell", text):
+            return set()
+        steps = runs["steps"].sequence()
+    except KeyError:
+        return set()
+    except WorkflowFormatError as error:
+        if error.reason.endswith("-limit"):
+            raise RepositoryError(f"cannot assess {path!r}: {error.reason}") from error
+        return set()
+    return {name for step in steps if (name := _step_language(step)) is not None}
+
+
 def source_languages(committed: CommittedTree) -> frozenset[LanguageName]:
     """Return the languages of a committed tree's first-party source.
 
@@ -236,14 +305,17 @@ def source_languages(committed: CommittedTree) -> frozenset[LanguageName]:
     Returns
     -------
     frozenset[LanguageName]
-        Every language with at least one first-party file. Each language is read only up
-        to its first such file.
+        Every language with at least one first-party file or one step of a composite
+        action. Each language is read only up to its first such file. A composite action
+        that is larger or deeper than the reader accepts ends the audit with a
+        RepositoryError.
     """
     found: set[LanguageName] = set()
     for path in committed.files:
         language = source_language(path)
-        if language is None or language in found:
-            continue
-        if source_exclusion(committed, path) is None:
+        if language is None:
+            if PurePosixPath(path).name in _ACTION_FILES:
+                found.update(_action_languages(committed, path))
+        elif language not in found and source_exclusion(committed, path) is None:
             found.add(language)
     return frozenset(found)

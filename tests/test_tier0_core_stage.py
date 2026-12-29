@@ -17,10 +17,16 @@ from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.git_provenance import GitRunner
 from rigor_foundry.tier0_core_languages import evaluate_core_rows, unjudged_languages
-from rigor_foundry.tier0_repository import RepoKind, Tier0Snapshot, read_committed_tree
+from rigor_foundry.tier0_repository import (
+    RepoKind,
+    RepositoryError,
+    Tier0Snapshot,
+    read_committed_tree,
+)
 from rigor_foundry.tier0_rules_c import C_ROWS
 from rigor_foundry.tier0_source import CoreStage, CoreStart
 from rigor_foundry.tier0_view import Tier0View, build_view
+from rigor_foundry.workflow_yaml import MAX_WORKFLOW_BYTES
 
 PROJECT = '[project]\nname = "demo"\nrequires-python = ">=3.12"\n'
 PYTHON = {"src/demo/rank.py": "RANK = 1\n"}
@@ -472,3 +478,202 @@ def test_released_weights_are_judged_once_source_started_the_stage(tmp_path: Pat
     assert _rows(tmp_path / "scaffold", weights)["C48"] == "pending"
     assert _rows(tmp_path / "started", weights, PYTHON)["C48"] == "gap"
     assert _rows(tmp_path / "without", PYTHON)["C48"] == "n/a"
+
+
+COMPOSITE = """\
+name: rank
+runs:
+  using: composite
+  steps:
+    - uses: ./prepare
+    - shell: bash
+      run: |
+        # Return the position.
+        echo 1
+"""
+
+
+def test_composite_action_starts_the_same_stage_as_its_script(tmp_path: Path) -> None:
+    """Compare all core rows with the same command stored in a shell script.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repositories.
+    """
+    action = _view(tmp_path / "action", {"action.yml": COMPOSITE})
+    standalone = _view(tmp_path / "standalone", SHELL)
+    assert action.core_stage == standalone.core_stage == CoreStage(CoreStart.SOURCE, ("shell",))
+    rows = evaluate_core_rows(action)
+    assert rows == evaluate_core_rows(standalone)
+    assert rows.keys() == PENDING_ALL.keys() and "pending" not in rows.values()
+
+
+def test_composite_steps_count_only_their_committed_programs(tmp_path: Path) -> None:
+    """Read the committed scripts, including a custom shell and a second language.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    """
+    combined = """\
+runs:
+  using: 'composite'
+  steps:
+    - shell: bash -eo pipefail {0}
+      run: echo 1
+    - {shell: python, run: 'print(1)'}
+"""
+    view = _view(tmp_path / "repository", {"tools/rank/action.yaml": combined})
+    (view.committed.path / "tools/rank/action.yaml").write_text("runs: {}\n", encoding="utf-8")
+    assert view.core_stage == CoreStage(CoreStart.SOURCE, ("python", "shell"))
+
+
+def test_composite_step_needs_a_script_and_a_recognised_interpreter(tmp_path: Path) -> None:
+    """A non-script step must neither create a source language nor hide a later script.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    """
+    steps = """\
+runs:
+  using: composite
+  steps:
+    - uses: ./prepare
+    - {shell: python, run: '# No program'}
+    - {shell: python, run: [print]}
+    - {shell: runner, run: python}
+    - {shell: sh, run: 'echo 1'}
+"""
+    view = _view(tmp_path / "repository", {"action.yaml": steps})
+    assert view.core_stage == CoreStage(CoreStart.SOURCE, ("shell",))
+
+
+@pytest.mark.parametrize(
+    ("shell", "languages"),
+    [
+        ("sh", ("shell",)),
+        ("Bash", ("shell",)),
+        ("python", ("python",)),
+        ("/usr/bin/bash -e {0}", ("shell",)),
+        ("python3.14 -I {0}", ("python",)),
+        ("uv run python {0}", ("python",)),
+        ("env bash -c 'python3 {0}'", ("python",)),
+        ("nix develop --command bash -e {0} --quiet", ("shell",)),
+        ("python3", ()),
+        ("/usr/bin/bash", ()),
+        ("bash -e", ()),
+        ("pwsh", ()),
+        ("perl {0}", ()),
+        ("{0}", ()),
+    ],
+)
+def test_the_shell_of_a_step_is_read_as_the_runner_reads_it(
+    tmp_path: Path, shell: str, languages: tuple[str, ...]
+) -> None:
+    """The runner refuses a command without a place for the script, so it holds no program.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    shell : str
+        The shell of the only step.
+    languages : tuple[str, ...]
+        The languages of the source.
+    """
+    action = COMPOSITE.replace("shell: bash", f'shell: "{shell}"')
+    stage = _view(tmp_path / "repository", {"action.yml": action}).core_stage
+    assert stage.languages == languages
+
+
+def test_configuration_and_excluded_actions_leave_the_scaffold_pending(tmp_path: Path) -> None:
+    """Keep setup, examples, generated actions and declarative wrappers out of source.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    """
+    files: dict[str, str] = dict.fromkeys(
+        (
+            "setup.yml",
+            "redaction.yml",
+            ".github/actions/rank/action.yml",
+            ".github/workflows/action.yaml",
+            "docs/rank/action.yml",
+            "tests/action.yml",
+            "vendor/action.yml",
+        ),
+        COMPOSITE,
+    )
+    files.update(
+        {
+            "generated/action.yml": "# @generated\n" + COMPOSITE,
+            "wrong/action.yml": COMPOSITE.replace("composite", "node24"),
+            "jobs/action.yml": "jobs: {test: {steps: [{shell: bash, run: rank}]}}\n",
+            "broken/action.yml": "runs: [",
+            "shell/action.yml": COMPOSITE.replace("echo 1", "# Nothing yet"),
+            "empty/action.yml": "runs: {using: composite, steps: []}\n",
+            "unknown/action.yml": COMPOSITE.replace("shell: bash", "shell: runner"),
+            "nonliteral/action.yml": COMPOSITE.replace("shell: bash", "shell: [sh]"),
+            "duplicate/action.yml": COMPOSITE.replace(
+                "shell: bash", "shell: sh\n      shell: bash"
+            ),
+            "invalid/action.yml": COMPOSITE.replace("shell: bash", "shell: bash -e"),
+            "uses/action.yml": COMPOSITE.replace("shell: bash", "uses: ./task\n      shell: sh"),
+            "unset/action.yml": COMPOSITE.replace("shell: bash", "shell: ''"),
+            "wrapper/action.yml": "runs: {using: composite, steps: [{uses: ./rank}]}\n",
+            "description/action.yml": "description: 'shell: bash, run: echo 1'\n",
+        }
+    )
+    assert _view(tmp_path / "repository", files).core_stage == CoreStage(None, ())
+
+
+def test_composite_link_cannot_supply_a_script(tmp_path: Path) -> None:
+    """Neither the file behind a link nor the text of its target starts the core stage.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    """
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_text("docs/example.yml", COMPOSITE)
+    repository.symlink("action.yml", "docs/example.yml")
+    program = "runs: {using: composite, steps: [{shell: bash, run: echo 1}]}"
+    repository.symlink("rank/action.yml", program)
+    repository.commit()
+    committed = read_committed_tree(_runner(), "demo", repository.root, RepoKind.MEMBER)
+    assert build_view(committed, Tier0Snapshot()).core_stage == CoreStage(None, ())
+
+
+def test_oversized_action_cannot_be_reported_as_an_empty_scaffold(tmp_path: Path) -> None:
+    """Expose the parser limit when the action is too large to classify.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    """
+    view = _view(tmp_path / "repository", {"action.yml": COMPOSITE + "#" * MAX_WORKFLOW_BYTES})
+    with pytest.raises(RepositoryError, match=r"cannot assess 'action.yml': yaml-byte-limit"):
+        evaluate_core_rows(view)
+
+
+def test_custom_python_interpreter_keeps_its_language_with_another_file(tmp_path: Path) -> None:
+    """A committed action can add a language to a repository with other code.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    """
+    program = COMPOSITE.replace("shell: bash", "shell: python3 -u {0}").replace(
+        "echo 1", "print(1)"
+    )
+    view = _view(tmp_path / "repository", SHELL, {"action.yml": program})
+    assert view.core_stage == CoreStage(CoreStart.SOURCE, ("python", "shell"))

@@ -428,7 +428,9 @@ It is never read as a setting that is switched off.
 The C rows leave `pending` when `pyproject.toml` has a `[project]` table, or when the
 commit holds first-party source. That is a file in C or C++, Go, JavaScript, Julia,
 Lean, Mojo, Python, Rust, shell, SystemVerilog, TypeScript or Verilog, repository tools
-and scripts included. These files do not count:
+and scripts included. The shell and Python steps of a composite action count too, because
+its `action.yml` is where such a product keeps its program. The audit ends with status 2
+when an `action.yml` is too large or too deep to be read. These files do not count:
 
 - **By place:** anything below `.github/`, `docs/` or `doc/`, in a test directory, or in
   a directory for vendored code such as `vendor` or `node_modules`, and symbolic links.
