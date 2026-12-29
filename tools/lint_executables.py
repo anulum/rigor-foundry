@@ -67,10 +67,10 @@ SHELLCHECK: Final = ExecutablePin(
 )
 HADOLINT: Final = ExecutablePin(
     name="hadolint",
-    version="2.18.0",
-    url=("https://github.com/hadolint/hadolint/releases/download/v2.18.0/hadolint-linux-x86_64"),
-    download_digest="5b4c1223c8490760ac79cc6993233a265c6f939ebd76c6abe86b4780b4753c68",
-    executable_digest="5b4c1223c8490760ac79cc6993233a265c6f939ebd76c6abe86b4780b4753c68",
+    version="2.19.0",
+    url=("https://github.com/hadolint/hadolint/releases/download/v2.19.0/hadolint-linux-x86_64"),
+    download_digest="be87c92c3ffa61ebaaa241784b133250fdc024f3c15c3b86a02137d967af599c",
+    executable_digest="be87c92c3ffa61ebaaa241784b133250fdc024f3c15c3b86a02137d967af599c",
 )
 LYCHEE: Final = ExecutablePin(
     name="lychee",

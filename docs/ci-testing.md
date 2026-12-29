@@ -203,7 +203,7 @@ replaced; only the moment is chosen.
 ## Workflows, shell scripts and container definitions
 
 `python -m tools.check_shell_and_containers` (or `make lint-shell`) runs the pinned
-Actionlint 1.7.12, ShellCheck 0.12.0 and Hadolint 2.18.0 over the repository.
+Actionlint 1.7.12, ShellCheck 0.12.0 and Hadolint 2.19.0 over the repository.
 
 - Actionlint reads every workflow file and passes its shell steps to that ShellCheck.
 - ShellCheck reads every shell script, found by its suffix or its interpreter line,

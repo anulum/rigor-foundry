@@ -2026,9 +2026,9 @@ python-dateutil==4.0.0 \
     # via
     #   arrow
     #   ghp-import
-python-debian==1.1.1 \
-    --hash=sha256:f98ae013e8e5310e49041cc3860a7105df73af73d4ff1d8afb474770d328a6ad \
-    --hash=sha256:fe4fc3dc798dbf1f0ef5865e2b1b4f7cc0352b6a511b25ab7594906c64a73629
+python-debian==1.2.0 \
+    --hash=sha256:5cacfc671585af51d210fa639eb70c566dcfd9b6a54e10b1b0d7f9a9f7334705 \
+    --hash=sha256:a7809520700b49a30952aa32d67171f50f9485d3dd56162e32a0fe1c7ecb2260
     # via reuse
 python-discovery==1.9.16 \
     --hash=sha256:9223903b3c5170eeeef83a545acdcb3ded286c1e6907a114b1d6d7d60b48156a \
@@ -2462,17 +2462,17 @@ twine==7.0.0 \
     --hash=sha256:85cdb29c518efef867360ae4acd4b0dfd61c8654a22fca08e6f8539f05022177 \
     --hash=sha256:b854164df26db268af05f49aa5c0344b10e27a494343ff05b1e0bad3b135f5a7
     # via -r requirements/ci.in
-typeguard==4.7.0 \
-    --hash=sha256:060e0465dd9e0429301f5f9fa6b39d53de271e9415de85461037b4631a7e6f2c \
-    --hash=sha256:18464521f97ed12123218be0feaa0ede5ec4e55c09ee30ebe3ada7b2266d5674
+typeguard==4.8.0 \
+    --hash=sha256:a3303c48f35c0b53724ecff4135462c44f752500149b98b10a6ae20bfe0369a1 \
+    --hash=sha256:fa8db716712f7a3857dc33179ebfe0a596d9791d0d368d90cee896c3dbb22c28
     # via -r requirements/ci.in
 types-atheris==3.1.0.20261119 \
     --hash=sha256:5ca523a7e61511ef49bd67e4f54d7c635e33f547b3d91bf7dda974448b07421f \
     --hash=sha256:7de40ccce1c8f58aa15615356e4c24f7e8e0b6db65c607c67fbe2e4fb3d8af26
     # via -r requirements/ci.in
-types-pyyaml==6.0.12.20261226 \
-    --hash=sha256:2d7464f60c2ebd63502e8498f3d5dd04c5eb36b22bf2610855ca9a73ed5809c3 \
-    --hash=sha256:bc72ae110960900c6538e9c1e734d8a79f322479984ed85a1dbd4e0198da20b1
+types-pyyaml==6.0.12.20261229 \
+    --hash=sha256:2b66296b12c4d482ef45177a6a3011bc6e2fb75b44cca14e772ceb39a669ffb4 \
+    --hash=sha256:2e12e227d5c8715aaa9347c150ea0605b04fbb86d136167cdd54341acc690a6f
     # via -r requirements/ci.in
 typing-extensions==4.16.0 \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \

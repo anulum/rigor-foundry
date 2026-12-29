@@ -2087,8 +2087,8 @@ wheels = [{ url = "https://files.pythonhosted.org/packages/2f/a9/52b89563d154433
 
 [[packages]]
 name = "python-debian"
-version = "1.1.1"
-wheels = [{ url = "https://files.pythonhosted.org/packages/6e/47/e184f0004e63dbc49c4bad5e811218f66bece1b519f80b06a619b42e6ec3/python_debian-1.1.1-py3-none-any.whl", upload-time = 2026-06-07T11:06:56Z, size = 138101, hashes = { sha256 = "f98ae013e8e5310e49041cc3860a7105df73af73d4ff1d8afb474770d328a6ad" } }]
+version = "1.2.0"
+wheels = [{ url = "https://files.pythonhosted.org/packages/8c/fd/39f5bd46562872af0f7582935718de9ee4f033b60af38abaff068c6709fe/python_debian-1.2.0-py3-none-any.whl", upload-time = 2026-12-29T18:59:10Z, size = 140734, hashes = { sha256 = "a7809520700b49a30952aa32d67171f50f9485d3dd56162e32a0fe1c7ecb2260" } }]
 
 [[packages]]
 name = "python-discovery"
@@ -2734,8 +2734,8 @@ wheels = [{ url = "https://files.pythonhosted.org/packages/96/08/ddcdc06225eaad6
 
 [[packages]]
 name = "typeguard"
-version = "4.7.0"
-wheels = [{ url = "https://files.pythonhosted.org/packages/d3/1e/c766744774d5cdf7733f183b52941ca80e201e9f523900aceb00d832bdb1/typeguard-4.7.0-py3-none-any.whl", upload-time = 2026-12-06T16:49:26Z, size = 38022, hashes = { sha256 = "18464521f97ed12123218be0feaa0ede5ec4e55c09ee30ebe3ada7b2266d5674" } }]
+version = "4.8.0"
+wheels = [{ url = "https://files.pythonhosted.org/packages/7e/d0/f174c610cd2b4135a126c4060dbbf690cac5030217c89f37e7aeb97d7c1c/typeguard-4.8.0-py3-none-any.whl", upload-time = 2026-12-29T15:12:23Z, size = 58999, hashes = { sha256 = "a3303c48f35c0b53724ecff4135462c44f752500149b98b10a6ae20bfe0369a1" } }]
 
 [[packages]]
 name = "types-atheris"
@@ -2744,8 +2744,8 @@ wheels = [{ url = "https://files.pythonhosted.org/packages/b0/0d/b727672941fa18e
 
 [[packages]]
 name = "types-pyyaml"
-version = "6.0.12.20261226"
-wheels = [{ url = "https://files.pythonhosted.org/packages/e2/8c/26e67abaa05f50c0c69504cbc78450a9d0ac9421959c62bd2c2fcf206f5f/types_pyyaml-6.0.12.20261226-py3-none-any.whl", upload-time = 2026-12-26T07:55:49Z, size = 21583, hashes = { sha256 = "2d7464f60c2ebd63502e8498f3d5dd04c5eb36b22bf2610855ca9a73ed5809c3" } }]
+version = "6.0.12.20261229"
+wheels = [{ url = "https://files.pythonhosted.org/packages/6a/cd/a01a1b9e5fa0224127155b005f926c0742e4eb46b240fa1a38f0f831800c/types_pyyaml-6.0.12.20261229-py3-none-any.whl", upload-time = 2026-12-29T08:54:31Z, size = 21604, hashes = { sha256 = "2e12e227d5c8715aaa9347c150ea0605b04fbb86d136167cdd54341acc690a6f" } }]
 
 [[packages]]
 name = "typing-extensions"

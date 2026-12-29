@@ -100,7 +100,7 @@ dev = [
     "twine>=7.0,<8.0",
     "typeguard>=4.7,<5.0",
     "types-atheris==3.1.0.20261119",
-    "types-PyYAML==6.0.12.20261226",
+    "types-PyYAML==6.0.12.20261229",
     "uv>=0.14,<0.15",
     "vulture>=2.16,<3.0",
     "yamllint>=1.38,<2.0",
