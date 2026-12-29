@@ -8,8 +8,8 @@
 """Pin the VS Code extension's npm ``overrides``, so no tool takes an affected copy.
 
 The extension's development tools still declare minimatch 10 and glob 13. ``docs/security.md``
-names the advisories that glob 15.0.5 and minimatch 11.0.14 repair, so ``overrides`` installs a
-later release of both everywhere. The typedoc 0.28.20 command calls minimatch's ``matchOne``, which
+names the advisories that glob 15.0.5 and minimatch 11.0.31 repair, so ``overrides`` installs
+these releases or later ones everywhere. The typedoc 0.28.20 command calls minimatch's ``matchOne``, which
 minimatch 11 made private (TypeStrong/typedoc#3150), so ``scripts/build-api-docs.mjs`` of the
 extension builds the documentation without that command.
 
@@ -27,7 +27,7 @@ import pytest
 from tools._repository import ROOT
 
 EDITOR = ROOT / "editors" / "vscode"
-OVERRIDES = {"glob": "15.0.14", "minimatch": "11.0.30"}
+OVERRIDES = {"glob": "15.0.14", "minimatch": "11.0.31"}
 TYPEDOC = "node_modules/typedoc"
 
 

@@ -126,21 +126,22 @@ The npm audit includes development dependencies and uses the default failure
 threshold. Advisory findings and registry errors block the jobs, except a finding
 that an unexpired waiver in `.github/dependency-waivers.json` covers (see below).
 
-The extension's lock overrides glob to 15.0.5 and minimatch to 11.0.14 for every
+The extension's lock overrides glob to 15.0.14 and minimatch to 11.0.31 for every
 development tool that requires them, fixing GHSA-3g3m-2fjr-6pw4,
 GHSA-qxr8-q827-836c, GHSA-hp5p-9wvv-f553, GHSA-c2rc-mfgr-7g6v and
 GHSA-ph72-6qx5-m2gq in glob and GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw,
-GHSA-c859-jr93-m5j4, GHSA-2mvf-44v5-7m6v, GHSA-49wm-jrhm-7jr8 and
-GHSA-x3pc-7mcg-p4r2 in minimatch on those paths. cross-spawn is locked at 7.1.2 inside
-ESLint's declared range (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh) and needs no
-override. The typedoc 0.28.20 command searches for its source files with minimatch's
-`matchOne`, which minimatch 11 made private
+GHSA-c859-jr93-m5j4, GHSA-2mvf-44v5-7m6v, GHSA-49wm-jrhm-7jr8,
+GHSA-x3pc-7mcg-p4r2 and GHSA-j45f-28x4-x885 in minimatch on those paths.
+cross-spawn is locked at 7.1.2 inside ESLint's declared range
+(GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh) and needs no override. The typedoc
+0.28.20 command searches for its source files with minimatch's `matchOne`, which
+minimatch 11 made private
 ([TypeStrong/typedoc#3150](https://github.com/TypeStrong/typedoc/issues/3150)).
 `editors/vscode/scripts/build-api-docs.mjs` therefore hands typedoc the files of the
 TypeScript project through its public interface, and the search does not run.
 `tests/test_editor_dependency_overrides.py` pins the override set
 and fails if a package resolves an unpatched copy. The npm audit does not
-report the advisories that six further packages repair in the lock;
+report the last of these advisories, nor those that six further packages repair;
 `tests/test_repaired_releases.py` names them and holds the releases. None of these
 development tools is packaged into the extension.
 

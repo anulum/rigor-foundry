@@ -43,9 +43,9 @@ RigorFoundry — unreleased changes
 - The development lock of the VS Code extension takes repaired releases of these packages. No
   package of the extension itself changes.
   - glob (GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c), minimatch 11 (GHSA-g3hv-75wg-m249,
-    GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4), cross-spawn (GHSA-ghv9-86vm-4v8m,
-    GHSA-m6qr-m48x-3xhh), parse5 (GHSA-wp8c-jm64-5g84) and semver (GHSA-rfgr-cjwv-66j6).
-    js-yaml (GHSA-2883-xcg3-v3hh) is no longer in the lock.
+    GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-j45f-28x4-x885), cross-spawn
+    (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh), parse5 (GHSA-wp8c-jm64-5g84) and semver
+    (GHSA-rfgr-cjwv-66j6). js-yaml (GHSA-2883-xcg3-v3hh) is no longer in the lock.
   - `@isaacs/nonrecursive-glob-match`, brace-expansion, path-scurry, flatted, markdown-it and
     linkify-it, whose advisories the npm audit does not report.
   - A test holds the overrides, so no other package can take an affected copy.
