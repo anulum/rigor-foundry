@@ -192,7 +192,7 @@
     "prettier": "3.10.3",
     "typedoc": "0.28.20",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.78.0"
+    "typescript-eslint": "8.79.0"
   },
   "imports": {
     "#cli": {
@@ -213,6 +213,6 @@
   },
   "overrides": {
     "glob": "15.0.14",
-    "minimatch": "11.0.28"
+    "minimatch": "11.0.30"
   }
 }
