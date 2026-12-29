@@ -493,7 +493,10 @@ options), and embeds it, so the Tier 0 cells it relies on are its own.
   domains, whether the repository is deployable and sellable, whether watched
   standards are included, and its domain). A fact the decision needs and the
   profile does not give makes the control's applicability `unknown`, never
-  "does not apply".
+  "does not apply". `scope_domains` may name only the scope domains that the entries of
+  the registry have, each once: with a misspelt name the rules of that domain would
+  otherwise be left out without a word. `domain` is another fact, which a condition reads,
+  and may have any name.
 - **Kind of the repository.** A `v2` profile may also state a `kind`, such as `website`,
   and a condition on `repo.kind` reads it. Only a name that a condition of the registry
   compares the kind with is accepted, exactly as it stands there. A repository of another

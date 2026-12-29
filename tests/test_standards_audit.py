@@ -30,6 +30,7 @@ from standards_support import (
     TIER0_PROFILE_BYTES,
     TIER0_PROFILE_SHA256,
     compile_pack,
+    parsed_profile,
     profile,
     profile_v2,
     registry_bytes,
@@ -38,7 +39,6 @@ from standards_support import (
 
 from rigor_foundry.cli import main
 from rigor_foundry.git_provenance import GitRunner
-from rigor_foundry.standards_applicability import parse_repository_profile
 from rigor_foundry.standards_audit import (
     CONTRADICTED,
     NO_SIGNER_BINDING,
@@ -141,7 +141,7 @@ def _inputs(
         registry_data=_DATA,
         registry_sha256=_DIGEST,
         packs=packs if packs is not None else [compile_pack("core"), compile_pack("domain")],
-        profile=parse_repository_profile(profile_document or profile()) if with_profile else None,
+        profile=parsed_profile(profile_document) if with_profile else None,
         profile_sha256="2" * 64 if with_profile else None,
         trust_store=_STORE,
         decision_digests=frozenset(),
@@ -409,6 +409,21 @@ def test_the_command_refuses_inputs_it_cannot_trust(
         command += ["--practice-mapping", str(_write(tmp_path, "mapping.json", MAPPING))]
     assert main(command) == 2
     assert message in capsys.readouterr().err
+
+
+def test_the_command_refuses_a_misspelt_scope_domain(
+    tmp_path: Path, subject: Subject, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The rule for websites is not left out because of a typing error in the profile."""
+    document = profile(scope_domains=["general", "web-publish"])
+    command = _command(tmp_path, subject)
+    command[command.index("--repository-profile") + 1] = str(
+        _write(tmp_path, "misspelt.json", document)
+    )
+    assert main(command) == 2
+    printed = capsys.readouterr()
+    assert not printed.out
+    assert "scope_domains names ['web-publish'], and the registry has only" in printed.err
 
 
 def test_the_command_reads_the_kind_that_the_registry_names(

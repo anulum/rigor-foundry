@@ -33,6 +33,7 @@ from standards_support import (
     TIER0_PROFILE_BYTES,
     TIER0_PROFILE_SHA256,
     compile_pack,
+    parsed_profile,
     profile,
     registry_bytes,
     registry_sha256,
@@ -53,7 +54,6 @@ from rigor_foundry.project_profile import (
 )
 from rigor_foundry.release_export import export_release
 from rigor_foundry.standard_pack import StandardPack
-from rigor_foundry.standards_applicability import parse_repository_profile
 from rigor_foundry.standards_assessment import render_adapter_locks
 from rigor_foundry.standards_publication import repository_profile_digest
 from rigor_foundry.standards_registry import PINNED_REGISTRY_SHA256
@@ -294,7 +294,7 @@ def test_the_export_takes_the_lock_of_the_command(tmp_path: Path) -> None:
 
 def _decision(release: Release) -> bytes:
     """Return a publication decision for the commit and the repository profile of a release."""
-    facts = parse_repository_profile(json.loads(release.files.profile))
+    facts = parsed_profile(json.loads(release.files.profile))
     return json.dumps(
         decision_document(
             commit_sha=release.tree.revision,

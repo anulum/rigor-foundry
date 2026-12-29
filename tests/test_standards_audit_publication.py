@@ -24,6 +24,7 @@ from standards_support import (
     TIER0_PROFILE_BYTES,
     TIER0_PROFILE_SHA256,
     compile_pack,
+    parsed_profile,
     profile,
     profile_v2,
     registry_bytes,
@@ -33,7 +34,6 @@ from test_standards_publication import decision_document
 
 from rigor_foundry.cli import main
 from rigor_foundry.git_provenance import GitRunner
-from rigor_foundry.standards_applicability import parse_repository_profile
 from rigor_foundry.standards_audit import (
     StandardsAuditError,
     StandardsInputs,
@@ -76,7 +76,7 @@ def _inputs(
         registry_data=DATA,
         registry_sha256=DIGEST,
         packs=[compile_pack("core"), compile_pack("domain")],
-        profile=parse_repository_profile(profile()),
+        profile=parsed_profile(),
         profile_sha256="2" * 64,
         trust_store=trust_store("trusted-key"),
         decision_digests=frozenset(),
@@ -105,9 +105,7 @@ def _decision_bytes(tree: CommittedTree, **changes: Any) -> bytes:
         "repository": "demo",
         "commit_sha": tree.revision,
         "tier0_profile_sha256": TIER0_PROFILE_SHA256,
-        "repository_profile_digest": repository_profile_digest(
-            parse_repository_profile(profile())
-        ),
+        "repository_profile_digest": repository_profile_digest(parsed_profile()),
         "applicable_standards": applicable,
         "na_rows_signed_off": [],
     }
@@ -239,7 +237,7 @@ def test_the_decision_binds_the_profile_the_audit_reads_not_a_reported_digest(
     """Refuse a changed scope under a stale reported digest, and a profile against a null binding."""
     data = _decision_bytes(tree)
     pinned = StandardsPublication(data, hashlib.sha256(data).hexdigest())
-    widened = parse_repository_profile(profile(scope_domains=["software-engineering", "new"]))
+    widened = parsed_profile(profile(scope_domains=["software-engineering", "web-publishing"]))
     stale = replace(_inputs(tree, pinned), profile=widened)
     with pytest.raises(StandardsAuditError, match="another subject or profile"):
         audit_standards(stale)
@@ -252,25 +250,23 @@ def test_the_decision_binds_the_profile_the_audit_reads_not_a_reported_digest(
 
 def test_the_profile_digest_follows_every_fact_the_audit_reads() -> None:
     """Give one digest per profile content, and none without a profile."""
-    base = parse_repository_profile(profile())
+    base = parsed_profile()
     assert repository_profile_digest(None) is None
     # The digest that the published version computes: a decision made with it stays valid.
     assert repository_profile_digest(base) == (
         "6b22e1a76a162916c85b04b206da8f6cd96eaee7acc12564a47c955e413cabbf"
     )
-    assert repository_profile_digest(base) == repository_profile_digest(
-        parse_repository_profile(profile())
-    )
+    assert repository_profile_digest(base) == repository_profile_digest(parsed_profile())
     for changed in (
-        profile(scope_domains=["software-engineering", "new"]),
+        profile(scope_domains=["software-engineering", "web-publishing"]),
         profile(deployable_and_sellable=False),
         profile(include_watch=False),
         profile(domain="audio-wellness"),
         profile_v2(kind="website"),
     ):
-        assert repository_profile_digest(
-            parse_repository_profile(changed, kinds={"website"})
-        ) != repository_profile_digest(base)
-    assert repository_profile_digest(
-        parse_repository_profile(profile_v2())
-    ) == repository_profile_digest(base)
+        assert repository_profile_digest(parsed_profile(changed)) != repository_profile_digest(
+            base
+        )
+    assert repository_profile_digest(parsed_profile(profile_v2())) == repository_profile_digest(
+        base
+    )

@@ -24,7 +24,7 @@ from standards_support import (
     TIER0_PROFILE_BYTES,
     TIER0_PROFILE_SHA256,
     compile_pack,
-    profile,
+    parsed_profile,
     registry_bytes,
     tier0_result_for,
 )
@@ -33,7 +33,6 @@ from test_standards_headers import header
 
 from rigor_foundry.cli import main
 from rigor_foundry.git_provenance import GitRunner
-from rigor_foundry.standards_applicability import parse_repository_profile
 from rigor_foundry.standards_audit import (
     StandardsAuditError,
     StandardsBase,
@@ -86,7 +85,7 @@ def _inputs(
         registry_data=DATA,
         registry_sha256=DIGEST,
         packs=[compile_pack("core"), compile_pack("domain")],
-        profile=parse_repository_profile(profile()),
+        profile=parsed_profile(),
         profile_sha256="2" * 64,
         trust_store=trust_store("trusted-key"),
         decision_digests=frozenset(),

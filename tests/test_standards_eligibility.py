@@ -25,10 +25,14 @@ from typing import Any
 import pytest
 from repository_audit_git_repository import GitRepository
 from signing_fixtures import trust_store
-from standards_support import compile_pack, profile, registry_bytes, tier0_result_for
+from standards_support import (
+    compile_pack,
+    parsed_profile,
+    registry_bytes,
+    tier0_result_for,
+)
 
 from rigor_foundry.git_provenance import GitRunner
-from rigor_foundry.standards_applicability import parse_repository_profile
 from rigor_foundry.standards_audit import StandardsInputs, audit_standards
 from rigor_foundry.standards_eligibility import evaluate_eligibility
 from rigor_foundry.tier0_repository import RemoteFacts, RepoKind, read_committed_tree
@@ -58,7 +62,7 @@ def audited(tmp_path_factory: pytest.TempPathFactory) -> tuple[dict[str, Any], T
         registry_data=DATA,
         registry_sha256=hashlib.sha256(DATA).hexdigest(),
         packs=[compile_pack("core"), compile_pack("domain")],
-        profile=parse_repository_profile(profile()),
+        profile=parsed_profile(),
         profile_sha256="2" * 64,
         trust_store=trust_store("trusted-key"),
         decision_digests=frozenset(),

@@ -21,6 +21,7 @@ from repository_audit_git_repository import GitRepository
 from signing_fixtures import trust_store
 from standards_support import (
     compile_pack,
+    parsed_profile,
     practice_entry,
     profile,
     registry_bytes,
@@ -48,7 +49,6 @@ from rigor_foundry.project_profile import (
 )
 from rigor_foundry.release_export import ReleaseFiles
 from rigor_foundry.standard_pack import StandardPack
-from rigor_foundry.standards_applicability import parse_repository_profile
 from rigor_foundry.standards_assessment import render_adapter_locks
 from rigor_foundry.standards_audit import (
     StandardsAssessments,
@@ -56,7 +56,6 @@ from rigor_foundry.standards_audit import (
     StandardsInputs,
     audit_standards,
 )
-from rigor_foundry.standards_registry import parse_registry, repository_kinds
 from rigor_foundry.tier0_repository import CommittedTree, RepoKind, read_committed_tree
 
 WORKFLOW = ".github/workflows/ci.yml"
@@ -302,14 +301,7 @@ def build_release(root: Path, parts: Parts | None = None) -> Release:
             registry_data=registry_bytes(REGISTRY),
             registry_sha256=registry_sha256(REGISTRY),
             packs=raw,
-            profile=parse_repository_profile(
-                json.loads(profile_data),
-                kinds=repository_kinds(
-                    parse_registry(
-                        registry_bytes(REGISTRY), expected_sha256=registry_sha256(REGISTRY)
-                    )
-                ),
-            ),
+            profile=parsed_profile(json.loads(profile_data), REGISTRY),
             profile_sha256=hashlib.sha256(profile_data).hexdigest(),
             trust_store=trust_store("trusted-key"),
             decision_digests=frozenset(),

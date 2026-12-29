@@ -44,7 +44,7 @@ from .standards_applicability import (
     control_applicability,
     parse_repository_profile,
 )
-from .standards_registry import RegistryScope, parse_registry, repository_kinds
+from .standards_registry import RegistryScope, parse_registry, repository_kinds, scope_domains
 from .trust import VerificationTrustStore
 
 
@@ -89,7 +89,9 @@ class RepositoryFacts:
         registry_sha256 = hashlib.sha256(registry).hexdigest()
         packs = parse_registry(registry, expected_sha256=registry_sha256)
         parsed = parse_repository_profile(
-            load_json_document(profile, label="repository profile"), kinds=repository_kinds(packs)
+            load_json_document(profile, label="repository profile"),
+            kinds=repository_kinds(packs),
+            domains=scope_domains(packs),
         )
         return cls(
             profile=parsed,

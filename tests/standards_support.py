@@ -33,6 +33,8 @@ from rigor_foundry.standard_pack import (
     StandardPack,
 )
 from rigor_foundry.standards_admission import BASELINE_LICENCE
+from rigor_foundry.standards_applicability import RepositoryProfile, parse_repository_profile
+from rigor_foundry.standards_registry import parse_registry, repository_kinds, scope_domains
 from rigor_foundry.tier0_profile import STATUSES, parse_tier0_profile
 from rigor_foundry.tier0_repository import RepoKind
 from rigor_foundry.tier0_result import Tier0Result, build_result
@@ -125,7 +127,7 @@ def registry_document() -> dict[str, Any]:
                 "audio-safety",
                 "domain",
                 "NOW",
-                "general",
+                "software-engineering",
                 condition=ConditionExpression.build(
                     "all",
                     children=(
@@ -324,6 +326,18 @@ def profile(**changes: Any) -> dict[str, Any]:
 def profile_v2(**changes: Any) -> dict[str, Any]:
     """Return the same profile in the second version, which may state a kind."""
     return profile(**{"schema_version": "rigor.standards.repository-profile.v2", **changes})
+
+
+def parsed_profile(
+    document: object = None, registry: dict[str, Any] | None = None
+) -> RepositoryProfile:
+    """Return a profile, the complete one by default, read with the names of a registry."""
+    packs = parse_registry(registry_bytes(registry), expected_sha256=registry_sha256(registry))
+    return parse_repository_profile(
+        profile() if document is None else document,
+        kinds=repository_kinds(packs),
+        domains=scope_domains(packs),
+    )
 
 
 EVIDENCE_MAP = {

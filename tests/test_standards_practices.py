@@ -21,6 +21,7 @@ from repository_audit_git_repository import GitRepository
 from signing_fixtures import trust_store
 from standards_support import (
     compile_pack,
+    parsed_profile,
     practice_entry,
     profile,
     profile_v2,
@@ -32,7 +33,6 @@ from standards_support import (
 from rigor_foundry.condition_language import ConditionExpression
 from rigor_foundry.git_provenance import GitRunner
 from rigor_foundry.language_capabilities import LanguageName
-from rigor_foundry.standards_applicability import parse_repository_profile
 from rigor_foundry.standards_audit import (
     NO_SIGNER_BINDING,
     StandardsClaims,
@@ -98,9 +98,7 @@ def _audit(
             registry_data=data,
             registry_sha256=hashlib.sha256(data).hexdigest(),
             packs=[compile_pack(name, document=document) for name in packs],
-            profile=parse_repository_profile(described or profile(), kinds={"website"})
-            if with_profile
-            else None,
+            profile=parsed_profile(described) if with_profile else None,
             profile_sha256="2" * 64 if with_profile else None,
             trust_store=trust_store("trusted-key"),
             decision_digests=frozenset(),

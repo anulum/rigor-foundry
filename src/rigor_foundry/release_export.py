@@ -39,7 +39,7 @@ from .standards_assessment import render_adapter_locks
 from .standards_audit import STANDARDS_RESULT_SCHEMA
 from .standards_claims import ClaimedStandard, parse_standards_profile
 from .standards_publication import named_targets
-from .standards_registry import parse_registry, repository_kinds
+from .standards_registry import parse_registry, repository_kinds, scope_domains
 from .tier0_audit import parse_snapshot_facts
 from .tier0_core_languages import answerable_languages
 from .tier0_repository import CommittedTree, RepoKind, read_committed_tree
@@ -294,11 +294,11 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
     audit = _audit(files, tree)
     runs = parse_hosted_runs(files.jobs)
     visibility = _visibility(files, runs, tree)
+    registry = parse_registry(files.registry, expected_sha256=digest(files.registry))
     sellable = parse_repository_profile(
         _object(files.profile, "repository profile"),
-        kinds=repository_kinds(
-            parse_registry(files.registry, expected_sha256=digest(files.registry))
-        ),
+        kinds=repository_kinds(registry),
+        domains=scope_domains(registry),
     ).deployable_and_sellable
     if sellable is None:
         raise ReleaseExportError("the repository profile leaves deployable_and_sellable open")

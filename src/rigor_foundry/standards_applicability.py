@@ -11,6 +11,8 @@ The decision combines the standard's class and scope domain from the pinned
 registry, the control's ``default_applicable`` flag and condition, and the
 repository's profile. A fact the decision needs and the profile does not give
 makes the answer ``unknown``: an unknown scope is never read as "does not apply".
+For the same reason a profile may state only scope domains and a kind that the
+registry has: a misspelt one would leave out the rules that it was meant to bring in.
 """
 
 from __future__ import annotations
@@ -64,10 +66,42 @@ class RepositoryProfile:
     kind: str | None = None
 
 
+def _known_names(names: Set[str], what: str) -> Set[str]:
+    """Return the names of the registry, refusing a text: ``in`` would accept a part of it."""
+    if not isinstance(names, Set):
+        raise ValueError(f"the {what} of the registry must be a set of names")
+    return names
+
+
+def _plain_name(document: Mapping[str, object], field: str) -> str | None:
+    """Return the name in a field, or ``None`` when the document leaves it open."""
+    name = document.get(field)
+    if name is None:
+        return None
+    if not isinstance(name, str) or not name.isprintable() or not name or name != name.strip():
+        raise ValueError(f"{field} must be a printable name without spaces around it")
+    return name
+
+
+def _stated_domains(document: Mapping[str, object], known: Set[str]) -> tuple[str, ...] | None:
+    """Return the scope domains of a profile, refusing one that the registry does not have."""
+    stated = document.get("scope_domains")
+    if stated is None:
+        return None
+    if not isinstance(stated, list) or not all(isinstance(item, str) for item in stated):
+        raise ValueError("scope_domains must be a list of names")
+    others = sorted({item for item in stated if item not in known})
+    if others:
+        raise ValueError(
+            f"scope_domains names {others}, and the registry has only {sorted(known)}"
+        )
+    if len(set(stated)) != len(stated):
+        raise ValueError("scope_domains names a domain twice")
+    return tuple(stated)
+
+
 def _stated_kind(document: Mapping[str, object], kinds: Set[str]) -> str | None:
     """Return the kind that a profile states, refusing one that the registry does not name."""
-    if not isinstance(kinds, Set):  # In a text, ``in`` would accept a part of a name.
-        raise ValueError("the kinds of the registry must be a set of names")
     if "kind" not in document:
         return None
     kind = document["kind"]
@@ -77,7 +111,7 @@ def _stated_kind(document: Mapping[str, object], kinds: Set[str]) -> str | None:
 
 
 def parse_repository_profile(
-    document: object, *, kinds: Set[str] = frozenset()
+    document: object, *, kinds: Set[str] = frozenset(), domains: Set[str] = frozenset()
 ) -> RepositoryProfile:
     """Return the profile that a document of schema ``v1`` or ``v2`` states.
 
@@ -88,6 +122,9 @@ def parse_repository_profile(
     kinds : Set[str], default=frozenset()
         The kinds that the pinned registry names, from ``repository_kinds``. A ``v2``
         document may state one of them; without them it can state none.
+    domains : Set[str], default=frozenset()
+        The scope domains of the pinned registry, from ``scope_domains``. The document may
+        state each of them once; without them it can state none.
 
     Returns
     -------
@@ -98,8 +135,9 @@ def parse_repository_profile(
     ------
     ValueError
         When the document has another schema, names an unknown field, gives a field the
-        wrong type, or states a kind that is not one of ``kinds``, or when ``kinds`` is
-        no set.
+        wrong type, states a kind that is not one of ``kinds`` or a scope domain that is
+        not one of ``domains``, or states a scope domain twice, or when ``kinds`` or
+        ``domains`` is no set.
     """
     schema = document.get("schema_version") if isinstance(document, dict) else None
     if (
@@ -111,31 +149,22 @@ def parse_repository_profile(
     unknown = sorted(set(document) - _FIELDS_BY_SCHEMA[schema])
     if unknown:
         raise ValueError(f"the repository profile has unknown fields {unknown}")
-    repository = document.get("repository")
-    if not isinstance(repository, str) or not repository:
+    repository = _plain_name(document, "repository")
+    if repository is None:
         raise ValueError("the repository profile names no repository")
-    domains = document.get("scope_domains")
-    if domains is not None and (
-        not isinstance(domains, list)
-        or not all(isinstance(item, str) and item for item in domains)
-    ):
-        raise ValueError("scope_domains must be a list of names")
     flags: dict[str, bool | None] = {}
     for field in ("deployable_and_sellable", "include_watch"):
         value = document.get(field)
         if value is not None and not isinstance(value, bool):
             raise ValueError(f"{field} must be true or false")
         flags[field] = value
-    domain = document.get("domain")
-    if domain is not None and (not isinstance(domain, str) or not domain):
-        raise ValueError("domain must be a name")
     return RepositoryProfile(
         repository=repository,
-        scope_domains=None if domains is None else tuple(domains),
+        scope_domains=_stated_domains(document, _known_names(domains, "scope domains")),
         deployable_and_sellable=flags["deployable_and_sellable"],
         include_watch=flags["include_watch"],
-        domain=domain,
-        kind=_stated_kind(document, kinds),
+        domain=_plain_name(document, "domain"),
+        kind=_stated_kind(document, _known_names(kinds, "kinds")),
     )
 
 

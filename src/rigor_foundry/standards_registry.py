@@ -281,6 +281,23 @@ def parse_registry(
     return packs
 
 
+def scope_domains(packs: Mapping[str, RegistryPack]) -> frozenset[str]:
+    """Return the scope domains that the standards and practices of a registry have.
+
+    Parameters
+    ----------
+    packs : Mapping[str, RegistryPack]
+        Every pack of the registry, as ``parse_registry`` returns them. Packs that an audit
+        does not use count too.
+
+    Returns
+    -------
+    frozenset[str]
+        The names. A repository profile may state these and no other.
+    """
+    return frozenset(scope.scope_domain for pack in packs.values() for _, scope in pack.scopes)
+
+
 def _named_kinds(expression: ConditionExpression, *, positive: bool = True) -> frozenset[str]:
     """Return the kinds that one condition names, refusing any other use of the kind.
 
