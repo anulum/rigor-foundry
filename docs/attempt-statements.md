@@ -17,8 +17,7 @@ attempt and signs a statement about it.
 
 The command and the form of the statement are provisional: their fields can change before
 RigorFoundry 1.1.0. The command also needs a hub that records the settlement of an
-operation. No published version of Synapse Channel does that yet, so there is no bundle
-to judge outside the test vectors below.
+operation. Synapse Channel does that from version 0.99.82 on.
 
 ```sh
 rigor attempt-judge --bundle bundle.json --hub-trust trust.json \
@@ -37,6 +36,30 @@ rigor attempt-judge --bundle bundle.json --hub-trust trust.json \
 The command opens no connection and writes nothing into the hub. It prints the values
 that an admission of the hub names: the digest of the bundle, the digest of the
 statement, the place of the judged observation and the generation of the rules.
+
+## From the hub to the statement and back
+
+The operator of the hub makes a key for bundles once and gives its trust file to the
+judge. After the attempt has ended and somebody has observed its effect, the operator
+exports the bundle:
+
+```sh
+synapse aef pq-key new --out bundle.key --trust-out trust.json
+synapse bundle export hub.db --scope "attempt:op-1:$ATTEMPT" --level full \
+  --signing-key bundle.key --suite ed25519+ml-dsa-65/v1 \
+  --operator OPS/auditor --acl-policy acl.json --output bundle.json
+```
+
+A full bundle shows every row of its range, also those of other tasks. Limit it with
+`--from-seq` and `--to-seq`. The range has to reach from the declaration of the operation
+to the latest observation of the attempt.
+
+`rigor attempt-judge` then prints `observation_seq`, `evidence_bundle_sha256` and
+`statement_sha256`. A seat that holds the grant `operation-admit` gives these three values
+to the hub with `synapse operation admit`. The hub opens neither document, so keep both.
+The hub's own page on the
+[settlement of an attempt](https://github.com/anulum/synapse-channel/blob/v0.99.82/docs/coordination-settlement.md)
+describes the steps that follow.
 
 ## What is read
 
