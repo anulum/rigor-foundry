@@ -19,9 +19,9 @@ not select the command.
 
 No program that the configuration of the repository names runs. Reserved settings disable
 hooks, filesystem monitors and signature programs. The names of content filters
-(`filter.<name>`) are free, so the runner first asks which ones the repository and its
-checked-out submodules configure, and gives each of them an empty command. A repository with
-more than 1,000 such settings is refused.
+(`filter.<name>`) are free. Before a command that compares or writes files, the runner
+therefore asks which ones the repository and its checked-out submodules configure, and gives
+each of them an empty command. A repository with more than 1,000 such settings is refused.
 
 - Git then compares the plain bytes. A file whose filter would change it counts as changed
   when Git has to read it again, for example after its time has changed.

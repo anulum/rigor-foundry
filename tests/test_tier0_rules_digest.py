@@ -20,6 +20,7 @@ PACKAGE = Path(tier0_rules_digest.__file__).parent
 EVALUATED = ("tier0_rules_f", "tier0_core_languages", "tier0_rules_p", "tier0_rules_r")
 GIT_LAYER = {
     "audit_primitives",
+    "git_isolation",
     "git_provenance",
     "stable_reads",
     "trusted_executable",

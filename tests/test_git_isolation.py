@@ -103,6 +103,8 @@ def test_no_filter_of_the_repository_runs(tmp_path: Path, kind: str, name: str) 
         ("diff", "--stat"),
         ("diff-files", "--stat"),
         ("ls-files", "--modified"),
+        ("ls-files", "-z", "--mod"),
+        ("ls-files", "-cm"),
         ("archive", "--format=tar", "HEAD"),
         ("cat-file", "--filters", "HEAD:one.txt"),
         ("checkout", "--force", "HEAD", "--", "one.txt"),
@@ -128,6 +130,40 @@ def test_no_command_starts_a_filter(tmp_path: Path, arguments: tuple[str, ...]) 
     _to_be_read_again(repository.root / "one.txt")
     subprocess.run([repository.git, *arguments], cwd=repository.root, capture_output=True)
     assert marker.exists()
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        ("--stage", "-z"),
+        ("--others", "--exclude-standard", "-z"),
+        ("--error-unmatch", "--", "one.txt"),
+        ("--cached", "--deleted", "--killed", "--eol", "-t", "-v"),
+    ],
+)
+def test_a_list_of_files_compares_none_of_them(tmp_path: Path, options: tuple[str, ...]) -> None:
+    """Git itself starts no filter for these, so its own answer comes back, even a refusal.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Where the repository and the program are.
+    options : tuple[str, ...]
+        What is listed.
+    """
+    program, marker = _program(tmp_path)
+    repository = _repository(tmp_path / "repository")
+    _names_a_program(repository, program)
+    listed = subprocess.run(
+        [repository.git, "ls-files", *options], cwd=repository.root, capture_output=True
+    )
+    assert listed.returncode == 0
+    assert not marker.exists()
+    (repository.root / ".git/index").write_bytes(b"no index")
+    refused = GitRunner().run(repository.root, "ls-files", *options, check=False)
+    assert refused.returncode == 128
+    with pytest.raises(RuntimeError, match="which submodules the repository has"):
+        GitRunner().run(repository.root, "ls-files", *options, "--modified", check=False)
 
 
 @pytest.mark.parametrize("place", ["include", "worktree"])

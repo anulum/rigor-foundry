@@ -24,6 +24,7 @@ its environment, which Git hands on to the commands that it runs inside a submod
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import MappingProxyType
@@ -61,6 +62,8 @@ _READS_NO_FILE: Final = frozenset(
     }
 )
 """Commands that neither compare nor write a file of the worktree."""
+_COMPARES: Final = re.compile(r"--m|-[^-]*m")
+"""The option with which ``ls-files`` compares files, shortened or joined with others too."""
 _OPTIONS_WITH_A_VALUE: Final = frozenset(
     {"-C", "-c", "--attr-source", "--config-env", "--git-dir", "--namespace", "--work-tree"}
 )
@@ -96,7 +99,7 @@ def isolated(cwd: Path, arguments: tuple[str, ...], query: GitQuery) -> dict[str
     """
     options, command, rest = _split(arguments)
     environment = {"GIT_ALLOW_PROTOCOL": "file"} if command == "fetch" else {}
-    if command in _READS_NO_FILE and not any(item.startswith("--fi") for item in rest):
+    if not _reads_files(command, rest):
         return environment
     settings: set[str] = set()
     for place, place_options in _worktrees(cwd, options, query):
@@ -123,6 +126,13 @@ def _split(arguments: tuple[str, ...]) -> tuple[tuple[str, ...], str, tuple[str,
     while index < len(arguments) - 1 and arguments[index].startswith("-"):
         index += 2 if arguments[index] in _OPTIONS_WITH_A_VALUE else 1
     return arguments[:index], "".join(arguments[index : index + 1]), arguments[index + 1 :]
+
+
+def _reads_files(command: str, rest: tuple[str, ...]) -> bool:
+    """Return whether a command compares or writes files of the worktree."""
+    if command == "ls-files":
+        return any(_COMPARES.match(item) for item in rest)
+    return command not in _READS_NO_FILE or any(item.startswith("--fi") for item in rest)
 
 
 def _worktrees(

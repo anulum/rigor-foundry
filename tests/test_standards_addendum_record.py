@@ -71,6 +71,7 @@ REVIEWED_CLOSURE = (
     "effective_profile",
     "effective_profile_serialisation",
     "git_inventory",
+    "git_isolation",
     "git_provenance",
     "ignored_inventory",
     "language_capabilities",
