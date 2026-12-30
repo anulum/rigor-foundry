@@ -23,6 +23,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from pathlib import Path
+from typing import Final
 
 from rigor_foundry.tier0_commit_hooks import (
     CONVENTIONAL_HOOK_STAGE_RE,
@@ -41,6 +42,18 @@ from rigor_foundry.tier0_view import (
     when_read,
     words_in_order,
 )
+
+_QUIET: Final = r"\s(?:-q|--quiet)\b"
+_OF_COMMAND: Final = r"[^\n&;|]"
+STRICT_SITE_BUILD: Final = (
+    words_in_order("mkdocs build", r"--strict\b", between=rf"(?!{_QUIET}){_OF_COMMAND}")
+    + rf"(?!{_OF_COMMAND}{{0,200}}{_QUIET})"
+)
+"""A build of a site that a warning stops.
+
+MkDocs 1.6 counts no warning when it is quiet, so a strict and quiet build passes with a broken
+link. The command ends at the end of the line or at the next command.
+"""
 
 AGPL = "AGPL-3.0-or-later"
 """The ecosystem's baseline licence identifier."""
@@ -290,7 +303,7 @@ F_ROWS: tuple[tuple[str, Rule], ...] = (
         _f(
             lambda r: r.has(
                 r"^strict:\s*true|"
-                + words_in_order("mkdocs build", "--strict")
+                + STRICT_SITE_BUILD
                 + "|"
                 + words_in_order("(?:sphinx-build|SPHINXOPTS)", "-W")
             ),

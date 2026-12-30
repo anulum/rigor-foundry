@@ -130,6 +130,29 @@ def test_an_empty_repository_is_measured_without_inventing_markers(tmp_path: Pat
     assert statuses["F01"] == statuses["F19"] == statuses["F38"] == "gap"
 
 
+@pytest.mark.parametrize(
+    ("site", "command", "status"),
+    [
+        ("mkdocs.yml", "mkdocs build --strict", "y"),
+        ("mkdocs.yml", "mkdocs build -f x.yml --strict --site-dir out", "y"),
+        # MkDocs counts no warning when it is quiet, so nothing can stop this build.
+        ("mkdocs.yml", "mkdocs build --strict --quiet", "gap"),
+        ("mkdocs.yml", "mkdocs build --strict -q", "gap"),
+        ("mkdocs.yml", "mkdocs build -q --strict", "gap"),
+        ("mkdocs.yml", "mkdocs build --strict && python -m pytest -q", "y"),
+        ("mkdocs.yml", "mkdocs build --strictly", "gap"),
+        ("mkdocs.yml", "mkdocs build && other --strict", "gap"),
+        ("mkdocs.yml", "mkdocs build --site-dir a --quiet --strict", "gap"),
+    ],
+)
+def test_a_strict_build_of_the_site_can_fail(
+    tmp_path: Path, site: str, command: str, status: str
+) -> None:
+    """A site of MkDocs needs a build that a broken link stops."""
+    files = {site: "", "Makefile": f"docs:\n\t{command}\n"}
+    assert dict(F_ROWS)["F26"](_view(tmp_path / "site", files)) == status
+
+
 def test_mirror_rows_read_the_captured_branches_and_linear_history(tmp_path: Path) -> None:
     """F11 refuses extra branches and F30 needs linear history once a mirror is captured."""
     mirror = RemoteFacts(present=True, branches=frozenset({"main", "feature"}), linear=False)
