@@ -3244,7 +3244,7 @@ RigorFoundry — link to the repository in the header of the site
 serialised-schema compatibility contract. The command reads no repository,
 performs no network access, and writes no files. See the
 <a href="../stable-contract-1.0/">1.0 stable compatibility contract</a> for the stability,
-deprecation, and migration rules. Source metadata declares <code>1.0.0</code>; the
+deprecation, and migration rules. Source metadata declares <code>1.1.0</code>; the
 installed command reports the version of the package actually installed.
 Publication requires separate release gates and owner authorisation.</p>
 <p>Install from a verified source checkout during the migration:</p>
@@ -3256,7 +3256,7 @@ Publication requires separate release gates and owner authorisation.</p>
 .venv/bin/rigor --version
 </code></pre>
 <p><code>rigor --version</code> prints the canonical package identity, for example
-<code>rigor 1.0.0</code> for this source version, without requiring a subcommand.</p>
+<code>rigor 1.1.0</code> for this source version, without requiring a subcommand.</p>
 <p>The distributed GitHub Action and pre-commit hook invoke this same installed
 CLI with explicit paths. They expose observe, ratchet, and zero gate modes but
 do not expose <code>promote --apply</code>; see <a href="../integrations/">Consumer integrations</a>.</p>

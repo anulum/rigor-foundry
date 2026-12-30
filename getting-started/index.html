@@ -2600,19 +2600,17 @@ RigorFoundry — link to the repository in the header of the site
 <p>This tutorial creates an adopter-owned policy and private work ledger without
 letting RigorFoundry guess their locations or overwrite existing project data.</p>
 <h2 id="install-and-identify-the-tool">Install and identify the tool<a class="headerlink" href="#install-and-identify-the-tool" title="Permanent link">&para;</a></h2>
-<p>On a POSIX runtime, install the published <code>1.0.0</code> wheel:</p>
-<pre><code class="language-bash">python -m pip install &quot;rigor-foundry==1.0.0&quot;
+<p>Install the published <code>1.1.0</code> wheel:</p>
+<pre><code class="language-bash">python -m pip install &quot;rigor-foundry==1.1.0&quot;
 rigor --version
 </code></pre>
-<p>The expected output is <code>rigor 1.0.0</code>. The published wheel imports the POSIX
-<code>fcntl</code> module during startup and fails on native Windows. On native Windows,
-install a wheel built from a verified source revision with Windows support.
+<p>The expected output is <code>rigor 1.1.0</code>. Releases before 1.1.0 import the POSIX
+<code>fcntl</code> module during startup and fail on native Windows.
 Keep the wheel's SHA-256 and its runtime dependency lock together so you can
-reinstall the working build. A source-built wheel can also report <code>rigor 1.0.0</code>.</p>
+reinstall the working build. A source-built wheel can also report <code>rigor 1.1.0</code>.</p>
 <p>Before replacing an installation, retain the exact working wheel and its
 dependency lock, along with the tracked policy and its reports. Restore the
-wheel and its matching lock together when rolling back. On native Windows,
-restore the Windows-capable wheel.</p>
+wheel and its matching lock together when rolling back.</p>
 <h2 id="declare-private-paths-first">Declare private paths first<a class="headerlink" href="#declare-private-paths-first" title="Permanent link">&para;</a></h2>
 <p>From the root of the Git worktree, create the parent of the internal ledger and
 make Git ignore the exact internal namespace. The policy itself must remain
