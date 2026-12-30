@@ -48,7 +48,8 @@ the version. The fourth writes the section and removes the fragments. The last o
 a fragment is left or the version has no section. The release workflow repeats it for the tag,
 and the section becomes the text of the release on GitHub. GitHub takes 125,000 characters
 and shows each line end as a line break. So `--notes FILE` joins the lines of an entry, and a
-fragment holds no code block.
+fragment holds no code block. When the section is longer, the text holds the first sentence of
+each entry and a link to the whole section. So let the first sentence say what changes.
 
 Search the pages for the version before (`git grep -nF 'A.B.C' -- '*.md'`). The install command
 in `README.md` must name the new one, or the check of the wheel refuses the build. Read each

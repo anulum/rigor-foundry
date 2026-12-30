@@ -14,7 +14,8 @@ release.
 
 The newest section of ``CHANGELOG.md`` is the version of ``pyproject.toml``, so nobody can
 write an entry past the fragments. With ``--release VERSION`` no fragment may be left either.
-``--notes FILE`` writes the newest section as the text of the release on GitHub.
+``--notes FILE`` writes the newest section as the text of the release on GitHub, or the first
+sentence of each entry when the section is too long for that.
 
 The patterns of the header and of the links, and the check for a release, come from the
 fragment check of SYNAPSE CHANNEL and keep its licence.
@@ -52,6 +53,13 @@ _WRAPPED: Final = re.compile(r"(?<=\S)\n +(?!- )(?=\S)")
 """A line end inside a paragraph of a list entry, with the indentation of the next line."""
 _NOTES_LIMIT: Final = 125_000
 """The characters that GitHub takes as the text of a release."""
+_FIRST_SENTENCE: Final = re.compile(r"- (?:`[^`]*`|.)*?(?=[.:](?:\s|$)|$)")
+"""An entry up to the end of its first sentence; code in it does not end the sentence."""
+_SHORTENED: Final = (
+    "GitHub does not take the whole text of this release. Here stands the first sentence of each "
+    "entry; [the changelog](https://github.com/anulum/rigor-foundry/blob/v{}/CHANGELOG.md) has "
+    "the rest."
+)
 
 
 def newest_section(root: Path = ROOT) -> str:
@@ -87,10 +95,21 @@ def release_notes(section: str) -> str:
     -------
     str
         The entries with one line for each paragraph, because GitHub shows every line end
-        of a release text as a line break.
+        of a release text as a line break. When GitHub would not take that text, each entry
+        has its first sentence only, below a link to the whole section.
     """
-    _, _, entries = section.strip().partition("\n")
-    return _WRAPPED.sub(" ", entries.strip()) + "\n"
+    heading, _, entries = section.strip().partition("\n")
+    text = _WRAPPED.sub(" ", entries.strip()) + "\n"
+    if len(text) <= _NOTES_LIMIT:
+        return text
+    version = heading.partition("[")[2].partition("]")[0]
+    short = [_SHORTENED.format(version)]
+    for line in text.splitlines():
+        if line.startswith("### "):
+            short.append(f"\n{line}\n")
+        elif line.startswith("- "):
+            short.append(f"{_FIRST_SENTENCE.findall(line)[0]}.")
+    return "\n".join(short) + "\n"
 
 
 def fragment_reports(name: str, text: str, draft: str) -> list[str]:

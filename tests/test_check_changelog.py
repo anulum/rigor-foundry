@@ -216,22 +216,40 @@ def test_the_text_of_a_release_keeps_its_paragraphs() -> None:
     assert release_notes("") == "\n"
 
 
-@pytest.mark.parametrize(("extra", "refused"), [(0, False), (1, True)])
-def test_a_text_that_github_would_cut_is_refused(
-    tmp_path: Path, extra: int, refused: bool
-) -> None:
+def test_a_long_text_keeps_the_first_sentence_of_each_entry() -> None:
+    """The whole text stays while GitHub takes it; one character more and it is shortened."""
+    entries = (
+        "### Added\n\n- `a.b c. d` reads 1.5 files. It\n  writes none.\n  - Part.\n- These went:\n"
+        "  - One.\n\n  A paragraph.\n- No end\n\n### Fixed\n\n- "
+    )
+    joined = entries.replace("It\n  writes", "It writes")
+    for extra in (0, 1):
+        last = "b" * (125_000 + extra - len(joined) - len("c. Dd.\n"))
+        section = f"\n## [1.1.0] - 2027-01-02\n\n{entries}{last}c. Dd.\n"
+        notes = release_notes(section)
+        if not extra:
+            assert notes == f"{joined}{last}c. Dd.\n"
+    assert notes == (
+        "GitHub does not take the whole text of this release. Here stands the first sentence of "
+        "each entry; [the changelog](https://github.com/anulum/rigor-foundry/blob/v1.1.0/"
+        "CHANGELOG.md) has the rest.\n\n### Added\n\n- `a.b c. d` reads 1.5 files.\n"
+        f"- These went.\n- No end.\n\n### Fixed\n\n- {last}c.\n"
+    )
+
+
+@pytest.mark.parametrize("refused", [False, True])
+def test_a_text_that_github_would_cut_is_refused(tmp_path: Path, refused: bool) -> None:
     """The limit holds for the fragments of the next release and for the released section.
 
     Parameters
     ----------
     tmp_path : Path
         Where the repositories are.
-    extra : int
-        The characters above the limit.
     refused : bool
-        Whether the text is too long.
+        Whether one sentence alone is too long; otherwise the text has the last allowed size.
     """
-    entry = "- " + "a" * (125_000 + extra - len("### Added\n\n- \n")) + "\n"
+    around = "### Added\n\n- \n"
+    entry = "- " + "a" * (125_000 if refused else 125_000 - len(around)) + "\n"
     ahead = _repository(tmp_path / "ahead", **{"+a.added.md": f"{_HEADER}{entry}"})
     section = f"\n## [1.1.0] - 2027-01-02\n\n### Added\n\n{entry}"
     done = _repository(
@@ -239,7 +257,9 @@ def test_a_text_that_github_would_cut_is_refused(
         version="1.1.0",
         changelog=_RELEASED.replace(_MARKER, f"{_MARKER}{section}"),
     )
-    text = f"the text of the release has {125_000 + extra} characters and GitHub takes 125000"
+    size = len(release_notes(section))
+    assert (size > 125_000) is refused
+    text = f"the text of the release has {size} characters and GitHub takes 125000"
     expected = (text,) if refused else ()
     assert changelog_reports(ahead.root) == expected
     assert changelog_reports(done.root, release="1.1.0") == expected
