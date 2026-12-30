@@ -1,7 +1,7 @@
 # 1.0 stable compatibility contract
 
 RigorFoundry carries one digest-bound compatibility manifest targeting
-`1.0.0`, the version declared by the current source metadata. Retrieve it from
+`1.0.0`, the first release that holds it. Retrieve it from
 an installed wheel without consulting the source tree:
 
 ```console

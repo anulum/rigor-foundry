@@ -7,7 +7,7 @@
       },
       "properties": {
         "rigorFoundry/branch": "main",
-        "rigorFoundry/canonicalDocumentDigest": "95839f89b28dac009a3211d41131c9d03d2415c40e850d21bfc18e128ffdc945",
+        "rigorFoundry/canonicalDocumentDigest": "6f4bd469b8961dcf0c5e9b60b959b01c86d8dbe1906915b32b799235cd032469",
         "rigorFoundry/consumerProfile": "github-code-scanning",
         "rigorFoundry/gitObjectFormat": "sha1",
         "rigorFoundry/head": "ebdd2e6c79b452e03939b1ed69daa3bd9959bbaa",
@@ -3742,7 +3742,7 @@
               }
             }
           ],
-          "semanticVersion": "1.0.0"
+          "semanticVersion": "1.1.0"
         }
       }
     }

@@ -5,23 +5,21 @@ letting RigorFoundry guess their locations or overwrite existing project data.
 
 ## Install and identify the tool
 
-On a POSIX runtime, install the published `1.0.0` wheel:
+Install the published `1.1.0` wheel:
 
 ```bash
-python -m pip install "rigor-foundry==1.0.0"
+python -m pip install "rigor-foundry==1.1.0"
 rigor --version
 ```
 
-The expected output is `rigor 1.0.0`. The published wheel imports the POSIX
-`fcntl` module during startup and fails on native Windows. On native Windows,
-install a wheel built from a verified source revision with Windows support.
+The expected output is `rigor 1.1.0`. Releases before 1.1.0 import the POSIX
+`fcntl` module during startup and fail on native Windows.
 Keep the wheel's SHA-256 and its runtime dependency lock together so you can
-reinstall the working build. A source-built wheel can also report `rigor 1.0.0`.
+reinstall the working build. A source-built wheel can also report `rigor 1.1.0`.
 
 Before replacing an installation, retain the exact working wheel and its
 dependency lock, along with the tracked policy and its reports. Restore the
-wheel and its matching lock together when rolling back. On native Windows,
-restore the Windows-capable wheel.
+wheel and its matching lock together when rolling back.
 
 ## Declare private paths first
 

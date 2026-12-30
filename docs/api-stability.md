@@ -13,7 +13,7 @@ manifest = public_api_manifest()
 The broader 1.0 Python, CLI, and serialised-schema boundary is exposed
 by `rigor contract` and documented in the
 [1.0 stable compatibility contract](stable-contract-1.0.md). Source metadata
-declares package version `1.0.0`. The manifest describes compatibility; release
+declares package version `1.1.0`. The manifest describes compatibility; release
 authorisation and registry availability require separate evidence.
 
 The provisional `policy-check` CLI command reports repository policy

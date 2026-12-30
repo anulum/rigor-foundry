@@ -27,7 +27,7 @@ RigorFoundry inventories Git-tracked repository content, emits reproducible
 audit candidates, binds review decisions to exact evidence, and prepares
 remediation inputs without treating static heuristics as defect verdicts.
 
-> **Source status:** package version `1.0.0`; rule activation is evidence-bound.
+> **Source status:** package version `1.1.0`; rule activation is evidence-bound.
 > The [released calibration cohort](docs/calibration-evidence-1.0.md) qualifies
 > `AS001-dynamic-code-execution` under its frozen policy. Other rules in that
 > cohort remain in probation; this is not an activation grant for every adopter.
@@ -119,12 +119,11 @@ After the exact version appears in the
 it with:
 
 ```bash
-python -m pip install "rigor-foundry==1.0.0"
+python -m pip install "rigor-foundry==1.1.0"
 ```
 
-The published `1.0.0` wheel requires a POSIX runtime. For native Windows, use a
-wheel built from a verified revision that includes Windows support. Retain that
-wheel and its runtime dependency lock for recovery. See the
+The wheel runs on POSIX systems and on Windows x64; releases before 1.1.0 need a
+POSIX system. Retain the wheel and its runtime dependency lock for recovery. See the
 [installation and rollback notes](docs/getting-started.md#install-and-identify-the-tool).
 
 ## Quick start from source
@@ -193,7 +192,7 @@ stable/provisional top-level import inventory and deprecation policy are
 documented in [Public API stability](docs/api-stability.md).
 The 1.0 command and serialised-protocol freeze is documented in the
 [1.0 stable compatibility contract](docs/stable-contract-1.0.md). The source
-metadata declares `1.0.0`; a published release requires its separate release
+metadata declares `1.1.0`; a published release requires its separate release
 gates and owner authorisation. Check the registry for an installable version.
 
 The [offline CRA preparation guide](docs/cra-reporting.md) documents the exact

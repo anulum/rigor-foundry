@@ -14,8 +14,8 @@
 # last-reviewed is refreshed at each release cut and whenever this file changes.
 header:
   schema-version: 2.2.0
-  last-updated: '2026-12-20'
-  last-reviewed: '2026-12-20'
+  last-updated: '2026-12-30'
+  last-reviewed: '2026-12-30'
   url: https://github.com/anulum/rigor-foundry/blob/main/SECURITY-INSIGHTS.yml
   comment: Security Insights for RigorFoundry, maintained in the repository it describes.
 project:

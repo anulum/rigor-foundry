@@ -18,7 +18,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "rigor-foundry"
-version = "1.0.0"
+version = "1.1.0"
 description = "Evidence-bound codebase transformation"
 readme = "README.md"
 license = "Apache-2.0 AND AGPL-3.0-or-later"
