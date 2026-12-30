@@ -135,6 +135,9 @@ def test_an_empty_repository_is_measured_without_inventing_markers(tmp_path: Pat
     [
         ("mkdocs.yml", "mkdocs build --strict", "y"),
         ("mkdocs.yml", "mkdocs build -f x.yml --strict --site-dir out", "y"),
+        ("zensical.toml", "zensical build --clean --strict", "y"),
+        ("mkdocs.yml", "zensical build --strict", "y"),
+        ("zensical.toml", "zensical build", "gap"),
         # MkDocs counts no warning when it is quiet, so nothing can stop this build.
         ("mkdocs.yml", "mkdocs build --strict --quiet", "gap"),
         ("mkdocs.yml", "mkdocs build --strict -q", "gap"),
@@ -148,7 +151,7 @@ def test_an_empty_repository_is_measured_without_inventing_markers(tmp_path: Pat
 def test_a_strict_build_of_the_site_can_fail(
     tmp_path: Path, site: str, command: str, status: str
 ) -> None:
-    """A site of MkDocs needs a build that a broken link stops."""
+    """A site of MkDocs or Zensical needs a build that a broken link stops."""
     files = {site: "", "Makefile": f"docs:\n\t{command}\n"}
     assert dict(F_ROWS)["F26"](_view(tmp_path / "site", files)) == status
 

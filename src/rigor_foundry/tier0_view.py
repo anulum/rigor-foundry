@@ -41,7 +41,7 @@ Status = str
 """One cell status of the profile's vocabulary (``y``, ``gap``, ``pending``, ``n/a``, ...)."""
 
 CONFIG_FILE = re.compile(
-    r"(\.github/.+|pyproject\.toml|\.pre-commit-config\.yaml|Makefile|noxfile\.py|tox\.ini|justfile|mkdocs\.ya?ml"
+    r"(\.github/.+|pyproject\.toml|\.pre-commit-config\.yaml|Makefile|noxfile\.py|tox\.ini|justfile|mkdocs\.ya?ml|zensical\.toml"
     r"|deny\.toml|([^/]+/)*Cargo\.toml|([^/]+/)?package\.json|clients/[^/]+/package\.json|tools/[^/]+\.(sh|py)"
     r"|scripts/[^/]+\.(sh|py)|docs/(.+/)?conf\.py|docs/(.+/)?Makefile|\.cargo/config\.toml|clippy\.toml|rust-toolchain\.toml"
     r"|requirements[^/]*\.in|typos\.toml|_typos\.toml|\.vale\.ini|\.yamllint(\.ya?ml)?|\.markdownlint[^/]*"
@@ -243,7 +243,7 @@ class Tier0View:
     @property
     def site(self) -> bool:
         """Return whether a documentation site is configured."""
-        return self.file(r"(^|/)mkdocs\.ya?ml$|^docs/(.+/)?conf\.py$")
+        return self.file(r"(^|/)(mkdocs\.ya?ml|zensical\.toml)$|^docs/(.+/)?conf\.py$")
 
 
 _SAME_LINE = r"[^\n]"

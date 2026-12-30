@@ -46,7 +46,9 @@ from rigor_foundry.tier0_view import (
 _QUIET: Final = r"\s(?:-q|--quiet)\b"
 _OF_COMMAND: Final = r"[^\n&;|]"
 STRICT_SITE_BUILD: Final = (
-    words_in_order("mkdocs build", r"--strict\b", between=rf"(?!{_QUIET}){_OF_COMMAND}")
+    words_in_order(
+        "(?:mkdocs|zensical) build", r"--strict\b", between=rf"(?!{_QUIET}){_OF_COMMAND}"
+    )
     + rf"(?!{_OF_COMMAND}{{0,200}}{_QUIET})"
 )
 """A build of a site that a warning stops.

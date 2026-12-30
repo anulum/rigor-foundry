@@ -24,11 +24,11 @@ from .jcs import load_json_document
 from .release_commit import bound_document
 from .tier0_view import LINE_START, Tier0View, all_hold, when_read
 
-_MKDOCS: Final = re.compile(r"(?:.*/)?mkdocs\.ya?ml")
+_MKDOCS: Final = re.compile(r"(?:.*/)?(?:mkdocs\.ya?ml|zensical\.toml)")
 _SPHINX: Final = re.compile(r"docs/(?:.+/)?conf\.py")
-_FOLDER: Final = r":[ \t]*[\"']?([^\"'\s#]+)"
+_FOLDER: Final = r"[ \t]*[:=][ \t]*[\"']?([^\"'\s#]+)"
 _DOCS_DIR: Final = re.compile(rf"^docs_dir{_FOLDER}", re.MULTILINE)
-_CUSTOM_DIR: Final = re.compile(rf"^[ \t]+custom_dir{_FOLDER}", re.MULTILINE)
+_CUSTOM_DIR: Final = re.compile(rf"^[ \t]*custom_dir{_FOLDER}", re.MULTILINE)
 _SCRIPT: Final = re.compile(
     r"<script\b(?P<attributes>[^<>]*)>(?P<block>.*?)(?:</script|\Z)", re.IGNORECASE | re.DOTALL
 )
@@ -114,8 +114,8 @@ def _json_object(data: bytes, name: str) -> dict[str, object]:
 def _site_folders(view: Tier0View) -> Iterator[str]:
     """Return the folders that a documentation site is built from.
 
-    MkDocs names its pages and its own templates in its configuration; the pages stand in
-    ``docs`` when it names none. Sphinx has its pages beside ``conf.py``.
+    MkDocs and Zensical name the pages and the own templates in their configuration; the
+    pages stand in ``docs`` when it names none. Sphinx has its pages beside ``conf.py``.
     """
     for path in view.committed.files:
         beside = posixpath.dirname(path)
