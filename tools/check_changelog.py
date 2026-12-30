@@ -55,8 +55,8 @@ _WRAPPED: Final = re.compile(r"(?<=\S)\n +(?!- )(?=\S)")
 """A line end inside a paragraph of a list entry, with the indentation of the next line."""
 _NOTES_LIMIT: Final = 125_000
 """The characters that GitHub takes as the text of a release."""
-_FIRST_SENTENCE: Final = re.compile(r"- (?:`[^`]*`|.)*?(?=[.:](?:\s|$)|$)")
-"""An entry up to the end of its first sentence; code in it does not end the sentence."""
+_SENTENCE_END: Final = re.compile(r"`[^`]*`|([.:])(?:\s|$)")
+"""The end of a sentence, or a piece of code, in which no sentence ends."""
 _NAMED: Final = re.compile(r"\brigor ([a-z][\w-]*)|\brigor_foundry\.(\w+)|\btools\.(\w+)")
 """A command of the package, a module of it or a program of the repository."""
 _ABOUT_A_RELEASE: Final = ("changed", "deprecated", "fixed", "removed")
@@ -89,6 +89,12 @@ def newest_section(root: Path = ROOT) -> str:
     return _NEXT_SECTION.split(parts[0])[0] if len(parts) == 1 else ""
 
 
+def _first_sentence(entry: str) -> str:
+    """Return an entry up to the end of its first sentence, without its last sign."""
+    ends = (found.start() for found in _SENTENCE_END.finditer(entry) if found[1])
+    return entry[: next(ends, len(entry))]
+
+
 def release_notes(section: str) -> str:
     """Return a section of the changelog as the text of a release on GitHub.
 
@@ -114,7 +120,7 @@ def release_notes(section: str) -> str:
         if line.startswith("### "):
             short.append(f"\n{line}\n")
         elif line.startswith("- "):
-            short.append(f"{_FIRST_SENTENCE.findall(line)[0]}.")
+            short.append(f"{_first_sentence(line)}.")
     return "\n".join(short) + "\n"
 
 
@@ -177,9 +183,7 @@ def unreleased_reports(root: Path = ROOT) -> tuple[str, ...]:
 
 def _named_first(text: str) -> list[str]:
     """Return the names of this product in the first sentence of each entry."""
-    firsts = [
-        _FIRST_SENTENCE.findall(line)[0] for line in text.splitlines() if line.startswith("- ")
-    ]
+    firsts = [_first_sentence(line) for line in text.splitlines() if line.startswith("- ")]
     return ["".join(names) for names in _NAMED.findall("\n".join(firsts))]
 
 

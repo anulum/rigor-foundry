@@ -220,7 +220,7 @@ def test_a_long_text_keeps_the_first_sentence_of_each_entry() -> None:
     """The whole text stays while GitHub takes it; one character more and it is shortened."""
     entries = (
         "### Added\n\n- `a.b c. d` reads 1.5 files. It\n  writes none.\n  - Part.\n- These went:\n"
-        "  - One.\n\n  A paragraph.\n- No end\n\n### Fixed\n\n- "
+        "  - One.\n\n  A paragraph.\n- No end\n- One ` alone. Two.\n\n### Fixed\n\n- "
     )
     joined = entries.replace("It\n  writes", "It writes")
     for extra in (0, 1):
@@ -233,7 +233,7 @@ def test_a_long_text_keeps_the_first_sentence_of_each_entry() -> None:
         "GitHub does not take the whole text of this release. Here stands the first sentence of "
         "each entry; [the changelog](https://github.com/anulum/rigor-foundry/blob/v1.1.0/"
         "CHANGELOG.md) has the rest.\n\n### Added\n\n- `a.b c. d` reads 1.5 files.\n"
-        f"- These went.\n- No end.\n\n### Fixed\n\n- {last}c.\n"
+        f"- These went.\n- No end.\n- One ` alone.\n\n### Fixed\n\n- {last}c.\n"
     )
 
 
