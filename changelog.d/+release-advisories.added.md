@@ -10,4 +10,4 @@ RigorFoundry — unreleased change
 
 - A release that fixes a vulnerability of RigorFoundry itself carries the advisory as a
   CSAF 2.0 document with CVSS v3.1 and v4.0 scores and the SSVC decision. The entries stand
-  in the reviewed register `.github/security-advisories.json`, which is empty now.
+  in the reviewed register `.github/security-advisories.json`.

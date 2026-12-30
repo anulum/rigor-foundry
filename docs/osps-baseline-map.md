@@ -131,7 +131,7 @@ direct commit to `main` is possible and is used (AC-03.01), which every level re
 | VM-01.01 | 2–3 | Coordinated disclosure with a time to answer | [SECURITY.md][security-policy] describes the disclosure. | It promises no time for an answer. |
 | VM-02.01 | 1 | A security contact | [SECURITY.md][security-policy] and [SECURITY-INSIGHTS.yml][insights]. | — |
 | VM-03.01 | 2–3 | A private way to report | An email address, and the private form at GitHub, which is switched on. | — |
-| VM-04.01 | 2–3 | Published vulnerabilities | The [advisory register][advisories] is empty. Releases after 1.0.0 will publish each entry as a CSAF document. | — |
+| VM-04.01 | 2–3 | Published vulnerabilities | The [advisory register][advisories] holds one. Releases after 1.0.0 will publish each entry as a CSAF document, and GitHub shows it as an advisory of the repository. | — |
 | VM-04.02 | 3 | Vulnerabilities that do not affect the project | Releases after 1.0.0 will carry them with a reason ([build_release_vex.py][vex]). | Release 1.0.0 has no such document. |
 | VM-05.01 | 3 | A limit for findings in dependencies | A vulnerability that an audit finds fails its job. A waiver is for development packages of the editor and ends after seven days ([SECURITY.md][security-policy]). | No limit is set for findings about licences. |
 | VM-05.02 | 3 | Findings are settled before a release | A vulnerability without a reviewed analysis stops the build of a release ([build_release_vex.py][vex]). | As in VM-05.01 for licences. |

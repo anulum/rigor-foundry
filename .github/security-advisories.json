@@ -1,3 +1,30 @@
 {
-  "advisories": []
+  "advisories": [
+    {
+      "id": "GHSA-4q38-vm58-w99f",
+      "cve": null,
+      "title": "An audited repository can start a program through its own Git configuration",
+      "description": "RigorFoundry asks Git about the repository that it audits. When the .git/config of that repository named a program as a content filter, or as the program for a connection in a repository that calls itself a partial clone, Git could start it with the rights of the person who runs the audit. A clone does not bring such a configuration along; an unpacked archive or a shared directory does.",
+      "cwe": {
+        "id": "CWE-829",
+        "name": "Inclusion of Functionality from Untrusted Control Sphere"
+      },
+      "introduced": "0.1.0",
+      "fixed": "1.1.0",
+      "cvss_v3": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+      "cvss_v4": {
+        "vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:P/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+        "score": 8.5
+      },
+      "cvss_v4_threat": null,
+      "ssvc": {
+        "exploitation": "public poc",
+        "automatable": "no",
+        "technical_impact": "total",
+        "mission_wellbeing": "low"
+      },
+      "workaround": "Clone the folder first with git clone --no-local and audit the clone, or read the .git/config of the folder and of its submodules before the audit.",
+      "acknowledgments": []
+    }
+  ]
 }

@@ -168,7 +168,7 @@ December 2025. This page does not map it.
 
 | Task | Today | Open |
 | --- | --- | --- |
-| RV.2.1 | An entry in the [advisory register][advisories] needs CVSS v3.1 and v4.0 and the decision of CISA's SSVC table. [build_release_csaf.py][csaf] refuses a wrong one. | The register is empty, so no vulnerability has gone through it yet. |
+| RV.2.1 | An entry in the [advisory register][advisories] needs CVSS v3.1 and v4.0 and the decision of CISA's SSVC table. [build_release_csaf.py][csaf] refuses a wrong one. | The register holds one advisory, which release 1.1.0 repairs. |
 | RV.2.2 | A known vulnerability of a component without a reviewed analysis stops a release ([build_release_vex.py][vex]). Releases after 1.0.0 will publish each repaired vulnerability of RigorFoundry as a CSAF document. | No time limits by severity are set. No release has used these steps yet. |
 
 ### Analyze Vulnerabilities to Identify Their Root Causes (RV.3)

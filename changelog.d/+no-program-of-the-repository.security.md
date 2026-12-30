@@ -13,6 +13,8 @@ RigorFoundry — unreleased change
   rights of the person who runs the audit: a content filter (`filter.<name>`) when Git had to
   compare a tracked file again, and the program for a connection (`core.sshCommand`) when an
   object was missing and the repository called itself a partial clone.
+  [GHSA-4q38-vm58-w99f](https://github.com/anulum/rigor-foundry/security/advisories/GHSA-4q38-vm58-w99f)
+  describes it and names a workaround.
   - A clone does not bring such a configuration along. This concerns a folder that came in
     another way, such as an unpacked archive or a shared directory.
   - Filters of submodules and programs for signatures are switched off too, and the GitHub Action

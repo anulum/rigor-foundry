@@ -336,8 +336,8 @@ says.
 A release that fixes a vulnerability of RigorFoundry itself also carries
 `rigor-foundry-ghsa-….json`, one CSAF 2.0 document for each advisory. It names the
 affected and the fixed versions, the CVSS v3.1 and v4.0 scores and the decision of CISA's
-SSVC table. It is made from the reviewed register `.github/security-advisories.json`, which
-is empty as long as there is no advisory. An entry has these fields:
+SSVC table. It is made from the reviewed register `.github/security-advisories.json`. An
+entry has these fields:
 
 ```json
 {
