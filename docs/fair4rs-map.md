@@ -63,7 +63,7 @@ it. The source calls them aspirational and sets no levels.
 
 | Principle | Subject | Today | Open |
 | --- | --- | --- | --- |
-| R1. | Many accurate attributes | Keywords stand in every metadata file, and `pyproject.toml` has classifiers. A page of its own describes each part ([Architecture](architecture.md)). | The classifier still says "Pre-Alpha", which does not fit a stable release. The keywords of `pyproject.toml` and `CITATION.cff` differ. |
+| R1. | Many accurate attributes | Keywords stand in every metadata file, and `pyproject.toml` has classifiers. A page of its own describes each part ([Architecture](architecture.md)). | The keywords of `pyproject.toml` and `CITATION.cff` differ. |
 | R1.1. | A clear licence | [LICENSE][licence] holds the text of Apache-2.0. Some modules have the second licence that the [README][readme] names. The header of a file or [REUSE.toml][reuse] says which one the file has, with an identifier of SPDX. | `.zenodo.json` names Apache-2.0 alone. |
 | R1.2. | Where the software comes from | The Git history and the [changelog][changelog] say what changed, and [CONTRIBUTORS.md][contributors] who works on it. A release after 1.0.0 will carry a signed provenance for every file ([build-release.yml][build-release]). | The history holds commits without a signature. |
 | R2. | References to other software | [runtime.txt][runtime-lock] names every package that the program needs without its extras, with version and digests. `codemeta.json` names the direct ones by package URL, and a release carries a CycloneDX inventory ([Validation](validation.md)). | `CITATION.cff` and `.zenodo.json` name none. |

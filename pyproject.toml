@@ -28,7 +28,7 @@ authors = [
     { name = "Miroslav Šotek", email = "protoscience@anulum.li" },
 ]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
