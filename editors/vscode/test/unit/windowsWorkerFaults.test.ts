@@ -13,8 +13,9 @@
  * fault injection is admitted so the worker reaches 100 % coverage without exemptions). A real
  * test is impossible because a correct Windows host does not fail guard release or the CLI runner
  * on request; the nearest real behaviour runs on a Windows host in `windowsWorker.test.ts` (real
- * stdout closure and native read recovery) and `windowsWorkerRefusals.test.ts` (real refusals of
- * the real worker process).
+ * stdout closure and native read recovery), `windowsWorkerHandoff.test.ts` (a real pair that is
+ * validated and cleaned) and `windowsWorkerRefusals.test.ts` (real refusals of the real worker
+ * process).
  * @module
  */
 
@@ -96,12 +97,12 @@ function content(leaf: string): Buffer {
   return bytes;
 }
 
-/** Restore one correct host. */
+/** Restore a host whose guards are correct and whose CLI cannot be started. */
 function reset(): void {
   const fresh: Behaviour = {
     read: (leaf) => content(leaf),
     closeFile: () => undefined,
-    run: () => Promise.resolve({ code: 0, stdout: Buffer.from("ok"), stderr: Buffer.alloc(0) }),
+    run: () => Promise.reject(new Error("spawn refused")),
     inputFailure: undefined,
   };
   behaviour = fresh;
@@ -138,7 +139,6 @@ const directory: Record<string, unknown> = {
 const parent: Record<string, unknown> = {
   identity: () => identity(1n),
   child: () => directory,
-  discardChild: (): void => undefined,
   close: (): void => undefined,
 };
 
@@ -342,7 +342,6 @@ void test("a non-Error failure of standard input is reported as a worker failure
 
 // S: owner decision 2026-12-15 (ABI fault injection); injects an Error runner failure.
 void test("an Error runner failure keeps its own message as the diagnostic", async () => {
-  set("run", () => Promise.reject(new Error("spawn refused")));
   const outcome = await run(validateRequest(), frame({ kind: "ack" }));
   const result = outcome.frames.at(-1);
   assert.ok(result);
@@ -351,20 +350,4 @@ void test("an Error runner failure keeps its own message as the diagnostic", asy
     message: "RigorFoundry CLI could not be started",
     diagnostic: "spawn refused",
   });
-});
-
-void test("a cleanup whose guards all release reports the pair cleaned", async () => {
-  const outcome = await run(cleanupRequest());
-  assert.equal(outcome.exitCode, undefined, outcome.diagnostic);
-  assert.deepEqual(outcome.frames, [{ kind: "cleaned", payloadBytes: 0 }]);
-});
-
-void test("a validation whose guards read the exact pair runs the CLI and reports its result", async () => {
-  const outcome = await run(validateRequest(), frame({ kind: "ack" }));
-  assert.equal(outcome.exitCode, undefined, outcome.diagnostic);
-  const result = outcome.frames.at(-1);
-  assert.ok(result);
-  assert.equal(result["kind"], "result");
-  assert.equal(result["executionFailure"], null);
-  assert.equal(result["code"], 0);
 });

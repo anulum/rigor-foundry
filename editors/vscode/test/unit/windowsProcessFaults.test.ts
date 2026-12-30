@@ -14,7 +14,9 @@
  * the shipped code. A real test is impossible because a live Windows host does not fail
  * CreateProcess, job accounting or handle release on request; the nearest real behaviour runs
  * on a Windows host in `windowsProcess.test.ts` (real pipes, early closure, process reaping and
- * recovery) and `windowsResources.test.ts` (real NTFS handles and native API results).
+ * recovery), `windowsProcessRealFaults.test.ts` (a lookup that fails, an image that changes, an
+ * input that stays pending) and `windowsResources.test.ts` (real NTFS handles and native API
+ * results).
  * @module
  */
 
@@ -63,14 +65,12 @@ type WriteCallback = (error: unknown, success: number) => void;
 interface Behaviour {
   /** Result of `stat` for the resolved executable. */
   stat: (file: string) => Promise<{ isFile: () => boolean }>;
-  /** Close result of one native handle. */
-  closeHandle: (handle: bigint) => number;
   /** Job assignment result. */
   assignJob: () => number;
   /** Native image path written by the image query. */
   processImage: () => string;
-  /** Asynchronous write behaviour. */
-  write: (bytes: Buffer, count: number[], callback: WriteCallback) => void;
+  /** Asynchronous write behaviour, stated by every case that has input. */
+  write?: (bytes: Buffer, count: number[], callback: WriteCallback) => void;
   /** Wait result for the leader process. */
   waitForObject: () => number;
   /** Job termination result. */
@@ -125,15 +125,8 @@ function reset(): void {
   clock = 0;
   const fresh: Behaviour = {
     stat: () => Promise.resolve({ isFile: () => true }),
-    closeHandle: () => 1,
     assignJob: () => 1,
     processImage: () => image,
-    write: (bytes, count, callback) => {
-      setImmediate(() => {
-        count[0] = bytes.length;
-        callback(null, 1);
-      });
-    },
     waitForObject: () => 0,
     terminateJob: () => 1,
     terminateProcess: () => 1,
@@ -175,7 +168,7 @@ const abiFake: Record<string, unknown> = {
     readers.push(reader[0] as bigint);
     return 1;
   },
-  closeHandle: (value: bigint): number => behaviour.closeHandle(value),
+  closeHandle: (): number => 1,
   createJob: (): bigint => handle(),
   setJobInformation: (): number => 1,
   initializeAttributes: (
@@ -217,6 +210,7 @@ const abiFake: Record<string, unknown> = {
       _overlapped: null,
       callback: WriteCallback,
     ): void => {
+      assert.ok(behaviour.write, "the case states how its write ends");
       behaviour.write(bytes, count, callback);
     },
   },
@@ -345,15 +339,6 @@ async function refusal(
 
 test.beforeEach(reset);
 
-void test("a non-missing executable lookup failure is rethrown unchanged", async () => {
-  const denied = Object.assign(new Error("access denied"), { code: "EACCES" });
-  set("stat", () => Promise.reject(denied));
-  await assert.rejects(
-    supervisor.runWindowsCommand("C:\\tools\\tool.exe", [], options),
-    (error: unknown) => error === denied,
-  );
-});
-
 // S: owner decision 2026-12-15 (ABI fault injection); injects a non-Error native write failure.
 void test("a non-Error native write failure becomes the input refusal after the loop", async () => {
   set("write", (_bytes, _count, callback) => {
@@ -419,17 +404,6 @@ void test("a failed reply write is retained as the input refusal", async () => {
     },
   });
   assert.equal(failure.message, "native worker input was not written completely");
-});
-
-// S: owner decision 2026-12-15 (ABI fault injection); injects an executable identity change during execution.
-void test("an executable that changes during execution is refused", async () => {
-  let queries = 0;
-  set("imageIdentity", () => {
-    queries += 1;
-    return queries === 1 ? stableIdentity : { ...stableIdentity, written: 2 };
-  });
-  const failure = await refusal();
-  assert.equal(failure.message, "native executable identity changed during execution");
 });
 
 // S: owner decision 2026-12-15 (ABI fault injection); injects a leader the job never received.
@@ -532,34 +506,6 @@ void test("a native wait that throws during cleanup is retained", async () => {
   assert.equal(failure.settled, false);
 });
 
-void test("an input write that never completes retains its resources until it does", async () => {
-  const pending: WriteCallback[] = [];
-  const counts: number[][] = [];
-  let length = 0;
-  set("write", (bytes, count, callback) => {
-    length = bytes.length;
-    counts.push(count);
-    pending.push(callback);
-  });
-  const failure = await refusal({ input: Buffer.from("request") });
-  assert.match(failure.message, /timed out/u);
-  const reasons = (failure.cause as AggregateError).errors.map((error: Error) => error.message);
-  assert.ok(reasons.includes("native input write completion is unconfirmed; resources retained"));
-  const closed: bigint[] = [];
-  set("closeHandle", (value) => {
-    closed.push(value);
-    return 1;
-  });
-  const [count] = counts;
-  const [complete] = pending;
-  assert.ok(count && complete, "the pending write left its count and callback");
-  count[0] = length;
-  complete(null, 1);
-  await new Promise((resolve) => setImmediate(resolve));
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.ok(closed.length > 0, "retained resources are released after the write completes");
-});
-
 // S: owner decision 2026-12-15 (ABI fault injection); injects a non-Error executable lookup failure.
 void test("a non-Error executable lookup failure is rethrown unchanged", async () => {
   const failure = { reason: "not an Error" };
@@ -571,6 +517,8 @@ void test("a non-Error executable lookup failure is rethrown unchanged", async (
   );
 });
 
+// S: owner decision 2026-12-15 (ABI fault injection); injects a job that is not empty yet. A real
+// job empties when the kernel has ended its processes, and no test can say how soon that is.
 void test("a job that empties after one polling interval settles", async () => {
   let queries = 0;
   set("activeProcesses", () => {
@@ -580,12 +528,4 @@ void test("a job that empties after one polling interval settles", async () => {
   const result = await supervisor.runWindowsCommand("C:\\tools\\tool.exe", [], options);
   assert.equal(result.code, 0);
   assert.equal(queries, 2);
-});
-
-void test("a command whose input write completes in full succeeds", async () => {
-  const result = await supervisor.runWindowsCommand("C:\\tools\\tool.exe", [], {
-    ...options,
-    input: Buffer.from("request"),
-  });
-  assert.equal(result.code, 0);
 });
