@@ -3280,8 +3280,8 @@ December 2025. This page does not map it.</p>
 <tbody>
 <tr>
 <td>PW.4.1</td>
-<td>The package declares two runtime dependencies (<a href="https://github.com/anulum/rigor-foundry/blob/main/pyproject.toml">pyproject.toml</a>) and locks them with hashes (<a href="https://github.com/anulum/rigor-foundry/blob/main/requirements/runtime.txt">runtime.txt</a>). A pull request gets a review of its new dependencies (<a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/dependency-review.yml">dependency-review.yml</a>).</td>
-<td>No text says how a new dependency is chosen.</td>
+<td>The package declares two runtime dependencies (<a href="https://github.com/anulum/rigor-foundry/blob/main/pyproject.toml">pyproject.toml</a>) and locks them with hashes (<a href="https://github.com/anulum/rigor-foundry/blob/main/requirements/runtime.txt">runtime.txt</a>). <a href="https://github.com/anulum/rigor-foundry/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> says what to look at before a new dependency comes in. A pull request gets a review of its new dependencies (<a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/dependency-review.yml">dependency-review.yml</a>).</td>
+<td>The rule dates from December 2026. The dependencies that were there before have no written reason.</td>
 </tr>
 <tr>
 <td>PW.4.2</td>
@@ -3291,7 +3291,7 @@ December 2025. This page does not map it.</p>
 <tr>
 <td>PW.4.4</td>
 <td><a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/security.yml">security.yml</a> audits every dependency lock on each push and pull request to <code>main</code> and every week. <a href="https://github.com/anulum/rigor-foundry/blob/main/tests/test_repaired_releases.py">test_repaired_releases.py</a> holds releases whose advisories no audit knows. Trivy scans the container image (<a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/docker.yml">docker.yml</a>).</td>
-<td>No advisory of the extension's lock stands under a waiver at present, as the <a href="https://github.com/anulum/rigor-foundry/blob/main/.github/dependency-waivers.json">register</a> shows. The scanner's package <code>anyio</code> has an advisory without a repaired release (<a href="../security/">Security</a>).</td>
+<td>No advisory of the extension's lock stands under a waiver at present, as the <a href="https://github.com/anulum/rigor-foundry/blob/main/.github/dependency-waivers.json">register</a> shows.</td>
 </tr>
 </tbody>
 </table>
@@ -3413,8 +3413,8 @@ December 2025. This page does not map it.</p>
 <tbody>
 <tr>
 <td>RV.1.1</td>
-<td><a href="https://github.com/anulum/rigor-foundry/blob/main/SECURITY.md">SECURITY.md</a> names two private ways to report. The weekly run of <a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/security.yml">security.yml</a> reads the public advisories for every lock.</td>
-<td>An advisory that stands in no database is found only when somebody reads the page of the package.</td>
+<td><a href="https://github.com/anulum/rigor-foundry/blob/main/SECURITY.md">SECURITY.md</a> names two private ways to report. The weekly run of <a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/security.yml">security.yml</a> reads the public advisories for every lock. A weekly run also asks the repository of every locked package (<a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/upstream-advisories.yml">upstream-advisories.yml</a>).</td>
+<td>A package without a repository on GitHub is only named. An advisory on the website of a project is found only when somebody reads it.</td>
 </tr>
 <tr>
 <td>RV.1.2</td>

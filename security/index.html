@@ -2325,6 +2325,17 @@ RigorFoundry — link to the repository in the header of the site
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#advisories-in-the-repositories-of-the-packages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Advisories in the repositories of the packages
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#expiring-npm-development-waivers" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2489,6 +2500,17 @@ RigorFoundry — link to the repository in the header of the site
   
     <nav class="md-nav" aria-label="Dependency advisory audits">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#advisories-in-the-repositories-of-the-packages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Advisories in the repositories of the packages
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#expiring-npm-development-waivers" class="md-nav__link">
@@ -2701,21 +2723,22 @@ require hashes, avoid installation and fail when dependency collection fails.
 The npm audit includes development dependencies and uses the default failure
 threshold. Advisory findings and registry errors block the jobs, except a finding
 that an unexpired waiver in <code>.github/dependency-waivers.json</code> covers (see below).</p>
-<p>The extension's lock overrides glob to 15.0.5 and minimatch to 11.0.14 for every
+<p>The extension's lock overrides glob to 15.0.14 and minimatch to 11.0.31 for every
 development tool that requires them, fixing GHSA-3g3m-2fjr-6pw4,
 GHSA-qxr8-q827-836c, GHSA-hp5p-9wvv-f553, GHSA-c2rc-mfgr-7g6v and
 GHSA-ph72-6qx5-m2gq in glob and GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw,
-GHSA-c859-jr93-m5j4, GHSA-2mvf-44v5-7m6v, GHSA-49wm-jrhm-7jr8 and
-GHSA-x3pc-7mcg-p4r2 in minimatch on those paths. cross-spawn is locked at 7.1.2 inside
-ESLint's declared range (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh) and needs no
-override. The typedoc 0.28.20 command searches for its source files with minimatch's
-<code>matchOne</code>, which minimatch 11 made private
+GHSA-c859-jr93-m5j4, GHSA-2mvf-44v5-7m6v, GHSA-49wm-jrhm-7jr8,
+GHSA-x3pc-7mcg-p4r2 and GHSA-j45f-28x4-x885 in minimatch on those paths.
+cross-spawn is locked at 7.1.2 inside ESLint's declared range
+(GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh) and needs no override. The typedoc
+0.28.20 command searches for its source files with minimatch's <code>matchOne</code>, which
+minimatch 11 made private
 (<a href="https://github.com/TypeStrong/typedoc/issues/3150">TypeStrong/typedoc#3150</a>).
 <code>editors/vscode/scripts/build-api-docs.mjs</code> therefore hands typedoc the files of the
 TypeScript project through its public interface, and the search does not run.
 <code>tests/test_editor_dependency_overrides.py</code> pins the override set
 and fails if a package resolves an unpatched copy. The npm audit does not
-report the advisories that six further packages repair in the lock;
+report the last of these advisories, nor those that six further packages repair;
 <code>tests/test_repaired_releases.py</code> names them and holds the releases. None of these
 development tools is packaged into the extension.</p>
 <p>After these audits <code>python -m tools.check_osv_locks</code> compares all locks with the
@@ -2725,6 +2748,26 @@ and fails on every entry that no active waiver names, on a lock from which the s
 nothing, and when there is no answer. A file <code>osv-scanner.toml</code> beside a lock could hide
 entries, so the scanner gets an empty one in its place. With <code>--database FOLDER</code> the command
 reads a local copy of the database and asks nothing over the network.</p>
+<h3 id="advisories-in-the-repositories-of-the-packages">Advisories in the repositories of the packages<a class="headerlink" href="#advisories-in-the-repositories-of-the-packages" title="Permanent link">&para;</a></h3>
+<p>Some maintainers publish an advisory only in the repository of their package. The databases
+that the checks above read do not have it, so those checks stay silent. The workflow
+<code>upstream-advisories.yml</code> runs <code>python -m tools.check_upstream_advisories</code> every week. It asks
+the registry of each locked package for the repository, and GitHub for the advisories there.</p>
+<ul>
+<li><strong>What fails.</strong> An advisory that names a locked version fails the run. So does one whose
+  affected versions the program cannot read, one under a name that leaves the package open, and
+  a repository that GitHub does not show.</li>
+<li><strong>The register.</strong> <code>tools/upstream_advisories.toml</code> holds the advisories that somebody has
+  read and that do not matter here, each with its reason. An entry that no finding needs any
+  more fails too.</li>
+<li><strong>The proof that the answers count.</strong> Every run also asks for a release that is known to be
+  affected. When its advisory is missing, the run fails.</li>
+<li><strong>What stays open.</strong> The report names the packages without a repository on GitHub. For them
+  the databases are all that is asked.</li>
+</ul>
+<p>The check needs the network and the state of other sites, so it is no gate for a change. To run
+it by hand, set <code>GITHUB_TOKEN</code>: without a token GitHub answers only 60 questions an hour, and
+the locks need several hundred.</p>
 <h3 id="expiring-npm-development-waivers">Expiring npm development waivers<a class="headerlink" href="#expiring-npm-development-waivers" title="Permanent link">&para;</a></h3>
 <p>The register <code>.github/dependency-waivers.json</code> holds no waiver at present. An entry names
 the owner's grant and the day on which it expires. Both CI audit steps run
@@ -2844,12 +2887,9 @@ other than <code>lo</code> or a workspace that it can write to.</p>
   read; on 2026-12-24 they had 23 published advisories.</li>
 <li><strong>Advisories that no audit reports.</strong> Some maintainers publish an advisory
   only in the repository of their package, and <code>pip-audit</code> does not know it.
-  Four packages of this lock had such advisories on 2026-12-24.
-  <code>tests/test_repaired_releases.py</code> keeps the locks at the repaired releases.
-  <code>anyio</code> 4.16.0 has GHSA-g36m-r6gw-cj73 and no
-  repaired release: <code>run_process</code> and <code>open_process</code> run a single path through
-  the shell. Of the locked packages only <code>mcp</code> calls one of them, with a list,
-  and no check here starts its client. Review this by 2027-01-22.</li>
+  Five packages of this lock had such advisories in December 2026.
+  <code>tests/test_repaired_releases.py</code> keeps the locks at the repaired releases, and a
+  <a href="#advisories-in-the-repositories-of-the-packages">weekly run</a> looks for new ones.</li>
 </ul>
 <p>The security job uses Python <code>3.15.3</code> and installs the hash-locked security and
 test profiles and the isolated Semgrep environment. Before dependency audits,

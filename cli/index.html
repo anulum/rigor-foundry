@@ -3378,6 +3378,10 @@ started the core rows and the languages of the first-party source. Under
 <ul>
 <li><strong>The profile</strong> is read from the path given and refused unless its SHA-256 is the
   pinned digest. <code>--profile-sha256</code> names another digest for another revision.</li>
+<li><strong>The kind</strong> (<code>--kind</code>) is the place of the repository in the audit: <code>flagship</code>, <code>member</code>
+  or <code>profile</code>, the last one for the repository that shows an account's profile. Only P12
+  reads it, and results of two kinds are not compared. Without the option the audit takes
+  <code>flagship</code>, and the result has <code>"kind_stated": false</code>: such a value is no classification.</li>
 <li><strong>The repository</strong> is read at <code>--revision</code>, or at <code>HEAD</code> when that is omitted.
   Its own <code>v*</code> tags decide whether it is released.</li>
 <li><strong>The GitHub mirror's settings and the PyPI state</strong> come from a captured
@@ -3425,6 +3429,24 @@ started the core rows and the languages of the first-party source. Under
   GitHub.</li>
 <li><code>python -m tools.capture_release_facts</code> writes such a file from a checkout of this
   repository. See <a href="#capturing-the-facts-of-a-commit">Capturing the facts of a commit</a>.</li>
+</ul>
+</li>
+<li><strong>The repository profile</strong> (<code>--repository-profile</code>, the file that <code>standards-audit</code> reads)
+  states with <code>deployable_and_sellable</code> whether the software is for sale. The audit reads
+  this field alone, compares the name of the repository, and records the digest of the
+  file. P13, the handling of vulnerabilities in sold software, depends on it.<ul>
+<li>With <code>true</code>, P13 is <code>y</code> when the handling is in place and otherwise a <code>gap</code>.</li>
+<li>With <code>false</code>, P13 is <code>n/a</code>, also after a release.</li>
+<li>Without the field or the file, P13 is <code>n/a</code> before the first release. After it P13 is
+  <code>y</code> when the handling is in place and otherwise <code>check</code>.</li>
+<li>The row also needs a determined role under the Cyber Resilience Act. The audit does not
+  read the role, so a <code>gap</code> can also mean that it is still to be determined.</li>
+<li>The scope domains and the kind of the profile are not checked here, because only a
+  standards registry has their names.</li>
+<li>The result explains two answers under <code>row_notes</code>, and so do the SARIF message and the
+  comparison with an earlier result. A <code>check</code> says that nobody made the statement and
+  where it belongs. An <code>n/a</code> of a repository with a release says that the profile holds
+  no reason, because a wrong <code>false</code> would hide a duty.</li>
 </ul>
 </li>
 <li><strong>Owner decision records</strong> (<code>--decision-record</code>, repeatable) are hashed. Their
@@ -3558,6 +3580,8 @@ cases:</p>
   unless <code>--name</code> sets it.</li>
 <li>The earlier run had a settings snapshot and this one has none. The missing settings
   would read as lost rows.</li>
+<li>The earlier run had the repository profile and this one has none. P13 would be asked
+  for again.</li>
 </ul>
 <p>A different <code>rules_sha256</code> does not stop the comparison. The output then says that a
 changed rule can be the reason for a changed row. To tell the two apart, audit the
@@ -3588,7 +3612,9 @@ It is never read as a setting that is switched off.</p>
 <p>The C rows leave <code>pending</code> when <code>pyproject.toml</code> has a <code>[project]</code> table, or when the
 commit holds first-party source. That is a file in C or C++, Go, JavaScript, Julia,
 Lean, Mojo, Python, Rust, shell, SystemVerilog, TypeScript or Verilog, repository tools
-and scripts included. These files do not count:</p>
+and scripts included. The shell and Python steps of a composite action count too, because
+its <code>action.yml</code> is where such a product keeps its program. The audit ends with status 2
+when an <code>action.yml</code> is too large or too deep to be read. These files do not count:</p>
 <ul>
 <li><strong>By place:</strong> anything below <code>.github/</code>, <code>docs/</code> or <code>doc/</code>, in a test directory, or in
   a directory for vendored code such as <code>vendor</code> or <code>node_modules</code>, and symbolic links.
@@ -3668,8 +3694,8 @@ the StandardPacks that ORDINANTIA compiles from its standards registry. It emits
 <code>rigor.standards.v1</code> result for the commit and names every input by its digest.
 It computes the commit's <code>rigor.tier0.v3</code> result in the same run, with the same
 inputs as <code>tier0-audit</code> (<code>--profile</code>, <code>--repository</code>, <code>--revision</code>, <code>--snapshot</code>,
-<code>--decision-record</code>, <code>--evidence-root</code>, <code>--allowed-signers</code> and the Git trust
-options), and embeds it, so the Tier 0 cells it relies on are its own.</p>
+<code>--decision-record</code>, <code>--evidence-root</code>, <code>--allowed-signers</code>, <code>--repository-profile</code> and
+the Git trust options), and embeds it, so the cells it relies on are its own.</p>
 <ul>
 <li><strong>The registry</strong> is read from <code>--registry</code> and refused unless its SHA-256 is the
   pinned digest. <code>--registry-sha256</code> names another, which is admitted only in a dry
