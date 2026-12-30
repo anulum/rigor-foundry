@@ -14,6 +14,7 @@ supplied through ``RIGOR_SECURITY_INSIGHTS_SCHEMA_PATH`` as CI fetches it.
 from __future__ import annotations
 
 import os
+import re
 import subprocess  # nosec B404
 import sys
 import tomllib
@@ -239,7 +240,7 @@ def test_the_document_satisfies_the_pinned_schema(tooling: tuple[Path, Path]) ->
         ("status: active", "status: shiny"),
         ("schema-version: 2.2.0", "schema-version: v2"),
         ("bug-bounty-available: false", "bug-bounty-available: maybe"),
-        ("  last-reviewed: '2026-12-20'\n", ""),
+        (r"  last-reviewed: '[0-9-]+'\n", ""),
     ],
 )
 def test_a_schema_invalid_document_is_refused(
@@ -254,15 +255,16 @@ def test_a_schema_invalid_document_is_refused(
     tmp_path : Path
         Where the changed document is written.
     old : str
-        Text replaced in the committed document.
+        A pattern of the text that is replaced in the committed document.
     new : str
         Its replacement.
     """
     cue, schema = tooling
     text = (ROOT / DOCUMENT).read_text(encoding="utf-8")
-    assert text.count(old) == 1
+    invalid, replaced = re.subn(old, new, text)
+    assert replaced == 1
     changed = tmp_path / DOCUMENT
-    changed.write_text(text.replace(old, new), encoding="utf-8")
+    changed.write_text(invalid, encoding="utf-8")
     with pytest.raises(SecurityInsightsError, match=ROOT_DEFINITION):
         check(cue, schema, changed)
     assert (
