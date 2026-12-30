@@ -8,6 +8,5 @@ Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — unreleased change
 -->
 
-- `rigor tier0-audit` finds the program of a composite action. A repository whose product is an
-  `action.yml` with shell or Python steps had no first-party source, so its core rows stayed
-  `pending`.
+- The container image installs an exact version of Git and names its account by the number 10001,
+  which a host can read without the list of users in the image.

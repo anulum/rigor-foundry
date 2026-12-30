@@ -12,4 +12,3 @@ RigorFoundry — unreleased change
   mypy 2.5.0, Ruff 0.17.8, basedpyright 1.40.3, Hypothesis 6.179.0, uv 0.14.0, maturin
   1.17.3, coverage 7.18.1, Syrupy 8.0.2, Typeguard 4.8.0 and Semgrep 1.190.0. The packages of an
   installed RigorFoundry are not affected.
-- `make lock` no longer leaves out Semgrep releases of the last seven days.

@@ -8,6 +8,5 @@ Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — unreleased change
 -->
 
-- `codemeta.json` follows CodeMeta 4.0 in place of 2.0. It also names the programming
-  language, the supported Python versions, the direct dependencies, the package in the Python
-  Package Index, the documentation and the place for reports.
+- **Dependencies:** The package needs PyYAML 6.0.3 or later, below 7, beside `cryptography`. The
+  range of `cryptography` is `>=50,<52`; 1.0.0 took only release 49.

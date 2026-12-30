@@ -9,5 +9,5 @@ RigorFoundry — unreleased change
 -->
 
 - `import rigor_foundry` loads its public names at their first use. An import of one module,
-  such as `rigor_foundry.plan_admission`, no longer loads the scanner and the command line.
-  The names, their objects and the modules they come from are the same as before.
+  such as `rigor_foundry.models`, no longer loads the scanner and the command line. The names,
+  their objects and the modules they come from are the same as before.

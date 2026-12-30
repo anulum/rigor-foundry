@@ -9,4 +9,5 @@ RigorFoundry — unreleased change
 -->
 
 - The text of a release on GitHub is its section of the changelog. It was a list of pull
-  requests until now.
+  requests until now. When the section is longer than the 125,000 characters that GitHub takes,
+  the text has the first sentence of each entry and a link to the section.

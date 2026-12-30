@@ -13,13 +13,10 @@ RigorFoundry — unreleased changes
   `gpg.ssh.program` and `gpg.x509.program` to a reserved path that does not
   exist, as it already pins the hooks path and the file-system monitor. Before,
   a repository that named its own signature verifier ran it whenever Git
-  checked a signature, for instance for F20 or under `log.showSignature`, and
-  that verifier could report any signature as good. The F20 signature status
-  now uses the `ssh-keygen` found below the trusted Git roots. Without one, the
-  status is unreported and F20 is a gap.
-- The sandboxed tool of every built-in profile and of the executed SARIF import
-  no longer inherits the descriptor Bubblewrap was run from, nor the caller's
-  standard input.
+  checked a signature, for instance under `log.showSignature`, and that verifier
+  could report any signature as good.
+- The sandboxed tool of every built-in profile no longer inherits the descriptor
+  Bubblewrap was run from, nor the caller's standard input.
   - `stream_process` opens the attested Bubblewrap itself and runs it through
     that process's `/proc/<pid>/fd` link. It closes the descriptor once the exec
     is done.
