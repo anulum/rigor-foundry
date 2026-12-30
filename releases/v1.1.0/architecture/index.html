@@ -1,0 +1,2952 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Evidence-bound codebase transformation">
+      
+      
+      
+        <link rel="canonical" href="https://anulum.github.io/rigor-foundry/releases/v1.1.0/architecture/">
+      
+      
+        <link rel="prev" href="../jupyter-notebook-analysis/">
+      
+      
+        <link rel="next" href="../adr/0001-repository-boundary/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/anulum_logo_company.jpg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Architecture - RigorFoundry</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/accessibility.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#architecture" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="RigorFoundry" class="md-header__button md-logo" aria-label="RigorFoundry" data-md-component="logo">
+      
+  <img src="../assets/anulum_logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            RigorFoundry
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Architecture
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <!--
+SPDX-License-Identifier: Apache-2.0
+Apache License 2.0; see LICENSE.
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+RigorFoundry — link to the repository in the header of the site
+--><a href="https://github.com/anulum/rigor-foundry" title="Go to repository" class="md-source">
+  <div class="md-source__icon md-icon">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">GitHub</div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="RigorFoundry" class="md-nav__button md-logo" aria-label="RigorFoundry" data-md-component="logo">
+      
+  <img src="../assets/anulum_logo.png" alt="logo">
+
+    </a>
+    RigorFoundry
+  </label>
+  
+    <div class="md-nav__source">
+      <!--
+SPDX-License-Identifier: Apache-2.0
+Apache License 2.0; see LICENSE.
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+RigorFoundry — link to the repository in the header of the site
+--><a href="https://github.com/anulum/rigor-foundry" title="Go to repository" class="md-source">
+  <div class="md-source__icon md-icon">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">GitHub</div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First repository
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/finding-to-repair/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial: from a finding to its repair
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../integrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Consumer integrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vscode-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../jupyter-notebook-analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Jupyter notebook analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#offline-cra-preparation-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Offline CRA preparation boundary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#candidate-evidence-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Candidate evidence boundary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#repeated-python-architecture-scans" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Repeated Python architecture scans
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#external-source-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        External source boundary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#isolation-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Isolation boundary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#campaign-promotion-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Campaign promotion boundary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#offline-witness-policy-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Offline witness policy boundary
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/0001-repository-boundary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repository boundary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration-evidence-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../digest-dependencies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Digest dependencies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../report-diff/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Report differences
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../addendum-g/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Staging conformance evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adapter-statements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Locking the gate tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attempt-statements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Judging an attempt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../record-folders/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Record folders of registered projects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../offline-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offline evidence verification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rule-chain-candidate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rule-chain candidate inspection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../clause-semantics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Canonical clause semantics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../condition-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Conditions with partial observations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../policy-source-inputs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy source bytes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../common-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rule declarations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../context-source-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Context source models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../context-source-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retained context sources
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../task-registry-source-owners/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Task and registry source owners
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../selected-dispatch-applicability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Selected dispatch applicability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dispatch-permit-candidates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dispatch permit candidates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../permit-consumption-ledger/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Permit consumption ledger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../permit-anchor-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Permit anchor verification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../source-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Source provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/discovery-source-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Discovery source validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cra-reporting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offline CRA reporting preparation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cra-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRA readiness rules and StandardPack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adapter-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Built-in adapter profiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../application-security-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Application-security rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reliability-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reliability rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../supply-chain-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Supply-chain rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lockfile-integrity-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lockfile integrity rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../container-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Container rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../github-actions-security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GitHub Actions security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../data-privacy-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data-and-privacy rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../documentation-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Documentation and licence rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../scientific-numerical-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scientific and numerical rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations-observability-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations and observability rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../performance-reproducibility-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance and reproducibility rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-compatibility-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API and schema compatibility rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sarif/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SARIF export
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rule-catalogue/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rule catalogue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compliance-maps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance maps and OSCAL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssdf-practice-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NIST SSDF practice map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fair4rs-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAIR4RS principles map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../osps-baseline-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OSPS Baseline map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../assisted-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Assisted-review drafting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../claim-isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claim isolation and fleet views
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cross-repository-campaigns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cross-repository campaigns
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../campaign-admission/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Campaign admission
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../instruction-dispatch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Instruction dispatch
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adapter-catalogue/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adapter catalogue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../remediation-executor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remediation execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../polyglot-capability-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polyglot capability matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-stability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Public API stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../stable-contract-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1.0 stable compatibility contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../git-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Git command provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../repository-git-inputs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repository Git inputs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../repository-file-inputs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repository file inputs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../inventory-domains/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configured inventory domains
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configured-inventory-inputs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configured inventory inputs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../inventory-baselines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventory baselines and states
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../maintained-context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintained inventory and facts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../task-context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Task contexts and remediation sources
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../source-universe/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retained source universe
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci-testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interpreter CI tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formal-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formal verification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../THREAT_MODEL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fuzzing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fuzzing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#offline-cra-preparation-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Offline CRA preparation boundary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#candidate-evidence-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Candidate evidence boundary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#repeated-python-architecture-scans" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Repeated Python architecture scans
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#external-source-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        External source boundary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#isolation-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Isolation boundary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#campaign-promotion-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Campaign promotion boundary
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#offline-witness-policy-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Offline witness policy boundary
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">&para;</a></h1>
+<p>The <a href="../adr/0001-repository-boundary/">repository boundary decision</a> defines
+where evidence collection, adjudication and authority to change a repository
+are owned.</p>
+<p>The <a href="../selected-dispatch-applicability/">selected dispatch applicability API</a>
+extracts the actual invocation and evaluates active signed clauses under one
+retained chain and semantics context. Its journal-backed rate reader checks
+actual descriptor history. The API returns after closing verification and
+leaves effect permission, accounting and handler execution to the qualified host.</p>
+<p>The <a href="../dispatch-permit-candidates/">dispatch permit candidate API</a> binds exact
+v2.1 decision digests to an external issuer signature under six distinct signing
+roles. Verification checks the bounded window and issuer lifecycle with
+caller-selected UTC time; host selection and admission remain separate.</p>
+<p>The separate <a href="../permit-consumption-ledger/">permit consumption ledger</a> supplies
+durable UUID replay refusal and complete binary-history checks. Actual file
+custody and append-lease lifetime are checked through public storage operations;
+protected selection, signature validity and handler admission remain separate.</p>
+<p>The <a href="../permit-anchor-verification/">permit anchor verification API</a> binds ordinary selections
+to complete ledger and journal histories under retained ordered locks. Immutable
+recovery evidence is checked separately for canonical bytes, file custody and
+its exact selected-chain commitments. Pending intents and final damage refuse
+ordinary reads; authenticated destructive recovery remains a supervisor duty.</p>
+<p>RigorFoundry treats a repository audit as an evidence pipeline, not a verdict
+generator.</p>
+<ol>
+<li>A fixed-root Git trust policy selects one non-symlink executable and binds
+   its path, root, version, executable digest, and policy digest.</li>
+<li>Git inventory freezes the exact tracked paths, objects, tree, object format,
+   and dirty state; an optional declared ignored inventory separately records
+   bounded content-free local evidence through no-follow POSIX descriptors or
+   retained native Windows NTFS handles.</li>
+<li>Portable scanners emit candidates anchored to the exact scanned blob or
+   repository tree; declared native adapters emit bounded execution evidence.</li>
+<li>Review records bind decisions to exact report and policy digests.</li>
+<li>Report-diff records bind two exact reports and replay candidate identity and
+   anchor transitions without asserting chronology or correctness.</li>
+<li>A separate maturity report evaluates each rule against explicit adjudication,
+   false-positive, reviewer-diversity, and reviewer-effort thresholds.</li>
+<li>SARIF projects candidates and optional review verdicts without merging them.</li>
+<li>Desired-state profiles resolve adopter rules and typed project variables.</li>
+<li>Gap records become dependency-ordered remediation plans only after evidence
+   and approval gates pass.</li>
+</ol>
+<p>Rule maturity is an enforcement-admission boundary, not a scanner verdict.
+Every built-in rule has exactly one derived <code>probation</code> or <code>active</code> assessment.
+Ratchet and zero modes require the maturity artifact and evaluate only active
+rules; probationary candidates remain explicitly counted and named. Repository
+policy schema 1.3 must bind the exact threshold-policy digest before either
+mode can run, so a CLI caller cannot substitute an empty or weaker calibration.
+Thresholds are supplied by the adopter. RigorFoundry does not claim that one
+false-positive or effort limit fits every repository. Case records bind exact
+report, candidate, review, repository, reviewer, and retained effort-source
+references. Repository and reviewer labels are declarations, not cryptographic
+identities.</p>
+<p>The SARIF projection is read-only. It takes the versioned rule registry and an
+integrity-verified report, validates optional reviews, and emits stable rule
+indices, candidate fingerprints, repository-relative locations, and the exact
+blob/tree anchor in a property bag. See <a href="../sarif/">SARIF export</a>.</p>
+<p>The repository policy names a tracked module-size decision registry. Each row
+documents one cohesive owner, its direct dependency boundary, exact physical
+line count, and a concrete reassessment trigger. Registry rows do not suppress
+large-owner candidates. The self-contract requires exact coverage of the
+current candidate set; a mixed-responsibility owner must split.</p>
+<p>Adopter initialisation is a separate, explicit write boundary. <code>bootstrap.py</code>
+requires the caller to name the policy, canonical TODO, review ledger, and
+source/test roots; it creates only the absent policy and TODO through retained
+no-follow directory descriptors. It never infers applicability and rejects a
+ledger present at either validation sample. Ledger absence is not atomically
+reserved against a concurrent creator. <code>version.py</code> owns package/CLI identity,
+and <code>api_stability.py</code> classifies every package-level export under a versioned
+stable, provisional, or deprecated contract.</p>
+<p>Portable scanner scope is projected from one typed language-capability
+registry. The registry separately records unreadable-content scope,
+responsibility metrics, polyglot ownership, dependency-parser families, and
+deterministic extensionless/index resolution order. This keeps deliberate
+differences explicit: YAML is scope-only; Python, stubs, and shell participate
+in responsibility review but not polyglot ownership; native languages without
+a relative-import parser still participate in dedicated-test ownership.</p>
+<p>Repository-relative source roots use whole-component prefix containment and
+choose the most specific overlapping owner. GodFile, authenticity, and
+polyglot test roots use whole contiguous components at any repository depth;
+Python module ownership preserves repository-prefix test roots and its narrower
+<code>test_</code>/<code>_test.py</code> naming. Common generic test names are shared by the other
+collectors, while singular and plural native suffixes are a deliberate
+polyglot-only extension.
+Resolved filesystem containment is available for non-security-sensitive path
+classification; descriptor-bound no-follow inventory remains authoritative at
+filesystem trust boundaries.</p>
+<p>Pack resolution and reviewer clearance cross an explicit cryptographic trust
+boundary. Detached Ed25519 signatures cover a versioned framed message with a
+length-prefixed protocol domain and canonical digest bytes. Standard packs use
+<code>rigor-foundry.standard-pack.v1</code>; reviewer attestations use
+<code>rigor-foundry.reviewer-attestation.v1</code>. Public keys live in integrity-bound
+trust stores, and every clearance path reverifies the signature rather than
+trusting serialised booleans or proof labels. Raw-digest signatures and
+domainless legacy envelopes are not accepted.</p>
+<p>The records stay separate so that missing evidence, accepted risk, failed
+controls, and completed remediation cannot be collapsed into a misleading
+boolean. The normative design and module map are maintained in
+<a href="https://github.com/anulum/rigor-foundry/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a>.
+The <a href="../digest-dependencies/">digest-dependency graph</a> defines every
+unconditional identity edge, its stable non-edges, and the production mutation
+proofs required for a schema change.</p>
+<p>Report differences are a separate evidence boundary. Exact candidate identity
+establishes retention; an anchor-independent semantic digest supports only
+unambiguous relocation matching. Operator-declared pairs resolve ambiguity and
+become content-addressed evidence. Repository, branch, policy, rule-pack, and
+scanner changes require exact compatibility declarations. The comparison does
+not prove ancestry, chronology, remediation, regression, or correctness.</p>
+<p>The tracked classified-residual contract records fail-closed race windows,
+platform primitives, and runtime invariants that cannot be exercised honestly
+through supported public surfaces. Every entry binds an exact symbol digest,
+guard, owner, public regressions, revisit triggers, and a maximum 90-day review
+window. Preregistered negative searches prevent those residuals from becoming
+an excuse to restore private-helper tests or monkeypatched production
+internals. Repository audit and CI enforce the contract.</p>
+<h2 id="offline-cra-preparation-boundary">Offline CRA preparation boundary<a class="headerlink" href="#offline-cra-preparation-boundary" title="Permanent link">&para;</a></h2>
+<p>Offline CRA preparation is a separate append-only evidence boundary.
+Registration, event revisions, drafts, receipts, skips, and user notices are
+content-addressed below ignored <code>.rigor/cra/</code> state. Replay verifies the whole
+linear event chain plus record and payload bytes before the pure timeline
+engine computes clocks. The CLI contains no authority or user transport; see
+<a href="../cra-reporting/">Offline CRA Article 14 preparation</a>.</p>
+<h2 id="candidate-evidence-boundary">Candidate evidence boundary<a class="headerlink" href="#candidate-evidence-boundary" title="Permanent link">&para;</a></h2>
+<p>Tracked-blob anchors contain the repository-relative path, inclusive line span,
+exact Git blob identity of the bytes inspected, and their SHA-256. For dirty
+tracked files, Git's canonical blob framing is computed over the worktree bytes
+without writing an object; the stage-zero index identity is not substituted.
+This applies to text, binary, non-UTF-8, symlink, and oversized tracked content.
+Regular files use one no-follow descriptor and one pass for SHA-256 and Git
+blob hashing. A changed byte count, descriptor snapshot, or pathname identity
+aborts inventory construction rather than emitting a mixed anchor.</p>
+<p>Repository-tree anchors contain a repository-relative locus, fixed state span
+<code>1:1</code>, exact HEAD tree identity, and the complete tracked-content SHA-256. They
+are used for missing policy, missing registries, missing test owners, gitlinks,
+and other absence or repository-wide findings. They never claim that an absent
+path has a blob.</p>
+<p>Candidate identifiers bind the complete anchor. Report schema 1.3 also records
+the Git object format and digest-bound ignored evidence, so SHA-1 and SHA-256 repositories cannot be
+reinterpreted. Report schema 1.4 adds <code>related_anchors</code>, a second exact blob span
+for a candidate, such as the <code>go.mod</code> line that requires what a <code>go.sum</code>
+candidate stands for, bound by the report digest. Every anchor, related ones
+included, is checked against the same inventory before report construction. Human-readable excerpts remain separate, whitespace-normalised,
+and limited to 512 UTF-8 bytes; large member sets carry a full count and
+SHA-256 with a bounded deterministic prefix.</p>
+<h2 id="repeated-python-architecture-scans">Repeated Python architecture scans<a class="headerlink" href="#repeated-python-architecture-scans" title="Permanent link">&para;</a></h2>
+<p>The Python architecture scanner can reuse bounded source facts across
+scans in the same interpreter. Every scan runs the Python parser under the
+caller's current warning settings before reusing facts from a successful parse.
+Each observation is bound to the exact current
+tracked file, path, mode, content and blob identities, module name and resolved
+policy. The interpreter and installed rule implementation share the lifetime
+of the observations. The scanner derives facts from large inputs afresh and
+stores no observations on disk.</p>
+<p>Import resolution uses the complete current module set. Test ownership and
+duplicate-body findings are recomputed from the live repository cohort. Adding
+a test owner or another module can therefore change the report for a source
+file with identical bytes. Inventory, ignored evidence and report anchors are
+collected on every scan. Git supplies the live revision, tree and object format
+in one invocation, followed by the existing branch, index and worktree reads.</p>
+<h2 id="external-source-boundary">External source boundary<a class="headerlink" href="#external-source-boundary" title="Permanent link">&para;</a></h2>
+<p><code>source_capture.py</code> owns bounded retrieval policy, retained-byte capture
+identity, and no-follow stable reads. <code>source_provenance.py</code> owns exact
+advisory, version, standard, and content-digest assertions plus deterministic
+offline verification. Claim, policy, capture, and verification are separate
+digest nodes. Successful verification is retrieval-policy-only; HTTPS metadata never
+becomes publisher-signature evidence or change authority.</p>
+<h2 id="isolation-boundary">Isolation boundary<a class="headerlink" href="#isolation-boundary" title="Permanent link">&para;</a></h2>
+<p>Git plumbing never resolves from ambient <code>PATH</code>. The default platform policy
+uses fixed installation roots; operators can replace it with explicit absolute
+roots and a bounded supported-version interval. Symlinked paths, version drift,
+and executable replacement fail closed. Repository-local filesystem monitors,
+hooks, signature programs and content filters are disabled for plumbing calls, and report/campaign digests retain
+the observed executable identity plus its complete versioned trust policy.
+No-follow descriptor-relative component walks bind validation to hashing and
+execution; a platform without descriptor execution fails closed.</p>
+<p>Native tools execute with resolved binaries, argv-only invocation, bounded
+output, and timeouts. Bubblewrap itself crosses a separate host-trust boundary:
+a versioned policy constrains its fixed path, owner/mode/link state, semantic
+version, dpkg-reported package association/version/architecture/status,
+package-query executable, and required option surface. The dpkg fields are not
+a repository-signature or payload-checksum proof; the executable SHA-256 is the
+observed binary identity. Enforcement and campaign artifacts retain the
+complete provenance, and pre/post execution inspection rejects drift. The
+sandbox disables nested
+user namespaces in addition to unsharing the initial network and mount state.</p>
+<p>On GitHub's Ubuntu 24.04 runners, the path-specific AppArmor profile only
+permits <code>/usr/bin/bwrap</code> to create the initial user namespace while the global
+restriction remains enabled. <code>flags=(unconfined)</code> is an explicit compatibility
+attachment, not a claimed confinement layer; the attested Bubblewrap arguments
+define the native-audit sandbox.</p>
+<p>Remediation work is designed for exact path claims and independent worktrees
+so non-conflicting procedures can proceed concurrently without sharing a
+mutable staging area.</p>
+<h2 id="campaign-promotion-boundary">Campaign promotion boundary<a class="headerlink" href="#campaign-promotion-boundary" title="Permanent link">&para;</a></h2>
+<p>Campaign schema 1.9 binds every run to an explicit provider, exact model,
+model-correlation family, and operator. Comparison groups all runs with one
+correlation family or one provider/exact-model pair into transitive connected
+components. Each component is one witness and binds the exact participating
+attestation, report, review, and witness digests. A promotion campaign is
+eligible only when it is otherwise resolved and contains at least two witnesses
+and two declared operator identities. Operator labels are declarations; access
+control or a future signature layer must authenticate the submitting operator.
+Witness schema 1.2 preserves canonical provider/exact-model pairs, and strict
+comparison parsing rejects any family or exact pair shared by two components.</p>
+<p>Promotion reloads the ignored durable campaign, runs, reviews, and comparison;
+opens every path through no-follow directory descriptors, requires single-link
+bounded record files, revalidates schema and campaign relations, reconstructs
+the comparison, and admits only a report and review that participated in that
+exact comparison. Diagnostic campaigns, same-family repetition, and exact-model
+aliasing cannot authorise promotion.</p>
+<h2 id="offline-witness-policy-boundary">Offline witness policy boundary<a class="headerlink" href="#offline-witness-policy-boundary" title="Permanent link">&para;</a></h2>
+<p><code>rigor_foundry.witness_policy</code> holds RIGOR's side of the offline witness
+policy rules. It is disabled: nothing in RIGOR calls it, and no verdict adopts,
+persists or authorises a policy.</p>
+<p>A profile makes four choices, each with an increasing order:</p>
+<ul>
+<li>placement: <code>local</code> before <code>separate</code>;</li>
+<li>host proof: <code>local_only</code> before <code>owner_enrolled</code> before <code>attested</code>;</li>
+<li>custody of the service key: <code>software</code> before <code>hardware</code>;</li>
+<li>custody of the witness key: <code>software</code> before <code>hardware</code>.</li>
+</ul>
+<p>A policy digest is the SHA-256 of a profile's RFC 8785 bytes. RIGOR keeps
+the digests it will assess in <code>witness_policies.v1.json</code>, a canonical, sorted
+list that is empty today and pinned by digest in the module. Only the owner
+adds an entry, in its own reviewed change.</p>
+<p>Payloads are either the rehearsal format (<code>uwg.witness.draft1</code>) or the anchor
+format (<code>uwg.anchor.v1</code>). A journal name is 1 to 128 bytes of printable ASCII
+without spaces, compared exactly. Epochs and positions are exact integers from
+1 to 2^53 − 1, an interval is never empty, and the leaf is
+<code>uwg.event.v1.jcs-sha256</code>. Every result names the payload schema it assessed,
+or none when the payloads did not parse to one schema. A verdict on rehearsal
+payloads is never one on anchors.</p>
+<p>The caller gives the following, each from an independent source:</p>
+<ul>
+<li>the canonical prior and offered payloads;</li>
+<li>the active policy digest from the last accepted boundary;</li>
+<li>both profiles;</li>
+<li>the reviewed list and its pin.</li>
+</ul>
+<p>The verdict is <code>UNASSESSED</code> when any input is missing, non-canonical, stale,
+mismatched or unlisted. A genesis prior is also <code>UNASSESSED</code>.</p>
+<p>Otherwise the verdict is the first of these that applies:</p>
+<ul>
+<li><code>WRONG_PRIOR</code> when the offered payload does not cite the prior's digest, or
+  changes journal or epoch;</li>
+<li><code>UNCHANGED</code> when the policy is the same;</li>
+<li><code>NO_TRANSITION</code> unless the transition approval is exactly the canonical scope
+  (journal, epoch, prior digest, old and new policy and list pin);</li>
+<li><code>UPGRADE</code> when no axis loses;</li>
+<li><code>DOWNGRADE_BLOCKED</code> unless the owner approval of reduced assurance is that
+  scope plus the exact sorted losses;</li>
+<li>otherwise <code>REDUCED_ASSURANCE</code>.</li>
+</ul>
+<p>Approvals are compared with their scope only. Their signatures are not
+verified, and every result reports <code>structural-unverified</code>.</p>
+<p>The first anchor after a genesis has its own verdict, in
+<code>rigor_foundry.witness_policy_genesis</code>, and a genesis is never a transition
+prior. The production genesis is a closed, policy-free object (<code>uwg.genesis.v1</code>:
+journal, epoch, leaf). An owner-held configuration (<code>uwg.genesis-config.v1</code>)
+binds its digest to the initial policy and to the reviewed list's digest.</p>
+<p>The verdict is <code>UNASSESSED</code> for any of the following:</p>
+<ul>
+<li>a missing, malformed or non-canonical genesis or configuration;</li>
+<li>a draft genesis;</li>
+<li>a configuration that disagrees with the genesis or with the independent list
+  pin;</li>
+<li>an unlisted or mismatched initial profile;</li>
+<li>a rehearsal payload;</li>
+<li>any supplied approval.</li>
+</ul>
+<p>Otherwise:</p>
+<ul>
+<li><code>WRONG_PRIOR</code> when the anchor does not cite the genesis digest, changes journal
+  or epoch, or does not start at position 1;</li>
+<li><code>NO_TRANSITION</code> (<code>genesis-policy-change</code>) for any other policy, which no
+  approval cures;</li>
+<li>otherwise, structurally, <code>UNCHANGED</code>.</li>
+</ul>
+<p><code>rigor_foundry.witness_policy_evidence</code> assesses whether the evidence behind
+one anchor shows two independent computations. A trusted verifier supplies
+it, and every result says <code>verifier-supplied</code>: this module cannot tell
+verified identities from fabricated ones and grants nothing by itself.</p>
+<p>For each computation, the evidence names:</p>
+<ul>
+<li>a principal: a user identifier on an enrolled host;</li>
+<li>a process instance: boot identifier, process identifier and start time;</li>
+<li>implementation and build pins.</li>
+</ul>
+<p>For each role (<code>uwg_service</code>, <code>uwg_witness</code>), it names the verified stem and
+raw Ed25519 and ML-DSA-65 public components, the certificates, the scopes and
+the envelope digest.</p>
+<p>The profile must be the anchor's policy. The verdict is the first of these
+that applies:</p>
+<ul>
+<li><code>UNASSESSED</code> when any of that is missing or malformed, when the two roles'
+  scope sets differ, or when a local placement spans two hosts. Equal scope
+  sets are a cross-check only; the required set is the verifier's.</li>
+<li><code>VERIFIER_NOT_INDEPENDENT</code> when one principal, process instance, key
+  component or envelope served both roles.</li>
+<li><code>HOST_PROOF_MISSING</code> when a separate placement has local-only host proof or
+  one host, or a claimed enrolment or attestation does not name exactly the
+  hosts the two computations used.</li>
+<li><code>HARDWARE_UNPROVEN</code> when a key in claimed hardware custody lacks a record
+  bound to its exact bytes, or a record names a key in software custody.</li>
+<li>Otherwise <code>EVIDENCE_CONSISTENT</code>.</li>
+</ul>
+<p>One host with separate accounts and software keys reaches
+<code>EVIDENCE_CONSISTENT</code>. Different accounts never imply different hosts.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      © 1996–2026 Miroslav Šotek · <a href="https://github.com/anulum/rigor-foundry/blob/main/LICENSE">Apache-2.0</a>
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.sections", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../assets/accessibility.js"></script>
+      
+    
+  </body>
+</html>

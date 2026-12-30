@@ -1,0 +1,3248 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Evidence-bound codebase transformation">
+      
+      
+      
+        <link rel="canonical" href="https://anulum.github.io/rigor-foundry/releases/v1.1.0/ci-testing/">
+      
+      
+        <link rel="prev" href="../validation/">
+      
+      
+        <link rel="next" href="../formal-verification/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/anulum_logo_company.jpg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Interpreter CI tests - RigorFoundry</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/accessibility.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#interpreter-tests-and-coverage" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="RigorFoundry" class="md-header__button md-logo" aria-label="RigorFoundry" data-md-component="logo">
+      
+  <img src="../assets/anulum_logo.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            RigorFoundry
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Interpreter CI tests
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <!--
+SPDX-License-Identifier: Apache-2.0
+Apache License 2.0; see LICENSE.
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+RigorFoundry — link to the repository in the header of the site
+--><a href="https://github.com/anulum/rigor-foundry" title="Go to repository" class="md-source">
+  <div class="md-source__icon md-icon">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">GitHub</div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="RigorFoundry" class="md-nav__button md-logo" aria-label="RigorFoundry" data-md-component="logo">
+      
+  <img src="../assets/anulum_logo.png" alt="logo">
+
+    </a>
+    RigorFoundry
+  </label>
+  
+    <div class="md-nav__source">
+      <!--
+SPDX-License-Identifier: Apache-2.0
+Apache License 2.0; see LICENSE.
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+RigorFoundry — link to the repository in the header of the site
+--><a href="https://github.com/anulum/rigor-foundry" title="Go to repository" class="md-source">
+  <div class="md-source__icon md-icon">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">GitHub</div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First repository
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/finding-to-repair/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial: from a finding to its repair
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../integrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Consumer integrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vscode-integration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VS Code integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../jupyter-notebook-analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Jupyter notebook analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/0001-repository-boundary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repository boundary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration-evidence-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../digest-dependencies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Digest dependencies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../report-diff/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Report differences
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../addendum-g/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Staging conformance evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adapter-statements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Locking the gate tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attempt-statements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Judging an attempt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../record-folders/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Record folders of registered projects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../offline-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offline evidence verification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rule-chain-candidate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rule-chain candidate inspection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../clause-semantics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Canonical clause semantics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../condition-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Conditions with partial observations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../policy-source-inputs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy source bytes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../common-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rule declarations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../context-source-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Context source models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../context-source-ownership/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retained context sources
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../task-registry-source-owners/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Task and registry source owners
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../selected-dispatch-applicability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Selected dispatch applicability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dispatch-permit-candidates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dispatch permit candidates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../permit-consumption-ledger/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Permit consumption ledger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../permit-anchor-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Permit anchor verification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../source-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Source provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/discovery-source-validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Discovery source validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cra-reporting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offline CRA reporting preparation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cra-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CRA readiness rules and StandardPack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adapter-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Built-in adapter profiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../application-security-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Application-security rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reliability-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reliability rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../supply-chain-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Supply-chain rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lockfile-integrity-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lockfile integrity rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../container-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Container rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../github-actions-security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GitHub Actions security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../data-privacy-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data-and-privacy rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../documentation-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Documentation and licence rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../scientific-numerical-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scientific and numerical rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations-observability-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations and observability rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../performance-reproducibility-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance and reproducibility rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-compatibility-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API and schema compatibility rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sarif/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SARIF export
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rule-catalogue/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rule catalogue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compliance-maps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance maps and OSCAL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ssdf-practice-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NIST SSDF practice map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fair4rs-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAIR4RS principles map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../osps-baseline-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OSPS Baseline map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../assisted-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Assisted-review drafting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../claim-isolation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claim isolation and fleet views
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cross-repository-campaigns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cross-repository campaigns
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../campaign-admission/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Campaign admission
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../instruction-dispatch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Instruction dispatch
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adapter-catalogue/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adapter catalogue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../remediation-executor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remediation execution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../polyglot-capability-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polyglot capability matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-stability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Public API stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../stable-contract-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1.0 stable compatibility contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../git-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Git command provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../repository-git-inputs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repository Git inputs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../repository-file-inputs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repository file inputs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../inventory-domains/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configured inventory domains
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configured-inventory-inputs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configured inventory inputs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../inventory-baselines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventory baselines and states
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../maintained-context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintained inventory and facts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../task-context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Task contexts and remediation sources
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../source-universe/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retained source universe
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interpreter CI tests
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interpreter CI tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#random-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Random order
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#declared-types-at-run-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Declared types at run time
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#interpreters-for-the-sealed-second-output-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Interpreters for the sealed second-output tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pinned-strace-for-race-point-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pinned strace for race-point tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#workflows-shell-scripts-and-container-definitions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Workflows, shell scripts and container definitions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#yaml-markdown-and-toml-formats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        YAML, Markdown and TOML formats
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#wording" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wording
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mutation-testing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mutation testing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#other-dependency-versions-and-arm64" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Other dependency versions and ARM64
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#development-container" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Development container
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#accessibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Accessibility
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#documented-python-examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Documented Python examples
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#links" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Links
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#proofs-in-lean" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Proofs in Lean
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-insights-schema" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security Insights schema
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#downloads-of-pinned-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Downloads of pinned tools
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#editor-host-download" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Editor host download
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#full-size-sarif-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full-size SARIF run
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formal-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formal verification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../THREAT_MODEL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fuzzing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fuzzing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#random-order" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Random order
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#declared-types-at-run-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Declared types at run time
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#interpreters-for-the-sealed-second-output-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Interpreters for the sealed second-output tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pinned-strace-for-race-point-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pinned strace for race-point tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#workflows-shell-scripts-and-container-definitions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Workflows, shell scripts and container definitions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#yaml-markdown-and-toml-formats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        YAML, Markdown and TOML formats
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#wording" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wording
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mutation-testing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mutation testing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#other-dependency-versions-and-arm64" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Other dependency versions and ARM64
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#development-container" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Development container
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#accessibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Accessibility
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#documented-python-examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Documented Python examples
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#links" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Links
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#proofs-in-lean" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Proofs in Lean
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-insights-schema" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security Insights schema
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#downloads-of-pinned-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Downloads of pinned tools
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#editor-host-download" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Editor host download
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#full-size-sarif-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full-size SARIF run
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<!--
+SPDX-License-Identifier: Apache-2.0
+Apache License 2.0; see LICENSE.
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+RigorFoundry — Interpreter test partitions and coverage
+-->
+
+<h1 id="interpreter-tests-and-coverage">Interpreter tests and coverage<a class="headerlink" href="#interpreter-tests-and-coverage" title="Permanent link">&para;</a></h1>
+<p>Each advertised Python interpreter runs the complete pytest collection in eight
+partitions. Before any partition starts, one <code>shard-plan</code> job writes one plan per
+interpreter (<code>rigor.test-shard-plan.v1</code>), and every partition of that interpreter
+reads it; no partition chooses its own modules.</p>
+<ul>
+<li><strong>Discovery.</strong> The plan job finds the modules without importing them: every
+  <code>tests/**/test_*.py</code>, minus the separately required primary modules and the
+  conftest's literal <code>collect_ignore</code> names, which are the rules collection
+  applies here.</li>
+<li><strong>Durations.</strong> It restores each interpreter's newest timing record
+  (<code>rigor.test-timings.v2</code>) from the Actions cache and validates it as on save.
+  The record is checked against its cache key, and the plan binds the record's
+  digest and key.</li>
+<li><strong>Fallback.</strong> An interpreter whose record the cache evicted uses the newest
+  record of another interpreter, and the job says which.</li>
+<li><strong>Assignment.</strong> Whole modules go longest first to the least loaded partition.
+  A module with no record counts at the median, and a recorded module that no
+  longer exists drops out. With no usable record, the plan is an even split by
+  path, announced as a notice.</li>
+<li><strong>Matrix.</strong> The plan job proves that the test job's matrix runs exactly the
+  planned interpreters and partitions.</li>
+<li><strong>Growth.</strong> It warns when a partition is projected past 12 minutes (the job's
+  limit is 20), with the partition count that would fit and any module that
+  alone passes the target.</li>
+</ul>
+<p>The durations are scheduling advice, never an allowlist.</p>
+<p>The workflow invokes <code>python -m tools.run_test_shard --index 0 --count 8</code> for
+each index from zero through seven, with <code>--random-order-seed</code> and the number of the run.
+This launcher requires the GitHub repository, run, attempt and head identity. It refuses existing output at <code>.rigor-test-shard</code>
+and activates the partition plugin only on its actual pytest command. Child
+pytest invocations retain their own arguments. Filters, collect-only and early
+termination cannot produce a successful shard.</p>
+<p>A successful receipt requires actual process exit zero after finalisation,
+complete setup/call/teardown observations for the selected cases, matching
+JUnit counts and usable branch coverage. Existing skip and expected-failure
+semantics remain valid. The receipt binds the exact command, full Python
+version, source/configuration bytes, ordered collection, index/count and hashes
+of retained observations, JUnit and the raw <code>.coverage</code> database. A provisional
+observation file alone is never success evidence.</p>
+<p>Native profiles select the C tracer explicitly so that per-test dynamic
+contexts remain available on newer Python interpreters. Coverage.py's
+sys.monitoring core does not support those contexts; its
+<a href="https://coverage.readthedocs.io/en/7.17.2/messages.html#warning-no-sysmon-context">context warning</a>
+means that attribution may be incomplete. Keep subprocess branch measurement
+and separate ordinary/primary databases enabled. A successful test process
+with incomplete context attribution does not qualify that attribution.</p>
+<p>Each partition reads its interpreter's plan from <code>.rigor-test-shard-plan/</code>. Its
+observations (schema version 4) name the plan's SHA-256. A collected module the
+plan does not name stops the partition before any test runs. The receipt (schema
+version 3) also records the partition's wall time.</p>
+<p>The union reads the same plan and refuses observations that name another plan,
+or a selection other than the plan's. A planned module that collects nothing on
+one interpreter, for example after a module-level <code>importorskip</code>, is reported as
+a notice, not refused. Native file runs read no plan; their observations say so.</p>
+<p>The plan artifact belongs to the run, not to an attempt. That alone does not let
+a failed-job-only rerun finish: each partition's evidence is named per attempt,
+and the union reads the current attempt only, so rerun the whole workflow. After
+a successful push
+to <code>main</code> only, a <code>shard-timings</code> job turns each interpreter's retained JUnit
+cases, selections and receipts into that interpreter's next timing record. It
+saves the record under a run-and-attempt key; pull requests read records but
+never write them. Each JUnit class is given to the one module whose dotted path
+it starts with, so a test class generated at import time is counted with its
+module. The job reports each partition's wall time beside the sum of its test
+times. The gap is import and collection time, which test times miss. A record
+that does not add up fails the job visibly.</p>
+<p>Each interpreter's union job downloads only artifacts from the same run attempt.
+<code>python -m tools.combine_test_shards --directory test-shards --count 8</code>, with the same
+<code>--random-order-seed</code>, requires exactly <code>shard-0</code> through <code>shard-7</code>, validates every input and refuses missing,
+corrupt, incomplete or mismatched evidence. Failed-job-only reruns cannot reuse
+successful partitions from an earlier attempt; rerun the complete workflow.
+The raw databases remain available after combining. Existing subprocess
+measurement and checkout/installed-package path aliases apply to the union.</p>
+<p>The complete union must reach the existing 98% package threshold and 100%
+native-dispatch threshold on <strong>every</strong> advertised interpreter. A partial shard
+has no independent package coverage threshold. Python 3.12 alone exports the
+original <code>coverage-python-3.12</code> artifact with exactly <code>coverage.xml</code>, which the
+separate coverage workflow publishes through OIDC with search disabled and
+upload errors fatal.</p>
+<p>The protected <code>quality</code>, <code>distribution</code>, <code>coverage</code> and three interpreter check
+names are strict top-level aggregates. They accept only success of their complete
+execution categories; failure, cancellation, skipping or an absent result fails
+the aggregate. The final CI gate additionally requires every aggregate. The
+versioned workflow inventory and source guard check both execution jobs and the
+complete caller graph. The quality workflow tests the partition infrastructure
+and its owning tests with whole-file statement and branch coverage of 100%.</p>
+<p>On pushes to <code>main</code> and pull requests targeting <code>main</code>, the required CI gate
+owns the complete editor check through the supported editor host profiles.
+The separate Pre-commit workflow still runs its repository hooks on every
+tracked file. A manual Pre-commit dispatch or a pull request into another
+branch runs the same editor host matrix within the Pre-commit workflow,
+including its Windows native build and artifact consumer. Local Git commits
+run <code>make editor-check</code> through the editor hook. The workflow source guard
+binds the standalone editor job to the same reviewed workflow and trigger
+condition.</p>
+<p>An independent quality step exercises the fixed context resolver and retained
+source lifetimes. It measures the complete resolver and both owning test files
+at 100% statement and branch coverage, including all supported context formats,
+the separate component/corpus parser domains and reference-budget refusal.
+Keeping its coverage process separate preserves the documentation renderer's
+native dependency initialisation. The source guard rejects removal, duplication,
+conditional execution, a lower threshold or a reduced measured owner set.</p>
+<h2 id="random-order">Random order<a class="headerlink" href="#random-order" title="Permanent link">&para;</a></h2>
+<p>Each partition runs its modules, and the tests within each module, in the order that
+<code>pytest-randomly</code> makes from the number of the workflow run. A test that passes only after
+another one fails here sooner or later. All partitions of an interpreter collect in the same
+order, the command in each receipt names the seed, and the union refuses a partition with
+another one. The plugin changes the order alone: no test gets a seeded generator from it.
+Without a seed, the partitions run in the order of the files.</p>
+<p>To repeat the order of a failed run, install <code>requirements/random-order.txt</code> with
+<code>--require-hashes</code> and give pytest the number from the address of the run:</p>
+<pre><code class="language-bash">python -m pytest tests/test_cli.py --randomly-seed=51500268987 --randomly-dont-reset-seed
+</code></pre>
+<p>The Windows and macOS jobs run in the order of the files. Their command switches the plugin off,
+so an environment that holds it gives the same order.</p>
+<h2 id="declared-types-at-run-time">Declared types at run time<a class="headerlink" href="#declared-types-at-run-time" title="Permanent link">&para;</a></h2>
+<p>The job <code>test-types</code> runs every partition a second time on Python 3.12, with
+<a href="https://typeguard.readthedocs.io/">Typeguard</a> over the package. It compares each argument,
+each result and each assigned value with its annotation, every item of a collection included.
+A wrong type fails the test that reached it. A type checker reads the code and cannot see a
+wrong value that comes from a parser or a cast. An annotation that Typeguard cannot check
+fails the run too. The job measures no coverage, because Typeguard changes the modules of the
+package while they are imported.</p>
+<p>Some tests pass a wrong type on purpose, to show that the package refuses it by itself. They
+make the call inside <code>invalid_arguments</code> from <code>tests/invalid_arguments.py</code>, with the module and
+the name of each wrong argument. The call then goes on to the package's own check. An argument
+that is wrong without being named still fails the test, and so does a named one that is right.</p>
+<p>To repeat it for one file:</p>
+<pre><code class="language-bash">python -m pytest tests/test_source_provenance.py --typeguard-packages=rigor_foundry \
+  --typeguard-collection-check-strategy=ALL_ITEMS
+</code></pre>
+<p>A list that a long loop fills is extended with <code>extend</code> and not with <code>+=</code>. After each
+assignment Typeguard reads the whole list again, so <code>+=</code> takes quadratic time there.</p>
+<h2 id="interpreters-for-the-sealed-second-output-tests">Interpreters for the sealed second-output tests<a class="headerlink" href="#interpreters-for-the-sealed-second-output-tests" title="Permanent link">&para;</a></h2>
+<p>The tests of the sealed second-output channel, and of <code>import-sarif --execute</code>
+that uses it, need a Linux CPython built with the memory file seal constants
+(<code>fcntl.F_SEAL_*</code>), such as a distribution or python.org build. The hosted
+Linux jobs use such interpreters. uv's standalone CPython builds lack the
+constants, so on them those tests fail with <code>channel-unavailable</code> instead of
+being skipped. The package, its CLI and every other command still import and
+run there.</p>
+<h2 id="pinned-strace-for-race-point-tests">Pinned strace for race-point tests<a class="headerlink" href="#pinned-strace-for-race-point-tests" title="Permanent link">&para;</a></h2>
+<p>Some guards refuse a file that changes between their check and their use.</p>
+<p><strong>How the tests reach that window.</strong> They run the real product in a child under
+strace, which holds the child on leaving one chosen system call.
+<code>tests/syscall_stop.py</code> waits until the child stays in tracing stop, makes a
+real filesystem change, and continues it with <code>SIGCONT</code>. Nothing in the child is
+replaced; only the moment is chosen.</p>
+<p><strong>How the test shards get strace.</strong></p>
+<ul>
+<li>Each <code>test</code> shard installs strace from Ubuntu's own pool with
+  <code>tools/install_strace.py</code>: Ubuntu noble's <code>strace</code> 6.8-0ubuntu2, verified by
+  size and SHA-256. After <code>dpkg -i</code>, the step checks the installed executable's
+  digest.</li>
+<li>Its dependency <code>libunwind8</code> is retained from a pin only when <code>dpkg-query</code>
+  finds it missing. Every other dependency must already be installed, so the
+  pinned set stays closed.</li>
+<li>The job sets <code>RIGOR_REQUIRE_STRACE=1</code>. A shard without strace therefore fails,
+  where elsewhere these tests are skipped.</li>
+</ul>
+<h2 id="workflows-shell-scripts-and-container-definitions">Workflows, shell scripts and container definitions<a class="headerlink" href="#workflows-shell-scripts-and-container-definitions" title="Permanent link">&para;</a></h2>
+<p><code>python -m tools.check_shell_and_containers</code> (or <code>make lint-shell</code>) runs the pinned
+Actionlint 1.7.12, ShellCheck 0.12.0 and Hadolint 2.19.0 over the repository.</p>
+<ul>
+<li>Actionlint reads every workflow file and passes its shell steps to that ShellCheck.</li>
+<li>ShellCheck reads every shell script, found by its suffix or its interpreter line,
+  and the <code>sh</code>, <code>bash</code>, <code>dash</code> and <code>ksh</code> steps of the composite actions, also when
+  <code>shell</code> is a template such as <code>bash -e {0}</code>. Actionlint does not read these steps.</li>
+<li>PowerShell (<code>pwsh</code>) and Python steps are left out, because ShellCheck cannot read
+  them. A step in any other shell fails the check.</li>
+<li>Hadolint reads every file named like a Dockerfile or a Containerfile.</li>
+<li>All three report every severity. Configuration files, option variables such as
+  <code>SHELLCHECK_OPTS</code>, and Hadolint's inline ignore comments have no effect, and an
+  executable with another digest is refused.</li>
+<li>An inline <code># shellcheck</code> directive fails the check, in a script, an action step or a
+  workflow step, because ShellCheck has no option to ignore it.</li>
+<li>A repository without a workflow, a shell script or a container definition fails, so
+  the check never passes over an empty list.</li>
+</ul>
+<p>The quality workflow runs the check, and the test shards install the same executables
+for their tests. <code>tools/lint_executables.py</code> holds the release addresses and digests.
+To install them locally:</p>
+<pre><code class="language-bash">for name in actionlint shellcheck hadolint lychee taplo vale axe.min.js; do
+  curl --proto '=https' --tlsv1.2 --fail --location --output &quot;$name.download&quot; \
+    &quot;$(python -m tools.lint_executables url &quot;$name&quot;)&quot;
+  python -m tools.lint_executables install &quot;$name&quot; --download &quot;$name.download&quot;
+done
+</code></pre>
+<h2 id="yaml-markdown-and-toml-formats">YAML, Markdown and TOML formats<a class="headerlink" href="#yaml-markdown-and-toml-formats" title="Permanent link">&para;</a></h2>
+<p><code>python -m tools.check_text_formats</code> (or <code>make lint-formats</code>) checks every YAML,
+Markdown and TOML file in the repository.</p>
+<ul>
+<li>yamllint and PyMarkdown come from the hash-locked environment, and Taplo 0.10.0 is
+  pinned in <code>tools/lint_executables.py</code> like ShellCheck and Hadolint. The Taplo release
+  has no published digest or signature, so its pin is trust on first use.</li>
+<li>The policies are <code>.yamllint.yaml</code>, <code>.pymarkdown.yaml</code> and <code>.taplo.toml</code> at the
+  repository root, each with the reason for every rule it relaxes.</li>
+<li>A settings file beside a checked file, an option variable or an inline comment has no
+  effect, and an inline yamllint directive fails the check.</li>
+<li>A Markdown file whose suffix is not exactly <code>.md</code> fails, because PyMarkdown does not
+  read it. TOML files are compared byte for byte, so other line ends than LF and a
+  missing final newline fail too.</li>
+<li>A repository without a file of one of the three kinds fails.</li>
+<li>The pages under <code>docs/</code> are also held to the rules of Python-Markdown, which builds the
+  site. A block inside a list has four spaces for each level, an item after a paragraph or
+  a deeper block has an empty line before it, and a fence is never inside a list. Text in
+  a code block that is made by indentation is not judged; the pages use fences.</li>
+</ul>
+<p>To rewrite a TOML file in the accepted format, run
+<code>taplo fmt --config .taplo.toml FILE</code>.</p>
+<h2 id="wording">Wording<a class="headerlink" href="#wording" title="Permanent link">&para;</a></h2>
+<p><code>python -m tools.check_prose</code> reads every Markdown page with Vale 3.33.2. The rule in
+<code>.vale/styles/House/PlainLanguage.yml</code> names phrases that say nothing. Code in a page is not
+read, and a comment that switches Vale off fails the check.</p>
+<h2 id="mutation-testing">Mutation testing<a class="headerlink" href="#mutation-testing" title="Permanent link">&para;</a></h2>
+<p>Coverage shows that a test runs a line, and not that it would notice a mistake there. The
+workflow <code>mutation.yml</code> changes the modules that decide about trust, one operator or
+constant at a time, and runs the tests of the module after each change. It runs every week
+and after a change of the tool or its targets.</p>
+<p><code>tools/mutation_targets.toml</code> names each module, its tests and the floor: the smallest
+accepted share of changes that a test notices. To run one target here:</p>
+<pre><code class="language-bash">python -m tools.mutation_gate --target trust
+</code></pre>
+<p>The tool works on exports of <code>HEAD</code>, so commit first; it changes nothing in the checkout.
+Four changed modules are tested at a time.
+It lists each change that no test noticed. Write a test for it, or explain in the targets
+file why the module behaves the same with the change.</p>
+<h2 id="other-dependency-versions-and-arm64">Other dependency versions and ARM64<a class="headerlink" href="#other-dependency-versions-and-arm64" title="Permanent link">&para;</a></h2>
+<p>The locks hold one version of each dependency, while <code>pyproject.toml</code> allows a range. The
+workflow <code>compatibility.yml</code> installs the built package with all extras in three lanes, every
+week and after a change of the declared dependencies:</p>
+<ul>
+<li><code>lowest</code> takes the lowest version of each direct dependency that <code>pyproject.toml</code> declares;</li>
+<li><code>canary</code> takes the newest version of every dependency that exists on that day;</li>
+<li><code>arm64</code> does the same on an ARM64 machine.</li>
+</ul>
+<p><code>python -m tools.dependent_tests</code> chooses the tests: every file that imports a module of the
+package which itself imports another distribution. They run against the installed package.
+To run a lane here, with <code>uv</code> on the path and in an activated environment or without one:</p>
+<pre><code class="language-bash">bash tools/run_compatibility_lane.sh lowest-direct /tmp/lowest
+</code></pre>
+<h2 id="development-container">Development container<a class="headerlink" href="#development-container" title="Permanent link">&para;</a></h2>
+<p>The workflow <code>devcontainer.yml</code> builds the image of <code>.devcontainer</code>, sets it up with the
+command that an editor runs and calls <code>make lint typecheck</code> in it. It runs every week and
+after a change of the locks, the Makefile or the container. To run it here:</p>
+<pre><code class="language-bash">docker build --tag rigor-foundry:devcontainer .devcontainer
+bash tools/devcontainer_smoke.sh rigor-foundry:devcontainer
+</code></pre>
+<h2 id="accessibility">Accessibility<a class="headerlink" href="#accessibility" title="Permanent link">&para;</a></h2>
+<p><code>python -m tools.check_accessibility</code> loads every page of the built site in Chrome and asks
+axe-core 4.14.1 for violations of WCAG 2.2 A and AA. The documentation workflow runs it
+before the site is published.</p>
+<ul>
+<li>A violation of any impact fails the check.</li>
+<li>No host name can be resolved, and a page that asks for something from another site fails.</li>
+<li>A page with two planted faults comes first, so a browser that reports nothing cannot pass.</li>
+</ul>
+<p>To run it here, build the site with <code>make docs-build</code> first.</p>
+<h2 id="documented-python-examples">Documented Python examples<a class="headerlink" href="#documented-python-examples" title="Permanent link">&para;</a></h2>
+<p><code>python -m tools.check_doc_examples</code> holds every example to the code:</p>
+<ul>
+<li>The examples of one page are one program. It runs in a new repository with one committed
+  source file.</li>
+<li>A page may read values that only the calling application has. <code>tools/doc_examples.toml</code>
+  declares their types, and mypy checks such a page instead of running it.</li>
+<li>The examples in docstrings run through <code>pytest --doctest-modules</code>.</li>
+</ul>
+<h2 id="links">Links<a class="headerlink" href="#links" title="Permanent link">&para;</a></h2>
+<p><code>python -m tools.check_links</code> checks the links of every Markdown page with Lychee 0.24.2.</p>
+<ul>
+<li>A link to a file of the repository needs the file, and its heading where the link names
+  one. A link to this repository on GitHub's <code>main</code> is read as the file of the checkout.</li>
+<li>The quality workflow and the local preflight run it. Nothing leaves the machine.</li>
+<li>The workflow <code>links.yml</code> runs it every week with <code>--online</code>, which also asks the
+  addresses of other sites. An answer of 403 or 429 is accepted, because some sites refuse
+  programs.</li>
+<li>A <code>lychee.toml</code> or a <code>.lycheeignore</code> in the repository has no effect, and a page that
+  Lychee does not read fails the check.</li>
+</ul>
+<h2 id="proofs-in-lean">Proofs in Lean<a class="headerlink" href="#proofs-in-lean" title="Permanent link">&para;</a></h2>
+<p><code>make proofs</code> builds the models in <code>formal/lean</code>, replays them through Lean's kernel, checks
+their axioms and computes the table of answers again. The workflow <code>formal.yml</code> runs it for
+every push with the release that <code>tools/lean_release.py</code> pins by its SHA-256. The tests hold
+the package to that table on every machine, also without Lean. See
+<a href="../formal-verification/">Formal verification</a>.</p>
+<h2 id="security-insights-schema">Security Insights schema<a class="headerlink" href="#security-insights-schema" title="Permanent link">&para;</a></h2>
+<p><code>SECURITY-INSIGHTS.yml</code> is checked twice.</p>
+<ul>
+<li><strong>Quality workflow.</strong> The step "Security Insights schema (pinned CUE)" installs
+  CUE 0.18.1 with <code>tools/install_cue.py</code>, fetches the v2.2.0 <code>schema.cue</code> by its
+  exact commit URL and checks its SHA-256, then runs
+  <code>python3 -m tools.check_security_insights check</code>. That runs
+  <code>cue vet -d '#SecurityInsights'</code>: the schema holds only definitions, so vetting
+  without the root definition would accept almost any document.</li>
+<li><strong>Test shards.</strong> They install the same CUE, fetch the same schema into
+  <code>RIGOR_SECURITY_INSIGHTS_SCHEMA_PATH</code>, and run <code>tests/test_security_insights.py</code>.
+  The tests check the document against the schema and against the repository
+  files its values rest on.</li>
+</ul>
+<p>Locally, run <code>python -m tools.install_cue</code>, fetch the schema with
+<code>python -m tools.check_security_insights url</code> and <code>sha256</code>, and set
+<code>RIGOR_SECURITY_INSIGHTS_SCHEMA_PATH</code> to the verified copy.</p>
+<h2 id="downloads-of-pinned-tools">Downloads of pinned tools<a class="headerlink" href="#downloads-of-pinned-tools" title="Permanent link">&para;</a></h2>
+<p>A transfer that fails is tried again before a job fails, because a hosted run has to be
+repeated as a whole.</p>
+<ul>
+<li><strong>Installers.</strong> The <code>tools/install_*.py</code> programs fetch through
+  <code>tools/pinned_download.py</code>. It makes five attempts and waits 2, 4, 8 and 16 seconds
+  between them, with one line on standard error for each. It repeats a refused, reset or
+  timed-out connection, a body that ends early, an HTTP 429 and an HTTP 5xx.</li>
+<li><strong><code>Retry-After</code>.</strong> A longer wait that the server asks for replaces the own one, up to
+  the time limit of the asset, 30 seconds. An HTTP 429 that asks for more is final.</li>
+<li><strong>What is final.</strong> Every other HTTP 4xx, a wrong size and a failure to write end the
+  download at once. So does an address outside the asset's own HTTPS hosts, before any
+  connection to it. The installer then compares the digest.</li>
+<li><strong>curl in steps.</strong> Every curl call of a workflow or composite action carries
+  <code>--retry 5 --retry-all-errors</code>, <code>--connect-timeout</code> and <code>--max-time</code>. curl repeats every
+  failure this way, an HTTP 404 included. <code>--retry</code> alone would not repeat a reset
+  connection.</li>
+<li><strong>Guard.</strong> <code>python -m tools.check_action_pins</code> refuses a step whose curl call lacks one
+  of these options. The rule is in <code>tools/workflow_downloads.py</code>. It leaves out only the
+  <code>install-editor-host</code> action, which has its own loop.</li>
+</ul>
+<p><code>tests/test_pinned_download.py</code> and <code>tests/test_workflow_downloads.py</code> use a loopback
+HTTPS origin that resets, cuts or refuses real transfers. <code>tests/test_installer_downloads.py</code>
+runs the installers against their unchanged addresses through a local proxy and gives them
+other bytes, which they have to refuse.</p>
+<h2 id="editor-host-download">Editor host download<a class="headerlink" href="#editor-host-download" title="Permanent link">&para;</a></h2>
+<p>The <code>install-editor-host</code> action downloads the pinned VS Code archive in its own
+step, then checks its SHA-256 before anything is installed.</p>
+<ul>
+<li>Each attempt is a whole new transfer into a removed file, never a resume.</li>
+<li>A transport failure or an HTTP 5xx is tried again, three attempts at most,
+  with one line on standard error per retry. On Linux these are curl exits 6, 7,
+  18, 28, 35, 52 and 56, over HTTP/1.1. On Windows they are PowerShell's
+  transport, socket, timeout and wrapped input/output errors.</li>
+<li>An HTTP 4xx, a digest mismatch and every other failure are final.</li>
+<li>One attempt may take <code>download-timeout-seconds</code> (default 120). The retry waits
+  <code>download-retry-seconds</code> (default 5).</li>
+</ul>
+<p><code>tests/test_install_editor_host.py</code> runs both committed step scripts, under bash
+and under pwsh. A loopback HTTPS origin with a throwaway certificate cuts,
+resets, empties and stalls real transfers, and answers 503 and 404. Other cases
+reset the TLS handshake, refuse the connection or fail to resolve. The <code>test</code>
+job sets <code>RIGOR_REQUIRE_PWSH=1</code>, so a runner without pwsh fails these tests
+instead of skipping them.</p>
+<h2 id="full-size-sarif-run">Full-size SARIF run<a class="headerlink" href="#full-size-sarif-run" title="Permanent link">&para;</a></h2>
+<p>The import profile's launcher caps every file the tool writes just above the
+32 MiB SARIF limit. One test makes Semgrep's real SARIF larger than that cap and
+checks that the run fails instead of binding a cut report. It takes tens of
+seconds, so it runs only where <code>RIGOR_REQUIRE_FULL_SIZE_SARIF=1</code> is set. The
+<code>test</code> job sets it, and the CI workflow guard refuses the job without it.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      © 1996–2026 Miroslav Šotek · <a href="https://github.com/anulum/rigor-foundry/blob/main/LICENSE">Apache-2.0</a>
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.sections", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../assets/accessibility.js"></script>
+      
+    
+  </body>
+</html>
