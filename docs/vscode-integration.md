@@ -9,7 +9,7 @@ versioned RigorFoundry CLI and review protocol.
 
 Use the VSIX for your platform from a verified build. The protected CI workflow
 produces both x64 packages in the `rigor-foundry-vscode-vsix` artifact after
-editor acceptance. The [Python 1.0.0 release](https://github.com/anulum/rigor-foundry/releases/tag/v1.0.0)
+editor acceptance. The [Python 1.1.0 release](https://github.com/anulum/rigor-foundry/releases/tag/v1.1.0)
 contains Python distributions. Obtain the VSIX from a qualified CI run or
 build it from a verified source revision.
 

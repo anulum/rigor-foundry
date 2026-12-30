@@ -14,7 +14,7 @@ import re
 from tools._repository import ROOT
 from tools.check_action_pins import action_metadata_errors
 
-_PUBLISHED_RELEASE_REVISION = "8de2ecee35c7baa0e4e1dc5500e555a25ab82496"
+_PUBLISHED_RELEASE_REVISION = "4a41b157dcddf870e86d4fbe03357e0dfac87d32"
 
 
 def test_consumer_action_is_hash_locked_explicit_and_read_only() -> None:

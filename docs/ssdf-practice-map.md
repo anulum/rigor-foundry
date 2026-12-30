@@ -32,8 +32,8 @@ December 2025. This page does not map it.
   is configured. It does not show that the last hosted run passed or that a setting on GitHub
   is switched on.
 - **Open** says what is missing or what the repository cannot show.
-- The newest release is 1.0.0. Where a line says what "releases after 1.0.0" will do, the
-  workflow is in place and no release has used it yet.
+- The newest release is 1.1.0 of 30 December 2026. What a line says about "releases since
+  1.1.0" was looked at on the files of that release.
 
 ## Prepare the Organization (PO)
 
@@ -66,7 +66,7 @@ December 2025. This page does not map it.
 | Task | Today | Open |
 | --- | --- | --- |
 | PO.4.1 | [VALIDATION.md][validation-matrix] sets the coverage limits, and [mutation_targets.toml][mutation-targets] the floor of each module under mutation testing. A finding of Bandit, Semgrep or a dependency audit fails its job ([security.yml][security-workflow]), except a waived npm advisory (PW.4.4). | A CodeQL finding becomes an alert on GitHub and fails no job. The release workflow does not ask for open alerts. |
-| PO.4.2 | [ci-workflows.json][ci-inventory] gives every job an owner, and the last job of [ci.yml][ci] needs success from every category. [capture_release_facts.py][capture] writes down the results of one commit. Releases after 1.0.0 will be built only when the hosted checks of their commit have succeeded ([release.yml][release]). | The repository cannot show that GitHub requires this gate. |
+| PO.4.2 | [ci-workflows.json][ci-inventory] gives every job an owner, and the last job of [ci.yml][ci] needs success from every category. [capture_release_facts.py][capture] writes down the results of one commit. Releases since 1.1.0 are built only when the hosted checks of their commit have succeeded ([release.yml][release]). | The repository cannot show that GitHub requires this gate. |
 
 ### Implement and Maintain Secure Environments for Software Development (PO.5)
 
@@ -87,13 +87,13 @@ December 2025. This page does not map it.
 
 | Task | Today | Open |
 | --- | --- | --- |
-| PS.2.1 | A release carries `SHA256SUMS`. Releases after 1.0.0 will also carry a signed provenance for every file ([build-release.yml][build-release]) and a signature on the container image ([docker.yml][docker]). [Validation](validation.md) shows how to check both. | Release 1.0.0 does not carry this provenance file. Its own workflow had steps that sign and attest the two packages; this page has not checked their result. The release tags up to `v1.0.0` carry no signature. |
+| PS.2.1 | A release carries `SHA256SUMS`. Releases since 1.1.0 also carry a signed provenance for every file ([build-release.yml][build-release]) and a signature on the container image ([docker.yml][docker]). [Validation](validation.md) shows how to check both. | Release 1.0.0 does not carry this provenance file. Its own workflow had steps that sign and attest the two packages; this page has not checked their result. The release tags up to `v1.0.0` carry no signature. |
 
 ### Archive and Protect Each Software Release (PS.3)
 
 | Task | Today | Open |
 | --- | --- | --- |
-| PS.3.1 | [release.yml][release] puts the files of a release on its page on GitHub. Releases after 1.0.0 will describe each file in an RO-Crate ([build_release_crate.py][release-crate]) and keep their own documentation ([docs.yml][docs-workflow]). | [.zenodo.json][zenodo] holds the metadata for an archive at Zenodo, and no archived release is named. No text says how long the files are kept. |
+| PS.3.1 | [release.yml][release] puts the files of a release on its page on GitHub. Releases since 1.1.0 describe each file in an RO-Crate ([build_release_crate.py][release-crate]) and keep their own documentation ([docs.yml][docs-workflow]). | [.zenodo.json][zenodo] holds the metadata for an archive at Zenodo, and no archived release is named. No text says how long the files are kept. |
 | PS.3.2 | [build-release.yml][build-release] makes a CycloneDX inventory (SBOM) of the installed wheel and the provenance of all files. [sbom.yml][sbom] inventories the optional extra and the editor extension on a pull request that changes them, or by hand. | The inventories of the extra and of the extension are no files of a release. |
 
 ## Produce Well-Secured Software (PW)
@@ -169,7 +169,7 @@ December 2025. This page does not map it.
 | Task | Today | Open |
 | --- | --- | --- |
 | RV.2.1 | An entry in the [advisory register][advisories] needs CVSS v3.1 and v4.0 and the decision of CISA's SSVC table. [build_release_csaf.py][csaf] refuses a wrong one. | The register holds one advisory, which release 1.1.0 repairs. |
-| RV.2.2 | A known vulnerability of a component without a reviewed analysis stops a release ([build_release_vex.py][vex]). Releases after 1.0.0 will publish each repaired vulnerability of RigorFoundry as a CSAF document. | No time limits by severity are set. No release has used these steps yet. |
+| RV.2.2 | A known vulnerability of a component without a reviewed analysis stops a release ([build_release_vex.py][vex]). Releases since 1.1.0 carry each repaired vulnerability of RigorFoundry as a CSAF document. | No time limits by severity are set. |
 
 ### Analyze Vulnerabilities to Identify Their Root Causes (RV.3)
 

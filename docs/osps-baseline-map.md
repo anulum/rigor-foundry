@@ -32,8 +32,8 @@ direct commit to `main` is possible and is used (AC-03.01), which every level re
   GitHub was read on 2026-12-28 and can change without a commit.
 - **Open** says what is missing or what nobody can check from outside. A dash means that we
   know of nothing.
-- The newest release is 1.0.0. Where a line says what "releases after 1.0.0" will do, the
-  workflow is in place and no release has used it yet.
+- The newest release is 1.1.0 of 30 December 2026. What a line says about "releases since
+  1.1.0" was looked at on the files of that release.
 
 ## Access control
 
@@ -54,12 +54,12 @@ direct commit to `main` is possible and is used (AC-03.01), which every level re
 | BR-01.03 | 1–3 | Untrusted code gets no credentials | [check_action_pins.py][action-pins] refuses the trigger `pull_request_target`. The repository holds no Actions secret. | — |
 | BR-01.04 | 3 | Input of collaborators in a pipeline | The [consumer action](integrations.md) passes its inputs through quoted variables. The workflow that publishes checks the named tag first ([publish.yml][publish]). | — |
 | BR-02.01 | 2–3 | A version for each release | [check_release_tag.py][release-tag] needs a tag of three numbers that equals the version of the package. | — |
-| BR-02.02 | 3 | The files belong to the release | `SHA256SUMS` lists the files of a release. Releases after 1.0.0 will also name the source commit and describe each file ([build_release_crate.py][release-crate]). | — |
+| BR-02.02 | 3 | The files belong to the release | `SHA256SUMS` lists the files of a release. Releases since 1.1.0 also name the source commit and describe each file ([build_release_crate.py][release-crate]). | — |
 | BR-03.01 | 1–3 | Encrypted project addresses | The addresses of the project use HTTPS ([pyproject.toml][pyproject]). | — |
 | BR-03.02 | 1–3 | Protected distribution | The package index, the container registry and GitHub deliver over HTTPS. | — |
 | BR-04.01 | 2–3 | A log of the changes | The [changelog][changelog] has a section for each release. | — |
 | BR-05.01 | 2–3 | Standard tools for dependencies | `pip` installs with hashes ([ci-quality.yml][ci-quality]) and `npm ci` from a lock ([ci-vscode.yml][ci-vscode]). | — |
-| BR-06.01 | 2–3 | Signed files | Release 1.0.0 has a Sigstore bundle for each of its two packages. Releases after 1.0.0 will have a signed provenance for every file ([build-release.yml][build-release]). | In release 1.0.0 the inventory and `SHA256SUMS` have no signature. |
+| BR-06.01 | 2–3 | Signed files | Releases since 1.1.0 have one signed provenance for every file ([build-release.yml][build-release]). Release 1.0.0 has a Sigstore bundle for each of its two packages. | In release 1.0.0 the inventory and `SHA256SUMS` have no signature. |
 | BR-07.01 | 1 | No secrets in the history | [check_secrets.py][secrets] refuses credentials in tracked files. GitHub refuses a push that holds a known kind of secret. | — |
 | BR-07.02 | 3 | Rules for secrets | No secret is stored at GitHub, and a guard refuses a workflow that reads one. [Security](security.md#secrets-and-keys) says where keys are and when they are replaced. | — |
 
@@ -69,10 +69,10 @@ direct commit to `main` is possible and is used (AC-03.01), which every level re
 | --- | --- | --- | --- | --- |
 | DO-01.01 | 1–3 | User guides | [First repository](getting-started.md), a [tutorial](tutorials/finding-to-repair.md) and the [CLI](cli.md). | — |
 | DO-02.01 | 1–3 | How to report a fault | [SUPPORT.md][support] and a form for faults. | — |
-| DO-03.01 | 3 | How to check the files of a release | [Validation](validation.md) has the commands. | They need the signed files of a release after 1.0.0. |
+| DO-03.01 | 3 | How to check the files of a release | [Validation](validation.md) has the commands. | They need the signed files of a release since 1.1.0. |
 | DO-03.02 | 3 | How to check who made a release | The commands name the workflow, the commit and the tag that have to stand in the signature. | As in DO-03.01. |
 | DO-04.01 | 3 | Scope and duration of support | [SECURITY.md][security-policy] supports the latest release and `main`. | It names no span of time. |
-| DO-05.01 | 3 | End of security updates | A release ends the support of those before it, as [SECURITY.md][security-policy] says. Releases after 1.0.0 will say it for machines too ([build_release_cle.py][cle]). | — |
+| DO-05.01 | 3 | End of security updates | A release ends the support of those before it, as [SECURITY.md][security-policy] says. Releases since 1.1.0 say it for machines too ([build_release_cle.py][cle]). | — |
 | DO-06.01 | 2–3 | How dependencies are chosen and followed | [CONTRIBUTING.md][contributing] says how a new one is chosen, and how all are locked, reviewed and renewed. | — |
 | DO-07.01 | 2–3 | How to build the software | [CONTRIBUTING.md][contributing] names the tools, the locks and the system libraries. | — |
 
@@ -131,8 +131,8 @@ direct commit to `main` is possible and is used (AC-03.01), which every level re
 | VM-01.01 | 2–3 | Coordinated disclosure with a time to answer | [SECURITY.md][security-policy] describes the disclosure. | It promises no time for an answer. |
 | VM-02.01 | 1 | A security contact | [SECURITY.md][security-policy] and [SECURITY-INSIGHTS.yml][insights]. | — |
 | VM-03.01 | 2–3 | A private way to report | An email address, and the private form at GitHub, which is switched on. | — |
-| VM-04.01 | 2–3 | Published vulnerabilities | The [advisory register][advisories] holds one. Releases after 1.0.0 will publish each entry as a CSAF document, and GitHub shows it as an advisory of the repository. | — |
-| VM-04.02 | 3 | Vulnerabilities that do not affect the project | Releases after 1.0.0 will carry them with a reason ([build_release_vex.py][vex]). | Release 1.0.0 has no such document. |
+| VM-04.01 | 2–3 | Published vulnerabilities | The [advisory register][advisories] holds one. Release 1.1.0 repairs it and carries it as a CSAF document, and GitHub shows it as an advisory of the repository. | — |
+| VM-04.02 | 3 | Vulnerabilities that do not affect the project | Releases since 1.1.0 carry them with a reason ([build_release_vex.py][vex]). | Release 1.0.0 has no such document. |
 | VM-05.01 | 3 | A limit for findings in dependencies | A vulnerability that an audit finds fails its job. A waiver is for development packages of the editor and ends after seven days ([SECURITY.md][security-policy]). | No limit is set for findings about licences. |
 | VM-05.02 | 3 | Findings are settled before a release | A vulnerability without a reviewed analysis stops the build of a release ([build_release_vex.py][vex]). | As in VM-05.01 for licences. |
 | VM-05.03 | 3 | Each change is checked for bad dependencies | [security.yml][security-workflow] audits every lock on each push and pull request and compares it with OSV, which lists malicious packages too ([check_osv_locks.py][osv-locks]). | As in QA-03.01. |

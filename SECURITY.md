@@ -20,7 +20,7 @@ Security reports are accepted for the latest published release and the public
 from the source version in `pyproject.toml`. Superseded patches are assessed
 when the reported issue also affects the latest release; they do not receive
 a separate backport guarantee. No long-term support line is designated.
-Releases after 1.0.0 say the same for machines: `rigor-foundry-cle.json` among their
+Releases since 1.1.0 say the same for machines: `rigor-foundry-cle.json` among their
 files is a lifecycle document of the Common Lifecycle Enumeration (ECMA-428).
 `rigor-foundry-vex.cdx.json` names the known vulnerabilities of the installed
 components on the day of the release and says why it is not affected.
@@ -127,5 +127,5 @@ current hosted audit result or the absence of vulnerabilities. See the
 The maintainer will acknowledge a complete report, assess severity and affected
 versions, coordinate a fix and advisory, and credit reporters who request
 credit. Public disclosure timing is agreed with the reporter after a fix or
-mitigation is available. After 1.0.0 the release with the fix carries the advisory as a
+mitigation is available. Since 1.1.0 the release with the fix carries the advisory as a
 CSAF 2.0 document as well.

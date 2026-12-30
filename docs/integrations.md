@@ -8,8 +8,10 @@ apply remediation, edit source, create policy state, or infer private paths.
 ## GitHub Action
 
 Pin the Action and every other workflow action to a complete commit SHA. The
-examples use the exact commit of the [published 1.0.0 release](https://github.com/anulum/rigor-foundry/releases/tag/v1.0.0)
-for both the Action and the hook:
+examples use the exact commit of the [published 1.1.0 release](https://github.com/anulum/rigor-foundry/releases/tag/v1.1.0)
+for both the Action and the hook. Replace the commit of an earlier release: up to 1.0.0 the
+audited repository could start a program through its own Git configuration
+([GHSA-4q38-vm58-w99f](https://github.com/anulum/rigor-foundry/security/advisories/GHSA-4q38-vm58-w99f)).
 
 ```yaml
 name: RigorFoundry
@@ -34,7 +36,7 @@ jobs:
       - name: Prepare explicit ignored output parent
         run: mkdir -p .rigor/reports
       - name: Run read-only evidence gate
-        uses: anulum/RIGOR-FOUNDRY@8de2ecee35c7baa0e4e1dc5500e555a25ab82496
+        uses: anulum/RIGOR-FOUNDRY@4a41b157dcddf870e86d4fbe03357e0dfac87d32
         with:
           repository-root: .
           policy-path: rigor-foundry-policy.json
@@ -82,7 +84,7 @@ replace, rather than extend, the manifest defaults:
 minimum_pre_commit_version: 4.6.0
 repos:
   - repo: https://github.com/anulum/RIGOR-FOUNDRY
-    rev: 8de2ecee35c7baa0e4e1dc5500e555a25ab82496
+    rev: 4a41b157dcddf870e86d4fbe03357e0dfac87d32
     hooks:
       - id: rigor-foundry
         entry: .rigor/rigor-venv/bin/rigor
@@ -120,8 +122,7 @@ release example. Use the locks from the exact revision you install.
 
 ### Native Windows hook
 
-The published `1.0.0` package requires a POSIX runtime. On native Windows, use
-a Windows-capable build and the hook manifest from its verified source revision.
+The package runs on native Windows since 1.1.0.
 Follow the [installation and recovery instructions](getting-started.md#install-and-identify-the-tool).
 Set the pre-commit `entry` to `.rigor/rigor-venv/Scripts/rigor.exe` when that is the
 installation path. Use forward slashes in the entry because pre-commit parses

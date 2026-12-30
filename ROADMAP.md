@@ -1,7 +1,7 @@
 # Roadmap
 
-RigorFoundry has a published [1.0.0 release](https://github.com/anulum/rigor-foundry/releases/tag/v1.0.0).
-The released compatibility manifest bounds the stable CLI, Python API and
+RigorFoundry has a published [1.1.0 release](https://github.com/anulum/rigor-foundry/releases/tag/v1.1.0).
+The compatibility manifest, frozen with 1.0.0, bounds the stable CLI, Python API and
 schema contract. Release numbering does not certify audit findings, every
 rule, an adopter environment or fleet-wide authority.
 

@@ -302,7 +302,7 @@ runtime lock in a fresh Python 3.12.16 Linux x64 environment. Its
 `rigor-foundry.cdx.json` uses CycloneDX 1.6 and describes that installation.
 The pre-release workflow supplies the separate optional provenance inventory.
 
-Releases after 1.0.0 name every component and the release itself by package URL, and they
+Releases since 1.1.0 name every component and the release itself by package URL, and they
 carry `rigor-foundry-vex.cdx.json`, a CycloneDX 1.6 document of vulnerability statements
 (VEX). It is made from a pip-audit report about exactly the components of the SBOM. For
 each known vulnerability it says why the release is not affected, and an empty list says
@@ -327,7 +327,7 @@ that none was known on the day of the build. A new one needs a reviewed entry in
 `resolved_with_pedigree`, the last three without one. A vulnerability without an entry stops
 the release, and so does an entry for which nothing is reported any more.
 
-Releases after 1.0.0 also carry `rigor-foundry-cle.json`, a lifecycle document of the
+Releases since 1.1.0 also carry `rigor-foundry-cle.json`, a lifecycle document of the
 Common Lifecycle Enumeration 1.0.0 (ECMA-428). It names the version and the day of its
 release, and it ends the support of every earlier version on that day, as
 [SECURITY.md](https://github.com/anulum/rigor-foundry/blob/main/SECURITY.md#supported-versions)
@@ -381,7 +381,7 @@ Run `sha256sum --strict --ignore-missing --check SHA256SUMS` there: it names eac
 it compared and passes over those that you did not download. Then compare `SOURCE_COMMIT`
 with the expected release commit.
 
-Releases after 1.0.0 also carry `rigor-foundry-<tag>-provenance.sigstore.json`, one
+Releases since 1.1.0 also carry `rigor-foundry-<tag>-provenance.sigstore.json`, one
 signed SLSA provenance for every other file of the release, `SHA256SUMS` included. Check
 each file with the GitHub CLI and the commit that you expect:
 
