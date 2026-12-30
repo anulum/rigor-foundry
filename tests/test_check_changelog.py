@@ -314,7 +314,10 @@ def test_a_change_is_told_only_of_what_the_newest_release_has(
 def test_the_command_needs_the_tag_of_the_newest_release(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A copy without the tag cannot answer, and that is no pass; a release needs no tag yet.
+    """A copy without the tag cannot judge an entry about a change, and that is no pass.
+
+    The commit of a release has no such entry left. It passes before its tag is made, or its
+    hosted checks could never succeed, and the release waits for them.
 
     Parameters
     ----------
@@ -325,11 +328,18 @@ def test_the_command_needs_the_tag_of_the_newest_release(
     """
     repository = _repository(tmp_path / "repository")
     root = ["--root", str(repository.root)]
+    assert main(root) == 0
+    assert main([*root, "--release", "1.0.0"]) == 0
+    repository.write_text("changelog.d/+new.added.md", f"{_HEADER}- New.\n")
+    repository.commit("an entry about nothing that a release has")
+    assert main(root) == 0
+    repository.write_text("changelog.d/+better.changed.md", f"{_HEADER}- Better.\n")
+    repository.commit("an entry about a change")
+    capsys.readouterr()
     assert main(root) == 1
     assert capsys.readouterr().err == (
         "the tag v1.0.0 of the newest release is not here; fetch it first\n"
     )
-    assert main([*root, "--release", "1.0.0"]) == 0
     repository.git_command("tag", "v1.0.0")
     assert main(root) == 0
 

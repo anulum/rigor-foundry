@@ -32,7 +32,7 @@ removes them. Two changes then never meet in the same lines.
 unknown kind, a file without a list, a near link, and an entry that somebody wrote into
 `CHANGELOG.md` directly. It also refuses an entry about a change whose first sentence names a
 command or a module that the newest release does not have; for that it needs the tag of the
-release. The quality workflow and the local preflight run it.
+release, as soon as there is such an entry. The quality workflow and the local preflight run it.
 
 ## Make a release
 

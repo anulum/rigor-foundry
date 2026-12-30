@@ -156,8 +156,16 @@ def unreleased_reports(root: Path = ROOT) -> tuple[str, ...]:
     -------
     tuple[str, ...]
         One report for each such name in the first sentence of an entry, or one that the tag
-        of the newest release is missing here.
+        of the newest release is missing here. Without an entry about a change no tag is
+        needed: the commit of a release has collected them all, and its tag comes later.
     """
+    told = [
+        path
+        for path in visible_files(root)
+        if path.parent.as_posix() == FRAGMENTS and path.name.split(".")[-2] in _ABOUT_A_RELEASE
+    ]
+    if not told:
+        return ()
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     version = project["project"]["version"]
     tag = release_tag(root, version)
@@ -166,9 +174,7 @@ def unreleased_reports(root: Path = ROOT) -> tuple[str, ...]:
     listed = run("git", "ls-tree", "-r", "--name-only", tag, "--", "src", "tools", cwd=root)
     modules = {Path(line).stem for line in listed.stdout.splitlines()}
     reports = []
-    for path in visible_files(root):
-        if path.parent.as_posix() != FRAGMENTS or path.name.split(".")[-2] not in _ABOUT_A_RELEASE:
-            continue
+    for path in told:
         text = _WRAPPED.sub(" ", (root / path).read_text(encoding="utf-8"))
         for name in _named_first(text):
             asked = run(
