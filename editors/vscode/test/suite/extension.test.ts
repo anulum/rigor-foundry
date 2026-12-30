@@ -223,11 +223,15 @@ export async function testCommandRefusals(
   const executable = config.get<string>("executable");
   const policyPath = config.get<string>("policyPath");
   assert.ok(typeof executable === "string" && typeof policyPath === "string");
+  const committed = await readFile(path.join(fixture, ".vscode", "settings.json"), "utf8");
+  assert.match(committed, /"rigorFoundry\.executable": "named-by-the-repository"/u);
+  assert.equal(config.inspect("executable")?.workspaceFolderValue, undefined);
+  assert.equal(config.inspect("executable")?.globalValue, executable);
   const originalPolicy = await readFile(path.join(fixture, policyPath));
   await config.update(
     "executable",
     path.join(fixture, ".rigor", "absent-executable"),
-    vscode.ConfigurationTarget.WorkspaceFolder,
+    vscode.ConfigurationTarget.Global,
   );
   try {
     await expectCommandRefusal(
@@ -238,7 +242,7 @@ export async function testCommandRefusals(
       "RigorFoundry CLI could not be started",
     );
   } finally {
-    await config.update("executable", executable, vscode.ConfigurationTarget.WorkspaceFolder);
+    await config.update("executable", executable, vscode.ConfigurationTarget.Global);
   }
   await config.update(
     "policyPath",

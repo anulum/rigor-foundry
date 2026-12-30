@@ -51,11 +51,7 @@ export async function testCommandOutput(api: RigorFoundryApi, fixture: string): 
       path.relative(fixture, freshReport),
       vscode.ConfigurationTarget.WorkspaceFolder,
     );
-    await config.update(
-      "executable",
-      launcher.executable,
-      vscode.ConfigurationTarget.WorkspaceFolder,
-    );
+    await config.update("executable", launcher.executable, vscode.ConfigurationTarget.Global);
     for (const operation of ["scan", "validate-review"]) {
       if (operation === "validate-review") {
         const args = ["review-template", "--report", freshReport, "--output", freshLedger];
@@ -125,7 +121,7 @@ export async function testCommandOutput(api: RigorFoundryApi, fixture: string): 
       observations.push({ command, record, actualEvidenceOutput: added });
     }
   } finally {
-    await config.update("executable", cli, vscode.ConfigurationTarget.WorkspaceFolder);
+    await config.update("executable", cli, vscode.ConfigurationTarget.Global);
     await config.update("reportPath", reportPath, vscode.ConfigurationTarget.WorkspaceFolder);
     await api.loadReport(fixture, before.reportPath);
     await api.loadReviews(fixture, before.reviewPath);

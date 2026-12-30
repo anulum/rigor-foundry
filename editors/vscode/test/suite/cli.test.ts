@@ -151,11 +151,7 @@ export async function testValidationRaces(api: RigorFoundryApi, fixture: string)
       await api.loadReport(fixture, reportPath);
       await api.loadReviews(fixture, reviewPath);
       const barrier = await createPosixValidationBarrier(fixture, cli);
-      await config.update(
-        "executable",
-        barrier.executable,
-        vscode.ConfigurationTarget.WorkspaceFolder,
-      );
+      await config.update("executable", barrier.executable, vscode.ConfigurationTarget.Global);
       const ready = waitForValidation(barrier.readyPath);
       const pending = vscode.commands.executeCommand("rigorFoundry.validateReviews");
       try {
@@ -252,7 +248,7 @@ export async function testValidationRaces(api: RigorFoundryApi, fixture: string)
       } finally {
         await writeFile(barrier.releasePath, "release\n", "utf8");
         await pending;
-        await config.update("executable", cli, vscode.ConfigurationTarget.WorkspaceFolder);
+        await config.update("executable", cli, vscode.ConfigurationTarget.Global);
         await api.loadReport(fixture, originalReportPath);
         await api.loadReviews(fixture, originalReviewPath);
         await rm(directory, { recursive: true, force: true });

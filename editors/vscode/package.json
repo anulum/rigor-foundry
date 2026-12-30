@@ -81,8 +81,8 @@
         "rigorFoundry.executable": {
           "type": "string",
           "default": "rigor",
-          "description": "Absolute path or command name for the RigorFoundry CLI. It is executed without a shell.",
-          "scope": "resource"
+          "description": "Absolute path or command name for the RigorFoundry CLI. It is executed without a shell. Only your user settings count here, so that a repository cannot name the program.",
+          "scope": "machine"
         },
         "rigorFoundry.reportPath": {
           "type": "string",

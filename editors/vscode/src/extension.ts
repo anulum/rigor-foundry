@@ -45,9 +45,9 @@ export interface RigorFoundryApi {
   ) => Promise<void>;
 }
 
-/** Workspace-scoped settings consumed by explicit evidence commands. */
+/** Settings consumed by explicit evidence commands; a workspace may set all but the program. */
 interface ExtensionConfiguration {
-  /** Executable passed directly to process creation, without shell interpretation. */
+  /** Executable from the user settings, passed to process creation without a shell. */
   readonly executable: string;
   /** Workspace-relative path used for loading and generating audit evidence. */
   readonly reportPath: string;

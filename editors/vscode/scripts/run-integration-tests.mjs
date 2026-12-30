@@ -94,6 +94,7 @@ try {
       {
         "chat.disableAIFeatures": true,
         "files.simpleDialog.enable": true,
+        "rigorFoundry.executable": cli,
         "window.title": "RigorFoundry Native Test Host",
       },
       null,
@@ -133,7 +134,8 @@ try {
     path.join(fixture, ".vscode", "settings.json"),
     JSON.stringify(
       {
-        "rigorFoundry.executable": cli,
+        // A repository cannot name the program; every command below would fail with this one.
+        "rigorFoundry.executable": "named-by-the-repository",
         "rigorFoundry.reportPath": ".rigor/report.json",
         "rigorFoundry.reviewPath": ".rigor/reviews.json",
         "rigorFoundry.policyPath": "rigor-foundry-policy.json",

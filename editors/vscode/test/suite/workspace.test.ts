@@ -207,24 +207,14 @@ export async function run(): Promise<void> {
   );
 
   const otherConfig = vscode.workspace.getConfiguration("rigorFoundry", vscode.Uri.file(other));
-  const executable = otherConfig.get<string>("executable");
-  assert.ok(executable);
-  await otherConfig.update(
-    "executable",
-    path.join(other, ".rigor", "absent-cli"),
-    vscode.ConfigurationTarget.WorkspaceFolder,
+  assert.equal(otherConfig.inspect("executable")?.workspaceFolderValue, undefined);
+  await focusOther();
+  await vscode.commands.executeCommand("rigorFoundry.validateReviews");
+  assert.equal(
+    api.getSnapshot().canonicallyValidated,
+    true,
+    "validation must run the program of the user while B, which names another one, is active",
   );
-  try {
-    await focusOther();
-    await vscode.commands.executeCommand("rigorFoundry.validateReviews");
-    assert.equal(
-      api.getSnapshot().canonicallyValidated,
-      true,
-      "validation must use loaded A configuration while B is active",
-    );
-  } finally {
-    await otherConfig.update("executable", executable, vscode.ConfigurationTarget.WorkspaceFolder);
-  }
   await chooseEvidenceFile(
     root,
     "rigorFoundry.loadReviews",
