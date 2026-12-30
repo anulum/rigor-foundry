@@ -15,8 +15,11 @@ and archive members as adversarial input.
   become the trusted baseline.
 - Git plumbing receives a minimal environment without ambient configuration,
   credentials, prompts, replacement objects, or optional index locks. The
-  runner disables repository-local filesystem monitors and redirects hooks to
-  a reserved absent path under the trust root. The declared trust root must
+  runner disables repository-local filesystem monitors and redirects hooks and
+  signature programs to a reserved absent path under the trust root. It also
+  switches off every content filter that the repository or a submodule configures and
+  opens no connection for a missing object
+  ([Git command provenance](git-provenance.md)). The declared trust root must
   itself be protected from untrusted writers; an occupied reserved hook path
   fails closed.
 - Native processes require explicit consent and use fixed-root executable

@@ -15,13 +15,28 @@ descriptor-pinned executable. Its trust policy selects executable roots and a
 supported version interval. Each command checks executable content and filesystem
 identity before and after execution. Ambient `PATH`, global and system Git
 configuration, replacement objects, optional locks and interactive credentials do
-not select the command. Reserved command configuration disables repository hooks
-and filesystem monitors.
+not select the command.
+
+No program that the configuration of the repository names runs. Reserved settings disable
+hooks, filesystem monitors and signature programs. The names of content filters
+(`filter.<name>`) are free, so the runner first asks which ones the repository and its
+checked-out submodules configure, and gives each of them an empty command. A repository with
+more than 1,000 such settings is refused.
+
+- Git then compares the plain bytes. A file whose filter would change it counts as changed
+  when Git has to read it again, for example after its time has changed.
+- Files of Git LFS are the exception. Such a file counts as unchanged when its size and its
+  SHA-256 are the ones that its pointer in the index names.
+- No command opens a connection. In a partial clone Git would fetch a missing object, with
+  the program that the configuration names for it; here the command fails. An explicit
+  `fetch` may read a local file, such as a bundle.
+- A caller that asks Git for a patch passes `--no-ext-diff` and `--no-textconv`. No command of
+  RigorFoundry asks for one.
 
 Executable inspection opens the leaf with nonblocking I/O before checking its
 actual descriptor type. A FIFO cannot block that regular-file check.
 
-The public `run(cwd, *arguments, check=True, timeout_seconds=30,
+The public `run(cwd, *arguments, check=True, timeout_seconds=300,
 output_limit=8388608)` method uses the shared streaming process runner. Its output
 ceiling counts standard output and standard error together. It is checked during
 reading; an over-limit result raises rather than returning a truncated inventory.

@@ -8,13 +8,6 @@ Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — unreleased changes
 -->
 
-- An audited repository's own Git configuration can no longer run a program
-  during an audit. Every Git command RIGOR runs pins `gpg.program`,
-  `gpg.ssh.program` and `gpg.x509.program` to a reserved path that does not
-  exist, as it already pins the hooks path and the file-system monitor. Before,
-  a repository that named its own signature verifier ran it whenever Git
-  checked a signature, for instance under `log.showSignature`, and that verifier
-  could report any signature as good.
 - The sandboxed tool of every built-in profile no longer inherits the descriptor
   Bubblewrap was run from, nor the caller's standard input.
   - `stream_process` opens the attested Bubblewrap itself and runs it through

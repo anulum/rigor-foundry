@@ -131,7 +131,9 @@ path fail closed. Every repository-facing invocation overrides
 `core.fsmonitor` to `false` and redirects `core.hooksPath` to a reserved absent
 path below the protected trust root, so repository-local configuration cannot
 execute a monitor or hook during inventory. If that reserved path exists, the
-runner fails closed.
+runner fails closed. `git_isolation.py` reads which content filters the repository
+and its submodules configure and switches each of them off for the command. It also
+closes every connection, so that a missing object starts no program for a fetch.
 
 Every snapshot and execution descriptor is opened by walking absolute path
 components relative to already opened directories with no-follow semantics.
@@ -152,8 +154,8 @@ ownership mismatch is handled with a process-local `safe.directory` limited to
 the explicit audited root after discovery. Global and system Git configuration,
 credentials, terminal prompts, replacement objects, optional locks, and
 ambient `GIT_*` variables are excluded
-from the plumbing environment. Repository-local filesystem monitors and hooks
-are disabled per invocation; Git configuration is never changed persistently.
+from the plumbing environment. Repository-local filesystem monitors, hooks,
+signature programs and content filters are disabled per invocation; Git configuration is never changed persistently.
 Missing Git state and unsafe path states fail closed.
 
 ### Candidate collection

@@ -173,10 +173,17 @@ def _tracked_entries(root: Path, runner: GitRunner) -> tuple[TrackedIndexEntry, 
     return tuple(sorted(entries, key=lambda item: item.path))
 
 
-def _dirty_paths(root: Path, runner: GitRunner) -> tuple[str, ...]:
-    """Return tracked paths changed in the index or worktree."""
+def _dirty_paths(
+    root: Path, runner: GitRunner, files: tuple[TrackedFile, ...], object_format: str
+) -> tuple[str, ...]:
+    """Return tracked paths changed in the index or worktree.
+
+    The program of Git LFS does not run, so Git takes a file of LFS that it has to read again
+    for changed. Such a file is unchanged when its bytes are the ones that its pointer names.
+    """
     raw = _run_git(runner, root, "status", "--porcelain=v1", "-z", "--untracked-files=no")
     fields = [field for field in raw.split(b"\0") if field]
+    unstaged: set[str] = set()
     paths: set[str] = set()
     index = 0
     while index < len(fields):
@@ -188,6 +195,8 @@ def _dirty_paths(root: Path, runner: GitRunner) -> tuple[str, ...]:
         except UnicodeDecodeError as exc:
             raise RuntimeError("Git status contains a non-UTF-8 path") from exc
         paths.add(path)
+        if field[:2] == b" M":
+            unstaged.add(path)
         if field[:1] in {b"R", b"C"} or field[1:2] in {b"R", b"C"}:
             index += 1
             if index >= len(fields):
@@ -197,7 +206,24 @@ def _dirty_paths(root: Path, runner: GitRunner) -> tuple[str, ...]:
             except UnicodeDecodeError as exc:
                 raise RuntimeError("Git status contains a non-UTF-8 rename path") from exc
         index += 1
-    return tuple(sorted(paths))
+    materialised = [
+        item.path
+        for item in files
+        if item.path in unstaged and _is_named_by_its_pointer(item, object_format)
+    ]
+    return tuple(sorted(paths - _lfs_filtered(root, runner, materialised)))
+
+
+def _is_named_by_its_pointer(item: TrackedFile, object_format: str) -> bool:
+    """Return whether the blob of a file is the pointer by which Git LFS names its bytes."""
+    executable = bool(item.absolute_path.lstat().st_mode & 0o100)
+    if os.name != "nt" and executable != (item.git_mode == "100755"):
+        return False
+    pointer = (
+        "version https://git-lfs.github.com/spec/v1\n"
+        f"oid sha256:{item.content_digest}\nsize {item.byte_size}\n"
+    )
+    return _blob_id(pointer.encode("ascii"), object_format) == item.object_id
 
 
 def _lfs_filter_batch(root: Path, runner: GitRunner, paths: list[str]) -> set[str]:
@@ -223,20 +249,30 @@ def _archive_lfs_paths(
     python_archives = any(is_python_archive_lockfile_path(entry.path) for entry in entries)
     if not python_archives and not any(is_npm_lockfile_path(entry.path) for entry in entries):
         return frozenset()
+    return _lfs_filtered(
+        root,
+        runner,
+        [
+            entry.path
+            for entry in entries
+            if entry.git_mode in {"100644", "100755"}
+            and (python_archives or is_npm_tarball_path(entry.path))
+        ],
+    )
+
+
+def _lfs_filtered(root: Path, runner: GitRunner, paths: list[str]) -> frozenset[str]:
+    """Return which of the paths Git hands to the filter of Git LFS, in bounded calls."""
     filtered: set[str] = set()
     batch: list[str] = []
     size = 0
-    for entry in entries:
-        if entry.git_mode not in {"100644", "100755"}:
-            continue
-        if not python_archives and not is_npm_tarball_path(entry.path):
-            continue
-        length = len(entry.path.encode("utf-8")) + 3
+    for path in paths:
+        length = len(path.encode("utf-8")) + 3
         if batch and size + length > 8192:
             filtered.update(_lfs_filter_batch(root, runner, batch))
             batch = []
             size = 0
-        batch.append(entry.path)
+        batch.append(path)
         size += length
     if batch:
         filtered.update(_lfs_filter_batch(root, runner, batch))
@@ -591,7 +627,7 @@ def load_git_inventory(
         object_format=object_format,
         branch=branch,
         tracked_content_digest=_tracked_content_digest(files),
-        dirty_paths=_dirty_paths(root, runner),
+        dirty_paths=_dirty_paths(root, runner, files, object_format),
         files=files,
         git_provenance=runner.provenance,
         lfs_filtered_paths=_archive_lfs_paths(root, runner, entries),

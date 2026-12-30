@@ -22,9 +22,13 @@ COMMAND_SECONDS: Final = 1800
 
 
 def _git(root: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
-    """Run one bounded, non-shell Git query against ``root``."""
+    """Run one bounded, non-shell Git query against ``root``.
+
+    The queries read names only. The one program that the repository could name for them is a
+    filesystem monitor.
+    """
     return subprocess.run(  # nosec B603
-        [_GIT, "-C", str(root), *arguments],
+        [_GIT, "-C", str(root), "-c", "core.fsmonitor=false", *arguments],
         check=False,
         capture_output=True,
         shell=False,

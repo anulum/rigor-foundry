@@ -197,8 +197,8 @@ becomes publisher-signature evidence or change authority.
 Git plumbing never resolves from ambient `PATH`. The default platform policy
 uses fixed installation roots; operators can replace it with explicit absolute
 roots and a bounded supported-version interval. Symlinked paths, version drift,
-and executable replacement fail closed. Repository-local filesystem monitors
-and hooks are disabled for plumbing calls, and report/campaign digests retain
+and executable replacement fail closed. Repository-local filesystem monitors,
+hooks, signature programs and content filters are disabled for plumbing calls, and report/campaign digests retain
 the observed executable identity plus its complete versioned trust policy.
 No-follow descriptor-relative component walks bind validation to hashing and
 execution; a platform without descriptor execution fails closed.

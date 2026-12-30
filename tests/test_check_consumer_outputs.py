@@ -89,6 +89,20 @@ def test_consumer_outputs_reject_overwrite_and_repository_policy_bypasses(
     ]
 
 
+def test_no_filesystem_monitor_of_the_repository_runs(tmp_path: Path) -> None:
+    """Plain Git starts the program that the repository names; the check does not."""
+    root = _repository(tmp_path)
+    marker = tmp_path / "started"
+    monitor = tmp_path / "monitor"
+    monitor.write_text(f"#!/bin/sh\ntouch '{marker}'\n", encoding="utf-8")
+    monitor.chmod(0o755)
+    _git(root, "config", "core.fsmonitor", str(monitor))
+    assert consumer_output_errors(root, (root / "reports/report.json",)) == []
+    assert not marker.exists()
+    _git(root, "ls-files")
+    assert marker.exists()
+
+
 def test_consumer_output_cli_returns_policy_status(tmp_path: Path) -> None:
     """The Action-facing CLI accepts safe outputs and rejects existing ones."""
     root = _repository(tmp_path)

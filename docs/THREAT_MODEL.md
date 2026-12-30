@@ -48,6 +48,7 @@ specified in [Security](security.md), the
 | Threat | Control (specified in) |
 |---|---|
 | Shell injection or executable substitution in native adapters | argv-only execution without a shell, fixed-root resolution, executable hashing and replacement detection before and after each command ([Security](security.md)) |
+| Programs that the Git configuration of the audited repository names | Hooks, filesystem monitors, signature programs and content filters are switched off for every Git command, and no command opens a connection ([Git command provenance](git-provenance.md)) |
 | Path traversal, symlink escape, gitlinks, hard links, writes outside the audit root | Fail-closed tracked inventory, no-follow descriptor walks, single-link regular files and validated ignored destinations ([Security](security.md)) |
 | Unsafe parsing, unbounded output, denial of service, archive expansion | Bounded snapshots, mandatory timeouts, process-tree termination and a streaming aggregate output cap; malformed or truncated output is unavailable evidence ([Security](security.md)) |
 | Stale evidence, digest substitution, policy weakening, cross-repository promotion | Content-addressed reports bound to Git object ids; tracked, non-symlink policies; promotion only through the explicit review and maturity path ([Architecture](architecture.md)) |

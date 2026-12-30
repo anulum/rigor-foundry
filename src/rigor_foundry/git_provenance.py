@@ -15,8 +15,10 @@ import re
 import stat
 import subprocess  # nosec B404
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
+from types import MappingProxyType
 from typing import Final
 
 from .audit_primitives import (
@@ -25,6 +27,7 @@ from .audit_primitives import (
     require_record,
     require_string,
 )
+from .git_isolation import NO_CONNECTION, isolated
 from .stable_reads import require_no_follow_descriptor_traversal
 from .trusted_executable import (
     ExecutableSnapshot,
@@ -564,6 +567,7 @@ class GitRunner:
     def _environment(self) -> dict[str, str]:
         """Return a credential-free deterministic environment for Git plumbing."""
         environment = {
+            **NO_CONNECTION,
             "GIT_CONFIG_GLOBAL": os.devnull,
             "GIT_CONFIG_NOSYSTEM": "1",
             "GIT_NO_REPLACE_OBJECTS": "1",
@@ -586,8 +590,10 @@ class GitRunner:
         check: bool,
         timeout_seconds: int,
         output_limit: int,
+        settings: Mapping[str, str] = MappingProxyType({}),
     ) -> subprocess.CompletedProcess[bytes]:
         """Execute argv and verify the executable on both sides of the call."""
+        environment = {**self._environment(), **settings}
         if type(timeout_seconds) is not int or timeout_seconds <= 0:
             raise ValueError("Git command timeout must be positive")
         if type(output_limit) is not int or output_limit <= 0:
@@ -609,7 +615,7 @@ class GitRunner:
                         self._snapshot.changed_ns,
                         self._snapshot.digest,
                     ),
-                    environment=self._environment(),
+                    environment=environment,
                     cwd=cwd,
                     timeout_seconds=timeout_seconds,
                     output_limit=output_limit,
@@ -671,7 +677,7 @@ class GitRunner:
                     executable,
                     arguments,
                     cwd=cwd,
-                    environment=self._environment(),
+                    environment=environment,
                     timeout_seconds=timeout_seconds,
                     output_limit=output_limit,
                 )
@@ -722,6 +728,11 @@ class GitRunner:
     ) -> subprocess.CompletedProcess[bytes]:
         """Run one fixed Git argv from ``cwd`` without shell or ambient PATH.
 
+        No program that the configuration of the repository names runs: neither hooks,
+        file-system monitors and signature programs nor content filters, also not those of a
+        submodule, and no connection for a missing object. A caller that asks for a patch
+        passes ``--no-ext-diff`` and ``--no-textconv``.
+
         Parameters
         ----------
         cwd : Path
@@ -747,7 +758,7 @@ class GitRunner:
         hooks_path = str(hooks)
         # Signature programs named by the repository's configuration never run; a
         # caller that verifies signatures names a trusted program after these.
-        guarded_arguments = (
+        guard = (
             "-c",
             "core.fsmonitor=false",
             "-c",
@@ -758,14 +769,24 @@ class GitRunner:
             f"gpg.ssh.program={signer}",
             "-c",
             f"gpg.x509.program={signer}",
-            *arguments,
         )
+
+        def query(place: Path, *reading: str) -> subprocess.CompletedProcess[bytes]:
+            return self._execute(
+                (*guard, *reading),
+                cwd=place,
+                check=False,
+                timeout_seconds=timeout_seconds,
+                output_limit=max(output_limit, _COMMAND_OUTPUT_LIMIT),
+            )
+
         return self._execute(
-            guarded_arguments,
+            (*guard, *arguments),
             cwd=cwd,
             check=check,
             timeout_seconds=timeout_seconds,
             output_limit=output_limit,
+            settings=isolated(cwd, arguments, query),
         )
 
     def trusted_program(self, name: str) -> Path | None:
@@ -805,7 +826,7 @@ class GitRunner:
             if assignment is None:
                 continue
             key = assignment.partition("=")[0].lower()
-            if key in _PROTECTED_CONFIG_KEYS:
+            if key in _PROTECTED_CONFIG_KEYS or key.startswith("filter."):
                 raise ValueError(f"Git config override for {key} is reserved")
 
 

@@ -46,6 +46,8 @@ reviews prioritise:
 ## Security invariants
 
 - Scanner input is the fail-closed Git-tracked inventory.
+- No program that the Git configuration of the audited repository names runs: no hook, no
+  filesystem monitor, no signature program, no content filter and no program for a connection.
 - Git's container ownership exception is process-local and narrows to the exact
   audited root; no persistent or normal-operation wildcard is configured.
 - Native audits require explicit operator consent and run argv-only with
