@@ -2618,6 +2618,10 @@ specified in <a href="../security/">Security</a>, the
 <td>argv-only execution without a shell, fixed-root resolution, executable hashing and replacement detection before and after each command (<a href="../security/">Security</a>)</td>
 </tr>
 <tr>
+<td>Programs that the Git configuration of the audited repository names</td>
+<td>Hooks, filesystem monitors, signature programs and content filters are switched off for every Git command, and no command opens a connection (<a href="../git-provenance/">Git command provenance</a>)</td>
+</tr>
+<tr>
 <td>Path traversal, symlink escape, gitlinks, hard links, writes outside the audit root</td>
 <td>Fail-closed tracked inventory, no-follow descriptor walks, single-link regular files and validated ignored destinations (<a href="../security/">Security</a>)</td>
 </tr>
