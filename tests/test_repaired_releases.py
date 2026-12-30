@@ -53,6 +53,8 @@ def test_the_python_lock_holds_the_repaired_release(
 @pytest.mark.parametrize(
     ("package", "repaired"),
     [
+        # GHSA-c239-qjhw-c3qg, GHSA-w4g8-mp59-hhc3
+        ("glob", "15.0.20"),
         # GHSA-5r2g-5pfx-4x5m
         ("@isaacs/nonrecursive-glob-match", "1.1.4"),
         # GHSA-6jwq-xf8q-xcwh
