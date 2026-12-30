@@ -222,6 +222,13 @@
       "jobs": [
         "stale"
       ]
+    },
+    ".github/workflows/upstream-advisories.yml": {
+      "owner": "@anulum",
+      "category": "security",
+      "jobs": [
+        "repositories"
+      ]
     }
   }
 }

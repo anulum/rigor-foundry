@@ -153,6 +153,28 @@ nothing, and when there is no answer. A file `osv-scanner.toml` beside a lock co
 entries, so the scanner gets an empty one in its place. With `--database FOLDER` the command
 reads a local copy of the database and asks nothing over the network.
 
+### Advisories in the repositories of the packages
+
+Some maintainers publish an advisory only in the repository of their package. The databases
+that the checks above read do not have it, so those checks stay silent. The workflow
+`upstream-advisories.yml` runs `python -m tools.check_upstream_advisories` every week. It asks
+the registry of each locked package for the repository, and GitHub for the advisories there.
+
+- **What fails.** An advisory that names a locked version fails the run. So does one whose
+  affected versions the program cannot read, one under a name that leaves the package open, and
+  a repository that GitHub does not show.
+- **The register.** `tools/upstream_advisories.toml` holds the advisories that somebody has
+  read and that do not matter here, each with its reason. An entry that no finding needs any
+  more fails too.
+- **The proof that the answers count.** Every run also asks for a release that is known to be
+  affected. When its advisory is missing, the run fails.
+- **What stays open.** The report names the packages without a repository on GitHub. For them
+  the databases are all that is asked.
+
+The check needs the network and the state of other sites, so it is no gate for a change. To run
+it by hand, set `GITHUB_TOKEN`: without a token GitHub answers only 60 questions an hour, and
+the locks need several hundred.
+
 ### Expiring npm development waivers
 
 The register `.github/dependency-waivers.json` holds no waiver at present. An entry names
@@ -295,7 +317,8 @@ other than `lo` or a workspace that it can write to.
 - **Advisories that no audit reports.** Some maintainers publish an advisory
   only in the repository of their package, and `pip-audit` does not know it.
   Five packages of this lock had such advisories in December 2026.
-  `tests/test_repaired_releases.py` keeps the locks at the repaired releases.
+  `tests/test_repaired_releases.py` keeps the locks at the repaired releases, and a
+  [weekly run](#advisories-in-the-repositories-of-the-packages) looks for new ones.
 
 The security job uses Python `3.15.3` and installs the hash-locked security and
 test profiles and the isolated Semgrep environment. Before dependency audits,

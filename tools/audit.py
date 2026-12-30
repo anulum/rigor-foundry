@@ -61,6 +61,7 @@ REQUIRED_PATHS = (
     ".github/workflows/scorecard.yml",
     ".github/workflows/security.yml",
     ".github/workflows/stale.yml",
+    ".github/workflows/upstream-advisories.yml",
     ".pre-commit-config.yaml",
     "changelog.d/README.md",
     "ARCHITECTURE.md",

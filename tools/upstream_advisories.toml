@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — advisories of the packages' repositories that do not matter here
+#
+# tools/check_upstream_advisories.py asks the repository of every locked package once a week and
+# compares what it finds with these entries. Read the advisory at its source before you add one.
+# "advisories" settles single advisories. "names" settles every advisory that stands under the
+# name of another package of the same repository, so use it only where no such advisory can be
+# about ours. An entry that no finding needs fails too; take it out.
+
+# Texts that the program cannot read. The repaired release is older than the locked one.
+
+[[reviewed]]
+packages = ["@eslint/plugin-kit"]
+advisories = ["GHSA-7q7g-4xm8-89cq"]
+reason = "The affected versions are given as '*'. Release 0.2.3 of 2024 has the repair."
+
+[[reviewed]]
+packages = ["cryptography"]
+advisories = ["GHSA-rhm9-p9w5-fwm7"]
+reason = "The text names '3.3.2+' as repaired. Release 3.3.2 of 2021 has the repair."
+
+[[reviewed]]
+packages = ["opentelemetry-instrumentation"]
+advisories = ["GHSA-5rv5-6h4r-h22v"]
+reason = "The text joins the versions of two packages. Release 0.41b0 of 2023 has the repair."
+
+[[reviewed]]
+packages = ["prettier"]
+advisories = ["GHSA-4cm8-f57v-mqm6"]
+reason = "The range ends with a remark in words. Release 3.9.10 has the repair."
+
+[[reviewed]]
+packages = ["pydantic"]
+advisories = ["GHSA-5jqp-qgf6-3pvh"]
+reason = "The affected versions are given as 'all'. Release 1.8.2 of 2021 has the repair."
+
+[[reviewed]]
+packages = ["tuf"]
+advisories = ["GHSA-77hh-43cm-v8j6"]
+reason = """
+The entry names no repaired release, its text does: 3.1.1 and later. In release 7.0.1 the function \
+asks whether the role is a delegated one."""
+
+[[reviewed]]
+packages = ["tuf"]
+advisories = ["GHSA-2828-9vh6-9m6j"]
+reason = """
+The affected versions are given as 'all'. The entry that GitHub reviewed ends them with 0.12.2."""
+
+# Other packages of the same repository.
+
+[[reviewed]]
+packages = ["flatted"]
+names = ["github.com/WebReflection/flatted/golang"]
+reason = "The name is that of the Go module. The extension's tools use the npm package."
+
+[[reviewed]]
+packages = [
+    "lodash.includes",
+    "lodash.isinteger",
+    "lodash.isplainobject",
+    "lodash.isstring",
+    "lodash.once",
+]
+advisories = ["GHSA-r5fr-rjxr-66jc", "GHSA-xxjr-mmjv-4gpg"]
+reason = """
+The advisories are about _.template, _.unset and _.omit. Each of these packages holds one other \
+function."""
+
+[[reviewed]]
+packages = ["undici-types"]
+names = ["undici"]
+reason = "The package holds the type declarations of undici and no code that runs."
+
+# Repositories that nobody outside can read.
+
+[[reviewed]]
+packages = [
+    "@vscode/vsce-sign-alpine-arm64",
+    "@vscode/vsce-sign-alpine-x64",
+    "@vscode/vsce-sign-darwin-arm64",
+    "@vscode/vsce-sign-darwin-x64",
+    "@vscode/vsce-sign-linux-arm",
+    "@vscode/vsce-sign-linux-arm64",
+    "@vscode/vsce-sign-linux-x64",
+    "@vscode/vsce-sign-win32-arm64",
+    "@vscode/vsce-sign-win32-x64",
+]
+advisories = ["microsoft/node-vscode-sign"]
+reason = """
+Microsoft keeps this repository closed. The packages sign an extension for its Marketplace, and \
+the npm audit still covers them."""

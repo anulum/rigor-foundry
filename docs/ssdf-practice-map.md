@@ -160,7 +160,7 @@ December 2025. This page does not map it.
 
 | Task | Today | Open |
 | --- | --- | --- |
-| RV.1.1 | [SECURITY.md][security-policy] names two private ways to report. The weekly run of [security.yml][security-workflow] reads the public advisories for every lock. | An advisory that stands in no database is found only when somebody reads the page of the package. |
+| RV.1.1 | [SECURITY.md][security-policy] names two private ways to report. The weekly run of [security.yml][security-workflow] reads the public advisories for every lock. A weekly run also asks the repository of every locked package ([upstream-advisories.yml][upstream-advisories]). | A package without a repository on GitHub is only named. An advisory on the website of a project is found only when somebody reads it. |
 | RV.1.2 | CodeQL, fuzzing and mutation testing run every week without a change ([codeql.yml][codeql], [fuzz.yml][fuzz], [mutation.yml][mutation]). | They read `main`. No schedule scans the files or the image of a published release again. |
 | RV.1.3 | [SECURITY.md][security-policy] describes the supported versions and the coordinated disclosure. [SECURITY-INSIGHTS.yml][insights] says the same for machines. | No time is promised for an answer or a repair, and one person handles every report. |
 
@@ -228,6 +228,7 @@ December 2025. This page does not map it.
 [semgrep]: https://github.com/anulum/rigor-foundry/blob/main/.semgrep.yml
 [signers]: https://github.com/anulum/rigor-foundry/blob/main/.github/allowed_signers
 [trust]: https://github.com/anulum/rigor-foundry/blob/main/src/rigor_foundry/trust.py
+[upstream-advisories]: https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/upstream-advisories.yml
 [validation-matrix]: https://github.com/anulum/rigor-foundry/blob/main/VALIDATION.md
 [vex]: https://github.com/anulum/rigor-foundry/blob/main/tools/build_release_vex.py
 [waivers]: https://github.com/anulum/rigor-foundry/blob/main/.github/dependency-waivers.json
