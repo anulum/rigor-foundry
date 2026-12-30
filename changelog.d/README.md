@@ -24,10 +24,15 @@ removes them. Two changes then never meet in the same lines.
 - Then write the entries as a list, as they shall stand in the changelog: what changes for
   the reader, without names of people, tools of the authors or internal work.
 - Give a link its full address. A release moves the text into another folder.
+- Write for somebody who has the newest release. A `changed`, `deprecated`, `fixed` or `removed`
+  entry is about something that this release has. When you change something newer, edit the
+  entry that adds it.
 
 `python -m tools.check_changelog` builds the next section without writing it. It refuses an
 unknown kind, a file without a list, a near link, and an entry that somebody wrote into
-`CHANGELOG.md` directly. The quality workflow and the local preflight run it.
+`CHANGELOG.md` directly. It also refuses an entry about a change whose first sentence names a
+command or a module that the newest release does not have; for that it needs the tag of the
+release. The quality workflow and the local preflight run it.
 
 ## Make a release
 
@@ -50,6 +55,9 @@ and the section becomes the text of the release on GitHub. GitHub takes 125,000 
 and shows each line end as a line break. So `--notes FILE` joins the lines of an entry, and a
 fragment holds no code block. When the section is longer, the text holds the first sentence of
 each entry and a link to the whole section. So let the first sentence say what changes.
+
+Read the section once beside the release before. Each new command, dependency and extra needs
+an entry, and so does a changed licence.
 
 Search the pages for the version before (`git grep -nF 'A.B.C' -- '*.md'`). The install command
 in `README.md` must name the new one, or the check of the wheel refuses the build. Read each

@@ -125,6 +125,7 @@ after the test lock with `--require-hashes`.
 - `python -m tools.check_api_breaks` compares the public Python API with a base commit, in CI
   and as a pre-commit hook. Name the full path of a changed or removed name in a `changed`
   or `removed` fragment, such as `rigor_foundry.addendum_g.declared_paths`. A name that the
+  newest release does not have needs no entry, and the check prints it. A name that the
   stable contract holds breaks only with a new major version.
 - `python -m tools.check_import_contracts` holds the imports inside the package to
   `tools/import_contracts.toml`, in CI and in the local preflight. An import that breaks a

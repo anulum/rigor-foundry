@@ -10,4 +10,5 @@ RigorFoundry — unreleased change
 
 - A change is recorded as a file of its own in `changelog.d`, and a release collects the
   files into `CHANGELOG.md`. `python -m tools.check_changelog` builds that section on every
-  push without writing it and refuses an entry that was written past the files.
+  push without writing it. It refuses an entry that was written past the files, and one that
+  tells a change of something that the newest release does not have.

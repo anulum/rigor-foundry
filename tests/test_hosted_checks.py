@@ -61,10 +61,9 @@ def test_every_decision_names_something_of_the_hosted_job() -> None:
     names = {step.get("name"): step for step in steps}
     assert set(names) >= set(STEPS_NOT_RUN) | set(STEPS_WITHOUT_THEIR_BASE)
     for name, (module,) in STEPS_WITHOUT_THEIR_BASE.items():
-        assert names[name]["run"].splitlines() == [
-            'git fetch --no-tags --depth=1 origin "$BASE"',
-            f'python -m {module} --base "$BASE"',
-        ]
+        fetch, command = names[name]["run"].splitlines()
+        assert fetch.startswith('git fetch --no-tags --depth=1 origin "$BASE"')
+        assert command == f'python -m {module} --base "$BASE"'
     for module in RUN_BEFORE_A_PUSH | set(MODULES_NOT_RUN):
         assert re.search(rf"python -m {re.escape(module)}(?: |$)", text, re.M), module
 

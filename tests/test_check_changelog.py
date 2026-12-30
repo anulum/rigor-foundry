@@ -18,7 +18,7 @@ from hang_guard import HANG_GUARD_SECONDS
 from repository_audit_git_repository import GitRepository
 
 from tools._repository import ROOT
-from tools.check_changelog import changelog_reports, main, release_notes
+from tools.check_changelog import changelog_reports, main, release_notes, unreleased_reports
 
 _README = (ROOT / "changelog.d/README.md").read_text(encoding="utf-8")
 _HEADER = _README[: _README.index("# Change fragments")]
@@ -263,6 +263,75 @@ def test_a_text_that_github_would_cut_is_refused(tmp_path: Path, refused: bool) 
     expected = (text,) if refused else ()
     assert changelog_reports(ahead.root) == expected
     assert changelog_reports(done.root, release="1.1.0") == expected
+
+
+@pytest.mark.parametrize(
+    ("name", "entry", "missing"),
+    [
+        ("+a.fixed.md", "- `rigor new-command` works. It did not.", ["new-command"]),
+        ("+a.changed.md", "- `rigor_foundry.newer.Thing` moved.", ["newer"]),
+        ("+a.removed.md", "- Two went: `python -m tools.newer`.", []),
+        ("+a.deprecated.md", "- One:\n- `python -m\n  tools.newer` goes.", ["newer"]),
+        ("+a.added.md", "- `rigor new-command` works.", []),
+        ("+a.security.md", "- `rigor new-command` is safe.", []),
+        ("+a.fixed.md", "- `rigor scan` works. So does `rigor new-command`.", []),
+        ("+a.fixed.md", "- `rigor scan` works.\n  - `rigor new-command` too.", []),
+        ("+a.changed.md", "- `rigor_foundry.scanner` and `tools.audit` are quicker.", []),
+        ("+a.changed.md", "- `rigor scan-more` and `rigor can`.", ["scan-more", "can"]),
+        ("+a.changed.md", "- `rigor new` reads `rigor_foundry.newer`.", ["new", "newer"]),
+    ],
+)
+def test_a_change_is_told_only_of_what_the_newest_release_has(
+    tmp_path: Path, name: str, entry: str, missing: list[str]
+) -> None:
+    """The first sentence of an entry about a change may name only what the release has.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Where the repository is.
+    name : str
+        The name of the fragment.
+    entry : str
+        Its entries.
+    missing : list[str]
+        The names that the release does not have.
+    """
+    repository = _repository(tmp_path / "repository", **{name: f"{_HEADER}{entry}\n"})
+    repository.write_text("src/rigor_foundry/scanner.py", 'COMMANDS = ("scan",)\n')
+    repository.write_text("tools/audit.py", "")
+    repository.write_text("docs/newer.md", "new-command and newer\n")
+    repository.commit("release")
+    repository.git_command("tag", "v1.0.0")
+    repository.write_text("src/rigor_foundry/newer.py", '"""new-command, scan-more"""\n')
+    repository.commit("later")
+    assert unreleased_reports(repository.root) == tuple(
+        f"changelog.d/{name}: v1.0.0 has no {word}, so tell this where {word} is added"
+        for word in missing
+    )
+
+
+def test_the_command_needs_the_tag_of_the_newest_release(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A copy without the tag cannot answer, and that is no pass; a release needs no tag yet.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Where the repository is.
+    capsys : pytest.CaptureFixture[str]
+        Captures the messages.
+    """
+    repository = _repository(tmp_path / "repository")
+    root = ["--root", str(repository.root)]
+    assert main(root) == 1
+    assert capsys.readouterr().err == (
+        "the tag v1.0.0 of the newest release is not here; fetch it first\n"
+    )
+    assert main([*root, "--release", "1.0.0"]) == 0
+    repository.git_command("tag", "v1.0.0")
+    assert main(root) == 0
 
 
 def test_a_folder_that_is_no_repository_is_refused(

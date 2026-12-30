@@ -10,4 +10,4 @@ RigorFoundry — unreleased change
 
 - `python -m tools.check_api_breaks` compares the public Python API with a base commit and
   refuses a break that no changelog entry names. A stable name breaks only with a new major
-  version.
+  version. A name that no release has yet may change without an entry.

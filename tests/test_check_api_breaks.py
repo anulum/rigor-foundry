@@ -140,10 +140,46 @@ def test_a_stable_name_breaks_only_with_a_new_major_version(
     assert _reports(repository, capsys) == []
 
 
+def test_only_a_name_that_a_release_has_needs_a_declaration(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The newest release decides, also for an inherited name; without its tag all names count.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Where the repository is.
+    capsys : pytest.CaptureFixture[str]
+        Captures the messages.
+    """
+    repository = _repository(tmp_path)
+    repository.git_command("tag", "v1.4.0")
+    newer = f"{_TOOLS}\n\ndef newer(a: int) -> int:\n    return a\n"
+    repository.write_text("src/rigor_foundry/tools.py", newer)
+    repository.write_text("src/rigor_foundry/later.py", _POLICY)
+    repository.commit("later")
+    repository.write_text("src/rigor_foundry/tools.py", newer.replace("(a: int)", "()"))
+    repository.write_text("src/rigor_foundry/later.py", "")
+    assert main(["--root", str(repository.root)]) == 1
+    captured = capsys.readouterr()
+    assert [line.split(":")[0] for line in captured.err.splitlines()] == [
+        "rigor_foundry.tools.first",
+        "rigor_foundry.tools.first_again",
+    ]
+    unreleased = captured.out.splitlines()
+    assert sorted(line.split(":")[0] for line in unreleased) == [
+        "rigor_foundry.later.AuditPolicy",
+        "rigor_foundry.tools.newer",
+    ]
+    assert all(line.endswith(": v1.4.0 does not have this name") for line in unreleased)
+    repository.git_command("tag", "--delete", "v1.4.0")
+    assert len(_reports(repository, capsys)) == 4
+
+
 def test_a_side_that_cannot_be_read_does_not_pass(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """An unknown base, a base without the package and a module with a fault are findings.
+    """An unknown base, one without a project or a package, and a module with a fault fail.
 
     Parameters
     ----------
@@ -155,6 +191,16 @@ def test_a_side_that_cannot_be_read_does_not_pass(
     repository = _repository(tmp_path)
     assert main(["--root", str(repository.root), "--base", "0" * 40]) == 1
     assert f"cannot read the base {'0' * 40}" in capsys.readouterr().err
+    empty = GitRepository.create(tmp_path / "empty")
+    empty.write_text("CHANGELOG.md", "# Changelog\n")
+    empty.commit()
+    empty.write_text("pyproject.toml", _PROJECT)
+    empty.write_text("src/rigor_foundry/__init__.py", "")
+    assert _reports(empty, capsys) == ["the base HEAD has no pyproject.toml"]
+    empty.git_command("add", "pyproject.toml")
+    empty.git_command("commit", "-m", "project")
+    (unread,) = _reports(empty, capsys)
+    assert unread.startswith("cannot read the base HEAD: ")
     repository.write_text("src/rigor_foundry/tools.py", "def first(:\n")
     assert _reports(repository, capsys)
     for name in ("__init__", "policy", "tools"):

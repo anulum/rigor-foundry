@@ -127,7 +127,8 @@ error in such a module therefore appears at that place and not at `import rigor_
 
 Every change is compared with the commit before it. A break of a stable name is refused
 until the major version changes. Any other break in a public module is refused until a
-changelog entry names its full path. The comparison sees removed names and base classes,
+changelog entry names its full path. A name that the newest release does not have needs no
+entry, because nobody has it from a release. The comparison sees removed names and base classes,
 changed parameters and defaults, and a name that became another kind of object. It does not
 see a changed return type, type or value of an attribute, or behaviour.
 

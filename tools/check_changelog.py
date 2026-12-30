@@ -14,6 +14,8 @@ release.
 
 The newest section of ``CHANGELOG.md`` is the version of ``pyproject.toml``, so nobody can
 write an entry past the fragments. With ``--release VERSION`` no fragment may be left either.
+Without it, an entry about a change, a repair or a removal may not begin with a command or a
+module that the newest release does not have: its readers never met the earlier state.
 ``--notes FILE`` writes the newest section as the text of the release on GitHub, or the first
 sentence of each entry when the section is too long for that.
 
@@ -55,6 +57,10 @@ _NOTES_LIMIT: Final = 125_000
 """The characters that GitHub takes as the text of a release."""
 _FIRST_SENTENCE: Final = re.compile(r"- (?:`[^`]*`|.)*?(?=[.:](?:\s|$)|$)")
 """An entry up to the end of its first sentence; code in it does not end the sentence."""
+_NAMED: Final = re.compile(r"\brigor ([a-z][\w-]*)|\brigor_foundry\.(\w+)|\btools\.(\w+)")
+"""A command of the package, a module of it or a program of the repository."""
+_ABOUT_A_RELEASE: Final = ("changed", "deprecated", "fixed", "removed")
+"""The kinds of entries that speak of something that the reader already has."""
 _SHORTENED: Final = (
     "GitHub does not take the whole text of this release. Here stands the first sentence of each "
     "entry; [the changelog](https://github.com/anulum/rigor-foundry/blob/v{}/CHANGELOG.md) has "
@@ -110,6 +116,71 @@ def release_notes(section: str) -> str:
         elif line.startswith("- "):
             short.append(f"{_FIRST_SENTENCE.findall(line)[0]}.")
     return "\n".join(short) + "\n"
+
+
+def release_tag(root: Path, version: str) -> str:
+    """Return the tag of a release when this copy of the repository has it.
+
+    Parameters
+    ----------
+    root : Path
+        The repository.
+    version : str
+        The version of the release.
+
+    Returns
+    -------
+    str
+        The tag, or an empty text when it is not here.
+    """
+    tag = f"v{version}"
+    found = run("git", "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}^{{commit}}", cwd=root)
+    return tag if found.returncode == 0 else ""
+
+
+def unreleased_reports(root: Path = ROOT) -> tuple[str, ...]:
+    """Return every entry that tells a change of something that no release has.
+
+    Parameters
+    ----------
+    root : Path, default=ROOT
+        The repository.
+
+    Returns
+    -------
+    tuple[str, ...]
+        One report for each such name in the first sentence of an entry, or one that the tag
+        of the newest release is missing here.
+    """
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    version = project["project"]["version"]
+    tag = release_tag(root, version)
+    if not tag:
+        return (f"the tag v{version} of the newest release is not here; fetch it first",)
+    listed = run("git", "ls-tree", "-r", "--name-only", tag, "--", "src", "tools", cwd=root)
+    modules = {Path(line).stem for line in listed.stdout.splitlines()}
+    reports = []
+    for path in visible_files(root):
+        if path.parent.as_posix() != FRAGMENTS or path.name.split(".")[-2] not in _ABOUT_A_RELEASE:
+            continue
+        text = _WRAPPED.sub(" ", (root / path).read_text(encoding="utf-8"))
+        for name in _named_first(text):
+            asked = run(
+                *("git", "grep", "--quiet", "--word-regexp", "--fixed-strings"),
+                *("-e", name, tag, "--", "src", "tools"),
+                cwd=root,
+            )
+            if name not in modules and asked.returncode != 0:
+                reports.append(f"{path}: {tag} has no {name}, so tell this where {name} is added")
+    return tuple(reports)
+
+
+def _named_first(text: str) -> list[str]:
+    """Return the names of this product in the first sentence of each entry."""
+    firsts = [
+        _FIRST_SENTENCE.findall(line)[0] for line in text.splitlines() if line.startswith("- ")
+    ]
+    return ["".join(names) for names in _NAMED.findall("\n".join(firsts))]
 
 
 def fragment_reports(name: str, text: str, draft: str) -> list[str]:
@@ -222,6 +293,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     root = arguments.root.resolve()
     try:
         reports = changelog_reports(root, release=arguments.release)
+        if not arguments.release:
+            reports += unreleased_reports(root)
         if arguments.notes and not reports:
             arguments.notes.write_text(release_notes(newest_section(root)), encoding="utf-8")
     except (OSError, UnicodeError, RepositoryError) as error:

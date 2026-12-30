@@ -94,11 +94,12 @@ python -m tools.check_complexity_budget --base "$BASE"
 """,
 }
 
-# A break of the Python API since the base is declared.
+# A break of the Python API since the base is declared. This step and the one about the change
+# fragments ask what the newest release has, so its tag comes along.
 API_BREAKS_STEP = {
     "name": "Breaks of the Python API (Griffe)",
     "env": BUDGET_BASE,
-    "run": """git fetch --no-tags --depth=1 origin "$BASE"
+    "run": """git fetch --no-tags --depth=1 origin "$BASE" "refs/tags/v*:refs/tags/v*"
 python -m tools.check_api_breaks --base "$BASE"
 """,
 }

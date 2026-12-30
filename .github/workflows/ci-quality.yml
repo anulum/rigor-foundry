@@ -160,7 +160,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
         run: |
-          git fetch --no-tags --depth=1 origin "$BASE"
+          git fetch --no-tags --depth=1 origin "$BASE" "refs/tags/v*:refs/tags/v*"
           python -m tools.check_api_breaks --base "$BASE"
       - name: Declared dependencies (deptry)
         run: |
