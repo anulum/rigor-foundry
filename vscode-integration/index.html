@@ -2651,8 +2651,10 @@ without a shell, under a bounded timeout and output limit. Report and review
 files are bounded, must resolve inside the workspace, and are read from one
 stable regular-file descriptor. Use an absolute, operator-controlled executable
 path when command search policy is not sufficient for the environment.
-All six settings are scoped to a workspace folder, including multi-root
-workspaces.
+Set <code>rigorFoundry.executable</code> in your user settings. A value in the settings of
+a workspace or a folder has no effect, so a repository that you scan cannot name
+the program that starts. The other five settings are scoped to a workspace
+folder, including multi-root workspaces.
 The accepted report retains its canonical repository owner. Opening or copying
 evidence, loading its ledger and validating the loaded pair use that owner and
 its folder settings, even when another repository is active or all editors are
