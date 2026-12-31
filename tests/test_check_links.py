@@ -33,8 +33,10 @@ class _Site(BaseHTTPRequestHandler):
     """Answer with the status that the address names."""
 
     def do_GET(self) -> None:
-        """Send the status and no body."""
+        """Send the status and no body; one that leads elsewhere names a page that is there."""
         self.send_response(int(self.path.strip("/")))
+        if self.path.startswith("/3"):
+            self.send_header("Location", "/200")
         self.send_header("Content-Length", "0")
         self.end_headers()
 
@@ -133,6 +135,15 @@ def test_a_page_that_is_not_read_is_reported(tmp_path: Path) -> None:
     assert link_reports(_LYCHEE, empty.root) == ("no Markdown page was found to check",)
 
 
+def test_a_hint_beside_a_warning_hides_nothing(tmp_path: Path) -> None:
+    """A page that was not read is reported when an address of another page leads elsewhere."""
+    with _site() as address:
+        root = _repository(tmp_path / "both", **{"a": f"[a]({address}/301)\n", "b[1]": "# B\n"})
+        assert link_reports(_LYCHEE, root, online=True) == (
+            "Lychee did not read every page: [WARN] b[1].md: No files found for this input source",
+        )
+
+
 def test_nothing_in_the_repository_lowers_the_check(tmp_path: Path) -> None:
     """Lychee's own settings files beside the pages have no effect."""
     repository = GitRepository.create(tmp_path / "settings")
@@ -145,9 +156,16 @@ def test_nothing_in_the_repository_lowers_the_check(tmp_path: Path) -> None:
 
 
 def test_only_the_online_check_asks_other_sites(tmp_path: Path) -> None:
-    """An address without its page is found online; one that refuses programs is accepted."""
+    """An address without its page is found online.
+
+    One that refuses programs is accepted, and so is one that leads to another. Lychee gives a
+    hint about the second, which is no finding.
+    """
     with _site() as address:
-        page = f"# A\n\n[a]({address}/200) [b]({address}/403) [c]({address}/429)\n"
+        page = (
+            f"# A\n\n[a]({address}/200) [b]({address}/403) [c]({address}/429)"
+            f" [f]({address}/301) [g]({address}/308)\n"
+        )
         good = _repository(tmp_path / "good", a=page)
         assert link_reports(_LYCHEE, good, online=True) == ()
         bad = _repository(tmp_path / "bad", a=f"{page}\n[d]({address}/404) [e](none.md)\n")

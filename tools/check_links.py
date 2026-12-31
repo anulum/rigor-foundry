@@ -18,7 +18,8 @@ many sites build their pages in the browser. A site that refuses programs answer
 Lychee also reads a ``lychee.toml`` and a ``.lycheeignore`` of its working directory, so it
 runs in an empty one and with a closed environment: nothing in the repository can lower the
 check. It skips a page whose name reads as a pattern and only warns, so each warning is a
-finding.
+finding. A line that begins with ``Hint:`` is none: Lychee advises there, for example to write
+the address to which another one leads.
 """
 
 from __future__ import annotations
@@ -94,7 +95,8 @@ def link_reports(lychee: Path, root: Path = ROOT, *, online: bool = False) -> tu
             encoding="utf-8",
             timeout=COMMAND_SECONDS,
         )
-    warnings = completed.stderr.replace(f"{place}/", "").strip()
+    told = completed.stderr.replace(f"{place}/", "").splitlines()
+    warnings = "\n".join(line for line in told if not line.startswith("Hint: ")).strip()
     if completed.returncode not in _ANSWERED or warnings:
         return (f"Lychee did not read every page: {warnings}",)
     answer = json.loads(completed.stdout)
