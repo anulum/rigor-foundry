@@ -9,10 +9,10 @@
 
 from __future__ import annotations
 
-import time
 from dataclasses import replace
 
 import pytest
+from processor_time_support import own_work
 from tier0_release_support import release_view
 
 from rigor_foundry.tier0_core_evidence import runs_minimum_rust
@@ -154,7 +154,6 @@ def test_a_hostile_text_is_searched_in_linear_time(crate: Tier0View, part: str) 
     for size in (100_000, 400_000):
         text = part * (size // len(part))
         view = replace(crate, cfg=f"{MANIFEST}{text}", wf=text)
-        started = time.process_time()
-        runs_minimum_rust(view)
-        spent.append(time.process_time() - started)
+        with own_work(spent):
+            runs_minimum_rust(view)
     assert spent[1] < 10 * spent[0] + 0.1

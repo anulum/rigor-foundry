@@ -11,12 +11,12 @@ from __future__ import annotations
 
 import hashlib
 import json
-import time
 from functools import cache
 from pathlib import Path
 from typing import Any
 
 import pytest
+from processor_time_support import own_work
 from repository_audit_git_repository import GitRepository
 from standards_support import profile as repository_profile
 from tier0_release_support import (
@@ -603,9 +603,8 @@ def test_a_hostile_licence_file_cannot_stop_the_audit(
         out = tmp_path / f"{len(spent)}.sarif"
         arguments = ["tier0-audit", "--profile", str(profile), "--profile-sha256", PROFILE_SHA256]
         arguments += ["--repository", str(root), "--sarif-profile-text", "--sarif-out", str(out)]
-        started = time.process_time()
-        assert main(arguments) == 0
-        spent.append(time.process_time() - started)
+        with own_work(spent):
+            assert main(arguments) == 0
         capsys.readouterr()
         assert "LicenseRef-Profile" in out.read_text(encoding="utf-8")
     assert spent[1] < 5 * spent[0]

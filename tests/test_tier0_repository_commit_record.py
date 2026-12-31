@@ -10,12 +10,12 @@
 from __future__ import annotations
 
 import subprocess
-import time
 from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 
 import pytest
+from processor_time_support import own_work
 from repository_audit_git_repository import GitRepository
 from standards_contract_support import commit_at, ssh_key_file
 
@@ -109,9 +109,8 @@ def test_a_hostile_message_cannot_stop_the_reading_of_its_makers(tmp_path: Path)
         name = f"Ada{gap}Lovelace"
         message = f"fix: two\n\nSigned-off-by: {name}\nAuthored by {name} (ada@example.invalid)\n"
         commit_at(_repository(root), WHEN, message)
-        started = time.process_time()
-        _when, identities, _signature = _record(root)
-        spent.append(time.process_time() - started)
+        with own_work(spent):
+            _when, identities, _signature = _record(root)
         assert {name, "ada@example.invalid"} <= identities
     assert spent[1] < 5 * spent[0]
 

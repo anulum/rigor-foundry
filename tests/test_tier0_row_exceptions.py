@@ -11,10 +11,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-import time
 from pathlib import Path
 
 import pytest
+from processor_time_support import own_work
 from repository_audit_git_repository import GitRepository
 from standards_support import TIER0_PROFILE_BYTES, TIER0_PROFILE_SHA256
 
@@ -163,23 +163,21 @@ def test_only_a_cited_record_that_names_the_repository_takes_rows_out(
 
 def test_a_governance_text_that_repeats_the_words_is_read_in_linear_time() -> None:
     """Ten times the text takes about ten times as long, not a hundred times."""
-    spent = []
+    spent: list[float] = []
     for count in (2_000, 20_000):
         text = "Decision record " * count
-        started = time.process_time()
-        assert cited_row_exceptions((), "demo", text) == {}
-        spent.append(time.process_time() - started)
+        with own_work(spent):
+            assert cited_row_exceptions((), "demo", text) == {}
     assert spent[1] < 40 * max(spent[0], 0.001)
 
 
 def test_a_record_with_many_lines_is_read_in_linear_time() -> None:
     """Ten times the lines take about ten times as long, not a hundred times."""
-    spent = []
+    spent: list[float] = []
     for count in (1_000, 10_000):
         record = (HEADER + f"{DECISION_LINE} anulum/demo: F12\n" * count).encode()
-        started = time.process_time()
-        assert len(decision_row_exceptions([("a.md", record)])) == count
-        spent.append(time.process_time() - started)
+        with own_work(spent):
+            assert len(decision_row_exceptions([("a.md", record)])) == count
     assert spent[1] < 40 * max(spent[0], 0.001)
 
 

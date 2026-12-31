@@ -11,11 +11,11 @@ from __future__ import annotations
 
 import json
 import os
-import time
 from functools import cache
 from pathlib import Path
 
 import pytest
+from processor_time_support import own_work
 from release_commit_support import (
     REPOSITORY,
     audited_repository,
@@ -293,7 +293,6 @@ def test_a_page_of_open_scripts_is_read_in_linear_time(tmp_path: Path, part: byt
         page = b"application/ld+json\n" + repeated * (400_000 // len(repeated))
         repository.write_bytes("docs/index.md", page)
         repository.commit()
-        started = time.process_time()
-        assert _row(repository.root, "P14") == "check"
-        spent.append(time.process_time() - started)
+        with own_work(spent):
+            assert _row(repository.root, "P14") == "check"
     assert spent[1] < 5 * spent[0]

@@ -13,11 +13,11 @@ repository here is committed with Git and read through the audit's own view.
 
 from __future__ import annotations
 
-import time
 import tomllib
 from pathlib import Path
 
 import pytest
+from processor_time_support import own_work
 from tier0_release_support import release_view
 
 from rigor_foundry.tier0_core_languages import evaluate_core_rows
@@ -626,14 +626,13 @@ def test_a_hostile_file_cannot_stop_the_audit(
     for start, repeated in (("", "plain words in a row\n"), (opening, part)):
         text = QUIET.get(path, "") + start + repeated * (200_000 // len(repeated))
         view = release_view(tmp_path / f"repository-{len(spent)}", {**QUIET, path: text})
-        started = time.process_time()
-        rows = {
-            **evaluate_foundation_rows(view),
-            **evaluate_core_rows(view),
-            **evaluate_release_rows(view),
-            **evaluate_publication_rows(view),
-        }
-        spent.append(time.process_time() - started)
+        with own_work(spent):
+            rows = {
+                **evaluate_foundation_rows(view),
+                **evaluate_core_rows(view),
+                **evaluate_release_rows(view),
+                **evaluate_publication_rows(view),
+            }
     assert spent[1] < 5 * spent[0]
     assert (rows["C29"], rows["C35"]) == ("gap", "gap")
 

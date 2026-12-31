@@ -14,11 +14,11 @@ reader has to find the same ones.
 from __future__ import annotations
 
 import subprocess
-import time
 from pathlib import Path
 
 import pytest
 from hang_guard import HANG_GUARD_SECONDS
+from processor_time_support import own_work
 from tier0_release_support import release_view
 
 from rigor_foundry.tier0_core_languages import evaluate_core_rows
@@ -306,9 +306,8 @@ def test_a_hostile_text_is_read_in_linear_time(commands: str, makefile: str) -> 
     spent: list[float] = []
     for size in (100_000, 400_000):
         texts = [part * (size // len(part)) for part in (commands, makefile)]
-        started = time.process_time()
-        recipes_run_by(texts[0], f"a:\n{texts[1]}")
-        spent.append(time.process_time() - started)
+        with own_work(spent):
+            recipes_run_by(texts[0], f"a:\n{texts[1]}")
     assert spent[1] < 10 * spent[0] + 0.1
 
 
@@ -318,9 +317,8 @@ def test_many_targets_that_share_a_recipe_are_read_in_linear_time() -> None:
     for size in (10_000, 40_000):
         targets = " ".join(f"t{number}" for number in range(size))
         makefile = f"{targets}: {targets}\n" + "\techo a\n" * size
-        started = time.process_time()
-        recipes = recipes_run_by(f"make {targets}\n", makefile)
-        spent.append(time.process_time() - started)
+        with own_work(spent):
+            recipes = recipes_run_by(f"make {targets}\n", makefile)
         assert recipes.count("echo a") == size
     assert spent[1] < 10 * spent[0] + 0.1
 
