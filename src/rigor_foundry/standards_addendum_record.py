@@ -34,12 +34,14 @@ import ast
 import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import partial
 from importlib import resources
 from typing import Final
 
 from .addendum_g import AddendumInputs, conformance_inputs, declared_paths, input_path
 from .conformance import OUTPUTS, ConformanceInputs
 from .jcs import load_json_document
+from .release_identity import has_no_package, package_manifest
 from .standards_record_fields import (
     COMMIT,
     HEX64,
@@ -49,7 +51,7 @@ from .standards_record_fields import (
     regular_blob_id,
     tree_entry,
 )
-from .tier0_repository import CommittedTree
+from .tier0_repository import CommittedTree, RepositoryError
 
 ADDENDUM_RECORD_SCHEMA: Final = "rigor.standards.addendum-generation-record.v1"
 ADDENDUM_GENERATOR_MODULE: Final = "rigor_foundry.addendum_g"
@@ -248,6 +250,14 @@ def parse_addendum_record(data: bytes) -> AddendumRecord:
     )
 
 
+def _git(tree: CommittedTree, *arguments: str) -> bytes:
+    """Return what Git prints about the audited repository."""
+    try:
+        return tree.runner.run(tree.path, "-c", f"safe.directory={tree.path}", *arguments).stdout
+    except RuntimeError as error:
+        raise RepositoryError(f"git {arguments[0]} failed in {tree.name}: {error}") from error
+
+
 def addendum_binding(tree: CommittedTree, record: AddendumRecord, repository: str) -> list[str]:
     """Return why an addendum record is not bound to its source and to the audited subject.
 
@@ -285,6 +295,10 @@ def addendum_binding(tree: CommittedTree, record: AddendumRecord, repository: st
     cargo = None
     if tree_entry(tree, source, "Cargo.toml") is not None:
         cargo = tree.blob_at(source, "Cargo.toml") or b""
+    if has_no_package(manifest, cargo):
+        found = package_manifest(partial(_git, tree), source)
+        if found is not None:
+            problems.append(f"{found} states a package that the generator does not read")
     declared = declared_paths(record.document, pylock=pylock, manifest=manifest, cargo=cargo)
     problems += [
         f"the declared input {path} is not recorded" for path in sorted(declared - recorded)

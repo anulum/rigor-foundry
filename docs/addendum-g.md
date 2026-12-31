@@ -38,7 +38,7 @@ nothing and says why. The export is refused when the files name different commit
 repositories, or when a file is not the one that the audit read.
 
 The date is the day in `CHANGELOG.md` of the commit, in the heading
-`## [X.Y.Z] - YYYY-MM-DD` for the version in the selected manifest. Without exactly one
+`## [X.Y.Z] - YYYY-MM-DD` for the version of the release. Without exactly one
 such heading there is no export. The tag comes last:
 
 1. Audit the release commit and make the documents.
@@ -126,6 +126,41 @@ and string licence. If the table is absent, the generator reads these fields fro
 `[package]` in the root `Cargo.toml`. When both tables exist, their names, versions
 and licences must agree. An incomplete table stops generation.
 
+### A repository without a package
+
+A repository can have releases and no package, such as a specification or a foundation.
+When no committed file states a package, two files that already describe the release take
+the place of a manifest:
+
+| Field | `CITATION.cff` | `codemeta.json` |
+| --- | --- | --- |
+| version | `version` | `version`, the same text |
+| licence | `license`, one identifier of the SPDX list | `license`, the address `https://spdx.org/licenses/` followed by the same identifier |
+| name | not read; the title is for people | the repository in `codeRepository`, `https://github.com/OWNER/NAME` |
+
+The generator stops when the two files disagree, when one of them lacks a field, or when
+`codeRepository` is not the repository of the scan. A `repository-code` in `CITATION.cff`,
+and a `url` or `repository` there that leads to GitHub, have to name the same one. A licence
+of the project's own (`LicenseRef-`) has no address in the SPDX list and is refused. Several licences in `CITATION.cff` are a
+choice between them, and the documents cannot state a choice. `pyproject.toml` itself stays
+required, because it holds the settings of the tools.
+
+The rest of a release stays the same: a dated section in the changelog and a tag that holds
+the documents.
+
+A repository with a package is never read this way. The generator stops and names the file
+when any folder but `.github` holds one of these:
+
+* `Cargo.toml`, `go.mod` or `setup.py`;
+* `pyproject.toml` with `[project]`, `[build-system]`, `[tool.poetry]` or `[tool.uv.workspace]`;
+* `setup.cfg` with `[metadata]`, or `package.json` without `"private": true`;
+* `Project.toml` of Julia with `name` and `uuid`;
+* a lakefile at the root. One in a folder builds proofs about the repository.
+
+A manifest that cannot be read counts as one that states a package.
+
+### The name of the package and the name of the repository
+
 The repository comparison ignores case and treats runs of hyphens, underscores
 and dots as one hyphen. If the package name still differs, a committed manifest has to
 name the repository. The owner's name in front of the package name is not enough. A
@@ -142,6 +177,8 @@ says so:
   match the repository under the rule above, here `atlas`.
 
 The scanner export then records `"package": "example-atlas"`.
+
+### The other files of the checkout
 
 In `README.md`, put `<!-- logo-block:start -->` before the logos and
 `<!-- logo-block:end -->` after them. The generator places the Standards section
@@ -297,7 +334,8 @@ without inferring an SPDX operator or granting any additional permissions.
 
 The statement records the SHA-256 of the exact committed `pyproject.toml`
 bytes in `predicate.files`. It also records `Cargo.toml` and `pylock.toml` when
-present in that commit. A tracked directory or symbolic link at any of these paths stops
+present in that commit, and `CITATION.cff` and `codemeta.json` for a repository without a
+package. A tracked directory or symbolic link at any of these paths stops
 generation. Uncommitted changes do not affect the statement.
 
 A consumer that requires a lock must reject an absent digest. Verify

@@ -654,14 +654,15 @@ def test_the_declaration_leaves_malformed_entries_to_the_generator() -> None:
             "d": {"workflow": 7},
         },
     }
-    assert declared_paths(document, pylock=True, manifest=b"") == fixed | {
+    assert declared_paths(document, pylock=True, manifest=b"[project]\n") == fixed | {
         "pylock.toml",
         "proof.json",
         "other.json",
         "third.json",
         ".github/workflows/ci.yml",
     }
-    assert declared_paths({"scan": [], "ci": []}, pylock=False, manifest=b"") == fixed
+    lists = declared_paths({"scan": [], "ci": []}, pylock=False, manifest=b"[project]\n")
+    assert lists == fixed
 
 
 def test_a_pylock_that_is_not_a_regular_file_is_refused(checkout: tuple[Path, Row]) -> None:

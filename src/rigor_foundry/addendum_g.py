@@ -25,6 +25,7 @@ from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, Final
@@ -50,7 +51,14 @@ from .public_licence import (
     refuse_open_source_claims,
     require_public_licence,
 )
-from .release_identity import release_table, require_bound_repository
+from .release_identity import (
+    DESCRIPTIONS,
+    described_release,
+    has_no_package,
+    package_manifest,
+    release_table,
+    require_bound_repository,
+)
 from .workflow_yaml import parse_workflow_yaml
 
 Row = dict[str, Any]
@@ -162,7 +170,8 @@ def declared_paths(
         Whether the commit holds ``pylock.toml``, which is then read too.
     manifest : bytes
         The committed ``pyproject.toml``, empty when there is none. For a public
-        document the texts of its ``LicenseRef-`` licences are read too.
+        document the texts of its ``LicenseRef-`` licences are read too. When neither it
+        nor a Cargo manifest states a package, the two descriptions of the release are.
     cargo : bytes | None, default=None
         The committed root Cargo manifest, or None when the path is absent.
 
@@ -173,6 +182,8 @@ def declared_paths(
         them, in its own order, when it reads them.
     """
     paths = set(_FIXED) | ({"pylock.toml"} if pylock else set())
+    if has_no_package(manifest, cargo):
+        paths.update(DESCRIPTIONS)
     if document.get("visibility") == "public":
         paths |= declared_licence_texts(manifest)
     if cargo is not None:
@@ -233,8 +244,9 @@ def collect_addendum_inputs(
     Raises
     ------
     ValueError
-        When the revision is not a full commit id of the repository, or
-        ``pylock.toml`` is present but not a committed regular file.
+        When the revision is not a full commit id of the repository,
+        ``pylock.toml`` is present but not a committed regular file, or a manifest that the
+        generator does not read states a package.
     """
     rev = _resolve(root, revision)
     pylock = bool(_git(root, "ls-tree", rev, "--", "pylock.toml"))
@@ -244,6 +256,10 @@ def collect_addendum_inputs(
     cargo = None
     if _git(root, "ls-tree", rev, "--", "Cargo.toml"):
         cargo = _read(root, rev, "Cargo.toml")
+    if has_no_package(manifest, cargo):
+        found = package_manifest(partial(_git, root), rev)
+        if found is not None:
+            raise ValueError(f"{found} states a package, and the generator does not read it")
     blobs: dict[str, bytes] = {}
     paths = declared_paths(document, pylock=pylock, manifest=manifest, cargo=cargo)
     for path in sorted(paths):
@@ -302,8 +318,16 @@ def _annotation_licenses(text: str, baseline: tuple[str, ...]) -> dict[str, str]
 
 
 def _release(inputs: AddendumInputs) -> Row:
-    """Use Python metadata when present and require agreement across manifests."""
-    python = tomllib.loads(_blob(inputs, "pyproject.toml").decode())
+    """Use Python metadata when present and require agreement across manifests.
+
+    A repository without a package is described by its citation file and its CodeMeta file.
+    """
+    manifest = _blob(inputs, "pyproject.toml")
+    if has_no_package(manifest, inputs.blobs.get("Cargo.toml")):
+        citation, codemeta = (_blob(inputs, name) for name in DESCRIPTIONS)
+        named = inputs.document.get("repository")
+        return described_release(citation, codemeta, repository=named)
+    python = tomllib.loads(manifest.decode())
     if "project" not in python:
         return release_table(tomllib.loads(_blob(inputs, "Cargo.toml").decode()), "package")
     project = release_table(python, "project")
@@ -327,6 +351,8 @@ def _metadata(inputs: AddendumInputs) -> Row:
     files["pyproject.toml"] = digest(manifest)
     if "Cargo.toml" in inputs.blobs:
         files["Cargo.toml"] = digest(inputs.blobs["Cargo.toml"])
+    if has_no_package(manifest, inputs.blobs.get("Cargo.toml")):
+        files.update({name: digest(_blob(inputs, name)) for name in DESCRIPTIONS})
     if "pylock.toml" in inputs.blobs:
         files["pylock.toml"] = digest(inputs.blobs["pylock.toml"])
     reuse = _blob(inputs, "REUSE.toml")
