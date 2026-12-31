@@ -2549,8 +2549,10 @@ can scan and evaluate an existing policy, but they cannot promote findings,
 apply remediation, edit source, create policy state, or infer private paths.</p>
 <h2 id="github-action">GitHub Action<a class="headerlink" href="#github-action" title="Permanent link">&para;</a></h2>
 <p>Pin the Action and every other workflow action to a complete commit SHA. The
-examples use the exact commit of the <a href="https://github.com/anulum/rigor-foundry/releases/tag/v1.0.0">published 1.0.0 release</a>
-for both the Action and the hook:</p>
+examples use the exact commit of the <a href="https://github.com/anulum/rigor-foundry/releases/tag/v1.1.0">published 1.1.0 release</a>
+for both the Action and the hook. Replace the commit of an earlier release: up to 1.0.0 the
+audited repository could start a program through its own Git configuration
+(<a href="https://github.com/anulum/rigor-foundry/security/advisories/GHSA-4q38-vm58-w99f">GHSA-4q38-vm58-w99f</a>).</p>
 <pre><code class="language-yaml">name: RigorFoundry
 
 on:
@@ -2573,7 +2575,7 @@ jobs:
       - name: Prepare explicit ignored output parent
         run: mkdir -p .rigor/reports
       - name: Run read-only evidence gate
-        uses: anulum/RIGOR-FOUNDRY@8de2ecee35c7baa0e4e1dc5500e555a25ab82496
+        uses: anulum/RIGOR-FOUNDRY@4a41b157dcddf870e86d4fbe03357e0dfac87d32
         with:
           repository-root: .
           policy-path: rigor-foundry-policy.json
@@ -2613,7 +2615,7 @@ replace, rather than extend, the manifest defaults:</p>
 <pre><code class="language-yaml">minimum_pre_commit_version: 4.6.0
 repos:
   - repo: https://github.com/anulum/RIGOR-FOUNDRY
-    rev: 8de2ecee35c7baa0e4e1dc5500e555a25ab82496
+    rev: 4a41b157dcddf870e86d4fbe03357e0dfac87d32
     hooks:
       - id: rigor-foundry
         entry: .rigor/rigor-venv/bin/rigor
@@ -2647,8 +2649,7 @@ interpreter before the build/runtime locks and pass <code>--no-build-isolation</
 subsequent lock installation. Keep the current-source setup separate from the
 release example. Use the locks from the exact revision you install.</p>
 <h3 id="native-windows-hook">Native Windows hook<a class="headerlink" href="#native-windows-hook" title="Permanent link">&para;</a></h3>
-<p>The published <code>1.0.0</code> package requires a POSIX runtime. On native Windows, use
-a Windows-capable build and the hook manifest from its verified source revision.
+<p>The package runs on native Windows since 1.1.0.
 Follow the <a href="../getting-started/#install-and-identify-the-tool">installation and recovery instructions</a>.
 Set the pre-commit <code>entry</code> to <code>.rigor/rigor-venv/Scripts/rigor.exe</code> when that is the
 installation path. Use forward slashes in the entry because pre-commit parses

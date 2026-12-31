@@ -3037,8 +3037,8 @@ December 2025. This page does not map it.</p>
   is configured. It does not show that the last hosted run passed or that a setting on GitHub
   is switched on.</li>
 <li><strong>Open</strong> says what is missing or what the repository cannot show.</li>
-<li>The newest release is 1.0.0. Where a line says what "releases after 1.0.0" will do, the
-  workflow is in place and no release has used it yet.</li>
+<li>The newest release is 1.1.0 of 30 December 2026. What a line says about "releases since
+  1.1.0" was looked at on the files of that release.</li>
 </ul>
 <h2 id="prepare-the-organization-po">Prepare the Organization (PO)<a class="headerlink" href="#prepare-the-organization-po" title="Permanent link">&para;</a></h2>
 <h3 id="define-security-requirements-for-software-development-po1">Define Security Requirements for Software Development (PO.1)<a class="headerlink" href="#define-security-requirements-for-software-development-po1" title="Permanent link">&para;</a></h3>
@@ -3139,7 +3139,7 @@ December 2025. This page does not map it.</p>
 </tr>
 <tr>
 <td>PO.4.2</td>
-<td><a href="https://github.com/anulum/rigor-foundry/blob/main/.github/ci-workflows.json">ci-workflows.json</a> gives every job an owner, and the last job of <a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/ci.yml">ci.yml</a> needs success from every category. <a href="https://github.com/anulum/rigor-foundry/blob/main/tools/capture_release_facts.py">capture_release_facts.py</a> writes down the results of one commit. Releases after 1.0.0 will be built only when the hosted checks of their commit have succeeded (<a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/release.yml">release.yml</a>).</td>
+<td><a href="https://github.com/anulum/rigor-foundry/blob/main/.github/ci-workflows.json">ci-workflows.json</a> gives every job an owner, and the last job of <a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/ci.yml">ci.yml</a> needs success from every category. <a href="https://github.com/anulum/rigor-foundry/blob/main/tools/capture_release_facts.py">capture_release_facts.py</a> writes down the results of one commit. Releases since 1.1.0 are built only when the hosted checks of their commit have succeeded (<a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/release.yml">release.yml</a>).</td>
 <td>The repository cannot show that GitHub requires this gate.</td>
 </tr>
 </tbody>
@@ -3196,7 +3196,7 @@ December 2025. This page does not map it.</p>
 <tbody>
 <tr>
 <td>PS.2.1</td>
-<td>A release carries <code>SHA256SUMS</code>. Releases after 1.0.0 will also carry a signed provenance for every file (<a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/build-release.yml">build-release.yml</a>) and a signature on the container image (<a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/docker.yml">docker.yml</a>). <a href="../validation/">Validation</a> shows how to check both.</td>
+<td>A release carries <code>SHA256SUMS</code>. Releases since 1.1.0 also carry a signed provenance for every file (<a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/build-release.yml">build-release.yml</a>) and a signature on the container image (<a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/docker.yml">docker.yml</a>). <a href="../validation/">Validation</a> shows how to check both.</td>
 <td>Release 1.0.0 does not carry this provenance file. Its own workflow had steps that sign and attest the two packages; this page has not checked their result. The release tags up to <code>v1.0.0</code> carry no signature.</td>
 </tr>
 </tbody>
@@ -3213,7 +3213,7 @@ December 2025. This page does not map it.</p>
 <tbody>
 <tr>
 <td>PS.3.1</td>
-<td><a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/release.yml">release.yml</a> puts the files of a release on its page on GitHub. Releases after 1.0.0 will describe each file in an RO-Crate (<a href="https://github.com/anulum/rigor-foundry/blob/main/tools/build_release_crate.py">build_release_crate.py</a>) and keep their own documentation (<a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/docs.yml">docs.yml</a>).</td>
+<td><a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/release.yml">release.yml</a> puts the files of a release on its page on GitHub. Releases since 1.1.0 describe each file in an RO-Crate (<a href="https://github.com/anulum/rigor-foundry/blob/main/tools/build_release_crate.py">build_release_crate.py</a>) and keep their own documentation (<a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/docs.yml">docs.yml</a>).</td>
 <td><a href="https://github.com/anulum/rigor-foundry/blob/main/.zenodo.json">.zenodo.json</a> holds the metadata for an archive at Zenodo, and no archived release is named. No text says how long the files are kept.</td>
 </tr>
 <tr>
@@ -3445,8 +3445,8 @@ December 2025. This page does not map it.</p>
 </tr>
 <tr>
 <td>RV.2.2</td>
-<td>A known vulnerability of a component without a reviewed analysis stops a release (<a href="https://github.com/anulum/rigor-foundry/blob/main/tools/build_release_vex.py">build_release_vex.py</a>). Releases after 1.0.0 will publish each repaired vulnerability of RigorFoundry as a CSAF document.</td>
-<td>No time limits by severity are set. No release has used these steps yet.</td>
+<td>A known vulnerability of a component without a reviewed analysis stops a release (<a href="https://github.com/anulum/rigor-foundry/blob/main/tools/build_release_vex.py">build_release_vex.py</a>). Releases since 1.1.0 carry each repaired vulnerability of RigorFoundry as a CSAF document.</td>
+<td>No time limits by severity are set.</td>
 </tr>
 </tbody>
 </table>

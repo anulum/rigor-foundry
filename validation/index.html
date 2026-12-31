@@ -2915,7 +2915,7 @@ do the same for a release that somebody else published.</p>
 runtime lock in a fresh Python 3.12.16 Linux x64 environment. Its
 <code>rigor-foundry.cdx.json</code> uses CycloneDX 1.6 and describes that installation.
 The pre-release workflow supplies the separate optional provenance inventory.</p>
-<p>Releases after 1.0.0 name every component and the release itself by package URL, and they
+<p>Releases since 1.1.0 name every component and the release itself by package URL, and they
 carry <code>rigor-foundry-vex.cdx.json</code>, a CycloneDX 1.6 document of vulnerability statements
 (VEX). It is made from a pip-audit report about exactly the components of the SBOM. For
 each known vulnerability it says why the release is not affected, and an empty list says
@@ -2936,7 +2936,7 @@ that none was known on the day of the build. A new one needs a reviewed entry in
 <p><code>state</code> is <code>not_affected</code> with a CycloneDX justification, <code>false_positive</code>, <code>resolved</code> or
 <code>resolved_with_pedigree</code>, the last three without one. A vulnerability without an entry stops
 the release, and so does an entry for which nothing is reported any more.</p>
-<p>Releases after 1.0.0 also carry <code>rigor-foundry-cle.json</code>, a lifecycle document of the
+<p>Releases since 1.1.0 also carry <code>rigor-foundry-cle.json</code>, a lifecycle document of the
 Common Lifecycle Enumeration 1.0.0 (ECMA-428). It names the version and the day of its
 release, and it ends the support of every earlier version on that day, as
 <a href="https://github.com/anulum/rigor-foundry/blob/main/SECURITY.md#supported-versions">SECURITY.md</a>
@@ -2983,7 +2983,7 @@ licences. A file that the build does not know stops the release.</p>
 Run <code>sha256sum --strict --ignore-missing --check SHA256SUMS</code> there: it names each file that
 it compared and passes over those that you did not download. Then compare <code>SOURCE_COMMIT</code>
 with the expected release commit.</p>
-<p>Releases after 1.0.0 also carry <code>rigor-foundry-&lt;tag&gt;-provenance.sigstore.json</code>, one
+<p>Releases since 1.1.0 also carry <code>rigor-foundry-&lt;tag&gt;-provenance.sigstore.json</code>, one
 signed SLSA provenance for every other file of the release, <code>SHA256SUMS</code> included. Check
 each file with the GitHub CLI and the commit that you expect:</p>
 <pre><code class="language-bash">gh attestation verify rigor_foundry-1.1.0-py3-none-any.whl --repo anulum/rigor-foundry \

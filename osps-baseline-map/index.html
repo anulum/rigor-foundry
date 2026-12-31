@@ -2659,8 +2659,8 @@ direct commit to <code>main</code> is possible and is used (AC-03.01), which eve
   GitHub was read on 2026-12-28 and can change without a commit.</li>
 <li><strong>Open</strong> says what is missing or what nobody can check from outside. A dash means that we
   know of nothing.</li>
-<li>The newest release is 1.0.0. Where a line says what "releases after 1.0.0" will do, the
-  workflow is in place and no release has used it yet.</li>
+<li>The newest release is 1.1.0 of 30 December 2026. What a line says about "releases since
+  1.1.0" was looked at on the files of that release.</li>
 </ul>
 <h2 id="access-control">Access control<a class="headerlink" href="#access-control" title="Permanent link">&para;</a></h2>
 <table>
@@ -2762,7 +2762,7 @@ direct commit to <code>main</code> is possible and is used (AC-03.01), which eve
 <td>BR-02.02</td>
 <td>3</td>
 <td>The files belong to the release</td>
-<td><code>SHA256SUMS</code> lists the files of a release. Releases after 1.0.0 will also name the source commit and describe each file (<a href="https://github.com/anulum/rigor-foundry/blob/main/tools/build_release_crate.py">build_release_crate.py</a>).</td>
+<td><code>SHA256SUMS</code> lists the files of a release. Releases since 1.1.0 also name the source commit and describe each file (<a href="https://github.com/anulum/rigor-foundry/blob/main/tools/build_release_crate.py">build_release_crate.py</a>).</td>
 <td>—</td>
 </tr>
 <tr>
@@ -2797,7 +2797,7 @@ direct commit to <code>main</code> is possible and is used (AC-03.01), which eve
 <td>BR-06.01</td>
 <td>2–3</td>
 <td>Signed files</td>
-<td>Release 1.0.0 has a Sigstore bundle for each of its two packages. Releases after 1.0.0 will have a signed provenance for every file (<a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/build-release.yml">build-release.yml</a>).</td>
+<td>Releases since 1.1.0 have one signed provenance for every file (<a href="https://github.com/anulum/rigor-foundry/blob/main/.github/workflows/build-release.yml">build-release.yml</a>). Release 1.0.0 has a Sigstore bundle for each of its two packages.</td>
 <td>In release 1.0.0 the inventory and <code>SHA256SUMS</code> have no signature.</td>
 </tr>
 <tr>
@@ -2847,7 +2847,7 @@ direct commit to <code>main</code> is possible and is used (AC-03.01), which eve
 <td>3</td>
 <td>How to check the files of a release</td>
 <td><a href="../validation/">Validation</a> has the commands.</td>
-<td>They need the signed files of a release after 1.0.0.</td>
+<td>They need the signed files of a release since 1.1.0.</td>
 </tr>
 <tr>
 <td>DO-03.02</td>
@@ -2867,7 +2867,7 @@ direct commit to <code>main</code> is possible and is used (AC-03.01), which eve
 <td>DO-05.01</td>
 <td>3</td>
 <td>End of security updates</td>
-<td>A release ends the support of those before it, as <a href="https://github.com/anulum/rigor-foundry/blob/main/SECURITY.md">SECURITY.md</a> says. Releases after 1.0.0 will say it for machines too (<a href="https://github.com/anulum/rigor-foundry/blob/main/tools/build_release_cle.py">build_release_cle.py</a>).</td>
+<td>A release ends the support of those before it, as <a href="https://github.com/anulum/rigor-foundry/blob/main/SECURITY.md">SECURITY.md</a> says. Releases since 1.1.0 say it for machines too (<a href="https://github.com/anulum/rigor-foundry/blob/main/tools/build_release_cle.py">build_release_cle.py</a>).</td>
 <td>—</td>
 </tr>
 <tr>
@@ -3175,14 +3175,14 @@ direct commit to <code>main</code> is possible and is used (AC-03.01), which eve
 <td>VM-04.01</td>
 <td>2–3</td>
 <td>Published vulnerabilities</td>
-<td>The <a href="https://github.com/anulum/rigor-foundry/blob/main/.github/security-advisories.json">advisory register</a> holds one. Releases after 1.0.0 will publish each entry as a CSAF document, and GitHub shows it as an advisory of the repository.</td>
+<td>The <a href="https://github.com/anulum/rigor-foundry/blob/main/.github/security-advisories.json">advisory register</a> holds one. Release 1.1.0 repairs it and carries it as a CSAF document, and GitHub shows it as an advisory of the repository.</td>
 <td>—</td>
 </tr>
 <tr>
 <td>VM-04.02</td>
 <td>3</td>
 <td>Vulnerabilities that do not affect the project</td>
-<td>Releases after 1.0.0 will carry them with a reason (<a href="https://github.com/anulum/rigor-foundry/blob/main/tools/build_release_vex.py">build_release_vex.py</a>).</td>
+<td>Releases since 1.1.0 carry them with a reason (<a href="https://github.com/anulum/rigor-foundry/blob/main/tools/build_release_vex.py">build_release_vex.py</a>).</td>
 <td>Release 1.0.0 has no such document.</td>
 </tr>
 <tr>
