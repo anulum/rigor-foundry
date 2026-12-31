@@ -2803,7 +2803,8 @@ tools.check_action_pins</code> refuses a workflow or an action that reads any ot
 enter the repository. A key that is lost, or that somebody else may have read, is withdrawn from
 the account at once and replaced. A credential in a published commit counts as known to
 everybody: it is withdrawn first, and then the file is repaired. <code>python -m tools.check_secrets</code>
-refuses known forms of credentials in tracked files.</p>
+refuses known forms of credentials in tracked files, and folders of a private machine, such as the
+home of a person.</p>
 <h2 id="github-hosted-apparmor-boundary">GitHub-hosted AppArmor boundary<a class="headerlink" href="#github-hosted-apparmor-boundary" title="Permanent link">&para;</a></h2>
 <p>Ubuntu 24.04 mediates unprivileged user namespaces and requires applications
 that need them to be explicitly allowed by an AppArmor profile. The CI runner
