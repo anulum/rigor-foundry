@@ -110,7 +110,7 @@ residuals:
 # leanchecker 4.36 gave each module a task of its own and closed the files of one while another
 # still read them. With one thread the tasks run one after the other.
 proofs:
-	cd formal/lean && lake build RigorFormal conformance
+	cd formal/lean && lake build --wfail RigorFormal conformance
 	cd formal/lean && LEAN_NUM_THREADS=1 lake env leanchecker RigorFormal
 	cd formal/lean && lake env lean Axioms.lean > .lake/axioms.txt
 	$(PYTHON) -m tools.check_lean_axioms --report formal/lean/.lake/axioms.txt
