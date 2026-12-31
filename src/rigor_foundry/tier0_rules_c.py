@@ -45,6 +45,7 @@ from .tier0_core_evidence import (
     rust_mutation_tests,
     rust_property_tests,
 )
+from .tier0_lean import lean_proofs
 from .tier0_rules_f import docker
 from .tier0_view import LINE_START, Rule, Status, Tier0View, always, at, stage, words_in_order
 from .tier0_workflow_yaml import workflow_run_blocks
@@ -98,9 +99,12 @@ def arm_lane_status(view: Tier0View) -> Status:
 
 
 def lean(view: Tier0View) -> Status:
-    """C11: a Lean project, mandatory under the uniform flagship standard."""
-    ok = view.file(r"(^|/)(lean-toolchain|lakefile\.(lean|toml))$")
-    return stage(view, "C", lambda: ok, True, "gap")
+    """C11: Lean proofs that a hosted job builds, mandatory under the uniform flagship standard.
+
+    Stricter than the reviewed checker, which took a file of the project for its proofs.
+    """
+    status = lean_proofs(view).status
+    return stage(view, "C", lambda: status == "y", True, status)
 
 
 def _script_calls_griffe_breaking(src: str) -> bool:

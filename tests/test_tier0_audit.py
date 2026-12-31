@@ -351,7 +351,7 @@ def _write(path: Path, data: bytes) -> Path:
 def test_the_command_audits_a_repository_and_prints_its_result(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """``rigor tier0-audit`` prints the ``rigor.tier0.v3`` result, or writes it to a new file."""
+    """``rigor tier0-audit`` prints the ``rigor.tier0.v4`` result, or writes it to a new file."""
     root = tmp_path / "Demo-Repo"
     _repository(root, {"README.md": "# x\n"}, tag="v0.1.0")
     profile = _write(tmp_path / "profile.json", PROFILE)
@@ -383,7 +383,7 @@ def test_the_command_audits_a_repository_and_prints_its_result(
     ]
     assert main(arguments) == 0
     printed = json.loads(capsys.readouterr().out)
-    assert printed["schema_version"] == "rigor.tier0.v3"
+    assert printed["schema_version"] == "rigor.tier0.v4"
     assert printed["rules_sha256"] == audit_rules_sha256()
     assert printed["core_stage"] == {"started_by": None, "languages": []}
     assert printed["repository"] == "Demo-Repo"

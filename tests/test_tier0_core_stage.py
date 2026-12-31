@@ -408,15 +408,15 @@ def test_a_project_names_the_languages_that_its_rows_leave_out(tmp_path: Path) -
     """
     project = {"pyproject.toml": PROJECT}
     assert _left_out(tmp_path / "python", project, PYTHON, SHELL, MARKED) == {}
-    assert _left_out(tmp_path / "lean", project, PYTHON, OTHERS["lean"]) == dict.fromkeys(
-        PYTHON_MARKERS | BOTH_MARKERS, ("lean",)
+    assert _left_out(tmp_path / "go", project, PYTHON, OTHERS["go"]) == dict.fromkeys(
+        PYTHON_MARKERS | BOTH_MARKERS, ("go",)
     )
     # Rust is known to C02, C05 and C08. The first two are met here by Python's tools
     # alone, and the third stays open for want of Rust's tool, which is its answer.
-    mixed = _left_out(tmp_path / "mixed", project, PYTHON, RUST, OTHERS["lean"], MARKED)
+    mixed = _left_out(tmp_path / "mixed", project, PYTHON, RUST, OTHERS["go"], MARKED)
     assert mixed == {
-        **dict.fromkeys(PYTHON_MARKERS | {"C02", "C05"}, ("lean", "rust")),
-        "C08": ("lean",),
+        **dict.fromkeys(PYTHON_MARKERS | {"C02", "C05"}, ("go", "rust")),
+        "C08": ("go",),
     }
     assert list(mixed) == sorted(mixed)
 

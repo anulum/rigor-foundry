@@ -12,7 +12,7 @@ PyPI state from a captured snapshot file (it makes no network call), reads the
 repository's own ``v*`` tags, and evaluates all 133 rows: foundation, core,
 publication, target and release. Owner decision records and sealed SLSA
 verification packets enter only when the caller names them. The result is a
-``rigor.tier0.v3`` document whose cells cover the profile exactly.
+``rigor.tier0.v4`` document whose cells cover the profile exactly.
 """
 
 from __future__ import annotations
@@ -23,7 +23,11 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from .settings_snapshot import TIER0_SNAPSHOT_V3_SCHEMA, Tier0AuditError, snapshot_fields
-from .tier0_core_languages import evaluate_core_rows, unjudged_languages
+from .tier0_core_languages import (
+    evaluate_core_rows,
+    out_of_scope_languages,
+    unjudged_languages,
+)
 from .tier0_profile import Tier0Profile
 from .tier0_repository import CommittedTree, RemoteFacts, Tier0Snapshot
 from .tier0_result import OPEN_STATUSES, Tier0Result, build_result
@@ -237,7 +241,7 @@ def audit_repository(
     Returns
     -------
     Tier0Result
-        The ``rigor.tier0.v3`` result. Its evidence digests name every decision
+        The ``rigor.tier0.v4`` result. Its evidence digests name every decision
         record (``decision:<name>``) and every further input.
     """
     named = dict(decisions or {})
@@ -268,6 +272,7 @@ def audit_repository(
         evidence,
         core_stage=view.core_stage,
         unjudged_languages=unjudged_languages(view, cells),
+        out_of_scope_languages=out_of_scope_languages(view, cells),
         rules_sha256=audit_rules_sha256(),
         kind_stated=kind_stated,
         decided_rows=decided,

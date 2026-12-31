@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Tier 0 v2 results as SARIF
-"""Render one ``rigor.tier0.v3`` result as SARIF 2.1.0.
+"""Render one ``rigor.tier0.v4`` result as SARIF 2.1.0.
 
 A ``gap`` becomes an error, a ``check`` a warning and an ``owner`` row a note;
 the other statuses are not findings. Each profile row is a rule ``tier0/<row>``.
@@ -203,6 +203,9 @@ def tier0_sarif(
                     "met_with_unjudged_language": result.met_with_unjudged_language,
                     "unjudged_languages": {
                         row_id: list(languages) for row_id, languages in result.unjudged_languages
+                    },
+                    "out_of_scope_languages": {
+                        row_id: dict(reasons) for row_id, reasons in result.out_of_scope_languages
                     },
                     "evidence_digests": dict(result.evidence_digests),
                 },

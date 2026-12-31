@@ -23,6 +23,7 @@ from rigor_foundry.language_capabilities import LanguageName
 from rigor_foundry.tier0_baseline import (
     TIER0_RESULT_V1_SCHEMA,
     TIER0_RESULT_V2_SCHEMA,
+    TIER0_RESULT_V3_SCHEMA,
     BaselineError,
     RowChange,
     Tier0Baseline,
@@ -266,7 +267,8 @@ def test_a_started_stage_without_source_says_so() -> None:
 
 
 @pytest.mark.parametrize(
-    "schema", [TIER0_RESULT_V1_SCHEMA, TIER0_RESULT_V2_SCHEMA, TIER0_RESULT_SCHEMA]
+    "schema",
+    [TIER0_RESULT_V1_SCHEMA, TIER0_RESULT_V2_SCHEMA, TIER0_RESULT_V3_SCHEMA, TIER0_RESULT_SCHEMA],
 )
 def test_the_report_says_when_other_rules_made_the_baseline(schema: str) -> None:
     """The first schema does not name its rules, the later ones can name others."""
@@ -291,8 +293,9 @@ def test_the_report_says_when_other_rules_made_the_baseline(schema: str) -> None
     ("changes", "message"),
     [
         (
-            {"schema_version": "rigor.tier0.v4"},
-            r"must be one of rigor\.tier0\.v1, rigor\.tier0\.v2, rigor\.tier0\.v3$",
+            {"schema_version": "rigor.tier0.v5"},
+            r"must be one of rigor\.tier0\.v1, rigor\.tier0\.v2, "
+            r"rigor\.tier0\.v3, rigor\.tier0\.v4$",
         ),
         ({"schema_version": None}, "baseline schema must be"),
         ({"repository": None}, "repository must be a string"),

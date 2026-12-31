@@ -35,6 +35,8 @@ RULE_MODULES: Final = (
     "tier0_core_evidence",
     "tier0_core_languages",
     "tier0_generated_pages",
+    "tier0_hosted_commands",
+    "tier0_lean",
     "tier0_make_recipes",
     "tier0_repository",
     "tier0_reuse_hook",

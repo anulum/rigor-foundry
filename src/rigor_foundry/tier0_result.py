@@ -10,10 +10,11 @@
 A result records every profile row's checker status for one repository at one
 committed revision, together with the profile and the audit rules it was measured
 with, what started the core stage, the languages of the source, the languages that a
-core row leaves out, the rows that owner decisions took out, and the digests of the
-evidence it read. The JSON form carries schema ``rigor.tier0.v3``; the second schema did
-not name the languages that a row leaves out, and the first had neither the rules nor the
-core stage nor the decided rows. The tabular forms keep the established parity contract:
+core row leaves out or whose source it is not asked about, the rows that owner decisions
+took out, and the digests of the evidence it read. The JSON form carries schema
+``rigor.tier0.v4``; the third schema did not say of which languages a row is not asked, the
+second did not name the languages that a row leaves out, and the first had neither the
+rules nor the core stage nor the decided rows. The tabular forms keep the established parity contract:
 ``profile_check.tsv`` (one row per repository, one column per profile row),
 ``summary.tsv`` (status counts per row) and ``gaps.json`` (the ``gap``,
 ``check`` and ``owner`` rows of each repository).
@@ -32,7 +33,7 @@ from rigor_foundry.tier0_profile import STATUSES, Tier0Profile
 from rigor_foundry.tier0_repository import RepoKind
 from rigor_foundry.tier0_source import CoreStage
 
-TIER0_RESULT_SCHEMA: Final = "rigor.tier0.v3"
+TIER0_RESULT_SCHEMA: Final = "rigor.tier0.v4"
 """Schema identifier of the JSON result."""
 
 OPEN_STATUSES: Final = ("gap", "check", "owner")
@@ -62,6 +63,7 @@ class Tier0Result:
     unjudged_languages: tuple[tuple[str, tuple[LanguageName, ...]], ...] = ()
     row_notes: tuple[tuple[str, str], ...] = ()
     kind_stated: bool = True
+    out_of_scope_languages: tuple[tuple[str, tuple[tuple[LanguageName, str], ...]], ...] = ()
 
     @property
     def unborn_head(self) -> bool:
@@ -88,7 +90,7 @@ class Tier0Result:
         return f"{met} met" + (f", {partly} of them with an unjudged language" if partly else "")
 
     def to_dict(self) -> dict[str, object]:
-        """Return the ``rigor.tier0.v3`` mapping."""
+        """Return the ``rigor.tier0.v4`` mapping."""
         return {
             "schema_version": TIER0_RESULT_SCHEMA,
             "profile_revision": self.profile_revision,
@@ -106,6 +108,9 @@ class Tier0Result:
             "cells": dict(self.cells),
             "unjudged_languages": {
                 row_id: list(languages) for row_id, languages in self.unjudged_languages
+            },
+            "out_of_scope_languages": {
+                row_id: dict(reasons) for row_id, reasons in self.out_of_scope_languages
             },
             "not_applicable_by_decision": dict(self.decided_rows),
             "row_notes": dict(self.row_notes),
@@ -145,6 +150,23 @@ def _require_languages(
             raise ResultError(f"row {row_id} names unjudged languages that the source lacks")
 
 
+def _require_reasons(
+    outside: Mapping[str, Mapping[LanguageName, str]],
+    unjudged: Mapping[str, tuple[LanguageName, ...]],
+    statuses: Mapping[str, str],
+    source: tuple[LanguageName, ...],
+) -> None:
+    """Refuse a language out of scope without a reason, or one that the row leaves out too."""
+    _require_languages(
+        {row_id: tuple(reasons) for row_id, reasons in outside.items()}, statuses, source
+    )
+    for row_id, reasons in outside.items():
+        if not all(reason.strip() and reason.isprintable() for reason in reasons.values()):
+            raise ResultError(f"row {row_id} is not asked of a language and does not say why")
+        if set(reasons) & set(unjudged.get(row_id, ())):
+            raise ResultError(f"row {row_id} leaves out a language that it is not asked of")
+
+
 def _require_notes(notes: Mapping[str, str], statuses: Mapping[str, str]) -> None:
     """Refuse a note on a row that the profile lacks, and a note that says nothing."""
     for row_id, note in notes.items():
@@ -166,11 +188,14 @@ def build_result(
     decided_rows: Mapping[str, str] | None = None,
     row_notes: Mapping[str, str] | None = None,
     kind_stated: bool = True,
+    out_of_scope_languages: Mapping[str, Mapping[LanguageName, str]] | None = None,
 ) -> Tier0Result:
     """Return a result after checking that it covers the profile exactly.
 
     ``unjudged_languages`` gives the languages of the source that a row's answer leaves
     out.
+    ``out_of_scope_languages`` gives the languages of the source of which a row's practice
+    is not asked, each with the reason.
     ``decided_rows`` gives the rows that owner decisions took out, with the digest of
     the decision record; each of them has to be ``n/a``.
     ``row_notes`` gives what a reader has to know about the answer of a row, on one line.
@@ -182,8 +207,9 @@ def build_result(
         When the repository name is empty, the commit is neither a full commit id
         nor empty (unborn), a row is missing or unknown, a status is outside the
         vocabulary, the digest of an evidence file or of the audit rules is
-        malformed, a row names unjudged languages without an answer or without one in
-        the source, or a note is empty or about no row.
+        malformed, a row names unjudged languages or languages out of its scope without an
+        answer or without one in the source, a language is both or has no reason, or a note
+        is empty or about no row.
     """
     if not repository:
         raise ResultError("result lacks a repository name")
@@ -200,6 +226,8 @@ def build_result(
         raise ResultError("the digest of the audit rules is not a SHA-256 hex digest")
     unjudged = dict(unjudged_languages or {})
     _require_languages(unjudged, statuses, core_stage.languages)
+    outside = dict(out_of_scope_languages or {})
+    _require_reasons(outside, unjudged, statuses, core_stage.languages)
     decided = dict(decided_rows or {})
     for row_id, digest in decided.items():
         if statuses.get(row_id) != "n/a" or not _DIGEST.match(digest):
@@ -222,6 +250,11 @@ def build_result(
         evidence_digests=tuple(sorted(digests.items())),
         row_notes=tuple((row_id, notes[row_id]) for row_id in profile.row_ids if row_id in notes),
         kind_stated=kind_stated,
+        out_of_scope_languages=tuple(
+            (row_id, tuple(sorted(outside[row_id].items())))
+            for row_id in profile.row_ids
+            if row_id in outside
+        ),
     )
 
 

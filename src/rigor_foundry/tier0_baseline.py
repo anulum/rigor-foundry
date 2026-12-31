@@ -38,7 +38,15 @@ TIER0_RESULT_V1_SCHEMA: Final = "rigor.tier0.v1"
 TIER0_RESULT_V2_SCHEMA: Final = "rigor.tier0.v2"
 """Schema of earlier results, which do not say which languages a row leaves out."""
 
-_READABLE: Final = (TIER0_RESULT_V1_SCHEMA, TIER0_RESULT_V2_SCHEMA, TIER0_RESULT_SCHEMA)
+TIER0_RESULT_V3_SCHEMA: Final = "rigor.tier0.v3"
+"""Schema of the results of release 1.1.0, which do not say of which languages a row is not asked."""
+
+_READABLE: Final = (
+    TIER0_RESULT_V1_SCHEMA,
+    TIER0_RESULT_V2_SCHEMA,
+    TIER0_RESULT_V3_SCHEMA,
+    TIER0_RESULT_SCHEMA,
+)
 
 _COMMIT: Final = re.compile(r"(?:[0-9a-f]{40})?\Z")
 _STAGES: Final[Mapping[str, str]] = MappingProxyType(
@@ -265,7 +273,7 @@ def _object(document: Mapping[str, object], name: str) -> dict[str, object]:
 
 
 def parse_tier0_baseline(document: object) -> Tier0Baseline:
-    """Read a stored result of any schema from ``rigor.tier0.v1`` to ``rigor.tier0.v3``.
+    """Read a stored result of any schema from ``rigor.tier0.v1`` to ``rigor.tier0.v4``.
 
     Only the fields that the comparison uses are read and checked.
 

@@ -380,7 +380,7 @@ OTHER = "b" * 40
     ("name", "changes", "message"),
     [
         ("audit", {"schema_version": "rigor.standards.v2"}, "must be rigor.standards.v1"),
-        ("audit", {"tier0": {"schema_version": "rigor.tier0.v2"}}, "must be rigor.tier0.v3"),
+        ("audit", {"tier0": {"schema_version": "rigor.tier0.v3"}}, "must be rigor.tier0.v4"),
         ("audit", {"commit_sha": OTHER}, "for another repository or commit"),
         ("audit", {"repository": "other"}, "for another repository or commit"),
         ("audit", {"packs": []}, "a pack that the audit did not admit"),

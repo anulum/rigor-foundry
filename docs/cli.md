@@ -166,7 +166,7 @@ rigor tier0-audit --profile enterprise_repository_tier0_profile.json \
 ```
 
 The provisional `tier0-audit` command audits one repository against the ratified
-repository profile and emits a `rigor.tier0.v3` result. The result has one cell per
+repository profile and emits a `rigor.tier0.v4` result. The result has one cell per
 profile row (all 133), the status counts, and the digests of the inputs it used. It
 also has the digest of the audit rules (`rules_sha256`) and, under `core_stage`, what
 started the core rows and the languages of the first-party source. Under
@@ -309,6 +309,39 @@ practice only for a part of the source. The result names the rest:
   only together with it.
 - C01, C46 and C47 are about the Python package and are asked of no other language. Shell
   is named only when it is the only language. A row that is `n/a` or `pending` names nothing.
+- `out_of_scope_languages` gives for a row the languages of which its practice is not asked,
+  each with the reason, such as `{"C21": {"lean": "a build has no order of tests"}}`. Only
+  Lean proofs beside a program in another language are named there.
+
+What a row asks of Lean proofs:
+
+| Rows | Answer |
+| --- | --- |
+| C11 | `y` when a hosted job builds the proofs, a warning ends the build, the axioms are compared with those of Lean, and no source holds an open proof or an axiom of its own. Lean only warns about `sorry`, and says nothing about an `axiom` that somebody wrote. So a part of this alone is `check`. Without a build in a hosted job the row is `gap` |
+| C02, C32 | Not asked while C11 is `y`: a theorem speaks about every input |
+| C07 | `example`, `#guard` or `#guard_msgs` in a source, and a warning that ends the build |
+| C23 | The linter `linter.missingDocs`, and a warning that ends the build |
+| C24, C29 | A warning that ends the build |
+| C05 | No answer. A theorem can be true and say nothing, and no tool finds that |
+| C08, C18 to C22, C31, C34 | Not asked; the result has the reason |
+
+A warning ends the build with `lake build --wfail` (or `--fail-level=warning`), with
+`warningAsError` in the lakefile, or when `lean -DwarningAsError=true` reads every source.
+`lean --error=warning` refuses nothing: the option takes the name of a kind of message, and
+no kind has this name.
+
+The axioms are compared in one of three ways:
+
+- `#guard_msgs in #print axioms NAME` expects only `propext`, `Quot.sound` and
+  `Classical.choice`, or no axiom at all. Every such guard has to, and none may drop the message.
+- A Lean program uses `collectAxioms` and names those three.
+- A source prints the axioms, and a step or a script of the job that builds the proofs names
+  those three, or says that a proof may not depend on any axiom.
+
+The audit reads each job by itself: its steps, the local actions, the Make targets that it
+calls, and the scripts of the repository that any of them names. A step or a job with
+`continue-on-error: true`, and a command with `|| true`, count for nothing. The audit does not
+run Lean, and it does not see which theorems a list leaves out.
 
 The status of a row does not change. In a repository with a `[project]` table, code in
 another language takes no met row away. In a repository without the table, a row is `check`
@@ -383,7 +416,7 @@ When a stage starts between the two runs, its rows were `pending` before. They a
 now and not lost, and the output says which stage started.
 
 The file is a result that this command wrote, of the schema `rigor.tier0.v1`,
-`rigor.tier0.v2` or `rigor.tier0.v3`. The command exits 2 and writes no result in these
+`rigor.tier0.v2`, `rigor.tier0.v3` or `rigor.tier0.v4`. The command exits 2 and writes no result in these
 cases:
 
 - The file is of another repository, kind or profile. The name comes from the directory
@@ -495,7 +528,7 @@ rigor standards-audit --profile enterprise_repository_tier0_profile.json \
 The provisional `standards-audit` command audits one repository commit against
 the StandardPacks that ORDINANTIA compiles from its standards registry. It emits a
 `rigor.standards.v1` result for the commit and names every input by its digest.
-It computes the commit's `rigor.tier0.v3` result in the same run, with the same
+It computes the commit's `rigor.tier0.v4` result in the same run, with the same
 inputs as `tier0-audit` (`--profile`, `--repository`, `--revision`, `--snapshot`,
 `--decision-record`, `--evidence-root`, `--allowed-signers`, `--repository-profile` and
 the Git trust options), and embeds it, so the cells it relies on are its own.

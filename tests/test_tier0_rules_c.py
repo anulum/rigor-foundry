@@ -67,12 +67,16 @@ COMPLETE = {
     "src/lib.rs": "#![forbid(unsafe_code)]\nuse std::sync::Mutex<u8>;\n",
     "src/demo/py.typed": "",
     "Makefile": CONFIG,
-    ".github/workflows/ci.yml": WORKFLOW + "      - run: pydoclint src\n",
+    ".github/workflows/ci.yml": WORKFLOW
+    + "      - run: pydoclint src\n      - run: lake build --wfail\n",
     "README.md": "[![codecov](https://codecov.io/gh/x/y)](https://codecov.io)\n",
     "fuzz/target.py": "import atheris\n",
     "benchmarks/bench.py": "def bench() -> None: ...\n",
     "notebooks/tour.ipynb": "{}\n",
     "lean-toolchain": "leanprover/lean4:v4.0.0\n",
+    "Axioms.lean": (
+        "/-- info: 'a' does not depend on any axioms -/\n#guard_msgs in #print axioms a\n"
+    ),
     "Dockerfile": "FROM scratch\n",
     "tests/test_machine.py": "from hypothesis.stateful import RuleBasedStateMachine\n",
     "docs/model_card.md": "# Model card\n",
@@ -386,10 +390,19 @@ def test_api_break_gate_on_a_rust_project_also_needs_semver_checks(tmp_path: Pat
 
 @pytest.mark.parametrize("lean_file", ["lean-toolchain", "proofs/lakefile.lean", "lakefile.toml"])
 def test_lean_is_required_whatever_the_kind(tmp_path: Path, lean_file: str) -> None:
-    """Ported: an absent Lean project is ``gap``, a present one ``y``."""
+    """Without a Lean project the row is ``gap``, and so it is when no job builds the proofs.
+
+    The reviewed checker took the file of the project for its proofs.
+    """
     assert _row(_view(tmp_path / "bare", {"pyproject.toml": PROJECT}), "C11") == "gap"
     files = {"pyproject.toml": PROJECT, lean_file: "x\n"}
-    assert _row(_view(tmp_path / "lean", files), "C11") == "y"
+    assert _row(_view(tmp_path / "unbuilt", files), "C11") == "gap"
+    files[".github/workflows/proofs.yml"] = (
+        "on: push\njobs:\n  lean:\n    steps:\n      - run: lake build --wfail\n"
+    )
+    assert _row(_view(tmp_path / "built", files), "C11") == "check"
+    files["A.lean"] = COMPLETE["Axioms.lean"]
+    assert _row(_view(tmp_path / "proved", files), "C11") == "y"
 
 
 def test_docstring_enforcement_reads_nothing_without_a_pyproject(tmp_path: Path) -> None:

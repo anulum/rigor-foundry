@@ -74,7 +74,9 @@ def test_a_result_covers_the_profile_in_order_and_serialises() -> None:
         unjudged_languages={"F02": ("rust",), "F01": ("python", "rust")},
         decided_rows={"C01": DIGEST},
         row_notes={"C01": "One line.", "F02": "Another line."},
+        out_of_scope_languages={"F02": {"python": "A reason."}},
     )
+    assert result.out_of_scope_languages == (("F02", (("python", "A reason."),)),)
     assert result.row_notes == (("F02", "Another line."), ("C01", "One line."))
     assert result.unjudged_languages == (("F01", ("python", "rust")), ("F02", ("rust",)))
     assert result.cells == (("F01", "y"), ("F02", "gap"), ("C01", "n/a"))
@@ -97,6 +99,7 @@ def test_a_result_covers_the_profile_in_order_and_serialises() -> None:
         "core_stage": {"started_by": "project-table", "languages": ["python", "rust"]},
         "cells": {"F01": "y", "F02": "gap", "C01": "n/a"},
         "unjudged_languages": {"F01": ["python", "rust"], "F02": ["rust"]},
+        "out_of_scope_languages": {"F02": {"python": "A reason."}},
         "not_applicable_by_decision": {"C01": DIGEST},
         "row_notes": {"F02": "Another line.", "C01": "One line."},
         "summary_counts": result.summary_counts(),
@@ -121,6 +124,35 @@ def test_a_note_is_one_line_about_a_row(row: str, note: str) -> None:
             core_stage=STAGE,
             rules_sha256=RULES,
             row_notes={row: note},
+        )
+
+
+@pytest.mark.parametrize(
+    ("row", "reasons", "message"),
+    [
+        ("F01", {"rust": ""}, "is not asked of a language and does not say why"),
+        ("F01", {"rust": "Two\nlines."}, "is not asked of a language and does not say why"),
+        ("F02", {"rust": "A reason."}, "leaves out a language that it is not asked of"),
+        ("F01", {"go": "A reason."}, "that the source lacks"),
+        ("F01", {}, "that the source lacks"),
+        ("C01", {"rust": "A reason."}, "gives no answer"),
+    ],
+)
+def test_a_language_out_of_scope_has_a_reason(
+    row: str, reasons: dict[LanguageName, str], message: str
+) -> None:
+    """A row cannot leave a language out silently, twice, or without having the source."""
+    with pytest.raises(ResultError, match=message):
+        build_result(
+            PROFILE,
+            "ALPHA",
+            RepoKind.FLAGSHIP,
+            COMMIT,
+            {"F01": "y", "F02": "gap", "C01": "n/a"},
+            core_stage=STAGE,
+            rules_sha256=RULES,
+            unjudged_languages={"F02": ("rust",)},
+            out_of_scope_languages={row: reasons},
         )
 
 

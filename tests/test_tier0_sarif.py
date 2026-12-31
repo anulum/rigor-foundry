@@ -121,7 +121,8 @@ def test_a_finding_and_the_run_name_the_languages_that_a_row_leaves_out() -> Non
     )
     assert run["properties"]["unjudged_languages"] == {"F02": ["rust"], "C01": ["go", "rust"]}
     assert run["properties"]["met_with_unjudged_language"] == 1
-    assert run["properties"]["schema"] == "rigor.tier0.v3"
+    assert run["properties"]["schema"] == "rigor.tier0.v4"
+    assert run["properties"]["out_of_scope_languages"] == {}
     assert run["properties"]["kind_stated"] is True
 
 

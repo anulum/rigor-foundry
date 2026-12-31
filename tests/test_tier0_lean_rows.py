@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: Apache-2.0
+# Apache License 2.0; see LICENSE.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# RigorFoundry — tests of the core rows for Lean proofs beside a program
+"""Ask the core rows about repositories that hold Lean proofs, alone and beside a program."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from tier0_release_support import release_view
+
+from rigor_foundry.tier0_core_languages import (
+    evaluate_core_rows,
+    out_of_scope_languages,
+    unjudged_languages,
+)
+
+PROGRAM = {
+    "pyproject.toml": '[project]\nname = "demo"\nrequires-python = ">=3.12"\n',
+    "src/demo/rank.py": "RANK = 1\n",
+}
+PROOFS = {
+    "Rank.lean": "theorem rank : 1 = 1 := rfl\n",
+    "proofs/lean-toolchain": "leanprover/lean4:v4.37.1\n",
+    "proofs/A.lean": (
+        "/-- info: 'a' does not depend on any axioms -/\n#guard_msgs in #print axioms a\n"
+    ),
+    ".github/workflows/proofs.yml": (
+        "on: push\njobs:\n  lean:\n    steps:\n      - run: lake build --wfail\n"
+    ),
+}
+
+# The table that was reviewed for proofs, written out here on purpose: a row that moves to
+# another group in the code must fail a test.
+NEVER_OF_PROOFS = {"C08", "C18", "C19", "C20", "C21", "C22", "C31", "C34"}
+"""Rows that nobody asks of proofs beside a program, whatever a job does with them."""
+
+OPEN_FOR_LEAN_ALONE = {
+    *("C02", "C05", "C07", "C08", "C18", "C19", "C20", "C21"),
+    *("C22", "C23", "C24", "C29", "C31", "C32", "C34"),
+}
+
+
+@pytest.mark.parametrize("table", [True, False], ids=["with a project table", "without"])
+def test_proofs_answer_the_rows_that_have_a_meaning_for_them(tmp_path: Path, table: bool) -> None:
+    """A job that refuses an open proof answers more rows; mutation of definitions stays open.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repositories.
+    table : bool
+        Whether the repository has a ``[project]`` table.
+    """
+    files = (
+        {**PROGRAM, **PROOFS} if table else {**PROGRAM, "pyproject.toml": "[tool.x]\n", **PROOFS}
+    )
+    view = release_view(tmp_path / "proved", files)
+    rows = evaluate_core_rows(view)
+    assert {row: v for row, v in unjudged_languages(view, rows).items() if "lean" in v} == {
+        "C05": ("lean",),
+        "C23": ("lean",),
+    }
+    outside = out_of_scope_languages(view, rows)
+    assert outside.keys() == NEVER_OF_PROOFS | {"C02", "C32"}
+    assert all(set(reasons) == {"lean"} and reasons["lean"] for reasons in outside.values())
+    documented = {"proofs/lakefile.toml": 'leanOptions = { "weak.linter.missingDocs" = true }\n'}
+    view = release_view(tmp_path / "documented", {**files, **documented})
+    assert "C23" not in unjudged_languages(view, evaluate_core_rows(view))
+
+
+def test_a_build_that_takes_an_open_proof_answers_less(tmp_path: Path) -> None:
+    """Without the refusal of a warning, properties and warnings are no longer answered.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    """
+    workflow = ".github/workflows/proofs.yml"
+    lax = {workflow: PROOFS[workflow].replace(" --wfail", "")}
+    view = release_view(tmp_path / "lax", {**PROGRAM, **PROOFS, **lax})
+    rows = evaluate_core_rows(view)
+    assert rows["C11"] == "check"
+    assert out_of_scope_languages(view, rows).keys() == NEVER_OF_PROOFS
+    left_out = unjudged_languages(view, rows)
+    assert {row for row, languages in left_out.items() if "lean" in languages} == {
+        *("C02", "C05", "C07", "C23", "C24", "C29", "C32"),
+    }
+
+
+def test_a_repository_in_lean_alone_has_no_row_taken_out(tmp_path: Path) -> None:
+    """Its programs are written in Lean, so every row stays open for them.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    """
+    view = release_view(tmp_path / "lean", PROOFS)
+    rows = evaluate_core_rows(view)
+    assert out_of_scope_languages(view, rows) == {}
+    assert unjudged_languages(view, rows).keys() == OPEN_FOR_LEAN_ALONE
