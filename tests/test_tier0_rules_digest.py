@@ -17,7 +17,11 @@ from rigor_foundry import tier0_rules_digest
 from rigor_foundry.tier0_rules_digest import RULE_MODULES, audit_rules_sha256
 
 PACKAGE = Path(tier0_rules_digest.__file__).parent
-EVALUATED = ("tier0_rules_f", "tier0_core_languages", "tier0_rules_p", "tier0_rules_r")
+EVALUATED = (
+    *("tier0_rules_f", "tier0_core_languages", "tier0_rules_p", "tier0_rules_r"),
+    "tier0_release_tags",
+)
+"""What the audit calls for an answer; the last one says which tags start the release rows."""
 GIT_LAYER = {
     "audit_primitives",
     "git_isolation",

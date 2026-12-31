@@ -250,6 +250,9 @@ class Tier0Comparison:
         )
         lines.extend(self._met_rows())
         lines.extend(f"note on {row_id}: {note}" for row_id, note in self.result.row_notes)
+        if self.result.unrelated_release_tags:
+            names = ", ".join(self.result.unrelated_release_tags)
+            lines.append(f"release tags of another history did not count: {names}")
         lines.append(
             f"baseline not held: {'; '.join(self.failures)}" if self.failures else "baseline held"
         )

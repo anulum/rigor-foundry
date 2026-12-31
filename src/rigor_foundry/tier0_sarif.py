@@ -207,6 +207,7 @@ def tier0_sarif(
                     "out_of_scope_languages": {
                         row_id: dict(reasons) for row_id, reasons in result.out_of_scope_languages
                     },
+                    "unrelated_release_tags": list(result.unrelated_release_tags),
                     "evidence_digests": dict(result.evidence_digests),
                 },
             }

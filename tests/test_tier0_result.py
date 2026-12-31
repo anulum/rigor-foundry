@@ -75,6 +75,7 @@ def test_a_result_covers_the_profile_in_order_and_serialises() -> None:
         decided_rows={"C01": DIGEST},
         row_notes={"C01": "One line.", "F02": "Another line."},
         out_of_scope_languages={"F02": {"python": "A reason."}},
+        unrelated_release_tags=("v0.1.0",),
     )
     assert result.out_of_scope_languages == (("F02", (("python", "A reason."),)),)
     assert result.row_notes == (("F02", "Another line."), ("C01", "One line."))
@@ -100,6 +101,7 @@ def test_a_result_covers_the_profile_in_order_and_serialises() -> None:
         "cells": {"F01": "y", "F02": "gap", "C01": "n/a"},
         "unjudged_languages": {"F01": ["python", "rust"], "F02": ["rust"]},
         "out_of_scope_languages": {"F02": {"python": "A reason."}},
+        "unrelated_release_tags": ["v0.1.0"],
         "not_applicable_by_decision": {"C01": DIGEST},
         "row_notes": {"F02": "Another line.", "C01": "One line."},
         "summary_counts": result.summary_counts(),

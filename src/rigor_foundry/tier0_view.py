@@ -220,11 +220,13 @@ class Tier0View:
 
     @property
     def released(self) -> bool | None:
-        """Return whether the package is published or the repository has a ``v*`` release tag.
+        """Return whether the package is published or the repository has a release.
 
-        ``None`` without such a tag when nobody looked at PyPI.
+        That is a ``v*`` tag of its own history, or files of a release on the mirror.
+        ``None`` without either when nobody looked at PyPI.
         """
-        return True if self.snapshot.release_tags else self.snapshot.pypi_published
+        has_release = self.snapshot.release_tags or self.remote.release_files
+        return True if has_release else self.snapshot.pypi_published
 
     @property
     def public(self) -> bool:

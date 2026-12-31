@@ -9,7 +9,7 @@
 
 The audit reads the committed tree, takes the GitHub mirror's settings and the
 PyPI state from a captured snapshot file (it makes no network call), reads the
-repository's own ``v*`` tags, and evaluates all 133 rows: foundation, core,
+repository's own ``v*`` tags, leaves out those of another history, and evaluates all 133 rows: foundation, core,
 publication, target and release. Owner decision records and sealed SLSA
 verification packets enter only when the caller names them. The result is a
 ``rigor.tier0.v4`` document whose cells cover the profile exactly.
@@ -29,6 +29,7 @@ from .tier0_core_languages import (
     unjudged_languages,
 )
 from .tier0_profile import Tier0Profile
+from .tier0_release_tags import unrelated_release_tags
 from .tier0_repository import CommittedTree, RemoteFacts, Tier0Snapshot
 from .tier0_result import OPEN_STATUSES, Tier0Result, build_result
 from .tier0_row_exceptions import RowException
@@ -245,10 +246,11 @@ def audit_repository(
         record (``decision:<name>``) and every further input.
     """
     named = dict(decisions or {})
+    unrelated = unrelated_release_tags(committed)
     snapshot = Tier0Snapshot(
         remote=remote or RemoteFacts(),
         pypi_published=pypi_published,
-        release_tags=tuple(committed.release_tags()),
+        release_tags=tuple(tag for tag in committed.release_tags() if tag not in unrelated),
         approved_decision_digests=frozenset(named.values()),
         row_exceptions=row_exceptions,
         slsa_verification_packets=(
@@ -275,6 +277,7 @@ def audit_repository(
         out_of_scope_languages=out_of_scope_languages(view, cells),
         rules_sha256=audit_rules_sha256(),
         kind_stated=kind_stated,
+        unrelated_release_tags=unrelated,
         decided_rows=decided,
         row_notes={
             row_id: note

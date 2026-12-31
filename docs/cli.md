@@ -180,7 +180,11 @@ started the core rows and the languages of the first-party source. Under
   reads it, and results of two kinds are not compared. Without the option the audit takes
   `flagship`, and the result has `"kind_stated": false`: such a value is no classification.
 - **The repository** is read at `--revision`, or at `HEAD` when that is omitted.
-  Its own `v*` tags decide whether it is released.
+  Its own `v*` tags decide whether it is released. A tag counts when its commit shares at
+  least one commit with the audited history. A repository that started again from a new
+  first commit can still hold the tags of the one before it: these do not count, and
+  `unrelated_release_tags` names them. In a shallow clone every tag counts, because its
+  history cannot be ruled out.
 - **The GitHub mirror's settings and the PyPI state** come from a captured
   file of schema `rigor.tier0.snapshot.v1`, `v2` or `v3` (`--snapshot`). The
   command makes no network call. Without a snapshot nobody read these facts.
@@ -189,7 +193,7 @@ started the core rows and the languages of the first-party source. Under
       A row stays a `gap` when another part of it is known to fail.
     - Rows whose stage is not known to have started stay `pending`: the publication rows
       without a known visibility, F11 and F30 without a mirror, and the release rows
-      without a `v*` tag or a known publication.
+      without a `v*` tag, files of a release on the mirror or a known publication.
     - A field that the file leaves out was not read. `null` is refused.
     - P02 needs both a named required check and a repository topic, along with the
       other mirror settings. An empty list or one containing only blank names leaves

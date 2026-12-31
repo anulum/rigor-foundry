@@ -64,6 +64,7 @@ class Tier0Result:
     row_notes: tuple[tuple[str, str], ...] = ()
     kind_stated: bool = True
     out_of_scope_languages: tuple[tuple[str, tuple[tuple[LanguageName, str], ...]], ...] = ()
+    unrelated_release_tags: tuple[str, ...] = ()
 
     @property
     def unborn_head(self) -> bool:
@@ -112,6 +113,7 @@ class Tier0Result:
             "out_of_scope_languages": {
                 row_id: dict(reasons) for row_id, reasons in self.out_of_scope_languages
             },
+            "unrelated_release_tags": list(self.unrelated_release_tags),
             "not_applicable_by_decision": dict(self.decided_rows),
             "row_notes": dict(self.row_notes),
             "summary_counts": self.summary_counts(),
@@ -189,6 +191,7 @@ def build_result(
     row_notes: Mapping[str, str] | None = None,
     kind_stated: bool = True,
     out_of_scope_languages: Mapping[str, Mapping[LanguageName, str]] | None = None,
+    unrelated_release_tags: tuple[str, ...] = (),
 ) -> Tier0Result:
     """Return a result after checking that it covers the profile exactly.
 
@@ -196,6 +199,8 @@ def build_result(
     out.
     ``out_of_scope_languages`` gives the languages of the source of which a row's practice
     is not asked, each with the reason.
+    ``unrelated_release_tags`` gives the release tags that belong to another history and
+    did not count.
     ``decided_rows`` gives the rows that owner decisions took out, with the digest of
     the decision record; each of them has to be ``n/a``.
     ``row_notes`` gives what a reader has to know about the answer of a row, on one line.
@@ -255,6 +260,7 @@ def build_result(
             for row_id in profile.row_ids
             if row_id in outside
         ),
+        unrelated_release_tags=unrelated_release_tags,
     )
 
 

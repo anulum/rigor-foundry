@@ -38,6 +38,7 @@ RULE_MODULES: Final = (
     "tier0_hosted_commands",
     "tier0_lean",
     "tier0_make_recipes",
+    "tier0_release_tags",
     "tier0_repository",
     "tier0_reuse_hook",
     "tier0_row_exceptions",
