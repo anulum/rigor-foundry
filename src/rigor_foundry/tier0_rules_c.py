@@ -146,24 +146,26 @@ def _script_calls_griffe_breaking(src: str) -> bool:
 
 
 def _commands_of_ci(view: Tier0View) -> list[str]:
-    """Return the steps of the workflows, and what each hosted job starts behind them."""
-    return [*workflow_run_blocks(view), *hosted_jobs(view)]
+    """Return the steps of the workflows, and what the hosted jobs start behind them.
+
+    Many jobs start the same scripts, so each of their lines is given once.
+    """
+    lines = dict.fromkeys(line for job in hosted_jobs(view) for line in job.split("\n"))
+    return [*workflow_run_blocks(view), "\n".join(lines)]
 
 
 def has_python_api_break_gate(view: Tier0View) -> bool:
     """C08: accept ``griffe check`` or a Python script that CI starts and that calls ``find_breaking_changes``."""
     if view.has(words_in_order(r"griffe\b", "check")):
         return True
-    if not view.tool_scripts:
-        return False
-    runs = _commands_of_ci(view)
     # build_view keeps only tools/*.py and scripts/*.py, the checker's tool-script pattern.
-    for rel, src in view.tool_scripts.items():
-        if any(
-            run_invokes_python_script(cmd, rel) for cmd in runs
-        ) and _script_calls_griffe_breaking(src):
-            return True
-    return False
+    gates = [
+        path
+        for path, source in view.tool_scripts.items()
+        if "find_breaking_changes" in source and _script_calls_griffe_breaking(source)
+    ]
+    runs = _commands_of_ci(view) if gates else []
+    return any(run_invokes_python_script(run, path) for path in gates for run in runs)
 
 
 def trained_weights_status(view: Tier0View) -> Status:
@@ -265,7 +267,8 @@ def _runs_pydoclint(view: Tier0View) -> bool:
     )
     if any(direct.search(run) for run in runs):
         return True
-    for path, source in view.tool_scripts.items():
+    gates = {path: text for path, text in view.tool_scripts.items() if "pydoclint" in text}
+    for path, source in gates.items():
         module = re.escape(path[:-3].replace("/", "."))
         invocation = re.compile(
             rf"(?m)^[ \t]*(?:uv run )?(?:[\w./-]+/)?python[0-9.]*[ \t]+-m[ \t]+{module}"

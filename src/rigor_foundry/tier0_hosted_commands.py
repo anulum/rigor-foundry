@@ -20,7 +20,8 @@ import ast
 import posixpath
 import re
 from collections.abc import Callable, Iterator, Mapping
-from functools import cache
+from dataclasses import dataclass
+from functools import cache, cached_property
 from typing import Final
 
 from .tier0_make_recipes import recipes_run_by, with_included_files
@@ -42,6 +43,8 @@ _LONG_TEXTS: Final = re.compile(r"(\"{3}|'{3}).*?\1", re.DOTALL)
 """The docstrings of a Python script, which describe commands and run none."""
 
 _FOLDER: Final = re.compile(r"\bcd[ \t]+[\"']?([\w./-]+)")
+_WORD: Final = re.compile(r"[\w./-]+")
+_MODULE: Final = re.compile(r"-m ([\w.]+)")
 _ALWAYS: Final = frozenset({"true", "${{ true }}"})
 _NEVER: Final = frozenset({"false", "${{ false }}"})
 
@@ -65,8 +68,8 @@ def hosted_jobs(view: Tier0View) -> tuple[str, ...]:
         evidence_text("Makefile", view.committed.show("Makefile")),
         lambda path: evidence_text(path, view.committed.show(path)),
     )
-    scripts = tuple(path for path in view.committed.files if _SCRIPT.fullmatch(path))
-    read = cache(lambda path: _script(path, view.committed.show(path)))
+    scripts = _Scripts(tuple(path for path in view.committed.files if _SCRIPT.fullmatch(path)))
+    read = cache(lambda path: scripts.script(path, view.committed.show(path)))
     return tuple(
         _with_all_it_starts(_enforced(job), makefile, scripts, read)
         for text in view.workflows.values()
@@ -144,31 +147,102 @@ def _enforced(commands: str) -> str:
     return "\n".join(line for line in lines if not _FAILURE_THROWN_AWAY.search(line))
 
 
+@dataclass(frozen=True)
+class _Commands:
+    """A text of commands, and what it says about the scripts of the repository."""
+
+    text: str
+    started: frozenset[str]
+    """The scripts that it names by their path or as a module, or that it imports."""
+
+    words: frozenset[str]
+    """The words that name a script to somebody who stands in the right folder."""
+
+    folders: frozenset[str]
+    """The folders into which it goes."""
+
+    makes: str
+    """The lines that may call Make."""
+
+
+@dataclass(frozen=True)
+class _Scripts:
+    """The scripts that a job of a repository can start.
+
+    Many jobs start the same scripts, so what a text says about them is found once for each
+    text and not again for each job.
+    """
+
+    paths: tuple[str, ...]
+
+    @cached_property
+    def _known(self) -> frozenset[str]:
+        """Return the scripts without their order."""
+        return frozenset(self.paths)
+
+    @cached_property
+    def _modules(self) -> dict[str, str]:
+        """Return the scripts by their name as a module."""
+        return {path.removesuffix(".py").replace("/", "."): path for path in self.paths}
+
+    @cached_property
+    def _inside(self) -> frozenset[str]:
+        """Return each path as it is written from every folder above the script."""
+        return frozenset(end for path in self.paths for end in _ends(path))
+
+    def commands(self, text: str, imported: frozenset[str] = frozenset()) -> _Commands:
+        """Return a text with what it says about the scripts."""
+        words = frozenset(found[0].removeprefix("./") for found in _WORD.finditer(text))
+        modules = (self._modules.get(found[1], "") for found in _MODULE.finditer(text))
+        named = frozenset(end for word in words for end in (word, *_ends(word)))
+        return _Commands(
+            text,
+            self._known & named.union(modules, imported),
+            self._inside & words,
+            frozenset(posixpath.normpath(folder) for folder in _FOLDER.findall(text)),
+            "\n".join(line for line in text.split("\n") if "make" in line.lower()),
+        )
+
+    def script(self, path: str, text: str) -> _Commands:
+        """Return the commands of a script; a file without an ending needs a ``#!`` line."""
+        if path.endswith(".py"):
+            code = _LISTED_WORDS.sub(" ", _LONG_TEXTS.sub("", evidence_text(path, text)))
+            return self.commands(code, frozenset(_imported_by(path, text)))
+        if not path.endswith((".bash", ".sh")) and not text.startswith("#!"):
+            return self.commands("")
+        return self.commands(_enforced(evidence_text(path, text)))
+
+
+def _ends(path: str) -> Iterator[str]:
+    """Yield what stands behind each slash of a path."""
+    while "/" in path:
+        path = path.partition("/")[2]
+        yield path
+
+
 def _with_all_it_starts(
-    job: str,
-    makefile: str,
-    left: tuple[str, ...],
-    read: Callable[[str], tuple[str, frozenset[str]]],
+    job: str, makefile: str, scripts: _Scripts, read: Callable[[str], _Commands]
 ) -> str:
     """Return the commands of a job with the recipes and the scripts that they start.
 
     A script may start Make, a recipe may start a script, and a Python script may import
-    another one, so they are looked for among those that are left until nothing new is found.
+    another one, so they are looked for until nothing new is found.
     """
-    imported: set[str] = set()
-    scripts = ""
+    own = scripts.commands(job)
+    begun: dict[str, _Commands] = {}
     while True:
-        recipes = _enforced(recipes_run_by(f"{job}{scripts}", makefile))
-        text = f"{job}\n{recipes}{scripts}"
-        folders = {posixpath.normpath(folder) for folder in _FOLDER.findall(text)}
-        found = {path for path in left if path in imported or _is_named(path, text, folders)}
-        if not found:
-            return text
-        for path in (path for path in left if path in found):
-            commands, imports = read(path)
-            scripts += f"\n{commands}"
-            imported.update(imports)
-        left = tuple(path for path in left if path not in found)
+        makes = "\n".join(one.makes for one in (own, *begun.values()))
+        recipes = scripts.commands(_enforced(recipes_run_by(makes, makefile)))
+        every = (own, recipes, *begun.values())
+        words = frozenset().union(*(one.words for one in every))
+        started = {
+            *(path for one in every for path in one.started),
+            *(f"{folder}/{word}" for one in every for folder in one.folders for word in words),
+        }
+        new = [path for path in scripts.paths if path in started and path not in begun]
+        if not new:
+            return "\n".join(one.text for one in every)
+        begun.update((path, read(path)) for path in new)
 
 
 def _imported_by(path: str, text: str) -> Iterator[str]:
@@ -188,35 +262,3 @@ def _imported_by(path: str, text: str) -> Iterator[str]:
         for module in modules:
             file = f"{module.strip('.').replace('.', '/')}.py"
             yield from (file, posixpath.join(posixpath.dirname(path), file))
-
-
-def _is_named(path: str, text: str, folders: set[str]) -> bool:
-    """Return whether commands start a script: by its path, as a module, or from a folder."""
-    module = f"-m {path.removesuffix('.py').replace('/', '.')}"
-    inside = (path[len(folder) + 1 :] for folder in folders if path.startswith(f"{folder}/"))
-    return (
-        _holds(text, path, r"(?<![\w.-])", r"(?![\w.-])")
-        or _holds(text, module, "", r"(?![\w.])")
-        or any(_holds(text, name, r"(?<![\w./-])(?:\./)?", r"(?![\w./-])") for name in inside)
-    )
-
-
-def _holds(text: str, name: str, before: str, after: str) -> bool:
-    """Return whether a text holds a name between two patterns.
-
-    Most names stand nowhere in the text. The plain search says so many times faster.
-    """
-    return name in text and re.search(before + re.escape(name) + after, text) is not None
-
-
-def _script(path: str, text: str) -> tuple[str, frozenset[str]]:
-    """Return the commands of a script and where its imports may lie.
-
-    A file without an ending needs a ``#!`` line.
-    """
-    if path.endswith(".py"):
-        commands = _LONG_TEXTS.sub("", evidence_text(path, text))
-        return _LISTED_WORDS.sub(" ", commands), frozenset(_imported_by(path, text))
-    if not path.endswith((".bash", ".sh")) and not text.startswith("#!"):
-        return "", frozenset()
-    return _enforced(evidence_text(path, text)), frozenset()

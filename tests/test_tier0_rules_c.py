@@ -243,6 +243,7 @@ def test_docstring_enforcement_requires_both_gates(
         ('subprocess.run(["pydoclint", "--version"])', "gap"),
         ('print("pydoclint")', "gap"),
         ("invalid syntax", "gap"),
+        ("import pydoclint\ndef (\n", "gap"),
     ],
 )
 def test_docstring_review_script_must_run_in_ci(tmp_path: Path, script: str, status: str) -> None:
@@ -372,7 +373,7 @@ FROM_SCRIPT = "from griffe import find_breaking_changes\ndef run():\n    return 
         (
             {
                 ".github/workflows/ci.yml": "run: python tools/check_api_breaks.py\n",
-                "tools/check_api_breaks.py": "import griffe\ndef (\n",
+                "tools/check_api_breaks.py": "import griffe\ngriffe.find_breaking_changes(\n",
             },
             "gap",
         ),
@@ -380,6 +381,13 @@ FROM_SCRIPT = "from griffe import find_breaking_changes\ndef run():\n    return 
             {
                 ".github/workflows/ci.yml": "run: python tools/check_api_breaks.py\n",
                 "tools/check_api_breaks.py": "import os\nos.getcwd()\n",
+            },
+            "gap",
+        ),
+        (
+            {
+                ".github/workflows/ci.yml": "run: python tools/check_api_breaks.py\n",
+                "tools/check_api_breaks.py": "import other\nother.find_breaking_changes(a, b)\n",
             },
             "gap",
         ),
