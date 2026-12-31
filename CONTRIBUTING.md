@@ -26,6 +26,9 @@ Python minor version and the same Node.js as CI and runs `make install` when it 
 Its Python environment is outside the checkout, so one that you made on the host stays as it
 is. Run `make install-hooks` where you commit.
 
+Commit on Linux x86-64. The hooks start `.venv/bin/python`, and the pinned linters are programs
+for that system. The tests and the editor run on Windows and macOS too, and CI runs them there.
+
 The installer first installs the hash-locked source-build backends from
 `requirements/bootstrap.txt`, then installs the development lock without
 build isolation, the verifier profile used by the signed provenance tests and the grammars
