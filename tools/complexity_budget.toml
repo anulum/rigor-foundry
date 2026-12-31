@@ -373,7 +373,6 @@ _commit_msg_hook_entries = 27
 _script_enforces_conventional_commits = 20
 
 [ceilings."src/rigor_foundry/tier0_rules_c.py"]
-_runs_pydoclint = 12
 _script_calls_griffe_breaking = 15
 _visitor_budget = 11
 has_docstring_enforcement = 12

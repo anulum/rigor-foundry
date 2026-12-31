@@ -12,5 +12,8 @@ RigorFoundry — unreleased change
   the Make targets that a script calls, `/usr/bin/make` like `make`, and the scripts that a Python
   script imports, to any depth. A pydoclint run in a target that no job starts still shows nothing.
 - Rows C08 and C23 of `rigor tier0-audit` no longer count a gate whose failure ends no job: a step
-  or a job that may fail or never runs, and a command with `|| true`.
+  or a job that may fail or never runs, a command with `|| true`, and a line of a Make recipe with
+  `-` in front.
+- `rigor tier0-audit` tells a script that a job starts from one that it only reads. After
+  `shellcheck tools/all.sh` row C11 counted what stands in that script.
 - Row F24 knows `rumdl` as a checker of Markdown.

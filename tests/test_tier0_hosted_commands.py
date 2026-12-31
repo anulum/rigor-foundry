@@ -312,7 +312,7 @@ def test_a_python_script_makes_what_its_commands_say(
 
 
 def test_the_code_of_python_scripts_can_stay_out(tmp_path: Path) -> None:
-    """What a Python script starts stays in the text of the job without its code.
+    """Without its code a Python script gives its commands and the scripts that it imports.
 
     Parameters
     ----------
@@ -325,13 +325,18 @@ def test_the_code_of_python_scripts_can_stay_out(tmp_path: Path) -> None:
             ".github/workflows/ci.yml": (
                 "on: push\njobs:\n  one:\n    steps:\n      - run: python tools/gate.py\n"
             ),
-            "tools/gate.py": 'run(["tools/next.sh"])\n',
+            "tools/gate.py": 'import table\nrun(["tools/next.sh", "a"])\nrun("soft || true")\n',
+            "tools/table.py": 'FILES = ["tools/a", "tools/b"]\nCHECKS = [("python3", "x.py")]\n',
             "tools/next.sh": "one\n",
         },
     )
     (whole,), (commands,) = hosted_jobs(view), hosted_jobs(view, python=False)
-    assert _lines(whole) == ["python tools/gate.py", 'run(["tools/next.sh"])', "one"]
-    assert _lines(commands) == ["python tools/gate.py", "one"]
+    assert 'run(["tools/next.sh a"])' in _lines(whole)
+    assert _lines(commands) == [
+        "python tools/gate.py",
+        *("tools/next.sh a", "python tools/table.py"),
+        *("one", "python3 x.py"),
+    ]
 
 
 @pytest.mark.parametrize(

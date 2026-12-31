@@ -280,25 +280,6 @@ def _runs_pydoclint(view: Tier0View) -> bool:
             continue
         if _visitor_budget(tree, view):
             return True
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call) or not node.args:
-                continue
-            func = node.func
-            if not (
-                isinstance(func, ast.Attribute)
-                and isinstance(func.value, ast.Name)
-                and func.value.id == "subprocess"
-                and func.attr in {"run", "check_call", "check_output"}
-            ):
-                continue
-            argv = node.args[0]
-            if not isinstance(argv, ast.List | ast.Tuple):
-                continue
-            words = [arg.value if isinstance(arg, ast.Constant) else None for arg in argv.elts]
-            if any(flag in words for flag in ("--help", "--version", "--exit-zero")):
-                continue
-            if words[:1] == ["pydoclint"] and len(words) > 1:
-                return True
     return False
 
 

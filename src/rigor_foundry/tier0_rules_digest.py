@@ -49,6 +49,7 @@ RULE_MODULES: Final = (
     "tier0_slsa_packets",
     "tier0_slsa_workflows",
     "tier0_source",
+    "tier0_started_programs",
     "tier0_view",
     "tier0_workflow_yaml",
     "tier0_yaml_lines",

@@ -305,6 +305,47 @@ def test_a_name_in_a_script_of_ci_runs_nothing(tmp_path: Path, code: str) -> Non
 
 
 @pytest.mark.parametrize(
+    ("command", "files", "status"),
+    [
+        ("python tools/all.py", {"tools/all.py": "from gate import run\nrun()\n"}, "y"),
+        (
+            "python tools/all.py",
+            {"tools/all.py": 'import subprocess\nsubprocess.run(["python3", "tools/gate.py"])\n'},
+            "y",
+        ),
+        ("bash tools/all.sh", {"tools/all.sh": "python tools/gate.py\n"}, "y"),
+        ("shellcheck tools/all.sh", {"tools/all.sh": "python tools/gate.py\n"}, "gap"),
+        ("mypy tools/all.py", {"tools/all.py": "from gate import run\nrun()\n"}, "gap"),
+        ("cat tools/all.py", {"tools/all.py": 'RUN = ("/usr/bin/make", "hard")\n'}, "gap"),
+        (".venv/bin/check", {"bin/check": "#!/bin/sh\npython tools/gate.py\n"}, "gap"),
+        ("make hard", {}, "y"),
+        ("make soft", {}, "gap"),
+        ("make behind", {}, "gap"),
+        ("make hard || true", {}, "gap"),
+        ("python tools/all.py", {"tools/all.py": 'os.system("make hard || true")\n'}, "gap"),
+    ],
+)
+@pytest.mark.parametrize("row", ["C08", "C23"])
+def test_a_gate_counts_when_something_that_ci_starts_starts_it(
+    tmp_path: Path, command: str, files: dict[str, str], status: str, row: str
+) -> None:
+    """A script that a job only reads starts nothing, and neither does a call that may fail."""
+    makefile = (
+        "hard:\n\tpython tools/gate.py\nsoft:\n\t-python tools/gate.py\n"
+        "behind:\n\t$(MAKE) hard || true\n"
+    )
+    gate = f'{REAL_SCRIPT}import subprocess\nsubprocess.run(["pydoclint", "src"])\n'
+    repository = {
+        "pyproject.toml": RUFF_OK,
+        "Makefile": makefile,
+        "tools/gate.py": gate,
+        ".github/workflows/ci.yml": _step(command),
+        **files,
+    }
+    assert _row(_view(tmp_path / "chain", repository), row) == status
+
+
+@pytest.mark.parametrize(
     "fields",
     [
         "    continue-on-error: true\n    steps:\n      - run: python tools/gate.py\n",

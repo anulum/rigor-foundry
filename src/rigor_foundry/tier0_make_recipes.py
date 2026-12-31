@@ -13,7 +13,8 @@ targets, their prerequisites and the targets that a recipe calls itself. It know
 static pattern rules, variables that are set above their use, and the files that the
 Makefile includes by name. Implicit rules, functions and calls for another directory or file
 stay unread, so a practice can be missed there. Both branches of a condition are read, and a
-value that the call sets is not used.
+value that the call sets is not used. A target is not followed when the failure of its call is
+thrown away.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ _CALL = re.compile(
     r"(?:(?:/(?:[\w.-]++/)*+)?make|\$[({]MAKE[)}])(?![^\s;&|)\"'])([^\n;&|)\]<>]*)",
     re.MULTILINE,
 )
+_FAILURE_THROWN_AWAY = re.compile(r"\|\|[ \t]*(?:true\b|echo\b|exit[ \t]+0\b|:(?![^\s;)]))")
 _INCLUDE = re.compile(r"^[-s]?include[ \t](.*)", re.MULTILINE)
 _ANOTHER_MAKEFILE = ("-C", "-f", "--directory", "--file", "--makefile", "--eval")
 
@@ -87,7 +89,10 @@ def _parsed(makefile: str) -> tuple[dict[str, list[_Rule]], str]:
     for written in re.sub(r"\\\n[ \t]*", " ", makefile).split("\n"):
         line = written.strip()
         if written.startswith("\t"):
-            current.recipe.append(variables.expand(line.lstrip("@+-")))
+            command = line.lstrip("@+-")
+            # Make goes on after a failure of a line with this sign in front.
+            soft = " || true" if "-" in line[: -len(command) or None] else ""
+            current.recipe.append(variables.expand(command) + soft)
         elif assigned := _ASSIGNMENT.fullmatch(line):
             current = _Rule()
             variables.set(assigned[1], assigned[2], assigned[3])
@@ -104,10 +109,28 @@ def _parsed(makefile: str) -> tuple[dict[str, list[_Rule]], str]:
     return rules, variables.values.get(".DEFAULT_GOAL", first)
 
 
+def enforced(commands: str) -> str:
+    """Return commands without those whose failure is thrown away.
+
+    Parameters
+    ----------
+    commands : str
+        A text of shell commands.
+
+    Returns
+    -------
+    str
+        The others, one with its continuation on one line. A command such as ``test || true``
+        ends no job, so it proves nothing.
+    """
+    lines = re.sub(r"\\\n[ \t]*", " ", commands).split("\n")
+    return "\n".join(line for line in lines if not _FAILURE_THROWN_AWAY.search(line))
+
+
 def _called_targets(commands: str, default: str) -> list[str]:
     """Return the targets that a text of commands makes in the repository's own Makefile."""
     called: list[str] = []
-    for call in _CALL.finditer(re.sub(r"\\\n[ \t]*", " ", commands)):
+    for call in _CALL.finditer(enforced(commands)):
         words = call[1].replace('"', " ").replace("'", " ").split()
         if any(word.startswith(_ANOTHER_MAKEFILE) for word in words):
             continue
@@ -155,8 +178,9 @@ def recipes_run_by(commands: str, makefile: str) -> str:
     -------
     str
         One command on each line, with known variables replaced and without the signs
-        ``@``, ``-`` and ``+`` in front; empty when no target is made. A recipe that
-        several targets share is given once.
+        ``@``, ``-`` and ``+`` in front; empty when no target is made. Behind a command that
+        had a ``-`` stands ``|| true``, which says the same. A recipe that several targets
+        share is given once.
     """
     rules, default = _parsed(makefile)
     waiting = _called_targets(commands, default)

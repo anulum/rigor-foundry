@@ -132,7 +132,7 @@ def test_the_recipes_are_the_commands_that_make_prints(
         The targets that the workflow makes.
     """
     recipes = recipes_run_by(f"      - run: make {' '.join(targets)}\n", MAKEFILE)
-    found = {" ".join(line.split()) for line in recipes.splitlines()}
+    found = {" ".join(line.split()).removesuffix(" || true") for line in recipes.splitlines()}
     assert {line for line in found if "$(MAKE)" not in line} == printed_by_make(tmp_path, *targets)
 
 
