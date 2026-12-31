@@ -232,22 +232,30 @@ void test(
     const { runWindowsCommand, WindowsCommandFailure } =
       await import("../../src/windowsProcess.js");
     const root = await workspace(context, "rigor-native-conversation-");
+    // An image with two names is refused as well, when it is opened. The message shows which
+    // refusal comes first, and so that nothing was started for a conversation without a request.
+    const image = path.join(root, "child.exe");
+    await copyFile(process.execPath, image);
+    await link(image, path.join(root, "second-name.exe"));
     // One handler serves the refusal before any output and the empty reply after real output.
     const emptyReply = {
       onOutput: (_chunk: Buffer, reply: (bytes: Buffer) => void): void => {
         reply(Buffer.alloc(0));
       },
     };
-    await assert.rejects(
-      runWindowsCommand(process.execPath, ["-p", "1"], {
-        ...options(root),
-        conversation: emptyReply,
-      }),
-      (error: unknown): boolean =>
-        error instanceof WindowsCommandFailure &&
-        error.message === "native worker conversation requires a finite initial request" &&
-        error.settled,
-    );
+    for (const request of [{}, { input: Buffer.alloc(0) }]) {
+      await assert.rejects(
+        runWindowsCommand(image, ["-p", "1"], {
+          ...options(root),
+          ...request,
+          conversation: emptyReply,
+        }),
+        (error: unknown): boolean =>
+          error instanceof WindowsCommandFailure &&
+          error.message === "native worker conversation requires a finite initial request" &&
+          error.settled,
+      );
+    }
     const ready = "process.stdout.write('ready');setInterval(()=>{},1000);";
     for (const respond of [
       (reply: (bytes: Buffer) => void): void => {

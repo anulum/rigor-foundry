@@ -315,6 +315,10 @@ export async function runWindowsCommand(
   };
 
   try {
+    // A request that is refused starts no program, so it is refused before the image is opened.
+    const { input, conversation } = options;
+    if (conversation !== undefined && (input === undefined || input.length === 0))
+      throw new Error("native worker conversation requires a finite initial request");
     image = parent.file(path.win32.basename(imagePath));
     const originalImage = image.identity();
     if (originalImage.links !== 1)
@@ -465,12 +469,7 @@ export async function runWindowsCommand(
     release(thread);
     thread = undefined;
     for (const handle of [stdinRead, stdoutWrite, stderrWrite]) release(handle);
-    const input = options.input;
-    const conversation = options.conversation;
     let replyQueued = false;
-    if (conversation !== undefined && (input === undefined || input.length === 0)) {
-      throw new Error("native worker conversation requires a finite initial request");
-    }
     /**
      * Write one retained buffer outside the editor event loop.
      * @param bytes - Exact finite request or ACK bytes.
