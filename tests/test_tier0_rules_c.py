@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Tier 0 v2 core rows over real committed repositories
@@ -206,6 +206,9 @@ def test_trained_weights_wait_for_the_core_stage(tmp_path: Path) -> None:
         (RUFF_OK, "echo ok # pydoclint src", "gap"),
         (RUFF_OK, "pydoclint --version", "gap"),
         (RUFF_OK, "pydoclint src || true", "gap"),
+        (RUFF_OK, "pydoclint src | tee log", "gap"),
+        (RUFF_OK, r"pydoclint --exclude='\.git|tests' src", "y"),
+        (RUFF_OK, r"pydoclint --exclude='\.git|tests' src | tee log", "gap"),
         (RUFF_OK, "python -m pydoclint src", "gap"),
         (RUFF_OK.replace('"D"', '"ALL"'), "uv run pydoclint src", "y"),
         (RUFF_OK.replace('"D"', f'"{MISSING_DOCSTRING_CATEGORY}"'), "pydoclint src", "gap"),
@@ -242,6 +245,10 @@ def test_docstring_enforcement_requires_both_gates(
             'import subprocess, sys\nsubprocess.check_call((sys.executable, "-m", "pydoclint", "src"))',
             "gap",
         ),
+        (r'subprocess.run(["pydoclint", r"--exclude=\.git|tests", "src"], check=True)', "y"),
+        ('subprocess.run(["bash", "-c", "pydoclint src || true"], check=True)', "gap"),
+        (r'subprocess.run(["python", "-c", "import a\npydoclint src"], check=True)', "gap"),
+        ('parts = text.split("pydoclint src")', "gap"),
         ('import subprocess\nsubprocess.run(["echo", "pydoclint"])', "gap"),
         ('import subprocess\nsubprocess.run("echo pydoclint")', "gap"),
         ('subprocess.run(["echo", "-m", "pydoclint", "src"])', "gap"),

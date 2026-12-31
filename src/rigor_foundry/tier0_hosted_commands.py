@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — what each hosted job of a repository runs
@@ -25,7 +25,13 @@ from functools import cache, cached_property
 from typing import Final
 
 from .tier0_make_recipes import enforced, recipes_run_by, with_included_files
-from .tier0_started_programs import programs, script_commands, script_nodes, script_programs
+from .tier0_started_programs import (
+    as_line,
+    programs,
+    script_commands,
+    script_nodes,
+    script_programs,
+)
 from .tier0_view import Tier0View, evidence_text
 from .workflow_yaml import WorkflowFormatError, WorkflowValue, parse_workflow_yaml
 
@@ -240,7 +246,7 @@ class _Scripts:
         if path.endswith(".py"):
             code = _LISTED_WORDS.sub(" ", _LONG_TEXTS.sub("", evidence_text(path, text)))
             nodes = script_nodes(text)
-            lines = [(" ".join(words), certain) for words, certain in script_commands(nodes)]
+            lines = [(as_line(words), certain) for words, certain in script_commands(nodes)]
             makes = "\n".join(line for line, _ in lines)
             told = self._starting(code, script_programs(nodes), makes)
             imported = self._known.intersection(_imported_by(path, nodes))

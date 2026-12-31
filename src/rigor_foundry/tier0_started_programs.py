@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — which programs a text of commands or a Python script starts
@@ -22,7 +22,7 @@ from __future__ import annotations
 import ast
 import posixpath
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from typing import Final
 
 from .tier0_make_recipes import enforced
@@ -45,20 +45,59 @@ _LAUNCHER: Final = re.compile(
 )
 """A word behind which the program of the command still comes."""
 
-_WITH_VALUE: Final = re.compile(
-    r"-[CPXWoOksugwp]|--(?:chdir|default-index|directory|env-file|extra|group|index|kill-after"
-    r"|no-extra|no-group|only-group|package|project|python|server-args|signal|unset|user|with"
-    r"|with-editable|with-requirements)"
-)
-"""An option of a launcher that takes the next word."""
+_LETTERS: Final[Mapping[str, str]] = {
+    "conda": "np",
+    "env": "Cu",
+    "exec": "a",
+    "hatch": "ep",
+    "mamba": "np",
+    "nice": "n",
+    "pdm": "kp",
+    "pixi": "empsw",
+    "poetry": "CP",
+    "python": "WX",
+    "sh": "Oo",
+    "stdbuf": "eio",
+    "sudo": "CDRTUghprtu",
+    "time": "of",
+    "timeout": "ks",
+    "uv": "CPfipw",
+    "xargs": "EILPadns",
+    "xvfb-run": "efnpsw",
+}
+"""The options of one letter that take the next word, for each launcher."""
 
-_NO_PROGRAM: Final = re.compile(r"\w+=.*|\$[\w{}?!@*:.-]*|[\d.]+[smhd]?|-.*", re.DOTALL)
+_WORDS: Final = re.compile(
+    r"adjustment|arg-file|auth-file|cache-dir|chdir|chroot|close-from|command-timeout"
+    r"|concurrency|config|config-file|context|cwd|data-dir|data-file|default-index"
+    r"|delimiter|directory|env|env-file|environment|error|error-file|exclude-newer|extra"
+    r"|extra-index-url|find-links|format|group|host|include|index|index-url|init-file"
+    r"|input|kill-after|manifest-path|max-args|max-chars|max-procs|name|no-extra|no-group"
+    r"|omit|only-group|other-user|output|package|platform|prefix|prerelease|project|prompt"
+    r"|python|python-platform|rcfile|resolution|role|server-args|server-num|signal|skip"
+    r"|source|type|unset|user|wait|with|with-editable|with-requirements|working-dir"
+    r"|workspace|xauth-protocol"
+)
+"""The long options of these launchers that take the next word."""
+
+_READS_ONLY: Final[Mapping[str, str]] = {
+    "": r"-c",
+    "command": r"-\w*[Vv]\w*",
+    "python": r"-\w*c",
+    "sh": r"-\w*n\w*",
+}
+"""The option behind which a launcher starts no script: it looks at one, or has a text to run."""
+
+_NO_PROGRAM: Final = re.compile(r"\w+=.*|\$[\w{}?!@*:.-]*|[\d.]+[smhd]?|[-+].*", re.DOTALL)
 """An assignment, a variable alone, a number or an option."""
 
 _CALLS: Final = re.compile(
-    r"(?:check_)?call|check_output|get(?:status)?output|[Pp]open|run|split|system"
+    r"(?:check_)?call|check_output|get(?:status)?output|[Pp]open|run|system"
 )
 """The functions of Python that take a command as one text, or word by word."""
+
+_SIGN: Final = re.compile(r"[;&|()\n`]")
+"""A sign that ends a command for a shell."""
 
 
 def programs(commands: str) -> Iterator[str]:
@@ -86,9 +125,22 @@ def programs(commands: str) -> Iterator[str]:
             yield from programs(words[-1].partition("$(")[2])
 
 
-def _launches(name: str) -> bool:
-    """Return whether the program comes behind this word."""
-    return any(kind.fullmatch(name) for kind in (_LAUNCHER, _PYTHON, _SHELL))
+def _launcher(word: str) -> str:
+    """Return the launcher that a word names, one name for each kind, or nothing."""
+    name = posixpath.basename(word)
+    if _PYTHON.fullmatch(name):
+        return "python"
+    if _SHELL.fullmatch(name):
+        return "sh"
+    return name if _LAUNCHER.fullmatch(name) else ""
+
+
+def _takes_a_word(launcher: str, option: str) -> bool:
+    """Return whether an option takes the next word; letters may stand in front of the last."""
+    if option.startswith("--"):
+        return _WORDS.fullmatch(option[2:]) is not None
+    letters = _LETTERS.get(launcher, "")
+    return bool(letters and re.fullmatch(rf"[-+][^\W{letters}]*[{letters}]", option))
 
 
 def _program(words: Iterable[str]) -> Iterator[str]:
@@ -96,19 +148,19 @@ def _program(words: Iterable[str]) -> Iterator[str]:
     left = iter(words)
     launcher = ""
     for word in left:
-        name = posixpath.basename(word)
-        shell = _SHELL.fullmatch(launcher)
-        if word == "-m":
+        if _takes_a_word(launcher, word):
+            next(left, "")
+        elif re.fullmatch(_READS_ONLY.get(launcher, r"(?!)"), word):
+            return
+        elif launcher != "sh" and re.fullmatch(r"-\w*m", word):
             module = next(left, "")
             if not _LAUNCHER.fullmatch(module):
                 yield module.replace(".", "/") + ".py"
                 return
-        elif re.fullmatch(r"-\w*n\w*", word) if shell else word == "-c":
-            return  # A shell only reads the script, or a program is given as a text.
-        elif _WITH_VALUE.fullmatch(word) and not (_PYTHON.fullmatch(launcher) and word == "-u"):
-            next(left, "")
-        elif _launches(name):
-            launcher = name
+            launcher = module
+        elif begun := _launcher(word):
+            # ``run`` belongs to the launcher in front of it, whose options go on.
+            launcher = launcher if begun == "run" else begun
         elif not _NO_PROGRAM.fullmatch(word):
             yield from programs(word) if re.search(r"\s", word) else (word,)
             return
@@ -146,6 +198,35 @@ def _word(node: ast.expr) -> str:
     return next((part for part in parts if isinstance(part, str) and "/" in part), "?")
 
 
+def as_line(words: Sequence[str]) -> str:
+    """Return the words of a command that a Python script holds as one line.
+
+    Parameters
+    ----------
+    words : Sequence[str]
+        The words. A single one is a text for a shell.
+
+    Returns
+    -------
+    str
+        The line. A sign that ends a command, such as ``|``, is only text in a word of a list,
+        so a question mark stands for it. A shell among the words reads it as a sign.
+    """
+    if len(words) > 1 and "sh" not in map(_launcher, words):
+        words = [_SIGN.sub("?", word) for word in words]
+    return " ".join(words)
+
+
+def _calls_a_command(function: ast.expr) -> bool:
+    """Return whether a function takes a command; the ``split`` of a text takes none."""
+    match function:
+        case ast.Attribute(value=owner, attr="split"):
+            return isinstance(owner, ast.Name) and owner.id == "shlex"
+        case ast.Name(id=name) | ast.Attribute(attr=name):
+            return _CALLS.fullmatch(name) is not None
+    return False
+
+
 def script_commands(nodes: Iterable[ast.AST]) -> Iterator[tuple[list[str], bool]]:
     """Yield the commands that a Python script holds.
 
@@ -162,14 +243,11 @@ def script_commands(nodes: Iterable[ast.AST]) -> Iterator[tuple[list[str], bool]
     """
     for node in nodes:
         match node:
-            case ast.Call(func=ast.Name(id=name) | ast.Attribute(attr=name), args=[first, *more]):
-                if _CALLS.fullmatch(name):
-                    words = (
-                        first.elts if isinstance(first, ast.List | ast.Tuple) else [first, *more]
-                    )
-                    yield [*map(_word, words)], True
+            case ast.Call(func=function, args=[first, *more]) if _calls_a_command(function):
+                words = first.elts if isinstance(first, ast.List | ast.Tuple) else [first, *more]
+                yield [*map(_word, words)], True
             case ast.List(elts=[first, *more]) | ast.Tuple(elts=[first, *more]):
-                yield [*map(_word, [first, *more])], _launches(posixpath.basename(_word(first)))
+                yield [*map(_word, [first, *more])], bool(_launcher(_word(first)))
 
 
 def script_programs(nodes: Iterable[ast.AST]) -> Iterator[str]:
@@ -187,5 +265,5 @@ def script_programs(nodes: Iterable[ast.AST]) -> Iterator[str]:
         gives none.
     """
     for words, certain in script_commands(nodes):
-        if certain and enforced(" ".join(words)):
+        if certain and enforced(as_line(words)):
             yield from _program(words)

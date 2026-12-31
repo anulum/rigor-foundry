@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Tier 0 v2 core rows
@@ -57,6 +57,9 @@ UNSAFE_WEIGHT_RE = re.compile(r"\.(pkl|pickle|pt|pth)$", re.IGNORECASE)
 
 
 TEST_PATH_RE = re.compile(r"(^|/)(tests?|fixtures?|testdata)/", re.IGNORECASE)
+
+
+_QUOTED = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'")
 
 
 # Ruff selects pydocstyle by prefix: ``D`` for the whole family, the prefix and a
@@ -263,7 +266,8 @@ def _runs_pydoclint(view: Tier0View) -> bool:
         r"(?m)^[ \t]*(?:uv run )?(?:[\w./-]+/)?pydoclint"
         r"(?=[ \t]+[^\s#=])(?![^\n]*(?:--(?:help|version|exit-zero)\b|[|;&]))"
     )
-    if direct.search(runs):
+    # A sign of the shell between quotes is only text: --exclude='a|b'.
+    if direct.search(_QUOTED.sub(lambda part: re.sub(r"[|;&]", "?", part[0]), runs)):
         return True
     gates = {path: text for path, text in view.tool_scripts.items() if "pydoclint" in text}
     for path, source in gates.items():

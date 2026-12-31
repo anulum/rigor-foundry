@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: Apache-2.0
 Apache License 2.0; see LICENSE.
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — unreleased change
@@ -16,4 +16,6 @@ RigorFoundry — unreleased change
   `-` in front.
 - `rigor tier0-audit` tells a script that a job starts from one that it only reads. After
   `shellcheck tools/all.sh` row C11 counted what stands in that script.
+- Row C23 of `rigor tier0-audit` takes a sign of the shell between quotes for text, so
+  `pydoclint --exclude='build|tests' src` counts.
 - Row F24 knows `rumdl` as a checker of Markdown.
