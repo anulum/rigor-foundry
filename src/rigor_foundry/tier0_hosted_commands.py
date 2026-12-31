@@ -8,16 +8,19 @@
 """Return for each hosted job the commands whose failure ends it.
 
 A job runs its steps, the local actions that they use, the Make targets that they call and
-the scripts of the repository that any of these name. A step that may fail, a job that may
+the scripts of the repository that any of these name, with the Make targets that a script
+calls and the scripts that a Python script imports. A step that may fail, a job that may
 fail and a command whose failure is thrown away with ``|| true`` prove nothing, so they are
 left out. Nothing is executed: a command behind a condition of the shell counts like any other.
 """
 
 from __future__ import annotations
 
+import ast
 import posixpath
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from functools import cache
 from typing import Final
 
 from .tier0_make_recipes import recipes_run_by, with_included_files
@@ -62,9 +65,12 @@ def hosted_jobs(view: Tier0View) -> tuple[str, ...]:
         evidence_text("Makefile", view.committed.show("Makefile")),
         lambda path: evidence_text(path, view.committed.show(path)),
     )
-    jobs = [_enforced(job) for text in view.workflows.values() for job in _jobs(view, text)]
+    scripts = tuple(path for path in view.committed.files if _SCRIPT.fullmatch(path))
+    read = cache(lambda path: _script(path, view.committed.show(path)))
     return tuple(
-        _with_scripts(view, f"{job}\n{_enforced(recipes_run_by(job, makefile))}") for job in jobs
+        _with_all_it_starts(_enforced(job), makefile, scripts, read)
+        for text in view.workflows.values()
+        for job in _jobs(view, text)
     )
 
 
@@ -138,32 +144,79 @@ def _enforced(commands: str) -> str:
     return "\n".join(line for line in lines if not _FAILURE_THROWN_AWAY.search(line))
 
 
-def _with_scripts(view: Tier0View, text: str) -> str:
-    """Return commands with the scripts that they name, and those that such scripts name."""
-    left = [path for path in view.committed.files if _SCRIPT.fullmatch(path)]
-    while named := [path for path in left if _is_named(path, text)]:
-        left = [path for path in left if path not in named]
-        text = "\n".join([text, *(_script(path, view.committed.show(path)) for path in named)])
-    return text
+def _with_all_it_starts(
+    job: str,
+    makefile: str,
+    left: tuple[str, ...],
+    read: Callable[[str], tuple[str, frozenset[str]]],
+) -> str:
+    """Return the commands of a job with the recipes and the scripts that they start.
+
+    A script may start Make, a recipe may start a script, and a Python script may import
+    another one, so they are looked for among those that are left until nothing new is found.
+    """
+    imported: set[str] = set()
+    scripts = ""
+    while True:
+        recipes = _enforced(recipes_run_by(f"{job}{scripts}", makefile))
+        text = f"{job}\n{recipes}{scripts}"
+        folders = {posixpath.normpath(folder) for folder in _FOLDER.findall(text)}
+        found = {path for path in left if path in imported or _is_named(path, text, folders)}
+        if not found:
+            return text
+        for path in (path for path in left if path in found):
+            commands, imports = read(path)
+            scripts += f"\n{commands}"
+            imported.update(imports)
+        left = tuple(path for path in left if path not in found)
 
 
-def _is_named(path: str, text: str) -> bool:
+def _imported_by(path: str, text: str) -> Iterator[str]:
+    """Yield where a Python script can find its modules: beside itself, or from the top folder."""
+    try:
+        nodes = list(ast.walk(ast.parse(text)))
+    except (SyntaxError, ValueError, MemoryError, RecursionError):
+        return
+    for node in nodes:
+        match node:
+            case ast.Import(names=names):
+                modules = [name.name for name in names]
+            case ast.ImportFrom(module=package, names=names):
+                modules = [package or "", *(f"{package or ''}.{name.name}" for name in names)]
+            case _:
+                continue
+        for module in modules:
+            file = f"{module.strip('.').replace('.', '/')}.py"
+            yield from (file, posixpath.join(posixpath.dirname(path), file))
+
+
+def _is_named(path: str, text: str, folders: set[str]) -> bool:
     """Return whether commands start a script: by its path, as a module, or from a folder."""
-    module = path.removesuffix(".py").replace("/", ".")
-    if re.search(rf"(?<![\w.-]){re.escape(path)}(?![\w.-])|-m {re.escape(module)}(?![\w.])", text):
-        return True
-    folders = {posixpath.normpath(folder) for folder in _FOLDER.findall(text)}
-    return any(
-        re.search(rf"(?<![\w./-])(?:\./)?{re.escape(path[len(folder) + 1 :])}(?![\w./-])", text)
-        for folder in folders
-        if path.startswith(f"{folder}/")
+    module = f"-m {path.removesuffix('.py').replace('/', '.')}"
+    inside = (path[len(folder) + 1 :] for folder in folders if path.startswith(f"{folder}/"))
+    return (
+        _holds(text, path, r"(?<![\w.-])", r"(?![\w.-])")
+        or _holds(text, module, "", r"(?![\w.])")
+        or any(_holds(text, name, r"(?<![\w./-])(?:\./)?", r"(?![\w./-])") for name in inside)
     )
 
 
-def _script(path: str, text: str) -> str:
-    """Return the commands of a script; a file without an ending needs a ``#!`` line."""
+def _holds(text: str, name: str, before: str, after: str) -> bool:
+    """Return whether a text holds a name between two patterns.
+
+    Most names stand nowhere in the text. The plain search says so many times faster.
+    """
+    return name in text and re.search(before + re.escape(name) + after, text) is not None
+
+
+def _script(path: str, text: str) -> tuple[str, frozenset[str]]:
+    """Return the commands of a script and where its imports may lie.
+
+    A file without an ending needs a ``#!`` line.
+    """
     if path.endswith(".py"):
-        return _LISTED_WORDS.sub(" ", _LONG_TEXTS.sub("", evidence_text(path, text)))
+        commands = _LONG_TEXTS.sub("", evidence_text(path, text))
+        return _LISTED_WORDS.sub(" ", commands), frozenset(_imported_by(path, text))
     if not path.endswith((".bash", ".sh")) and not text.startswith("#!"):
-        return ""
-    return _enforced(evidence_text(path, text))
+        return "", frozenset()
+    return _enforced(evidence_text(path, text)), frozenset()

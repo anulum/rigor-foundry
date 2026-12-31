@@ -343,9 +343,11 @@ The axioms are compared in one of three ways:
   those three, or says that a proof may not depend on any axiom.
 
 The audit reads each job by itself: its steps, the local actions, the Make targets that it
-calls, and the scripts of the repository that any of them names. A step or a job with
-`continue-on-error: true`, and a command with `|| true`, count for nothing. The audit does not
-run Lean, and it does not see which theorems a list leaves out.
+calls, and the scripts of the repository that any of them names. A target that a script calls
+and a script that a Python script imports belong to them. A step or a job with
+`continue-on-error: true`, and a command with `|| true`, count for nothing. C08 and C23 read the
+jobs in the same way. The audit does not run Lean, and it does not see which theorems a list
+leaves out.
 
 The status of a row does not change. In a repository with a `[project]` table, code in
 another language takes no met row away. In a repository without the table, a row is `check`

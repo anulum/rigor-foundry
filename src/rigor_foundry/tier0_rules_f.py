@@ -294,7 +294,7 @@ F_ROWS: tuple[tuple[str, Rule], ...] = (
         _f(
             lambda r: (
                 r.has(r"yamllint")
-                and r.has(r"markdownlint|mdformat|pymarkdown")
+                and r.has(r"markdownlint|mdformat|pymarkdown|\brumdl\b")
                 and r.has(r"taplo|toml-sort")
             )
         ),

@@ -188,3 +188,56 @@ def test_the_scripts_that_a_job_names_are_read(tmp_path: Path) -> None:
     assert 'run(["second --now"])' in lines
     assert lines.count("first") == 1
     assert not {"sixth", "seventh", "eighth", "ninth"} & set(lines)
+
+
+def test_a_script_leads_on_to_make_and_to_other_scripts(tmp_path: Path) -> None:
+    """Make behind a script, a script behind a recipe and an imported script are followed.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    """
+    (job,) = _jobs(
+        tmp_path,
+        "on: push\njobs:\n  one:\n    steps:\n      - run: make ci\n",
+        Makefile=(
+            "ci:\n\tpython tools/gate.py\nlisted:\n\tone\n\ttools/last.sh\n"
+            "called:\n\ttwo || true\n\tthree\nnever:\n\tfour\n"
+        ),
+        tools__gate_dot_py="from table import CHECKS\nfrom tools import deep\nimport tools.deep.er\n",
+        tools__table_dot_py='CHECKS = [("/usr/bin/make", "listed")]\n',
+        tools__deep_dot_py='from . import beside\nrun(["make", "called"])\n',
+        tools__deep__er_dot_py="five = 1\n",
+        tools__beside_dot_py="six = 1\n",
+        tools__last_dot_sh="python ci/broken.py\nmake ci\n",
+        ci__broken_dot_py="import never\ndef (\n",
+        ci__never_dot_py="seven = 1\n",
+        never_dot_py="eight = 1\n",
+    )
+    lines = _lines(job)
+    assert {"one", "three", "five = 1", "six = 1", "def ("} <= set(lines)
+    assert not {"two", "two || true", "four", "seven = 1", "eight = 1"} & set(lines)
+    assert lines.count("one") == lines.count("three") == 1
+
+
+@pytest.mark.parametrize(
+    ("command", "recipes"),
+    [
+        ("/usr/bin/make listed", True),
+        ("/usr/local/bin/make listed", True),
+        ("sudo /usr/bin/make listed", True),
+        ("/usr/bin/cmake listed", False),
+        ("/usr/bin/make/ listed", False),
+        ("tools/make listed", False),
+        ("/usr/bin/make -C other listed", False),
+    ],
+)
+def test_make_may_be_called_by_its_path(tmp_path: Path, command: str, recipes: bool) -> None:
+    """Only a program with the name of Make makes a target of the own Makefile."""
+    (job,) = _jobs(
+        tmp_path,
+        f"on: push\njobs:\n  one:\n    steps:\n      - run: {command}\n",
+        Makefile="listed:\n\tone\n",
+    )
+    assert ("one" in _lines(job)) is recipes

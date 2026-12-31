@@ -45,6 +45,7 @@ from .tier0_core_evidence import (
     rust_mutation_tests,
     rust_property_tests,
 )
+from .tier0_hosted_commands import hosted_jobs
 from .tier0_lean import lean_proofs
 from .tier0_rules_f import docker
 from .tier0_view import LINE_START, Rule, Status, Tier0View, always, at, stage, words_in_order
@@ -144,15 +145,18 @@ def _script_calls_griffe_breaking(src: str) -> bool:
     return False
 
 
+def _commands_of_ci(view: Tier0View) -> list[str]:
+    """Return the steps of the workflows, and what each hosted job starts behind them."""
+    return [*workflow_run_blocks(view), *hosted_jobs(view)]
+
+
 def has_python_api_break_gate(view: Tier0View) -> bool:
-    """C08: accept ``griffe check`` or a CI ``run:`` Python invocation calling ``find_breaking_changes``."""
+    """C08: accept ``griffe check`` or a Python script that CI starts and that calls ``find_breaking_changes``."""
     if view.has(words_in_order(r"griffe\b", "check")):
         return True
     if not view.tool_scripts:
         return False
-    runs = workflow_run_blocks(view)
-    if not runs:
-        return False
+    runs = _commands_of_ci(view)
     # build_view keeps only tools/*.py and scripts/*.py, the checker's tool-script pattern.
     for rel, src in view.tool_scripts.items():
         if any(
@@ -252,11 +256,12 @@ def _visitor_budget(tree: ast.Module, view: Tier0View) -> bool:
 
 
 def _runs_pydoclint(view: Tier0View) -> bool:
-    """Recognise a direct CI invocation or a Python gate that runs pydoclint."""
-    runs = workflow_run_blocks(view)
+    """Recognise a command that CI starts, or a Python gate that runs pydoclint."""
+    runs = _commands_of_ci(view)
+    # A Python script that CI starts is among them, and may bind a name to the module.
     direct = re.compile(
         r"(?m)^[ \t]*(?:uv run )?(?:[\w./-]+/)?pydoclint"
-        r"(?=[ \t]+[^\s#])(?![^\n]*(?:--(?:help|version|exit-zero)\b|[|;&]))"
+        r"(?=[ \t]+[^\s#=])(?![^\n]*(?:--(?:help|version|exit-zero)\b|[|;&]))"
     )
     if any(direct.search(run) for run in runs):
         return True

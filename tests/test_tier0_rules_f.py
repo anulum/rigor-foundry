@@ -156,6 +156,25 @@ def test_a_strict_build_of_the_site_can_fail(
     assert dict(F_ROWS)["F26"](_view(tmp_path / "site", files)) == status
 
 
+@pytest.mark.parametrize(
+    ("markdown", "status"),
+    [
+        ("markdownlint-cli2 docs", "y"),
+        ("mdformat --check docs", "y"),
+        ("pymarkdown scan docs", "y"),
+        (".venv/bin/rumdl check --config pyproject.toml", "y"),
+        ("trumdl check docs", "gap"),
+        ("vale docs", "gap"),
+    ],
+)
+def test_the_format_of_the_texts_has_one_check_for_each_language(
+    tmp_path: Path, markdown: str, status: str
+) -> None:
+    """F24 asks for YAML, Markdown and TOML, and takes any known checker of Markdown."""
+    files = {"Makefile": f"formats:\n\tyamllint .\n\ttaplo format --check\n\t{markdown}\n"}
+    assert dict(F_ROWS)["F24"](_view(tmp_path / "formats", files)) == status
+
+
 def test_mirror_rows_read_the_captured_branches_and_linear_history(tmp_path: Path) -> None:
     """F11 refuses extra branches and F30 needs linear history once a mirror is captured."""
     mirror = RemoteFacts(present=True, branches=frozenset({"main", "feature"}), linear=False)

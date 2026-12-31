@@ -256,6 +256,41 @@ def test_docstring_review_script_must_run_in_ci(tmp_path: Path, script: str, sta
     assert _row(_view(tmp_path / "wrapper", files), "C23") == status
 
 
+@pytest.mark.parametrize(
+    ("recipe", "status"),
+    [
+        (".venv/bin/pydoclint tools tests", "y"),
+        ("uv run pydoclint src", "y"),
+        ("python tools/docstrings.py", "y"),
+        (".venv/bin/pydoclint tools || true", "gap"),
+        ("echo pydoclint tools", "gap"),
+    ],
+)
+def test_docstring_enforcement_behind_a_gate_script(
+    tmp_path: Path, recipe: str, status: str
+) -> None:
+    """CI may start a script whose table of checks makes the target that runs pydoclint."""
+    files = {
+        "pyproject.toml": RUFF_OK,
+        "Makefile": f"ci:\n\tpython tools/preflight.py\nsignatures:\n\t{recipe}\nunused:\n\tpydoclint src\n",
+        "tools/preflight.py": "from checks import CHECKS\n",
+        "tools/checks.py": 'CHECKS = (("signatures", ("/usr/bin/make", "signatures"), 60),)\n',
+        "tools/docstrings.py": 'import subprocess\nsubprocess.run(["pydoclint", "src"], check=True)\n',
+        ".github/workflows/ci.yml": WORKFLOW + "      - run: make ci\n",
+    }
+    assert _row(_view(tmp_path / "behind", files), "C23") == status
+
+
+def test_a_name_in_a_script_of_ci_runs_nothing(tmp_path: Path) -> None:
+    """A script that CI starts and that binds the module to a name has not run the tool."""
+    files = {
+        "pyproject.toml": RUFF_OK,
+        "tools/gate.py": "import importlib\npydoclint = importlib.import_module(NAME)\n",
+        ".github/workflows/ci.yml": WORKFLOW + "      - run: python tools/gate.py\n",
+    }
+    assert _row(_view(tmp_path / "bound", files), "C23") == "gap"
+
+
 REAL_SCRIPT = "import griffe\ndef run():\n    return list(griffe.find_breaking_changes(a, b))\n"
 ALIAS_SCRIPT = "import griffe as g\ndef run():\n    return list(g.find_breaking_changes(a, b))\n"
 FROM_SCRIPT = "from griffe import find_breaking_changes\ndef run():\n    return find_breaking_changes(a, b)\n"

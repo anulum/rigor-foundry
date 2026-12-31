@@ -31,9 +31,9 @@ _RULE = re.compile(r"([^:=]+):([^=;]*)(?:;(.*))?")
 _CONDITION = re.compile(r"(?:ifn?def|ifn?eq|else|endif)\b.*|")
 _VARIABLE = re.compile(r"\$(?:\$|\(([\w.-]+)\)|\{([\w.-]+)\})")
 _CALL = re.compile(
-    r"(?:^|run:|[;&|(]|\b(?:then|do|else|sudo|env|time)[ \t])[ \t]*[\"']?"
+    r"(?:^|run:|[;&|(\[]|\b(?:then|do|else|sudo|env|time)[ \t])[ \t]*[\"']?"
     r"(?:\w++=(?:[^\s;&|()\"']|\"[^\"\n]*\"|'[^'\n]*')*+[ \t]++)*+"
-    r"(?:make|\$[({]MAKE[)}])(?![^\s;&|)\"'])([^\n;&|)<>]*)",
+    r"(?:(?:/(?:[\w.-]++/)*+)?make|\$[({]MAKE[)}])(?![^\s;&|)\"'])([^\n;&|)\]<>]*)",
     re.MULTILINE,
 )
 _INCLUDE = re.compile(r"^[-s]?include[ \t](.*)", re.MULTILINE)
