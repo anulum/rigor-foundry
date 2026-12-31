@@ -24,6 +24,6 @@ ruff==0.17.8
 syrupy==8.0.2
 towncrier==26.9.0
 typeguard==4.8.0
-types-PyYAML==6.0.12.20261229
-vulture==2.16
+types-PyYAML==6.0.12.20261230
+vulture==2.17
 yamllint==1.38.0
