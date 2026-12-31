@@ -93,6 +93,11 @@ def _runner() -> GitRunner:
     return GitRunner()
 
 
+def _step(command: str) -> str:
+    """Return a workflow whose one job runs the command."""
+    return f"on: push\njobs:\n  check:\n    steps:\n      - run: {command}\n"
+
+
 def _view(root: Path, files: dict[str, str], snapshot: Tier0Snapshot | None = None) -> Tier0View:
     """Commit ``files`` into a new repository and return its view."""
     repository = GitRepository.create(root)
@@ -282,14 +287,45 @@ def test_docstring_enforcement_behind_a_gate_script(
     assert _row(_view(tmp_path / "behind", files), "C23") == status
 
 
-def test_a_name_in_a_script_of_ci_runs_nothing(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "code",
+    [
+        "import importlib\npydoclint = importlib.import_module(NAME)\n",
+        "from checks import (\n    pydoclint as unused,\n)\n",
+    ],
+)
+def test_a_name_in_a_script_of_ci_runs_nothing(tmp_path: Path, code: str) -> None:
     """A script that CI starts and that binds the module to a name has not run the tool."""
     files = {
         "pyproject.toml": RUFF_OK,
-        "tools/gate.py": "import importlib\npydoclint = importlib.import_module(NAME)\n",
+        "tools/gate.py": code,
         ".github/workflows/ci.yml": WORKFLOW + "      - run: python tools/gate.py\n",
     }
     assert _row(_view(tmp_path / "bound", files), "C23") == "gap"
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        "    continue-on-error: true\n    steps:\n      - run: python tools/gate.py\n",
+        "    if: false\n    steps:\n      - run: python tools/gate.py\n",
+        "    steps:\n      - run: python tools/gate.py\n        continue-on-error: true\n",
+        "    steps:\n      - run: python tools/gate.py || true\n",
+    ],
+)
+@pytest.mark.parametrize("row", ["C08", "C23"])
+def test_a_gate_whose_failure_ends_nothing_counts_for_nothing(
+    tmp_path: Path, fields: str, row: str
+) -> None:
+    """The same gate meets the row as soon as its failure ends the job."""
+    files = {
+        "pyproject.toml": RUFF_OK,
+        "tools/gate.py": f'{REAL_SCRIPT}import subprocess\nsubprocess.run(["pydoclint", "src"])\n',
+        ".github/workflows/ci.yml": f"on: push\njobs:\n  soft:\n{fields}",
+    }
+    assert _row(_view(tmp_path / "soft", files), row) == "gap"
+    files[".github/workflows/hard.yml"] = _step("python tools/gate.py")
+    assert _row(_view(tmp_path / "hard", files), row) == "y"
 
 
 REAL_SCRIPT = "import griffe\ndef run():\n    return list(griffe.find_breaking_changes(a, b))\n"
@@ -302,7 +338,9 @@ FROM_SCRIPT = "from griffe import find_breaking_changes\ndef run():\n    return 
     [
         (
             {
-                ".github/workflows/ci.yml": "run: python tools/check_api_breaks.py --base HEAD~1\n",
+                ".github/workflows/ci.yml": _step(
+                    "python tools/check_api_breaks.py --base HEAD~1"
+                ),
                 "tools/check_api_breaks.py": REAL_SCRIPT,
             },
             "y",
@@ -320,7 +358,7 @@ FROM_SCRIPT = "from griffe import find_breaking_changes\ndef run():\n    return 
         ),
         (
             {
-                ".github/workflows/ci.yml": "run: python3 scripts/api_diff.py\n",
+                ".github/workflows/ci.yml": _step("python3 scripts/api_diff.py"),
                 "scripts/api_diff.py": FROM_SCRIPT,
             },
             "y",
@@ -337,63 +375,65 @@ FROM_SCRIPT = "from griffe import find_breaking_changes\ndef run():\n    return 
         ),
         (
             {
-                ".github/workflows/ci.yml": "run: cat tools/check_api_breaks.py\n",
+                ".github/workflows/ci.yml": _step("cat tools/check_api_breaks.py"),
                 "tools/check_api_breaks.py": REAL_SCRIPT,
             },
             "gap",
         ),
         (
             {
-                ".github/workflows/ci.yml": "run: echo python tools/check_api_breaks.py\n",
+                ".github/workflows/ci.yml": _step("echo python tools/check_api_breaks.py"),
                 "tools/check_api_breaks.py": REAL_SCRIPT,
             },
             "gap",
         ),
         (
             {
-                ".github/workflows/ci.yml": 'run: python -c "print(1)" tools/check_api_breaks.py\n',
+                ".github/workflows/ci.yml": _step(
+                    'python -c "print(1)" tools/check_api_breaks.py'
+                ),
                 "tools/check_api_breaks.py": REAL_SCRIPT,
             },
             "gap",
         ),
         (
             {
-                ".github/workflows/ci.yml": "run: python tools/check_api_breaks.py\n",
+                ".github/workflows/ci.yml": _step("python tools/check_api_breaks.py"),
                 "tools/check_api_breaks.py": 'import griffe\n"""Would call find_breaking_changes one day."""\n',
             },
             "gap",
         ),
         (
             {
-                ".github/workflows/ci.yml": "run: python tools/check_api_breaks.py\n",
+                ".github/workflows/ci.yml": _step("python tools/check_api_breaks.py"),
                 "tools/check_api_breaks.py": "from griffe import find_breaking_changes\n",
             },
             "gap",
         ),
         (
             {
-                ".github/workflows/ci.yml": "run: python tools/check_api_breaks.py\n",
+                ".github/workflows/ci.yml": _step("python tools/check_api_breaks.py"),
                 "tools/check_api_breaks.py": "import griffe\ngriffe.find_breaking_changes(\n",
             },
             "gap",
         ),
         (
             {
-                ".github/workflows/ci.yml": "run: python tools/check_api_breaks.py\n",
+                ".github/workflows/ci.yml": _step("python tools/check_api_breaks.py"),
                 "tools/check_api_breaks.py": "import os\nos.getcwd()\n",
             },
             "gap",
         ),
         (
             {
-                ".github/workflows/ci.yml": "run: python tools/check_api_breaks.py\n",
+                ".github/workflows/ci.yml": _step("python tools/check_api_breaks.py"),
                 "tools/check_api_breaks.py": "import other\nother.find_breaking_changes(a, b)\n",
             },
             "gap",
         ),
         (
             {
-                ".github/workflows/ci.yml": "run: python tools/check_api_breaks.py\n",
+                ".github/workflows/ci.yml": _step("python tools/check_api_breaks.py"),
                 "tools/check_api_breaks.py": (
                     "from os import path\nfrom griffe import load, find_breaking_changes as diff\n"
                     "def run():\n    return diff(load(path), load(path))\n"
@@ -402,10 +442,10 @@ FROM_SCRIPT = "from griffe import find_breaking_changes\ndef run():\n    return 
             "y",
         ),
         ({"tools/check_api_breaks.py": REAL_SCRIPT}, "gap"),
-        ({".github/workflows/ci.yml": "run: python tools/check.py\n"}, "gap"),
+        ({".github/workflows/ci.yml": _step("python tools/check.py")}, "gap"),
         (
             {
-                ".github/workflows/ci.yml": "run: python tools/nested/check.py\n",
+                ".github/workflows/ci.yml": _step("python tools/nested/check.py"),
                 "tools/nested/check.py": REAL_SCRIPT,
             },
             "gap",

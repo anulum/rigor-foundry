@@ -344,7 +344,8 @@ The axioms are compared in one of three ways:
 
 The audit reads each job by itself: its steps, the local actions, the Make targets that it
 calls, and the scripts of the repository that any of them names. A target that a script calls
-and a script that a Python script imports belong to them. A step or a job with
+and a script that a Python script imports belong to them. A script is named by its path in the
+repository, or by a name in the folder of its step. A step or a job with
 `continue-on-error: true`, and a command with `|| true`, count for nothing. C08 and C23 read the
 jobs in the same way. The audit does not run Lean, and it does not see which theorems a list
 leaves out.

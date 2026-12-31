@@ -386,7 +386,6 @@ parse_bundle_info = 16
 _consume_step_property = 15
 _parse_jobs_block = 15
 _parse_on_block = 11
-workflow_run_blocks = 11
 
 [ceilings."src/rigor_foundry/trusted_executable.py"]
 run_trusted_command = 16

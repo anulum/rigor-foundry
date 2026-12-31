@@ -42,6 +42,11 @@ _LISTED_WORDS: Final = re.compile(r"[\"'][ \t]*,\s*[\"']")
 _LONG_TEXTS: Final = re.compile(r"(\"{3}|'{3}).*?\1", re.DOTALL)
 """The docstrings of a Python script, which describe commands and run none."""
 
+_CALLS: Final = re.compile(
+    r"(?:check_)?call|check_output|get(?:status)?output|[Pp]open|run|split|system"
+)
+"""The functions of Python that take a command as one text, or word by word."""
+
 _FOLDER: Final = re.compile(r"\bcd[ \t]+[\"']?([\w./-]+)")
 _WORD: Final = re.compile(r"[\w./-]+")
 _MODULE: Final = re.compile(r"-m ([\w.]+)")
@@ -49,13 +54,16 @@ _ALWAYS: Final = frozenset({"true", "${{ true }}"})
 _NEVER: Final = frozenset({"false", "${{ false }}"})
 
 
-def hosted_jobs(view: Tier0View) -> tuple[str, ...]:
+def hosted_jobs(view: Tier0View, *, python: bool = True) -> tuple[str, ...]:
     """Return what each hosted job runs, one text for each job.
 
     Parameters
     ----------
     view : Tier0View
         The repository.
+    python : bool, default=True
+        Whether the code of the Python scripts that a job starts belongs to its text. What such
+        a script starts belongs to it in any case.
 
     Returns
     -------
@@ -68,17 +76,20 @@ def hosted_jobs(view: Tier0View) -> tuple[str, ...]:
         evidence_text("Makefile", view.committed.show("Makefile")),
         lambda path: evidence_text(path, view.committed.show(path)),
     )
-    scripts = _Scripts(tuple(path for path in view.committed.files if _SCRIPT.fullmatch(path)))
-    read = cache(lambda path: scripts.script(path, view.committed.show(path)))
+    scripts = _Scripts(view)
     return tuple(
-        _with_all_it_starts(_enforced(job), makefile, scripts, read)
+        "\n".join(
+            one.text
+            for one in _all_it_starts([*map(scripts.commands, job)], makefile, scripts)
+            if python or not one.python
+        )
         for text in view.workflows.values()
         for job in _jobs(view, text)
     )
 
 
-def _jobs(view: Tier0View, workflow: str) -> Iterator[str]:
-    """Yield the text of the steps of each job that can end its workflow."""
+def _jobs(view: Tier0View, workflow: str) -> Iterator[list[str]]:
+    """Yield the steps of each job that can end its workflow, one text for each."""
     try:
         document = parse_workflow_yaml(workflow).mapping()
         for job in document["jobs"].mapping().values():
@@ -86,7 +97,7 @@ def _jobs(view: Tier0View, workflow: str) -> Iterator[str]:
             if _may_fail(fields) or "steps" not in fields:
                 continue
             folder = _default_folder(fields) or _default_folder(document)
-            yield "\n".join(_steps(view, fields["steps"], folder, frozenset()))
+            yield [*map(_enforced, _steps(view, fields["steps"], folder, frozenset()))]
     except (WorkflowFormatError, KeyError):
         return
 
@@ -119,8 +130,8 @@ def _steps(
         if "run" in fields:
             own = fields.get("working-directory")
             place = folder if own is None else own.scalar()
-            yield f"cd {place}" if place else ""
-            yield evidence_text("step.sh", fields["run"].scalar())
+            goes = f"cd {place}\n" if place else ""
+            yield goes + evidence_text("step.sh", fields["run"].scalar())
         elif "uses" in fields:
             action = fields["uses"].scalar()
             given = fields["with"].mapping() if "with" in fields else {}
@@ -149,20 +160,23 @@ def _enforced(commands: str) -> str:
 
 @dataclass(frozen=True)
 class _Commands:
-    """A text of commands, and what it says about the scripts of the repository."""
+    """The text of one step, one line of a recipe or one script, and what it starts."""
 
     text: str
-    started: frozenset[str]
+    named: frozenset[str] = frozenset()
     """The scripts that it names by their path or as a module, or that it imports."""
 
-    words: frozenset[str]
+    words: frozenset[str] = frozenset()
     """The words that name a script to somebody who stands in the right folder."""
 
-    folders: frozenset[str]
+    folders: frozenset[str] = frozenset()
     """The folders into which it goes."""
 
-    makes: str
+    makes: str = ""
     """The lines that may call Make."""
+
+    python: bool = False
+    """Whether the text is the code of a Python script."""
 
 
 @dataclass(frozen=True)
@@ -173,84 +187,139 @@ class _Scripts:
     text and not again for each job.
     """
 
-    paths: tuple[str, ...]
+    view: Tier0View
+
+    @cached_property
+    def commands(self) -> Callable[[str], _Commands]:
+        """Return the reader of a text of commands, which keeps its answers."""
+        return cache(self._commands)
+
+    @cached_property
+    def read(self) -> Callable[[str], _Commands]:
+        """Return the reader of a script by its path, which keeps its answers."""
+        return cache(self._script)
 
     @cached_property
     def _known(self) -> frozenset[str]:
-        """Return the scripts without their order."""
-        return frozenset(self.paths)
+        """Return the paths of the scripts."""
+        return frozenset(path for path in self.view.committed.files if _SCRIPT.fullmatch(path))
+
+    @cached_property
+    def _top(self) -> frozenset[str]:
+        """Return the names at the top of the repository."""
+        return frozenset(path.partition("/")[0] for path in self.view.committed.files)
 
     @cached_property
     def _modules(self) -> dict[str, str]:
         """Return the scripts by their name as a module."""
-        return {path.removesuffix(".py").replace("/", "."): path for path in self.paths}
+        return {path.removesuffix(".py").replace("/", "."): path for path in self._known}
 
     @cached_property
     def _inside(self) -> frozenset[str]:
         """Return each path as it is written from every folder above the script."""
-        return frozenset(end for path in self.paths for end in _ends(path))
+        parts = [path.split("/") for path in self._known]
+        return frozenset("/".join(path[n:]) for path in parts for n in range(1, len(path)))
 
-    def commands(self, text: str, imported: frozenset[str] = frozenset()) -> _Commands:
-        """Return a text with what it says about the scripts."""
-        words = frozenset(found[0].removeprefix("./") for found in _WORD.finditer(text))
+    def _path(self, word: str) -> str:
+        """Return a path as it stands in the repository.
+
+        What stands in front of it is the folder of the checkout, often a variable. A path
+        that begins with a folder of the repository has nothing in front.
+        """
+        while "/" in word and word.partition("/")[0] not in self._top:
+            word = word.partition("/")[2]
+        return word
+
+    def _commands(self, text: str) -> _Commands:
+        """Return a text with what it says about the scripts.
+
+        A single word without an ending is a program of the system or an argument. Only with
+        ``./`` in front it is a script.
+        """
+        words = frozenset(found[0] for found in _WORD.finditer(text))
+        paths = [word for word in words if "/" in word or word.endswith((".bash", ".py", ".sh"))]
         modules = (self._modules.get(found[1], "") for found in _MODULE.finditer(text))
-        named = frozenset(end for word in words for end in (word, *_ends(word)))
         return _Commands(
             text,
-            self._known & named.union(modules, imported),
-            self._inside & words,
+            self._known.intersection((*map(self._path, paths), *modules)),
+            self._inside.intersection(word.removeprefix("./") for word in paths),
             frozenset(posixpath.normpath(folder) for folder in _FOLDER.findall(text)),
             "\n".join(line for line in text.split("\n") if "make" in line.lower()),
         )
 
-    def script(self, path: str, text: str) -> _Commands:
+    def _script(self, path: str) -> _Commands:
         """Return the commands of a script; a file without an ending needs a ``#!`` line."""
+        text = self.view.committed.show(path)
         if path.endswith(".py"):
             code = _LISTED_WORDS.sub(" ", _LONG_TEXTS.sub("", evidence_text(path, text)))
-            return self.commands(code, frozenset(_imported_by(path, text)))
+            told = self._commands(code)
+            nodes = _nodes(text)
+            named = told.named | self._known.intersection(_imported_by(path, nodes))
+            makes = "\n".join(_commands_in(nodes))
+            return _Commands(code, named, told.words, told.folders, makes, python=True)
         if not path.endswith((".bash", ".sh")) and not text.startswith("#!"):
-            return self.commands("")
-        return self.commands(_enforced(evidence_text(path, text)))
+            return _Commands("")
+        return self._commands(_enforced(evidence_text(path, text)))
+
+    def started_by(self, one: _Commands, folders: frozenset[str]) -> frozenset[str]:
+        """Return the scripts that a text starts for somebody who stands in the folders."""
+        return one.named | self._known.intersection(
+            f"{folder}/{word}" for folder in folders for word in one.words
+        )
 
 
-def _ends(path: str) -> Iterator[str]:
-    """Yield what stands behind each slash of a path."""
-    while "/" in path:
-        path = path.partition("/")[2]
-        yield path
-
-
-def _with_all_it_starts(
-    job: str, makefile: str, scripts: _Scripts, read: Callable[[str], _Commands]
-) -> str:
-    """Return the commands of a job with the recipes and the scripts that they start.
+def _all_it_starts(steps: list[_Commands], makefile: str, scripts: _Scripts) -> list[_Commands]:
+    """Return the steps of a job with the recipes and the scripts that they start.
 
     A script may start Make, a recipe may start a script, and a Python script may import
-    another one, so they are looked for until nothing new is found.
+    another one, so they are looked for until nothing new is found. A script stands in the
+    folders of whoever starts it.
     """
-    own = scripts.commands(job)
-    begun: dict[str, _Commands] = {}
+    begun: dict[str, frozenset[str]] = {}
     while True:
-        makes = "\n".join(one.makes for one in (own, *begun.values()))
-        recipes = scripts.commands(_enforced(recipes_run_by(makes, makefile)))
-        every = (own, recipes, *begun.values())
-        words = frozenset().union(*(one.words for one in every))
-        started = {
-            *(path for one in every for path in one.started),
-            *(f"{folder}/{word}" for one in every for folder in one.folders for word in words),
-        }
-        new = [path for path in scripts.paths if path in started and path not in begun]
-        if not new:
-            return "\n".join(one.text for one in every)
-        begun.update((path, read(path)) for path in new)
+        makes = "\n".join(one.makes for one in (*steps, *map(scripts.read, begun)))
+        recipes = _enforced(recipes_run_by(makes, makefile)).split("\n")
+        first = [*steps, *map(scripts.commands, recipes)]
+        found: dict[str, frozenset[str]] = {}
+        for one, folders in [
+            *((one, one.folders) for one in first),
+            *((scripts.read(path), folders) for path, folders in begun.items()),
+        ]:
+            for path in scripts.started_by(one, folders):
+                found[path] = found.get(path, scripts.read(path).folders) | folders
+        if found == begun:
+            return [*first, *map(scripts.read, sorted(begun))]
+        begun = found
 
 
-def _imported_by(path: str, text: str) -> Iterator[str]:
-    """Yield where a Python script can find its modules: beside itself, or from the top folder."""
+def _nodes(text: str) -> list[ast.AST]:
+    """Return the parts of a Python script; one that Python cannot read has none."""
     try:
-        nodes = list(ast.walk(ast.parse(text)))
+        return list(ast.walk(ast.parse(text)))
     except (SyntaxError, ValueError, MemoryError, RecursionError):
-        return
+        return []
+
+
+def _commands_in(nodes: list[ast.AST]) -> Iterator[str]:
+    """Yield the commands of a Python script: its lists of words, and what it gives to a shell."""
+    for node in nodes:
+        match node:
+            case ast.List(elts=words) | ast.Tuple(elts=words):
+                pass
+            case ast.Call(func=ast.Name(id=name) | ast.Attribute(attr=name), args=words) if (
+                _CALLS.fullmatch(name)
+            ):
+                pass
+            case _:
+                continue
+        yield " ".join(
+            word.value if isinstance(word, ast.Constant) and isinstance(word.value, str) else "?"
+            for word in words
+        )
+
+
+def _imported_by(path: str, nodes: list[ast.AST]) -> Iterator[str]:
+    """Yield where a Python script can find its modules: beside itself, or from the top folder."""
     for node in nodes:
         match node:
             case ast.Import(names=names):

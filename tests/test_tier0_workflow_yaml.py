@@ -24,8 +24,6 @@ from rigor_foundry.tier0_workflow_yaml import (
     WorkflowJob,
     WorkflowStep,
     parse_workflow,
-    workflow_map,
-    workflow_run_blocks,
 )
 
 
@@ -209,40 +207,6 @@ def test_an_empty_or_comment_only_workflow_has_no_structure() -> None:
     assert parse_workflow("") == Workflow()
     assert parse_workflow("# only a comment\n\n") == Workflow()
     assert WorkflowJob() == WorkflowJob(uses="", permissions=None, steps=[])
-
-
-def test_workflow_map_reads_files_or_splits_action_documents(tmp_path: Path) -> None:
-    """Workflow files are read by path; action YAML alone is split into its documents."""
-    files = {".github/workflows/ci.yml": "on: push\n", ".github/workflows/README.md": "# notes\n"}
-    assert workflow_map(_view(tmp_path / "files", files)) == {
-        ".github/workflows/ci.yml": "on: push\n"
-    }
-    actions = {
-        ".github/actions/setup/action.yml": "runs:\n  steps:\n    - run: echo a\n---\nname: b\n"
-    }
-    split = workflow_map(_view(tmp_path / "actions", actions))
-    assert list(split) == [".github/workflows/_doc_0.yml", ".github/workflows/_doc_1.yml"]
-    assert workflow_map(_view(tmp_path / "none", {"README.md": "# x\n"})) == {}
-
-
-def test_run_blocks_come_from_jobs_or_from_shorthand_step_lines(tmp_path: Path) -> None:
-    """Parsed jobs give their step scripts; action files without jobs give shorthand run lines."""
-    jobs = {
-        ".github/workflows/ci.yml": "jobs:\n  a:\n    steps:\n      - run: echo job\n      - uses: x/y@1\n"
-    }
-    assert workflow_run_blocks(_view(tmp_path / "jobs", jobs)) == ["echo job"]
-    action = (
-        "runs:\n  using: composite\n  steps:\n"
-        "    - run: |\n        echo first\n      shell: bash\n"
-        "    - name: second\n      run: echo second\n"
-        "    - run: \n"
-    )
-    blocks = workflow_run_blocks(
-        _view(tmp_path / "action", {".github/actions/a/action.yml": action})
-    )
-    assert blocks == ["echo first", "echo second"]
-    unparsed = {".github/workflows/odd.yml": "jobs:\nrun: echo hidden\n"}
-    assert workflow_run_blocks(_view(tmp_path / "unparsed", unparsed)) == []
 
 
 @pytest.mark.parametrize(

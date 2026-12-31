@@ -221,6 +221,119 @@ def test_a_script_leads_on_to_make_and_to_other_scripts(tmp_path: Path) -> None:
     assert lines.count("one") == lines.count("three") == 1
 
 
+def test_a_folder_holds_for_what_is_started_there(tmp_path: Path) -> None:
+    """A name counts in the folder of its own step, and a script stands where its caller does.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    """
+    (job,) = _jobs(
+        tmp_path,
+        """on: push
+jobs:
+  one:
+    steps:
+      - run: |
+          ./first.sh
+          make inner
+        working-directory: tools
+      - run: ruff check src && python beside.py && ci/check
+""",
+        Makefile="inner:\n\tcd ci && ./deep/third.sh\n\tsecond.sh\n",
+        tools__first_dot_sh="one\npython called.py\nruff check src\n",
+        tools__called_dot_py="two = 2\n",
+        tools__check="#!/bin/sh\nthree\n",
+        tools__beside_dot_py="four = 4\n",
+        tools__second_dot_sh="five\n",
+        ci__deep__third_dot_sh="six\n./check\n",
+        ci__check="#!/bin/sh\nseven\n",
+        ci__first_dot_sh="eight\n",
+    )
+    lines = set(_lines(job))
+    assert {"one", "two = 2", "six", "seven"} <= lines
+    assert not {"three", "four = 4", "five", "eight"} & lines
+
+
+@pytest.mark.parametrize(
+    ("written", "started"),
+    [
+        ("tools/gate.py", True),
+        ("./tools/gate.py", True),
+        ("$GITHUB_WORKSPACE/tools/gate.py", True),
+        ("${{ github.workspace }}/tools/gate.py", True),
+        ("checkout/tools/gate.py", True),
+        ("../tools/gate.py", True),
+        ("tests/tools/gate.py", False),
+        ("$GITHUB_WORKSPACE/tests/tools/gate.py", False),
+        ("tools/gate.python", False),
+    ],
+)
+def test_a_script_of_another_folder_is_another_script(
+    tmp_path: Path, written: str, started: bool
+) -> None:
+    """The folder of the checkout may stand in front of a path, a folder of the repository not."""
+    (job,) = _jobs(
+        tmp_path,
+        f"on: push\njobs:\n  one:\n    steps:\n      - run: python {written}\n",
+        tools__gate_dot_py="found = 1\n",
+        tests__tools__gate_dot_py="other = 1\n",
+    )
+    assert ("found = 1" in _lines(job)) is started
+
+
+@pytest.mark.parametrize(
+    ("code", "made"),
+    [
+        ('subprocess.run(["make", "listed"])', True),
+        ('CHECKS = (("signatures", ("/usr/bin/make", "listed"), 60),)', True),
+        ('os.system("make listed")', True),
+        ('session.run("make", "listed")', True),
+        ('run(["env", "A=1", "make", *more, "listed"])', True),
+        ('raise ValueError("bad flag (make listed)")', False),
+        ("make = listed", False),
+        ('run(["make", target])', False),
+        ('run(["make", "listed")', False),
+    ],
+)
+def test_a_python_script_makes_what_its_commands_say(
+    tmp_path: Path, code: str, made: bool
+) -> None:
+    """Make is called by a list of words or a text for a shell, and by no other text."""
+    (job,) = _jobs(
+        tmp_path,
+        "on: push\njobs:\n  one:\n    steps:\n      - run: python tools/gate.py\n",
+        Makefile="unnamed:\n\ttwo\nlisted:\n\tone\n",
+        tools__gate_dot_py=f"{code}\n",
+    )
+    assert ("one" in _lines(job)) is made
+    assert "two" not in _lines(job)
+
+
+def test_the_code_of_python_scripts_can_stay_out(tmp_path: Path) -> None:
+    """What a Python script starts stays in the text of the job without its code.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    """
+    view = release_view(
+        tmp_path / "repository",
+        {
+            ".github/workflows/ci.yml": (
+                "on: push\njobs:\n  one:\n    steps:\n      - run: python tools/gate.py\n"
+            ),
+            "tools/gate.py": 'run(["tools/next.sh"])\n',
+            "tools/next.sh": "one\n",
+        },
+    )
+    (whole,), (commands,) = hosted_jobs(view), hosted_jobs(view, python=False)
+    assert _lines(whole) == ["python tools/gate.py", 'run(["tools/next.sh"])', "one"]
+    assert _lines(commands) == ["python tools/gate.py", "one"]
+
+
 @pytest.mark.parametrize(
     ("command", "recipes"),
     [

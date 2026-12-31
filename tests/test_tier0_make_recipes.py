@@ -28,7 +28,6 @@ from rigor_foundry.tier0_make_recipes import (
     with_included_files,
 )
 from rigor_foundry.tier0_rules_c import has_docstring_enforcement
-from rigor_foundry.tier0_workflow_yaml import workflow_run_blocks
 
 MAKEFILE = """\
 PYTHON ?= python3
@@ -405,5 +404,4 @@ def test_the_docstring_row_follows_make_to_the_checker(tmp_path: Path) -> None:
         ".github/workflows/ci.yml": "on: push\njobs:\n  a:\n    steps:\n      - run: make ci\n",
     }
     view = release_view(tmp_path / "repository", files)
-    assert workflow_run_blocks(view) == ["pydoclint src", "make ci"]
     assert has_docstring_enforcement(view)

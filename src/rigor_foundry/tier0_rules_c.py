@@ -49,7 +49,6 @@ from .tier0_hosted_commands import hosted_jobs
 from .tier0_lean import lean_proofs
 from .tier0_rules_f import docker
 from .tier0_view import LINE_START, Rule, Status, Tier0View, always, at, stage, words_in_order
-from .tier0_workflow_yaml import workflow_run_blocks
 
 WEIGHT_FILE_RE = re.compile(r"\.(safetensors|pkl|pickle|pt|pth)$", re.IGNORECASE)
 
@@ -145,13 +144,13 @@ def _script_calls_griffe_breaking(src: str) -> bool:
     return False
 
 
-def _commands_of_ci(view: Tier0View) -> list[str]:
-    """Return the steps of the workflows, and what the hosted jobs start behind them.
+def _commands_of_ci(view: Tier0View) -> str:
+    """Return what the hosted jobs run, without the code of their Python scripts.
 
-    Many jobs start the same scripts, so each of their lines is given once.
+    Many jobs start the same scripts, so each line is given once.
     """
-    lines = dict.fromkeys(line for job in hosted_jobs(view) for line in job.split("\n"))
-    return [*workflow_run_blocks(view), "\n".join(lines)]
+    jobs = hosted_jobs(view, python=False)
+    return "\n".join(dict.fromkeys(line for job in jobs for line in job.split("\n")))
 
 
 def has_python_api_break_gate(view: Tier0View) -> bool:
@@ -164,8 +163,8 @@ def has_python_api_break_gate(view: Tier0View) -> bool:
         for path, source in view.tool_scripts.items()
         if "find_breaking_changes" in source and _script_calls_griffe_breaking(source)
     ]
-    runs = _commands_of_ci(view) if gates else []
-    return any(run_invokes_python_script(run, path) for path in gates for run in runs)
+    runs = _commands_of_ci(view) if gates else ""
+    return any(run_invokes_python_script(runs, path) for path in gates)
 
 
 def trained_weights_status(view: Tier0View) -> Status:
@@ -260,12 +259,11 @@ def _visitor_budget(tree: ast.Module, view: Tier0View) -> bool:
 def _runs_pydoclint(view: Tier0View) -> bool:
     """Recognise a command that CI starts, or a Python gate that runs pydoclint."""
     runs = _commands_of_ci(view)
-    # A Python script that CI starts is among them, and may bind a name to the module.
     direct = re.compile(
         r"(?m)^[ \t]*(?:uv run )?(?:[\w./-]+/)?pydoclint"
         r"(?=[ \t]+[^\s#=])(?![^\n]*(?:--(?:help|version|exit-zero)\b|[|;&]))"
     )
-    if any(direct.search(run) for run in runs):
+    if direct.search(runs):
         return True
     gates = {path: text for path, text in view.tool_scripts.items() if "pydoclint" in text}
     for path, source in gates.items():
@@ -274,7 +272,7 @@ def _runs_pydoclint(view: Tier0View) -> bool:
             rf"(?m)^[ \t]*(?:uv run )?(?:[\w./-]+/)?python[0-9.]*[ \t]+-m[ \t]+{module}"
             r"(?:[ \t]+--base[ \t=][\w\"\'${}./~^@-]+)?[ \t]*(?:#.*)?$"
         )
-        if not any(invocation.search(run) or run_invokes_python_script(run, path) for run in runs):
+        if not (invocation.search(runs) or run_invokes_python_script(runs, path)):
             continue
         try:
             tree = ast.parse(source)

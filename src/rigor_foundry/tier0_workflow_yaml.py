@@ -19,10 +19,8 @@ decision recorded in ``REUSE.toml``.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 
-from .tier0_view import Tier0View
 from .tier0_yaml_lines import (
     BLOCK_SCALAR_RE,
     read_block_scalar,
@@ -30,8 +28,6 @@ from .tier0_yaml_lines import (
     strip_comment,
     unquote,
 )
-
-_SHORTHAND_RUN_RE = re.compile(r"^\s*(?:-\s*)?run\s*:", re.IGNORECASE)
 
 
 @dataclass
@@ -308,52 +304,3 @@ def parse_workflow(text: str) -> Workflow:
         else:
             idx += 1
     return wf
-
-
-def workflow_map(view: Tier0View) -> dict[str, str]:
-    """Return each workflow file's text, or the workflow text split into its YAML documents."""
-    if view.workflows:
-        return dict(view.workflows)
-    if not view.wf.strip():
-        return {}
-    chunks = [chunk for chunk in re.split(r"(?m)^---\s*$", view.wf) if chunk.strip()]
-    return {f".github/workflows/_doc_{idx}.yml": chunk for idx, chunk in enumerate(chunks)}
-
-
-def workflow_run_blocks(view: Tier0View) -> list[str]:
-    """Return every step ``run:`` script body from parsed workflow jobs (or shorthand step snippets).
-
-    The recipes that the workflows run through Make follow as one more body.
-    """
-    runs = [view.recipes] if view.recipes else []
-    for text in workflow_map(view).values():
-        parsed = parse_workflow(text)
-        if parsed.jobs:
-            for job in parsed.jobs.values():
-                for step in job.steps:
-                    if step.run:
-                        runs.append(step.run)
-            continue
-        if re.search(r"(?im)^jobs\s*:", text):
-            continue
-        lines = text.splitlines()
-        idx = 0
-        while idx < len(lines):
-            stripped = strip_comment(lines[idx])
-            if _SHORTHAND_RUN_RE.match(stripped):
-                ind = len(stripped) - len(stripped.lstrip(" "))
-                content = stripped.lstrip(" ")
-                if content.startswith("-"):
-                    after = content[1:]
-                    lead = len(after) - len(after.lstrip(" "))
-                    prop_ind = ind + 1 + lead
-                    content = after.lstrip(" ")
-                else:
-                    prop_ind = ind
-                step = WorkflowStep()
-                idx = _consume_step_property(step, content, lines, idx + 1, prop_ind)
-                if step.run:
-                    runs.append(step.run)
-            else:
-                idx += 1
-    return runs
