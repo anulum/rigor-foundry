@@ -625,6 +625,39 @@ RigorFoundry — link to the repository in the header of the site
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#a-repository-without-a-package" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A repository without a package
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-name-of-the-package-and-the-name-of-the-repository" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The name of the package and the name of the repository
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-other-files-of-the-checkout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The other files of the checkout
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#a-public-project-under-its-own-licence" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2558,6 +2591,39 @@ RigorFoundry — link to the repository in the header of the site
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#a-repository-without-a-package" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A repository without a package
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-name-of-the-package-and-the-name-of-the-repository" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The name of the package and the name of the repository
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-other-files-of-the-checkout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The other files of the checkout
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#a-public-project-under-its-own-licence" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2709,7 +2775,7 @@ the checkout, signs, publishes, or changes package metadata. The older call
 nothing and says why. The export is refused when the files name different commits or
 repositories, or when a file is not the one that the audit read.</p>
 <p>The date is the day in <code>CHANGELOG.md</code> of the commit, in the heading
-<code>## [X.Y.Z] - YYYY-MM-DD</code> for the version in the selected manifest. Without exactly one
+<code>## [X.Y.Z] - YYYY-MM-DD</code> for the version of the release. Without exactly one
 such heading there is no export. The tag comes last:</p>
 <ol>
 <li>Audit the release commit and make the documents.</li>
@@ -2854,6 +2920,55 @@ SHA-256. Use the same repository and full Git commit ID throughout.</p>
 and string licence. If the table is absent, the generator reads these fields from
 <code>[package]</code> in the root <code>Cargo.toml</code>. When both tables exist, their names, versions
 and licences must agree. An incomplete table stops generation.</p>
+<h3 id="a-repository-without-a-package">A repository without a package<a class="headerlink" href="#a-repository-without-a-package" title="Permanent link">&para;</a></h3>
+<p>A repository can have releases and no package, such as a specification or a foundation.
+When no committed file states a package, two files that already describe the release take
+the place of a manifest:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th><code>CITATION.cff</code></th>
+<th><code>codemeta.json</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>version</td>
+<td><code>version</code></td>
+<td><code>version</code>, the same text</td>
+</tr>
+<tr>
+<td>licence</td>
+<td><code>license</code>, one identifier of the SPDX list</td>
+<td><code>license</code>, the address <code>https://spdx.org/licenses/</code> followed by the same identifier</td>
+</tr>
+<tr>
+<td>name</td>
+<td>not read; the title is for people</td>
+<td>the repository in <code>codeRepository</code>, <code>https://github.com/OWNER/NAME</code></td>
+</tr>
+</tbody>
+</table>
+<p>The generator stops when the two files disagree, when one of them lacks a field, or when
+<code>codeRepository</code> is not the repository of the scan. A <code>repository-code</code> in <code>CITATION.cff</code>,
+and a <code>url</code> or <code>repository</code> there that leads to GitHub, have to name the same one. A licence
+of the project's own (<code>LicenseRef-</code>) has no address in the SPDX list and is refused. Several licences in <code>CITATION.cff</code> are a
+choice between them, and the documents cannot state a choice. <code>pyproject.toml</code> itself stays
+required, because it holds the settings of the tools.</p>
+<p>The rest of a release stays the same: a dated section in the changelog and a tag that holds
+the documents.</p>
+<p>A repository with a package is never read this way. The generator stops and names the file
+when any folder but <code>.github</code> holds one of these:</p>
+<ul>
+<li><code>Cargo.toml</code>, <code>go.mod</code> or <code>setup.py</code>;</li>
+<li><code>pyproject.toml</code> with <code>[project]</code>, <code>[build-system]</code>, <code>[tool.poetry]</code> or <code>[tool.uv.workspace]</code>;</li>
+<li><code>setup.cfg</code> with <code>[metadata]</code>, or <code>package.json</code> without <code>"private": true</code>;</li>
+<li><code>Project.toml</code> of Julia with <code>name</code> and <code>uuid</code>;</li>
+<li>a lakefile at the root. One in a folder builds proofs about the repository.</li>
+</ul>
+<p>A manifest that cannot be read counts as one that states a package.</p>
+<h3 id="the-name-of-the-package-and-the-name-of-the-repository">The name of the package and the name of the repository<a class="headerlink" href="#the-name-of-the-package-and-the-name-of-the-repository" title="Permanent link">&para;</a></h3>
 <p>The repository comparison ignores case and treats runs of hyphens, underscores
 and dots as one hyphen. If the package name still differs, a committed manifest has to
 name the repository. The owner's name in front of the package name is not enough. A
@@ -2870,6 +2985,7 @@ says so:</p>
   match the repository under the rule above, here <code>atlas</code>.</li>
 </ul>
 <p>The scanner export then records <code>"package": "example-atlas"</code>.</p>
+<h3 id="the-other-files-of-the-checkout">The other files of the checkout<a class="headerlink" href="#the-other-files-of-the-checkout" title="Permanent link">&para;</a></h3>
 <p>In <code>README.md</code>, put <code>&lt;!-- logo-block:start --&gt;</code> before the logos and
 <code>&lt;!-- logo-block:end --&gt;</code> after them. The generator places the Standards section
 between <code>&lt;!-- standards:start --&gt;</code> and <code>&lt;!-- standards:end --&gt;</code> immediately
@@ -3002,7 +3118,8 @@ without inferring an SPDX operator or granting any additional permissions.</p>
 <h3 id="build-inputs-in-the-statement">Build inputs in the statement<a class="headerlink" href="#build-inputs-in-the-statement" title="Permanent link">&para;</a></h3>
 <p>The statement records the SHA-256 of the exact committed <code>pyproject.toml</code>
 bytes in <code>predicate.files</code>. It also records <code>Cargo.toml</code> and <code>pylock.toml</code> when
-present in that commit. A tracked directory or symbolic link at any of these paths stops
+present in that commit, and <code>CITATION.cff</code> and <code>codemeta.json</code> for a repository without a
+package. A tracked directory or symbolic link at any of these paths stops
 generation. Uncommitted changes do not affect the statement.</p>
 <p>A consumer that requires a lock must reject an absent digest. Verify
 each digest against the bytes used for the build.

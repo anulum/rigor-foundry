@@ -3369,7 +3369,7 @@ prohibition.</p>
   --evidence-root path/to/evidence --baseline earlier-tier0.json --out tier0.json
 </code></pre>
 <p>The provisional <code>tier0-audit</code> command audits one repository against the ratified
-repository profile and emits a <code>rigor.tier0.v3</code> result. The result has one cell per
+repository profile and emits a <code>rigor.tier0.v4</code> result. The result has one cell per
 profile row (all 133), the status counts, and the digests of the inputs it used. It
 also has the digest of the audit rules (<code>rules_sha256</code>) and, under <code>core_stage</code>, what
 started the core rows and the languages of the first-party source. Under
@@ -3383,7 +3383,11 @@ started the core rows and the languages of the first-party source. Under
   reads it, and results of two kinds are not compared. Without the option the audit takes
   <code>flagship</code>, and the result has <code>"kind_stated": false</code>: such a value is no classification.</li>
 <li><strong>The repository</strong> is read at <code>--revision</code>, or at <code>HEAD</code> when that is omitted.
-  Its own <code>v*</code> tags decide whether it is released.</li>
+  Its own <code>v*</code> tags decide whether it is released. A tag counts when its commit shares at
+  least one commit with the audited history. A repository that started again from a new
+  first commit can still hold the tags of the one before it: these do not count, and
+  <code>unrelated_release_tags</code> names them. In a shallow clone every tag counts, because its
+  history cannot be ruled out.</li>
 <li><strong>The GitHub mirror's settings and the PyPI state</strong> come from a captured
   file of schema <code>rigor.tier0.snapshot.v1</code>, <code>v2</code> or <code>v3</code> (<code>--snapshot</code>). The
   command makes no network call. Without a snapshot nobody read these facts.<ul>
@@ -3392,7 +3396,7 @@ started the core rows and the languages of the first-party source. Under
   A row stays a <code>gap</code> when another part of it is known to fail.</li>
 <li>Rows whose stage is not known to have started stay <code>pending</code>: the publication rows
   without a known visibility, F11 and F30 without a mirror, and the release rows
-  without a <code>v*</code> tag or a known publication.</li>
+  without a <code>v*</code> tag, files of a release on the mirror or a known publication.</li>
 <li>A field that the file leaves out was not read. <code>null</code> is refused.</li>
 <li>P02 needs both a named required check and a repository topic, along with the
   other mirror settings. An empty list or one containing only blank names leaves
@@ -3515,7 +3519,65 @@ practice only for a part of the source. The result names the rest:</p>
   only together with it.</li>
 <li>C01, C46 and C47 are about the Python package and are asked of no other language. Shell
   is named only when it is the only language. A row that is <code>n/a</code> or <code>pending</code> names nothing.</li>
+<li><code>out_of_scope_languages</code> gives for a row the languages of which its practice is not asked,
+  each with the reason, such as <code>{"C21": {"lean": "a build has no order of tests"}}</code>. Only
+  Lean proofs beside a program in another language are named there.</li>
 </ul>
+<p>What a row asks of Lean proofs:</p>
+<table>
+<thead>
+<tr>
+<th>Rows</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C11</td>
+<td><code>y</code> when a hosted job builds the proofs, a warning ends the build, the axioms are compared with those of Lean, and no source holds an open proof or an axiom of its own. Lean only warns about <code>sorry</code>, and says nothing about an <code>axiom</code> that somebody wrote. So a part of this alone is <code>check</code>. Without a build in a hosted job the row is <code>gap</code></td>
+</tr>
+<tr>
+<td>C02, C32</td>
+<td>Not asked while C11 is <code>y</code>: a theorem speaks about every input</td>
+</tr>
+<tr>
+<td>C07</td>
+<td><code>example</code>, <code>#guard</code> or <code>#guard_msgs</code> in a source, and a warning that ends the build</td>
+</tr>
+<tr>
+<td>C23</td>
+<td>The linter <code>linter.missingDocs</code>, and a warning that ends the build</td>
+</tr>
+<tr>
+<td>C24, C29</td>
+<td>A warning that ends the build</td>
+</tr>
+<tr>
+<td>C05</td>
+<td>No answer. A theorem can be true and say nothing, and no tool finds that</td>
+</tr>
+<tr>
+<td>C08, C18 to C22, C31, C34</td>
+<td>Not asked; the result has the reason</td>
+</tr>
+</tbody>
+</table>
+<p>A warning ends the build with <code>lake build --wfail</code> (or <code>--fail-level=warning</code>), with
+<code>warningAsError</code> in the lakefile, or when <code>lean -DwarningAsError=true</code> reads every source.
+<code>lean --error=warning</code> refuses nothing: the option takes the name of a kind of message, and
+no kind has this name.</p>
+<p>The axioms are compared in one of three ways:</p>
+<ul>
+<li><code>#guard_msgs in #print axioms NAME</code> expects only <code>propext</code>, <code>Quot.sound</code> and
+  <code>Classical.choice</code>, or no axiom at all. Every such guard has to, and none may drop the message.</li>
+<li>A Lean program uses <code>collectAxioms</code> and names those three.</li>
+<li>A source prints the axioms, and a step or a script of the job that builds the proofs names
+  those three, or says that a proof may not depend on any axiom.</li>
+</ul>
+<p>The audit reads each job by itself: its steps, the local actions, the Make targets that it
+calls, and the scripts of the repository that any of them names. A step or a job with
+<code>continue-on-error: true</code>, and a command with <code>|| true</code>, count for nothing. The audit does not
+run Lean, and it does not see which theorems a list leaves out.</p>
 <p>The status of a row does not change. In a repository with a <code>[project]</code> table, code in
 another language takes no met row away. In a repository without the table, a row is <code>check</code>
 when its marker does not know one of the languages, and the list says which one.</p>
@@ -3573,7 +3635,7 @@ record where one took the row out.
 When a stage starts between the two runs, its rows were <code>pending</code> before. They are open
 now and not lost, and the output says which stage started.</p>
 <p>The file is a result that this command wrote, of the schema <code>rigor.tier0.v1</code>,
-<code>rigor.tier0.v2</code> or <code>rigor.tier0.v3</code>. The command exits 2 and writes no result in these
+<code>rigor.tier0.v2</code>, <code>rigor.tier0.v3</code> or <code>rigor.tier0.v4</code>. The command exits 2 and writes no result in these
 cases:</p>
 <ul>
 <li>The file is of another repository, kind or profile. The name comes from the directory
@@ -3692,7 +3754,7 @@ Each profile row is a rule <code>tier0/&lt;row&gt;</code>.</p>
 <p>The provisional <code>standards-audit</code> command audits one repository commit against
 the StandardPacks that ORDINANTIA compiles from its standards registry. It emits a
 <code>rigor.standards.v1</code> result for the commit and names every input by its digest.
-It computes the commit's <code>rigor.tier0.v3</code> result in the same run, with the same
+It computes the commit's <code>rigor.tier0.v4</code> result in the same run, with the same
 inputs as <code>tier0-audit</code> (<code>--profile</code>, <code>--repository</code>, <code>--revision</code>, <code>--snapshot</code>,
 <code>--decision-record</code>, <code>--evidence-root</code>, <code>--allowed-signers</code>, <code>--repository-profile</code> and
 the Git trust options), and embeds it, so the cells it relies on are its own.</p>
