@@ -34,6 +34,11 @@ editors/vscode/LICENSE.txt
 editors/vscode/NOTICE
 .rigor-native-coverage/
 
+# The reports of the self-audit name the folder of the checkout.
+/self-audit-gate.json
+/self-audit-report.json
+/self-audit-report.md
+
 .env
 .env.*
 !/.env.example

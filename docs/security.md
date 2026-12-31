@@ -216,7 +216,8 @@ The key that signs commits and the access to the accounts stay with the maintain
 enter the repository. A key that is lost, or that somebody else may have read, is withdrawn from
 the account at once and replaced. A credential in a published commit counts as known to
 everybody: it is withdrawn first, and then the file is repaired. `python -m tools.check_secrets`
-refuses known forms of credentials in tracked files.
+refuses known forms of credentials in tracked files, and folders of a private machine, such as the
+home of a person.
 
 ## GitHub-hosted AppArmor boundary
 

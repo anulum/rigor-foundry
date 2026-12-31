@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Redaction-safe secret guard tests
-"""Verify secret reporting never returns candidate credential values."""
+"""Verify the scan for credentials and private folders never returns what it found."""
 
 from __future__ import annotations
 
@@ -55,6 +55,11 @@ def _credential_url() -> str:
     return "https://" + "operator:credential-value@" + "invalid.test"
 
 
+def _folder(*parts: str) -> str:
+    """Build a folder of a machine without embedding it in repository source."""
+    return "/" + "/".join(parts)
+
+
 def test_secret_guard_redacts_value_and_raw_path(tmp_path: Path) -> None:
     """Secret findings expose only an opaque path digest, line, and rule."""
     _initialize_repository(tmp_path)
@@ -75,6 +80,12 @@ def test_secret_guard_redacts_value_and_raw_path(tmp_path: Path) -> None:
         (_aws_access_key(), "aws-access-key"),
         (_credential_url(), "credential-url"),
         ("password = " + '"credential-value"', "credential-assignment"),
+        (_folder("home", "somebody", "work"), "machine-folder"),
+        ("made in 'file://" + _folder("Users", "Some.Body") + "'", "machine-folder"),
+        ("at: " + _folder("media", "somebody", "disk"), "machine-folder"),
+        (_folder("mnt", "disk_2", "run1"), "machine-folder"),
+        ("C:" + "\\Users\\somebody\\work", "machine-folder"),
+        ('"C:' + "\\\\Users\\\\somebody" + '"', "machine-folder"),
     ],
 )
 def test_secret_guard_covers_every_rule(
@@ -87,6 +98,25 @@ def test_secret_guard_covers_every_rule(
     (tmp_path / "candidate.txt").write_text(content, encoding="utf-8")
 
     assert secret_errors(tmp_path) == [f"path-sha256:{_path_digest('candidate.txt')}:1: {rule_id}"]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        *(_folder("home", name, "work") for name in ("runner", "user", "vscode", "x")),
+        "https://example.org" + _folder("home", "page"),
+        "docs" + _folder("media", "logo.png"),
+        "~/work and $HOME" + _folder("home", "work"),
+        _folder("srv", "fixtures", "run1"),
+        _folder("home"),
+    ],
+)
+def test_a_folder_that_names_no_private_machine_is_kept(tmp_path: Path, content: str) -> None:
+    """A home of every runner, a page of a site and a folder of a service tell nothing."""
+    _initialize_repository(tmp_path)
+    (tmp_path / "candidate.txt").write_text(content, encoding="utf-8")
+
+    assert secret_errors(tmp_path) == []
 
 
 @pytest.mark.parametrize(

@@ -11,6 +11,8 @@
 # from a loopback Git daemon at its main branch, the toml wheel and the idna sdist as local files, each checked against
 # the sha256 PyPI publishes. pip 25.1 and 26.3, uv 0.13.10 (compile and export), PDM 2.29.7 and Pipenv 2026.12.1 each
 # write one pylock.toml with their own caches; a writer that refuses an input records its exit status and message.
+# pip and PDM write the output directory into their file, and GENERATED_BY.txt names it. So use a directory that says
+# nothing about the machine; the stored files come from /srv/pylock/run1, made inside a mount namespace.
 set -euo pipefail
 R="${1:?usage: generate-pylock-vcs.sh EMPTY_OUTPUT_DIRECTORY PYLOCK_TOOLS PIPENV_TOOLS}"
 T="${2:?usage: generate-pylock-vcs.sh EMPTY_OUTPUT_DIRECTORY PYLOCK_TOOLS PIPENV_TOOLS}"

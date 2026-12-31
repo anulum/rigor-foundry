@@ -5,7 +5,12 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Redaction-safe secret guard
-"""Detect explicit credential material without printing candidate values."""
+"""Detect credentials and folders of a private machine without printing what was found.
+
+A folder such as the home of a person says who works where. It belongs in no public file,
+not even in the record of how a fixture was made. The homes that GitHub and a development
+container give to everybody, and a home that stands for any, are no such folder.
+"""
 
 from __future__ import annotations
 
@@ -23,6 +28,10 @@ RULES = {
     "credential-assignment": re.compile(
         r"(?im)^[ \t]*(?:api[_-]?key|access[_-]?token|auth[_-]?token|password|secret)"
         r"[ \t]*[:=][ \t]*[\"']?([^\s\"']{8,})"
+    ),
+    "machine-folder": re.compile(
+        r"(?<![\w.$}-])(?:/(?:home|Users)/(?!(?:runner|user|vscode|x)\b)|/(?:media|mnt)/"
+        r"|[A-Za-z]:\\+Users\\+)[\w.@-]+"
     ),
 }
 REFERENCE_MARKERS = ("${{ secrets.", "${", "$ENV", "secret-provider", "example", "redacted")
