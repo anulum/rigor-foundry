@@ -1,0 +1,6 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "entry": ["src/windowsWorker.ts!", "scripts/*.mjs", "test/**/*.test.ts", "test/suite/*.ts"],
+  "project": ["src/**/*.ts!", "scripts/**/*.mjs", "test/**/*.{ts,mjs}"],
+  "ignoreExportsUsedInFile": true
+}

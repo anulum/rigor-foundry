@@ -165,7 +165,7 @@ after the test lock with `--require-hashes`.
   must report nothing, in CI and in the local preflight. Repair the type where it is
   declared; do not switch a rule off for a finding.
 - Editor TypeScript and JavaScript use typed ESLint, both strict TypeScript
-  compiler projects, dependency-cruiser, Prettier and validated TypeDoc. Every maintained editor
+  compiler projects, dependency-cruiser, Knip, Prettier and validated TypeDoc. Every maintained editor
   runtime, test, support, launcher and tool-configuration owner has a 100%
   coverage requirement.
 - Tests exercise real package, CLI, Git, filesystem, serialisation, and process

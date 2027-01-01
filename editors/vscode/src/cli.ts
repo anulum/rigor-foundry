@@ -18,6 +18,10 @@ import { CommandExecutionFailure, outputCeiling } from "./commandContract.js";
 import type { CommandOptions, CommandResult } from "./commandContract.js";
 import { EvidenceRefusal } from "./contracts.js";
 
+/**
+ * The failure of the runner below, which its callers in scripts and tests catch.
+ * @public
+ */
 export { CommandExecutionFailure } from "./commandContract.js";
 export type { CommandOptions, CommandResult } from "./commandContract.js";
 

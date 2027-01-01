@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Apache License 2.0; see ../../../LICENSE.
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // RigorFoundry — bounded workspace evidence access
@@ -91,22 +91,6 @@ export async function verifyExistingRegularWorkspacePath(
     throw new EvidenceRefusal("evidence path must identify a non-symlink regular file");
   }
   return await verifyExistingWorkspacePath(workspaceRoot, candidatePath);
-}
-
-/**
- * Read one stable, bounded regular file descriptor and parse its UTF-8 JSON value.
- * @param workspaceRoot - Existing workspace containing the evidence file.
- * @param candidatePath - Existing non-symlink JSON file to read.
- * @param maximumBytes - Integral byte ceiling from one through 64 mebibytes.
- * @returns The unknown JSON value, which still requires schema-specific checks.
- * @throws {EvidenceRefusal} When bounds, containment, stability, encoding, or JSON fail.
- */
-export async function readBoundedJson(
-  workspaceRoot: string,
-  candidatePath: string,
-  maximumBytes: number,
-): Promise<unknown> {
-  return (await readBoundedJsonWithDigest(workspaceRoot, candidatePath, maximumBytes)).value;
 }
 
 /** Bounded JSON value paired with the SHA-256 identity of its exact UTF-8 bytes. */

@@ -128,8 +128,8 @@ Byte comparisons require matching Node and VSCE versions and file permissions.
 Windows comparisons additionally require identical admitted native input bytes.
 
 Development uses Node.js 26.15.1. `npm run check` runs typed ESLint, formatting,
-both strict compiler projects, the layers of the modules, compilation, documentation
-validation and unit tests. `npm run test:coverage` runs that complete check plus the real host and
+both strict compiler projects, the layers of the modules, the check for unused code,
+compilation, documentation validation and unit tests. `npm run test:coverage` runs that complete check plus the real host and
 requires 100% statements, branches, functions and lines for every maintained
 TypeScript runtime, test and support file, development script and tool
 configuration. This Linux development route can expose gaps from another
@@ -142,6 +142,11 @@ and coverage reports are written below `out/` and excluded from the VSIX.
 `dependency-cruiser.config.mjs`. No module may read itself through another one. Only
 `extension.ts` and `treeView.ts` know the host, and the native Windows part loads when a
 command needs it. Each rule has its reason in that file and a test that shows its refusal.
+
+`npm run unused` runs Knip twice. The first run refuses a file, an export or a declared package
+that nothing uses, and a package that is used and not declared. The second one reads only what
+ships, so it also refuses an export that only a test uses. An export that scripts and tests need
+has `@public` in its comment and the reason beside it.
 
 The Linux verification path also runs `npm run test:linux-filesystem`. It
 compares actual CLI report bytes with real procfs and sysfs regular files,

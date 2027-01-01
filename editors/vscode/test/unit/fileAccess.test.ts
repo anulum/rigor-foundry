@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Apache License 2.0; see ../../../../LICENSE.
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // RigorFoundry — bounded file-access tests
@@ -19,7 +19,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
-  readBoundedJson,
   readBoundedJsonWithDigest,
   resolveWorkspacePath,
   verifyExistingWorkspacePath,
@@ -39,7 +38,7 @@ async function run(): Promise<void> {
     });
     const evidence = path.join(root, "report.json");
     await writeFile(evidence, '{"ok":true}\n', "utf8");
-    assert.deepEqual(await readBoundedJson(root, evidence, 1024), { ok: true });
+    assert.deepEqual((await readBoundedJsonWithDigest(root, evidence, 1024)).value, { ok: true });
     assert.throws(() => resolveWorkspacePath(root, "../outside.json"), /escapes/u);
   });
 
@@ -54,7 +53,7 @@ async function run(): Promise<void> {
     const link = path.join(root, "report.json");
     await writeFile(target, "{}\n", "utf8");
     await symlink(target, link);
-    await assert.rejects(readBoundedJson(root, link, 1024), /outside|symbolic/u);
+    await assert.rejects(readBoundedJsonWithDigest(root, link, 1024), /outside|symbolic/u);
   });
 
   await test("rejects non-UTF-8 evidence bytes instead of replacing them", async (context) => {
@@ -64,7 +63,7 @@ async function run(): Promise<void> {
     });
     const evidence = path.join(root, "report.json");
     await writeFile(evidence, Buffer.from([0x7b, 0x22, 0xff, 0x22, 0x3a, 0x31, 0x7d]));
-    await assert.rejects(readBoundedJson(root, evidence, 1024), /not valid UTF-8/u);
+    await assert.rejects(readBoundedJsonWithDigest(root, evidence, 1024), /not valid UTF-8/u);
   });
 
   await test("resolves contained paths and refuses invalid configured paths", async (context) => {
@@ -114,7 +113,10 @@ async function run(): Promise<void> {
     });
     const file = path.join(root, "not-created.json");
     for (const limit of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 67_108_865]) {
-      await assert.rejects(readBoundedJson(root, file, limit), /integer from 1 through/u);
+      await assert.rejects(
+        readBoundedJsonWithDigest(root, file, limit),
+        /integer from 1 through/u,
+      );
     }
   });
 
@@ -130,7 +132,10 @@ async function run(): Promise<void> {
     assert.deepEqual(evidence.value, { unicode: "ž" });
     assert.equal(evidence.contentSha256, createHash("sha256").update(bytes).digest("hex"));
     assert.deepEqual(evidence.contentBytes, bytes);
-    await assert.rejects(readBoundedJson(root, file, bytes.length - 1), /exceeds the configured/u);
+    await assert.rejects(
+      readBoundedJsonWithDigest(root, file, bytes.length - 1),
+      /exceeds the configured/u,
+    );
   });
 
   await test(
@@ -187,16 +192,19 @@ async function run(): Promise<void> {
     });
     const directory = path.join(root, "directory");
     await mkdir(directory);
-    await assert.rejects(readBoundedJson(root, directory, 1024), /regular file/u);
+    await assert.rejects(readBoundedJsonWithDigest(root, directory, 1024), /regular file/u);
     const file = path.join(root, "evidence.json");
     for (const value of ["", "{private-parser-detail}"]) {
       await writeFile(file, value, "utf8");
-      await assert.rejects(readBoundedJson(root, file, 1024), (error: unknown): boolean => {
-        assert.ok(error instanceof EvidenceRefusal);
-        assert.equal(error.message, "evidence file is not valid JSON");
-        assert.ok(error.cause instanceof SyntaxError);
-        return true;
-      });
+      await assert.rejects(
+        readBoundedJsonWithDigest(root, file, 1024),
+        (error: unknown): boolean => {
+          assert.ok(error instanceof EvidenceRefusal);
+          assert.equal(error.message, "evidence file is not valid JSON");
+          assert.ok(error.cause instanceof SyntaxError);
+          return true;
+        },
+      );
     }
   });
 }
