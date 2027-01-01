@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — the editor tooling's npm overrides, pinned to their reviewed scope
 """Pin the VS Code extension's npm ``overrides``, so no tool takes an affected copy.
 
 The extension's development tools still declare minimatch 10 and glob 13. ``docs/security.md``
-names the advisories that glob 15.0.20 and minimatch 11.0.31 repair, so ``overrides`` installs
+names the advisories that glob 15.0.20 and minimatch 11.0.33 repair, so ``overrides`` installs
 these releases or later ones everywhere. The typedoc 0.28.20 command calls minimatch's ``matchOne``, which
 minimatch 11 made private (TypeStrong/typedoc#3150), so ``scripts/build-api-docs.mjs`` of the
 extension builds the documentation without that command.
@@ -27,7 +27,7 @@ import pytest
 from tools._repository import ROOT
 
 EDITOR = ROOT / "editors" / "vscode"
-OVERRIDES = {"glob": "15.0.20", "minimatch": "11.0.31"}
+OVERRIDES = {"glob": "15.0.20", "minimatch": "11.0.33"}
 TYPEDOC = "node_modules/typedoc"
 
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — repaired releases that no dependency audit asks for
@@ -66,8 +66,8 @@ def test_the_python_lock_holds_the_repaired_release(
         # GHSA-jhpg-x5vq-g93g, GHSA-j5w4-mvg7-mr9m, GHSA-fr4w-pm8g-6jv6, GHSA-jjvp-r8pp-c49x
         # and quadratic time with sparse numeric keys, which has no number
         ("markdown-it", "14.5.0"),
-        # GHSA-j45f-28x4-x885
-        ("minimatch", "11.0.31"),
+        # GHSA-j45f-28x4-x885, GHSA-58cg-cf7x-xrp8
+        ("minimatch", "11.0.33"),
         # GHSA-86h8-372j-hxmj
         ("path-scurry", "3.0.2"),
     ],
