@@ -14,8 +14,10 @@ than a reader thinks. Only definitions change here: ``def``, ``abbrev``, ``insta
 
 A relation, a logical or arithmetic operator, a quantifier, a truth value, a whole number,
 one of the two projections, ``all`` or ``any``, ``min`` or ``max``, the condition of an ``if``
-and a constructor without fields have one change each. The places are found in the text, without
-a parser of Lean, so some changes are no Lean any more. Whoever builds the mutant sees that.
+and a constructor without fields have one change each. A premise goes away, and so does each side
+of ``++`` and what stands before ``::``. A list becomes empty, and two neighbouring alternatives
+that bind the same names exchange their answers. The places are found in the text, without a
+parser of Lean, so some changes are no Lean any more. Whoever builds the mutant sees that.
 """
 
 from __future__ import annotations
@@ -87,12 +89,23 @@ _OPERATOR: Final = re.compile(
 )
 """An operator with or without spaces that is not a part of a longer sign such as ``:=``."""
 _WORD: Final = re.compile(r"[∀∃¬]|(?<![\w.'])(?:true|false|min|max)(?![\w'])")
-_NEGATION: Final = re.compile(r"(?<![\w!'])!(?![=!])")
+_NEGATION: Final = re.compile(r"(?<![\w!')\]])!(?![=!])")
 _NUMBER: Final = re.compile(r"(?<![\w.'])\d+(?![\w.'])")
 _PROJECTION: Final = re.compile(r"(?<=[\w)'·]\.)[12](?![\w'])")
 _METHOD: Final = re.compile(r"(?<=[\w)'>]\.)(?:all|any)(?![\w'])")
 _CONDITION: Final = re.compile(r"\bif\s+((?:(?!\b(?:if|then)\b).)+)(?<=\s)then\b", re.DOTALL)
 _CONSTRUCTOR: Final = re.compile(r"(?<![)\]}'])\.([\w']+)")
+
+_BODY: Final = re.compile(r":=|=>|\binductive\b[^|]*\bProp\b[^|]*")
+"""What stands before the first term of a definition, or before the rules of a relation."""
+_PART: Final = re.compile(
+    r"(?P<open>[(\[{⟨])|(?P<close>[)\]}⟩])|(?P<joint>\+\+|::|→)|:=|=>|!=|<\||\|>|&&|\|\|"
+    r"|[,;:|∧∨↔←↦=≠<>≤≥∈∉]|\b(?:by|do|else|fun|have|if|in|let|match|return|show|then|with)\b"
+)
+"""A bracket, a sign whose operand can go away, or another place where an operand ends."""
+_LIST: Final = re.compile(r"(?<![\w)\]}'@])\[")
+_SAME_NAMES: Final = re.compile(r"\|\s*[\w']*\.[\w']+\s+(\S.*?)\s*=>", re.DOTALL)
+"""An alternative for one constructor; the group holds the names that it gives to the fields."""
 
 
 @dataclass(frozen=True)
@@ -193,6 +206,56 @@ def _constructors(code: str) -> dict[str, list[str]]:
     return others
 
 
+def _optional(code: str) -> Iterator[tuple[int, int]]:
+    """Yield what can go away: a premise, an operand with its sign, all that a list holds."""
+    begins = [0]
+    signs = [-1]
+    opened = [-1]
+    for found in _PART.finditer(code + "\n)"):
+        if found["open"]:
+            begins.append(found.end())
+            signs.append(-1)
+            opened.append(found.start())
+            continue
+        operand = code[begins[-1] : found.start()]
+        if signs[-1] >= 0:
+            yield signs[-1], begins[-1] + len(operand.rstrip())
+        if found["joint"]:
+            yield begins[-1] + len(operand) - len(operand.lstrip()), found.end()
+        if found["close"] and len(opened) > 1:
+            begins.pop()
+            signs.pop()
+            start = opened.pop()
+            if _LIST.match(code, start) and code[start + 1 : found.start()].strip():
+                yield start + 1, found.start()
+        else:
+            begins[-1] = found.end()
+            signs[-1] = found.start() if found[0] == "++" else -1
+
+
+def _removals(code: str, body: str) -> Iterator[tuple[int, int, str]]:
+    """Yield what can go away in the terms of one definition, and nothing of its head."""
+    head = _BODY.search(code)
+    for a, b in _optional(code) if head else ():
+        if head and a >= head.end() and body[a:b] == code[a:b]:
+            # Every line keeps its number, so the line ends stay.
+            yield a, b, "\n" * code.count("\n", a, b)
+
+
+def _exchanges(code: str, source: str) -> Iterator[tuple[int, int, str]]:
+    """Yield two neighbouring alternatives of the same names, each with the other's answer."""
+    every = list(_ALTERNATIVE.finditer(code))
+    ends = [found.start() for found in every[1:]] + [len(code)]
+    for first, second, middle, end in zip(every, every[1:], ends, ends[1:], strict=False):
+        names = [_SAME_NAMES.fullmatch(found[0]) for found in (first, second)]
+        if None in names or len({" ".join(found[1].split()) for found in names if found}) > 1:
+            continue
+        a, b = first.end(), len(code[:middle].rstrip())
+        c, d = second.end(), len(code[:end].rstrip())
+        if code[a:b].split() != code[c:d].split():
+            yield a, d, source[c:d] + source[b:c] + source[a:b]
+
+
 def _edits(
     code: str, source: str, others: Mapping[str, list[str]]
 ) -> Iterator[tuple[int, int, str]]:
@@ -235,12 +298,16 @@ def lean_mutants(source: str) -> tuple[LeanMutant, ...]:
     places: set[tuple[int, int, str]] = set()
     for start, end in _ranges(code):
         body = _ALTERNATIVE.sub(lambda found: _blank(found[0]), code[start:end])
-        edits = _edits(body, source[start:end], others)
+        edits = (
+            *_edits(body, source[start:end], others),
+            *_removals(code[start:end], body),
+            *_exchanges(code[start:end], source[start:end]),
+        )
         places.update((start + a, start + b, text) for a, b, text in edits)
     return tuple(
         LeanMutant(
             source.count("\n", 0, a) + 1,
-            " ".join(f"{source[a:b]} -> {text or 'removed'}".split()),
+            " ".join(f"{source[a:b]} -> {text.strip() or 'removed'}".split()),
             source[:a] + text + source[b:],
         )
         for a, b, text in sorted(places)

@@ -117,7 +117,7 @@ proofs:
 	cd formal/lean && lake exe conformance > .lake/conformance.json
 	diff -u formal/lean/conformance.json formal/lean/.lake/conformance.json
 
-# Changes each definition of the models, about eighty builds of two seconds after make proofs.
+# Changes each definition of the models, about 110 builds of one to two seconds after make proofs.
 proof-mutants:
 	$(PYTHON) -m tools.lean_mutation_gate --package formal/lean \
 		--proofs "lake build RigorFormal" \

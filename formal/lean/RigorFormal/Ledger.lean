@@ -81,6 +81,11 @@ theorem history_stays [DecidableEq I] {start ledger : List (Row I D)} (h : Reach
     exact ih.trans (List.prefix_append _ _)
   | recover tail _ ih => exact ih.trans (List.prefix_append _ _)
 
+/-- A recovery is never silent: it adds one row, and that row names what was taken away. -/
+theorem recovery_is_recorded (ledger : List (Row I D)) (tail : D) :
+    (recover ledger tail).length = ledger.length + 1 ∧ .recovered tail ∈ recover ledger tail := by
+  simp [recover]
+
 /-- In a ledger that began empty no UUID stands twice, whichever field it stands in. -/
 theorem every_id_is_spent_once [DecidableEq I] {ledger : List (Row I D)} (h : Reaches [] ledger) :
     (ids ledger).Nodup := by
@@ -188,6 +193,7 @@ private def used : List (Row String Nat) := [.consumed "x" (some "y") 1]
 #guard consume used "y" none 2 = none
 #guard consume used "z" (some "y") 2 = none
 #guard consume (recover used 7) "x" none 2 = none
+#guard recover used 7 = used ++ [.recovered 7]
 #guard consume used "z" none 2 = some (used ++ [.consumed "z" none 2])
 
 end Rigor.Ledger

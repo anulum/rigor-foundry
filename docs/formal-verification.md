@@ -54,6 +54,7 @@ while `a` is unknown, although each value of `a` makes it true.
 | `Rigor.Ledger.every_id_is_spent_once` | No UUID stands twice in a ledger that began empty, whichever of the two fields it stands in |
 | `Rigor.Ledger.replay_is_refused` | A UUID that one consumption used up is refused in every later one, in either field |
 | `Rigor.Ledger.history_stays` | Consumption and recovery keep every complete row |
+| `Rigor.Ledger.recovery_is_recorded` | A recovery adds one row, and that row names what was taken away |
 | `Rigor.Ledger.anchor_stays` | A row count with its head stays valid for every ledger that grows out of the first one |
 | `Rigor.Ledger.anchor_selects_one_history` | Two ledgers that satisfy the same anchor begin with the same rows, or the hash function has a collision |
 
@@ -90,17 +91,19 @@ Lean's kernel.
 
 A theorem can hold and say less about a definition than a reader thinks.
 `tools/lean_mutation_gate.py` changes the definitions of the three models in one place at a
-time: a relation, an operator, a constructor, a number, a condition. It builds the proofs again
-and, when they still hold, compares what the changed definitions compute with the table. A
-change that neither notices fails the workflow, and so does a table command that gives no answer.
-A definition that only joins or passes on others has no such place, and the output names it. An
-error that Lean reports in a file outside the package is no result, and the run ends with
+time: a relation, an operator, a constructor, a number, a condition. It takes away a premise, one
+side of a joined list or all that a list holds, and lets two alternatives exchange their answers.
+It builds the proofs again and, when they still hold, compares what the changed definitions
+compute with the table. A change that neither notices fails the workflow, and so does a table
+command that gives no answer. A definition without such a place, for example a type of data, is
+named in the output. An error that Lean reports in a file outside the package is no result, and the run ends with
 status 2.
 
 The theorems alone are not enough. Those about a quorum say that an accepted assessment had
 enough reviewers, and not that enough reviewers are always accepted. A model that asks for one
 reviewer too many passes them all. The worked examples at the end of each model and the table
-notice it.
+notice it. The removals found another gap: a recovery that left no row in the ledger passed every
+theorem, until `recovery_is_recorded` forbade it.
 
 Every name of the models has a docstring, and a missing one ends the build.
 

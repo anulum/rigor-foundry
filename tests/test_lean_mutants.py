@@ -54,6 +54,16 @@ def _changes(source: str) -> list[str]:
         ("a.all p", ["a.any p"]),
         ("a |>.any p", ["a |>.all p"]),
         ("if p x then a else b", ["if ¬ (p x) then a else b"]),
+        ("a ++ b", [" b", "a "]),
+        ("g a ++ b ++ c", [" b ++ c", "g a  ++ c", "g a ++  c", "g a ++ b "]),
+        ("g (a ++ b) c", ["g ( b) c", "g (a ) c"]),
+        ("a ++ b |>.length", [" b |>.length", "a  |>.length"]),
+        ("g a :: b", [" b"]),
+        ("g fun x => a :: b", ["g fun x =>  b"]),
+        ("p → q → r", [" q → r", "p →  r"]),
+        ("[a, g b]", ["[]"]),
+        ("g [[a], b]", ["g []", "g [[], b]"]),
+        ("#[a]", ["#[]"]),
     ],
 )
 def test_each_kind_of_place_has_its_change(body: str, changed: list[str]) -> None:
@@ -76,8 +86,9 @@ def test_each_kind_of_place_has_its_change(body: str, changed: list[str]) -> Non
     [
         "a <+: b",
         "f <| a",
-        "a ++ b",
-        "a :: b",
+        "a[i] b[i]! (g c)[i]",
+        "[]",
+        "g [ ] #[]",
         "h.head!",
         "x1 y_2 z'3",
         "trueish falsey minimal",
@@ -168,6 +179,49 @@ def test_a_constructor_without_fields_gives_way_to_the_next_one() -> None:
         "unknown -> absent",
         "unknown -> yes",
     ]
+
+
+def test_what_goes_away_keeps_its_line_ends() -> None:
+    """So the line of an error still names the line of the source."""
+    source = "def f :=\n  a\n    ++ [b,\n      c]\n\n"
+    assert [(mutant.line, mutant.source) for mutant in lean_mutants(source)] == [
+        (2, "def f :=\n  \n [b,\n      c]\n\n"),
+        (3, "def f :=\n  a\n    \n\n\n"),
+        (3, "def f :=\n  a\n    ++ [\n]\n\n"),
+    ]
+
+
+def test_the_head_of_a_definition_keeps_its_types() -> None:
+    """Only terms change there: a list of names in brackets and a type of functions stay."""
+    source = "def f [Inhabited A] (g : A → B) : List A → B\n  | a :: as => g a\n  | _ => h\n"
+    assert _changes(source) == []
+
+
+def test_a_rule_of_a_relation_loses_each_premise() -> None:
+    """A constructor of data has fields and no premises, so it stays."""
+    source = (
+        "inductive Each : List A → List A → Prop where\n  | nil : Each [] []\n"
+        "  | cons : p a b → Each as bs → Each (a :: as) bs\n"
+    )
+    assert _changes(source) == [
+        "p a b → -> removed",
+        "Each as bs → -> removed",
+        "a :: -> removed",
+    ]
+    assert _changes("inductive Box (A : Type) where\n  | one : A → (A → A) → Box A\n") == []
+
+
+def test_two_alternatives_of_the_same_names_exchange_their_answers() -> None:
+    """Other names, equal answers and constructors without fields give no such change."""
+    head = "def f : Expr → Truth\n"
+    source = f"{head}  | .all c =>\n    allOf c\n  | .any c => anyOf c\n  | .not d => neg d\n"
+    (mutant,) = lean_mutants(source)
+    assert mutant.line == 2
+    assert mutant.source == (
+        f"{head}  | .all c => anyOf c\n  | .any c =>\n    allOf c\n  | .not d => neg d\n"
+    )
+    assert _changes(f"{head}  | .all c => g c\n  | Expr.any c => g  c\n") == []
+    assert _changes(f"{head}  | .all => a\n  | .any => b\n") == []
 
 
 def test_an_if_inside_another_one_has_a_change_of_its_own() -> None:

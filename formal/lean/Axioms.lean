@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- Apache License 2.0; see LICENSE.
--- © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
--- © Code 2020–2026 Miroslav Šotek. All rights reserved.
+-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+-- © Code 2020–2027 Miroslav Šotek. All rights reserved.
 -- ORCID: 0009-0009-3560-0851
 -- Contact: www.anulum.li | protoscience@anulum.li
 -- RigorFoundry — every claimed theorem, for the check of its axioms (tools/check_lean_axioms.py)
@@ -13,6 +13,7 @@ import RigorFormal
 #print axioms Rigor.Ledger.every_id_is_spent_once
 #print axioms Rigor.Ledger.replay_is_refused
 #print axioms Rigor.Ledger.history_stays
+#print axioms Rigor.Ledger.recovery_is_recorded
 #print axioms Rigor.Ledger.anchor_stays
 #print axioms Rigor.Ledger.anchor_selects_one_history
 #print axioms Rigor.Quorum.enough_people
