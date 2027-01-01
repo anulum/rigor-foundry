@@ -463,6 +463,22 @@ changed rule can be the reason for a changed row. To tell the two apart, audit t
 baseline's commit again with the present version. A `rigor.tier0.v1` file does not name
 its rules, so the output always says it there.
 
+### Versions of the result
+
+A later version adds members to the result and removes none.
+
+| Schema | New members |
+| --- | --- |
+| `rigor.tier0.v1` | The identity of the audited commit, `cells`, `summary_counts`, `evidence_digests` |
+| `rigor.tier0.v2` | `rules_sha256`, `core_stage`, `not_applicable_by_decision` |
+| `rigor.tier0.v3` | `unjudged_languages`, `met_with_unjudged_language`, `row_notes`, `kind_stated` |
+| `rigor.tier0.v4` | `out_of_scope_languages`, `unrelated_release_tags` |
+
+A program that reads results can test itself against
+[one example of each version](https://github.com/anulum/rigor-foundry/tree/main/tests/fixtures/tier0-result).
+The four files are audits of the same commit, each by the program that wrote its version. It
+should refuse a schema that it does not know.
+
 ### Capturing the facts of a commit
 
 ```bash

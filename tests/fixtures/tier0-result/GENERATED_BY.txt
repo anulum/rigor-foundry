@@ -1,0 +1,12 @@
+One example of each version of the result that `rigor tier0-audit` writes, for every program that reads it.
+
+All four are audits of the same commit of one small invented repository: Python, a shell script, one Lean proof,
+a captured settings snapshot, the tag v0.1.0 and the tag v9.0.0 of another history. They are copied unchanged from
+the program that wrote each version, with the profile 2026-12-10-v2:
+
+v1.json  commit 27d57e6979e76154f97bd27d253c07668f397fc8
+v2.json  commit 4265943bd090e06ad8c4a4fb037f940733a4403c
+v3.json  release 1.1.0
+v4.json  the commit that added these files
+
+A later version adds members and removes none. The cells can differ, because the rules changed between the programs.
