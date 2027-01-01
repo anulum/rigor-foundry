@@ -1,0 +1,118 @@
+{
+  "approvals": [
+    {
+      "approved_at_utc": "2026-12-07T02:00:00Z",
+      "approver_seat": "seat-mgr",
+      "namespace": "AGENTIC"
+    }
+  ],
+  "base_definitions": {
+    "AGENTIC-42": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "changeset_id": "cs-019a2f00-1111-7222-8333-444455556666",
+  "effective_profile_lock_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "namespaces": [
+    "AGENTIC",
+    "FOUNDRY"
+  ],
+  "patches": [
+    {
+      "op": "replace",
+      "path": "/items/AGENTIC-42",
+      "value": {
+        "acceptance": [
+          {
+            "condition": {
+              "children": [],
+              "expression_digest": "40af524027ef8429db656f15146a42cf556fc1dea86bb83d84e2fb23840a6f46",
+              "op": "eq",
+              "ref": "repo.deployable_and_sellable",
+              "schema_version": "1.1",
+              "value": false
+            },
+            "gate_id": "g-schema",
+            "kind": "condition",
+            "required_verification": "verified_exact"
+          }
+        ],
+        "claimable": true,
+        "class": "feature",
+        "config_baseline": null,
+        "data_classification": "ecosystem_internal",
+        "definition_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "due": {
+          "at_utc": "2026-12-10T00:00:00Z",
+          "hard": false
+        },
+        "edges": [
+          {
+            "kind": "depends_on",
+            "min_disposition": "done",
+            "target": "AGENTIC-1"
+          }
+        ],
+        "effective_profile_lock_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "export_control": null,
+        "external_interface": null,
+        "fulfils": [],
+        "id": "AGENTIC-42",
+        "intake": {
+          "evidence_level": "A",
+          "record_ref": "record:spec@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "source": "changeset"
+        },
+        "kind": "code",
+        "lane": "ARCH-WORK",
+        "lane_policy": "standard",
+        "legacy_ids": [
+          "P1-02"
+        ],
+        "obligations": [
+          "AGENTIC-42/ob-01"
+        ],
+        "outcome": "All eleven Draft 2020-12 schemas and golden fixtures pass offline conformance.",
+        "owner_group": "AGENTIC",
+        "parent": null,
+        "participants": [
+          "FOUNDRY"
+        ],
+        "partner_profile": null,
+        "permanence": "reversible",
+        "repositories": [
+          "ordinantia"
+        ],
+        "requires": {
+          "estimate_hours": 2.0,
+          "features": [
+            "python3.12"
+          ],
+          "isolation": "shared",
+          "policy_tags": [
+            "compute_batch_allowed"
+          ],
+          "resource_class": "standard",
+          "shared_locks": []
+        },
+        "research_disposition": null,
+        "schema_version": "work_item.v1",
+        "severity": "P1",
+        "shards": [
+          "AGENTIC-42/ordinantia"
+        ],
+        "standing_envelope": null,
+        "target_kind": "code_repo",
+        "title": "Publish UWG v0.4 JSON Schema contracts",
+        "write_scope": [
+          "src/ordinantia/schemas/"
+        ]
+      }
+    }
+  ],
+  "pending_requests": [
+    "FOUNDRY"
+  ],
+  "plan_admission_attestation_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "schema_version": "plan_changeset.v1",
+  "template_id": "feature_programme",
+  "template_version": "1.0.0"
+}

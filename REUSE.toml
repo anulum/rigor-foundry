@@ -89,6 +89,16 @@ precedence = "closest"
 SPDX-FileCopyrightText = "1996-2026 Miroslav Šotek"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
+# The published plan example keeps the licence of ORDINANTIA.
+[[annotations]]
+path = [
+    "tests/fixtures/plan-changeset-1/plan_changeset.v1.json",
+    "tests/fixtures/plan-changeset-1/plan_changeset.v1.json.license",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "1996-2027 Miroslav Šotek"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
 # Hybrid tools: code taken over from another repository of the rights holder keeps that
 # repository's licence, by decision of the rights holder (2026-12-24). Exact paths only.
 # Decision record: sha256:6c9a2011437f5b0cd684db3bb7479451d25c07d8d0991751f0f41f34254364cd
