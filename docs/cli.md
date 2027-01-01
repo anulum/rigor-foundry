@@ -361,8 +361,9 @@ The axioms are compared in one of three ways:
   those three, or says that a proof may not depend on any axiom.
 
 The audit reads each job by itself: its steps, the local actions, the Make targets that it
-calls, and the scripts of the repository that any of them starts. A target that a script calls
-and a script that a Python script imports belong to them. A script is named by its path in the
+calls, the tasks of `pixi.toml` that it starts with `pixi run`, and the scripts of the repository
+that any of them starts. A target or a task that a script calls and a script that a Python script
+imports belong to them. A script is named by its path in the
 repository, or by a name in the folder of its step. A command that only reads a script, such as
 `mypy tools/gate.py`, starts nothing. A step or a job with
 `continue-on-error: true`, and a command with `|| true`, count for nothing. The same holds for a

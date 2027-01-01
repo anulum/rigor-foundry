@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Tier 0 repository view and row staging
@@ -76,9 +76,11 @@ TREE_EXCLUDES = ("*.lock", "*lock*.txt", "*lock.json", "CHANGELOG.md", "changelo
 """Pathspecs a whole-tree search leaves out: what the checker did, and change fragments."""
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Tier0View:
     """Everything one repository's markers read: committed texts and captured remote facts.
+
+    Two views are never compared, so each is a key of its own for what was found in it.
 
     Attributes
     ----------

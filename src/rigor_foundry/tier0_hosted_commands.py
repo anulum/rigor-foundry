@@ -7,11 +7,12 @@
 # RigorFoundry — what each hosted job of a repository runs
 """Return for each hosted job the commands whose failure ends it.
 
-A job runs its steps, the local actions that they use, the Make targets that they call and
-the scripts of the repository that any of these name, with the Make targets that a script
-calls and the scripts that a Python script imports. A step that may fail, a job that may
-fail and a command whose failure is thrown away with ``|| true`` prove nothing, so they are
-left out. Nothing is executed: a command behind a condition of the shell counts like any other.
+A job runs its steps, the local actions that they use, the Make targets and the Pixi tasks
+that they call and the scripts of the repository that any of these name, with the targets and
+tasks that a script calls and the scripts that a Python script imports. A step that may fail,
+a job that may fail and a command whose failure is thrown away with ``|| true`` prove nothing,
+so they are left out. Nothing is executed: a command behind a condition of the shell counts
+like any other.
 """
 
 from __future__ import annotations
@@ -23,8 +24,10 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from functools import cache, cached_property
 from typing import Final
+from weakref import WeakKeyDictionary
 
 from .tier0_make_recipes import enforced, recipes_run_by, with_included_files
+from .tier0_pixi_tasks import pixi_manifest, tasks_run_by
 from .tier0_started_programs import (
     as_line,
     programs,
@@ -46,6 +49,7 @@ _LISTED_WORDS: Final = re.compile(r"[\"'][ \t]*,\s*[\"']")
 _LONG_TEXTS: Final = re.compile(r"(\"{3}|'{3}).*?\1", re.DOTALL)
 """The docstrings of a Python script, which describe commands and run none."""
 
+_MAY_CALL: Final = re.compile(r"make|pixi", re.IGNORECASE)
 _FOLDER: Final = re.compile(r"\bcd[ \t]+[\"']?([\w./-]+)")
 _ELSEWHERE: Final = frozenset({".venv", "venv", "usr", "opt", "node_modules"})
 """Folders of programs that are not the repository's own."""
@@ -73,19 +77,40 @@ def hosted_jobs(view: Tier0View, *, python: bool = True) -> tuple[str, ...]:
         continuation on one line. A ``cd`` stands for the working directory of a step, and an
         action is one line with its inputs. A workflow that is not well-formed gives none.
     """
-    makefile = with_included_files(
-        evidence_text("Makefile", view.committed.show("Makefile")),
-        lambda path: evidence_text(path, view.committed.show(path)),
-    )
-    scripts = _Scripts(view)
     return tuple(
-        "\n".join(
-            one.text if python or one.runs is None else one.runs
-            for one in _all_it_starts([*map(scripts.commands, job)], makefile, scripts)
-        )
-        for text in view.workflows.values()
-        for job in _jobs(view, text)
+        "\n".join(one.text if python or one.runs is None else one.runs for one in commands)
+        for commands, _ in _walked(view)
     )
+
+
+def _walked(view: Tier0View) -> list[tuple[list[_Commands], frozenset[str]]]:
+    """Return for each hosted job everything that it runs, and the scripts among it.
+
+    Several rows ask for it, and a view never changes, so the jobs are read once for each.
+    """
+    if view not in _WALKED:
+        _WALKED[view] = [*_walk(view)]
+    return _WALKED[view]
+
+
+def _walk(view: Tier0View) -> Iterator[tuple[list[_Commands], frozenset[str]]]:
+    """Yield what :func:`_walked` keeps."""
+    committed = view.committed
+    makefile = with_included_files(
+        evidence_text("Makefile", committed.show("Makefile")),
+        lambda path: evidence_text(path, committed.show(path)),
+    )
+    manifest = pixi_manifest(committed.show("pixi.toml"), committed.show("pyproject.toml"))
+    scripts = _Scripts(view)
+
+    def called(calls: str) -> list[str]:
+        tasks = tasks_run_by(calls, manifest)
+        recipes = enforced(recipes_run_by(f"{calls}\n{tasks}", makefile))
+        return [*tasks.split("\n"), *recipes.split("\n")]
+
+    for text in view.workflows.values():
+        for job in _jobs(view, text):
+            yield _all_it_starts([*map(scripts.commands, job)], called, scripts)
 
 
 def _jobs(view: Tier0View, workflow: str) -> Iterator[list[str]]:
@@ -166,8 +191,8 @@ class _Commands:
     folders: frozenset[str] = frozenset()
     """The folders into which it goes."""
 
-    makes: str = ""
-    """The lines that may call Make."""
+    calls: str = ""
+    """The lines that may call Make or Pixi."""
 
     runs: str | None = None
     """What stands for the code of a Python script when only commands are asked for."""
@@ -220,7 +245,7 @@ class _Scripts:
             word = word.partition("/")[2]
         return word
 
-    def _starting(self, text: str, started: Iterable[str], makes: str) -> _Commands:
+    def _starting(self, text: str, started: Iterable[str], calls: str) -> _Commands:
         """Return a text with the scripts among the programs that it starts.
 
         A single word without an ending is a program of the system. Only with ``./`` in front
@@ -232,13 +257,13 @@ class _Scripts:
             self._known.intersection(map(self._path, paths)),
             self._inside.intersection(word.removeprefix("./") for word in paths),
             frozenset(posixpath.normpath(folder) for folder in _FOLDER.findall(text)),
-            makes,
+            calls,
         )
 
     def _commands(self, text: str) -> _Commands:
         """Return a text of shell commands with what it starts."""
-        makes = "\n".join(line for line in text.split("\n") if "make" in line.lower())
-        return self._starting(text, programs(text), makes)
+        calls = "\n".join(line for line in text.split("\n") if _MAY_CALL.search(line))
+        return self._starting(text, programs(text), calls)
 
     def _script(self, path: str) -> _Commands:
         """Return the commands of a script; a file without an ending needs a ``#!`` line."""
@@ -247,8 +272,8 @@ class _Scripts:
             code = _LISTED_WORDS.sub(" ", _LONG_TEXTS.sub("", evidence_text(path, text)))
             nodes = script_nodes(text)
             lines = [(as_line(words), certain) for words, certain in script_commands(nodes)]
-            makes = "\n".join(line for line, _ in lines)
-            told = self._starting(code, script_programs(nodes), makes)
+            calls = "\n".join(line for line, _ in lines)
+            told = self._starting(code, script_programs(nodes), calls)
             imported = self._known.intersection(_imported_by(path, nodes))
             runs = [line for line, certain in lines if certain]
             runs += [f"python {module}" for module in sorted(imported)]
@@ -264,18 +289,25 @@ class _Scripts:
         )
 
 
-def _all_it_starts(steps: list[_Commands], makefile: str, scripts: _Scripts) -> list[_Commands]:
-    """Return the steps of a job with the recipes and the scripts that they start.
+_WALKED: Final[WeakKeyDictionary[Tier0View, list[tuple[list[_Commands], frozenset[str]]]]] = (
+    WeakKeyDictionary()
+)
+"""What the hosted jobs of each view run, for as long as somebody holds the view."""
 
-    A script may start Make, a recipe may start a script, and a Python script may import
-    another one, so they are looked for until nothing new is found. A script stands in the
-    folders of whoever starts it.
+
+def _all_it_starts(
+    steps: list[_Commands], called: Callable[[str], list[str]], scripts: _Scripts
+) -> tuple[list[_Commands], frozenset[str]]:
+    """Return the steps of a job with what they start, and the scripts among it by their path.
+
+    ``called`` gives the lines that a text runs through Pixi and Make. A script may start
+    Make, a recipe may start a script, and a Python script may import another one, so they are
+    looked for until nothing new is found. A script stands in the folders of whoever starts it.
     """
     begun: dict[str, frozenset[str]] = {}
     while True:
-        makes = "\n".join(one.makes for one in (*steps, *map(scripts.read, begun)))
-        recipes = enforced(recipes_run_by(makes, makefile)).split("\n")
-        first = [*steps, *map(scripts.commands, recipes)]
+        calls = "\n".join(one.calls for one in (*steps, *map(scripts.read, begun)))
+        first = [*steps, *map(scripts.commands, called(calls))]
         found: dict[str, frozenset[str]] = {}
         for one, folders in [
             *((one, one.folders) for one in first),
@@ -284,7 +316,7 @@ def _all_it_starts(steps: list[_Commands], makefile: str, scripts: _Scripts) -> 
             for path in scripts.started_by(one, folders):
                 found[path] = found.get(path, scripts.read(path).folders) | folders
         if found == begun:
-            return [*first, *map(scripts.read, sorted(begun))]
+            return [*first, *map(scripts.read, sorted(begun))], frozenset(begun)
         begun = found
 
 

@@ -96,6 +96,8 @@ _CALLS: Final = re.compile(
 )
 """The functions of Python that take a command as one text, or word by word."""
 
+_VARIABLE: Final = re.compile(r"\$\{?(\w+)\}?")
+
 _SIGN: Final = re.compile(r"[;&|()\n`]")
 """A sign that ends a command for a shell."""
 
@@ -126,8 +128,13 @@ def programs(commands: str) -> Iterator[str]:
 
 
 def _launcher(word: str) -> str:
-    """Return the launcher that a word names, one name for each kind, or nothing."""
+    """Return the launcher that a word names, one name for each kind, or nothing.
+
+    A variable stands for the launcher whose name it has, such as ``$pixi`` or ``$PYTHON``.
+    """
     name = posixpath.basename(word)
+    if variable := _VARIABLE.fullmatch(name):
+        name = variable[1].lower()
     if _PYTHON.fullmatch(name):
         return "python"
     if _SHELL.fullmatch(name):
@@ -191,6 +198,8 @@ def _word(node: ast.expr) -> str:
         case ast.Constant(value=str(text)):
             return text
         case ast.Attribute(attr="executable"):
+            return "python"
+        case ast.Name(id=name) if _PYTHON.fullmatch(name.lower()):
             return "python"
         case ast.List() | ast.Tuple() | ast.Dict() | ast.Set():
             return "?"

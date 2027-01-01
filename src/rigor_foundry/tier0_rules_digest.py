@@ -38,6 +38,7 @@ RULE_MODULES: Final = (
     "tier0_hosted_commands",
     "tier0_lean",
     "tier0_make_recipes",
+    "tier0_pixi_tasks",
     "tier0_published_crates",
     "tier0_release_tags",
     "tier0_repository",
