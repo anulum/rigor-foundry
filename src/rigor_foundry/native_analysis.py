@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — native tree-sitter analysis
@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import hashlib
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -17,9 +16,10 @@ from types import MappingProxyType
 from typing import Any, Final
 
 from .candidate_anchor import TrackedBlobAnchor
-from .git_inventory import GitInventory, TrackedFile
+from .git_inventory import GitInventory
 from .models import AuditPolicy, Candidate, Confidence
 from .rule_guidance import RuleGuidance
+from .source_file import SourceFile
 
 # Fixed rule guidance, the single source for the candidates below and the rule catalogue.
 RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
@@ -299,14 +299,6 @@ def _load_routes() -> dict[str, tuple[Any, _Matcher]] | None:
     }
 
 
-def _line_evidence(item: TrackedFile, line: int) -> str:
-    """Return content-addressed evidence without copying repository source."""
-    lines = (item.text or "").splitlines()
-    content = lines[line - 1] if 0 < line <= len(lines) else ""
-    line_digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
-    return f"file_sha256={item.content_digest}; line_sha256={line_digest}"
-
-
 def _findings(root: Any, matcher: _Matcher) -> list[tuple[int, str, _NativeRule]]:
     """Return (line, symbol, rule) for every node the matcher accepts."""
     results: list[tuple[int, str, _NativeRule]] = []
@@ -352,6 +344,7 @@ def scan_native(
             continue
         parser, matcher = route
         tree = parser.parse(item.text.encode("utf-8"))
+        source = SourceFile(item)
         for line, symbol, rule in sorted(
             _findings(tree.root_node, matcher), key=lambda finding: (finding[0], finding[1])
         ):
@@ -361,7 +354,7 @@ def scan_native(
                     rule_id=rule.rule_id,
                     anchor=TrackedBlobAnchor.build(item, line_start=line),
                     symbol=symbol,
-                    evidence=_line_evidence(item, line),
+                    evidence=source.line_evidence(line),
                     confidence=rule.confidence,
                     rationale=rule.rationale,
                     verification=rule.verification,

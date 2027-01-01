@@ -14,6 +14,7 @@ import hashlib
 from functools import cached_property
 
 from .git_inventory import TrackedFile
+from .line_numbers import text_lines
 from .python_syntax import SyntaxNodes
 
 
@@ -35,7 +36,23 @@ class SourceFile:
     @cached_property
     def lines(self) -> list[str]:
         """The lines of the file without their ends, none for a file without text."""
-        return (self.item.text or "").splitlines()
+        return text_lines(self.item.text or "")
+
+    def line_sha256(self, line: int) -> str:
+        """Return the SHA-256 of one line without its end.
+
+        Parameters
+        ----------
+        line : int
+            The number of the line, from 1. A number outside the file names an empty line.
+
+        Returns
+        -------
+        str
+            The digest of the line in UTF-8, as 64 hexadecimal digits.
+        """
+        content = self.lines[line - 1] if 0 < line <= len(self.lines) else ""
+        return hashlib.sha256(content.encode("utf-8")).hexdigest()
 
     def line_evidence(self, line: int) -> str:
         """Return the identities of the file and of one line, without the text of the line.
@@ -50,9 +67,7 @@ class SourceFile:
         str
             ``file_sha256=...; line_sha256=...``
         """
-        content = self.lines[line - 1] if 0 < line <= len(self.lines) else ""
-        digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
-        return f"file_sha256={self.item.content_digest}; line_sha256={digest}"
+        return f"file_sha256={self.item.content_digest}; line_sha256={self.line_sha256(line)}"
 
     @cached_property
     def _parsed(self) -> ast.Module | SyntaxError | None:

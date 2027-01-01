@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — classified coverage-residual contracts
@@ -20,6 +20,7 @@ from typing import Final, Literal, cast
 
 from .audit_primitives import require_mapping, require_string, require_string_tuple
 from .import_guard import DynamicImportPolicy, forbidden_imports
+from .line_numbers import LineNumbers
 
 COVERAGE_RESIDUAL_SCHEMA_VERSION: Final = "1.2"
 DEFAULT_COVERAGE_RESIDUAL_MANIFEST: Final = Path("coverage-residuals.json")
@@ -358,8 +359,7 @@ def _symbol_source(text: str, symbol: str, path: Path) -> str:
         if selected is None:
             raise ValueError(f"coverage residual symbol is unavailable: {path}:{symbol}")
     end_lineno = cast(int, selected.end_lineno)
-    lines = text.splitlines(keepends=True)
-    return "".join(lines[selected.lineno - 1 : end_lineno])
+    return LineNumbers(text).span(selected.lineno, end_lineno)
 
 
 def _verification_error(root: Path, reference: str) -> str | None:

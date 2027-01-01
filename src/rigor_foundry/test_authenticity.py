@@ -21,6 +21,7 @@ from typing import Final
 from .candidate_anchor import TrackedBlobAnchor
 from .git_inventory import GitInventory
 from .language_capabilities import is_test_path
+from .line_numbers import text_lines
 from .models import AuditPolicy, Candidate, Confidence
 from .python_syntax import SyntaxNodes
 from .python_test_functions import collect_test_functions
@@ -147,7 +148,7 @@ class _TextRule:
             text = text.casefold()
         present = [word for word in self.words if word in text]
         if present and self.expression.flags & re.IGNORECASE:
-            lines = text.splitlines()
+            lines = text_lines(text)
         numbers = {
             number
             for word in present

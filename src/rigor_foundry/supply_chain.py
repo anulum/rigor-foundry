@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — supply-chain candidate scanner
@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -19,8 +18,10 @@ from typing import Final
 
 from .candidate_anchor import TrackedBlobAnchor
 from .git_inventory import GitInventory, TrackedFile
+from .line_numbers import text_lines
 from .models import AuditPolicy, Candidate, Confidence
 from .rule_guidance import RuleGuidance
+from .source_file import SourceFile
 
 # Fixed rule guidance, the single source for the candidates below and the rule catalogue.
 RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
@@ -89,14 +90,6 @@ _VCS_URL = _Signal(
 )
 
 
-def _line_evidence(item: TrackedFile, line: int) -> str:
-    """Return content-addressed evidence without copying repository source."""
-    lines = (item.text or "").splitlines()
-    content = lines[line - 1] if 0 < line <= len(lines) else ""
-    line_digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
-    return f"file_sha256={item.content_digest}; line_sha256={line_digest}"
-
-
 def _is_requirements_file(path: str) -> bool:
     """Return whether a tracked path is a Python requirement specification file."""
     pure = PurePosixPath(path)
@@ -106,11 +99,20 @@ def _is_requirements_file(path: str) -> bool:
 
 
 def _logical_lines(text: str) -> list[tuple[int, str]]:
-    """Join backslash-continued physical lines, keeping each block's first line."""
+    """Join backslash-continued physical lines, keeping each block's first line.
+
+    pip ends a line also at a form feed and the like, so what stands behind one is read as a
+    line of its own, under the number that an editor shows for both.
+    """
     results: list[tuple[int, str]] = []
     start: int | None = None
     buffer = ""
-    for lineno, line in enumerate(text.splitlines(), start=1):
+    lines = (
+        (number, line)
+        for number, physical in enumerate(text_lines(text), start=1)
+        for line in physical.splitlines() or [""]
+    )
+    for lineno, line in lines:
         if start is None:
             start = lineno
         if line.endswith("\\"):
@@ -128,6 +130,7 @@ def _file_candidates(item: TrackedFile) -> tuple[Candidate, ...]:
     """Collect supply-chain candidates from one tracked requirement file."""
     if item.text is None or not _is_requirements_file(item.path):
         return ()
+    source = SourceFile(item)
     logical = _logical_lines(item.text)
     hash_mode = any("--hash=" in text for _, text in logical)
     findings: list[tuple[int, _Signal]] = []
@@ -145,7 +148,7 @@ def _file_candidates(item: TrackedFile) -> tuple[Candidate, ...]:
             rule_id=signal.rule_id,
             anchor=TrackedBlobAnchor.build(item, line_start=lineno),
             symbol=signal.symbol,
-            evidence=_line_evidence(item, lineno),
+            evidence=source.line_evidence(lineno),
             confidence=signal.confidence,
             rationale=signal.rationale,
             verification=signal.verification,

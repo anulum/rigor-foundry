@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — native tree-sitter analysis tests
@@ -25,7 +25,6 @@ from rigor_foundry.git_inventory import load_git_inventory
 from rigor_foundry.models import AuditPolicy, Candidate
 from rigor_foundry.native_analysis import (
     _import_grammars,
-    _line_evidence,
     _match_c,
     _match_go,
     _match_javascript,
@@ -207,7 +206,3 @@ def test_matchers_defensive_guards_and_evidence_edges(tmp_path: Path) -> None:
     policy_path = repository.write_policy()
     repository.commit()
     assert _scan(repository, policy_path) == ()
-    item = next(
-        item for item in load_git_inventory(repository.root).files if item.text is not None
-    )
-    assert _line_evidence(item, 9999).startswith("file_sha256=")

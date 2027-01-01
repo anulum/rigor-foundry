@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — tests of addendum generation records, their binding and their replay
@@ -63,6 +63,7 @@ REVIEWED_CLOSURE = (
     "ignored_inventory",
     "jcs",
     "language_capabilities",
+    "line_numbers",
     "locked_repository",
     "lockfile_digests",
     "lockfile_json",

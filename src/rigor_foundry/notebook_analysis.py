@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-from bisect import bisect_left
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
@@ -21,6 +20,7 @@ from typing import Final, NoReturn, cast
 from .candidate_anchor import TrackedBlobAnchor
 from .file_rules import python_judges
 from .git_inventory import GitInventory, TrackedFile
+from .line_numbers import LineNumbers
 from .models import AuditPolicy, Candidate
 from .rule_families import FileJudge
 from .rule_guidance import RuleGuidance
@@ -96,7 +96,7 @@ class _JsonCursor:
     def __init__(self, text: str) -> None:
         self._text = text
         self._position = 0
-        self._newlines = tuple(index for index, character in enumerate(text) if character == "\n")
+        self._numbers = LineNumbers(text)
         self._decoder = json.JSONDecoder(parse_constant=_reject_constant)
         self.tokens: dict[_JsonPath, _StringToken] = {}
 
@@ -200,7 +200,7 @@ class _JsonCursor:
             self._position += 1
 
     def _line(self, position: int) -> int:
-        return bisect_left(self._newlines, max(0, min(position, len(self._text)))) + 1
+        return self._numbers.at(position)
 
     def _fail(self, reason: str) -> NoReturn:
         raise _NotebookFormatError(reason, self._line(self._position))
@@ -411,20 +411,13 @@ def _reanchor(item: TrackedFile, cell: _CellSource, candidate: Candidate) -> Can
 
 def _span_digest(item: TrackedFile, line_start: int, line_end: int) -> str:
     """Return the SHA-256 of the exact physical notebook lines in one anchor."""
-    lines = (item.text or "").splitlines(keepends=True)
-    payload = "".join(lines[line_start - 1 : line_end]).encode("utf-8")
+    payload = LineNumbers(item.text or "").span(line_start, line_end).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()
-
-
-def _bounded_line(item: TrackedFile, line: int) -> int:
-    """Clamp a parser location to the addressable notebook blob line range."""
-    count = max(1, len((item.text or "").splitlines()))
-    return max(1, min(line, count))
 
 
 def _issue_candidate(item: TrackedFile, error: _NotebookFormatError) -> Candidate:
     """Represent incomplete notebook analysis as a fail-closed governance candidate."""
-    line = _bounded_line(item, error.line)
+    line = error.line
     return Candidate.build(
         category="governance",
         rule_id="GV005-unscanned-jupyter-notebook",

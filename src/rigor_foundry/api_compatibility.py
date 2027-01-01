@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import ast
-import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -115,13 +114,6 @@ class _ManifestSurface:
 def _surface_digest(path: str, exports: tuple[str, ...]) -> str:
     """Bind a source path to its sorted unique public names."""
     return canonical_digest({"path": path, "exports": list(exports)})
-
-
-def _line_digest(item: TrackedFile, line: int) -> str:
-    """Return the SHA-256 of one exact declaration line."""
-    lines = (item.text or "").splitlines()
-    content = lines[line - 1] if 0 < line <= len(lines) else ""
-    return hashlib.sha256(content.encode("utf-8")).hexdigest()
 
 
 def _root_name(expression: ast.expr) -> str | None:
@@ -370,7 +362,7 @@ def _candidate(
 ) -> Candidate:
     """Build one digest-only declaration-binding candidate."""
     fields = {
-        "declaration_line_sha256": _line_digest(surface.item, surface.line_start),
+        "declaration_line_sha256": SourceFile(surface.item).line_sha256(surface.line_start),
         "declared_count": str(len(surface.exports or ())),
         "declared_surface_sha256": surface.digest,
         "file_sha256": surface.item.content_digest,

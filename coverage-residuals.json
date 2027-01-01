@@ -417,7 +417,7 @@
       "classification": "runtime-invariant",
       "source_path": "src/rigor_foundry/workflow_yaml.py",
       "symbol": "_EventReader.value",
-      "guard": "raise WorkflowFormatError(\"expected-yaml-value\", _line(event))",
+      "guard": "raise WorkflowFormatError(\"expected-yaml-value\", self.line(event))",
       "owner": "workflow-analysis",
       "rationale": "The supported SafeLoader event parser supplies scalar, mapping-start, sequence-start or alias events at value positions; document and collection terminators are consumed by their owning reader loops. Malformed public YAML refuses before an unexpected value event is supplied. No supported public input has demonstrated this retained fallback; constructed events or a replaced parser would simulate the production boundary.",
       "public_verification": [
@@ -430,9 +430,9 @@
         "a supported public YAML input reaches the unexpected-event fallback",
         "workflow document or collection event consumption changes"
       ],
-      "reviewed_on": "2026-12-26",
-      "review_by": "2027-01-25",
-      "source_digest": "d569373c739b5923fbdbe630f9c6b63b17efb220e35a3c9f5fce7804d4a9c1e9"
+      "reviewed_on": "2027-01-01",
+      "review_by": "2027-01-31",
+      "source_digest": "bfb57d5ad19b4707a6c4a083e77cd04db95d60933ab10a473834568df9c0bda7"
     }
   ],
   "negative_searches": [

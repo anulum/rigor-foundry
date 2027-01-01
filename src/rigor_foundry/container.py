@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — container-image hardening candidate scanner
@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -19,8 +18,10 @@ from typing import Final
 
 from .candidate_anchor import TrackedBlobAnchor
 from .git_inventory import GitInventory, TrackedFile
+from .line_numbers import text_lines
 from .models import AuditPolicy, Candidate, Confidence
 from .rule_guidance import RuleGuidance
+from .source_file import SourceFile
 
 # Fixed rule guidance, the single source for the candidates below and the rule catalogue.
 RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
@@ -84,14 +85,6 @@ _ROOT_RUNTIME = _Signal(
 )
 
 
-def _line_evidence(item: TrackedFile, line: int) -> str:
-    """Return content-addressed evidence without copying repository source."""
-    lines = (item.text or "").splitlines()
-    content = lines[line - 1] if 0 < line <= len(lines) else ""
-    line_digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
-    return f"file_sha256={item.content_digest}; line_sha256={line_digest}"
-
-
 def _is_dockerfile(path: str) -> bool:
     """Return whether a tracked path is a Docker or OCI build recipe."""
     name = PurePosixPath(path).name.lower()
@@ -107,7 +100,7 @@ def _instructions(text: str) -> list[tuple[int, str]]:
     results: list[tuple[int, str]] = []
     start: int | None = None
     buffer = ""
-    for lineno, raw in enumerate(text.splitlines(), start=1):
+    for lineno, raw in enumerate(text_lines(text), start=1):
         line = raw.strip()
         if buffer == "" and (not line or line.startswith("#")):
             continue
@@ -150,6 +143,7 @@ def _file_candidates(item: TrackedFile) -> tuple[Candidate, ...]:
     """Collect container-hardening candidates from one tracked Dockerfile."""
     if item.text is None or not _is_dockerfile(item.path):
         return ()
+    source = SourceFile(item)
     instructions = _instructions(item.text)
     from_lines = [
         (lineno, *_parse_from(text)) for lineno, text in instructions if _directive(text) == "FROM"
@@ -176,7 +170,7 @@ def _file_candidates(item: TrackedFile) -> tuple[Candidate, ...]:
             rule_id=signal.rule_id,
             anchor=TrackedBlobAnchor.build(item, line_start=lineno),
             symbol=signal.symbol,
-            evidence=_line_evidence(item, lineno),
+            evidence=source.line_evidence(lineno),
             confidence=signal.confidence,
             rationale=signal.rationale,
             verification=signal.verification,

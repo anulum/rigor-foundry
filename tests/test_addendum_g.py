@@ -522,7 +522,7 @@ def test_explicit_revision_and_reuse_lists(checkout: tuple[Path, Row]) -> None:
     manifest.write_text(manifest.read_text().replace('"example"', '"Example__Test"'))
     reuse = root / "REUSE.toml"
     reuse.write_text(
-        '# Metadata\n[[annotations]] # project licence\npath=["**"]\n'
+        '# Meta\u2028data\n[[annotations]] # project licence\npath=["**"]\n'
         'SPDX-License-Identifier=["AGPL-3.0-or-later", "LicenseRef-Custom_1"]\n'
     )
     current = commit()

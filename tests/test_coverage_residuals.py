@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — classified coverage-residual tests
@@ -519,3 +519,12 @@ def test_future_review_missing_search_file_and_invalid_root_are_reported(
         "canonical repository-relative path" in error
         for error in coverage_residual_errors(root, Path("/absolute.json"))
     )
+
+
+def test_a_form_feed_above_a_symbol_changes_no_source_digest(tmp_path: Path) -> None:
+    """The digest covers the lines that Python names, and a form feed does not end one."""
+    root = _copy_contract(tmp_path)
+    source = root / "src/rigor_foundry/adapter_runtime.py"
+    text = source.read_text(encoding="utf-8")
+    source.write_text(f"# \f above\n{text}", encoding="utf-8")
+    assert coverage_residual_errors(root) == ()

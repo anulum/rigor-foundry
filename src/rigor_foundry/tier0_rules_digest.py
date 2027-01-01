@@ -25,6 +25,7 @@ RULE_MODULES: Final = (
     "conformance",
     "jcs",
     "language_capabilities",
+    "line_numbers",
     "model_primitives",
     "release_commit",
     "release_identity",

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Cargo lockfile classification witnesses
@@ -446,3 +446,12 @@ def test_a_git_source_that_urllib_cannot_split_refuses_the_lockfile() -> None:
     source = 'source = "git+git://127.0.0.1:19420/vcs-lib.git?rev='
     assert text.count(source) == 1
     assert _refusal(text.replace(source, source.replace("://", "://[", 1))) == "unparseable"
+
+
+def test_a_separator_in_a_comment_moves_no_entry() -> None:
+    """TOML ends a line only at a line feed, so an entry keeps the line that an editor shows."""
+    text = _text(V4)
+    before = {key: entry.line for key, entry in _entries(text).items()}
+    first, rest = text.split("\n", 1)
+    after = {key: entry.line for key, entry in _entries(f"{first} \x85\u2028\n{rest}").items()}
+    assert after == before

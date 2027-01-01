@@ -44,6 +44,7 @@ from .conformance import (
 from .effective_profile import EffectiveProfileLock
 from .git_provenance import GitRunner
 from .language_capabilities import language_titles
+from .line_numbers import text_lines
 from .model_primitives import require_digest
 from .public_licence import (
     captured_visibility,
@@ -299,7 +300,7 @@ def _annotation_licenses(text: str, baseline: tuple[str, ...]) -> dict[str, str]
     annotations = tomllib.loads(text)["annotations"]
     lines = [
         n
-        for n, line in enumerate(text.splitlines(), 1)
+        for n, line in enumerate(text_lines(text), 1)
         if re.fullmatch(r"\s*\[\[\s*annotations\s*\]\]\s*(?:#.*)?", line)
     ]
     licenses: dict[str, str] = {}

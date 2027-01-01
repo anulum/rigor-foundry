@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — documentation, claims, and IP candidate scanner
@@ -22,8 +22,10 @@ from .audit_primitives import require_mapping, require_string
 from .candidate_anchor import TrackedBlobAnchor
 from .git_inventory import GitInventory, TrackedFile
 from .language_capabilities import repository_path_under_roots, suffixes_with
+from .line_numbers import text_lines
 from .models import AuditPolicy, Candidate
 from .rule_guidance import RuleGuidance
+from .source_file import SourceFile
 
 # Fixed rule guidance, the single source for the candidates below and the rule catalogue.
 RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
@@ -74,11 +76,9 @@ class _ProjectIdentity:
 
 def _line_evidence(item: TrackedFile, line: int, **identities: str) -> str:
     """Return bounded content identities for one exact tracked line."""
-    lines = (item.text or "").splitlines()
-    content = lines[line - 1] if lines else ""
     fields = {
         "file_sha256": item.content_digest,
-        "line_sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(),
+        "line_sha256": SourceFile(item).line_sha256(line),
         **{
             f"{name}_sha256": hashlib.sha256(value.encode("utf-8")).hexdigest()
             for name, value in identities.items()
@@ -91,7 +91,7 @@ def _has_spdx_header(text: str) -> bool:
     """Return whether the bounded leading header declares an SPDX licence."""
     return any(
         stripped.startswith(_COMMENT_PREFIXES) and _SPDX_MARKER in stripped
-        for line in text.splitlines()[:_HEADER_LINE_LIMIT]
+        for line in text_lines(text)[:_HEADER_LINE_LIMIT]
         if (stripped := line.lstrip())
     )
 
@@ -172,7 +172,7 @@ def _documentation_candidates(
     pattern = _version_pattern(identity.name)
     stale_lines = tuple(
         lineno
-        for lineno, line in enumerate(item.text.splitlines(), start=1)
+        for lineno, line in enumerate(text_lines(item.text), start=1)
         if any(match.group("version") != identity.version for match in pattern.finditer(line))
     )
     return tuple(

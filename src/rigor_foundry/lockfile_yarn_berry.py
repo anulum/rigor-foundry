@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Yarn 2+ lockfile classification
@@ -39,6 +39,7 @@ import re
 from typing import Final
 from urllib.parse import parse_qs, unquote
 
+from .line_numbers import text_lines
 from .lockfile_digests import DigestReading, missing_digest, read_hex_digest
 from .lockfile_forms import (
     FULL_COMMIT,
@@ -71,7 +72,6 @@ _PLAIN_KEY: Final = re.compile(
     r"(?:[ \t]*(?![,\][{}:# \t\r\n])[^\n\r\u2028\u2029])*"
 )
 _LONG_KEY: Final = 1024
-_LINE_BREAK: Final = re.compile("\r\n|[\r\n\x85\u2028\u2029]")
 
 
 def _name_and_reference(descriptor: str) -> tuple[str, str]:
@@ -323,7 +323,7 @@ def _key_line(lines: list[str], key: str, field_line: int) -> int:
     Parameters
     ----------
     lines : list[str]
-        The lockfile's lines, split at YAML line breaks.
+        The lockfile's lines.
     key : str
         The entry's key as parsed.
     field_line : int
@@ -400,7 +400,7 @@ def classify_yarn_berry_lockfile(
         raise LockfileRefusal("unparseable")
     root = document.mapping()
     metadata = _metadata(root)
-    lines = _LINE_BREAK.split(text)
+    lines = text_lines(text)
     seen: set[str] = set()
     entries: list[LockedEntry] = []
     for key, value in document.pairs:

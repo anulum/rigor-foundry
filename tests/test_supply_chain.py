@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — supply-chain scanner tests
@@ -19,7 +19,6 @@ from rigor_foundry.git_inventory import load_git_inventory
 from rigor_foundry.models import AuditPolicy, Candidate
 from rigor_foundry.supply_chain import (
     _is_requirements_file,
-    _line_evidence,
     _logical_lines,
     scan_supply_chain,
 )
@@ -140,14 +139,6 @@ def test_logical_lines_join_continuations_including_trailing_backslash() -> None
     assert joined[1][1] == "b==2"
     # A file whose final line ends with a continuation still emits the trailing block.
     assert _logical_lines("a==1 \\\n") == [(1, "a==1 ")]
-
-
-def test_line_evidence_is_bounded_beyond_the_file(tmp_path: Path) -> None:
-    """Evidence for a line past the end of the file stays content-addressed."""
-    repository = GitRepository.create(tmp_path / "repository")
-    repository.write_text("requirements/app.txt", "requests==2.31.0\n")
-    repository.commit()
-    item = next(
-        item for item in load_git_inventory(repository.root).files if item.text is not None
-    )
-    assert _line_evidence(item, 9999).startswith("file_sha256=")
+    # pip ends a line at a form feed too. Both parts stand on the same line of the file.
+    assert _logical_lines("a==1\fb==2\nc==3\n") == [(1, "a==1"), (1, "b==2"), (2, "c==3")]
+    assert _logical_lines("a==1\n\nb==2\n") == [(1, "a==1"), (2, ""), (3, "b==2")]

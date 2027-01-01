@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Tier 0 v2 SARIF tests
@@ -184,3 +184,11 @@ def test_an_unborn_head_is_named_in_the_message() -> None:
     """A result measured on an unborn head says so."""
     finding = _run(tier0_sarif(_result(""), _profile()))["results"][0]
     assert finding["message"]["text"] == "Tier 0 v2 row F01 is gap for demo at an unborn head."
+
+
+def test_a_separator_in_a_profile_moves_no_row() -> None:
+    """JSON allows U+2028 in a string, and a row keeps the line that an editor shows."""
+    first, rest = TEXT.split("\n", 1)
+    moved = profile_anchor("configs/tier0.json", f'{first}\n"note": "a\u2028b",\n{rest}')
+    plain = profile_anchor("configs/tier0.json", TEXT)
+    assert moved.lines == {row: line + 1 for row, line in plain.lines.items()}

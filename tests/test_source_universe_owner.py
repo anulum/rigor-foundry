@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — complete actual source universe tests
@@ -494,9 +494,9 @@ def test_region_rule_and_decision_relations_consume_the_actual_owner_budget(
         for limits, rules, decisions in (
             (implementation_budget(max_rules=1), ("rule-a", "rule-b"), ()),
             (
-                implementation_budget(max_references=512),
+                implementation_budget(max_references=1024),
                 (),
-                tuple(f"decision-{index:04d}" for index in range(512)),
+                tuple(f"decision-{index:04d}" for index in range(1024)),
             ),
         ):
             with owner(selected, budget=limits) as actual:

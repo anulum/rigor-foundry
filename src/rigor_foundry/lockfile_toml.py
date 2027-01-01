@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — the TOML package array shared by Cargo and Poetry lockfiles
@@ -18,6 +18,7 @@ import tomllib
 from collections import Counter
 from typing import Final
 
+from .line_numbers import text_lines
 from .lockfile_model import LockfileRefusal
 
 _HEADER: Final = "[[package]]"
@@ -140,7 +141,7 @@ def header_lines(text: str, packages: list[dict[str, object]]) -> list[int]:
         ``unparseable`` unless every header is followed by its ``name`` and ``version`` lines as
         quoted strings, so a missing or non-string name or version refuses the file here.
     """
-    lines = text.splitlines()
+    lines = text_lines(text)
     headers = [index + 1 for index, line in enumerate(lines) if line == _HEADER]
     if len(headers) != len(packages):
         raise LockfileRefusal("unparseable")

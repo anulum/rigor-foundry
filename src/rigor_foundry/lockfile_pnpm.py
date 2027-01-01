@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — pnpm lockfile classification
@@ -31,10 +31,10 @@ from __future__ import annotations
 
 import json
 import posixpath
-import re
 from collections.abc import Mapping
 from typing import Final
 
+from .line_numbers import text_lines
 from .lockfile_forms import path_escapes, unknown_entry
 from .lockfile_model import EntryFinding, LockedEntry, LockfileRefusal
 from .lockfile_pnpm_config import (
@@ -59,7 +59,6 @@ _DEPENDENCY_GROUPS: Final = (
 )
 _PATCH_HASH: Final = "(patch_hash="
 _LONG_KEY: Final = 1024
-_LINE_BREAK: Final = re.compile("\r\n|[\r\n\x85  ]")
 
 Notes = tuple[tuple[str, str], ...]
 
@@ -315,7 +314,7 @@ def _document_entries(
     if prefix and version != "9.0":
         raise LockfileRefusal("unsupported-version")
     registry: PnpmRegistryDeclaration = pnpm_registry_declaration(version, npmrc_hosts, workspace)
-    lines = _LINE_BREAK.split(document)
+    lines = text_lines(document)
     packages = dict(_section(root, "packages"))
     patched = _snapshot_patches(root, packages) if version == "9.0" else {}
     patches = _Patches(root, workspace, lock_dir)

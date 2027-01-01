@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Tier 0 v2 results as SARIF
@@ -29,6 +29,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
+from .line_numbers import text_lines
 from .render_output import json_document
 from .sarif import SARIF_SCHEMA_URI, SARIF_VERSION
 from .tier0_profile import Tier0Profile, Tier0Row
@@ -71,7 +72,7 @@ def profile_anchor(path: str, text: str) -> ProfileAnchor:
         The first line that names each row's id.
     """
     lines: dict[str, int] = {}
-    for number, line in enumerate(text.splitlines(), start=1):
+    for number, line in enumerate(text_lines(text), start=1):
         for match in _ROW_ID_LINE.finditer(line):
             lines.setdefault(match.group(1), number)
     return ProfileAnchor(path=path, lines=lines)

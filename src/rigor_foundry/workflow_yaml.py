@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — bounded GitHub Actions YAML representation
@@ -26,6 +26,8 @@ from yaml.events import (
     SequenceStartEvent,
     StreamEndEvent,
 )
+
+from .line_numbers import LineNumbers
 
 MAX_WORKFLOW_BYTES = 1_048_576
 MAX_WORKFLOW_EVENTS = 8_192
@@ -98,24 +100,28 @@ class WorkflowValue:
         return self.text
 
 
-def _line(event: Event, *, end: bool = False) -> int:
-    """Return an inclusive source line from a native parser event mark."""
-    # SafeLoader's native events always carry the pure-Python source Mark.
-    mark = cast(Mark, event.end_mark if end else event.start_mark)
-    return max(1, mark.line + (0 if end and mark.column == 0 else 1))
-
-
 class _EventReader:
     """Consume a bounded single YAML document with backward acyclic aliases."""
 
     def __init__(self, text: str, limits: YamlLimits = WORKFLOW_YAML_LIMITS) -> None:
         """Open a parser only; never call a YAML object constructor."""
         self.loader = SafeLoader(text)
+        self.numbers = LineNumbers(text)
         self.limits = limits
         self.events = 0
         self.aliases = 0
         self.anchors: dict[str, WorkflowValue] = {}
         self.anchor_names: set[str] = set()
+
+    def line(self, event: Event, *, end: bool = False) -> int:
+        """Return an inclusive source line from a native parser event mark.
+
+        The parser's own number also counts U+0085, U+2028 and U+2029, which YAML 1.1 takes for
+        the end of a line.
+        """
+        # SafeLoader's native events always carry the pure-Python source Mark.
+        mark = cast(Mark, event.end_mark if end else event.start_mark)
+        return self.numbers.at(mark.index - (1 if end and mark.column == 0 else 0))
 
     def event(self) -> Event:
         """Read one event and enforce the allocation budget before building nodes."""
@@ -124,36 +130,36 @@ class _EventReader:
         event = read_event()
         self.events += 1
         if self.events > self.limits.max_events:
-            raise WorkflowFormatError("yaml-event-limit", _line(event))
+            raise WorkflowFormatError("yaml-event-limit", self.line(event))
         if not self.limits.references_and_tags and (
             isinstance(event, AliasEvent)
             or getattr(event, "anchor", None) is not None
             or getattr(event, "tag", None) is not None
         ):
-            raise WorkflowFormatError("unsupported-yaml-reference-or-tag", _line(event))
+            raise WorkflowFormatError("unsupported-yaml-reference-or-tag", self.line(event))
         return event
 
     def value(self, event: Event, depth: int = 0) -> WorkflowValue:
         """Build one typed value while checking depth, tags, keys and aliases."""
         if depth > MAX_WORKFLOW_DEPTH:
-            raise WorkflowFormatError("yaml-depth-limit", _line(event))
+            raise WorkflowFormatError("yaml-depth-limit", self.line(event))
         if isinstance(event, AliasEvent):
             self.aliases += 1
             if self.aliases > MAX_WORKFLOW_ALIASES:
-                raise WorkflowFormatError("yaml-alias-limit", _line(event))
+                raise WorkflowFormatError("yaml-alias-limit", self.line(event))
             if event.anchor not in self.anchors:
-                raise WorkflowFormatError("unresolved-or-cyclic-alias", _line(event))
+                raise WorkflowFormatError("unresolved-or-cyclic-alias", self.line(event))
             return self.anchors[event.anchor]
         # PyYAML's parser gives a node where one belongs, or raises an error of its own.
         if not isinstance(
             event, (ScalarEvent, MappingStartEvent, SequenceStartEvent)
         ):  # pragma: no cover
-            raise WorkflowFormatError("expected-yaml-value", _line(event))
+            raise WorkflowFormatError("expected-yaml-value", self.line(event))
         if event.tag is not None and event.tag not in _TAGS:
-            raise WorkflowFormatError("unsupported-yaml-tag", _line(event))
+            raise WorkflowFormatError("unsupported-yaml-tag", self.line(event))
         if event.anchor is not None:
             if event.anchor in self.anchor_names:
-                raise WorkflowFormatError("duplicate-yaml-anchor", _line(event))
+                raise WorkflowFormatError("duplicate-yaml-anchor", self.line(event))
             self.anchor_names.add(event.anchor)
         if event.tag is not None:
             expected = (
@@ -164,17 +170,19 @@ class _EventReader:
                 else _TAGS.difference({"tag:yaml.org,2002:seq", "tag:yaml.org,2002:map"})
             )
             if event.tag not in expected:
-                raise WorkflowFormatError("yaml-tag-shape-mismatch", _line(event))
-        line = _line(event)
+                raise WorkflowFormatError("yaml-tag-shape-mismatch", self.line(event))
+        line = self.line(event)
         if isinstance(event, ScalarEvent):
-            result = WorkflowValue("scalar", line, _line(event, end=True), text=event.value)
+            result = WorkflowValue("scalar", line, self.line(event, end=True), text=event.value)
         elif isinstance(event, SequenceStartEvent):
             items: list[WorkflowValue] = []
             child = self.event()
             while not isinstance(child, SequenceEndEvent):
                 items.append(self.value(child, depth + 1))
                 child = self.event()
-            result = WorkflowValue("sequence", line, _line(child, end=True), items=tuple(items))
+            result = WorkflowValue(
+                "sequence", line, self.line(child, end=True), items=tuple(items)
+            )
         else:
             pairs: dict[str, WorkflowValue] = {}
             child = self.event()
@@ -188,7 +196,7 @@ class _EventReader:
                 pairs[name] = self.value(self.event(), depth + 1)
                 child = self.event()
             result = WorkflowValue(
-                "mapping", line, _line(child, end=True), pairs=tuple(pairs.items())
+                "mapping", line, self.line(child, end=True), pairs=tuple(pairs.items())
             )
         if event.anchor is not None:
             self.anchors[event.anchor] = result
@@ -222,7 +230,8 @@ def parse_workflow_yaml(text: str, limits: YamlLimits = WORKFLOW_YAML_LIMITS) ->
     try:
         return _EventReader(text, limits).document()
     except MarkedYAMLError as exc:
-        line = 1 if exc.problem_mark is None else exc.problem_mark.line + 1
+        mark = exc.problem_mark
+        line = 1 if mark is None else LineNumbers(text).at(mark.index)
         raise WorkflowFormatError("invalid-yaml", line) from None
     except YAMLError:
         raise WorkflowFormatError("invalid-yaml") from None

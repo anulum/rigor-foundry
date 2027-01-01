@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — GitHub Actions workflow security candidates
@@ -19,6 +19,7 @@ from typing import Final
 
 from .candidate_anchor import RepositoryTreeAnchor, TrackedBlobAnchor
 from .git_inventory import GitInventory, TrackedFile
+from .line_numbers import LineNumbers
 from .models import Candidate
 from .rule_guidance import RuleGuidance
 from .workflow_expressions import has_untrusted_run_interpolation, selects_pull_request_code
@@ -99,8 +100,7 @@ def _source_candidate(
 ) -> Candidate:
     """Bind a security signal to exact blob lines with digest-only evidence."""
     guidance = RULE_GUIDANCE[rule]
-    lines = (item.text or "").splitlines(keepends=True)
-    span = "".join(lines[value.line - 1 : value.end_line]).encode("utf-8")
+    span = LineNumbers(item.text or "").span(value.line, value.end_line).encode("utf-8")
     return Candidate.build(
         category="github-actions",
         rule_id=rule,
@@ -117,14 +117,13 @@ def _unscanned(
     inventory: GitInventory, item: TrackedFile, error: WorkflowFormatError
 ) -> Candidate:
     """Represent every incomplete workflow analysis without claiming cleanliness."""
-    line = max(1, min(error.line, max(1, len((item.text or "").splitlines()))))
     return Candidate.build(
         category="governance",
         rule_id="GV006-unscanned-github-actions",
         anchor=(
             RepositoryTreeAnchor.build(inventory, path=item.path)
             if item.scanned_blob_id is None
-            else TrackedBlobAnchor.build(item, line_start=line)
+            else TrackedBlobAnchor.build(item, line_start=error.line)
         ),
         symbol=error.reason,
         evidence=f"file_sha256={item.content_digest}; reason={error.reason}",

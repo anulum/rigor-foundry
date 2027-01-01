@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — machine-verifiable candidate anchors
@@ -26,6 +26,7 @@ from .audit_primitives import (
     require_string,
 )
 from .git_inventory import GitInventory, TrackedFile
+from .line_numbers import text_lines
 from .rules import RULES_BY_ID
 
 ANCHOR_SCHEMA_VERSION = "1.0"
@@ -80,7 +81,7 @@ def _line_count(item: TrackedFile) -> int:
     """Return the addressable line count for one tracked object."""
     if item.text is None:
         return 1
-    return max(1, len(item.text.splitlines()))
+    return max(1, len(text_lines(item.text)))
 
 
 def _validate_span(line_start: int, line_end: int) -> None:
