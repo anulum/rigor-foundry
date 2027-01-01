@@ -1296,6 +1296,17 @@ RigorFoundry — link to the repository in the header of the site
 </li>
         
           <li class="md-nav__item">
+  <a href="#versions-of-the-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Versions of the result
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#capturing-the-facts-of-a-commit" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1314,6 +1325,23 @@ RigorFoundry — link to the repository in the header of the site
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="When the core rows start">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#where-there-is-no-package" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where there is no package
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
         
@@ -2953,6 +2981,17 @@ RigorFoundry — link to the repository in the header of the site
 </li>
         
           <li class="md-nav__item">
+  <a href="#versions-of-the-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Versions of the result
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#capturing-the-facts-of-a-commit" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2971,6 +3010,23 @@ RigorFoundry — link to the repository in the header of the site
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="When the core rows start">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#where-there-is-no-package" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where there is no package
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
         
@@ -3491,6 +3547,16 @@ practice where it configures or runs it. It does not prove that the last run pas
 <li>Texts and docstrings of the scripts in <code>tools/</code> and <code>scripts/</code> still count.</li>
 <li>A sentence about a change is no evidence: the searches over the whole tree leave out
   <code>CHANGELOG.md</code> and the fragments in <code>changelog.d/</code>.</li>
+<li>C05 is met when a hosted job changes the source on purpose and ends when no test notices.
+  That is <code>cargo mutants</code>; <code>mutmut run</code> or <code>cosmic-ray exec</code> with a look at what survived, because
+  both end with success whatever survives; or a script in <code>tools/</code> or <code>scripts/</code> with <code>mutation</code>
+  or <code>mutant</code> in its name, whose files name sources of that language. A tool that no hosted job
+  starts is a <code>check</code>. The audit does not judge how many changes may survive.</li>
+<li>C20 is met by a configuration that resolves to the lowest versions. It is also met by a lock
+  whose first lines name <code>--resolution lowest-direct</code> or <code>lowest</code>, when a hosted job installs it.</li>
+<li>C24 and C25 are also met by a Python script in <code>tools/</code> or <code>scripts/</code> that starts the program
+  as a module, such as <code>[sys.executable, "-m", "vulture", "src"]</code>.</li>
+<li>C30 reads the workflows and the scripts that a hosted job starts.</li>
 <li>C49 is met only when first-party source names CODATA 2022, in code or in a remark beside
   it. Pages, tests, vendored files and lists such as <code>conformance/release-claims.json</code>
   name the standard without using its values.</li>
@@ -3520,9 +3586,39 @@ practice only for a part of the source. The result names the rest:</p>
 <li>C01, C46 and C47 are about the Python package and are asked of no other language. Shell
   is named only when it is the only language. A row that is <code>n/a</code> or <code>pending</code> names nothing.</li>
 <li><code>out_of_scope_languages</code> gives for a row the languages of which its practice is not asked,
-  each with the reason, such as <code>{"C21": {"lean": "a build has no order of tests"}}</code>. Only
-  Lean proofs beside a program in another language are named there.</li>
+  each with the reason, such as <code>{"C21": {"lean": "a build has no order of tests"}}</code>. Lean
+  proofs beside a program in another language are named there, and for C08 the code whose
+  interface nobody outside the repository can use.</li>
 </ul>
+<p>C08 asks for a check of each public interface that others can install:</p>
+<table>
+<thead>
+<tr>
+<th>What the repository has</th>
+<th>What C08 asks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A Python package: a <code>[project]</code> or <code>[build-system]</code> table, <code>setup.py</code>, or <code>[metadata]</code> in <code>setup.cfg</code></td>
+<td>griffe</td>
+</tr>
+<tr>
+<td>A crate with a library that Cargo may publish</td>
+<td><code>cargo semver-checks</code></td>
+</tr>
+<tr>
+<td>Python that no package holds, such as tools and tests</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>A crate with <code>publish = false</code>, or without a library</td>
+<td>Nothing; <code>cargo semver-checks</code> passes over it too</td>
+</tr>
+</tbody>
+</table>
+<p>When neither a package nor such a crate is there, C08 is <code>check</code> while the repository could
+still <a href="#where-there-is-no-package">hold a package</a>, and <code>n/a</code> otherwise.</p>
 <p>What a row asks of Lean proofs:</p>
 <table>
 <thead>
@@ -3575,8 +3671,9 @@ no kind has this name.</p>
   those three, or says that a proof may not depend on any axiom.</li>
 </ul>
 <p>The audit reads each job by itself: its steps, the local actions, the Make targets that it
-calls, and the scripts of the repository that any of them starts. A target that a script calls
-and a script that a Python script imports belong to them. A script is named by its path in the
+calls, the tasks of <code>pixi.toml</code> that it starts with <code>pixi run</code>, and the scripts of the repository
+that any of them starts. A target or a task that a script calls and a script that a Python script
+imports belong to them. A script is named by its path in the
 repository, or by a name in the folder of its step. A command that only reads a script, such as
 <code>mypy tools/gate.py</code>, starts nothing. A step or a job with
 <code>continue-on-error: true</code>, and a command with <code>|| true</code>, count for nothing. The same holds for a
@@ -3653,6 +3750,38 @@ cases:</p>
 changed rule can be the reason for a changed row. To tell the two apart, audit the
 baseline's commit again with the present version. A <code>rigor.tier0.v1</code> file does not name
 its rules, so the output always says it there.</p>
+<h3 id="versions-of-the-result">Versions of the result<a class="headerlink" href="#versions-of-the-result" title="Permanent link">&para;</a></h3>
+<p>A later version adds members to the result and removes none.</p>
+<table>
+<thead>
+<tr>
+<th>Schema</th>
+<th>New members</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rigor.tier0.v1</code></td>
+<td>The identity of the audited commit, <code>cells</code>, <code>summary_counts</code>, <code>evidence_digests</code></td>
+</tr>
+<tr>
+<td><code>rigor.tier0.v2</code></td>
+<td><code>rules_sha256</code>, <code>core_stage</code>, <code>not_applicable_by_decision</code></td>
+</tr>
+<tr>
+<td><code>rigor.tier0.v3</code></td>
+<td><code>unjudged_languages</code>, <code>met_with_unjudged_language</code>, <code>row_notes</code>, <code>kind_stated</code></td>
+</tr>
+<tr>
+<td><code>rigor.tier0.v4</code></td>
+<td><code>out_of_scope_languages</code>, <code>unrelated_release_tags</code></td>
+</tr>
+</tbody>
+</table>
+<p>A program that reads results can test itself against
+<a href="https://github.com/anulum/rigor-foundry/tree/main/tests/fixtures/tier0-result">one example of each version</a>.
+The four files are audits of the same commit, each by the program that wrote its version. It
+should refuse a schema that it does not know.</p>
 <h3 id="capturing-the-facts-of-a-commit">Capturing the facts of a commit<a class="headerlink" href="#capturing-the-facts-of-a-commit" title="Permanent link">&para;</a></h3>
 <pre><code class="language-bash">python -m tools.capture_release_facts \
   --repository owner/name --revision FULL_COMMIT_ID --pypi-project name \
@@ -3674,6 +3803,8 @@ there and writes two files:</p>
 to an account that administers the repository, because GitHub hides settings from others.
 An answer that is refused or has another form ends the program with status 2 and no file.
 It is never read as a setting that is switched off.</p>
+<p>Leave <code>--pypi-project</code> out for a repository without a package. A foreign project on PyPI can have
+the name of the repository.</p>
 <h3 id="when-the-core-rows-start">When the core rows start<a class="headerlink" href="#when-the-core-rows-start" title="Permanent link">&para;</a></h3>
 <p>The C rows leave <code>pending</code> when <code>pyproject.toml</code> has a <code>[project]</code> table, or when the
 commit holds first-party source. That is a file in C or C++, Go, JavaScript, Julia,
@@ -3721,9 +3852,21 @@ marker knows:</p>
 </table>
 <p>Shell counts here only when it is the only language, so a helper script does not turn
 the rows of a Python repository into <code>check</code>.</p>
-<p>C01, C46 and C47 are about a Python package, whatever other languages the repository has.
-They are <code>check</code> when <code>pyproject.toml</code> only configures tools and nothing else declares a
-package, and <code>n/a</code> without either.</p>
+<h4 id="where-there-is-no-package">Where there is no package<a class="headerlink" href="#where-there-is-no-package" title="Permanent link">&para;</a></h4>
+<p>C01, C46 and C47 are about a Python package, whatever other languages the repository has, and C08
+is about any interface that others can install. A repository that only holds tools, tests,
+documents or proofs has no package, and the four rows are <code>n/a</code>. The result gives the reason
+under <code>row_notes</code>. A package that is added later changes the answer by itself.</p>
+<p>They are <code>check</code> while there could be a package that the root does not declare:</p>
+<ul>
+<li>Python code lies in <code>src/</code>, or beside an <code>__init__.py</code> outside <code>tools/</code>, <code>scripts/</code> and tests;</li>
+<li>a manifest in any folder states a package, such as a <code>pyproject.toml</code> with <code>[project]</code>, a
+  <code>go.mod</code>, a <code>package.json</code> without <code>"private": true</code> or a <code>Project.toml</code> of Julia with <code>name</code>
+  and <code>uuid</code>;</li>
+<li>Cargo may publish one of the crates.</li>
+</ul>
+<p>Manifests of tests, of vendored code and below <code>.github/</code> do not count. Without a
+<code>pyproject.toml</code>, a package of another language leaves C01, C46 and C47 at <code>n/a</code>.</p>
 <p><strong>Known limit.</strong> A repository with a <code>[project]</code> table keeps the answers it always had.
 Its code in other languages is not judged by these rows. The result names
 <a href="#languages-that-a-row-leaves-out">the languages that a row leaves out</a>.</p>
@@ -3784,11 +3927,14 @@ the Git trust options), and embeds it, so the cells it relies on are its own.</p
   the registry have, each once: with a misspelt name the rules of that domain would
   otherwise be left out without a word. <code>domain</code> is another fact, which a condition reads,
   and may have any name.</li>
-<li><strong>Kind of the repository.</strong> A <code>v2</code> profile may also state a <code>kind</code>, such as <code>website</code>,
-  and a condition on <code>repo.kind</code> reads it. Only a name that a condition of the registry
-  compares the kind with is accepted, exactly as it stands there. A repository of another
-  kind leaves the field out. A <code>v1</code> profile states no kind. The option <code>--kind</code> is something
-  else: the place of the repository in the audit, <code>flagship</code>, <code>member</code> or <code>profile</code>.</li>
+<li><strong>Kind of the repository.</strong> A <code>v2</code> profile may also state a <code>kind</code>, and a condition on
+  <code>repo.kind</code> reads it. The object <code>repository_kinds</code> of the registry declares the kinds
+  with one definition each: a <code>website</code> is delivered for publication, a <code>tool</code> supplies
+  software for other projects. A profile states one of these names exactly as it stands
+  there, and the registry is refused when a condition compares the kind with another name.
+  A profile without a kind leaves a rule that asks for it <code>unknown</code>, never "does not
+  apply". A <code>v1</code> profile states no kind. The option <code>--kind</code> is something else: the place
+  of the repository in the audit, <code>flagship</code>, <code>member</code> or <code>profile</code>.</li>
 <li><strong>Coverage.</strong> Every control of the registry appears in the result, whether or
   not its pack was supplied, so a missing pack cannot shrink the audit.</li>
 <li>
