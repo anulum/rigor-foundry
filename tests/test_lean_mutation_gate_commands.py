@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import os
 import shlex
+import signal
 import subprocess
 import sys
 import time
@@ -130,6 +131,114 @@ def test_a_check_over_its_limit_is_ended_and_fails(
     assert _gate(_package(tmp_path), proofs, "--timeout", "5", table=table) == 1
     assert capsys.readouterr().out.startswith("unknown: Model.lean:2 < -> ≤\n")
     _require_end(int(started.read_text(encoding="utf-8")))
+
+
+def test_a_process_in_a_session_of_its_own_does_not_hold_the_gate(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """It keeps the output open after the command has ended, and the limit ends the wait.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the package.
+    capsys : pytest.CaptureFixture[str]
+        Reads the result.
+    """
+    started = tmp_path / "started"
+    script = (
+        f"grep -q '≤' Model.lean || exit 0; setsid sleep {2 * HANG_GUARD_SECONDS} & echo $! > "
+        f"{shlex.quote(str(started))}"
+    )
+    begin = time.monotonic()
+    assert _gate(_package(tmp_path), f"sh -c {shlex.quote(script)}", "--timeout", "2") == 1
+    assert time.monotonic() - begin < HANG_GUARD_SECONDS
+    assert capsys.readouterr().out.startswith("unknown: Model.lean:2 < -> ≤\n")
+    os.kill(int(started.read_text(encoding="utf-8")), signal.SIGKILL)
+
+
+@pytest.mark.parametrize("command", [" ", "''", "'lean"])
+@pytest.mark.parametrize("check", ["proofs", "table"])
+def test_a_check_without_a_program_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], check: str, command: str
+) -> None:
+    """Nothing is measured, and the run does not end with the status of a survivor.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the package.
+    capsys : pytest.CaptureFixture[str]
+        Reads both outputs.
+    check : str
+        Which of the two checks it is.
+    command : str
+        Its command line.
+    """
+    proofs, table = (command, "") if check == "proofs" else (PASSES, command)
+    assert _gate(_package(tmp_path), proofs, table=table) == 2
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert output.err.startswith("lean mutation gate: ")
+
+
+@pytest.mark.parametrize("limit", ["0", "-1", "nan", "inf"])
+def test_a_limit_is_a_positive_number(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], limit: str
+) -> None:
+    """A run without a limit could hang, and one without time would measure nothing.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the package.
+    capsys : pytest.CaptureFixture[str]
+        Reads the error.
+    limit : str
+        What the option says.
+    """
+    with pytest.raises(SystemExit) as refused:
+        _gate(_package(tmp_path), PASSES, "--timeout", limit)
+    assert refused.value.code == 2
+    assert "a positive number of seconds" in capsys.readouterr().err
+
+
+def test_an_answer_that_is_no_text_is_no_answer(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A lost byte must not read like the sign that stands for it in the expected file.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the package.
+    capsys : pytest.CaptureFixture[str]
+        Reads the error.
+    """
+    package = _package(tmp_path)
+    (package / "output").write_bytes(b"\xff")
+    (package / "answer.txt").write_text("\ufffd", encoding="utf-8")
+    assert _gate(package, PASSES, table="cat output") == 2
+    assert "can't decode" in capsys.readouterr().err
+
+
+def test_the_expected_answer_is_a_file_of_the_package(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A link could name an answer that nobody committed.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the package and the other file.
+    capsys : pytest.CaptureFixture[str]
+        Reads the error.
+    """
+    package = _package(tmp_path)
+    (package / "answer.txt").rename(tmp_path / "beside")
+    (package / "answer.txt").symlink_to(tmp_path / "beside")
+    assert _gate(package, PASSES, table="sed -n 2p Model.lean") == 2
+    assert "answer.txt is no ordinary file" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("form", ["absolute", "above", "link", "linked folder", "folder"])

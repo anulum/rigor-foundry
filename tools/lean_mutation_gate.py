@@ -23,6 +23,7 @@ This module needs Python's own library alone and a POSIX system.
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import re
 import shlex
@@ -78,6 +79,14 @@ class Verdict(NamedTuple):
     status: str
 
 
+def _command(text: str) -> tuple[str, ...]:
+    """Return the words of a command line, which starts a program without a shell."""
+    words = tuple(shlex.split(text))
+    if not words or not words[0]:
+        raise GateError("a check has to name a program")
+    return words
+
+
 def _output(package: Path, command: Sequence[str], timeout: float) -> tuple[int | None, str, str]:
     """Return the exit status and the two outputs of a command, without a status after the limit."""
     # The command gets a session of its own, so that the limit ends Lean as well as Lake.
@@ -88,7 +97,6 @@ def _output(package: Path, command: Sequence[str], timeout: float) -> tuple[int 
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         encoding="utf-8",
-        errors="replace",
         start_new_session=True,
     ) as running:
         try:
@@ -145,13 +153,13 @@ def _status(package: Path, checks: Checks) -> str:
     return SURVIVED if output == checks.expected else TABLE
 
 
-def _targets(work: Path, modules: Sequence[Path]) -> list[tuple[Path, Path]]:
-    """Return each module with the file of the copy that a run writes.
+def _targets(root: Path, modules: Sequence[Path]) -> list[tuple[Path, Path]]:
+    """Return each name with its file in a package, or in the copy that a run writes.
 
-    An absolute path, one that leaves the copy and a link could name a file of the package
-    itself or of anybody else, so they are refused before the first change.
+    An absolute path, one that leaves the directory and a link could name a file of anybody
+    else, so they are refused before anything is read or changed.
     """
-    targets = [(module, work / module) for module in modules]
+    targets = [(module, root / module) for module in modules]
     for module, target in targets:
         if module.is_absolute() or target.resolve() != target or not target.is_file():
             raise GateError(f"{module} is no ordinary file of the package")
@@ -218,24 +226,28 @@ def main(argv: Sequence[str] | None = None) -> int:
     arguments = parser.parse_args(argv)
     if bool(arguments.table) != (arguments.expected is not None):
         parser.error("--table and --expected belong together")
+    if not 0 < arguments.timeout < math.inf:
+        parser.error("--timeout has to be a positive number of seconds")
     counts: Counter[str] = Counter()
-    expected = arguments.expected and arguments.package / arguments.expected
     try:
+        root = arguments.package.resolve()
+        modules = _targets(root, arguments.modules)
+        expected = _targets(root, [arguments.expected])[0][1] if arguments.expected else None
         checks = Checks(
-            tuple(shlex.split(arguments.proofs)),
-            tuple(shlex.split(arguments.table)),
+            _command(arguments.proofs),
+            _command(arguments.table) if arguments.table else (),
             expected.read_text(encoding="utf-8") if expected else "",
             arguments.timeout,
         )
-        for module in arguments.modules:
-            source = (arguments.package / module).read_text(encoding="utf-8")
+        for module, path in modules:
+            source = path.read_text(encoding="utf-8")
             for line, text in definitions_without_a_change(source):
                 print(f"nothing to change: {module.as_posix()}:{line} {text}")
         for verdict in verdicts(arguments.package, arguments.modules, checks):
             counts[verdict.status] += 1
             if verdict.status != PROOF:
                 print(f"{verdict.status}: {verdict.module}:{verdict.line} {verdict.change}")
-    except (GateError, OSError, UnicodeDecodeError) as error:
+    except (GateError, OSError, ValueError) as error:
         print(f"lean mutation gate: {error}", file=sys.stderr)
         return 2
     print(
