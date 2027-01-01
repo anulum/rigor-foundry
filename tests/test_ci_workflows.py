@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Distributed CI source reader tests
@@ -120,6 +120,8 @@ def test_category_projection_reads_all_actual_jobs_and_caller_needs(tmp_path: Pa
         "3.11.18",
         "3.12.16",
         "3.13.18",
+        "3.14.11",
+        "3.15.3",
     ]
     assert jobs["test"]["strategy"]["matrix"]["shard"] == [0, 1, 2, 3, 4, 5, 6, 7]
     assert jobs["test-coverage"]["needs"] == ["native", "native-primary", "native-quality", "test"]

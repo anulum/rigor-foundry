@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: Apache-2.0
 Apache License 2.0; see LICENSE.
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — its own development beside the practices of NIST SP 800-218
@@ -145,7 +145,7 @@ December 2025. This page does not map it.
 | Task | Today | Open |
 | --- | --- | --- |
 | PW.8.1 | [CI testing](ci-testing.md), [Fuzzing](fuzzing.md) and [Validation](validation.md) say which kinds of test run: examples, properties, fuzzing, mutation, types at run time and other dependency versions. | No test by an outside party is recorded. |
-| PW.8.2 | The tests run on three Python versions ([ci-tests.yml][ci-tests]), and coverage has a floor ([pyproject.toml][pyproject]). Fuzzing runs on each change and every week ([fuzz.yml][fuzz]). A counterexample of a property test becomes a named test before its repair is accepted. | The fuzz targets reach four parsers. Other parsers have examples and properties only. |
+| PW.8.2 | The tests run on five Python versions ([ci-tests.yml][ci-tests]), and coverage has a floor ([pyproject.toml][pyproject]). Fuzzing runs on each change and every week ([fuzz.yml][fuzz]). A counterexample of a property test becomes a named test before its repair is accepted. | The fuzz targets reach four parsers. Other parsers have examples and properties only. |
 
 ### Configure Software to Have Secure Settings by Default (PW.9)
 

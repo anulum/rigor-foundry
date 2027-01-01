@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Distribution metadata guard tests
@@ -273,7 +273,7 @@ def test_metadata_rejects_cross_file_identity_drift(
     assert metadata_errors(metadata_repository) == [finding]
 
 
-@pytest.mark.parametrize("minor", ("3.11", "3.12", "3.13"))
+@pytest.mark.parametrize("minor", ("3.11", "3.12", "3.13", "3.14", "3.15"))
 def test_metadata_requires_each_supported_python_classifier(
     metadata_repository: Path, minor: str
 ) -> None:

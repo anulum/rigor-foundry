@@ -42,7 +42,7 @@ Make adds Node and VS Code verification. See
 [editor verification](vscode-integration.md#development-and-verification) for
 the locked setup, host executable and retained failure evidence.
 
-The exhaustive suite, aggregate branch-coverage threshold, Python 3.11–3.13
+The exhaustive suite, aggregate branch-coverage threshold, Python 3.11–3.15
 matrix, CodeQL, and OpenSSF Scorecard remain remote gates. A release-candidate
 local closeout may additionally run the hash-locked dependency audit, Semgrep,
 package installation smoke, hardened container smoke, and strict documentation
@@ -397,7 +397,7 @@ The packages of these releases can be built again, byte for byte. Before the fil
 signed, a second runner with another Python version builds the same commit, and
 `tools/compare_release_payloads.sh` compares both packages. A difference stops the
 release, and diffoscope then names the changed file in the record of the run. To build a
-release yourself, check out its tag and use a new environment of Python 3.11, 3.12 or 3.13:
+release yourself, check out its tag and use a new environment of Python 3.11 or later, up to 3.15:
 
 ```bash
 python -m pip install --require-hashes -r requirements/bootstrap.txt

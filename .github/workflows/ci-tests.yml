@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Deterministic quality and test gates
@@ -26,6 +26,8 @@ jobs:
         - 3.11.18
         - 3.12.16
         - 3.13.18
+        - 3.14.11
+        - 3.15.3
         platform:
         - win32
         - darwin
@@ -225,12 +227,28 @@ jobs:
         path: .rigor-test-timings/3.13.18.json
         key: rigor-test-timings-v2-3.13.18-${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: rigor-test-timings-v2-3.13.18-
+    - name: Restore the 3.14.11 timing record
+      id: timings-3-14-11
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: .rigor-test-timings/3.14.11.json
+        key: rigor-test-timings-v2-3.14.11-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: rigor-test-timings-v2-3.14.11-
+    - name: Restore the 3.15.3 timing record
+      id: timings-3-15-3
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: .rigor-test-timings/3.15.3.json
+        key: rigor-test-timings-v2-3.15.3-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: rigor-test-timings-v2-3.15.3-
     - name: Plan every lane's shards from the records
       env:
         TIMINGS_KEY_3_11_18: ${{ steps.timings-3-11-18.outputs.cache-matched-key }}
         TIMINGS_KEY_3_12_16: ${{ steps.timings-3-12-16.outputs.cache-matched-key }}
         TIMINGS_KEY_3_13_18: ${{ steps.timings-3-13-18.outputs.cache-matched-key }}
-      run: python -m tools.plan_test_shards --count 8 --lane 3.11.18 --cache-key "3.11.18=$TIMINGS_KEY_3_11_18" --lane 3.12.16 --cache-key "3.12.16=$TIMINGS_KEY_3_12_16" --lane 3.13.18 --cache-key "3.13.18=$TIMINGS_KEY_3_13_18"
+        TIMINGS_KEY_3_14_11: ${{ steps.timings-3-14-11.outputs.cache-matched-key }}
+        TIMINGS_KEY_3_15_3: ${{ steps.timings-3-15-3.outputs.cache-matched-key }}
+      run: python -m tools.plan_test_shards --count 8 --lane 3.11.18 --cache-key "3.11.18=$TIMINGS_KEY_3_11_18" --lane 3.12.16 --cache-key "3.12.16=$TIMINGS_KEY_3_12_16" --lane 3.13.18 --cache-key "3.13.18=$TIMINGS_KEY_3_13_18" --lane 3.14.11 --cache-key "3.14.11=$TIMINGS_KEY_3_14_11" --lane 3.15.3 --cache-key "3.15.3=$TIMINGS_KEY_3_15_3"
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: test-shard-plan-${{ github.run_id }}
@@ -255,6 +273,8 @@ jobs:
         - 3.11.18
         - 3.12.16
         - 3.13.18
+        - 3.14.11
+        - 3.15.3
         shard:
         - 0
         - 1
@@ -427,6 +447,8 @@ jobs:
         - 3.11.18
         - 3.12.16
         - 3.13.18
+        - 3.14.11
+        - 3.15.3
     steps:
     - name: Harden the runner (egress audit)
       uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -503,6 +525,8 @@ jobs:
         - 3.11.18
         - 3.12.16
         - 3.13.18
+        - 3.14.11
+        - 3.15.3
     steps:
     - name: Harden the runner (egress audit)
       uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c

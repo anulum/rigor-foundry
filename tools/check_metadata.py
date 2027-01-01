@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Distribution metadata guard
@@ -191,7 +191,7 @@ def metadata_errors(root: Path = ROOT) -> list[str]:
     classifiers = set(project.get("classifiers", []))
     if any(classifier.startswith("License ::") for classifier in classifiers):
         errors.append("project.classifiers must not name a licence beside the licence expression")
-    for minor in ("3.11", "3.12", "3.13"):
+    for minor in ("3.11", "3.12", "3.13", "3.14", "3.15"):
         classifier = f"Programming Language :: Python :: {minor}"
         if classifier not in classifiers:
             errors.append(f"missing classifier: {classifier}")

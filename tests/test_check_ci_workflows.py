@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Complete workflow inventory qualification
@@ -606,6 +606,8 @@ def test_stable_required_contexts_execute_the_actual_strict_shell(state: str) ->
         {"context": "test (3.11)", "category": "test"},
         {"context": "test (3.12)", "category": "test"},
         {"context": "test (3.13)", "category": "test"},
+        {"context": "test (3.14)", "category": "test"},
+        {"context": "test (3.15)", "category": "test"},
     ]
     assert required["name"] == "${{ matrix.context }}"
     assert required["env"] == {"CATEGORY_RESULT": "${{ needs[matrix.category].result }}"}

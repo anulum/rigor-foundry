@@ -98,7 +98,7 @@ original `coverage-python-3.12` artifact with exactly `coverage.xml`, which the
 separate coverage workflow publishes through OIDC with search disabled and
 upload errors fatal.
 
-The protected `quality`, `distribution`, `coverage` and three interpreter check
+The protected `quality`, `distribution`, `coverage` and five interpreter check
 names are strict top-level aggregates. They accept only success of their complete
 execution categories; failure, cancellation, skipping or an absent result fails
 the aggregate. The final CI gate additionally requires every aggregate. The

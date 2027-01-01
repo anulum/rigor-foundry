@@ -12,7 +12,7 @@
   <a href="https://pepy.tech/project/rigor-foundry"><img src="https://static.pepy.tech/badge/rigor-foundry" alt="Total downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
   <a href="https://www.anulum.li/"><img src="https://img.shields.io/badge/commercial%20licence-available-0a7d3c" alt="Commercial licence available"></a>
-  <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.11--3.13-blue.svg" alt="Python 3.11–3.13"></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.11--3.15-blue.svg" alt="Python 3.11–3.15"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/anulum/rigor-foundry"><img src="https://api.scorecard.dev/projects/github.com/anulum/rigor-foundry/badge" alt="OpenSSF Scorecard"></a>
   <a href="https://www.bestpractices.dev/projects/13680"><img src="https://www.bestpractices.dev/projects/13680/badge" alt="OpenSSF Best Practices"></a>
   <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json" alt="Ruff"></a>
@@ -297,8 +297,7 @@ the [reproducible container build](docs/validation.md#reproducible-container-bui
 
 ## Verification and reproducibility
 
-- Python support is declared only for 3.11, 3.12, and 3.13 and is represented
-  in the CI matrix.
+- Python 3.11 to 3.15 is supported. CI runs the whole suite on each of the five versions.
 - CI dependencies are resolved into a hash-locked requirements file.
 - Local work uses the repository-owned `.venv` on the local working disk.
 - The authoring policy uses focused single-file tests locally; CI owns the

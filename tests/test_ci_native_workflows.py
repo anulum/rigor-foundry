@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Native CI workflow qualification
@@ -38,7 +38,7 @@ def test_actual_native_workflow_passes_the_public_graph_guard() -> None:
     assert result.returncode == 0, result.stdout + result.stderr
     actual = ci_jobs()
     matrix = actual["native"]["strategy"]["matrix"]
-    assert matrix["python-version"] == ["3.11.18", "3.12.16", "3.13.18"]
+    assert matrix["python-version"] == ["3.11.18", "3.12.16", "3.13.18", "3.14.11", "3.15.3"]
     assert matrix["platform"] == ["win32", "darwin"]
     assert (
         actual["native"]["steps"][4]["run"] == "python -m tools.run_native_tests --role ordinary"
