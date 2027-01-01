@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — capture of a commit's GitHub settings, CI results and PyPI state
@@ -366,7 +366,7 @@ def _published(services: Services, project: str) -> bool:
 
 
 def capture(
-    repository: str, revision: str, project: str, token: str, services: Services
+    repository: str, revision: str, project: str | None, token: str, services: Services
 ) -> tuple[Row, Row]:
     """Return the settings snapshot and the CI results of one commit.
 
@@ -376,8 +376,9 @@ def capture(
         The GitHub repository as ``owner/name``, in GitHub's own spelling.
     revision : str
         The full identifier of the commit.
-    project : str
-        The name of the project on PyPI.
+    project : str | None
+        The name of the project on PyPI, or ``None`` for a repository without a package. PyPI
+        is not asked then: a foreign project can have the name of the repository.
     token : str
         A GitHub token of an account that administers the repository.
     services : Services
@@ -396,7 +397,7 @@ def capture(
     """
     names: Row = {"repository": repository, "revision": revision}
     parse_snapshot_source({"schema_version": TIER0_SNAPSHOT_V3_SCHEMA, **names})
-    if _PROJECT.match(project) is None:
+    if project is not None and _PROJECT.match(project) is None:
         raise ValueError("the PyPI project name is malformed")
     # The value itself must not reach a message.
     if _TOKEN.match(token) is None:
@@ -406,7 +407,7 @@ def capture(
         "schema_version": TIER0_SNAPSHOT_V3_SCHEMA,
         **names,
         "remote": _settings(github, repository, revision),
-        "pypi_published": _published(services, project),
+        "pypi_published": project is not None and _published(services, project),
     }
     parse_snapshot_facts(snapshot)
     return snapshot, {"schema_version": JOBS_SCHEMA, **names, "runs": _runs(github, revision)}
@@ -433,7 +434,9 @@ def main(argv: Sequence[str] | None = None, services: Services = PUBLIC_SERVICES
     )
     parser.add_argument("--repository", required=True, metavar="OWNER/NAME")
     parser.add_argument("--revision", required=True, metavar="COMMIT")
-    parser.add_argument("--pypi-project", required=True, metavar="NAME")
+    parser.add_argument(
+        "--pypi-project", metavar="NAME", help="leave it out for a repository without a package"
+    )
     parser.add_argument("--output", required=True, type=Path, metavar="NEW_DIR")
     args = parser.parse_args(argv)
     try:

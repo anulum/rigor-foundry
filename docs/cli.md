@@ -488,6 +488,9 @@ to an account that administers the repository, because GitHub hides settings fro
 An answer that is refused or has another form ends the program with status 2 and no file.
 It is never read as a setting that is switched off.
 
+Leave `--pypi-project` out for a repository without a package. A foreign project on PyPI can have
+the name of the repository.
+
 ### When the core rows start
 
 The C rows leave `pending` when `pyproject.toml` has a `[project]` table, or when the

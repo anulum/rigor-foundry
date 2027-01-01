@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — capture of a commit's facts from a real HTTPS server
@@ -495,6 +495,17 @@ def test_malformed_arguments_are_refused_before_any_request(
         capture(repository, revision, project, token, origin.services)
     assert TOKEN not in str(refusal.value)
     assert origin.requests == []
+
+
+def test_without_a_package_nobody_asks_for_one(origin: Origin, tmp_path: Path) -> None:
+    """A foreign project with the name of the repository is no release of it."""
+    os.environ["GITHUB_TOKEN"] = TOKEN
+    names = ["--repository", REPOSITORY, "--revision", REVISION]
+    output = tmp_path / "facts"
+    assert main([*names, "--output", str(output)], origin.services) == 0
+    assert json.loads((output / "snapshot.json").read_text("utf-8"))["pypi_published"] is False
+    asked = [path for path, _header in origin.requests]
+    assert asked and PROJECT not in asked
 
 
 def _arguments(output: Path) -> list[str]:

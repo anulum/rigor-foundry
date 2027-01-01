@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — release evidence tests
@@ -117,7 +117,9 @@ def checkout(tmp_path: Path) -> tuple[Path, Row]:
     }
 
 
-def test_stage(checkout: tuple[Path, Row], tmp_path: Path) -> None:
+def test_stage(
+    checkout: tuple[Path, Row], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Working tree changes stay outside both the snapshot and the output."""
     root, doc = checkout
     (root / "README.md").write_bytes(b"dirty")
@@ -126,6 +128,12 @@ def test_stage(checkout: tuple[Path, Row], tmp_path: Path) -> None:
     args = ["--root", str(root), "--input", str(source), "--output", str(out)]
     source.write_bytes(b'{"ci":{},"ci":{}}')
     assert main(args) == 2 and not out.exists()
+    refusal = "the input or the destination is refused: "
+    assert capsys.readouterr().err == f"{refusal}duplicate key\n"
+    source.write_bytes(encode({key: value for key, value in doc.items() if key != "scan"}))
+    assert main(args) == 2 and not out.exists()
+    missing = f"{refusal}a field is missing or malformed (KeyError('scan'))\n"
+    assert capsys.readouterr().err == missing
     source.write_bytes(encode(doc))
     assert main(args) == 0
     assert main(args) == 2
@@ -134,7 +142,7 @@ def test_stage(checkout: tuple[Path, Row], tmp_path: Path) -> None:
     command = [sys.executable, "-m", "rigor_foundry.addendum_g", *args]
     completed = subprocess.run(command, check=False, capture_output=True, text=True)
     assert completed.returncode == 2
-    assert completed.stderr.endswith("the input or the destination is refused\n")
+    assert completed.stderr.endswith(f"{refusal}new external directory required\n")
     again = tmp_path / "again"
     command = [sys.executable, "-W", "error", "-m", "rigor_foundry", "release-stage", *args]
     refused = subprocess.run(command, check=False, capture_output=True, text=True)

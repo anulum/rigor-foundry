@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Addendum G repository evidence adapter
@@ -622,6 +622,9 @@ def conformance_inputs(inputs: AddendumInputs) -> ConformanceInputs:
     )
 
 
+_REFUSED: Final = "the input or the destination is refused"
+
+
 def _require_new_folder(root: Path, output: Path) -> None:
     """Refuse a destination that exists or lies in the checkout."""
     if output.exists() or output.is_symlink() or output.resolve().is_relative_to(root.resolve()):
@@ -654,16 +657,11 @@ def stage_files(root: Path, source: Path, output: Path) -> int:
             for name, data in files.items():
                 (target / name).write_bytes(data)
             target.rename(output)
-    except (
-        ValueError,
-        AttributeError,
-        KeyError,
-        TypeError,
-        RecursionError,
-        OSError,
-        RuntimeError,
-    ):
-        print("the input or the destination is refused", file=sys.stderr)
+    except (AttributeError, KeyError, TypeError) as error:
+        print(f"{_REFUSED}: a field is missing or malformed ({error!r})", file=sys.stderr)
+        return 2
+    except (ValueError, OSError, RuntimeError) as error:
+        print(f"{_REFUSED}: {' '.join(str(error).split())}", file=sys.stderr)
         return 2
     print("Staged only. A trusted hybrid signature and release verification are required.")
     return 0
