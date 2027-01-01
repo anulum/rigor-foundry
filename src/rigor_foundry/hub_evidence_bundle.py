@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — reader of a hub's signed evidence bundle
@@ -206,6 +206,8 @@ def _hash(value: object, label: str) -> bytes:
 def _base64url(value: object, label: str) -> bytes:
     """Return the bytes of one canonical URL-safe base64 text with its padding."""
     text = _text(value, label)
+    if "+" in text or "/" in text:  # Python up to 3.15 still decodes them
+        raise EvidenceBundleError(f"{label} is no URL-safe base64")
     try:
         data = base64.b64decode(text, altchars=b"-_", validate=True)
     except (binascii.Error, ValueError) as exc:

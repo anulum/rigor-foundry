@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Tier 0 v2 SLSA verification packets
@@ -102,11 +102,7 @@ def decode_b64_json(text: str) -> dict[str, object] | None:
         return None
     padded = cleaned + "=" * (-len(cleaned) % 4)
     try:
-        raw = (
-            base64.urlsafe_b64decode(padded)
-            if ("-" in padded or "_" in padded)
-            else base64.b64decode(padded)
-        )
+        raw = base64.b64decode(padded.replace("-", "+").replace("_", "/"))
         parsed = json.loads(raw.decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
         return None
