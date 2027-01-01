@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — bounded common policy model inputs
@@ -23,6 +23,9 @@ from .model_primitives import require_identifier
 from .policy_read_budget import PolicyReadBudget1
 from .policy_source_spans import SourceSpan1
 from .typed_object_reference import TypedObjectRef1
+
+_SCALAR = json.JSONEncoder(ensure_ascii=False, allow_nan=False)
+"""One encoder for every scalar; ``json.dumps`` makes a new one for each value."""
 
 
 def checked_policy_budget(value: PolicyReadBudget1) -> PolicyReadBudget1:
@@ -59,8 +62,7 @@ def _wire_size(value: object, depth: int, remaining: int, maximum_depth: int) ->
         raise ValueError("policy input must contain inert JSON values")
     if isinstance(value, str) and len(value) > remaining:
         raise ValueError("policy input exceeds the document byte budget")
-    encoded = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-    size = len(encoded.encode("utf-8"))
+    size = len(_SCALAR.encode(value).encode("utf-8"))
     if size > remaining:
         raise ValueError("policy input exceeds the document byte budget")
     return size

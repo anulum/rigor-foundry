@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — repository-audit protocol primitives
@@ -95,15 +95,15 @@ AUDIT_DOMAINS: tuple[str, ...] = (
 _SURROGATE = re.compile("[\ud800-\udfff]")
 
 
+_CANONICAL = json.JSONEncoder(
+    allow_nan=False, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+)
+"""One encoder for every record; ``json.dumps`` makes a new one for each value."""
+
+
 def _canonical_json(value: object) -> str:
     """Return deterministic compact JSON for identifiers and digests."""
-    return json.dumps(
-        value,
-        allow_nan=False,
-        ensure_ascii=False,
-        sort_keys=True,
-        separators=(",", ":"),
-    )
+    return _CANONICAL.encode(value)
 
 
 def _sha256(value: object) -> str:

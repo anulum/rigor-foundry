@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — complete owner implementation observations
@@ -45,24 +45,24 @@ def _inventory(root: Path, limits: PolicyReadBudget1) -> tuple[dict[str, Path], 
     """Enumerate every regular package input under explicit entry/file ceilings."""
     descriptor = open_directory_no_follow(root)
     os.close(descriptor)
-    pending = [root]
+    pending = [(root, "")]
     files: dict[str, Path] = {}
     identities: dict[str, object] = {".": _identity(root)}
     entries = 0
     while pending:
-        directory = pending.pop()
+        directory, prefix = pending.pop()
         with os.scandir(directory) as children:
             for item in children:
                 entries += 1
                 if entries > limits.max_references:
                     raise ValueError("implementation census exceeds the reference budget")
-                path = Path(item.path)
-                relative = path.relative_to(root).as_posix()
+                path = directory / item.name
+                relative = prefix + item.name
                 if item.is_symlink():
                     raise ValueError("implementation inputs cannot be symlinks")
                 if item.is_dir(follow_symlinks=False):
                     if item.name != "__pycache__":
-                        pending.append(path)
+                        pending.append((path, f"{relative}/"))
                         identities[relative] = _identity(path)
                 elif item.is_file(follow_symlinks=False):
                     files[relative] = path
