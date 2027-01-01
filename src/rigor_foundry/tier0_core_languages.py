@@ -81,6 +81,7 @@ and, when its linter is on, a missing docstring."""
 
 NOT_ASKED_OF_PROOFS: Final[Mapping[str, str]] = {
     "C02": "a theorem speaks about every input",
+    "C05": "the proofs define nothing of their own, and a changed proof still proves the same",
     "C08": "nobody outside the repository imports its proofs",
     "C18": "the kernel checks each proof, whatever its file imports",
     "C19": "Lake takes an import from the packages of its manifest and not from the machine",
@@ -93,7 +94,7 @@ NOT_ASKED_OF_PROOFS: Final[Mapping[str, str]] = {
 }
 """Rows whose practice has no meaning for proofs beside a program, each with the reason."""
 
-NEEDS_PROOFS: Final = frozenset({"C02", "C32"})
+NEEDS_PROOFS: Final = frozenset({"C02", "C05", "C32"})
 """Rows that proofs answer only when a hosted job refuses an open one."""
 
 NOT_ASKED_WITHOUT_USERS: Final[Mapping[LanguageName, str]] = {
@@ -155,6 +156,7 @@ class _Scope:
             self.proofs_beside_a_program
             and row_id in NOT_ASKED_OF_PROOFS
             and (row_id not in NEEDS_PROOFS or self.proofs.status == "y")
+            and not (row_id == "C05" and self.proofs.definitions)
         ):
             reasons["lean"] = NOT_ASKED_OF_PROOFS[row_id]
         return reasons

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — what the hosted jobs of a repository prove in Lean
@@ -23,7 +23,7 @@ no such option: it names a kind of message that does not exist, and an open proo
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Final, Literal
 
@@ -88,6 +88,24 @@ _EXAMPLES: Final = re.compile(r"^[ \t]*(?:#guard(?:_msgs)?|example)\b", re.MULTI
 
 _DOCUMENTED: Final = re.compile(r"\blinter\.missingDocs\b[^\w]{0,20}true\b")
 """The linter of Lean that warns about a definition without documentation."""
+
+_MARKS: Final = (
+    r"^[ \t]*(?:@\[[^\]]*\]\s*|(?:private|protected|public|local|scoped|noncomputable|partial|unsafe"
+    r"|nonrec|meta)\s+)*"
+)
+"""What may stand in front of a declaration on its line."""
+
+_STATES: Final = re.compile(rf"{_MARKS}(?:theorem|lemma|example)\b", re.MULTILINE)
+_DEFINES: Final = re.compile(
+    rf"{_MARKS}(?:def|abbrev|structure|inductive|coinductive|class|instance|opaque|notation|infix[lr]?"
+    r"|prefix|postfix|macro(?:_rules)?|elab(?![^\n]*:[ \t]*command\b))\b",
+    re.MULTILINE,
+)
+"""A declaration that gives a name or a sign its meaning. A new command gives none to a theorem."""
+
+_IMPORTS: Final = re.compile(
+    r"^[ \t]*(?:(?:public|private|meta)[ \t]+)*import[ \t]+(?:all[ \t]+)?([^\s]+)", re.MULTILINE
+)
 
 _NO_CODE: Final = re.compile(r"/-|--[^\n]*|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^\\'\n])'", re.DOTALL)
 """What starts a comment, a comment up to the end of its line, a text, and a character."""
@@ -154,6 +172,9 @@ class LeanProofs:
         Whether a source holds statements that only the build evaluates.
     documented : bool, default=False
         Whether the linter for missing documentation is switched on.
+    definitions : bool, default=False
+        Whether a source that states a theorem, or a source that it imports, defines something,
+        or no source states one.
     """
 
     built: bool = False
@@ -162,6 +183,7 @@ class LeanProofs:
     open_ends: bool = False
     examples: bool = False
     documented: bool = False
+    definitions: bool = False
 
     @property
     def status(self) -> ProofStatus:
@@ -209,7 +231,29 @@ def lean_proofs(view: Tier0View) -> LeanProofs:
         open_ends=_OPEN_ENDS.search(every) is not None,
         examples=_EXAMPLES.search(every) is not None,
         documented=_DOCUMENTED.search(f"{settings}\n{every}") is not None,
+        definitions=_defines({path: lean_code(text) for path, text in sources.items()}),
     )
+
+
+def _defines(sources: Mapping[str, str]) -> bool:
+    """Return whether a theorem can speak about something that the repository defines.
+
+    Sources without a theorem are programs, and nobody can say what holds their definitions.
+    """
+    waiting = [path for path, code in sources.items() if _STATES.search(code)]
+    if not waiting:
+        return True
+    seen: set[str] = set()
+    while waiting:
+        path = waiting.pop()
+        if path in seen:
+            continue
+        if _DEFINES.search(sources[path]):
+            return True
+        seen.add(path)
+        imported = {f"/{name.replace('.', '/')}.lean" for name in _IMPORTS.findall(sources[path])}
+        waiting += [other for other in sources if any(f"/{other}".endswith(n) for n in imported)]
+    return False
 
 
 def _axioms_compared(sources: Collection[str], jobs: Iterable[str]) -> bool:

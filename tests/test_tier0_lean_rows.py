@@ -49,7 +49,7 @@ OPEN_FOR_LEAN_ALONE = {
 
 @pytest.mark.parametrize("table", [True, False], ids=["with a project table", "without"])
 def test_proofs_answer_the_rows_that_have_a_meaning_for_them(tmp_path: Path, table: bool) -> None:
-    """A job that refuses an open proof answers more rows; mutation of definitions stays open.
+    """A job that refuses an open proof answers more rows than one that only builds.
 
     Parameters
     ----------
@@ -64,11 +64,10 @@ def test_proofs_answer_the_rows_that_have_a_meaning_for_them(tmp_path: Path, tab
     view = release_view(tmp_path / "proved", files)
     rows = evaluate_core_rows(view)
     assert {row: v for row, v in unjudged_languages(view, rows).items() if "lean" in v} == {
-        "C05": ("lean",),
         "C23": ("lean",),
     }
     outside = out_of_scope_languages(view, rows)
-    assert outside.keys() == NEVER_OF_PROOFS | {"C02", "C32"}
+    assert outside.keys() == NEVER_OF_PROOFS | {"C02", "C05", "C32"}
     # Without a table no package holds the Python code, so its interface is not asked either.
     tools = set() if table else {"python"}
     assert outside["C08"].keys() == {"lean"} | tools
@@ -77,6 +76,54 @@ def test_proofs_answer_the_rows_that_have_a_meaning_for_them(tmp_path: Path, tab
     documented = {"proofs/lakefile.toml": 'leanOptions = { "weak.linter.missingDocs" = true }\n'}
     view = release_view(tmp_path / "documented", {**files, **documented})
     assert "C23" not in unjudged_languages(view, evaluate_core_rows(view))
+
+
+@pytest.mark.parametrize(
+    ("sources", "asked"),
+    [
+        ({"Rank.lean": "def one := 1\ntheorem rank : one = 1 := rfl\n"}, True),
+        ({"Rank.lean": "@[simp] private abbrev N := Nat\nexample : N = Nat := rfl\n"}, True),
+        ({"Rank.lean": 'notation "one" => 1\ntheorem rank : one = 1 := rfl\n'}, True),
+        (
+            {
+                "Rank.lean": "import Kit.Mid\ntheorem rank : one = 1 := rfl\n",
+                "proofs/Kit/Mid.lean": "public import Kit.Model\nimport Rank\n",
+                "proofs/Kit/Model.lean": "inductive Kind where | a\n",
+            },
+            True,
+        ),
+        ({"Rank.lean": "def main : IO Unit := pure ()\n"}, True),
+        (
+            {
+                "Rank.lean": "import Init\n-- def one := 1\ntheorem rank : 1 = 1 := rfl\n"
+                'elab "#check_all" : command => pure ()\n',
+                "proofs/Check.lean": "import Lean\ndef main : IO Unit := pure ()\n",
+                "proofs/More.lean": "import Rank\ntheorem more : 2 = 2 := rfl\n",
+            },
+            False,
+        ),
+    ],
+    ids=["def", "abbrev", "notation", "imported", "no theorem", "a checker beside the proofs"],
+)
+def test_mutation_is_asked_of_proofs_about_a_definition_of_the_repository(
+    tmp_path: Path, sources: dict[str, str], asked: bool
+) -> None:
+    """A change of a definition can go unnoticed; one of a proof that compiles changes nothing.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    sources : dict[str, str]
+        The Lean sources beside the one that compares the axioms.
+    asked : bool
+        Whether the row stays open for Lean.
+    """
+    view = release_view(tmp_path / "proved", {**PROGRAM, **PROOFS, **sources})
+    rows = evaluate_core_rows(view)
+    assert rows["C11"] == "y"
+    assert ("C05" in unjudged_languages(view, rows)) is asked
+    assert ("C05" in out_of_scope_languages(view, rows)) is not asked
 
 
 def test_a_build_that_takes_an_open_proof_answers_less(tmp_path: Path) -> None:
