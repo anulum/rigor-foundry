@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Actual complete interpreter coverage union
@@ -48,7 +48,7 @@ def complete_union(tmp_path_factory: pytest.TempPathFactory) -> Path:
     for index in range(4):
         result = execute_shard(root, index)
         assert result.returncode == 0, result.stdout + result.stderr
-        (root / ".rigor-test-shard").rename(directory / f"shard-{index}")
+        (root / f".rigor-test-shard/shard-{index}").rename(directory / f"shard-{index}")
     return root
 
 
@@ -298,7 +298,7 @@ def test_a_planned_module_that_collects_nothing_is_reported_not_refused(tmp_path
     for index in range(4):
         result = execute_shard(root, index)
         assert result.returncode == 0, result.stdout + result.stderr
-        (root / ".rigor-test-shard").rename(directory / f"shard-{index}")
+        (root / f".rigor-test-shard/shard-{index}").rename(directory / f"shard-{index}")
     union = subprocess.run(
         [
             sys.executable,

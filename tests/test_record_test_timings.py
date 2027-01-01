@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — the timing record of one lane, from one successful main run
@@ -57,7 +57,7 @@ def shards(tmp_path_factory: pytest.TempPathFactory) -> Path:
     for index in range(4):
         result = execute_shard(root, index)
         assert result.returncode == 0, result.stdout + result.stderr
-        (root / ".rigor-test-shard").rename(directory / f"shard-{index}")
+        (root / f".rigor-test-shard/shard-{index}").rename(directory / f"shard-{index}")
     return root
 
 

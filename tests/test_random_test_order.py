@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — the partitions run their tests in the order of one seed
@@ -32,9 +32,11 @@ COUNT = 4
 SEED = 7
 
 
-def _run(root: Path, tool: str, *arguments: str) -> subprocess.CompletedProcess[str]:
+def _run(
+    root: Path, tool: str, *arguments: str, count: int = COUNT
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-m", f"tools.{tool}", "--count", str(COUNT), *arguments],
+        [sys.executable, "-m", f"tools.{tool}", "--count", str(count), *arguments],
         cwd=root,
         env=shard_environment(root),
         capture_output=True,
@@ -46,16 +48,16 @@ def _run(root: Path, tool: str, *arguments: str) -> subprocess.CompletedProcess[
 
 @pytest.fixture(scope="module")
 def shuffled(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """Return a repository whose partitions ran in the order of one seed."""
+    """Return a repository whose partitions ran in the order of one seed, two at a time."""
     root = shard_repository(tmp_path_factory.mktemp("random-order"))
     place_plan(root, COUNT)
     (root / "test-shards").mkdir()
-    for index in range(COUNT):
-        result = _run(
-            root, "run_test_shard", "--index", str(index), "--random-order-seed", str(SEED)
-        )
+    for machine in ("0", "1"):
+        given = ("--index", machine, "--together", "2", "--random-order-seed", str(SEED))
+        result = _run(root, "run_test_shard", *given, count=2)
         assert result.returncode == 0, result.stdout + result.stderr
-        (root / ".rigor-test-shard").rename(root / f"test-shards/shard-{index}")
+    for index in range(COUNT):
+        (root / f".rigor-test-shard/shard-{index}").rename(root / f"test-shards/shard-{index}")
     return root
 
 

@@ -48,7 +48,7 @@ local closeout may additionally run the hash-locked dependency audit, Semgrep,
 package installation smoke, hardened container smoke, and strict documentation
 build; those local results do not replace the corresponding remote evidence.
 
-Each exact supported Python version has eight Linux test shards plus Windows
+Each exact supported Python version has 16 Linux test shards on four machines plus Windows
 and macOS native profiles. The complete interpreter union validates source,
 Git revision, run ID, attempt, parent/subtest outcomes, JUnit and raw branch
 databases before applying the package-wide 98% and native-dispatch 100% gates.

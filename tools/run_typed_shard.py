@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — one test shard with the declared types of the package checked at run time
@@ -16,18 +16,20 @@ coverage, and it is a run of its own because the changed modules would distort t
 
 from __future__ import annotations
 
-import argparse
 import os
 import platform
 import subprocess
 from pathlib import Path
 
 from tools.run_test_shard import partition_command
+from tools.shards_together import launch
 from tools.test_shard_evidence import read_record, require, validate_observations
 from tools.test_shard_schedule import load_plan
 
 TYPED_DIRECTORY = Path(".rigor-typed-shard")
 TYPE_CHECKS = (
+    # This run writes no report, so its log names the tests that take the longest.
+    "--durations=20",
     "--typeguard-packages=rigor_foundry",
     # Every item of a list or mapping, and not only the first one.
     "--typeguard-collection-check-strategy=ALL_ITEMS",
@@ -56,7 +58,8 @@ def typed_command(index: int, count: int, seed: int | None = None) -> list[str]:
     list[str]
         The arguments of the process.
     """
-    return [*partition_command(index, count, seed, TYPED_DIRECTORY), *TYPE_CHECKS]
+    directory = TYPED_DIRECTORY / f"shard-{index}"
+    return [*partition_command(index, count, seed, directory), *TYPE_CHECKS]
 
 
 def run_typed_shard(index: int, count: int, seed: int | None = None) -> int:
@@ -78,12 +81,13 @@ def run_typed_shard(index: int, count: int, seed: int | None = None) -> int:
     """
     require(0 <= index < count)
     plan, plan_sha256 = load_plan(Path.cwd(), platform.python_version(), count)
-    TYPED_DIRECTORY.mkdir()
+    directory = TYPED_DIRECTORY / f"shard-{index}"
+    directory.mkdir(parents=True)
     environment = {name: value for name, value in os.environ.items() if name != "PYTEST_ADDOPTS"}
     result = subprocess.run(typed_command(index, count, seed), env=environment, check=False)
     if result.returncode != 0:
         return result.returncode
-    observations = read_record(TYPED_DIRECTORY / "observations.json")
+    observations = read_record(directory / "observations.json")
     validate_observations(observations, index, count, plan, plan_sha256)
     return 0
 
@@ -96,12 +100,7 @@ def main() -> int:
     int
         Zero when every test passed, otherwise the status of pytest.
     """
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--index", type=int, required=True)
-    parser.add_argument("--count", type=int, required=True)
-    parser.add_argument("--random-order-seed", type=int)
-    args = parser.parse_args()
-    return run_typed_shard(args.index, args.count, args.random_order_seed)
+    return launch(__doc__, "tools.run_typed_shard", run_typed_shard)
 
 
 if __name__ == "__main__":

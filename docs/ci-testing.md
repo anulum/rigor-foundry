@@ -10,10 +10,12 @@ RigorFoundry — Interpreter test partitions and coverage
 
 # Interpreter tests and coverage
 
-Each advertised Python interpreter runs the complete pytest collection in eight
-partitions. Before any partition starts, one `shard-plan` job writes one plan per
-interpreter (`rigor.test-shard-plan.v1`), and every partition of that interpreter
-reads it; no partition chooses its own modules.
+Each advertised Python interpreter runs the complete pytest collection in 16
+partitions on four machines. A hosted machine has four processors and a run of
+pytest uses one, so each machine runs four partitions at the same time. Before any
+partition starts, one `shard-plan` job writes one plan per interpreter
+(`rigor.test-shard-plan.v1`), and every partition of that interpreter reads it; no
+partition chooses its own modules.
 
 - **Discovery.** The plan job finds the modules without importing them: every
   `tests/**/test_*.py`, minus the separately required primary modules and the
@@ -30,16 +32,19 @@ reads it; no partition chooses its own modules.
   longer exists drops out. With no usable record, the plan is an even split by
   path, announced as a notice.
 - **Matrix.** The plan job proves that the test job's matrix runs exactly the
-  planned interpreters and partitions.
+  planned interpreters, on the machines that share the planned partitions.
 - **Growth.** It warns when a partition is projected past 12 minutes (the job's
-  limit is 20), with the partition count that would fit and any module that
+  limit is 60), with the partition count that would fit and any module that
   alone passes the target.
 
 The durations are scheduling advice, never an allowlist.
 
-The workflow invokes `python -m tools.run_test_shard --index 0 --count 8` for
-each index from zero through seven, with `--random-order-seed` and the number of the run.
-This launcher requires the GitHub repository, run, attempt and head identity. It refuses existing output at `.rigor-test-shard`
+The workflow invokes `python -m tools.run_test_shard --index 0 --count 4 --together 4`
+for each machine from zero through three, with `--random-order-seed` and the number of the
+run. Machine 3 runs the partitions 3, 7, 11 and 15, each in a process of its own, and every
+line of output begins with the number of its partition. Without `--together` the two numbers
+name one partition and their complete count.
+This launcher requires the GitHub repository, run, attempt and head identity. It refuses existing output at `.rigor-test-shard/shard-<index>`
 and activates the partition plugin only on its actual pytest command. Child
 pytest invocations retain their own arguments. Filters, collect-only and early
 termination cannot produce a successful shard.
@@ -84,8 +89,8 @@ times. The gap is import and collection time, which test times miss. A record
 that does not add up fails the job visibly.
 
 Each interpreter's union job downloads only artifacts from the same run attempt.
-`python -m tools.combine_test_shards --directory test-shards --count 8`, with the same
-`--random-order-seed`, requires exactly `shard-0` through `shard-7`, validates every input and refuses missing,
+`python -m tools.combine_test_shards --directory test-shards --count 16`, with the same
+`--random-order-seed`, requires exactly `shard-0` through `shard-15`, validates every input and refuses missing,
 corrupt, incomplete or mismatched evidence. Failed-job-only reruns cannot reuse
 successful partitions from an earlier attempt; rerun the complete workflow.
 The raw databases remain available after combining. Existing subprocess

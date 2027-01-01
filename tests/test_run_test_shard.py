@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Actual test shard process qualification
@@ -195,7 +195,7 @@ def test_launcher_records_actual_child_exit_and_refuses_output_reuse(tmp_path: P
     root = shard_repository(tmp_path)
     result = execute_shard(root)
     assert result.returncode == 0, result.stdout + result.stderr
-    directory = root / ".rigor-test-shard"
+    directory = root / ".rigor-test-shard/shard-0"
     receipt = json.loads((directory / "receipt.json").read_text())
     assert receipt["command"] == pytest_command(0, 4)
     assert receipt["identity"]["run_attempt"] == "2"
@@ -263,9 +263,11 @@ def test_real_failure_and_late_or_incomplete_exit_never_publish_success(
         )
     result = execute_shard(root, count=1)
     assert result.returncode != 0, result.stdout + result.stderr
-    assert not (root / ".rigor-test-shard/receipt.json").exists()
+    assert not (root / ".rigor-test-shard/shard-0/receipt.json").exists()
     if case == "late-finalisation":
-        provisional = json.loads((root / ".rigor-test-shard/observations.json").read_text())
+        provisional = json.loads(
+            (root / ".rigor-test-shard/shard-0/observations.json").read_text()
+        )
         assert provisional["exitstatus"] == 0
         assert "late finalisation" in result.stderr
 
@@ -330,7 +332,7 @@ def test_launcher_measures_actual_public_cli_from_complete_source_copy(
     monkeypatch.setenv("PYTEST_ADDOPTS", "--not-a-real-option")
     result = execute_shard(root, count=1)
     assert result.returncode == 0, result.stdout + result.stderr
-    data = coverage.CoverageData(basename=str(root / ".rigor-test-shard/.coverage"))
+    data = coverage.CoverageData(basename=str(root / ".rigor-test-shard/shard-0/.coverage"))
     data.read()
     try:
         assert set(data.measured_files()) == {str(path) for path in target.rglob("*.py")}

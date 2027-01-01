@@ -123,7 +123,7 @@ def test_category_projection_reads_all_actual_jobs_and_caller_needs(tmp_path: Pa
         "3.14.11",
         "3.15.3",
     ]
-    assert jobs["test"]["strategy"]["matrix"]["shard"] == [0, 1, 2, 3, 4, 5, 6, 7]
+    assert jobs["test"]["strategy"]["matrix"]["shard"] == [0, 1, 2, 3]
     assert jobs["test-coverage"]["needs"] == ["native", "native-primary", "native-quality", "test"]
 
 

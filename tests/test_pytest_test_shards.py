@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Actual pytest partition semantics
@@ -85,7 +85,7 @@ def test_actual_final_collection_has_disjoint_complete_parameterized_shards(
     for index in range(4):
         result = execute_shard(root, index)
         assert result.returncode == 0, result.stdout + result.stderr
-        directory = root / ".rigor-test-shard"
+        directory = root / f".rigor-test-shard/shard-{index}"
         record = json.loads((directory / "observations.json").read_text())
         assert record["collected"] == complete
         # Each shard runs its planned module's items, in final collection order.
@@ -139,7 +139,7 @@ def test_real_selection_and_early_exit_options_cannot_produce_a_receipt(
     result = execute_shard(root)
     assert result.returncode != 0
     assert "complete test shard invocation required" in result.stderr
-    assert not (root / ".rigor-test-shard/receipt.json").exists()
+    assert not (root / ".rigor-test-shard/shard-0/receipt.json").exists()
 
 
 @pytest.mark.parametrize(
@@ -217,7 +217,7 @@ def test_actual_collection_refuses_duplicates_empty_partitions_and_partial_comma
         )
         assert "complete test shard invocation required" in result.stderr
     assert result.returncode != 0
-    assert not (root / ".rigor-test-shard/receipt.json").exists()
+    assert not (root / ".rigor-test-shard/shard-0/receipt.json").exists()
 
 
 def test_existing_skip_xfail_and_nested_unsharded_pytest_semantics(tmp_path: Path) -> None:
@@ -242,7 +242,7 @@ def test_existing_skip_xfail_and_nested_unsharded_pytest_semantics(tmp_path: Pat
     )
     result = execute_shard(root, count=1)
     assert result.returncode == 0, result.stdout + result.stderr
-    record = json.loads((root / ".rigor-test-shard/observations.json").read_text())
+    record = json.loads((root / ".rigor-test-shard/shard-0/observations.json").read_text())
     assert len(record["selected"]) == 10
     outcomes = [
         phases
@@ -392,7 +392,7 @@ def test_ordinary_collection_never_imports_reserved_owner_aliases(tmp_path: Path
         shutil.copyfile(ROOT / "tests/test_windows_job_observation.py", root / "tests" / name)
     result = execute_shard(root, 0, 1)
     assert result.returncode == 0, result.stdout + result.stderr
-    observed = read_record(root / ".rigor-test-shard/observations.json")
+    observed = read_record(root / ".rigor-test-shard/shard-0/observations.json")
     assert len(observed["collected"]) == 7
     assert not {module_of(node) for node in observed["collected"]} & {
         f"tests/{name}" for name in PRIMARY_TEST_NAMES

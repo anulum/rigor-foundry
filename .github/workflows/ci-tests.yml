@@ -248,7 +248,7 @@ jobs:
         TIMINGS_KEY_3_13_18: ${{ steps.timings-3-13-18.outputs.cache-matched-key }}
         TIMINGS_KEY_3_14_11: ${{ steps.timings-3-14-11.outputs.cache-matched-key }}
         TIMINGS_KEY_3_15_3: ${{ steps.timings-3-15-3.outputs.cache-matched-key }}
-      run: python -m tools.plan_test_shards --count 8 --lane 3.11.18 --cache-key "3.11.18=$TIMINGS_KEY_3_11_18" --lane 3.12.16 --cache-key "3.12.16=$TIMINGS_KEY_3_12_16" --lane 3.13.18 --cache-key "3.13.18=$TIMINGS_KEY_3_13_18" --lane 3.14.11 --cache-key "3.14.11=$TIMINGS_KEY_3_14_11" --lane 3.15.3 --cache-key "3.15.3=$TIMINGS_KEY_3_15_3"
+      run: python -m tools.plan_test_shards --count 16 --lane 3.11.18 --cache-key "3.11.18=$TIMINGS_KEY_3_11_18" --lane 3.12.16 --cache-key "3.12.16=$TIMINGS_KEY_3_12_16" --lane 3.13.18 --cache-key "3.13.18=$TIMINGS_KEY_3_13_18" --lane 3.14.11 --cache-key "3.14.11=$TIMINGS_KEY_3_14_11" --lane 3.15.3 --cache-key "3.15.3=$TIMINGS_KEY_3_15_3"
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: test-shard-plan-${{ github.run_id }}
@@ -280,10 +280,6 @@ jobs:
         - 1
         - 2
         - 3
-        - 4
-        - 5
-        - 6
-        - 7
     steps:
     - &test-harden
       name: Harden the runner (egress audit)
@@ -376,7 +372,7 @@ jobs:
         RIGOR_SECURITY_INSIGHTS_SCHEMA_PATH: ${{ runner.temp }}/security-insights-2.2.0.cue
         RIGOR_NATIVE_PRIMARY_EVIDENCE_DIR: ${{ runner.temp }}/rigor-native-primary
         RIGOR_NATIVE_WINDOWS_EVIDENCE_DIR: ${{ runner.temp }}/rigor-native-windows
-      run: python -m tools.run_test_shard --index ${{ matrix.shard }} --count 8 --random-order-seed "$GITHUB_RUN_ID"
+      run: python -m tools.run_test_shard --index ${{ matrix.shard }} --count 4 --together 4 --random-order-seed "$GITHUB_RUN_ID"
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: test-shard-${{ matrix.python-version }}-${{ github.run_attempt }}-${{ matrix.shard }}
@@ -402,10 +398,6 @@ jobs:
         - 1
         - 2
         - 3
-        - 4
-        - 5
-        - 6
-        - 7
     steps:
     - *test-harden
     - *test-checkout
@@ -421,7 +413,7 @@ jobs:
     - *test-plan
     - name: Run the same suite with the declared types checked
       env: *test-paths
-      run: python -m tools.run_typed_shard --index ${{ matrix.shard }} --count 8 --random-order-seed "$GITHUB_RUN_ID"
+      run: python -m tools.run_typed_shard --index ${{ matrix.shard }} --count 4 --together 4 --random-order-seed "$GITHUB_RUN_ID"
     needs:
     - native
     - native-primary
@@ -485,6 +477,7 @@ jobs:
       with:
         pattern: test-shard-${{ matrix.python-version }}-${{ github.run_attempt }}-*
         path: test-shards
+        merge-multiple: true
     - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
         pattern: native-python-ordinary-*-${{ matrix.python-version }}-${{ github.run_attempt }}
@@ -495,7 +488,7 @@ jobs:
         path: .rigor-test-shard-plan
     - name: Combine complete interpreter coverage
       shell: bash
-      run: "set -euo pipefail\nfor index in 0 1 2 3 4 5 6 7; do\n  mv \"test-shards/test-shard-${{ matrix.python-version }}-${{ github.run_attempt }}-$index\" \"test-shards/shard-$index\"\ndone\nfor platform in win32 darwin; do\n  mv \"native-data/native-python-ordinary-$platform-${{ matrix.python-version }}-${{ github.run_attempt }}\" \"native-data/$platform\"\ndone\npython -m tools.combine_test_shards --directory test-shards --count 8 --native-directory native-data --random-order-seed \"$GITHUB_RUN_ID\"\n"
+      run: "set -euo pipefail\nfor platform in win32 darwin; do\n  mv \"native-data/native-python-ordinary-$platform-${{ matrix.python-version }}-${{ github.run_attempt }}\" \"native-data/$platform\"\ndone\npython -m tools.combine_test_shards --directory test-shards --count 16 --native-directory native-data --random-order-seed \"$GITHUB_RUN_ID\"\n"
     - name: Enforce exact native dispatch coverage
       run: python -m coverage report --include='*/native_dispatch.py' --fail-under=100
     - name: Enforce complete native backend and maintained-test coverage
@@ -550,15 +543,9 @@ jobs:
       with:
         pattern: test-shard-${{ matrix.python-version }}-${{ github.run_attempt }}-*
         path: test-shards
-    - name: Name each shard's retained evidence
-      shell: bash
-      run: |
-        set -euo pipefail
-        for index in 0 1 2 3 4 5 6 7; do
-          mv "test-shards/test-shard-${{ matrix.python-version }}-${{ github.run_attempt }}-$index" "test-shards/shard-$index"
-        done
+        merge-multiple: true
     - name: Record this lane's module durations
-      run: python -m tools.record_test_timings --directory test-shards --lane ${{ matrix.python-version }} --count 8 --output .rigor-test-timings/${{ matrix.python-version }}.json
+      run: python -m tools.record_test_timings --directory test-shards --lane ${{ matrix.python-version }} --count 16 --output .rigor-test-timings/${{ matrix.python-version }}.json
     - name: Save this lane's record for the next run
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:

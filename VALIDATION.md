@@ -22,7 +22,7 @@ execution, or production promotion.
 | Action pins | Every `uses:` value must be a full commit SHA | Required |
 | Secrets | Worktree scan with redacted findings | Required |
 | Metadata | Version, licence, Python, package, citation, and archive consistency | Required |
-| Tests | Focused owning test files | Eight Linux shards on each supported Python, 3.11 to 3.15, with matching Windows and macOS native profiles |
+| Tests | Focused owning test files | 16 Linux shards on each supported Python, 3.11 to 3.15, with matching Windows and macOS native profiles |
 | Coverage | Whole changed source/test owners, 100% statements and branches | Complete package branch-aware minimum 98%; native dispatch 100%; complete native backend and maintained-test owners 100% on Python 3.12 |
 | Native Python observations | Actual source-bound platform evidence with the local venue | Complete same-source, revision, interpreter, run and attempt inputs; original parent/subtest, JUnit and branch data |
 | Packaging | Wheel and sdist build; metadata-truth guard; wheel smoke outside checkout | Build, metadata-truth guard, Twine check, wheel smoke |

@@ -322,14 +322,15 @@ has an entry in `tools/workflow_rights.toml` with exactly its rights and the rea
 `python -m tools.check_action_pins` compares them with every workflow. It also refuses a
 workflow or an action that reads a stored secret. The token of the job is allowed.
 
-Each supported Python interpreter keeps eight Linux shards. Windows and macOS
+Each supported Python interpreter keeps 16 Linux shards, four at a time on each of
+four machines. Windows and macOS
 producers provide native data for the same exact interpreter version. Native
 jobs and the Windows editor hosts use the isolated CI Python action. It verifies
 the pinned uv archive SHA-256 before extracting and running the executable in a
 fresh runner directory. Its managed x64 CPython catalogue supplies patch versions
 that GitHub's runner cache and setup-python manifest omit on those platforms.
 The action verifies the exact runtime, bootstraps bundled pip and keys its cache
-by interpreter identity and lock files. The union requires all eight shards and
+by interpreter identity and lock files. The union requires all 16 shards and
 both native platforms with matching source, Git revision, run ID and attempt.
 Parent calls, subtests, JUnit and the original
 branch databases are validated before reporting. The package-wide 98% gate and

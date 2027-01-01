@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — tests of the shard run with the declared types checked at run time
@@ -88,7 +88,7 @@ def test_a_package_that_keeps_its_types_passes_and_leaves_its_observations(tmp_p
     root = _repository(tmp_path, "8080")
     typed = _typed(root)
     assert typed.returncode == 0, typed.stdout + typed.stderr
-    assert (root / ".rigor-typed-shard/observations.json").is_file()
+    assert (root / ".rigor-typed-shard/shard-0/observations.json").is_file()
     assert not (root / ".rigor-test-shard").exists()
     assert "FileExistsError" in _typed(root).stderr
 
@@ -116,9 +116,9 @@ def test_a_shard_outside_the_plan_is_refused(index: int, count: int) -> None:
     ("old", "new"),
     [
         ("-m tools.run_typed_shard", "-m tools.run_test_shard"),
-        ("--count 8", "--count 7"),
+        ("--count 4", "--count 3"),
         ("    timeout-minutes: 60\n", "    timeout-minutes: 600\n"),
-        ("        - 7\n", ""),
+        ("        - 3\n", ""),
         ("        - 3.12.16\n", "        - 3.11.18\n"),
         ("    - *test-plan\n", ""),
         ("    env: *test-env\n", ""),

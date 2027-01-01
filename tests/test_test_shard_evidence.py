@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Retained test shard artifact validation
@@ -92,7 +92,7 @@ def test_real_receipt_and_source_identity_bind_config_and_runtime(
     root = successful_shard
     identity = source_identity(root, shard_environment(root))
     collection = validate_receipt(
-        root / ".rigor-test-shard", identity, 0, 1, pytest_command(0, 1), *lane_plan(root)
+        root / ".rigor-test-shard/shard-0", identity, 0, 1, pytest_command(0, 1), *lane_plan(root)
     )
     assert len(collection) == 7
     copy = shard_repository(tmp_path)
@@ -188,7 +188,7 @@ def test_real_observations_refuse_wrong_identity_collection_or_phase_set(
     value : Any
         Invalid replacement.
     """
-    observed = read_record(successful_shard / ".rigor-test-shard/observations.json")
+    observed = read_record(successful_shard / ".rigor-test-shard/shard-0/observations.json")
     observed[field] = value
     with pytest.raises(ValueError):
         validate_observations(observed, 0, 1, *lane_plan(successful_shard))
@@ -216,7 +216,7 @@ def test_missing_reordered_and_failing_real_phase_observations_refuse(
     phases : Any
         Actual record mutation for one selected item.
     """
-    observed = read_record(successful_shard / ".rigor-test-shard/observations.json")
+    observed = read_record(successful_shard / ".rigor-test-shard/shard-0/observations.json")
     observed["phases"][observed["selected"][0]] = phases
     with pytest.raises(ValueError):
         validate_observations(observed, 0, 1, *lane_plan(successful_shard))
@@ -238,7 +238,7 @@ def test_actual_subtest_accounting_refuses_missing_or_nonpassing_call_events(
     events : Any
         Deliberately invalid subtest call sequence, never accepted as evidence.
     """
-    observed = read_record(successful_shard / ".rigor-test-shard/observations.json")
+    observed = read_record(successful_shard / ".rigor-test-shard/shard-0/observations.json")
     observed["subtests"] = {observed["selected"][0]: events}
     with pytest.raises(ValueError):
         validate_observations(observed, 0, 1, *lane_plan(successful_shard))
@@ -254,7 +254,7 @@ def test_subtest_events_cannot_belong_to_a_parent_skipped_during_setup(
     successful_shard : Path
         Immutable original record supplying actual selected parent identities.
     """
-    observed = read_record(successful_shard / ".rigor-test-shard/observations.json")
+    observed = read_record(successful_shard / ".rigor-test-shard/shard-0/observations.json")
     node = observed["selected"][0]
     observed["phases"][node] = [["setup", "skipped"], ["teardown", "passed"]]
     observed["subtests"] = {node: [["call", "passed"]]}
@@ -277,7 +277,7 @@ def test_artifact_validation_requires_the_actual_subtest_event_mapping(
     case : str
         Missing mapping, wrong mapping shape or invalid per-parent event container.
     """
-    directory = shutil.copytree(successful_shard / ".rigor-test-shard", tmp_path / "shard")
+    directory = shutil.copytree(successful_shard / ".rigor-test-shard/shard-0", tmp_path / "shard")
     observed = read_record(directory / "observations.json")
     if case == "missing":
         observed.pop("subtests")
@@ -323,7 +323,7 @@ def test_actual_junit_and_raw_database_must_be_readable_and_complete(
     case : str
         Actual JUnit or database corruption.
     """
-    directory = shutil.copytree(successful_shard / ".rigor-test-shard", tmp_path / "shard")
+    directory = shutil.copytree(successful_shard / ".rigor-test-shard/shard-0", tmp_path / "shard")
     junit = directory / "junit.xml"
     document = ET.fromstring(junit.read_bytes())
     suite = next(iter(document))
@@ -386,7 +386,7 @@ def test_receipt_cannot_replace_actual_run_identity_command_or_artifact_hashes(
     value : Any
         Invalid receipt replacement.
     """
-    directory = shutil.copytree(successful_shard / ".rigor-test-shard", tmp_path / "shard")
+    directory = shutil.copytree(successful_shard / ".rigor-test-shard/shard-0", tmp_path / "shard")
     receipt = read_record(directory / "receipt.json")
     receipt[field] = value
     (directory / "receipt.json").write_text(json.dumps(receipt))
@@ -414,7 +414,7 @@ def test_real_runtime_coverage_requires_branch_observations_for_the_package(
     case : str
         Genuine incompatible measurement mode or source owner.
     """
-    directory = shutil.copytree(successful_shard / ".rigor-test-shard", tmp_path / "shard")
+    directory = shutil.copytree(successful_shard / ".rigor-test-shard/shard-0", tmp_path / "shard")
     (directory / ".coverage").unlink()
     path = successful_shard / "src/rigor_foundry/native_dispatch.py"
     if case == "unrelated-source":
@@ -468,7 +468,7 @@ def test_observations_are_judged_against_the_plan_the_union_read(
     tmp_path : Path
         Holds a plan for another suite.
     """
-    observed = read_record(successful_shard / ".rigor-test-shard/observations.json")
+    observed = read_record(successful_shard / ".rigor-test-shard/shard-0/observations.json")
     plan, digest = lane_plan(successful_shard)
     assert validate_observations(observed, 0, 1, plan, digest) == observed["collected"]
     other = ShardPlan(plan.lane, 1, plan.strategy, None, {"tests/test_other.py": 0})

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — one shard plan per lane for the whole run
@@ -24,7 +24,7 @@ import json
 import sys
 from pathlib import Path
 
-from tools.ci_workflows import PYTHON_VERSIONS, SHARD_COUNT, ci_jobs
+from tools.ci_workflows import PYTHON_VERSIONS, SHARD_COUNT, SHARD_MACHINES, ci_jobs
 from tools.native_test_profiles import PRIMARY_TEST_NAMES
 from tools.test_shard_schedule import (
     EVEN_STRATEGY,
@@ -40,8 +40,8 @@ from tools.test_shard_schedule import (
 )
 
 RECORD_DIRECTORY = Path(".rigor-test-timings")
-# A hosted runner's speed varies by a third or more, so a 20-minute job is
-# warned about at 12 minutes, which leaves a slow runner room.
+# A partition that grows past this is worth a look long before its job meets the limit, which
+# only ends a job that hangs.
 TARGET_SECONDS = 12 * 60
 
 
@@ -90,6 +90,8 @@ def discover_modules(root: Path) -> list[str]:
 def check_matrix(root: Path, lanes: list[str], count: int) -> None:
     """Prove that the test job's matrix runs exactly the planned lanes and shards.
 
+    The matrix names machines, and each of them runs several shards at once.
+
     Parameters
     ----------
     root : Path
@@ -106,7 +108,7 @@ def check_matrix(root: Path, lanes: list[str], count: int) -> None:
         constants that the shard and union steps use.
     """
     matrix = ci_jobs(root)["test"]["strategy"]["matrix"]
-    expected = {"python-version": lanes, "shard": list(range(count))}
+    expected = {"python-version": lanes, "shard": list(range(SHARD_MACHINES))}
     if matrix != expected or lanes != PYTHON_VERSIONS or count != SHARD_COUNT:
         raise ValueError("the test job's matrix does not run the planned lanes and shards")
 

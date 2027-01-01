@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Terminal test shard launcher
@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import platform
@@ -19,6 +18,7 @@ import time
 from pathlib import Path
 
 from tools.ordinary_coverage import require_ordinary_coverage
+from tools.shards_together import launch
 from tools.test_shard_evidence import (
     read_record,
     require,
@@ -29,6 +29,11 @@ from tools.test_shard_evidence import (
 from tools.test_shard_schedule import lane_plan_path, load_plan
 
 SHARD_DIRECTORY = Path(".rigor-test-shard")
+
+
+def shard_directory(index: int) -> Path:
+    """Return where one partition leaves its evidence, apart from its neighbours."""
+    return SHARD_DIRECTORY / f"shard-{index}"
 
 
 def partition_command(index: int, count: int, seed: int | None, directory: Path) -> list[str]:
@@ -96,10 +101,11 @@ def pytest_command(index: int, count: int, seed: int | None = None) -> list[str]
     list[str]
         Exact subprocess arguments recorded by producer and union consumer.
     """
+    directory = shard_directory(index)
     return [
-        *partition_command(index, count, seed, SHARD_DIRECTORY),
+        *partition_command(index, count, seed, directory),
         "--junitxml",
-        str(SHARD_DIRECTORY / "junit.xml"),
+        str(directory / "junit.xml"),
         "--cov=src/rigor_foundry",
         "--cov-branch",
         "--cov-report=",
@@ -128,25 +134,26 @@ def run_shard(index: int, count: int, seed: int | None = None) -> int:
     root = Path.cwd()
     identity = source_identity(root, dict(os.environ))
     plan, plan_sha256 = load_plan(root, platform.python_version(), count)
-    SHARD_DIRECTORY.mkdir()
+    directory = shard_directory(index)
+    directory.mkdir(parents=True)
     command = pytest_command(index, count, seed)
     environment = {
         name: value
         for name, value in os.environ.items()
         if not name.startswith(("COVERAGE_", "COV_CORE_")) and name != "PYTEST_ADDOPTS"
     }
-    environment["COVERAGE_FILE"] = str((root / SHARD_DIRECTORY / ".coverage").resolve())
+    environment["COVERAGE_FILE"] = str((root / directory / ".coverage").resolve())
     started = time.monotonic()
     result = subprocess.run(command, env=environment, check=False)
     wall_seconds = round(time.monotonic() - started, 3)
     if result.returncode != 0:
         return result.returncode
     require(source_identity(root, dict(os.environ)) == identity)
-    observations = read_record(SHARD_DIRECTORY / "observations.json")
+    observations = read_record(directory / "observations.json")
     validate_observations(observations, index, count, plan, plan_sha256)
-    require_ordinary_coverage(SHARD_DIRECTORY / ".coverage")
-    artifacts = validate_artifacts(SHARD_DIRECTORY, len(observations["selected"]))
-    temporary = SHARD_DIRECTORY / "receipt.pending"
+    require_ordinary_coverage(directory / ".coverage")
+    artifacts = validate_artifacts(directory, len(observations["selected"]))
+    temporary = directory / "receipt.pending"
     temporary.write_text(
         json.dumps(
             {
@@ -160,7 +167,7 @@ def run_shard(index: int, count: int, seed: int | None = None) -> int:
         ),
         encoding="utf-8",
     )
-    temporary.rename(SHARD_DIRECTORY / "receipt.json")
+    temporary.rename(directory / "receipt.json")
     return 0
 
 
@@ -172,12 +179,7 @@ def main() -> int:
     int
         Complete evidence success or actual pytest refusal.
     """
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--index", type=int, required=True)
-    parser.add_argument("--count", type=int, required=True)
-    parser.add_argument("--random-order-seed", type=int)
-    args = parser.parse_args()
-    return run_shard(args.index, args.count, args.random_order_seed)
+    return launch(__doc__, "tools.run_test_shard", run_shard)
 
 
 if __name__ == "__main__":

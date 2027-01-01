@@ -48,7 +48,10 @@ CI_CALL_NAMES = {
     "distribution": "Distribution integrations",
     "vscode": "Editor integration",
 }
-SHARD_COUNT = 8
+SHARD_MACHINES = 4
+SHARDS_TOGETHER = 4
+"""A hosted machine has four processors, and each partition keeps one busy."""
+SHARD_COUNT = SHARD_MACHINES * SHARDS_TOGETHER
 REQUIRED_CONTEXTS = [
     {"context": name, "category": name} for name in ("quality", "distribution", "coverage")
 ] + [
@@ -127,14 +130,14 @@ SHARD_STEP = {
         "RIGOR_SECURITY_INSIGHTS_SCHEMA_PATH": "${{ runner.temp }}/security-insights-2.2.0.cue",
         **NATIVE_METADATA_ENV,
     },
-    "run": "python -m tools.run_test_shard --index ${{ matrix.shard }} --count 8 "
-    '--random-order-seed "$GITHUB_RUN_ID"',
+    "run": "python -m tools.run_test_shard --index ${{ matrix.shard }} "
+    f'--count {SHARD_MACHINES} --together {SHARDS_TOGETHER} --random-order-seed "$GITHUB_RUN_ID"',
 }
 TYPED_SHARD_STEP = {
     "name": "Run the same suite with the declared types checked",
     "env": SHARD_STEP["env"],
-    "run": "python -m tools.run_typed_shard --index ${{ matrix.shard }} --count 8 "
-    '--random-order-seed "$GITHUB_RUN_ID"',
+    "run": "python -m tools.run_typed_shard --index ${{ matrix.shard }} "
+    f'--count {SHARD_MACHINES} --together {SHARDS_TOGETHER} --random-order-seed "$GITHUB_RUN_ID"',
 }
 SHARD_UPLOAD = {
     "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
@@ -151,6 +154,8 @@ UNION_DOWNLOAD = {
     "with": {
         "pattern": "test-shard-${{ matrix.python-version }}-${{ github.run_attempt }}-*",
         "path": "test-shards",
+        # Every machine uploads the folders of its partitions, and the union wants them side by side.
+        "merge-multiple": True,
     },
 }
 CHECKOUT_STEP = {
@@ -245,15 +250,6 @@ SHARD_PLAN_JOB = {
         },
     ],
 }
-SHARD_RENAME_STEP = {
-    "name": "Name each shard's retained evidence",
-    "shell": "bash",
-    "run": """set -euo pipefail
-for index in 0 1 2 3 4 5 6 7; do
-  mv "test-shards/test-shard-${{ matrix.python-version }}-${{ github.run_attempt }}-$index" "test-shards/shard-$index"
-done
-""",
-}
 SHARD_TIMINGS_JOB = {
     "needs": ["test-coverage"],
     "if": "github.event_name == 'push' && github.ref == 'refs/heads/main'",
@@ -266,14 +262,7 @@ SHARD_TIMINGS_JOB = {
         CHECKOUT_STEP,
         _setup_python("${{ matrix.python-version }}"),
         INSTALL_CI_STEP,
-        {
-            "uses": "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
-            "with": {
-                "pattern": "test-shard-${{ matrix.python-version }}-${{ github.run_attempt }}-*",
-                "path": "test-shards",
-            },
-        },
-        SHARD_RENAME_STEP,
+        UNION_DOWNLOAD,
         {
             "name": "Record this lane's module durations",
             "run": "python -m tools.record_test_timings --directory test-shards "
@@ -295,13 +284,10 @@ UNION_STEP = {
     "name": "Combine complete interpreter coverage",
     "shell": "bash",
     "run": """set -euo pipefail
-for index in 0 1 2 3 4 5 6 7; do
-  mv "test-shards/test-shard-${{ matrix.python-version }}-${{ github.run_attempt }}-$index" "test-shards/shard-$index"
-done
 for platform in win32 darwin; do
   mv "native-data/native-python-ordinary-$platform-${{ matrix.python-version }}-${{ github.run_attempt }}" "native-data/$platform"
 done
-python -m tools.combine_test_shards --directory test-shards --count 8 --native-directory native-data --random-order-seed "$GITHUB_RUN_ID"
+python -m tools.combine_test_shards --directory test-shards --count 16 --native-directory native-data --random-order-seed "$GITHUB_RUN_ID"
 """,
 }
 
