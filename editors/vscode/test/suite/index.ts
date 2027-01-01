@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Apache License 2.0; see ../../../../LICENSE.
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // RigorFoundry — real VS Code host integration test
@@ -28,6 +28,7 @@ import {
   testEmptyValidation,
   testReportWithoutLedger,
 } from "./extension.test.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 import { captureEvidenceView, chooseEvidenceFile } from "../support/nativeUi.js";
 
 /**
@@ -182,7 +183,7 @@ export async function run(): Promise<void> {
   assert.equal(api.getSnapshot().canonicallyValidated, true);
   testTreeView(api.getSnapshot());
   await appendFile(path.join(fixture, ".rigor", "reviews.json"), "\n", "utf8");
-  const watcherDeadline = Date.now() + 5000;
+  const watcherDeadline = Date.now() + HANG_GUARD_MILLISECONDS;
   while (api.getSnapshot().canonicallyValidated && Date.now() < watcherDeadline) {
     await new Promise((resolve) => setTimeout(resolve, 25));
   }

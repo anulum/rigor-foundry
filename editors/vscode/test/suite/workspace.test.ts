@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Apache License 2.0; see ../../../../LICENSE.
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // RigorFoundry — loaded report ownership in a real multi-root host
@@ -19,6 +19,7 @@ import path from "node:path";
 import * as vscode from "vscode";
 import type { RigorFoundryApi } from "../../src/extension.js";
 import { testTreeView, testUnvalidatedTreeEvidence } from "./treeView.test.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 import {
   chooseEvidenceFile,
   readEvidenceOutput,
@@ -81,7 +82,11 @@ async function changeSecondFolder(root?: string, unrelatedRoot?: string): Promis
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expired = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(reject, 5000, new Error("workspace folder change was not observed"));
+    timer = setTimeout(
+      reject,
+      HANG_GUARD_MILLISECONDS,
+      new Error("workspace folder change was not observed"),
+    );
   });
   try {
     const update = Promise.resolve().then(async () => {

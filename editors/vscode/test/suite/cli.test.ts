@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Apache License 2.0; see ../../../../LICENSE.
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // RigorFoundry — real registered validation completion races
@@ -28,7 +28,11 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import * as vscode from "vscode";
 import type { RigorFoundryApi } from "../../src/extension.js";
+import { HANG_GUARD_MILLISECONDS } from "../support/hangGuard.js";
 import { createEvidenceRepository, createPosixValidationBarrier } from "../support/repository.js";
+
+/** Milliseconds between two files that ask the editor whether it watches a folder. */
+const PROBE_MILLISECONDS = 250;
 
 /**
  * Wait for the owned delegating process to publish genuine canonical CLI success.
@@ -41,7 +45,7 @@ async function waitForValidation(file: string): Promise<void> {
   const expired = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(
       reject,
-      20_000,
+      HANG_GUARD_MILLISECONDS,
       new assert.AssertionError({
         message: "real canonical CLI did not reach its completion barrier",
         operator: "fail",
@@ -72,8 +76,41 @@ async function waitForValidation(file: string): Promise<void> {
 }
 
 /**
+ * Create one file after another in a folder until the editor reports one of them.
+ * The editor adds its watch for a new folder a moment after the folder, and it never reports a
+ * file that came before the watch. A file written once can therefore stay unseen for ever.
+ * @param directory - Existing owned directory below the opened folder.
+ * @returns Completion when the folder is watched and holds none of these files any more.
+ */
+async function waitUntilWatched(directory: string): Promise<void> {
+  const watcher = vscode.workspace.createFileSystemWatcher(
+    new vscode.RelativePattern(directory, "*.probe"),
+  );
+  const reported = new Promise<true>((resolve) => {
+    watcher.onDidCreate(() => {
+      resolve(true);
+    });
+  });
+  const probes: string[] = [];
+  try {
+    do {
+      assert.ok(
+        probes.length * PROBE_MILLISECONDS < HANG_GUARD_MILLISECONDS,
+        "the editor does not watch the folder",
+      );
+      const probe = path.join(directory, `${String(probes.length)}.probe`);
+      probes.push(probe);
+      await writeFile(probe, "", "utf8");
+    } while (!(await Promise.race([reported, delay(PROBE_MILLISECONDS, false)])));
+  } finally {
+    watcher.dispose();
+    await Promise.all(probes.map(async (probe) => rm(probe, { force: true })));
+  }
+}
+
+/**
  * Observe actual fixture creation through the editor's ordered filesystem request channel.
- * Queue writes after watcher registration and verify disk bytes before canonical selection.
+ * Write only into a watched folder and verify disk bytes before canonical selection.
  * @param directory - Existing owned directory watched by the actual extension host.
  * @param reportBytes - Unchanged canonical report bytes for the case.
  * @param reviewBytes - Unchanged canonical review bytes for the case.
@@ -86,6 +123,7 @@ export async function writeObservedEvidencePair(
 ): Promise<void> {
   const reportPath = path.join(directory, "report.json");
   const reviewPath = path.join(directory, "reviews.json");
+  await waitUntilWatched(directory);
   const remaining = new Set([reportPath, reviewPath].map((file) => vscode.Uri.file(file).fsPath));
   const watcher = vscode.workspace.createFileSystemWatcher(
     new vscode.RelativePattern(directory, "*.json"),
@@ -95,7 +133,7 @@ export async function writeObservedEvidencePair(
   const observed = new Promise<void>((resolve, reject) => {
     timer = setTimeout(
       reject,
-      5000,
+      HANG_GUARD_MILLISECONDS,
       new Error("evidence fixture creation events were not observed"),
     );
     subscription = watcher.onDidCreate((uri) => {
