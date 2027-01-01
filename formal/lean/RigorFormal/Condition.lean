@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- Apache License 2.0; see LICENSE.
--- © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
--- © Code 2020–2026 Miroslav Šotek. All rights reserved.
+-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+-- © Code 2020–2027 Miroslav Šotek. All rights reserved.
 -- ORCID: 0009-0009-3560-0851
 -- Contact: www.anulum.li | protoscience@anulum.li
 -- RigorFoundry — conditions over known, absent and unknown facts
@@ -15,24 +15,35 @@ namespace Rigor.Condition
 
 /-- `ConditionTruth`. -/
 inductive Truth where
+  /-- The condition holds. -/
   | yes
+  /-- The condition does not hold. -/
   | no
+  /-- The known facts do not decide it. -/
   | unknown
   deriving DecidableEq, Repr
 
 /-- `ConditionFact`: a reference that no fact names is unknown as well. -/
 inductive Fact (V : Type) where
+  /-- Somebody read the fact, and this is its value. -/
   | known (value : V)
+  /-- Somebody looked and there is no such fact. -/
   | absent
+  /-- Nobody looked, or the answer is not certain. -/
   | unknown
 
 /-- `ConditionExpression`: a leaf holds its reference and its test of a known value. -/
 inductive Expr (R V : Type) where
+  /-- One fact and what its value has to satisfy. -/
   | leaf (reference : R) (test : V → Bool)
+  /-- The opposite of a condition. -/
   | not (child : Expr R V)
+  /-- Every one of the conditions. -/
   | all (children : List (Expr R V))
+  /-- At least one of the conditions. -/
   | any (children : List (Expr R V))
 
+/-- The truth of a test that had a value. -/
 def ofBool : Bool → Truth
   | true => .yes
   | false => .no
@@ -51,6 +62,7 @@ def allOf (results : List Truth) : Truth :=
 def anyOf (results : List Truth) : Truth :=
   if .yes ∈ results then .yes else if .unknown ∈ results then .unknown else .no
 
+/-- The truth of a leaf: an absent fact satisfies no test, an unknown one leaves it open. -/
 def leafTruth (test : V → Bool) : Fact V → Truth
   | .known value => ofBool (test value)
   | .absent => .no
@@ -64,6 +76,7 @@ def eval (facts : R → Fact V) : Expr R V → Truth
   | .all children => allOf (evalEach facts children)
   | .any children => anyOf (evalEach facts children)
 
+/-- The truth of each condition of a list. -/
 def evalEach (facts : R → Fact V) : List (Expr R V) → List Truth
   | [] => []
   | child :: rest => eval facts child :: evalEach facts rest
@@ -77,6 +90,7 @@ def refs : Expr R V → List R
   | .all children => refsEach children
   | .any children => refsEach children
 
+/-- Every reference of a list of conditions. -/
 def refsEach : List (Expr R V) → List R
   | [] => []
   | child :: rest => refs child ++ refsEach rest
@@ -90,6 +104,7 @@ def evalBool (context : R → Option V) : Expr R V → Bool
   | .all children => evalBoolEach context children |>.all id
   | .any children => evalBoolEach context children |>.any id
 
+/-- The older evaluation of each condition of a list. -/
 def evalBoolEach (context : R → Option V) : List (Expr R V) → List Bool
   | [] => []
   | child :: rest => evalBool context child :: evalBoolEach context rest
@@ -103,7 +118,9 @@ def Learns (f g : R → Fact V) : Prop := ∀ r, f r = .unknown ∨ f r = g r
 
 /-- Two lists of results of the same length, extended place by place. -/
 inductive ExtendsEach : List Truth → List Truth → Prop where
+  /-- Two empty lists. -/
   | nil : ExtendsEach [] []
+  /-- One more result on each side. -/
   | cons {a b as bs} : a.Extends b → ExtendsEach as bs → ExtendsEach (a :: as) (b :: bs)
 
 theorem extends_mem {as bs : List Truth} (h : ExtendsEach as bs) :
@@ -268,5 +285,25 @@ theorem complete_facts_agree_each (context : R → Option V) :
       simp only [evalEach, evalBoolEach, List.map_cons, complete_facts_agree context child,
         complete_facts_agree_each context rest]
 end
+
+/-! ## Examples
+
+`a` is known to be true, `b` is absent and `c` is unknown. -/
+
+private def facts : Char → Fact Bool
+  | 'a' => .known true
+  | 'b' => .absent
+  | _ => .unknown
+
+private def holds (reference : Char) : Expr Char Bool := .leaf reference id
+
+#guard eval facts (.all [holds 'a', holds 'b', holds 'c']) = .no
+#guard eval facts (.all [holds 'a', holds 'c']) = .unknown
+#guard eval facts (.any [holds 'a', holds 'c']) = .yes
+#guard eval facts (.any [holds 'b', holds 'c']) = .unknown
+#guard eval facts (.not (holds 'b')) = .yes
+#guard eval facts (.not (holds 'c')) = .unknown
+#guard eval facts (.all []) = .yes
+#guard eval facts (.any []) = .no
 
 end Rigor.Condition

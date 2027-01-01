@@ -89,14 +89,20 @@ Lean's kernel.
 ## Do the theorems notice a change?
 
 A theorem can hold and say less about a definition than a reader thinks.
-`tools/lean_mutation_gate.py` changes each definition of the three models in one place at a
+`tools/lean_mutation_gate.py` changes the definitions of the three models in one place at a
 time: a relation, an operator, a constructor, a number, a condition. It builds the proofs again
 and, when they still hold, compares what the changed definitions compute with the table. A
-change that neither notices fails the workflow.
+change that neither notices fails the workflow, and so does a table command that gives no answer.
+A definition that only joins or passes on others has no such place, and the output names it. An
+error that Lean reports in a file outside the package is no result, and the run ends with
+status 2.
 
-Both are needed. The theorems about a quorum say that an accepted assessment had enough
-reviewers, and not that enough reviewers are always accepted. So only the table notices a model
-that asks for one reviewer too many.
+The theorems alone are not enough. Those about a quorum say that an accepted assessment had
+enough reviewers, and not that enough reviewers are always accepted. A model that asks for one
+reviewer too many passes them all. The worked examples at the end of each model and the table
+notice it.
+
+Every name of the models has a docstring, and a missing one ends the build.
 
 ## Run it
 

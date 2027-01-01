@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- Apache License 2.0; see LICENSE.
--- © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
--- © Code 2020–2026 Miroslav Šotek. All rights reserved.
+-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+-- © Code 2020–2027 Miroslav Šotek. All rights reserved.
 -- ORCID: 0009-0009-3560-0851
 -- Contact: www.anulum.li | protoscience@anulum.li
 -- RigorFoundry — the count of independent reviewers
@@ -163,5 +163,15 @@ theorem more_reviews_keep_acceptance [DecidableEq N] [DecidableEq K] [DecidableE
   exact ⟨⟨Nat.le_trans accepted.1.1 (counted_mono sub _),
     Nat.le_trans accepted.1.2 (counted_mono sub _)⟩,
     Nat.le_trans accepted.2 (counted_mono sub _)⟩
+
+/-! ## Examples
+
+An assessment of `"me"` that needs two reviewers; a key is its own public key. -/
+
+#guard accepts id 2 "me" [("ann", 1), ("bob", 2)]
+#guard !accepts id 2 "me" [("ann", 1), ("me", 2)]
+#guard !accepts id 2 "me" [("ann", 1), ("bob", 1)]
+#guard !accepts id 2 "me" [("ann", 1), ("ann", 2)]
+#guard !accepts (fun _ => 0) 2 "me" [("ann", 1), ("bob", 2)]
 
 end Rigor.Quorum

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- Apache License 2.0; see LICENSE.
--- © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
--- © Code 2020–2026 Miroslav Šotek. All rights reserved.
+-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+-- © Code 2020–2027 Miroslav Šotek. All rights reserved.
 -- ORCID: 0009-0009-3560-0851
 -- Contact: www.anulum.li | protoscience@anulum.li
 -- RigorFoundry — the append-only ledger of consumed permits
@@ -16,13 +16,16 @@ namespace Rigor.Ledger
 
 /-- A complete row of the ledger. A recovery row names no UUID. -/
 inductive Row (I D : Type) where
+  /-- A permit was used, with or without the UUID of its use. -/
   | consumed (permit : I) (use : Option I) (digest : D)
+  /-- An incomplete last row was taken away. -/
   | recovered (tail : D)
   deriving DecidableEq
 
 /-- The UUIDs that one consumption uses up. -/
 def spent (permit : I) (use : Option I) : List I := permit :: use.toList
 
+/-- The UUIDs that one row has used up. -/
 def Row.ids : Row I D → List I
   | .consumed permit use _ => spent permit use
   | .recovered _ => []
@@ -44,9 +47,12 @@ def recover (ledger : List (Row I D)) (tail : D) : List (Row I D) := ledger ++ [
 
 /-- The ledgers that the two operations can make out of a given one. -/
 inductive Reaches [DecidableEq I] (start : List (Row I D)) : List (Row I D) → Prop where
+  /-- The ledger itself. -/
   | refl : Reaches start start
+  /-- One more consumption that was accepted. -/
   | consume {ledger next permit use digest} : Reaches start ledger →
       consume ledger permit use digest = some next → Reaches start next
+  /-- One more recovery. -/
   | recover {ledger} (tail) : Reaches start ledger → Reaches start (recover ledger tail)
 
 theorem ids_append (a b : List (Row I D)) : ids (a ++ b) = ids a ++ ids b := by
@@ -171,5 +177,17 @@ theorem anchor_selects_one_history {hash : H → Row I D → H} {initial : H}
     (hb : Holds hash initial b count h) : a.take count = b.take count ∨ Collision hash :=
   same_head hash initial count _ _ (List.length_take_of_le ha.1) (List.length_take_of_le hb.1)
     (ha.2.trans hb.2.symm)
+
+/-! ## Examples -/
+
+private def used : List (Row String Nat) := [.consumed "x" (some "y") 1]
+
+#guard consume [] "x" (some "y") 1 = some used
+#guard consume [] "x" (some "x") 1 = none
+#guard consume used "x" none 2 = none
+#guard consume used "y" none 2 = none
+#guard consume used "z" (some "y") 2 = none
+#guard consume (recover used 7) "x" none 2 = none
+#guard consume used "z" none 2 = some (used ++ [.consumed "z" none 2])
 
 end Rigor.Ledger
