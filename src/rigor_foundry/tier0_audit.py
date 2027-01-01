@@ -27,6 +27,7 @@ from .tier0_core_languages import (
     evaluate_core_rows,
     out_of_scope_languages,
     unjudged_languages,
+    unjudged_notes,
 )
 from .tier0_profile import Tier0Profile
 from .tier0_release_tags import unrelated_release_tags
@@ -283,6 +284,7 @@ def audit_repository(
         row_notes={
             row_id: note
             for row_id, note in {
+                **unjudged_notes(view, statuses),
                 **package_notes(view, statuses),
                 **publication_notes(view, statuses),
             }.items()

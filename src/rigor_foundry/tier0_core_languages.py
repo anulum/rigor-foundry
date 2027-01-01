@@ -31,10 +31,17 @@ from .tier0_core_evidence import (
     rust_mutation_tests,
     rust_property_tests,
 )
+from .tier0_javascript import (
+    JAVASCRIPT_MARKERS,
+    LEFT_UNJUDGED,
+    NO_USUAL_TOOL,
+    publishes_an_npm_library,
+)
 from .tier0_lean import LeanProofs, lean_proofs
 from .tier0_published_crates import publishes_a_library
 from .tier0_rules_c import (
     C_ROWS,
+    PYTHON_TOOLS,
     has_python_api_break_gate,
     has_python_package,
     has_rust_api_break_gate,
@@ -44,39 +51,23 @@ from .tier0_view import Rule, Status, Tier0View
 PYTHON_PRACTICES = frozenset({"C15", "C25", "C27", "C33"})
 """Rows whose practice has no meaning without Python code."""
 
-PYTHON_MARKERS = frozenset(
-    {
-        "C07",
-        "C18",
-        "C19",
-        "C20",
-        "C21",
-        "C22",
-        "C23",
-        "C24",
-        "C29",
-        "C31",
-        "C32",
-        "C34",
-    }
-)
+PYTHON_MARKERS = frozenset({"C07", "C20", "C31"})
 """Rows whose practice fits every language while their marker knows only Python."""
 
-LANGUAGE_MARKERS: Mapping[str, Mapping[LanguageName, Callable[[Tier0View], bool]]] = {
-    "C02": {
-        "python": python_property_tests,
-        "rust": rust_property_tests,
-    },
-    "C05": {
-        "python": python_mutation_tests,
-        "rust": rust_mutation_tests,
-    },
-    "C08": {
-        "python": has_python_api_break_gate,
-        "rust": has_rust_api_break_gate,
-    },
+_JAVASCRIPT_FAMILY: Final[tuple[LanguageName, ...]] = ("javascript", "typescript")
+
+_PYTHON_AND_RUST: Mapping[str, Mapping[LanguageName, Callable[[Tier0View], bool]]] = {
+    "C02": {"python": python_property_tests, "rust": rust_property_tests},
+    "C05": {"python": python_mutation_tests, "rust": rust_mutation_tests},
+    "C08": {"python": has_python_api_break_gate, "rust": has_rust_api_break_gate},
+    **{row_id: {"python": marker} for row_id, marker in PYTHON_TOOLS.items()},
 }
-"""Rows whose marker knows Python and Rust, each language with its own part of the marker."""
+
+LANGUAGE_MARKERS: Mapping[str, Mapping[LanguageName, Callable[[Tier0View], bool]]] = {
+    row_id: {**markers, **dict.fromkeys(_JAVASCRIPT_FAMILY, JAVASCRIPT_MARKERS[row_id])}
+    for row_id, markers in _PYTHON_AND_RUST.items()
+}
+"""Rows whose marker knows several languages, each language with its own part of the marker."""
 
 
 LEAN_MARKERS: Final[Mapping[str, Callable[[LeanProofs], bool]]] = {
@@ -108,6 +99,7 @@ NEEDS_PROOFS: Final = frozenset({"C02", "C32"})
 NOT_ASKED_WITHOUT_USERS: Final[Mapping[LanguageName, str]] = {
     "python": "no package holds the Python code, so nobody outside imports it",
     "rust": "no crate is a library that Cargo may publish",
+    **dict.fromkeys(_JAVASCRIPT_FAMILY, "npm would publish no package that others can import"),
 }
 """Why C08 is not asked of code whose interface nobody outside the repository can use."""
 
@@ -148,6 +140,7 @@ class _Scope:
         used = {
             "python": has_python_package(self.view),
             "rust": publishes_a_library(self.view.committed),
+            **dict.fromkeys(_JAVASCRIPT_FAMILY, publishes_an_npm_library(self.view.committed)),
         }
         return {
             name: reason
@@ -283,3 +276,28 @@ def out_of_scope_languages(
     answered = (row_id for row_id, status in statuses.items() if status not in {"n/a", "pending"})
     reasons = {row_id: scope.not_asked(row_id) for row_id in answered}
     return {row_id: found for row_id, found in reasons.items() if found}
+
+
+def unjudged_notes(view: Tier0View, statuses: Mapping[str, str]) -> dict[str, str]:
+    """Return why some rows say nothing about TypeScript and JavaScript.
+
+    Parameters
+    ----------
+    view : Tier0View
+        The repository.
+    statuses : Mapping[str, str]
+        Row id to status, as the result will hold it.
+
+    Returns
+    -------
+    dict[str, str]
+        The reason for each row whose practice has no usual tool for these languages, where
+        the repository has source in one of them and the row leaves it out.
+    """
+    left_out = unjudged_languages(view, statuses)
+    return {
+        row_id: LEFT_UNJUDGED
+        for row_id in statuses
+        if row_id in NO_USUAL_TOOL
+        and not set(left_out.get(row_id, ())).isdisjoint(_JAVASCRIPT_FAMILY)
+    }

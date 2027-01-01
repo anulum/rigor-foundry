@@ -102,7 +102,11 @@ def test_a_crate_takes_the_answer_of_its_workspace(
             set(),
         ),
         ({**TOOL, "web/rank.ts": "export const rank = 1;\n"}, "n/a", set()),
-        ({**TOOL, "web/a.ts": "export const a = 1;\n", "package.json": "{}"}, "check", {"python"}),
+        (
+            {**TOOL, "web/a.ts": "export const a = 1;\n", "package.json": "{}"},
+            "check",
+            {"python", "typescript"},
+        ),
         ({"demo/a.py": "A = 1\n", "setup.py": "import setuptools\n"}, "gap", set()),
     ],
 )

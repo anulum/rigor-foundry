@@ -38,16 +38,17 @@ SHELL = {"tools/rank.sh": "#!/bin/sh\necho 1\n"}
 OTHERS = {
     "c": {"native/rank.c": "int rank(void) { return 1; }\n"},
     "go": {"rank.go": "package demo\n\nconst Rank = 1\n"},
-    "javascript": {"web/rank.js": "export const rank = 1;\n"},
     "julia": {"src/Demo.jl": "module Demo\nend\n"},
     "lean": {"Rank.lean": "theorem rank : 1 = 1 := rfl\n"},
     "mojo": {"src/rank.mojo": "fn rank() -> Int:\n    return 1\n"},
     "shell": SHELL,
     "systemverilog": {"rtl/rank.sv": "module rank; endmodule\n"},
-    "typescript": {"web/rank.ts": "export const rank = 1;\n"},
     "verilog": {"rtl/rank.v": "module rank; endmodule\n"},
 }
 """One repository for each language whose code none of the language markers knows."""
+
+WEB = {"web/rank.js": "export const rank = 1;\n", "web/rate.ts": "export const rate = 1;\n"}
+"""JavaScript and TypeScript, which have markers of their own."""
 
 # The table that was reviewed for this stage, written out here on purpose: a row that
 # moves to another group in the code must fail a test.
@@ -56,6 +57,7 @@ PYTHON_MARKERS = {
     *("C07", "C18", "C19", "C20", "C21", "C22"),
     *("C23", "C24", "C29", "C31", "C32", "C34"),
 }
+"""Rows that know no tool for Rust. All but C07, C20 and C31 know one for TypeScript."""
 BOTH_MARKERS = {"C02", "C05", "C08"}
 
 MARKERS = (
@@ -234,7 +236,7 @@ def test_python_source_is_judged_by_every_python_marker(tmp_path: Path) -> None:
 
 
 def test_python_beside_another_language_keeps_only_its_own_practices(tmp_path: Path) -> None:
-    """A marker that knows Python cannot answer for TypeScript, but a Python practice can.
+    """A marker that knows Python cannot answer for Go, but a Python practice can.
 
     Parameters
     ----------
@@ -244,7 +246,7 @@ def test_python_beside_another_language_keeps_only_its_own_practices(tmp_path: P
     rows = _rows(
         tmp_path / "repository",
         PYTHON,
-        OTHERS["typescript"],
+        OTHERS["go"],
         {"Makefile": MARKERS + "\tpyright\n"},
     )
     assert {rows[row] for row in PYTHON_MARKERS | BOTH_MARKERS} == {"check"}
@@ -368,7 +370,7 @@ def test_a_project_keeps_every_cell_whatever_else_it_holds(tmp_path: Path, marke
     """
     project = {"pyproject.toml": PROJECT, "Makefile": MARKERS if marked else ""}
     alone = _rows(tmp_path / "alone", project)
-    assert _rows(tmp_path / "mixed", project, PYTHON, *OTHERS.values()) == alone
+    assert _rows(tmp_path / "mixed", project, PYTHON, WEB, *OTHERS.values()) == alone
     assert alone["C02"] == ("y" if marked else "gap")
 
 

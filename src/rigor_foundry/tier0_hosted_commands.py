@@ -7,12 +7,12 @@
 # RigorFoundry — what each hosted job of a repository runs
 """Return for each hosted job the commands whose failure ends it.
 
-A job runs its steps, the local actions that they use, the Make targets and the Pixi tasks
-that they call and the scripts of the repository that any of these name, with the targets and
-tasks that a script calls and the scripts that a Python script imports. A step that may fail,
-a job that may fail and a command whose failure is thrown away with ``|| true`` prove nothing,
-so they are left out. Nothing is executed: a command behind a condition of the shell counts
-like any other.
+A job runs its steps, the local actions that they use, the Make targets, the Pixi tasks and
+the scripts of a ``package.json`` that they call and the scripts of the repository that any
+of these name, with the targets and tasks that a script calls and the scripts that a Python
+script imports. A step that may fail, a job that may fail and a command whose failure is
+thrown away with ``|| true`` prove nothing, so they are left out. Nothing is executed: a
+command behind a condition of the shell counts like any other.
 """
 
 from __future__ import annotations
@@ -27,7 +27,10 @@ from typing import Final
 from weakref import WeakKeyDictionary
 
 from .tier0_make_recipes import enforced, recipes_run_by, with_included_files
+from .tier0_node_scripts import node_commands
+from .tier0_npm_scripts import NpmPackage, npm_packages, npm_scripts_run_by
 from .tier0_pixi_tasks import pixi_manifest, tasks_run_by
+from .tier0_source import path_exclusion
 from .tier0_started_programs import (
     as_line,
     programs,
@@ -43,12 +46,18 @@ _SCRIPT: Final = re.compile(
 )
 """A script that a job can start; a test and a module of the package are none."""
 
+_NODE_SCRIPT: Final = re.compile(
+    r"(?:.+/)?(?:\.github|bin|ci|scripts|tools)/(?:.+/)?[^/]+\.[cm]?[jt]s"
+)
+"""A script of Node, which often lies in the folder of its package."""
+
 _LISTED_WORDS: Final = re.compile(r"[\"'][ \t]*,\s*[\"']")
 """The seam between two words of a command that a Python script gives as a list."""
 
 _LONG_TEXTS: Final = re.compile(r"(\"{3}|'{3}).*?\1", re.DOTALL)
 """The docstrings of a Python script, which describe commands and run none."""
 
+_A_FILE: Final = re.compile(r"\.(?:bash|py|sh|[cm]?[jt]s)$")
 _MAY_CALL: Final = re.compile(r"make|pixi", re.IGNORECASE)
 _FOLDER: Final = re.compile(r"\bcd[ \t]+[\"']?([\w./-]+)")
 _ELSEWHERE: Final = frozenset({".venv", "venv", "usr", "opt", "node_modules"})
@@ -97,6 +106,23 @@ def hosted_scripts(view: Tier0View) -> frozenset[str]:
         The path of each script that the text of a job in :func:`hosted_jobs` holds.
     """
     return frozenset(path for _, scripts in _walked(view) for path in scripts)
+
+
+def hosted_commands(view: Tier0View) -> str:
+    """Return what the hosted jobs run, without the code of their Python scripts.
+
+    Parameters
+    ----------
+    view : Tier0View
+        The repository.
+
+    Returns
+    -------
+    str
+        The commands of all jobs. Many jobs start the same scripts, so each line is given once.
+    """
+    jobs = hosted_jobs(view, python=False)
+    return "\n".join(dict.fromkeys(line for job in jobs for line in job.split("\n")))
 
 
 def _walked(view: Tier0View) -> list[tuple[list[_Commands], frozenset[str]]]:
@@ -237,7 +263,17 @@ class _Scripts:
     @cached_property
     def _known(self) -> frozenset[str]:
         """Return the paths of the scripts."""
-        return frozenset(path for path in self.view.committed.files if _SCRIPT.fullmatch(path))
+        return frozenset(
+            path
+            for path in self.view.committed.files
+            if _SCRIPT.fullmatch(path)
+            or (_NODE_SCRIPT.fullmatch(path) and path_exclusion(path) is None)
+        )
+
+    @cached_property
+    def _packages(self) -> Mapping[str, NpmPackage]:
+        """Return the packages of npm by their folder."""
+        return npm_packages(self.view.committed)
 
     @cached_property
     def _top(self) -> frozenset[str]:
@@ -267,7 +303,7 @@ class _Scripts:
         A single word without an ending is a program of the system. Only with ``./`` in front
         it is a script.
         """
-        paths = [word for word in started if "/" in word or word.endswith((".bash", ".py", ".sh"))]
+        paths = [word for word in started if "/" in word or _A_FILE.search(word)]
         return _Commands(
             text,
             self._known.intersection(map(self._path, paths)),
@@ -277,13 +313,18 @@ class _Scripts:
         )
 
     def _commands(self, text: str) -> _Commands:
-        """Return a text of shell commands with what it starts."""
+        """Return a text of shell commands with what it starts, scripts of npm included."""
+        text = "\n".join(filter(None, [text, npm_scripts_run_by(text, self._packages)]))
         calls = "\n".join(line for line in text.split("\n") if _MAY_CALL.search(line))
         return self._starting(text, programs(text), calls)
 
     def _script(self, path: str) -> _Commands:
         """Return the commands of a script; a file without an ending needs a ``#!`` line."""
         text = self.view.committed.show(path)
+        if _NODE_SCRIPT.fullmatch(path):
+            return self._commands(
+                "\n".join([f"cd {self._package_of(path)}", *node_commands(text)])
+            )
         if path.endswith(".py"):
             code = _LISTED_WORDS.sub(" ", _LONG_TEXTS.sub("", evidence_text(path, text)))
             nodes = script_nodes(text)
@@ -297,6 +338,13 @@ class _Scripts:
         if not path.endswith((".bash", ".sh")) and not text.startswith("#!"):
             return _Commands("")
         return self._commands(enforced(evidence_text(path, text)))
+
+    def _package_of(self, path: str) -> str:
+        """Return the folder of the npm package that a file belongs to."""
+        folder = posixpath.dirname(path)
+        while folder and folder not in self._packages:
+            folder = posixpath.dirname(folder)
+        return folder or "."
 
     def started_by(self, one: _Commands, folders: frozenset[str]) -> frozenset[str]:
         """Return the scripts that a text starts for somebody who stands in the folders."""

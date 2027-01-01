@@ -304,9 +304,10 @@ command exits 0 once the audit is complete, whatever the cells say.
 
 ### Languages that a row leaves out
 
-The marker of many core rows knows only Python, and that of C02, C05 and C08 knows Python
-and Rust. In a repository with source in further languages, a met row therefore proves its
-practice only for a part of the source. The result names the rest:
+The marker of a core row knows the tools of a few languages: Python for most rows, Rust for C02,
+C05 and C08, and [TypeScript and JavaScript](#typescript-and-javascript) for twelve of them. In a
+repository with source in further languages, a met row therefore proves its practice only for a
+part of the source. The result names the rest:
 
 ```json
 {
@@ -336,9 +337,36 @@ C08 asks for a check of each public interface that others can install:
 | A crate with a library that Cargo may publish | `cargo semver-checks` |
 | Python that no package holds, such as tools and tests | Nothing |
 | A crate with `publish = false`, or without a library | Nothing; `cargo semver-checks` passes over it too |
+| A `package.json` with a name and a version that is not private | API Extractor, publint or Are The Types Wrong |
+| A private package, and an extension of VS Code | Nothing |
 
-When neither a package nor such a crate is there, C08 is `check` while the repository could
+When none of these packages is there, C08 is `check` while the repository could
 still [hold a package](#where-there-is-no-package), and `n/a` otherwise.
+
+#### TypeScript and JavaScript
+
+A tool counts only when a hosted job starts it. The reader follows the scripts of a `package.json`
+that the job calls through npm, pnpm, Yarn or Bun, and the scripts that Node runs from a folder
+such as `scripts` or `tools`. A dependency or a settings file alone proves nothing.
+
+| Row | What meets it |
+| --- | --- |
+| C02 | Tests that use fast-check |
+| C05 | `stryker run` |
+| C08 | See the table above. API Extractor counts without `--local`, which writes the report anew |
+| C18 | dependency-cruiser, or a rule of eslint-plugin-boundaries as an error |
+| C19 | Knip or depcheck |
+| C21 | Vitest with `sequence.shuffle`, Jest with `randomize`, or `node --test --test-randomize` |
+| C22 | The ESLint rule `complexity` as an error, or `noExcessiveCognitiveComplexity` of Biome |
+| C23 | `jsdoc/require-jsdoc` as an error, or TypeDoc with `notDocumented` and warnings as errors |
+| C24 | Knip or ts-prune |
+| C29 | ESLint with `--max-warnings 0`, or Biome with `--error-on-warnings` |
+| C32 | Tests with model runs of fast-check |
+| C34 | Tests with snapshots |
+
+C07, C20 and C31 have no usual tool for these languages. They leave them out, and the result says
+so under `row_notes`. The reader searches the settings and does not run them, so a rule that only a
+shared configuration switches on is not seen.
 
 What a row asks of Lean proofs:
 
@@ -366,9 +394,9 @@ The axioms are compared in one of three ways:
   those three, or says that a proof may not depend on any axiom.
 
 The audit reads each job by itself: its steps, the local actions, the Make targets that it
-calls, the tasks of `pixi.toml` that it starts with `pixi run`, and the scripts of the repository
-that any of them starts. A target or a task that a script calls and a script that a Python script
-imports belong to them. A script is named by its path in the
+calls, the tasks of `pixi.toml` that it starts with `pixi run`, the scripts of a `package.json`, and
+the scripts of the repository that any of them starts. A target or a task that a script calls and a
+script that a Python script imports belong to them. A script is named by its path in the
 repository, or by a name in the folder of its step. A command that only reads a script, such as
 `mypy tools/gate.py`, starts nothing. A step or a job with
 `continue-on-error: true`, and a command with `|| true`, count for nothing. The same holds for a
@@ -531,8 +559,9 @@ marker knows:
 | Rows | Marker knows | Otherwise |
 | --- | --- | --- |
 | C15, C25, C27, C33 | practices of Python itself | `n/a` without Python code |
-| C07, C18 to C24, C29, C31, C32, C34 | Python | `check` when there is another language |
-| C02, C05, C08 | Python and Rust, each with its own tool | `check` when there is a third language |
+| C07, C20, C31 | Python | `check` when there is another language |
+| C18, C19, C21 to C24, C29, C32, C34 | Python, TypeScript and JavaScript, each with its own tool | `check` when there is another language |
+| C02, C05, C08 | The same and Rust | `check` when there is another language |
 
 Shell counts here only when it is the only language, so a helper script does not turn
 the rows of a Python repository into `check`.

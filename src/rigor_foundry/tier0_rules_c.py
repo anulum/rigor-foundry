@@ -46,7 +46,8 @@ from .tier0_core_evidence import (
     rust_property_tests,
     tests_the_lowest_versions,
 )
-from .tier0_hosted_commands import hosted_jobs
+from .tier0_hosted_commands import hosted_commands
+from .tier0_javascript import publishes_an_npm_library
 from .tier0_lean import lean_proofs
 from .tier0_package_scope import (
     NO_PACKAGE,
@@ -154,15 +155,6 @@ def _script_calls_griffe_breaking(src: str) -> bool:
     return False
 
 
-def _commands_of_ci(view: Tier0View) -> str:
-    """Return what the hosted jobs run, without the code of their Python scripts.
-
-    Many jobs start the same scripts, so each line is given once.
-    """
-    jobs = hosted_jobs(view, python=False)
-    return "\n".join(dict.fromkeys(line for job in jobs for line in job.split("\n")))
-
-
 def has_python_api_break_gate(view: Tier0View) -> bool:
     """C08: accept ``griffe check`` or a Python script that CI starts and that calls ``find_breaking_changes``."""
     if view.has(words_in_order(r"griffe\b", "check")):
@@ -173,7 +165,7 @@ def has_python_api_break_gate(view: Tier0View) -> bool:
         for path, source in view.tool_scripts.items()
         if "find_breaking_changes" in source and _script_calls_griffe_breaking(source)
     ]
-    runs = _commands_of_ci(view) if gates else ""
+    runs = hosted_commands(view) if gates else ""
     return any(run_invokes_python_script(runs, path) for path in gates)
 
 
@@ -185,9 +177,10 @@ def has_rust_api_break_gate(view: Tier0View) -> bool:
 def public_api_status(view: Tier0View) -> Status:
     """C08: a gate for each public interface that others can install.
 
-    That is a Python package and a library crate that Cargo may publish. Nobody outside
-    imports the tools of a repository, so the row does not apply where there is no package
-    of any language. Another package than these two is ``check``.
+    That is a Python package, a library crate that Cargo may publish and a package that npm
+    would publish. Nobody outside imports the tools of a repository, so the row does not apply
+    where there is no package of any language. Another package than these is ``check``. Whether
+    the npm package has its gate is asked for each language, beside this rule.
     """
     package, crate = has_python_package(view), publishes_a_library(view.committed)
     python = package or not crate
@@ -197,7 +190,7 @@ def public_api_status(view: Tier0View) -> Status:
             not crate or has_rust_api_break_gate(view)
         )
 
-    published = package or crate
+    published = package or crate or publishes_an_npm_library(view.committed)
     applies = published or could_hold_a_package(view.committed)
     return stage(view, "C", gated, applies, "gap" if published else "check")
 
@@ -293,7 +286,7 @@ def _visitor_budget(tree: ast.Module, view: Tier0View) -> bool:
 
 def _runs_pydoclint(view: Tier0View) -> bool:
     """Recognise a command that CI starts, or a Python gate that runs pydoclint."""
-    runs = _commands_of_ci(view)
+    runs = hosted_commands(view)
     direct = re.compile(
         r"(?m)^[ \t]*(?:uv run )?(?:[\w./-]+/)?pydoclint"
         r"(?=[ \t]+[^\s#=])(?![^\n]*(?:--(?:help|version|exit-zero)\b|[|;&]))"
@@ -426,6 +419,22 @@ def _packaged(ok: Callable[[Tier0View], bool]) -> Rule:
     return check
 
 
+PYTHON_TOOLS: Mapping[str, Callable[[Tier0View], bool]] = {
+    "C18": lambda view: (
+        view.has(r"import-linter|importlinter|lint-imports") or view.file(r"^\.importlinter$")
+    ),
+    "C19": lambda view: runs_program(view, "deptry"),
+    "C21": lambda view: view.has(r"pytest-randomly"),
+    "C22": lambda view: view.has(r"\bxenon\b\s+--|radon cc|\"C90\"|\"C901\""),
+    "C23": has_docstring_enforcement,
+    "C24": lambda view: runs_program(view, "vulture"),
+    "C29": lambda view: view.has(WARNINGS_ARE_ERRORS),
+    "C32": lambda view: view.tree(r"RuleBasedStateMachine", "tests"),
+    "C34": lambda view: view.has(r"syrupy|approvaltests|pytest-regressions|inline-snapshot"),
+}
+"""The markers for Python of the rows that other tools meet for other languages."""
+
+
 C_ROWS: tuple[tuple[str, Rule], ...] = (
     ("C01", _packaged(lambda view: view.project and view.file(r"py\.typed$"))),
     (
@@ -488,21 +497,13 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
             absent="owner",
         ),
     ),
-    (
-        "C18",
-        _c(
-            lambda view: (
-                view.has(r"import-linter|importlinter|lint-imports")
-                or view.file(r"^\.importlinter$")
-            )
-        ),
-    ),
-    ("C19", _c(lambda view: runs_program(view, "deptry"))),
+    ("C18", _c(PYTHON_TOOLS["C18"])),
+    ("C19", _c(PYTHON_TOOLS["C19"])),
     ("C20", _c(tests_the_lowest_versions)),
-    ("C21", _c(lambda view: view.has(r"pytest-randomly"))),
-    ("C22", _c(lambda view: view.has(r"\bxenon\b\s+--|radon cc|\"C90\"|\"C901\""))),
-    ("C23", _c(has_docstring_enforcement)),
-    ("C24", _c(lambda view: runs_program(view, "vulture"))),
+    ("C21", _c(PYTHON_TOOLS["C21"])),
+    ("C22", _c(PYTHON_TOOLS["C22"])),
+    ("C23", _c(PYTHON_TOOLS["C23"])),
+    ("C24", _c(PYTHON_TOOLS["C24"])),
     ("C25", _c(lambda view: runs_program(view, "(?:based)?pyright"))),
     ("C26", arm_lane_status),
     ("C27", _c(lambda view: view.has(NEXT_PYTHON, view.wf))),
@@ -514,21 +515,12 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
             )
         ),
     ),
-    (
-        "C29",
-        _c(lambda view: view.has(WARNINGS_ARE_ERRORS)),
-    ),
+    ("C29", _c(PYTHON_TOOLS["C29"])),
     ("C30", _c(executes_notebooks, notebooks)),
     ("C31", _c(lambda view: view.has(r"\bpint\b|astropy\.units|\bunyt\b"), absent="check")),
-    ("C32", _c(lambda view: view.tree(r"RuleBasedStateMachine", "tests"), absent="check")),
+    ("C32", _c(PYTHON_TOOLS["C32"], absent="check")),
     ("C33", _c(lambda view: view.has(r"(?-i:typeguard)|beartype"))),
-    (
-        "C34",
-        _c(
-            lambda view: view.has(r"syrupy|approvaltests|pytest-regressions|inline-snapshot"),
-            absent="check",
-        ),
-    ),
+    ("C34", _c(PYTHON_TOOLS["C34"], absent="check")),
     ("C35", _c(lambda view: view.has(SANITIZER), lambda view: view.native)),
     (
         "C36",

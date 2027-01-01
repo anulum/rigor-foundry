@@ -35,23 +35,30 @@ _PART: Final = re.compile(
 )
 """A word with its quoted parts, or a sign that ends a command."""
 
-_ENDS: Final = frozenset(";&|()\n`")
+COMMAND_ENDS: Final = frozenset(";&|()\n`")
+"""The signs that end a command."""
+
 _PYTHON: Final = re.compile(r"(?:python|pypy)[\d.]*")
+_NODE: Final = re.compile(r"node(?:js)?|tsx|ts-node")
 _SHELL: Final = re.compile(r"bash|dash|ksh|sh|zsh")
 _LAUNCHER: Final = re.compile(
     r"!|if|elif|then|else|do|while|until|\{|\.|source|exec|command|eval|time|env|nohup|nice|sudo"
     r"|timeout|setsid|stdbuf|xargs|xvfb-run|uv|poetry|pdm|hatch|pipenv|pixi|conda|mamba|run"
-    r"|coverage"
+    r"|coverage|bunx|c8|corepack|cross-env|npx|nyc"
 )
 """A word behind which the program of the command still comes."""
 
 _LETTERS: Final[Mapping[str, str]] = {
+    "c8": "cnorx",
     "conda": "np",
     "env": "Cu",
     "exec": "a",
     "hatch": "ep",
     "mamba": "np",
     "nice": "n",
+    "node": "Cr",
+    "npx": "p",
+    "nyc": "enrtx",
     "pdm": "kp",
     "pixi": "empsw",
     "poetry": "CP",
@@ -70,12 +77,12 @@ _LETTERS: Final[Mapping[str, str]] = {
 _WORDS: Final = re.compile(
     r"adjustment|arg-file|auth-file|cache-dir|chdir|chroot|close-from|command-timeout"
     r"|concurrency|config|config-file|context|cwd|data-dir|data-file|default-index"
-    r"|delimiter|directory|env|env-file|environment|error|error-file|exclude-newer|extra"
-    r"|extra-index-url|find-links|format|group|host|include|index|index-url|init-file"
-    r"|input|kill-after|manifest-path|max-args|max-chars|max-procs|name|no-extra|no-group"
+    r"|delimiter|directory|env|env-file|environment|error|error-file|exclude|exclude-newer|extra"
+    r"|extra-index-url|find-links|format|group|host|import|include|index|index-url|init-file"
+    r"|input|kill-after|loader|manifest-path|max-args|max-chars|max-procs|name|no-extra|no-group"
     r"|omit|only-group|other-user|output|package|platform|prefix|prerelease|project|prompt"
-    r"|python|python-platform|rcfile|resolution|role|server-args|server-num|signal|skip"
-    r"|source|type|unset|user|wait|with|with-editable|with-requirements|working-dir"
+    r"|python|python-platform|rcfile|reporter|require|resolution|role|server-args|server-num"
+    r"|signal|skip|source|type|unset|user|wait|with|with-editable|with-requirements|working-dir"
     r"|workspace|xauth-protocol"
 )
 """The long options of these launchers that take the next word."""
@@ -83,6 +90,7 @@ _WORDS: Final = re.compile(
 _READS_ONLY: Final[Mapping[str, str]] = {
     "": r"-c",
     "command": r"-\w*[Vv]\w*",
+    "node": r"-[cep]|--check|--eval|--print",
     "python": r"-\w*c",
     "sh": r"-\w*n\w*",
 }
@@ -102,6 +110,24 @@ _SIGN: Final = re.compile(r"[;&|()\n`]")
 """A sign that ends a command for a shell."""
 
 
+def words_and_signs(commands: str) -> Iterator[str]:
+    """Yield the words of a text of shell commands, and the signs that end a command.
+
+    Parameters
+    ----------
+    commands : str
+        The text without its remarks.
+
+    Yields
+    ------
+    str
+        A word with its quotes, or one of :data:`COMMAND_ENDS`. An expression of GitHub is a
+        ``$``, and the last one is a sign.
+    """
+    yield from _PART.findall(_EXPRESSION.sub("$", commands))
+    yield "\n"
+
+
 def programs(commands: str) -> Iterator[str]:
     """Yield the programs that a text of shell commands starts.
 
@@ -117,9 +143,9 @@ def programs(commands: str) -> Iterator[str]:
         the path of its file.
     """
     words: list[str] = []
-    for part in (*_PART.findall(_EXPRESSION.sub("$", commands)), "\n"):
-        if part in _ENDS:
-            yield from _program(words)
+    for part in words_and_signs(commands):
+        if part in COMMAND_ENDS:
+            yield from program_of(words)
             words = []
             continue
         words.append(re.sub(r"[\"']", "", part))
@@ -135,10 +161,9 @@ def _launcher(word: str) -> str:
     name = posixpath.basename(word)
     if variable := _VARIABLE.fullmatch(name):
         name = variable[1].lower()
-    if _PYTHON.fullmatch(name):
-        return "python"
-    if _SHELL.fullmatch(name):
-        return "sh"
+    for launcher, names in (("python", _PYTHON), ("sh", _SHELL), ("node", _NODE)):
+        if names.fullmatch(name):
+            return launcher
     return name if _LAUNCHER.fullmatch(name) else ""
 
 
@@ -150,8 +175,19 @@ def _takes_a_word(launcher: str, option: str) -> bool:
     return bool(letters and re.fullmatch(rf"[-+][^\W{letters}]*[{letters}]", option))
 
 
-def _program(words: Iterable[str]) -> Iterator[str]:
-    """Yield the program of one command, or those of the text that it gives to a shell."""
+def program_of(words: Iterable[str]) -> Iterator[str]:
+    """Yield the program of one command, or those of the text that it gives to a shell.
+
+    Parameters
+    ----------
+    words : Iterable[str]
+        The words of the command without their quotes.
+
+    Yields
+    ------
+    str
+        The program behind the launchers, as :func:`programs` names it.
+    """
     left = iter(words)
     launcher = ""
     for word in left:
@@ -275,4 +311,4 @@ def script_programs(nodes: Iterable[ast.AST]) -> Iterator[str]:
     """
     for words, certain in script_commands(nodes):
         if certain and enforced(as_line(words)):
-            yield from _program(words)
+            yield from program_of(words)
