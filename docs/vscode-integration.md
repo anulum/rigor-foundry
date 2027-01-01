@@ -128,8 +128,8 @@ Byte comparisons require matching Node and VSCE versions and file permissions.
 Windows comparisons additionally require identical admitted native input bytes.
 
 Development uses Node.js 26.15.1. `npm run check` runs typed ESLint, formatting,
-both strict compiler projects, compilation, documentation validation and unit
-tests. `npm run test:coverage` runs that complete check plus the real host and
+both strict compiler projects, the layers of the modules, compilation, documentation
+validation and unit tests. `npm run test:coverage` runs that complete check plus the real host and
 requires 100% statements, branches, functions and lines for every maintained
 TypeScript runtime, test and support file, development script and tool
 configuration. This Linux development route can expose gaps from another
@@ -137,6 +137,11 @@ supported platform; complete supported-platform acceptance requires the CI
 source union below. A unit-only result does not qualify the host or the complete
 coverage gate. Raw V8 observations
 and coverage reports are written below `out/` and excluded from the VSIX.
+
+`npm run layers` holds every import of the extension, its tests and its scripts to
+`dependency-cruiser.config.mjs`. No module may read itself through another one. Only
+`extension.ts` and `treeView.ts` know the host, and the native Windows part loads when a
+command needs it. Each rule has its reason in that file and a test that shows its refusal.
 
 The Linux verification path also runs `npm run test:linux-filesystem`. It
 compares actual CLI report bytes with real procfs and sysfs regular files,

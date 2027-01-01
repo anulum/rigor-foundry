@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Apache License 2.0; see ../../LICENSE.
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // RigorFoundry — typed editor and script linting
@@ -33,6 +33,7 @@ const shared = {
       projectService: {
         defaultProject: "tsconfig.tools.json",
         allowDefaultProject: [
+          "dependency-cruiser.config.mjs",
           "eslint.config.mjs",
           "prettier.config.mjs",
           "scripts/build-api-docs.mjs",
