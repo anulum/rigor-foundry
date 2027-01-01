@@ -377,7 +377,7 @@ What a row asks of Lean proofs:
 | C07 | `example`, `#guard` or `#guard_msgs` in a source, and a warning that ends the build |
 | C23 | The linter `linter.missingDocs`, and a warning that ends the build |
 | C24, C29 | A warning that ends the build |
-| C05 | Not asked while C11 is `y` and the theorems speak only about what Lean itself defines: a changed proof that compiles proves the same. With a definition of the repository there is no answer, because nobody knows whether a theorem would notice a change of it. That a theorem is true and says nothing is never found here |
+| C05 | Not asked while C11 is `y` and the theorems speak only about what Lean itself defines: a changed proof that compiles proves the same. With a definition of the repository the row is met when a hosted job starts a tool under `tools/` or `scripts/` with `mutant` or `mutation` in its name that changes the Lean sources. Without one there is no answer, because nobody knows whether a theorem would notice a change. That a theorem is true and says nothing is found only by such a run |
 | C08, C18 to C22, C31, C34 | Not asked; the result has the reason |
 
 A warning ends the build with `lake build --wfail` (or `--fail-level=warning`), with

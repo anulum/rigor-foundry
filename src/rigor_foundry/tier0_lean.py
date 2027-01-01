@@ -27,6 +27,7 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Final, Literal
 
+from .tier0_core_evidence import lean_mutation_tests
 from .tier0_hosted_commands import hosted_jobs
 from .tier0_view import Tier0View, evidence_text
 
@@ -175,6 +176,8 @@ class LeanProofs:
     definitions : bool, default=False
         Whether a source that states a theorem, or a source that it imports, defines something,
         or no source states one.
+    definitions_tested : bool, default=False
+        Whether a hosted job changes the definitions to see whether a proof fails.
     """
 
     built: bool = False
@@ -184,6 +187,7 @@ class LeanProofs:
     examples: bool = False
     documented: bool = False
     definitions: bool = False
+    definitions_tested: bool = False
 
     @property
     def status(self) -> ProofStatus:
@@ -232,6 +236,7 @@ def lean_proofs(view: Tier0View) -> LeanProofs:
         examples=_EXAMPLES.search(every) is not None,
         documented=_DOCUMENTED.search(f"{settings}\n{every}") is not None,
         definitions=_defines({path: lean_code(text) for path, text in sources.items()}),
+        definitions_tested=lean_mutation_tests(view),
     )
 
 

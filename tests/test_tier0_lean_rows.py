@@ -126,6 +126,49 @@ def test_mutation_is_asked_of_proofs_about_a_definition_of_the_repository(
     assert ("C05" in out_of_scope_languages(view, rows)) is not asked
 
 
+@pytest.mark.parametrize(
+    ("script", "text", "runs", "met"),
+    [
+        ("tools/lean_mutation_gate.py", "MODULE = 'Rank.lean'\n", True, True),
+        ("scripts/mutation.sh", "lake build --wfail\n", True, True),
+        ("tools/lean_mutation_gate.py", "MODULE = 'Rank.lean'\n", False, False),
+        ("tools/mutation_gate.py", "MODULE = 'src/demo/rank.py'\n", True, False),
+        ("tools/change.py", "MODULE = 'Rank.lean'\n", True, False),
+    ],
+    ids=["a program", "a script", "nobody starts it", "it changes Python", "another name"],
+)
+def test_a_hosted_run_that_changes_definitions_meets_the_row(
+    tmp_path: Path, script: str, text: str, runs: bool, met: bool
+) -> None:
+    """A job has to start a tool of the repository that changes the Lean sources.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    script : str
+        Where the tool stands.
+    text : str
+        What the tool says.
+    runs : bool
+        Whether a job starts it.
+    met : bool
+        Whether the row is met for Lean.
+    """
+    program = "bash" if script.endswith(".sh") else "python"
+    step = f"      - run: {program} {script}\n" if runs else ""
+    workflow = ".github/workflows/proofs.yml"
+    sources = {
+        "Rank.lean": "def rank := 1\ntheorem rank_one : rank = 1 := rfl\n",
+        script: text,
+        workflow: PROOFS[workflow] + step,
+    }
+    view = release_view(tmp_path / "proved", {**PROGRAM, **PROOFS, **sources})
+    rows = evaluate_core_rows(view)
+    assert ("lean" not in unjudged_languages(view, rows).get("C05", ())) is met
+    assert "C05" not in out_of_scope_languages(view, rows)
+
+
 def test_a_build_that_takes_an_open_proof_answers_less(tmp_path: Path) -> None:
     """Without the refusal of a warning, properties and warnings are no longer answered.
 

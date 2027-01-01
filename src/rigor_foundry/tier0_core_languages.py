@@ -71,13 +71,14 @@ LANGUAGE_MARKERS: Mapping[str, Mapping[LanguageName, Callable[[Tier0View], bool]
 
 
 LEAN_MARKERS: Final[Mapping[str, Callable[[LeanProofs], bool]]] = {
+    "C05": lambda proofs: proofs.definitions_tested,
     "C07": lambda proofs: proofs.examples and proofs.warnings_end_it,
     "C23": lambda proofs: proofs.documented and proofs.warnings_end_it,
     "C24": lambda proofs: proofs.warnings_end_it,
     "C29": lambda proofs: proofs.warnings_end_it,
 }
-"""What meets a row for Lean: the compiler itself warns about an unused name, an open proof
-and, when its linter is on, a missing docstring."""
+"""What meets a row for Lean: a job that changes the definitions, or the compiler itself, which
+warns about an unused name, an open proof and, when its linter is on, a missing docstring."""
 
 NOT_ASKED_OF_PROOFS: Final[Mapping[str, str]] = {
     "C02": "a theorem speaks about every input",
@@ -165,7 +166,7 @@ class _Scope:
         """Return the languages that a row still needs an answer for.
 
         One is not among them where the practice has no meaning for it, and Lean not where
-        the compiler gives the answer.
+        the compiler or the run of the proofs gives the answer.
         """
         languages = answerable_languages(self.view.languages).difference(self.not_asked(row_id))
         marker = LEAN_MARKERS.get(row_id)

@@ -346,6 +346,18 @@ def rust_mutation_tests(view: Tier0View) -> bool:
     return _runs_mutation_tests(view, "rust")
 
 
+def lean_mutation_tests(view: Tier0View) -> bool:
+    """Return whether a hosted job changes Lean definitions to see whether a proof fails.
+
+    No program for it is in general use, so the job has to start a tool of the repository.
+    """
+    return any(
+        re.search(_OWN_MUTATION_TOOL, path)
+        and re.search(r"\.lean\b|\blake\b", view.committed.show(path))
+        for path in hosted_scripts(view)
+    )
+
+
 def notebooks(view: Tier0View) -> bool:
     """Return whether the repository tracks a Jupyter notebook."""
     return view.file(r"\.ipynb$")
