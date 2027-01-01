@@ -192,6 +192,7 @@
     "dependency-cruiser": "18.9.1",
     "eslint": "10.17.0",
     "eslint-plugin-jsdoc": "65.12.1",
+    "fast-check": "5.0.1",
     "knip": "6.58.0",
     "prettier": "3.10.3",
     "typedoc": "0.28.20",

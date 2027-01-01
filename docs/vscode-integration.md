@@ -153,6 +153,13 @@ A function has a cyclomatic complexity of at most 10, and the lint refuses a new
 `test/unit/complexity.test.ts` holds the complexity of each. When one falls, lower its line there,
 and run `npx eslint . --prune-suppressions` and `npm run format` when it has left the list.
 
+Two unit test files try generated input with fast-check. They hold that a Windows program
+receives every argument as it was given, that an environment block keeps every variable, that no
+configured path leaves the workspace, and that the frames of the native worker arrive whole and
+in order, however the pipe cuts them. These are functions without a call into Windows, so every
+system tries them. A failure prints the smallest input that fails, its `seed` and its `path`.
+Give both to `fc.assert` to repeat it.
+
 The Linux verification path also runs `npm run test:linux-filesystem`. It
 compares actual CLI report bytes with real procfs and sysfs regular files,
 requiring refusal when readable bytes exceed the declared size or EOF arrives
