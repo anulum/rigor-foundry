@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — scientific and numerical correctness scanner tests
@@ -12,6 +12,7 @@ from __future__ import annotations
 import collections
 from pathlib import Path
 
+import pytest
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.candidate_anchor import TrackedBlobAnchor
@@ -155,3 +156,41 @@ def test_import_aliases_seed_order_none_and_class_tests_are_bounded(tmp_path: Pa
         "test_constructors",
     ]
     assert all(item.rule_id == "SN002-unseeded-stochastic-test" for item in candidates)
+
+
+@pytest.mark.parametrize(
+    ("line", "call"),
+    [
+        ("import random", "random.random()"),
+        ("import random as r", "r.random()"),
+        ("from random import gauss", "gauss(0, 1)"),
+        ("import numpy", "numpy.random.normal()"),
+        ("import numpy as np", "np.random.normal()"),
+        ("from numpy import random as r", "r.normal()"),
+        ("import numpy.random", "numpy.random.normal()"),
+        ("import numpy.random as r", "r.normal()"),
+        ("from numpy.random import normal", "normal()"),
+    ],
+)
+@pytest.mark.parametrize("place", ["file", "function", "both"])
+def test_one_import_is_enough_wherever_it_stands(
+    place: str, line: str, call: str, tmp_path: Path
+) -> None:
+    """An import counts alone, in the file or in the test, and beside one of the other place."""
+    outer = {"file": line, "function": "import os", "both": "from random import uniform"}[place]
+    inner = "pass" if place == "file" else line
+    second = "uniform(1, 2)" if place == "both" else "True"
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_text(
+        "tests/test_import.py",
+        f"{outer}\n\ndef test_draw():\n    {inner}\n    assert {call}\n    assert {second}\n\n"
+        "def test_names_of_nothing():\n    assert x.normal() and y.random.gauss()\n",
+    )
+    policy_path = repository.write_policy()
+    repository.commit()
+    candidates = scan_scientific(
+        load_git_inventory(repository.root), AuditPolicy.from_path(policy_path)
+    )
+    found = [(item.rule_id[:5], item.symbol, item.evidence.split("; ")[-1]) for item in candidates]
+    draws = 2 if place == "both" else 1
+    assert found == [("SN002", "test_draw", f"occurrences={draws}")]

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — data-and-privacy scanner tests
@@ -18,7 +18,6 @@ from rigor_foundry.candidate_anchor import TrackedBlobAnchor
 from rigor_foundry.data_privacy import (
     _is_credential_name,
     _is_secret_literal,
-    _line_evidence,
     scan_data_privacy,
 )
 from rigor_foundry.git_inventory import load_git_inventory
@@ -137,14 +136,3 @@ def test_credential_name_and_secret_literal_helpers() -> None:
     assert _is_secret_literal("") is False
     assert _is_secret_literal("${SECRET_ENV}") is False
     assert _is_secret_literal("{{ vault_secret }}") is False
-
-
-def test_line_evidence_is_bounded_beyond_the_file(tmp_path: Path) -> None:
-    """Evidence for a line past the end of the file stays content-addressed."""
-    repository = GitRepository.create(tmp_path / "repository")
-    repository.write_text("src/pkg/module.py", "VALUE = 1\n")
-    repository.commit()
-    item = next(
-        item for item in load_git_inventory(repository.root).files if item.text is not None
-    )
-    assert _line_evidence(item, 9999).startswith("file_sha256=")

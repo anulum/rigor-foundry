@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — operations and observability scanner tests
@@ -12,6 +12,7 @@ from __future__ import annotations
 import collections
 from pathlib import Path
 
+import pytest
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.candidate_anchor import TrackedBlobAnchor
@@ -308,3 +309,27 @@ def test_logging_requires_import_binding_and_sensitive_value_name(tmp_path: Path
     ]
     assert all(item.rule_id == "OP002-credential-in-log-call" for item in candidates)
     assert all(item.confidence == "high" for item in candidates)
+
+
+@pytest.mark.parametrize(
+    ("line", "logger"),
+    [
+        ("import logging", "logging"),
+        ("import logging", "logging.getLogger('a')"),
+        ("from logging import getLogger", "getLogger('a')"),
+        ("from logging import getLogger as made", "made('a')"),
+    ],
+)
+def test_one_way_to_import_logging_is_enough(line: str, logger: str, tmp_path: Path) -> None:
+    """A file that knows only the module or only its factory is read like one with both."""
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_text(
+        "src/pkg/logs.py",
+        _HEADER + f"{line}\n\ndef emit(api_key):\n    {logger}.info(api_key)\n",
+    )
+    policy_path = repository.write_policy()
+    repository.commit()
+    candidates = scan_operations(
+        load_git_inventory(repository.root), AuditPolicy.from_path(policy_path)
+    )
+    assert [(item.rule_id[:5], item.symbol) for item in candidates] == [("OP002", "info")]

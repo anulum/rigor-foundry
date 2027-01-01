@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — reliability candidate scanner
@@ -10,16 +10,18 @@
 from __future__ import annotations
 
 import ast
-import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Final
 
 from .candidate_anchor import TrackedBlobAnchor
-from .git_inventory import GitInventory, TrackedFile
+from .git_inventory import GitInventory
 from .models import AuditPolicy, Candidate, Confidence
+from .python_syntax import SyntaxNodes
+from .rule_families import FileFamily, scan_files
 from .rule_guidance import RuleGuidance
+from .source_file import SourceFile
 
 # Fixed rule guidance, the single source for the candidates below and the rule catalogue.
 RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
@@ -74,14 +76,6 @@ _MUTABLE_DEFAULT = _Signal(
 )
 
 
-def _line_evidence(item: TrackedFile, line: int) -> str:
-    """Return content-addressed evidence without copying repository source."""
-    lines = (item.text or "").splitlines()
-    content = lines[line - 1] if 0 < line <= len(lines) else ""
-    line_digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
-    return f"file_sha256={item.content_digest}; line_sha256={line_digest}"
-
-
 def _is_mutable_default(node: ast.expr) -> bool:
     """Return whether a default expression constructs a fresh mutable container."""
     if isinstance(node, (ast.List, ast.Dict, ast.Set)):
@@ -95,12 +89,14 @@ def _is_mutable_default(node: ast.expr) -> bool:
     )
 
 
-def _mutable_default_lines(tree: ast.Module) -> list[int]:
+def _mutable_default_lines(syntax: SyntaxNodes) -> list[int]:
     """Return the lines of mutable default arguments in every function definition."""
     lines: list[int] = []
-    for node in ast.walk(tree):
-        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            continue
+    functions: tuple[ast.FunctionDef | ast.AsyncFunctionDef, ...] = (
+        *syntax.nodes(ast.FunctionDef),
+        *syntax.nodes(ast.AsyncFunctionDef),
+    )
+    for node in functions:
         defaults = [
             *node.args.defaults,
             *(item for item in node.args.kw_defaults if item is not None),
@@ -109,33 +105,38 @@ def _mutable_default_lines(tree: ast.Module) -> list[int]:
     return lines
 
 
-def _bare_except_lines(tree: ast.Module) -> list[int]:
+def _bare_except_lines(syntax: SyntaxNodes) -> list[int]:
     """Return the lines of every bare ``except:`` handler."""
-    return [
-        node.lineno
-        for node in ast.walk(tree)
-        if isinstance(node, ast.ExceptHandler) and node.type is None
-    ]
+    return [node.lineno for node in syntax.nodes(ast.ExceptHandler) if node.type is None]
 
 
-def _file_candidates(item: TrackedFile) -> tuple[Candidate, ...]:
-    """Collect reliability candidates from one tracked Python file."""
-    if item.text is None or not item.path.endswith(".py"):
+def reliability_candidates(source: SourceFile) -> tuple[Candidate, ...]:
+    """Return the reliability candidates of one tracked Python file.
+
+    Parameters
+    ----------
+    source : SourceFile
+        The file. Every tracked Python file is in scope.
+
+    Returns
+    -------
+    tuple[Candidate, ...]
+        The candidates by line.
+    """
+    syntax = source.syntax
+    if syntax is None:
         return ()
-    try:
-        tree = ast.parse(item.text, filename=item.path)
-    except SyntaxError:
-        return ()
+    item = source.item
     findings: list[tuple[int, _Signal, str]] = []
-    findings.extend((line, _BARE_EXCEPT, "except") for line in _bare_except_lines(tree))
-    findings.extend((line, _MUTABLE_DEFAULT, "default") for line in _mutable_default_lines(tree))
+    findings.extend((line, _BARE_EXCEPT, "except") for line in _bare_except_lines(syntax))
+    findings.extend((line, _MUTABLE_DEFAULT, "default") for line in _mutable_default_lines(syntax))
     return tuple(
         Candidate.build(
             category="reliability",
             rule_id=signal.rule_id,
             anchor=TrackedBlobAnchor.build(item, line_start=line),
             symbol=symbol,
-            evidence=_line_evidence(item, line),
+            evidence=source.line_evidence(line),
             confidence=signal.confidence,
             rationale=signal.rationale,
             verification=signal.verification,
@@ -164,7 +165,4 @@ def scan_reliability(
         Deterministic, anchored, needs-evidence candidates.
     """
     del policy
-    candidates: list[Candidate] = []
-    for item in inventory.files:
-        candidates.extend(_file_candidates(item))
-    return tuple(candidates)
+    return scan_files(inventory, FileFamily(reliability_candidates))

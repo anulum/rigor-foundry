@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — cross-language responsibility scanner tests
@@ -302,3 +302,22 @@ def test_deleted_registered_owner_is_tree_anchored_in_public_scan(tmp_path: Path
     assert drift.anchor.tree_oid == report.head_tree
     assert drift.anchor.tracked_content_sha256 == report.tracked_content_digest
     assert drift.evidence == "registered path unavailable; recorded_lines=2"
+
+
+def test_a_large_stub_file_is_measured_like_a_module(tmp_path: Path) -> None:
+    """Definitions and imports of a ``.pyi`` file count, and a broken one has none."""
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_text("src/pkg/owner.pyi", "import json\nfrom os import path\ndef f(): ...\n")
+    repository.write_text("src/pkg/broken.pyi", "import json\ndef f(\nx = 1\n")
+    policy_path = repository.write_policy(source_threshold=2)
+    repository.commit()
+    found = scan_godfiles(load_git_inventory(repository.root), AuditPolicy.from_path(policy_path))
+    measured = {
+        item.path: item.evidence.partition("threshold=2; ")[2]
+        for item in found
+        if item.rule_id == "GF001-large-responsibility-owner"
+    }
+    assert measured == {
+        "src/pkg/owner.pyi": "definitions=1; import_fanout=2; symbol_families=none",
+        "src/pkg/broken.pyi": "definitions=0; import_fanout=0; symbol_families=none",
+    }

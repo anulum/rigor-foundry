@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — test-authenticity candidate scanner
@@ -10,19 +10,23 @@
 from __future__ import annotations
 
 import ast
-import hashlib
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import partial
 from pathlib import PurePosixPath
 from types import MappingProxyType
 from typing import Final
 
 from .candidate_anchor import TrackedBlobAnchor
-from .git_inventory import GitInventory, TrackedFile
+from .git_inventory import GitInventory
 from .language_capabilities import is_test_path
 from .models import AuditPolicy, Candidate, Confidence
+from .python_syntax import SyntaxNodes
+from .python_test_functions import collect_test_functions
+from .rule_families import FileFamily, scan_files
 from .rule_guidance import RuleGuidance
+from .source_file import SourceFile
 
 # Fixed rule guidance, the single source for the candidates below and the rule catalogue.
 RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
@@ -123,17 +127,51 @@ RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
 
 @dataclass(frozen=True)
 class _TextRule:
-    """One textual test-authenticity candidate rule."""
+    """One textual test-authenticity candidate rule.
+
+    Every match of ``expression`` holds one of ``words``, in the case of the word or, when the
+    expression ignores the case, in any. Words are found much faster than an expression.
+    """
 
     rule_id: str
+    words: tuple[str, ...]
     expression: re.Pattern[str]
     confidence: Confidence
     rationale: str
     verification: str
 
+    def lines(self, source: SourceFile) -> tuple[int, ...]:
+        """Return the numbers of the lines with a match, from 1."""
+        text, lines = source.item.text or "", source.lines
+        if self.expression.flags & re.IGNORECASE:
+            text = text.casefold()
+        present = [word for word in self.words if word in text]
+        if present and self.expression.flags & re.IGNORECASE:
+            lines = text.splitlines()
+        numbers = {
+            number
+            for word in present
+            for number, line in enumerate(lines, start=1)
+            if word in line
+        }
+        return tuple(
+            number
+            for number in sorted(numbers)
+            if self.expression.search(source.lines[number - 1])
+        )
+
 
 _TEST_DOUBLE_RULE = _TextRule(
     rule_id="TA001-test-double",
+    words=(
+        "mock",
+        "Mock",
+        "patch",
+        "Patch",
+        "spyOn",
+        "vi.",
+        "sinon.",
+    ),
     expression=re.compile(
         r"(?:\bmonkeypatch\b|pytest\.MonkeyPatch|unittest\.mock|"
         r"\bMagicMock\b|\bMock\b|\bmocker\b|\bpatch\s*\(|"
@@ -147,6 +185,13 @@ _TEST_DOUBLE_RULE = _TextRule(
 
 _SYNTHETIC_RULE = _TextRule(
     rule_id="TA002-synthetic-fixture",
+    words=(
+        "fake",
+        "mocked",
+        "stub",
+        "dummy",
+        "toy",
+    ),
     expression=re.compile(r"\b(?:fake|faker|mocked|stub|dummy|toy)[A-Za-z0-9_]*\b", re.IGNORECASE),
     confidence="medium",
     rationale=RULE_GUIDANCE["TA002-synthetic-fixture"].rationale,
@@ -155,6 +200,13 @@ _SYNTHETIC_RULE = _TextRule(
 
 _SKIP_RULE = _TextRule(
     rule_id="TA003-skip-or-xfail",
+    words=(
+        "skip",
+        "Skip",
+        "xfail",
+        "#[ignore]",
+        "@test_broken",
+    ),
     expression=re.compile(
         r"(?:pytest\.mark\.(?:skip|skipif|xfail)|pytest\.(?:skip|xfail|importorskip)|"
         r"@unittest\.skip|\bskipTest\b|#\[ignore\]|@test_skip|@test_broken|"
@@ -167,6 +219,11 @@ _SKIP_RULE = _TextRule(
 
 _COVERAGE_RULE = _TextRule(
     rule_id="TA004-coverage-exclusion",
+    words=(
+        "no cover",
+        "ignore",
+        "lcov_excl",
+    ),
     expression=re.compile(
         r"(?:pragma:\s*no cover|coverage:\s*ignore|istanbul\s+ignore|c8\s+ignore|lcov_excl)"
     ),
@@ -177,6 +234,11 @@ _COVERAGE_RULE = _TextRule(
 
 _LINT_RULE = _TextRule(
     rule_id="TA005-lint-suppression",
+    words=(
+        "noqa",
+        "nosec",
+        "eslint-",
+    ),
     expression=re.compile(r"(?:#\s*noqa\b|eslint-disable|ruff:\s*noqa|#\s*nosec\b)"),
     confidence="medium",
     rationale=RULE_GUIDANCE["TA005-lint-suppression"].rationale,
@@ -185,6 +247,10 @@ _LINT_RULE = _TextRule(
 
 _TYPE_RULE = _TextRule(
     rule_id="TA006-type-suppression",
+    words=(
+        "ignore",
+        "@ts-expect",
+    ),
     expression=re.compile(r"#\s*type:\s*ignore\b|@ts-ignore|@ts-expect-error"),
     confidence="medium",
     rationale=RULE_GUIDANCE["TA006-type-suppression"].rationale,
@@ -193,6 +259,11 @@ _TYPE_RULE = _TextRule(
 
 _MODULE_INJECTION_RULE = _TextRule(
     rule_id="TA007-module-injection",
+    words=(
+        "sys.modules",
+        "require.cache",
+        "moduleNameMapper",
+    ),
     expression=re.compile(r"(?:sys\.modules\s*\[|require\.cache|moduleNameMapper)"),
     confidence="high",
     rationale=RULE_GUIDANCE["TA007-module-injection"].rationale,
@@ -230,25 +301,22 @@ _BEHAVIOURAL_CALLS = frozenset(
 )
 
 
-def _line_matches(text: str, expression: re.Pattern[str]) -> tuple[int, ...]:
-    """Return one-based locations matching a textual rule without source content."""
-    return tuple(
-        number for number, line in enumerate(text.splitlines(), start=1) if expression.search(line)
-    )
+def text_rule_candidates(source: SourceFile, policy: AuditPolicy) -> tuple[Candidate, ...]:
+    """Return the candidates that the text and the name of one tracked file give.
 
+    Parameters
+    ----------
+    source : SourceFile
+        The file, of any language.
+    policy : AuditPolicy
+        Repository policy with the test roots.
 
-def _line_evidence(item: TrackedFile, line: int, *, occurrences: int = 1) -> str:
-    """Return content-addressed evidence without copying repository source."""
-    lines = item.text.splitlines() if item.text is not None else []
-    content = lines[line - 1] if 0 < line <= len(lines) else ""
-    line_digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
-    return (
-        f"file_sha256={item.content_digest}; line_sha256={line_digest}; occurrences={occurrences}"
-    )
-
-
-def _text_candidates(item: TrackedFile, policy: AuditPolicy) -> tuple[Candidate, ...]:
-    """Collect file-level text-rule candidates."""
+    Returns
+    -------
+    tuple[Candidate, ...]
+        Substitutes, skips, exclusions and suppressions, one candidate for each rule.
+    """
+    item = source.item
     if item.text is None:
         return ()
     is_test = is_test_path(item.path, policy.test_roots)
@@ -259,7 +327,7 @@ def _text_candidates(item: TrackedFile, policy: AuditPolicy) -> tuple[Candidate,
         rust_ignore = rule is _SKIP_RULE and suffix == ".rs"
         if not is_test and not global_rule and not rust_ignore:
             continue
-        matches = _line_matches(item.text, rule.expression)
+        matches = rule.lines(source)
         if not matches:
             continue
         line = matches[0]
@@ -269,7 +337,7 @@ def _text_candidates(item: TrackedFile, policy: AuditPolicy) -> tuple[Candidate,
                 rule_id=rule.rule_id,
                 anchor=TrackedBlobAnchor.build(item, line_start=line),
                 symbol=f"occurrences={len(matches)}",
-                evidence=_line_evidence(item, line, occurrences=len(matches)),
+                evidence=f"{source.line_evidence(line)}; occurrences={len(matches)}",
                 confidence=rule.confidence,
                 rationale=rule.rationale,
                 verification=rule.verification,
@@ -300,102 +368,102 @@ def _call_name(node: ast.expr) -> str:
     return ""
 
 
-def _has_behavioural_contract(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+def _has_behavioural_contract(
+    syntax: SyntaxNodes, function: ast.FunctionDef | ast.AsyncFunctionDef
+) -> bool:
     """Return whether one test body contains a local observable contract."""
-    for child in ast.walk(node):
-        if isinstance(child, ast.Assert):
-            return True
-        if isinstance(child, ast.Call):
-            name = _call_name(child.func)
-            if name in _BEHAVIOURAL_CALLS or name.startswith(("assert_", "_assert")):
-                return True
-    return False
+    if syntax.below(function, ast.Assert):
+        return True
+    names = (_call_name(call.func) for call in syntax.below(function, ast.Call))
+    return any(
+        name in _BEHAVIOURAL_CALLS or name.startswith(("assert_", "_assert")) for name in names
+    )
 
 
-def _test_functions(tree: ast.Module) -> tuple[ast.FunctionDef | ast.AsyncFunctionDef, ...]:
-    """Return top-level and class-owned pytest functions."""
-    functions: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
-    for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith(
-            "test_"
-        ):
-            functions.append(node)
-        elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
-            functions.extend(
-                member
-                for member in node.body
-                if isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef))
-                and member.name.startswith("test_")
-            )
-    return tuple(functions)
-
-
-def _production_import_aliases(tree: ast.Module, packages: frozenset[str]) -> frozenset[str]:
+def _production_import_aliases(syntax: SyntaxNodes, packages: frozenset[str]) -> frozenset[str]:
     """Return local names bound to first-party production modules."""
     aliases: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                if alias.name.split(".", maxsplit=1)[0] in packages:
-                    aliases.add(alias.asname or alias.name.split(".", maxsplit=1)[0])
+    for node in syntax.nodes(ast.Import):
+        for alias in node.names:
+            if alias.name.split(".", maxsplit=1)[0] in packages:
+                aliases.add(alias.asname or alias.name.split(".", maxsplit=1)[0])
     return frozenset(aliases)
 
 
+def _is_private(name: str) -> bool:
+    """Return whether a name has one leading underscore, which marks it as private."""
+    return name.startswith("_") and not name.startswith("__")
+
+
 def _private_surface_nodes(
-    tree: ast.Module,
+    syntax: SyntaxNodes,
     packages: frozenset[str],
 ) -> tuple[tuple[int, str], ...]:
     """Return private first-party import or attribute locations."""
-    findings: set[tuple[int, str]] = set()
-    module_aliases = _production_import_aliases(tree, packages)
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module is not None:
-            if node.module.split(".", maxsplit=1)[0] in packages:
-                for alias in node.names:
-                    if alias.name.startswith("_") and not alias.name.startswith("__"):
-                        findings.add((node.lineno, alias.name))
-        elif (
-            isinstance(node, ast.Attribute)
-            and node.attr.startswith("_")
-            and not node.attr.startswith("__")
-            and isinstance(node.value, ast.Name)
+    findings = {
+        (node.lineno, alias.name)
+        for node in syntax.nodes(ast.ImportFrom)
+        if node.module is not None and node.module.split(".", maxsplit=1)[0] in packages
+        for alias in node.names
+        if _is_private(alias.name)
+    }
+    if module_aliases := _production_import_aliases(syntax, packages):
+        findings.update(
+            (node.lineno, f"{node.value.id}.{node.attr}")
+            for node in syntax.nodes(ast.Attribute)
+            if isinstance(node.value, ast.Name)
             and node.value.id in module_aliases
-        ):
-            findings.add((node.lineno, f"{node.value.id}.{node.attr}"))
+            and _is_private(node.attr)
+        )
     return tuple(sorted(findings))
 
 
-def _python_candidates(
-    item: TrackedFile,
+def python_test_candidates(
+    source: SourceFile,
     policy: AuditPolicy,
     packages: frozenset[str],
 ) -> tuple[Candidate, ...]:
-    """Collect AST-backed candidates from one Python test module."""
-    if (
-        item.text is None
-        or not item.path.endswith(".py")
-        or not is_test_path(item.path, policy.test_roots)
-    ):
+    """Return the candidates that the syntax of one tracked Python test gives.
+
+    Parameters
+    ----------
+    source : SourceFile
+        The file. Only a file below the test roots is in scope.
+    policy : AuditPolicy
+        Repository policy with the test roots.
+    packages : frozenset[str]
+        Names of the first-party packages, from :func:`first_party_packages`.
+
+    Returns
+    -------
+    tuple[Candidate, ...]
+        Tests without an observable contract and the use of private production names, or the
+        one candidate of a file that does not parse.
+    """
+    item = source.item
+    if not is_test_path(item.path, policy.test_roots):
         return ()
-    try:
-        tree = ast.parse(item.text, filename=item.path)
-    except SyntaxError as exc:
-        line = exc.lineno if exc.lineno is not None and exc.lineno > 0 else 1
+    error = source.syntax_error
+    if error is not None:
+        line = error.lineno if error.lineno is not None and error.lineno > 0 else 1
         return (
             Candidate.build(
                 category="test-authenticity",
                 rule_id="TA009-unparseable-python-test",
                 anchor=TrackedBlobAnchor.build(item, line_start=line),
                 symbol="",
-                evidence=str(exc.msg),
+                evidence=str(error.msg),
                 confidence="high",
                 rationale=RULE_GUIDANCE["TA009-unparseable-python-test"].rationale,
                 verification=RULE_GUIDANCE["TA009-unparseable-python-test"].verification,
             ),
         )
+    syntax = source.syntax
+    if syntax is None:
+        return ()
     candidates: list[Candidate] = []
-    for function in _test_functions(tree):
-        if _has_behavioural_contract(function):
+    for function in collect_test_functions(syntax.tree):
+        if _has_behavioural_contract(syntax, function):
             continue
         candidates.append(
             Candidate.build(
@@ -407,13 +475,13 @@ def _python_candidates(
                     line_end=function.end_lineno or function.lineno,
                 ),
                 symbol=function.name,
-                evidence=_line_evidence(item, function.lineno),
+                evidence=f"{source.line_evidence(function.lineno)}; occurrences=1",
                 confidence="medium",
                 rationale=RULE_GUIDANCE["TA010-smoke-only-test"].rationale,
                 verification=RULE_GUIDANCE["TA010-smoke-only-test"].verification,
             )
         )
-    private_nodes = _private_surface_nodes(tree, packages)
+    private_nodes = _private_surface_nodes(syntax, packages)
     if private_nodes:
         line, symbol = private_nodes[0]
         candidates.append(
@@ -422,7 +490,7 @@ def _python_candidates(
                 rule_id="TA011-private-production-surface",
                 anchor=TrackedBlobAnchor.build(item, line_start=line),
                 symbol=f"{symbol}; occurrences={len(private_nodes)}",
-                evidence=_line_evidence(item, line, occurrences=len(private_nodes)),
+                evidence=f"{source.line_evidence(line)}; occurrences={len(private_nodes)}",
                 confidence="high",
                 rationale=RULE_GUIDANCE["TA011-private-production-surface"].rationale,
                 verification=RULE_GUIDANCE["TA011-private-production-surface"].verification,
@@ -431,8 +499,21 @@ def _python_candidates(
     return tuple(candidates)
 
 
-def _infer_packages(inventory: GitInventory, policy: AuditPolicy) -> frozenset[str]:
-    """Return configured or source-root-derived first-party package names."""
+def first_party_packages(inventory: GitInventory, policy: AuditPolicy) -> frozenset[str]:
+    """Return configured or source-root-derived first-party package names.
+
+    Parameters
+    ----------
+    inventory : GitInventory
+        Exact Git-tracked repository inventory.
+    policy : AuditPolicy
+        Repository policy, whose production packages take precedence.
+
+    Returns
+    -------
+    frozenset[str]
+        The configured packages, or the folders below ``src`` that hold Python.
+    """
     if policy.production_packages:
         return frozenset(policy.production_packages)
     packages: set[str] = set()
@@ -462,9 +543,11 @@ def scan_test_authenticity(
         Static signals requiring production-boundary verification.
 
     """
-    packages = _infer_packages(inventory, policy)
-    candidates: list[Candidate] = []
-    for item in inventory.files:
-        candidates.extend(_text_candidates(item, policy))
-        candidates.extend(_python_candidates(item, policy, packages))
-    return tuple(candidates)
+    judge = partial(
+        python_test_candidates, policy=policy, packages=first_party_packages(inventory, policy)
+    )
+    return scan_files(
+        inventory,
+        FileFamily(partial(text_rule_candidates, policy=policy)),
+        FileFamily(judge),
+    )

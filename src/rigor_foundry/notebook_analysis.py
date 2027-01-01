@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — bounded Jupyter notebook analysis
@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import ast
 import hashlib
 import json
 from bisect import bisect_left
@@ -19,17 +18,13 @@ from pathlib import PurePosixPath
 from types import MappingProxyType
 from typing import Final, NoReturn, cast
 
-from .application_security import scan_application_security
 from .candidate_anchor import TrackedBlobAnchor
-from .data_privacy import scan_data_privacy
+from .file_rules import python_judges
 from .git_inventory import GitInventory, TrackedFile
 from .models import AuditPolicy, Candidate
-from .operations import scan_operations
-from .performance import scan_performance
-from .reliability import scan_reliability
+from .rule_families import FileJudge
 from .rule_guidance import RuleGuidance
-from .scientific import scan_scientific
-from .test_authenticity import _infer_packages, _python_candidates
+from .source_file import SourceFile
 
 # Fixed rule guidance, the single source for the candidates below and the rule catalogue.
 RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
@@ -374,24 +369,21 @@ def _virtual_item(item: TrackedFile, cell: _CellSource) -> TrackedFile:
 
 
 def _cell_candidates(
-    inventory: GitInventory,
-    policy: AuditPolicy,
-    item: TrackedFile,
-    cell: _CellSource,
+    judges: tuple[FileJudge, ...], item: TrackedFile, cell: _CellSource
 ) -> tuple[Candidate, ...]:
-    """Run only applicable existing Python-AST scanners over one code cell."""
-    virtual = _virtual_item(item, cell)
-    projected = replace(inventory, files=(virtual,))
-    candidates = [
-        *scan_application_security(projected, policy),
-        *scan_reliability(projected, policy),
-        *scan_data_privacy(projected, policy),
-        *scan_scientific(projected, policy),
-        *scan_operations(projected, policy),
-        *scan_performance(projected, policy),
-        *_python_candidates(virtual, policy, _infer_packages(inventory, policy)),
-    ]
-    return tuple(_reanchor(item, cell, candidate) for candidate in candidates)
+    """Parse one code cell and hand it to every rule that judges Python by itself."""
+    source = SourceFile(_virtual_item(item, cell))
+    try:
+        error: SyntaxError | UnicodeError | None = source.syntax_error
+    except UnicodeError as unreadable:  # a lone surrogate, which JSON can write
+        error = unreadable
+    if error is not None:
+        line = error.lineno if isinstance(error, SyntaxError) and error.lineno is not None else 1
+        mapped = cell.line_spans[line - 1][0] if 0 < line <= len(cell.line_spans) else 1
+        return (_issue_candidate(item, _NotebookFormatError("unparseable-python-cell", mapped)),)
+    return tuple(
+        _reanchor(item, cell, candidate) for judge in judges for candidate in judge(source)
+    )
 
 
 def _reanchor(item: TrackedFile, cell: _CellSource, candidate: Candidate) -> Candidate:
@@ -458,6 +450,7 @@ def scan_notebooks(
     inventory. It never imports Jupyter, starts a kernel, evaluates a cell, or
     writes into the audited checkout.
     """
+    judges = python_judges(inventory, policy)
     candidates: list[Candidate] = []
     for item in inventory.files:
         if PurePosixPath(item.path).suffix.lower() not in NOTEBOOK_SUFFIXES:
@@ -472,25 +465,6 @@ def scan_notebooks(
             candidates.append(_issue_candidate(item, exc))
             continue
         for cell in cells:
-            if not cell.text:
-                continue
-            try:
-                ast.parse(cell.text, filename=f"{item.path}#cell-{cell.index}")
-            except (SyntaxError, UnicodeError) as exc:
-                source_line = (
-                    exc.lineno if isinstance(exc, SyntaxError) and exc.lineno is not None else 1
-                )
-                mapped_line = (
-                    cell.line_spans[source_line - 1][0]
-                    if 0 < source_line <= len(cell.line_spans)
-                    else 1
-                )
-                candidates.append(
-                    _issue_candidate(
-                        item,
-                        _NotebookFormatError("unparseable-python-cell", mapped_line),
-                    )
-                )
-                continue
-            candidates.extend(_cell_candidates(inventory, policy, item, cell))
+            if cell.text:
+                candidates.extend(_cell_candidates(judges, item, cell))
     return tuple(candidates)

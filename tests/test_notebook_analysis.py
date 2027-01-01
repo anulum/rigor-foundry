@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Jupyter notebook analysis tests
@@ -399,6 +399,25 @@ def test_unparseable_cell_does_not_hide_candidates_from_valid_cells(tmp_path: Pa
     failures = tuple(item for item in candidates if item.rule_id.startswith("GV005-"))
     assert len(failures) == 2
     assert {item.symbol for item in failures} == {"unparseable-python-cell"}
+
+
+@pytest.mark.parametrize("line", [1, 2, 3])
+def test_an_unparseable_cell_names_the_line_that_python_refuses(line: int, tmp_path: Path) -> None:
+    """The issue stands on the line of the notebook that holds the refused line of the cell."""
+    repository = _repository(tmp_path)
+    source = ["first = 1\n", "second = 2\n", "third = 3\n"]
+    source[line - 1] = "def broken(:\n"
+    notebook = _notebook([["before = 0\n"], source])
+    repository.write_text("notebooks/refused.ipynb", notebook)
+    repository.commit()
+
+    (failure,) = (
+        item
+        for item in scan_repository(repository.root).candidates
+        if item.path == "notebooks/refused.ipynb"
+    )
+    assert failure.symbol == "unparseable-python-cell"
+    assert "broken" in notebook.splitlines()[failure.anchor.line_start - 1]
 
 
 @pytest.mark.parametrize(

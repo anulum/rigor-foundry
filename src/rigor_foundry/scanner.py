@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — repository audit composition root
@@ -14,9 +14,6 @@ from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 from typing import Final
 
-from .api_compatibility import scan_api_compatibility
-from .application_security import scan_application_security
-from .architecture import scan_architecture
 from .candidate_anchor import (
     CandidateAnchor,
     RepositoryTreeAnchor,
@@ -26,13 +23,13 @@ from .candidate_anchor import (
 )
 from .container import scan_container
 from .cra_rules import scan_cra
-from .data_privacy import scan_data_privacy
 from .documentation import scan_documentation
 from .domains import domain_governance_candidates
+from .file_rules import scan_file_rules
 from .git_inventory import GitInventory, load_git_inventory, resolve_repository_root
 from .git_provenance import GitRunner, GitTrustPolicy
 from .github_actions import scan_github_actions
-from .godfiles import scan_godfiles
+from .godfiles import scan_size_registries
 from .historical_checkout import describe_historical_ignored_paths, historical_inventory
 from .ignored_inventory import collect_ignored_inventory
 from .language_capabilities import suffixes_with
@@ -40,14 +37,9 @@ from .lockfile_integrity import scan_lockfile_findings
 from .models import AuditPolicy, AuditReport, Candidate
 from .native_analysis import scan_native
 from .notebook_analysis import NOTEBOOK_SUFFIXES, scan_notebooks
-from .operations import scan_operations
-from .performance import scan_performance
 from .polyglot_architecture import scan_polyglot_architecture
-from .reliability import scan_reliability
 from .rule_guidance import RuleGuidance
-from .scientific import scan_scientific
 from .supply_chain import scan_supply_chain
-from .test_authenticity import scan_test_authenticity
 
 # Fixed rule guidance, the single source for the candidates below and the rule catalogue.
 RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
@@ -243,23 +235,15 @@ def _scan_inventory(
         *domain_governance_candidates(policy, policy_anchor),
         *_scope_candidates(inventory),
         *scan_notebooks(inventory, policy),
-        *scan_test_authenticity(inventory, policy),
-        *scan_architecture(inventory, policy),
+        *scan_file_rules(inventory, policy),
         *scan_polyglot_architecture(inventory, policy),
-        *scan_godfiles(inventory, policy),
-        *scan_application_security(inventory, policy),
+        *scan_size_registries(inventory, policy),
         *scan_native(inventory, policy),
-        *scan_reliability(inventory, policy),
         *scan_supply_chain(inventory, policy),
         *lockfile_found,
         *scan_container(inventory, policy),
         *scan_github_actions(inventory),
-        *scan_data_privacy(inventory, policy),
         *scan_documentation(inventory, policy),
-        *scan_scientific(inventory, policy),
-        *scan_operations(inventory, policy),
-        *scan_performance(inventory, policy),
-        *scan_api_compatibility(inventory, policy),
         *cra_candidates,
     )
     anchor_errors = (

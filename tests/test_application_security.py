@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — application-security scanner tests
@@ -9,16 +9,12 @@
 
 from __future__ import annotations
 
-import ast
 import collections
 from pathlib import Path
 
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.application_security import (
-    _call_target,
-    _is_unbounded_yaml,
-    _line_evidence,
     scan_application_security,
 )
 from rigor_foundry.candidate_anchor import TrackedBlobAnchor
@@ -108,29 +104,25 @@ def test_scanner_skips_non_python_unparseable_and_binary(tmp_path: Path) -> None
     assert _scan(repository, policy_path) == ()
 
 
-def _call(source: str) -> ast.Call:
-    """Return the single call expression parsed from ``source``."""
-    statement = ast.parse(source).body[0]
-    assert isinstance(statement, ast.Expr)
-    assert isinstance(statement.value, ast.Call)
-    return statement.value
-
-
-def test_call_target_and_unbounded_yaml_and_evidence_edges(tmp_path: Path) -> None:
-    """The helper branches for exotic call shapes and evidence bounds hold."""
-    assert _call_target(_call("eval(x)").func) == "eval"
-    assert _call_target(_call("os.system(x)").func) == "os.system"
-    # A call whose target is neither a Name nor an Attribute resolves to a placeholder.
-    assert _call_target(_call("registry[key]()").func) == "<expr>"
-    assert _is_unbounded_yaml(_call("yaml.load(s)")) is True
-    assert _is_unbounded_yaml(_call("yaml.load(s, Loader=L)")) is False
-    assert _is_unbounded_yaml(_call("yaml.load(s, L)")) is False
-
+def test_call_targets_and_yaml_loaders_are_told_apart(tmp_path: Path) -> None:
+    """A called expression without a name is a finding too, and a named loader is none."""
     repository = GitRepository.create(tmp_path / "repository")
-    repository.write_text("src/pkg/module.py", "VALUE = 1\n")
-    repository.commit()
-    item = next(
-        item for item in load_git_inventory(repository.root).files if item.text is not None
+    repository.write_text(
+        "src/pkg/module.py",
+        "registry[key](shell=True)\n"
+        "yaml.load(s)\n"
+        "yaml.load(s, Loader=L)\n"
+        "yaml.load(s, L)\n"
+        "yaml.load(s, L, verify=False)\n"
+        "pickle.loads(s, shell=True)\n"
+        "ssl._create_unverified_context(verify=False)\n",
     )
-    # A line beyond the file still yields content-addressed evidence for an empty line.
-    assert _line_evidence(item, 9999).startswith("file_sha256=")
+    repository.commit()
+    found = scan_application_security(load_git_inventory(repository.root), AuditPolicy())
+    assert [(item.anchor.line_start, item.rule_id[:5], item.symbol) for item in found] == [
+        (1, "AS002", "<expr>"),
+        (2, "AS003", "yaml.load"),
+        (5, "AS012", "yaml.load"),
+        (6, "AS002", "pickle.loads"),
+        (7, "AS012", "ssl._create_unverified_context"),
+    ]

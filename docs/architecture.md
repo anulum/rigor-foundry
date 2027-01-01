@@ -165,6 +165,21 @@ included, is checked against the same inventory before report construction. Huma
 and limited to 512 UTF-8 bytes; large member sets carry a full count and
 SHA-256 with a bounded deterministic prefix.
 
+## One pass over the files
+
+Several rule families judge files one by one: tests, application security, reliability, data
+and privacy, numerical tests, operations, clocks in tests, size, module structure and the
+public names. `file_rules.py` names them, and `rule_families.py` hands them each tracked file
+in turn. A `SourceFile` is shared by all of them. It splits the text and runs the Python
+parser at most once, and only when a family asks; `SyntaxNodes` sorts the nodes of the parsed
+file by their kind in one walk. The tree is dropped before the next file is read, so the
+memory that a scan needs does not grow with the number of files.
+
+A family that compares files with each other, such as the one for module structure, keeps a
+few facts of each file and decides after the last one. The code cells of a notebook go through
+the same rules as far as they need no other file. The parser runs under the warning filters
+of the caller, and its warnings about a file appear once in a scan.
+
 ## Repeated Python architecture scans
 
 The Python architecture scanner can reuse bounded source facts across

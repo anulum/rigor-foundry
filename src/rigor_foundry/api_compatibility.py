@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — declared Python API manifest scanner
@@ -23,7 +23,9 @@ from .candidate_anchor import RepositoryTreeAnchor, TrackedBlobAnchor
 from .git_inventory import GitInventory, TrackedFile
 from .language_capabilities import repository_path_under_roots
 from .models import AuditPolicy, Candidate
+from .rule_families import scan_files
 from .rule_guidance import RuleGuidance, RuleGuidanceCase
+from .source_file import SourceFile
 
 # Fixed rule guidance, the single source for the candidates below and the rule catalogue.
 RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
@@ -270,17 +272,13 @@ def _literal_exports(statement: ast.stmt) -> tuple[str, ...] | None:
     return tuple(sorted(exports))
 
 
-def _declared_surface(item: TrackedFile, policy: AuditPolicy) -> _DeclaredSurface | None:
+def _declared_surface(source: SourceFile, policy: AuditPolicy) -> _DeclaredSurface | None:
     """Return one source-root public declaration when it is present."""
-    if (
-        item.text is None
-        or not item.path.endswith(".py")
-        or not repository_path_under_roots(item.path, policy.source_roots)
-    ):
+    item = source.item
+    if not repository_path_under_roots(item.path, policy.source_roots):
         return None
-    try:
-        tree = ast.parse(item.text, filename=item.path)
-    except SyntaxError:
+    tree = source.tree
+    if tree is None:
         return None
     evaluate_annotations = not any(
         isinstance(statement, ast.ImportFrom)
@@ -432,29 +430,10 @@ def _manifest_candidate(
     )
 
 
-def scan_api_compatibility(
-    inventory: GitInventory,
-    policy: AuditPolicy,
+def _manifest_bindings(
+    inventory: GitInventory, declarations: tuple[_DeclaredSurface, ...]
 ) -> tuple[Candidate, ...]:
-    """Return public API manifest binding candidates.
-
-    Parameters
-    ----------
-    inventory : GitInventory
-        Read-only tracked-content inventory of the repository.
-    policy : AuditPolicy
-        Repository policy defining exact production source roots.
-
-    Returns
-    -------
-    tuple[Candidate, ...]
-        Deterministic missing, stale, malformed, or dynamic manifest bindings.
-    """
-    declarations = tuple(
-        surface
-        for item in inventory.files
-        if (surface := _declared_surface(item, policy)) is not None
-    )
+    """Return the declarations and manifest entries that do not agree."""
     manifest = next((item for item in inventory.files if item.path == API_MANIFEST_PATH), None)
     if manifest is None:
         return tuple(
@@ -491,3 +470,63 @@ def scan_api_compatibility(
         if surface.path not in declared_paths
     )
     return tuple(candidates)
+
+
+class ApiCompatibilityFamily:
+    """Rules that compare the declared public names with the manifest of the repository.
+
+    Parameters
+    ----------
+    inventory : GitInventory
+        Read-only tracked-content inventory of the repository.
+    policy : AuditPolicy
+        Repository policy defining exact production source roots.
+    """
+
+    def __init__(self, inventory: GitInventory, policy: AuditPolicy) -> None:
+        self._inventory = inventory
+        self._policy = policy
+        self._declarations: list[_DeclaredSurface] = []
+
+    def read(self, source: SourceFile) -> None:
+        """Keep what one file declares as public.
+
+        Parameters
+        ----------
+        source : SourceFile
+            The next file of the inventory.
+        """
+        surface = _declared_surface(source, self._policy)
+        if surface is not None:
+            self._declarations.append(surface)
+
+    def candidates(self) -> tuple[Candidate, ...]:
+        """Compare every declaration with the manifest.
+
+        Returns
+        -------
+        tuple[Candidate, ...]
+            Missing, stale, malformed or dynamic manifest bindings.
+        """
+        return _manifest_bindings(self._inventory, tuple(self._declarations))
+
+
+def scan_api_compatibility(
+    inventory: GitInventory,
+    policy: AuditPolicy,
+) -> tuple[Candidate, ...]:
+    """Return public API manifest binding candidates.
+
+    Parameters
+    ----------
+    inventory : GitInventory
+        Read-only tracked-content inventory of the repository.
+    policy : AuditPolicy
+        Repository policy defining exact production source roots.
+
+    Returns
+    -------
+    tuple[Candidate, ...]
+        Deterministic missing, stale, malformed, or dynamic manifest bindings.
+    """
+    return scan_files(inventory, ApiCompatibilityFamily(inventory, policy))

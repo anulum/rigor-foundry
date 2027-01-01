@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — scientific and numerical correctness candidate scanner
@@ -10,18 +10,21 @@
 from __future__ import annotations
 
 import ast
-import hashlib
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from types import MappingProxyType
 from typing import Final, Literal
 
 from .candidate_anchor import TrackedBlobAnchor
-from .git_inventory import GitInventory, TrackedFile
+from .git_inventory import GitInventory
 from .language_capabilities import is_test_path
 from .models import AuditPolicy, Candidate
+from .python_syntax import SyntaxNodes
 from .python_test_functions import collect_test_functions
+from .rule_families import FileFamily, scan_files
 from .rule_guidance import RuleGuidance
+from .source_file import SourceFile
 
 # Fixed rule guidance, the single source for the candidates below and the rule catalogue.
 RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
@@ -79,6 +82,7 @@ _NUMPY_DRAWS = frozenset(
         "uniform",
     }
 )
+_STOCHASTIC_MODULES = frozenset({"numpy", "numpy.random", "random"})
 _Framework = Literal["random", "numpy"]
 _Kind = Literal["draw", "seed", "constructor"]
 
@@ -98,20 +102,17 @@ class _Aliases:
     numpy_constructors: frozenset[str]
 
 
-def _line_evidence(item: TrackedFile, line: int, occurrences: int) -> str:
-    """Return bounded content identities for one candidate line."""
-    lines = (item.text or "").splitlines()
-    content = lines[line - 1] if 0 < line <= len(lines) else ""
-    digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
-    return f"file_sha256={item.content_digest}; line_sha256={digest}; occurrences={occurrences}"
+def _imports_stochastic_api(syntax: SyntaxNodes) -> bool:
+    """Return whether any import of the file names a supported stochastic module."""
+    return any(
+        alias.name in _STOCHASTIC_MODULES
+        for node in syntax.nodes(ast.Import)
+        for alias in node.names
+    ) or any(node.module in _STOCHASTIC_MODULES for node in syntax.nodes(ast.ImportFrom))
 
 
-def _aliases(tree: ast.Module, function: ast.FunctionDef | ast.AsyncFunctionDef) -> _Aliases:
-    """Resolve explicit module-level and function-local stochastic imports."""
-    imports = [node for node in tree.body if isinstance(node, (ast.Import, ast.ImportFrom))]
-    imports.extend(
-        node for node in ast.walk(function) if isinstance(node, (ast.Import, ast.ImportFrom))
-    )
+def _aliases(imports: Sequence[ast.Import | ast.ImportFrom]) -> _Aliases:
+    """Resolve explicit stochastic imports to the names that they bind."""
     sets: list[set[str]] = [set() for _ in range(9)]
     rm, nm, nrm, rd, numpy_draw_aliases, rs, ns, rc, nc = sets
     for node in imports:
@@ -223,14 +224,8 @@ def _explicit_seed(call: ast.Call) -> bool:
     return not (isinstance(value, ast.Constant) and value.value is None)
 
 
-def _unseeded_lines(
-    tree: ast.Module, function: ast.FunctionDef | ast.AsyncFunctionDef
-) -> tuple[int, ...]:
-    aliases = _aliases(tree, function)
-    calls = sorted(
-        (node for node in ast.walk(function) if isinstance(node, ast.Call)),
-        key=lambda node: (node.lineno, node.col_offset),
-    )
+def _unseeded_lines(nodes: Sequence[ast.Call], aliases: _Aliases) -> tuple[int, ...]:
+    calls = sorted(nodes, key=lambda node: (node.lineno, node.col_offset))
     seeded: set[_Framework] = set()
     findings: set[int] = set()
     for call in calls:
@@ -264,11 +259,9 @@ def _approximation(node: ast.expr) -> bool:
     )
 
 
-def _exact_float_lines(function: ast.FunctionDef | ast.AsyncFunctionDef) -> tuple[int, ...]:
+def _exact_float_lines(comparisons: Sequence[ast.Compare]) -> tuple[int, ...]:
     lines: set[int] = set()
-    for node in ast.walk(function):
-        if not isinstance(node, ast.Compare):
-            continue
+    for node in comparisons:
         operands = (node.left, *node.comparators)
         if any(
             isinstance(op, (ast.Eq, ast.NotEq))
@@ -280,20 +273,33 @@ def _exact_float_lines(function: ast.FunctionDef | ast.AsyncFunctionDef) -> tupl
     return tuple(sorted(lines))
 
 
-def _file_candidates(item: TrackedFile, policy: AuditPolicy) -> tuple[Candidate, ...]:
-    if (
-        item.text is None
-        or not item.path.endswith(".py")
-        or not is_test_path(item.path, policy.test_roots)
-    ):
+def scientific_candidates(source: SourceFile, policy: AuditPolicy) -> tuple[Candidate, ...]:
+    """Return the numerical-correctness candidates of one tracked Python test.
+
+    Parameters
+    ----------
+    source : SourceFile
+        The file. Only a file below the test roots is in scope.
+    policy : AuditPolicy
+        Repository policy with the test roots.
+
+    Returns
+    -------
+    tuple[Candidate, ...]
+        The candidates by line.
+    """
+    item = source.item
+    if not is_test_path(item.path, policy.test_roots):
         return ()
-    try:
-        tree = ast.parse(item.text, filename=item.path)
-    except SyntaxError:
+    syntax = source.syntax
+    if syntax is None:
         return ()
+    stochastic = _imports_stochastic_api(syntax)
+    shared = [node for node in syntax.tree.body if isinstance(node, (ast.Import, ast.ImportFrom))]
+    shared_aliases = _aliases(shared)
     findings: list[tuple[int, str, str, int, str, str]] = []
-    for function in collect_test_functions(tree):
-        exact = _exact_float_lines(function)
+    for function in collect_test_functions(syntax.tree):
+        exact = _exact_float_lines(syntax.below(function, ast.Compare))
         if exact:
             findings.append(
                 (
@@ -305,7 +311,14 @@ def _file_candidates(item: TrackedFile, policy: AuditPolicy) -> tuple[Candidate,
                     RULE_GUIDANCE["SN001-exact-float-equality-in-test"].verification,
                 )
             )
-        unseeded = _unseeded_lines(tree, function)
+        unseeded: tuple[int, ...] = ()
+        if stochastic:
+            own: tuple[ast.Import | ast.ImportFrom, ...] = (
+                *syntax.below(function, ast.Import),
+                *syntax.below(function, ast.ImportFrom),
+            )
+            aliases = _aliases([*shared, *own]) if own else shared_aliases
+            unseeded = _unseeded_lines(syntax.below(function, ast.Call), aliases)
         if unseeded:
             findings.append(
                 (
@@ -323,7 +336,7 @@ def _file_candidates(item: TrackedFile, policy: AuditPolicy) -> tuple[Candidate,
             rule_id=rule_id,
             anchor=TrackedBlobAnchor.build(item, line_start=line),
             symbol=symbol,
-            evidence=_line_evidence(item, line, count),
+            evidence=f"{source.line_evidence(line)}; occurrences={count}",
             confidence="high",
             rationale=rationale,
             verification=verification,
@@ -334,6 +347,4 @@ def _file_candidates(item: TrackedFile, policy: AuditPolicy) -> tuple[Candidate,
 
 def scan_scientific(inventory: GitInventory, policy: AuditPolicy) -> tuple[Candidate, ...]:
     """Return bounded scientific/numerical correctness review candidates."""
-    return tuple(
-        candidate for item in inventory.files for candidate in _file_candidates(item, policy)
-    )
+    return scan_files(inventory, FileFamily(partial(scientific_candidates, policy=policy)))

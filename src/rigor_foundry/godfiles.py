@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — cross-language responsibility-size scanner
@@ -14,15 +14,19 @@ import json
 import re
 from collections import Counter
 from collections.abc import Mapping
+from functools import partial
 from pathlib import PurePosixPath
 from types import MappingProxyType
 from typing import Final, cast
 
 from .candidate_anchor import RepositoryTreeAnchor, TrackedBlobAnchor
-from .git_inventory import GitInventory, TrackedFile
+from .git_inventory import GitInventory
 from .language_capabilities import is_test_path, suffixes_with
 from .models import AuditPolicy, Candidate
+from .python_syntax import SyntaxNodes
+from .rule_families import FileFamily, scan_files
 from .rule_guidance import RuleGuidance
+from .source_file import SourceFile
 
 # Fixed rule guidance, the single source for the candidates below and the rule catalogue.
 RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
@@ -124,23 +128,17 @@ def _split_symbol(symbol: str) -> tuple[str, ...]:
     )
 
 
-def _python_metrics(text: str) -> tuple[tuple[str, ...], int]:
+def _python_metrics(syntax: SyntaxNodes | None) -> tuple[tuple[str, ...], int]:
     """Return top-level Python symbols and distinct import count."""
-    try:
-        tree = ast.parse(text)
-    except SyntaxError:
+    if syntax is None:
         return (), 0
     symbols = tuple(
         node.name
-        for node in tree.body
+        for node in syntax.tree.body
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
     )
-    imports: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            imports.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            imports.add(node.module)
+    imports = {alias.name for node in syntax.nodes(ast.Import) for alias in node.names}
+    imports.update(node.module for node in syntax.nodes(ast.ImportFrom) if node.module)
     return symbols, len(imports)
 
 
@@ -160,55 +158,59 @@ def _text_metrics(text: str) -> tuple[tuple[str, ...], int]:
     return tuple(symbols), len(imports)
 
 
-def _responsibility_metrics(item: TrackedFile) -> tuple[int, int, tuple[str, ...]]:
+def _responsibility_metrics(source: SourceFile, text: str) -> tuple[int, int, tuple[str, ...]]:
     """Return definition count, import fan-out, and dominant symbol tokens."""
-    if item.text is None:
-        return 0, 0, ()
-    if item.path.endswith((".py", ".pyi")):
-        symbols, imports = _python_metrics(item.text)
+    if source.item.path.endswith(".py"):
+        symbols, imports = _python_metrics(source.syntax)
+    elif source.item.path.endswith(".pyi"):
+        symbols, imports = _python_metrics(SourceFile(source.item, ".pyi").syntax)
     else:
-        symbols, imports = _text_metrics(item.text)
+        symbols, imports = _text_metrics(text)
     token_counts = Counter(token for symbol in symbols for token in _split_symbol(symbol))
     dominant = tuple(token for token, _count in token_counts.most_common(8))
     return len(symbols), imports, dominant
 
 
-def _large_file_candidates(
-    inventory: GitInventory,
-    policy: AuditPolicy,
-) -> tuple[Candidate, ...]:
-    """Return one responsibility-review candidate per configured large file."""
-    candidates: list[Candidate] = []
-    for item in inventory.files:
-        if item.text is None or PurePosixPath(item.path).suffix.lower() not in _CODE_EXTENSIONS:
-            continue
-        is_test = is_test_path(item.path, policy.test_roots)
-        threshold = policy.test_line_threshold if is_test else policy.source_line_threshold
-        lines = _physical_lines(item.text)
-        if lines <= threshold:
-            continue
-        definitions, imports, tokens = _responsibility_metrics(item)
-        evidence = (
-            f"lines={lines}; threshold={threshold}; definitions={definitions}; "
-            f"import_fanout={imports}; symbol_families={','.join(tokens) or 'none'}"
-        )
-        candidates.append(
-            Candidate.build(
-                category="godfile",
-                rule_id="GF001-large-responsibility-owner",
-                anchor=TrackedBlobAnchor.build(
-                    item,
-                    line_start=1,
-                    line_end=max(1, _physical_lines(item.text)),
-                ),
-                symbol="test" if is_test else "source",
-                evidence=evidence,
-                confidence="medium",
-                rationale=RULE_GUIDANCE["GF001-large-responsibility-owner"].rationale,
-                verification=RULE_GUIDANCE["GF001-large-responsibility-owner"].verification,
-            )
-        )
-    return tuple(candidates)
+def large_file_candidates(source: SourceFile, policy: AuditPolicy) -> tuple[Candidate, ...]:
+    """Return the responsibility-review candidate of one large code file.
+
+    Parameters
+    ----------
+    source : SourceFile
+        The file, of any language. Only a large Python file is parsed.
+    policy : AuditPolicy
+        Repository policy with the line thresholds and the test roots.
+
+    Returns
+    -------
+    tuple[Candidate, ...]
+        One candidate for a file above its threshold.
+    """
+    item = source.item
+    if item.text is None or PurePosixPath(item.path).suffix.lower() not in _CODE_EXTENSIONS:
+        return ()
+    is_test = is_test_path(item.path, policy.test_roots)
+    threshold = policy.test_line_threshold if is_test else policy.source_line_threshold
+    lines = _physical_lines(item.text)
+    if lines <= threshold:
+        return ()
+    definitions, imports, tokens = _responsibility_metrics(source, item.text)
+    evidence = (
+        f"lines={lines}; threshold={threshold}; definitions={definitions}; "
+        f"import_fanout={imports}; symbol_families={','.join(tokens) or 'none'}"
+    )
+    return (
+        Candidate.build(
+            category="godfile",
+            rule_id="GF001-large-responsibility-owner",
+            anchor=TrackedBlobAnchor.build(item, line_start=1, line_end=max(1, lines)),
+            symbol="test" if is_test else "source",
+            evidence=evidence,
+            confidence="medium",
+            rationale=RULE_GUIDANCE["GF001-large-responsibility-owner"].rationale,
+            verification=RULE_GUIDANCE["GF001-large-responsibility-owner"].verification,
+        ),
+    )
 
 
 def _registry_rows(value: object) -> tuple[dict[str, object], ...]:
@@ -227,11 +229,24 @@ def _registry_rows(value: object) -> tuple[dict[str, object], ...]:
     return tuple(rows)
 
 
-def _registry_candidates(
+def scan_size_registries(
     inventory: GitInventory,
     policy: AuditPolicy,
 ) -> tuple[Candidate, ...]:
-    """Return stale or incomplete module-size registry candidates."""
+    """Return stale or incomplete module-size registry candidates.
+
+    Parameters
+    ----------
+    inventory : GitInventory
+        Exact Git-tracked repository inventory.
+    policy : AuditPolicy
+        Repository policy with the paths of the registries.
+
+    Returns
+    -------
+    tuple[Candidate, ...]
+        One candidate for each registry or entry that does not describe its file.
+    """
     by_path = {item.path: item for item in inventory.files}
     candidates: list[Candidate] = []
     required = ("path", "lines", "responsibility", "dependency_boundary", "reassess_when")
@@ -359,4 +374,7 @@ def scan_godfiles(
         Large-owner and stale-registry signals requiring full-file review.
 
     """
-    return (*_large_file_candidates(inventory, policy), *_registry_candidates(inventory, policy))
+    return (
+        *scan_files(inventory, FileFamily(partial(large_file_candidates, policy=policy))),
+        *scan_size_registries(inventory, policy),
+    )

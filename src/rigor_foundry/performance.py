@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — performance and reproducibility candidate scanner
@@ -10,18 +10,21 @@
 from __future__ import annotations
 
 import ast
-import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import partial
 from types import MappingProxyType
 from typing import Final, Literal
 
 from .candidate_anchor import TrackedBlobAnchor
-from .git_inventory import GitInventory, TrackedFile
+from .git_inventory import GitInventory
 from .language_capabilities import is_test_path
 from .models import AuditPolicy, Candidate
+from .python_syntax import SyntaxNodes
 from .python_test_functions import collect_test_functions
+from .rule_families import FileFamily, scan_files
 from .rule_guidance import RuleGuidance
+from .source_file import SourceFile
 
 # Fixed rule guidance, the single source for the candidates below and the rule catalogue.
 RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
@@ -51,6 +54,7 @@ _Semantic = Literal[
     "time-machine-module",
     "travel-function",
 ]
+_CLOCK_MODULES = frozenset({"datetime", "time"})
 _ClockSource = Literal["time-module", "time-direct", "datetime-module", "datetime-direct"]
 _ALL_CLOCK_SOURCES: frozenset[_ClockSource] = frozenset(
     {"time-module", "time-direct", "datetime-module", "datetime-direct"}
@@ -502,37 +506,47 @@ def _scan_suite(
     )
 
 
-def _line_evidence(
-    item: TrackedFile, line: int, findings: tuple[tuple[int, _ClockSource], ...]
-) -> str:
-    """Return exact line identity and bounded clock-source metadata."""
-    lines = (item.text or "").splitlines()
-    content = lines[line - 1] if 0 < line <= len(lines) else ""
-    digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+def _clock_evidence(findings: tuple[tuple[int, _ClockSource], ...]) -> str:
+    """Return which clocks the assertions of one test read, and how often."""
     apis = sorted(
         {"time.time" if source.startswith("time-") else "datetime.now" for _, source in findings}
     )
-    return (
-        f"file_sha256={item.content_digest}; line_sha256={digest}; "
-        f"clock_apis={','.join(apis)}; occurrences={len(findings)}"
-    )
+    return f"clock_apis={','.join(apis)}; occurrences={len(findings)}"
 
 
-def _file_candidates(item: TrackedFile, policy: AuditPolicy) -> tuple[Candidate, ...]:
-    """Collect wall-clock assertion candidates from one tracked Python test."""
-    if (
-        item.text is None
-        or not item.path.endswith(".py")
-        or not is_test_path(item.path, policy.test_roots)
-    ):
+def _imports_clock(syntax: SyntaxNodes) -> bool:
+    """Return whether any import of the file names a module with a wall clock."""
+    return any(
+        alias.name in _CLOCK_MODULES for node in syntax.nodes(ast.Import) for alias in node.names
+    ) or any(node.module in _CLOCK_MODULES for node in syntax.nodes(ast.ImportFrom))
+
+
+def performance_candidates(source: SourceFile, policy: AuditPolicy) -> tuple[Candidate, ...]:
+    """Return the wall-clock assertion candidates of one tracked Python test.
+
+    Parameters
+    ----------
+    source : SourceFile
+        The file. Only a file below the test roots is in scope.
+    policy : AuditPolicy
+        Repository policy with the test roots.
+
+    Returns
+    -------
+    tuple[Candidate, ...]
+        One candidate for each test function that reads the clock in an assertion.
+    """
+    item = source.item
+    if not is_test_path(item.path, policy.test_roots):
         return ()
-    try:
-        tree = ast.parse(item.text, filename=item.path)
-    except SyntaxError:
+    syntax = source.syntax
+    if syntax is None or not _imports_clock(syntax):
         return ()
-    module_bindings = _scope_bindings(tree.body)
+    module_bindings = _scope_bindings(syntax.tree.body)
     candidates: list[Candidate] = []
-    for function in collect_test_functions(tree):
+    for function in collect_test_functions(syntax.tree):
+        if not syntax.below(function, ast.Assert):
+            continue
         aliases = _aliases(module_bindings, function)
         parameters = _parameters(function)
         local_bindings = _scope_bindings(function.body)
@@ -565,7 +579,7 @@ def _file_candidates(item: TrackedFile, policy: AuditPolicy) -> tuple[Candidate,
                 rule_id="PR001-wall-clock-in-test",
                 anchor=TrackedBlobAnchor.build(item, line_start=line),
                 symbol=function.name,
-                evidence=_line_evidence(item, line, findings),
+                evidence=f"{source.line_evidence(line)}; {_clock_evidence(findings)}",
                 confidence="high",
                 rationale=RULE_GUIDANCE["PR001-wall-clock-in-test"].rationale,
                 verification=RULE_GUIDANCE["PR001-wall-clock-in-test"].verification,
@@ -576,6 +590,4 @@ def _file_candidates(item: TrackedFile, policy: AuditPolicy) -> tuple[Candidate,
 
 def scan_performance(inventory: GitInventory, policy: AuditPolicy) -> tuple[Candidate, ...]:
     """Return bounded performance/reproducibility review candidates."""
-    return tuple(
-        candidate for item in inventory.files for candidate in _file_candidates(item, policy)
-    )
+    return scan_files(inventory, FileFamily(partial(performance_candidates, policy=policy)))

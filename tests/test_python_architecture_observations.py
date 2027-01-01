@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — incremental Python architecture integration tests
@@ -20,10 +20,12 @@ from typing import Literal, cast
 import pytest
 from repository_audit_git_repository import GitRepository
 
+from rigor_foundry.architecture import scan_architecture
 from rigor_foundry.cli import main
 from rigor_foundry.git_inventory import load_git_inventory
 from rigor_foundry.policy_models import AuditPolicy
 from rigor_foundry.python_architecture_observations import observe_python_architecture
+from rigor_foundry.source_file import SourceFile
 
 _OWNERSHIP = "AR005-no-module-named-test-owner"
 _CYCLE = "AR001-first-party-import-cycle"
@@ -177,8 +179,15 @@ def test_complete_live_binary_and_large_module_inputs(tmp_path: Path) -> None:
     current = load_git_inventory(repo.root)
     files = {item.path: item for item in current.files}
     policy_digest = AuditPolicy().policy_digest
-    assert observe_python_architecture(files["src/pkg/blob.py"], "pkg.blob", policy_digest) is None
-    large = observe_python_architecture(files["src/pkg/large.py"], "pkg.large", policy_digest)
+    assert (
+        observe_python_architecture(
+            SourceFile(files["src/pkg/blob.py"]), "pkg.blob", policy_digest
+        )
+        is None
+    )
+    large = observe_python_architecture(
+        SourceFile(files["src/pkg/large.py"]), "pkg.large", policy_digest
+    )
     assert large is not None
     assert large.wildcard_imports == ((2, "from math import *"),)
 
@@ -196,7 +205,10 @@ def test_escaped_literal_preserves_python_diagnostics_on_repeated_observation(
     warning = SyntaxWarning if sys.version_info >= (3, 12) else DeprecationWarning
     for _ in range(2):
         with pytest.warns(warning, match="invalid escape sequence"):
-            assert observe_python_architecture(file, "pkg.first", policy_digest) is not None
+            assert (
+                observe_python_architecture(SourceFile(file), "pkg.first", policy_digest)
+                is not None
+            )
 
 
 def test_repeated_public_scans_follow_caller_parser_warning_filters(
@@ -241,9 +253,37 @@ def test_observations_across_retention_capacity(tmp_path: Path) -> None:
     )
     assert first.path == _FIRST
     policy_digest = AuditPolicy().policy_digest
-    before = observe_python_architecture(first, "pkg.first", policy_digest)
+    before = observe_python_architecture(SourceFile(first), "pkg.first", policy_digest)
     assert before is not None and before.wildcard_imports == ((1, "from math import *"),)
     for file in remaining:
-        assert observe_python_architecture(file, f"pkg.{file.absolute_path.stem}", policy_digest)
-    after = observe_python_architecture(first, "pkg.first", policy_digest)
+        assert observe_python_architecture(
+            SourceFile(file), f"pkg.{file.absolute_path.stem}", policy_digest
+        )
+    after = observe_python_architecture(SourceFile(first), "pkg.first", policy_digest)
     assert after == before and after is not before
+
+
+@pytest.mark.parametrize(
+    ("body", "compared"),
+    [
+        ("    a = 1\n    b = 2\n    c = 3\n    return a\n", False),
+        ("    a = 1\n    b = 2\n    c = 3\n    d = 4\n    return a\n", True),
+        ("    if x:\n        for y in x:\n            pass\n    return x\n", False),
+        (
+            "    if x:\n        for y in x:\n            pass\n    else:\n        pass\n    return x\n",
+            True,
+        ),
+    ],
+)
+def test_only_definitions_of_six_statements_are_compared(
+    body: str, compared: bool, tmp_path: Path
+) -> None:
+    """The definition itself counts, and so does every statement inside another one."""
+    repo = GitRepository.create(tmp_path / "repo")
+    for path in (_FIRST, _SECOND):
+        repo.write_text(path, f"def small(x):\n{body}")
+    repo.commit()
+    found = scan_architecture(load_git_inventory(repo.root), AuditPolicy())
+    assert [item.rule_id for item in found if item.rule_id == _DUPLICATION] == (
+        [_DUPLICATION] if compared else []
+    )

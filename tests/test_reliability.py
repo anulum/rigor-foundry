@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — reliability scanner tests
@@ -20,7 +20,6 @@ from rigor_foundry.git_inventory import load_git_inventory
 from rigor_foundry.models import AuditPolicy, Candidate
 from rigor_foundry.reliability import (
     _is_mutable_default,
-    _line_evidence,
     scan_reliability,
 )
 
@@ -141,14 +140,3 @@ def test_is_mutable_default_classifies_container_shapes() -> None:
     # A non-builtin call and an attribute call are out of scope.
     assert _is_mutable_default(_default("def f(x=make()):\n    pass\n")) is False
     assert _is_mutable_default(_default("def f(x=ns.factory()):\n    pass\n")) is False
-
-
-def test_line_evidence_is_bounded_beyond_the_file(tmp_path: Path) -> None:
-    """Evidence for a line past the end of the file stays content-addressed."""
-    repository = GitRepository.create(tmp_path / "repository")
-    repository.write_text("src/pkg/module.py", "VALUE = 1\n")
-    repository.commit()
-    item = next(
-        item for item in load_git_inventory(repository.root).files if item.text is not None
-    )
-    assert _line_evidence(item, 9999).startswith("file_sha256=")

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Python architecture source observations
@@ -13,14 +13,19 @@ import ast
 import hashlib
 from collections import OrderedDict
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import PurePosixPath
 from threading import Lock
 
 from .git_inventory import TrackedFile
+from .python_syntax import SyntaxNodes
+from .source_file import SourceFile
 
 # Bound retained input independently of the much larger live text limit.
 _MAX_RETAINED_OBSERVATIONS = 4096
 _MAX_RETAINED_TEXT_CHARACTERS = 2048
+# A definition with fewer statements, itself among them, is too small to compare.
+_LEAST_STATEMENTS = 6
 
 
 @dataclass(frozen=True)
@@ -91,33 +96,31 @@ def _has_broad_import_handler(node: ast.Try) -> bool:
 
 def _definition_digest(node: ast.FunctionDef | ast.AsyncFunctionDef) -> str | None:
     """Hash the normalised body of a non-trivial definition."""
-    statement_count = sum(1 for child in ast.walk(node) if isinstance(child, ast.stmt))
-    if statement_count < 6:
+    statements = (child for child in ast.walk(node) if isinstance(child, ast.stmt))
+    if next(islice(statements, _LEAST_STATEMENTS - 1, None), None) is None:
         return None
     payload = ast.dump(ast.Module(body=node.body, type_ignores=[]), include_attributes=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def _collect_architecture(
-    tree: ast.Module, path: str, module: str
+    syntax: SyntaxNodes, path: str, module: str
 ) -> PythonArchitectureObservation:
     """Collect file-local facts from a parsed tree."""
+    tree = syntax.tree
     is_package = PurePosixPath(path).name == "__init__.py"
-    imports: set[str] = set()
+    imports = {alias.name for node in syntax.nodes(ast.Import) for alias in node.names}
     wildcard_imports: list[tuple[int, str]] = []
-    guarded_lines: list[int] = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            imports.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom):
-            base = _relative_import_name(module, node, is_package)
-            if base:
-                imports.add(base)
-                imports.update(f"{base}.{alias.name}" for alias in node.names if alias.name != "*")
-            if any(alias.name == "*" for alias in node.names):
-                wildcard_imports.append((node.lineno, f"from {node.module or '.'} import *"))
-        elif isinstance(node, ast.Try) and _has_broad_import_handler(node):
-            guarded_lines.append(node.lineno)
+    for node in syntax.nodes(ast.ImportFrom):
+        base = _relative_import_name(module, node, is_package)
+        if base:
+            imports.add(base)
+            imports.update(f"{base}.{alias.name}" for alias in node.names if alias.name != "*")
+        if any(alias.name == "*" for alias in node.names):
+            wildcard_imports.append((node.lineno, f"from {node.module or '.'} import *"))
+    guarded_lines = [
+        node.lineno for node in syntax.nodes(ast.Try) if _has_broad_import_handler(node)
+    ]
     return PythonArchitectureObservation(
         imports=tuple(sorted(imports)),
         wildcard_imports=tuple(sorted(wildcard_imports)),
@@ -136,7 +139,7 @@ def _collect_architecture(
 
 
 def _retained_architecture(
-    tree: ast.Module, file: TrackedFile, module: str, policy_digest: str
+    syntax: SyntaxNodes, file: TrackedFile, module: str, policy_digest: str
 ) -> PythonArchitectureObservation:
     """Reuse the AST-derived facts for an exact successful parse."""
     # The cache key includes TrackedFile's path, mode, blob identities, byte
@@ -147,7 +150,7 @@ def _retained_architecture(
         if observation is not None:
             _observations.move_to_end(key)
             return observation
-    observation = _collect_architecture(tree, file.path, module)
+    observation = _collect_architecture(syntax, file.path, module)
     with _observation_lock:
         _observations[key] = observation
         _observations.move_to_end(key)
@@ -157,13 +160,13 @@ def _retained_architecture(
 
 
 def observe_python_architecture(
-    file: TrackedFile, module: str, policy_digest: str
+    source: SourceFile, module: str, policy_digest: str
 ) -> PythonArchitectureObservation | None:
     """Observe Python facts from a live tracked file.
 
     Parameters
     ----------
-    file : TrackedFile
+    source : SourceFile
         Exact current tracked file, with worktree content already verified.
     module : str
         Current module name derived from its path and the resolved policy.
@@ -176,15 +179,12 @@ def observe_python_architecture(
         File-local imports, definition metadata and boundary facts. Non-text
         or syntactically invalid Python supplies no parsed observation.
     """
-    text = file.text
-    if text is None:
+    # Ask the parser before the retained facts. The same input can emit a warning or
+    # raise SyntaxError under different filters, and each scan parses under its own.
+    syntax = source.syntax
+    if syntax is None:
         return None
-    # Always parse with the caller's current warning handling. The same input
-    # can emit a warning or raise SyntaxError under different filters.
-    try:
-        tree = ast.parse(text, filename=file.path)
-    except SyntaxError:
-        return None
-    if len(text) > _MAX_RETAINED_TEXT_CHARACTERS:
-        return _collect_architecture(tree, file.path, module)
-    return _retained_architecture(tree, file, module, policy_digest)
+    file = source.item
+    if len(file.text or "") > _MAX_RETAINED_TEXT_CHARACTERS:
+        return _collect_architecture(syntax, file.path, module)
+    return _retained_architecture(syntax, file, module, policy_digest)

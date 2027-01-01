@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — operations and observability candidate scanner
@@ -10,9 +10,9 @@
 from __future__ import annotations
 
 import ast
-import hashlib
 import re
 from collections.abc import Mapping
+from functools import partial
 from pathlib import PurePosixPath
 from types import MappingProxyType
 from typing import Final
@@ -22,7 +22,10 @@ from .git_inventory import GitInventory, TrackedFile
 from .language_capabilities import is_test_path, repository_path_under_roots
 from .models import AuditPolicy, Candidate, Confidence
 from .python_output import bound_target_names, print_lines
+from .python_syntax import SyntaxNodes
+from .rule_families import FileFamily, scan_files
 from .rule_guidance import RuleGuidance
+from .source_file import SourceFile
 
 # Fixed rule guidance, the single source for the candidates below and the rule catalogue.
 RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
@@ -63,14 +66,6 @@ _DESCRIPTOR = re.compile(
 )
 
 
-def _line_evidence(item: TrackedFile, line: int) -> str:
-    """Return exact file/line content identities without source text."""
-    lines = (item.text or "").splitlines()
-    content = lines[line - 1] if 0 < line <= len(lines) else ""
-    digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
-    return f"file_sha256={item.content_digest}; line_sha256={digest}"
-
-
 def _normalise(name: str) -> str:
     """Return a snake-cased, lower-case identifier."""
     return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name).lower()
@@ -96,36 +91,44 @@ def _production_python(item: TrackedFile, policy: AuditPolicy) -> bool:
     )
 
 
-def _logging_bindings(
-    tree: ast.Module,
-) -> tuple[frozenset[str], frozenset[str], frozenset[str]]:
-    """Return logging-module aliases and logger instances."""
-    modules: set[str] = set()
-    factories: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            modules.update(
-                alias.asname or "logging" for alias in node.names if alias.name == "logging"
-            )
-        elif isinstance(node, ast.ImportFrom) and node.module == "logging":
-            factories.update(
-                alias.asname or alias.name for alias in node.names if alias.name == "getLogger"
-            )
-    loggers: set[str] = set()
-    for node in ast.walk(tree):
-        if not isinstance(node, (ast.Assign, ast.AnnAssign)) or node.value is None:
-            continue
-        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-        for target in targets:
-            loggers.update(_logger_target_names(target, node.value, modules, factories))
-    return frozenset(modules), frozenset(factories), frozenset(loggers)
+def _logging_imports(syntax: SyntaxNodes) -> tuple[frozenset[str], frozenset[str]]:
+    """Return the names that imports give to ``logging`` and to its ``getLogger``."""
+    modules = frozenset(
+        alias.asname or "logging"
+        for node in syntax.nodes(ast.Import)
+        for alias in node.names
+        if alias.name == "logging"
+    )
+    factories = frozenset(
+        alias.asname or alias.name
+        for node in syntax.nodes(ast.ImportFrom)
+        if node.module == "logging"
+        for alias in node.names
+        if alias.name == "getLogger"
+    )
+    return modules, factories
+
+
+def _logger_names(
+    syntax: SyntaxNodes, modules: frozenset[str], factories: frozenset[str]
+) -> frozenset[str]:
+    """Return the names that an assignment binds to a logger."""
+    pairs = [(target, node.value) for node in syntax.nodes(ast.Assign) for target in node.targets]
+    pairs.extend(
+        (node.target, node.value) for node in syntax.nodes(ast.AnnAssign) if node.value is not None
+    )
+    return frozenset(
+        name
+        for target, value in pairs
+        for name in _logger_target_names(target, value, modules, factories)
+    )
 
 
 def _logger_target_names(
     target: ast.expr,
     value: ast.expr,
-    modules: set[str],
-    factories: set[str],
+    modules: frozenset[str],
+    factories: frozenset[str],
 ) -> frozenset[str]:
     """Return target names paired with import-bound ``getLogger`` calls."""
     if isinstance(value, ast.Call):
@@ -162,12 +165,15 @@ def _credential_argument(call: ast.Call) -> bool:
     )
 
 
-def _log_lines(tree: ast.Module) -> tuple[tuple[int, str], ...]:
+def _log_lines(syntax: SyntaxNodes) -> tuple[tuple[int, str], ...]:
     """Return import-bound logging calls that carry credential-named expressions."""
-    modules, factories, loggers = _logging_bindings(tree)
+    modules, factories = _logging_imports(syntax)
+    if not modules and not factories:
+        return ()
+    loggers = _logger_names(syntax, modules, factories)
     findings: set[tuple[int, str]] = set()
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+    for node in syntax.nodes(ast.Call):
+        if not isinstance(node.func, ast.Attribute):
             continue
         receiver = node.func.value
         bound = isinstance(receiver, ast.Name) and receiver.id in modules | loggers
@@ -192,13 +198,26 @@ def _log_lines(tree: ast.Module) -> tuple[tuple[int, str], ...]:
     return tuple(sorted(findings))
 
 
-def _file_candidates(item: TrackedFile, policy: AuditPolicy) -> tuple[Candidate, ...]:
-    """Collect operations candidates from one bounded production Python owner."""
+def operations_candidates(source: SourceFile, policy: AuditPolicy) -> tuple[Candidate, ...]:
+    """Return the operations candidates of one tracked Python file.
+
+    Parameters
+    ----------
+    source : SourceFile
+        The file. Only library code is in scope, no test, script or command.
+    policy : AuditPolicy
+        Repository policy with the source and test roots.
+
+    Returns
+    -------
+    tuple[Candidate, ...]
+        The candidates by line.
+    """
+    item = source.item
     if not _production_python(item, policy):
         return ()
-    try:
-        tree = ast.parse(item.text or "", filename=item.path)
-    except SyntaxError:
+    syntax = source.syntax
+    if syntax is None:
         return ()
     findings: list[tuple[int, str, str, Confidence, str, str]] = []
     findings.extend(
@@ -210,7 +229,7 @@ def _file_candidates(item: TrackedFile, policy: AuditPolicy) -> tuple[Candidate,
             RULE_GUIDANCE["OP001-print-in-library-code"].rationale,
             RULE_GUIDANCE["OP001-print-in-library-code"].verification,
         )
-        for line in print_lines(tree)
+        for line in print_lines(syntax)
     )
     findings.extend(
         (
@@ -221,7 +240,7 @@ def _file_candidates(item: TrackedFile, policy: AuditPolicy) -> tuple[Candidate,
             RULE_GUIDANCE["OP002-credential-in-log-call"].rationale,
             RULE_GUIDANCE["OP002-credential-in-log-call"].verification,
         )
-        for line, method in _log_lines(tree)
+        for line, method in _log_lines(syntax)
     )
     return tuple(
         Candidate.build(
@@ -229,7 +248,7 @@ def _file_candidates(item: TrackedFile, policy: AuditPolicy) -> tuple[Candidate,
             rule_id=rule_id,
             anchor=TrackedBlobAnchor.build(item, line_start=line),
             symbol=symbol,
-            evidence=_line_evidence(item, line),
+            evidence=source.line_evidence(line),
             confidence=confidence,
             rationale=rationale,
             verification=verification,
@@ -240,6 +259,4 @@ def _file_candidates(item: TrackedFile, policy: AuditPolicy) -> tuple[Candidate,
 
 def scan_operations(inventory: GitInventory, policy: AuditPolicy) -> tuple[Candidate, ...]:
     """Return bounded operations and observability review candidates."""
-    return tuple(
-        candidate for item in inventory.files for candidate in _file_candidates(item, policy)
-    )
+    return scan_files(inventory, FileFamily(partial(operations_candidates, policy=policy)))

@@ -10,7 +10,9 @@
 from __future__ import annotations
 
 import ast
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+
+from .python_syntax import SyntaxNodes
 
 _Comprehension = ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp
 _Function = ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
@@ -111,15 +113,13 @@ class _Scopes:
 
     Parameters
     ----------
-    tree : ast.Module
-        The parsed file.
+    syntax : SyntaxNodes
+        The nodes of the parsed file.
     """
 
-    def __init__(self, tree: ast.Module) -> None:
-        self.tree = tree
-        self.parents = {
-            child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)
-        }
+    def __init__(self, syntax: SyntaxNodes) -> None:
+        self.tree = syntax.tree
+        self.parents = syntax.parents
         self._binders: dict[_Owner, dict[str, list[ast.AST]]] = {}
         self._declared: dict[_Owner, dict[str, str]] = {}
 
@@ -173,7 +173,7 @@ def _has_parameter(function: _Function, name: str) -> bool:
     )
 
 
-def _contains(node: ast.AST, owner: ast.AST, parents: dict[ast.AST, ast.AST]) -> bool:
+def _contains(node: ast.AST, owner: ast.AST, parents: Mapping[ast.AST, ast.AST]) -> bool:
     """Return whether ``node`` is nested under ``owner`` in the parsed tree."""
     current: ast.AST | None = node
     while current is not None:
@@ -184,7 +184,7 @@ def _contains(node: ast.AST, owner: ast.AST, parents: dict[ast.AST, ast.AST]) ->
 
 
 def _comprehension_bindings(
-    scope: _Comprehension, node: ast.AST, parents: dict[ast.AST, ast.AST]
+    scope: _Comprehension, node: ast.AST, parents: Mapping[ast.AST, ast.AST]
 ) -> frozenset[str] | None:
     """Return active targets, or ``None`` in the outer iterable expression."""
     generators = scope.generators
@@ -282,23 +282,25 @@ def _resolves(
     return (builtin or bool(binders)) and all(imports(item, name) for item in binders)
 
 
-def _imported_names(tree: ast.Module) -> tuple[frozenset[str], frozenset[str]]:
+def _imported_names(syntax: SyntaxNodes) -> tuple[frozenset[str], frozenset[str]]:
     """Return the names that any import of the file gives to ``print`` and to ``builtins``."""
-    functions: set[str] = set()
-    modules: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module == "builtins":
-            functions.update(
-                alias.asname or "print" for alias in node.names if alias.name == "print"
-            )
-        elif isinstance(node, ast.Import):
-            modules.update(
-                alias.asname or "builtins" for alias in node.names if alias.name == "builtins"
-            )
-    return frozenset(functions), frozenset(modules)
+    functions = frozenset(
+        alias.asname or "print"
+        for node in syntax.nodes(ast.ImportFrom)
+        if node.module == "builtins"
+        for alias in node.names
+        if alias.name == "print"
+    )
+    modules = frozenset(
+        alias.asname or "builtins"
+        for node in syntax.nodes(ast.Import)
+        for alias in node.names
+        if alias.name == "builtins"
+    )
+    return functions, modules
 
 
-def print_lines(tree: ast.Module) -> tuple[int, ...]:
+def print_lines(syntax: SyntaxNodes) -> tuple[int, ...]:
     """Return the lines of the calls that reach builtin ``print``.
 
     A name reaches the function only as ``print`` or under a name that an import somewhere in
@@ -307,8 +309,8 @@ def print_lines(tree: ast.Module) -> tuple[int, ...]:
 
     Parameters
     ----------
-    tree : ast.Module
-        The parsed file.
+    syntax : SyntaxNodes
+        The nodes of the parsed file.
 
     Returns
     -------
@@ -316,13 +318,11 @@ def print_lines(tree: ast.Module) -> tuple[int, ...]:
         The lines in ascending order, each once. A call whose name a scope binds to
         something else is left out.
     """
-    functions, modules = _imported_names(tree)
+    functions, modules = _imported_names(syntax)
     functions |= {"print"}
     scopes: _Scopes | None = None
     lines: set[int] = set()
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
-            continue
+    for node in syntax.nodes(ast.Call):
         called = node.func
         if isinstance(called, ast.Name) and called.id in functions:
             name, imports, builtin = called.id, _is_builtin_print_import, called.id == "print"
@@ -335,7 +335,7 @@ def print_lines(tree: ast.Module) -> tuple[int, ...]:
             name, imports, builtin = called.value.id, _is_builtin_module_import, False
         else:
             continue
-        scopes = scopes or _Scopes(tree)
+        scopes = scopes or _Scopes(syntax)
         if _resolves(scopes, name, node, imports, builtin=builtin):
             lines.add(node.lineno)
     return tuple(sorted(lines))

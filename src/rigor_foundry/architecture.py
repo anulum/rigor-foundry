@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — architecture candidate scanner
@@ -27,8 +27,14 @@ from .language_capabilities import (
     repository_path_under_roots,
 )
 from .models import AuditPolicy, Candidate
-from .python_architecture_observations import PythonDefinition, observe_python_architecture
+from .python_architecture_observations import (
+    PythonArchitectureObservation,
+    PythonDefinition,
+    observe_python_architecture,
+)
+from .rule_families import scan_files
 from .rule_guidance import RuleGuidance
+from .source_file import SourceFile
 
 # Fixed rule guidance, the single source for the candidates below and the rule catalogue.
 RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
@@ -141,39 +147,6 @@ def _import_edges(module: str, imports: tuple[str, ...], known: frozenset[str]) 
             }
         )
     )
-
-
-def _python_modules(
-    inventory: GitInventory,
-    policy: AuditPolicy,
-) -> tuple[_PythonModule, ...]:
-    """Parse tracked first-party Python modules and resolve their edges."""
-    named_files = tuple(
-        (name, item)
-        for item in inventory.files
-        if item.text is not None
-        for name in [_module_name(item.path, policy)]
-        if name is not None
-    )
-    known = frozenset(name for name, _item in named_files)
-    policy_digest = policy.policy_digest
-    modules: list[_PythonModule] = []
-    for name, item in named_files:
-        facts = observe_python_architecture(item, name, policy_digest)
-        if facts is None:
-            continue
-        modules.append(
-            _PythonModule(
-                name=name,
-                file=item,
-                edges=_import_edges(name, facts.imports, known),
-                wildcard_imports=facts.wildcard_imports,
-                broad_import_lines=facts.broad_import_lines,
-                definitions=facts.definitions,
-                has_imports=facts.has_top_level_imports,
-            )
-        )
-    return tuple(modules)
 
 
 def _strongly_connected_components(
@@ -403,6 +376,71 @@ def _duplicate_definition_candidates(
     return tuple(candidates)
 
 
+class ArchitectureFamily:
+    """Rules that compare the first-party modules of a repository with each other.
+
+    Parameters
+    ----------
+    inventory : GitInventory
+        Exact Git-tracked repository inventory.
+    policy : AuditPolicy
+        Repository-local source roots and package configuration.
+    """
+
+    def __init__(self, inventory: GitInventory, policy: AuditPolicy) -> None:
+        self._inventory = inventory
+        self._policy = policy
+        self._policy_digest = policy.policy_digest
+        self._names: set[str] = set()
+        self._observed: list[tuple[str, TrackedFile, PythonArchitectureObservation]] = []
+
+    def read(self, source: SourceFile) -> None:
+        """Observe one file if it is a first-party module.
+
+        Parameters
+        ----------
+        source : SourceFile
+            The next file of the inventory.
+        """
+        name = None if source.item.text is None else _module_name(source.item.path, self._policy)
+        if name is None:
+            return
+        self._names.add(name)  # one that does not parse still is the target of an import
+        facts = observe_python_architecture(source, name, self._policy_digest)
+        if facts is not None:
+            self._observed.append((name, source.item, facts))
+
+    def candidates(self) -> tuple[Candidate, ...]:
+        """Resolve the imports among all modules and return what the rules find.
+
+        Returns
+        -------
+        tuple[Candidate, ...]
+            Import, facade, ownership and duplicate-body signals requiring review.
+        """
+        known = frozenset(self._names)
+        modules = tuple(
+            _PythonModule(
+                name=name,
+                file=item,
+                edges=_import_edges(name, facts.imports, known),
+                wildcard_imports=facts.wildcard_imports,
+                broad_import_lines=facts.broad_import_lines,
+                definitions=facts.definitions,
+                has_imports=facts.has_top_level_imports,
+            )
+            for name, item, facts in self._observed
+        )
+        return (
+            *_cycle_candidates(modules),
+            *_wildcard_candidates(modules),
+            *_broad_import_candidates(modules),
+            *_facade_candidates(modules),
+            *_ownership_candidates(self._inventory, self._policy, modules),
+            *_duplicate_definition_candidates(modules),
+        )
+
+
 def scan_architecture(
     inventory: GitInventory,
     policy: AuditPolicy,
@@ -422,12 +460,4 @@ def scan_architecture(
         Import, facade, ownership, and duplicate-body signals requiring review.
 
     """
-    modules = _python_modules(inventory, policy)
-    return (
-        *_cycle_candidates(modules),
-        *_wildcard_candidates(modules),
-        *_broad_import_candidates(modules),
-        *_facade_candidates(modules),
-        *_ownership_candidates(inventory, policy, modules),
-        *_duplicate_definition_candidates(modules),
-    )
+    return scan_files(inventory, ArchitectureFamily(inventory, policy))

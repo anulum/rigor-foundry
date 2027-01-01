@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — data-and-privacy candidate scanner
@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import ast
-import hashlib
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -18,9 +17,12 @@ from types import MappingProxyType
 from typing import Final
 
 from .candidate_anchor import TrackedBlobAnchor
-from .git_inventory import GitInventory, TrackedFile
+from .git_inventory import GitInventory
 from .models import AuditPolicy, Candidate, Confidence
+from .python_syntax import SyntaxNodes
+from .rule_families import FileFamily, scan_files
 from .rule_guidance import RuleGuidance
+from .source_file import SourceFile
 
 # Fixed rule guidance, the single source for the candidates below and the rule catalogue.
 RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
@@ -114,14 +116,6 @@ _EMBEDDED_PRIVATE_KEY = _Signal(
 )
 
 
-def _line_evidence(item: TrackedFile, line: int) -> str:
-    """Return content-addressed evidence without copying repository source."""
-    lines = (item.text or "").splitlines()
-    content = lines[line - 1] if 0 < line <= len(lines) else ""
-    line_digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
-    return f"file_sha256={item.content_digest}; line_sha256={line_digest}"
-
-
 def _normalise(name: str) -> str:
     """Return a snake-cased, lower-case identifier so camelCase is comparable."""
     return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name).lower()
@@ -143,69 +137,67 @@ def _is_secret_literal(value: str) -> bool:
     return not (stripped[:1] in {"$", "<", "{"} or "${" in stripped or "{{" in stripped)
 
 
-def _assignment_targets(node: ast.AST) -> list[ast.expr]:
-    """Return the assignment targets of an assignment statement."""
-    if isinstance(node, ast.Assign):
-        return list(node.targets)
-    if isinstance(node, ast.AnnAssign):
-        return [node.target]
-    return []
-
-
-def _string_value(node: object) -> str | None:
-    """Return the string of a constant expression, or ``None`` for anything else.
-
-    The field ``value`` that a syntax node may have is an expression in an assignment, but
-    the bare text or number in a constant.
-    """
+def _string_value(node: ast.expr | None) -> str | None:
+    """Return the string of a constant expression, or ``None`` for anything else."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     return None
 
 
-def _hardcoded_credentials(tree: ast.Module) -> list[int]:
+def _hardcoded_credentials(syntax: SyntaxNodes) -> list[int]:
     """Return the lines of credential-named assignments of a secret string literal."""
     lines: list[int] = []
-    for node in ast.walk(tree):
-        value = _string_value(getattr(node, "value", None))
+    assignments: tuple[ast.Assign | ast.AnnAssign, ...] = (
+        *syntax.nodes(ast.Assign),
+        *syntax.nodes(ast.AnnAssign),
+    )
+    for node in assignments:
+        value = _string_value(node.value)
         if value is None or not _is_secret_literal(value):
             continue
-        for target in _assignment_targets(node):
+        for target in node.targets if isinstance(node, ast.Assign) else (node.target,):
             if isinstance(target, ast.Name) and _is_credential_name(target.id):
                 lines.append(target.lineno)
                 break
     return lines
 
 
-def _embedded_private_keys(tree: ast.Module) -> list[int]:
+def _embedded_private_keys(syntax: SyntaxNodes) -> list[int]:
     """Return the lines of string literals that embed a PEM private-key block."""
     return [
         node.lineno
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Constant)
-        and isinstance(node.value, str)
-        and _PRIVATE_KEY.search(node.value)
+        for node in syntax.nodes(ast.Constant)
+        if isinstance(node.value, str) and _PRIVATE_KEY.search(node.value)
     ]
 
 
-def _file_candidates(item: TrackedFile) -> tuple[Candidate, ...]:
-    """Collect data-and-privacy candidates from one tracked Python file."""
-    if item.text is None or not item.path.endswith(".py"):
+def data_privacy_candidates(source: SourceFile) -> tuple[Candidate, ...]:
+    """Return the data-and-privacy candidates of one tracked Python file.
+
+    Parameters
+    ----------
+    source : SourceFile
+        The file. Every tracked Python file is in scope.
+
+    Returns
+    -------
+    tuple[Candidate, ...]
+        The candidates by line.
+    """
+    syntax = source.syntax
+    if syntax is None:
         return ()
-    try:
-        tree = ast.parse(item.text, filename=item.path)
-    except SyntaxError:
-        return ()
+    item = source.item
     findings: list[tuple[int, _Signal]] = []
-    findings.extend((line, _HARDCODED_CREDENTIAL) for line in _hardcoded_credentials(tree))
-    findings.extend((line, _EMBEDDED_PRIVATE_KEY) for line in _embedded_private_keys(tree))
+    findings.extend((line, _HARDCODED_CREDENTIAL) for line in _hardcoded_credentials(syntax))
+    findings.extend((line, _EMBEDDED_PRIVATE_KEY) for line in _embedded_private_keys(syntax))
     return tuple(
         Candidate.build(
             category="data-privacy",
             rule_id=signal.rule_id,
             anchor=TrackedBlobAnchor.build(item, line_start=line),
             symbol=signal.symbol,
-            evidence=_line_evidence(item, line),
+            evidence=source.line_evidence(line),
             confidence=signal.confidence,
             rationale=signal.rationale,
             verification=signal.verification,
@@ -234,7 +226,4 @@ def scan_data_privacy(
         Deterministic, anchored, needs-evidence candidates.
     """
     del policy
-    candidates: list[Candidate] = []
-    for item in inventory.files:
-        candidates.extend(_file_candidates(item))
-    return tuple(candidates)
+    return scan_files(inventory, FileFamily(data_privacy_candidates))

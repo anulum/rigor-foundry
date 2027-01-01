@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — performance and reproducibility scanner tests
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.candidate_anchor import TrackedBlobAnchor
@@ -525,3 +526,26 @@ def test_assertions_inside_compound_statement_suites_are_scanned(tmp_path: Path)
         "3",
         "2",
     ]
+
+
+@pytest.mark.parametrize(
+    ("line", "call"),
+    [
+        ("import time", "time.time()"),
+        ("import time as t", "t.time()"),
+        ("from time import time", "time()"),
+        ("import datetime", "datetime.datetime.now()"),
+        ("import datetime as d", "d.datetime.now()"),
+        ("from datetime import datetime", "datetime.now()"),
+    ],
+)
+def test_one_way_to_import_a_clock_is_enough(line: str, call: str, tmp_path: Path) -> None:
+    """A file with a single import of a clock is read like one with all of them."""
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_text("tests/test_one.py", f"{line}\n\ndef test_now():\n    assert {call}\n")
+    policy_path = repository.write_policy()
+    repository.commit()
+    candidates = scan_performance(
+        load_git_inventory(repository.root), AuditPolicy.from_path(policy_path)
+    )
+    assert [(item.rule_id[:5], item.symbol) for item in candidates] == [("PR001", "test_now")]

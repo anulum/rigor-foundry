@@ -16,11 +16,12 @@ import textwrap
 import pytest
 
 from rigor_foundry.python_output import print_lines
+from rigor_foundry.python_syntax import SyntaxNodes
 
 
 def _lines(source: str) -> tuple[int, ...]:
     """Return flagged lines for one dedented Python source fixture."""
-    return print_lines(ast.parse(textwrap.dedent(source)))
+    return print_lines(SyntaxNodes(ast.parse(textwrap.dedent(source))))
 
 
 def _pep695_supported() -> bool:
@@ -262,7 +263,7 @@ def test_import_beside_another_binding_and_in_an_outer_scope() -> None:
 def _visited_children(source: str) -> int:
     """Count how often the analysis asks for the children of a syntax node."""
     profile = cProfile.Profile()
-    assert profile.runcall(print_lines, ast.parse(source))
+    assert profile.runcall(print_lines, SyntaxNodes(ast.parse(source)))
     return sum(
         entry.callcount
         for entry in profile.getstats()
