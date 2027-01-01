@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — deployment profile command tests
@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -117,27 +118,39 @@ def test_embedded_cli_uses_the_same_private_file_contract(
     assert capsys.readouterr().out == "deployment-profile: VALIDATED_NOT_AUTHORISED\n"
 
 
-def test_public_parser_normalises_excessive_nesting_in_a_real_process() -> None:
-    """An isolated default runtime rejects nested input through the documented error type."""
+@pytest.mark.parametrize(
+    "field", ["", "schema_version", "profile_id", "groups", "parent_layers", "profile_sha256"]
+)
+def test_public_parser_refuses_excessive_nesting_in_a_real_process(field: str) -> None:
+    """An isolated default runtime rejects nested input through the documented error type.
+
+    Python 3.14 and later read such a depth, so there the content of the document refuses it.
+    """
+    nested = b"[" * 10000 + b"0" + b"]" * 10000
+    payload = nested
+    if field:
+        document = json.loads(encode_profile(profile_document()))
+        payload = json.dumps({**document, field: "@"}).encode().replace(b'"@"', nested)
     result = subprocess.run(
         [
             sys.executable,
             "-c",
             """
+import sys
 from rigor_foundry.deployment_profile import DeploymentProfile
 try:
-    DeploymentProfile.from_bytes(b'[' * 10000 + b'0' + b']' * 10000)
+    DeploymentProfile.from_bytes(sys.stdin.buffer.read())
 except ValueError as error:
-    assert str(error) == 'profile nesting exceeds parser capacity'
-    print('refused')
+    print(error)
 else:
     raise SystemExit('unexpected acceptance')
 """,
         ],
+        input=payload,
         capture_output=True,
-        text=True,
         timeout=HANG_GUARD_SECONDS,
         check=False,
     )
-    assert result.returncode == 0 and result.stderr == ""
-    assert result.stdout == "refused\n"
+    assert (result.returncode, result.stderr) == (0, b"")
+    too_deep = result.stdout.splitlines() == [b"profile nesting exceeds parser capacity"]
+    assert result.stdout and too_deep is (sys.version_info < (3, 14))

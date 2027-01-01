@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — bounded and retried download of one pinned release asset
@@ -303,6 +303,7 @@ def _transfer(asset: PinnedAsset) -> Iterator[bytes]:
         wait = _requested_wait(exc)
         if exc.code < 500 and (exc.code != _TOO_MANY_REQUESTS or wait > asset.timeout):
             raise _refusal(asset, exc) from exc
+        exc.close()  # the error is the answer itself and holds the connection
         raise _TransferFailure(min(wait, asset.timeout)) from exc
 
 
