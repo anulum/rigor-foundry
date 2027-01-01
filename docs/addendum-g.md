@@ -186,6 +186,11 @@ between `<!-- standards:start -->` and `<!-- standards:end -->` immediately
 before the logo block. Keep the text and data mining reservation after the logos.
 Older documents with one centred HTML logo block retain their existing format.
 
+A foundation repository can have a Standards section written by hand, with the comment
+`<!-- tier0v2:hand-written pending-regeneration -->` as its first line. The first release
+documents replace that section, remove the comment and put the logo comments around the
+centred logo block behind it. Nobody has to prepare the file.
+
 The checkout also supplies `LICENSE`, `SECURITY.md`, `CONTRIBUTING.md` and
 `REUSE.toml` with explicit annotation sections. Each path
 rule links to its source line. Review the REUSE audit separately. A project under

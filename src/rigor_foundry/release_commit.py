@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — the commit that carries the documents of a release
@@ -28,6 +28,7 @@ from .conformance import (
     ConformanceMetadata,
     brand_position,
     digest,
+    marked_readme,
     readme_prefix,
 )
 from .git_provenance import GitRunner
@@ -175,7 +176,7 @@ def _root_entries(tree: CommittedTree, commit: str) -> dict[str, tuple[str, str]
 
 def _written_by_hand(readme: bytes) -> tuple[str, str]:
     """Return the text before and after the generated section of a README."""
-    text = readme.decode("utf-8")
+    text = marked_readme(readme.decode("utf-8"))
     start, (begin, end) = brand_position(text)
     return readme_prefix(text, start, begin, end), text[start:]
 

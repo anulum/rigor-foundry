@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — evidence-bound release documents
@@ -267,6 +267,39 @@ _LEGACY = ("<!-- begin generated standards -->", "<!-- end generated standards -
 STANDARDS_MARKERS = ("<!-- standards:start -->", "<!-- standards:end -->")
 """Opening and closing comments for the generated Standards section of a marked README."""
 _LOGO = ("<!-- logo-block:start -->", "<!-- logo-block:end -->")
+_PENDING = re.compile(
+    r"(<!-- standards:start -->\r?\n)<!-- tier0v2:hand-written pending-regeneration -->\r?\n"
+    r"(?=## Standards\r?\n)"
+)
+"""A foundation repository marks its Standards section so until the first generated one."""
+_UNMARKED_LOGOS = re.compile(
+    r'(<!-- standards:end -->(?:\r?\n)+)(<p align="center">(\r?\n)[^\n]*\n'
+    r"[^\n]*protoscience_logo\..*?</p>)(?=\r?\n)",
+    re.DOTALL,
+)
+
+
+def marked_readme(text: str) -> str:
+    """Return a README with the comments that the generator needs.
+
+    A foundation repository writes its first Standards section by hand, under a comment
+    that it waits for the generated one. That comment goes, so the generator replaces the
+    section, and the centred logo block behind it is put between the logo comments.
+
+    Parameters
+    ----------
+    text : str
+        The complete decoded README.
+
+    Returns
+    -------
+    str
+        The README, unchanged when it has no such comment.
+    """
+    marked, pending = _PENDING.subn(r"\1", text)
+    if pending and _LOGO[0] not in marked:
+        return _UNMARKED_LOGOS.sub(rf"\1{_LOGO[0]}\3\2\3{_LOGO[1]}", marked, count=1)
+    return marked
 
 
 def brand_position(text: str) -> tuple[int, tuple[str, str]]:
@@ -356,7 +389,7 @@ def readme_prefix(text: str, start: int, begin: str, end: str) -> str:
 
 
 def _readme(original: bytes, standards: Sequence[Claim], notices: Sequence[str]) -> bytes:
-    text = original.decode("utf-8")
+    text = marked_readme(original.decode("utf-8"))
     start, (begin, end) = brand_position(text)
     before = readme_prefix(text, start, begin, end)
     after = text[start:]

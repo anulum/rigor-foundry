@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — release evidence tests
@@ -205,6 +205,64 @@ def test_marker_wrapped_html_preserves_the_public_licence_notice() -> None:
     assert readme_end_order(readme.decode())
     assert readme.count(b"[LicenseRef-Example](LICENSES/LicenseRef-Example.txt)") == 1
     assert render(metadata, readme, ROWS, PRACTICES)["README.md"] == readme
+
+
+BY_HAND = (
+    b"# Demo\n\nWritten by hand.\n\n<!-- standards:start -->\n"
+    b"<!-- tier0v2:hand-written pending-regeneration -->\n## Standards\n\n"
+    b"**Practices:** typed.\n<!-- standards:end -->\n\n"
+)
+"""The first part of the README of a foundation repository, before its logos."""
+LOGOS = (
+    b'<p align="center">\n  <a href="https://www.anulum.li">\n'
+    b'    <img src="docs/assets/protoscience_logo.png" height="44" alt="PROTOSCIENCE">\n'
+    b"  </a>\n</p>\n"
+)
+
+
+@pytest.mark.parametrize("newline", [b"\n", b"\r\n"])
+@pytest.mark.parametrize("marked", [False, True], ids=["logos without comments", "with comments"])
+def test_the_section_that_waits_for_the_generator_is_replaced(
+    newline: bytes, marked: bool
+) -> None:
+    """Nobody prepares the README of a foundation repository, and its other text stays.
+
+    Parameters
+    ----------
+    newline : bytes
+        The end of each line.
+    marked : bool
+        Whether somebody put the comments around the logos before.
+    """
+    block = b"<!-- logo-block:start -->\n" + LOGOS + b"<!-- logo-block:end -->\n"
+    end = b"\n## Text and data mining reservation\n\nReserved.\n"
+    source = (BY_HAND + (block if marked else LOGOS) + end).replace(b"\n", newline)
+    readme = render(META, source, ROWS, PRACTICES)["README.md"]
+    assert readme.startswith(
+        b"# Demo\n\nWritten by hand.\n\n<!-- standards:start -->\n## Standards\n".replace(
+            b"\n", newline
+        )
+    )
+    assert readme.endswith(newline * 2 + (block + end).replace(b"\n", newline))
+    assert b"hand-written" not in readme and b"**Practices:** typed." not in readme
+    assert readme_end_order(readme.decode())
+    assert render(META, readme, ROWS, PRACTICES)["README.md"] == readme
+
+
+@pytest.mark.parametrize(
+    ("original", "reason"),
+    [
+        (BY_HAND + b"Manual.\n" + LOGOS, "ambiguous README markers"),
+        (BY_HAND + b'<p align="center">\nA\nB\n</p>\n', "ambiguous README markers"),
+        (BY_HAND + BY_HAND + LOGOS, "ambiguous README markers"),
+        (BY_HAND.replace(b"## Standards", b"Manual.\n## Standards") + LOGOS, "ambiguous README"),
+    ],
+    ids=["text before the logos", "another block", "two sections", "text before the heading"],
+)
+def test_another_form_of_the_first_section_is_refused(original: bytes, reason: str) -> None:
+    """Only the exact form of a foundation repository is taken over without a person."""
+    with pytest.raises(ValueError, match=f"^{reason}"):
+        render(META, original, ROWS, PRACTICES)
 
 
 @pytest.mark.parametrize(

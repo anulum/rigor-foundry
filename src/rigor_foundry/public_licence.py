@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — public staging of a project under its own licence
@@ -26,6 +26,7 @@ from .conformance import (
     STANDARDS_MARKERS,
     brand_position,
     licence_text,
+    marked_readme,
     own_licences,
     readme_prefix,
 )
@@ -153,6 +154,7 @@ def refuse_open_source_claims(readme: str, topics: Iterable[str]) -> None:
     ValueError
         When the README or a topic says it.
     """
+    readme = marked_readme(readme)
     if STANDARDS_MARKERS[0] in readme:
         start, markers = brand_position(readme)
         prose = readme_prefix(readme, start, *markers) + readme[start:]

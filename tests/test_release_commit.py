@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — tests of the commit that a release tags
@@ -122,6 +122,26 @@ def test_the_part_of_the_readme_that_people_write_stays(tmp_path: Path) -> None:
     repository, audited = audited_repository(tmp_path / "atlas")
     other = README.replace("Written by hand.", "Written later.")
     commit_documents(repository, release_documents(audited, readme=other))
+    with pytest.raises(ReleaseCommitError, match=r"^README\.md differs outside its generated"):
+        check_release_commit(repository.root)
+
+
+def test_the_first_documents_replace_a_section_written_by_hand(tmp_path: Path) -> None:
+    """The comments of the logos belong to the generated part; any other text was audited."""
+    pending = (
+        "# Atlas\n\nWritten by hand.\n\n<!-- standards:start -->\n"
+        "<!-- tier0v2:hand-written pending-regeneration -->\n## Standards\n\nTyped.\n"
+        '<!-- standards:end -->\n\n<p align="center">\n  <a href="https://example.org">\n'
+        '    <img src="docs/protoscience_logo.png">\n  </a>\n</p>\n\nThe end.\n'
+    )
+    repository, _first = audited_repository(tmp_path / "atlas")
+    repository.write_bytes("README.md", pending.encode())
+    audited = repository.commit()
+    commit_documents(repository, release_documents(audited, readme=pending))
+    assert check_release_commit(repository.root).audited == audited
+    later = release_documents(audited, readme=pending.replace("The end.", "Another end."))
+    repository.git_command("reset", "--quiet", "--hard", audited)
+    commit_documents(repository, later)
     with pytest.raises(ReleaseCommitError, match=r"^README\.md differs outside its generated"):
         check_release_commit(repository.root)
 
