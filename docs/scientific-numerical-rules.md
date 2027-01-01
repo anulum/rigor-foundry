@@ -17,8 +17,9 @@ operands. Reviewers should replace accidental exactness with a justified
 absolute/relative tolerance, while preserving exact comparison when the test
 really specifies binary identity, parsing, or serialisation.
 
-SN002 resolves explicit module and direct imports for a bounded set of common
-draw APIs. It treats `random.seed`, `numpy.random.seed`, `random.Random`, and
+SN002 resolves explicit module and direct imports of every function of `random`
+and `numpy.random` that draws from the shared generator. It treats `random.seed`,
+`numpy.random.seed`, `random.Random`, `numpy.random.RandomState` and
 `numpy.random.default_rng` as deterministic only when a non-`None` seed is
 supplied before the relevant draw. Module-level seeds, custom wrappers,
 fixtures, and arbitrary generator data flow are not inferred. Reviewers should

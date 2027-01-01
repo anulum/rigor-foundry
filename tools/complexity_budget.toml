@@ -294,9 +294,6 @@ parse_sarif_document = 11
 [ceilings."src/rigor_foundry/sarif_import_records.py"]
 "PreservedResult.build" = 13
 
-[ceilings."src/rigor_foundry/scientific.py"]
-_aliases = 20
-
 [ceilings."src/rigor_foundry/selected_control_assessment_v2.py"]
 validate_selected_legacy_pass = 17
 

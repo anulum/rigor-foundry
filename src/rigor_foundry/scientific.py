@@ -52,54 +52,52 @@ RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
     }
 )
 
-_RANDOM_DRAWS = frozenset(
-    {
-        "choice",
-        "choices",
-        "gauss",
-        "getrandbits",
-        "randbytes",
-        "randint",
-        "random",
-        "randrange",
-        "sample",
-        "shuffle",
-        "uniform",
-    }
-)
-_NUMPY_DRAWS = frozenset(
-    {
-        "choice",
-        "normal",
-        "poisson",
-        "rand",
-        "randint",
-        "randn",
-        "random",
-        "random_sample",
-        "shuffle",
-        "standard_normal",
-        "uniform",
-    }
-)
 _STOCHASTIC_MODULES = frozenset({"numpy", "numpy.random", "random"})
 _Framework = Literal["random", "numpy"]
 _Kind = Literal["draw", "seed", "constructor"]
+# Every function of the shared generator of ``random`` and of ``numpy.random`` that draws.
+_RANDOM_DRAWS = (
+    "betavariate binomialvariate choice choices expovariate gammavariate gauss getrandbits "
+    "lognormvariate normalvariate paretovariate randbytes randint random randrange sample "
+    "shuffle triangular uniform vonmisesvariate weibullvariate"
+)
+_NUMPY_DRAWS = (
+    "beta binomial bytes chisquare choice dirichlet exponential f gamma geometric gumbel "
+    "hypergeometric laplace logistic lognormal logseries multinomial multivariate_normal "
+    "negative_binomial noncentral_chisquare noncentral_f normal pareto permutation poisson "
+    "power rand randint randn random random_integers random_sample ranf rayleigh sample "
+    "shuffle standard_cauchy standard_exponential standard_gamma standard_normal standard_t "
+    "triangular uniform vonmises wald weibull zipf"
+)
+_FUNCTIONS: Final[Mapping[_Framework, Mapping[str, _Kind]]] = MappingProxyType(
+    {
+        "random": MappingProxyType(
+            {
+                **dict.fromkeys(_RANDOM_DRAWS.split(), "draw"),
+                "seed": "seed",
+                "Random": "constructor",
+            }
+        ),
+        "numpy": MappingProxyType(
+            {
+                **dict.fromkeys(_NUMPY_DRAWS.split(), "draw"),
+                "seed": "seed",
+                "default_rng": "constructor",
+                "RandomState": "constructor",
+            }
+        ),
+    }
+)
 
 
 @dataclass(frozen=True)
 class _Aliases:
-    """Import-bound local names for supported stochastic APIs."""
+    """The names that imports give to stochastic modules and functions."""
 
     random_modules: frozenset[str]
     numpy_modules: frozenset[str]
     numpy_random_modules: frozenset[str]
-    random_draws: frozenset[str]
-    numpy_draws: frozenset[str]
-    random_seeders: frozenset[str]
-    numpy_seeders: frozenset[str]
-    random_constructors: frozenset[str]
-    numpy_constructors: frozenset[str]
+    functions: Mapping[str, tuple[_Framework, _Kind]]
 
 
 def _imports_stochastic_api(syntax: SyntaxNodes) -> bool:
@@ -111,42 +109,43 @@ def _imports_stochastic_api(syntax: SyntaxNodes) -> bool:
     ) or any(node.module in _STOCHASTIC_MODULES for node in syntax.nodes(ast.ImportFrom))
 
 
+def _bound_functions(
+    imports: Sequence[ast.Import | ast.ImportFrom],
+) -> dict[str, tuple[_Framework, _Kind]]:
+    """Return the stochastic functions by the names they got, the last import for each name."""
+    frameworks: dict[str | None, _Framework] = {"random": "random", "numpy.random": "numpy"}
+    return {
+        alias.asname or alias.name: (framework, kind)
+        for node in imports
+        if isinstance(node, ast.ImportFrom)
+        and (framework := frameworks.get(node.module)) is not None
+        for alias in node.names
+        if (kind := _FUNCTIONS[framework].get(alias.name)) is not None
+    }
+
+
 def _aliases(imports: Sequence[ast.Import | ast.ImportFrom]) -> _Aliases:
     """Resolve explicit stochastic imports to the names that they bind."""
-    sets: list[set[str]] = [set() for _ in range(9)]
-    rm, nm, nrm, rd, numpy_draw_aliases, rs, ns, rc, nc = sets
+    random_modules: set[str] = set()
+    numpy_modules: set[str] = set()
+    numpy_random_modules: set[str] = set()
     for node in imports:
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                if alias.name == "random":
-                    rm.add(alias.asname or "random")
-                elif alias.name == "numpy":
-                    nm.add(alias.asname or "numpy")
-                elif alias.name == "numpy.random":
-                    (nrm if alias.asname else nm).add(alias.asname or "numpy")
-        elif node.module == "random":
-            for alias in node.names:
-                local = alias.asname or alias.name
-                if alias.name in _RANDOM_DRAWS:
-                    rd.add(local)
-                elif alias.name == "seed":
-                    rs.add(local)
-                elif alias.name == "Random":
-                    rc.add(local)
-        elif node.module == "numpy":
-            for alias in node.names:
-                if alias.name == "random":
-                    nrm.add(alias.asname or alias.name)
-        elif node.module == "numpy.random":
-            for alias in node.names:
-                local = alias.asname or alias.name
-                if alias.name in _NUMPY_DRAWS:
-                    numpy_draw_aliases.add(local)
-                elif alias.name == "seed":
-                    ns.add(local)
-                elif alias.name == "default_rng":
-                    nc.add(local)
-    return _Aliases(*(frozenset(values) for values in sets))
+        for alias in node.names:
+            if isinstance(node, ast.ImportFrom):
+                if node.module == "numpy" and alias.name == "random":
+                    numpy_random_modules.add(alias.asname or "random")
+            elif alias.name == "random":
+                random_modules.add(alias.asname or "random")
+            elif alias.name == "numpy.random" and alias.asname:
+                numpy_random_modules.add(alias.asname)
+            elif alias.name in {"numpy", "numpy.random"}:
+                numpy_modules.add(alias.asname or "numpy")
+    return _Aliases(
+        frozenset(random_modules),
+        frozenset(numpy_modules),
+        frozenset(numpy_random_modules),
+        MappingProxyType(_bound_functions(imports)),
+    )
 
 
 def _parts(node: ast.expr) -> tuple[str, ...]:
@@ -160,55 +159,20 @@ def _parts(node: ast.expr) -> tuple[str, ...]:
 
 def _binding(call: ast.Call, aliases: _Aliases) -> tuple[_Framework, _Kind] | None:
     """Return the imported stochastic API bound to one call."""
-    if isinstance(call.func, ast.Name):
-        name = call.func.id
-        groups: tuple[tuple[frozenset[str], _Framework, _Kind], ...] = (
-            (aliases.random_draws, "random", "draw"),
-            (aliases.numpy_draws, "numpy", "draw"),
-            (aliases.random_seeders, "random", "seed"),
-            (aliases.numpy_seeders, "numpy", "seed"),
-            (aliases.random_constructors, "random", "constructor"),
-            (aliases.numpy_constructors, "numpy", "constructor"),
-        )
-        for names, framework, kind in groups:
-            if name in names:
-                return framework, kind
-        return None
     parts = _parts(call.func)
-    if len(parts) == 2:
-        root, name = parts
-        if root in aliases.random_modules:
-            return (
-                ("random", "draw")
-                if name in _RANDOM_DRAWS
-                else ("random", "seed")
-                if name == "seed"
-                else ("random", "constructor")
-                if name == "Random"
-                else None
-            )
-        if root in aliases.numpy_random_modules:
-            return (
-                ("numpy", "draw")
-                if name in _NUMPY_DRAWS
-                else ("numpy", "seed")
-                if name == "seed"
-                else ("numpy", "constructor")
-                if name == "default_rng"
-                else None
-            )
-    if len(parts) == 3 and parts[0] in aliases.numpy_modules and parts[1] == "random":
-        name = parts[2]
-        return (
-            ("numpy", "draw")
-            if name in _NUMPY_DRAWS
-            else ("numpy", "seed")
-            if name == "seed"
-            else ("numpy", "constructor")
-            if name == "default_rng"
-            else None
-        )
-    return None
+    if len(parts) == 1:
+        return aliases.functions.get(parts[0])
+    framework: _Framework | None = None
+    if len(parts) == 2 and parts[0] in aliases.random_modules:
+        framework = "random"
+    elif (len(parts) == 2 and parts[0] in aliases.numpy_random_modules) or (
+        len(parts) == 3 and parts[0] in aliases.numpy_modules and parts[1] == "random"
+    ):
+        framework = "numpy"
+    if framework is None:
+        return None
+    kind = _FUNCTIONS[framework].get(parts[-1])
+    return None if kind is None else (framework, kind)
 
 
 def _explicit_seed(call: ast.Call) -> bool:

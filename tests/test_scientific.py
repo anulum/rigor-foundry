@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import collections
+import random
 from pathlib import Path
 
 import pytest
@@ -194,3 +195,119 @@ def test_one_import_is_enough_wherever_it_stands(
     found = [(item.rule_id[:5], item.symbol, item.evidence.split("; ")[-1]) for item in candidates]
     draws = 2 if place == "both" else 1
     assert found == [("SN002", "test_draw", f"occurrences={draws}")]
+
+
+# The names of numpy.random 2.2 that take from its shared generator; the tests have no NumPy.
+_NUMPY_DRAWS = [
+    "beta",
+    "binomial",
+    "bytes",
+    "chisquare",
+    "choice",
+    "dirichlet",
+    "exponential",
+    "f",
+    "gamma",
+    "geometric",
+    "gumbel",
+    "hypergeometric",
+    "laplace",
+    "logistic",
+    "lognormal",
+    "logseries",
+    "multinomial",
+    "multivariate_normal",
+    "negative_binomial",
+    "noncentral_chisquare",
+    "noncentral_f",
+    "normal",
+    "pareto",
+    "permutation",
+    "poisson",
+    "power",
+    "rand",
+    "randint",
+    "randn",
+    "random",
+    "random_integers",
+    "random_sample",
+    "ranf",
+    "rayleigh",
+    "sample",
+    "shuffle",
+    "standard_cauchy",
+    "standard_exponential",
+    "standard_gamma",
+    "standard_normal",
+    "standard_t",
+    "triangular",
+    "uniform",
+    "vonmises",
+    "wald",
+    "weibull",
+    "zipf",
+]
+
+
+def _unseeded(root: Path, source: str) -> list[int | None]:
+    """Return the lines with an unseeded draw that the scan finds in one test file."""
+    repository = GitRepository.create(root / "repository")
+    repository.write_text("tests/test_draws.py", source)
+    policy_path = repository.write_policy()
+    repository.commit()
+    found = scan_scientific(
+        load_git_inventory(repository.root), AuditPolicy.from_path(policy_path)
+    )
+    return [item.anchor.line_start for item in found if item.rule_id.startswith("SN002")]
+
+
+def test_every_function_that_draws_from_the_shared_generator_is_known(tmp_path: Path) -> None:
+    """The list for ``random`` is what the running Python offers, without seed and state."""
+    shared = getattr(random.seed, "__self__", None)
+    assert isinstance(shared, random.Random)
+    drawing = {
+        name for name, value in vars(random).items() if getattr(value, "__self__", None) is shared
+    } - {"seed", "getstate", "setstate"}
+    assert len(drawing) >= 20
+    calls = [f"random.{name}" for name in sorted(drawing)]
+    calls += [f"numpy.random.{name}" for name in _NUMPY_DRAWS]
+    source = "import random\nimport numpy\n" + "".join(
+        f"def test_{number}(): assert {call}()\n" for number, call in enumerate(calls)
+    )
+    assert _unseeded(tmp_path, source) == list(range(3, 3 + len(calls)))
+
+
+@pytest.mark.parametrize(
+    ("line", "unseeded"),
+    [
+        ("numpy.random.RandomState()", True),
+        ("numpy.random.RandomState(None)", True),
+        ("numpy.random.RandomState(7)", False),
+        ("numpy.random.RandomState(seed=7)", False),
+        ("numpy.random.get_state()", False),
+        ("random.getstate()", False),
+        ("numpy.linalg.norm(1)", False),
+        ("numpy.random.mtrand.normal()", False),
+        ("other.random.normal()", False),
+    ],
+)
+def test_a_generator_needs_a_seed_and_other_names_are_left_alone(
+    line: str, unseeded: bool, tmp_path: Path
+) -> None:
+    """A generator of the older kind counts like the newer one."""
+    source = f"import random\nimport numpy\ndef test_one():\n    assert {line}\n"
+    assert _unseeded(tmp_path, source) == ([4] if unseeded else [])
+
+
+def test_the_last_import_of_a_name_decides_which_seed_counts(tmp_path: Path) -> None:
+    """A name taken from both modules belongs to the second, as it does for Python."""
+    both = "from random import seed as python_seed, random\nfrom numpy.random import random\n"
+    assert _unseeded(
+        tmp_path, f"{both}def test_one():\n    python_seed(1)\n    assert random()\n"
+    ) == [5]
+
+
+def test_a_file_without_an_import_of_a_generator_has_no_draw(tmp_path: Path) -> None:
+    """The names alone say nothing about where a function comes from."""
+    source = "def test_one():\n    assert random() and normal() and np.random.normal()\n"
+    assert _unseeded(tmp_path, source) == []
