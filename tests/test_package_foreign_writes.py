@@ -63,6 +63,7 @@ REVIEWED_IMPORT_TIME_CALLS = {
     "WeakKeyDictionary": "creates the module's own mapping",
     "asdict": "copies a frozen dataclass into a new dictionary",
     "cache": "wraps one function with its own cache",
+    "lru_cache": "wraps one function with its own bounded cache",
     "cached_property": "wraps one method; each value stays in the dictionary of its object",
     "contextmanager": "wraps one generator function",
     "ctypes.POINTER": "creates a pointer type, which only ctypes' own type cache keeps",

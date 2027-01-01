@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Literal, cast
 
 from yaml import SafeLoader
@@ -217,6 +218,12 @@ class _EventReader:
             self.loader.dispose()
 
 
+@lru_cache(maxsize=64)
+def _remembered(text: str) -> WorkflowValue:
+    """Read one workflow text. Its value cannot change, so every later reader can have it."""
+    return _EventReader(text, WORKFLOW_YAML_LIMITS).document()
+
+
 def parse_workflow_yaml(text: str, limits: YamlLimits = WORKFLOW_YAML_LIMITS) -> WorkflowValue:
     """Parse one bounded YAML document without constructing or executing objects.
 
@@ -224,10 +231,15 @@ def parse_workflow_yaml(text: str, limits: YamlLimits = WORKFLOW_YAML_LIMITS) ->
     Aliases refer to completed immutable values at their definition locations.
     Merge keys, custom tags, cycles and duplicate keys refuse explicitly. Other limits, such
     as a lockfile's, can also refuse every anchor, alias and explicit tag.
+
+    Several checks read the same workflow, so the last 64 texts that the limits of a workflow
+    admitted are read once. A lockfile can be far larger and is not kept.
     """
     if len(text.encode("utf-8")) > limits.max_bytes:
         raise WorkflowFormatError("yaml-byte-limit")
     try:
+        if limits == WORKFLOW_YAML_LIMITS:
+            return _remembered(text)
         return _EventReader(text, limits).document()
     except MarkedYAMLError as exc:
         mark = exc.problem_mark

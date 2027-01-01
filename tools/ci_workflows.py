@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Distributed CI source reader
@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import copy
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, cast
 
@@ -304,6 +306,19 @@ python -m tools.combine_test_shards --directory test-shards --count 8 --native-d
 }
 
 
+@lru_cache(maxsize=128)
+def _document(text: str) -> dict[str, Any]:
+    """Read one workflow text. The guard and its tests ask for the same files many times."""
+    literal = parse_workflow_yaml(text).mapping()
+    document = cast(dict[object, Any], yaml.safe_load(text))
+    # PyYAML's YAML 1.1 resolver treats the literal GitHub event key as True.
+    if True in document:
+        document["on"] = document.pop(True)
+    if set(document) != set(literal):
+        raise ValueError("ambiguous workflow keys")
+    return cast(dict[str, Any], document)
+
+
 def read_workflow(path: Path) -> dict[str, Any]:
     """Read one real YAML mapping with bounded, duplicate-aware validation.
 
@@ -315,7 +330,7 @@ def read_workflow(path: Path) -> dict[str, Any]:
     Returns
     -------
     dict[str, Any]
-        Parsed workflow with literal event names retained.
+        Parsed workflow with literal event names retained. It belongs to the caller alone.
 
     Raises
     ------
@@ -326,15 +341,7 @@ def read_workflow(path: Path) -> dict[str, Any]:
     """
     if path.is_symlink():
         raise ValueError("linked workflow")
-    text = path.read_text(encoding="utf-8")
-    literal = parse_workflow_yaml(text).mapping()
-    document = cast(dict[object, Any], yaml.safe_load(text))
-    # PyYAML's YAML 1.1 resolver treats the literal GitHub event key as True.
-    if True in document:
-        document["on"] = document.pop(True)
-    if set(document) != set(literal):
-        raise ValueError("ambiguous workflow keys")
-    return cast(dict[str, Any], document)
+    return copy.deepcopy(_document(path.read_text(encoding="utf-8")))
 
 
 def ci_jobs(root: Path = ROOT) -> dict[str, Any]:

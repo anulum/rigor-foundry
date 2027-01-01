@@ -240,3 +240,14 @@ def test_each_dump_form_outside_the_writer_is_found(snippet: str) -> None:
     """
     assert yaml_dump_references("import json\n_y = lambda d, f: json.dump(d, f)\n", "ok.py") == []
     assert ("probe.py", "<module>") in yaml_dump_references(snippet, "probe.py")
+
+
+def test_every_reading_of_a_workflow_belongs_to_its_caller(tmp_path: Path) -> None:
+    """A change of one reading reaches no other, and a changed file is read anew."""
+    path = tmp_path / "one.yml"
+    path.write_text("on: push\njobs: {one: {steps: [{run: 'true'}]}}\n", encoding="utf-8")
+    first = read_workflow(path)
+    first["jobs"]["one"]["steps"].clear()
+    assert read_workflow(path) == {"on": "push", "jobs": {"one": {"steps": [{"run": "true"}]}}}
+    path.write_text("on: pull_request\njobs: {}\n", encoding="utf-8")
+    assert read_workflow(path) == {"on": "pull_request", "jobs": {}}

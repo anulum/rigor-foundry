@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — bounded workflow YAML public contract tests
@@ -16,7 +16,9 @@ from rigor_foundry.workflow_yaml import (
     MAX_WORKFLOW_BYTES,
     MAX_WORKFLOW_DEPTH,
     MAX_WORKFLOW_EVENTS,
+    WORKFLOW_YAML_LIMITS,
     WorkflowFormatError,
+    YamlLimits,
     parse_workflow_yaml,
 )
 
@@ -102,3 +104,19 @@ def test_representation_accessors_refuse_structural_mismatches(
             value.sequence()
         else:
             value.scalar()
+
+
+def test_a_workflow_is_read_once_and_a_lockfile_is_not_kept() -> None:
+    """Equal texts give the same value under the limits of a workflow, and an error every time."""
+    text = "on: push\njobs: {}\n"
+    first = parse_workflow_yaml(text)
+    assert parse_workflow_yaml(text + "") is first
+    larger = YamlLimits(WORKFLOW_YAML_LIMITS.max_bytes + 1, 100, True)
+    assert parse_workflow_yaml(text, larger) == first
+    assert parse_workflow_yaml(text, larger) is not first
+    for _ in range(2):
+        with pytest.raises(WorkflowFormatError) as refused:
+            parse_workflow_yaml("on: push\non: push\n")
+        assert (refused.value.reason, refused.value.line) == ("duplicate-yaml-key", 2)
+    with pytest.raises(WorkflowFormatError, match="yaml-event-limit"):
+        parse_workflow_yaml(text, YamlLimits(WORKFLOW_YAML_LIMITS.max_bytes, 3, True))
