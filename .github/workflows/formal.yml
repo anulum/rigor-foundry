@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — the proofs of three rules in Lean
@@ -47,3 +47,7 @@ jobs:
           echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
       - name: Check the proofs, their axioms and the committed table
         run: make proofs PYTHON=python3
+      - name: Change the definitions and see that a proof or the table fails
+        run: make proof-mutants PYTHON=python3
+      - name: Ask Lean for every verdict of that gate
+        run: python3 -m unittest tests/test_lean_mutation_gate.py

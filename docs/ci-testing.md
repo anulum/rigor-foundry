@@ -359,8 +359,12 @@ To run it here, build the site with `make docs-build` first.
 
 `make proofs` builds the models in `formal/lean`, replays them through Lean's kernel, checks
 their axioms and computes the table of answers again. The workflow `formal.yml` runs it for
-every push with the release that `tools/lean_release.py` pins by its SHA-256. The tests hold
-the package to that table on every machine, also without Lean. See
+every push with the release that `tools/lean_release.py` pins by its SHA-256. Then
+`make proof-mutants` changes the definitions of the models in one place at a time, and a proof
+or the table has to fail. At last `python3 -m unittest tests/test_lean_mutation_gate.py` changes
+small models and compares each verdict of that gate with what Lean says; the other tests leave
+this file out, because they run without Lean. They hold the package to the table on every
+machine. See
 [Formal verification](formal-verification.md).
 
 ## Security Insights schema

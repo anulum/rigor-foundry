@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Development commands
@@ -12,7 +12,7 @@ UV ?= $(LOCK_PYTHON) -m uv
 NPM ?= npm
 EDITOR_DIR ?= editors/vscode
 
-.PHONY: bootstrap install lock lock-bootstrap lock-export lint fmt typecheck bandit typos lint-shell lint-formats audit audit-authoring residuals proofs test test-file preflight preflight-fast build docs docs-build docker-build docker-smoke install-hooks clean editor-install editor-check editor-coverage editor-package
+.PHONY: bootstrap install lock lock-bootstrap lock-export lint fmt typecheck bandit typos lint-shell lint-formats audit audit-authoring residuals proofs proof-mutants test test-file preflight preflight-fast build docs docs-build docker-build docker-smoke install-hooks clean editor-install editor-check editor-coverage editor-package
 
 install: bootstrap
 	$(PYTHON) -m pip install --require-hashes --no-build-isolation -r requirements/ci.txt -r requirements/provenance.txt -r requirements/native.txt
@@ -116,6 +116,13 @@ proofs:
 	$(PYTHON) -m tools.check_lean_axioms --report formal/lean/.lake/axioms.txt
 	cd formal/lean && lake exe conformance > .lake/conformance.json
 	diff -u formal/lean/conformance.json formal/lean/.lake/conformance.json
+
+# Changes each definition of the models, about eighty builds of two seconds after make proofs.
+proof-mutants:
+	$(PYTHON) -m tools.lean_mutation_gate --package formal/lean \
+		--proofs "lake build RigorFormal" \
+		--table "lake exe conformance" --expected conformance.json \
+		RigorFormal/Condition.lean RigorFormal/Ledger.lean RigorFormal/Quorum.lean
 
 test:
 	@test "$(ALLOW_LOCAL_FULL_TESTS)" = "1" || { echo "Local full suite blocked; run a focused test-file or use CI."; exit 2; }

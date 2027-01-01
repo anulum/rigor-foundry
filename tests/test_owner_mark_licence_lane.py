@@ -1,16 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — the owner brand mark licence test keeps its lane
-"""Keep the tests that need the quality environment running somewhere.
+"""Keep the tests that need another environment running somewhere.
 
 The exhaustive suite does not collect ``test_owner_mark_licences.py``, because
-it needs the REUSE library, and ``test_build_release_csaf.py``, because its tool
-needs ``jsonschema``. Only the quality job runs them. Without these checks,
-removing that quality step, or ignoring more files in ``conftest.py``, would
+it needs the REUSE library, ``test_build_release_csaf.py``, because its tool
+needs ``jsonschema``, and ``test_lean_mutation_gate.py``, because it asks Lean.
+The quality job runs the first two and the workflow for the proofs the third,
+which ``test_lean_mutation_gate_commands.py`` checks. Without these checks,
+removing such a step, or ignoring more files in ``conftest.py``, would
 stop a test from running while CI stayed green.
 """
 
@@ -25,6 +27,7 @@ from tools.ci_workflows import CI_WORKFLOWS, read_workflow
 ROOT = Path(__file__).resolve().parents[1]
 LICENCE_TEST = "tests/test_owner_mark_licences.py"
 ADVISORY_TEST = "tests/test_build_release_csaf.py"
+LEAN_TEST = "tests/test_lean_mutation_gate.py"
 QUALITY_COMMAND = f"python -m pytest -p no:cacheprovider {LICENCE_TEST} {ADVISORY_TEST}"
 
 
@@ -35,8 +38,8 @@ def _quality_runs() -> list[str]:
     return [str(step["run"]) for step in steps if "run" in step]
 
 
-def test_the_exhaustive_suite_ignores_only_the_tests_of_the_quality_job() -> None:
-    """``conftest.py`` keeps exactly these two modules out of collection."""
+def test_the_exhaustive_suite_ignores_only_tests_that_another_job_runs() -> None:
+    """``conftest.py`` keeps exactly these three modules out of collection."""
     tree = ast.parse((ROOT / "tests" / "conftest.py").read_text(encoding="utf-8"))
     values = [
         ast.literal_eval(node.value)
@@ -47,7 +50,7 @@ def test_the_exhaustive_suite_ignores_only_the_tests_of_the_quality_job() -> Non
             for target in node.targets
         )
     ]
-    assert values == [[Path(ADVISORY_TEST).name, Path(LICENCE_TEST).name]]
+    assert values == [[Path(one).name for one in (ADVISORY_TEST, LEAN_TEST, LICENCE_TEST)]]
 
 
 def test_the_quality_job_runs_these_tests_after_reuse_lint() -> None:

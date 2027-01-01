@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: Apache-2.0
 Apache License 2.0; see LICENSE.
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — what is proved in Lean, and what is not
@@ -86,6 +86,18 @@ Every theorem depends only on the three standard axioms of Lean: `propext`,
 an `axiom` of our own fails the check. `leanchecker` then replays the compiled modules through
 Lean's kernel.
 
+## Do the theorems notice a change?
+
+A theorem can hold and say less about a definition than a reader thinks.
+`tools/lean_mutation_gate.py` changes each definition of the three models in one place at a
+time: a relation, an operator, a constructor, a number, a condition. It builds the proofs again
+and, when they still hold, compares what the changed definitions compute with the table. A
+change that neither notices fails the workflow.
+
+Both are needed. The theorems about a quorum say that an accepted assessment had enough
+reviewers, and not that enough reviewers are always accepted. So only the table notices a model
+that asks for one reviewer too many.
+
 ## Run it
 
 Install [elan](https://github.com/leanprover/elan), or unpack the release that
@@ -94,6 +106,8 @@ Install [elan](https://github.com/leanprover/elan), or unpack the release that
 ```bash
 make proofs
 ```
+
+`make proof-mutants` runs after it and takes two to three minutes.
 
 After a change of a model, write the table again with
 `lake exe conformance > conformance.json` in `formal/lean`.

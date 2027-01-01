@@ -50,6 +50,7 @@ findings = [
     "tests/test_install_strace.py: unused variable 'protocol_version'",
     "tests/test_install_trivy.py: unused attribute 'linkname'",
     "tests/test_internal_storage_races.py: unused variable 'pytestmark'",
+    "tests/test_lean_mutation_gate.py: unused class 'LeanVerdicts'",
     "tests/test_osv_database.py: unused attribute 'compress_type'",
     "tests/test_sarif_import_channel.py: unused variable 'pytestmark'",
     "tests/test_tool_authority_acceptance.py: unused method 'do_POST'",
