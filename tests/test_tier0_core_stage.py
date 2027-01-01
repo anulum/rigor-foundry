@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — tests of the audit's core stage
@@ -29,6 +29,9 @@ from rigor_foundry.tier0_view import Tier0View, build_view
 from rigor_foundry.workflow_yaml import MAX_WORKFLOW_BYTES
 
 PROJECT = '[project]\nname = "demo"\nrequires-python = ">=3.12"\n'
+BUILT = '[build-system]\nrequires = ["setuptools"]\n'
+"""What declares a package without a project table."""
+
 PYTHON = {"src/demo/rank.py": "RANK = 1\n"}
 RUST = {"src/lib.rs": "pub const RANK: u8 = 1;\n", "Cargo.toml": '[package]\nname = "demo"\n'}
 SHELL = {"tools/rank.sh": "#!/bin/sh\necho 1\n"}
@@ -211,13 +214,14 @@ def test_python_source_is_judged_by_every_python_marker(tmp_path: Path) -> None:
     tmp_path : Path
         Holds the repositories.
     """
-    bare = _rows(tmp_path / "bare", PYTHON)
+    package = {"pyproject.toml": BUILT}
+    bare = _rows(tmp_path / "bare", PYTHON, package)
     judged = PYTHON_MARKERS | BOTH_MARKERS | PYTHON_PRACTICES
     checked = {"C31", "C32", "C34"}
     assert {row for row in judged if bare[row] == "check"} == checked
     assert {row for row in judged if bare[row] == "gap"} == judged - checked - {"C15"}
     assert bare["C15"] == "n/a"
-    marked = _rows(tmp_path / "marked", PYTHON, MARKED, SHELL)
+    marked = _rows(tmp_path / "marked", PYTHON, package, MARKED, SHELL)
     changed = {row for row in marked if marked[row] != bare[row]}
     assert changed == {
         *("C02", "C05", "C07", "C08", "C18", "C19", "C20"),
@@ -270,7 +274,8 @@ def test_python_and_rust_each_need_their_own_marker(
     """
 
     def status(name: str, tools: str, *source: dict[str, str]) -> str:
-        return _rows(tmp_path / name, *source, {"Makefile": f"{tools}\n"})[row]
+        package = {"pyproject.toml": BUILT} if PYTHON in source else {}
+        return _rows(tmp_path / name, *source, package, {"Makefile": f"{tools}\n"})[row]
 
     assert status("python", python, PYTHON) == "y"
     assert status("python-other", rust, PYTHON) == "gap"

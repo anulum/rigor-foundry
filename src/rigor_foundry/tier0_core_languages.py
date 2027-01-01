@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — core rows of a repository in several languages
@@ -32,7 +32,13 @@ from .tier0_core_evidence import (
     rust_property_tests,
 )
 from .tier0_lean import LeanProofs, lean_proofs
-from .tier0_rules_c import C_ROWS, has_python_api_break_gate
+from .tier0_published_crates import publishes_a_library
+from .tier0_rules_c import (
+    C_ROWS,
+    has_python_api_break_gate,
+    has_python_package,
+    has_rust_api_break_gate,
+)
 from .tier0_view import Rule, Status, Tier0View
 
 PYTHON_PRACTICES = frozenset({"C15", "C25", "C27", "C33"})
@@ -67,7 +73,7 @@ LANGUAGE_MARKERS: Mapping[str, Mapping[LanguageName, Callable[[Tier0View], bool]
     },
     "C08": {
         "python": has_python_api_break_gate,
-        "rust": lambda view: view.has(r"cargo[- ]semver-checks"),
+        "rust": has_rust_api_break_gate,
     },
 }
 """Rows whose marker knows Python and Rust, each language with its own part of the marker."""
@@ -98,6 +104,12 @@ NOT_ASKED_OF_PROOFS: Final[Mapping[str, str]] = {
 
 NEEDS_PROOFS: Final = frozenset({"C02", "C32"})
 """Rows that proofs answer only when a hosted job refuses an open one."""
+
+NOT_ASKED_WITHOUT_USERS: Final[Mapping[LanguageName, str]] = {
+    "python": "no package holds the Python code, so nobody outside imports it",
+    "rust": "no crate is a library that Cargo may publish",
+}
+"""Why C08 is not asked of code whose interface nobody outside the repository can use."""
 
 
 def answerable_languages(languages: frozenset[LanguageName]) -> frozenset[LanguageName]:
@@ -130,24 +142,40 @@ class _Scope:
         languages = answerable_languages(self.view.languages)
         return "lean" in languages and languages != {"lean"}
 
-    def reason_for_proofs(self, row_id: str) -> str | None:
-        """Return why a row is not asked of the Lean sources, or nothing when it is."""
-        if not self.proofs_beside_a_program or row_id not in NOT_ASKED_OF_PROOFS:
-            return None
-        if row_id in NEEDS_PROOFS and self.proofs.status != "y":
-            return None
-        return NOT_ASKED_OF_PROOFS[row_id]
+    @cached_property
+    def without_users(self) -> dict[LanguageName, str]:
+        """Return why nobody outside uses the interface of a language, for each such one."""
+        used = {
+            "python": has_python_package(self.view),
+            "rust": publishes_a_library(self.view.committed),
+        }
+        return {
+            name: reason
+            for name, reason in NOT_ASKED_WITHOUT_USERS.items()
+            if name in self.view.languages and not used[name]
+        }
+
+    def not_asked(self, row_id: str) -> dict[LanguageName, str]:
+        """Return why a row is not asked of a language of the source, for each such one."""
+        reasons = dict(self.without_users) if row_id == "C08" else {}
+        if (
+            self.proofs_beside_a_program
+            and row_id in NOT_ASKED_OF_PROOFS
+            and (row_id not in NEEDS_PROOFS or self.proofs.status == "y")
+        ):
+            reasons["lean"] = NOT_ASKED_OF_PROOFS[row_id]
+        return reasons
 
     def asked(self, row_id: str) -> frozenset[LanguageName]:
         """Return the languages that a row still needs an answer for.
 
-        Lean is not among them where the practice has no meaning, or where the compiler
-        gives the answer.
+        One is not among them where the practice has no meaning for it, and Lean not where
+        the compiler gives the answer.
         """
-        languages = answerable_languages(self.view.languages)
+        languages = answerable_languages(self.view.languages).difference(self.not_asked(row_id))
         marker = LEAN_MARKERS.get(row_id)
         met = marker is not None and self.proofs_beside_a_program and marker(self.proofs)
-        return languages - {"lean"} if met or self.reason_for_proofs(row_id) else languages
+        return languages - {"lean"} if met else languages
 
 
 def _source_status(scope: _Scope, row_id: str, rule: Rule) -> Status:
@@ -163,7 +191,7 @@ def _source_status(scope: _Scope, row_id: str, rule: Rule) -> Status:
     if row_id in PYTHON_MARKERS and languages != {"python"}:
         return "check"
     markers = LANGUAGE_MARKERS.get(row_id)
-    if markers is None:
+    if markers is None or not languages:
         return rule(view)
     if not languages <= markers.keys():
         return "check"
@@ -248,11 +276,11 @@ def out_of_scope_languages(
     Returns
     -------
     dict[str, dict[LanguageName, str]]
-        Row id to language and reason, in the order of the rows. Only Lean beside another
-        language is ever named. A row that is ``n/a`` or ``pending`` gives no answer and
-        is not named.
+        Row id to language and reason, in the order of the rows. That is Lean beside another
+        language and, for C08, code whose interface nobody outside can use. A row that is
+        ``n/a`` or ``pending`` gives no answer and is not named.
     """
     scope = _Scope(view)
     answered = (row_id for row_id, status in statuses.items() if status not in {"n/a", "pending"})
-    reasons = {row_id: scope.reason_for_proofs(row_id) for row_id in answered}
-    return {row_id: {"lean": reason} for row_id, reason in reasons.items() if reason is not None}
+    reasons = {row_id: scope.not_asked(row_id) for row_id in answered}
+    return {row_id: found for row_id, found in reasons.items() if found}

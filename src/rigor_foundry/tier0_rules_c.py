@@ -47,6 +47,7 @@ from .tier0_core_evidence import (
 )
 from .tier0_hosted_commands import hosted_jobs
 from .tier0_lean import lean_proofs
+from .tier0_published_crates import publishes_a_library
 from .tier0_rules_f import docker
 from .tier0_view import LINE_START, Rule, Status, Tier0View, always, at, stage, words_in_order
 
@@ -168,6 +169,31 @@ def has_python_api_break_gate(view: Tier0View) -> bool:
     ]
     runs = _commands_of_ci(view) if gates else ""
     return any(run_invokes_python_script(runs, path) for path in gates)
+
+
+def has_rust_api_break_gate(view: Tier0View) -> bool:
+    """C08: accept ``cargo semver-checks``."""
+    return view.has(r"cargo[- ]semver-checks")
+
+
+def public_api_status(view: Tier0View) -> Status:
+    """C08: a gate for each public interface that others can install.
+
+    That is a Python package and a library crate that Cargo may publish. Nobody outside
+    imports the tools of a repository, so without both the row stands like C01: ``check``
+    beside a ``pyproject.toml`` that only configures tools, otherwise ``n/a``.
+    """
+    package, crate = has_python_package(view), publishes_a_library(view.committed)
+    python = package or not crate
+
+    def gated() -> bool:
+        return (not python or has_python_api_break_gate(view)) and (
+            not crate or has_rust_api_break_gate(view)
+        )
+
+    published = package or crate
+    applies = published or bool(view.pyproject)
+    return stage(view, "C", gated, applies, "gap" if published else "check")
 
 
 def trained_weights_status(view: Tier0View) -> Status:
@@ -387,15 +413,7 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
         _c(benchmarks),
     ),
     ("C07", _c(lambda view: view.has(r"doctest-modules|doctest-glob|--doctest|xdoctest|sybil"))),
-    (
-        "C08",
-        _c(
-            lambda view: (
-                has_python_api_break_gate(view)
-                and (not view.cargo or view.has(r"cargo[- ]semver-checks"))
-            )
-        ),
-    ),
+    ("C08", public_api_status),
     ("C09", _c(lambda view: notebooks(view) or view.file(r"^docs/(tutorials?|examples?)/"))),
     (
         "C10",

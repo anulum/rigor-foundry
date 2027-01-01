@@ -314,8 +314,21 @@ practice only for a part of the source. The result names the rest:
 - C01, C46 and C47 are about the Python package and are asked of no other language. Shell
   is named only when it is the only language. A row that is `n/a` or `pending` names nothing.
 - `out_of_scope_languages` gives for a row the languages of which its practice is not asked,
-  each with the reason, such as `{"C21": {"lean": "a build has no order of tests"}}`. Only
-  Lean proofs beside a program in another language are named there.
+  each with the reason, such as `{"C21": {"lean": "a build has no order of tests"}}`. Lean
+  proofs beside a program in another language are named there, and for C08 the code whose
+  interface nobody outside the repository can use.
+
+C08 asks for a check of each public interface that others can install:
+
+| What the repository has | What C08 asks |
+| --- | --- |
+| A Python package: a `[project]` or `[build-system]` table, `setup.py`, or `[metadata]` in `setup.cfg` | griffe |
+| A crate with a library that Cargo may publish | `cargo semver-checks` |
+| Python that no package holds, such as tools and tests | Nothing |
+| A crate with `publish = false`, or without a library | Nothing; `cargo semver-checks` passes over it too |
+
+When neither a package nor such a crate is there, C08 is `check` beside a `pyproject.toml` that
+only configures tools, and `n/a` without one, like C01.
 
 What a row asks of Lean proofs:
 

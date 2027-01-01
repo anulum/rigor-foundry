@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — tests of the core rows for Lean proofs beside a program
@@ -68,7 +68,11 @@ def test_proofs_answer_the_rows_that_have_a_meaning_for_them(tmp_path: Path, tab
     }
     outside = out_of_scope_languages(view, rows)
     assert outside.keys() == NEVER_OF_PROOFS | {"C02", "C32"}
-    assert all(set(reasons) == {"lean"} and reasons["lean"] for reasons in outside.values())
+    # Without a table no package holds the Python code, so its interface is not asked either.
+    tools = set() if table else {"python"}
+    assert outside["C08"].keys() == {"lean"} | tools
+    others = (reasons for row, reasons in outside.items() if row != "C08")
+    assert all(reasons.keys() == {"lean"} and reasons["lean"] for reasons in others)
     documented = {"proofs/lakefile.toml": 'leanOptions = { "weak.linter.missingDocs" = true }\n'}
     view = release_view(tmp_path / "documented", {**files, **documented})
     assert "C23" not in unjudged_languages(view, evaluate_core_rows(view))

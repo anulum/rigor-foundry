@@ -512,9 +512,12 @@ def test_api_break_gate_on_a_rust_project_also_needs_semver_checks(tmp_path: Pat
     files = {
         "pyproject.toml": PROJECT,
         "Cargo.toml": '[package]\nname = "x"\n',
+        "src/lib.rs": "pub fn x() {}\n",
         "Makefile": "griffe check\n",
     }
     assert _row(_view(tmp_path / "crate", files), "C08") == "gap"
+    unpublished = files | {"Cargo.toml": files["Cargo.toml"] + "publish = false\n"}
+    assert _row(_view(tmp_path / "crate-unpublished", unpublished), "C08") == "y"
     files["Makefile"] += "cargo semver-checks\n"
     assert _row(_view(tmp_path / "crate-checked", files), "C08") == "y"
 
