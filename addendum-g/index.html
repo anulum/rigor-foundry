@@ -2735,7 +2735,8 @@ the checkout, signs, publishes, or changes package metadata. The older call
   --claims conformance/claims.json --audit STANDARDS.json --lock LOCK.json \
   --snapshot snapshot.json --jobs ci-jobs.json --profile PROFILE.json \
   --registry REGISTRY.json --standards-profile STANDARDS_PROFILE.json \
-  --receipt RECEIPT.json --output INPUT.json
+  --service-key SERVICE.json --repositories repositories.json \
+  --receipt RECEIPT.json --definition ITEM.json --output INPUT.json
 </code></pre>
 <table>
 <thead>
@@ -2767,10 +2768,50 @@ the checkout, signs, publishes, or changes package metadata. The older call
 </tr>
 <tr>
 <td>receipt</td>
-<td>Completion receipt. Repeat the argument for several</td>
+<td>A signed <code>completion_receipt.v1</code>. Supply one for each item</td>
+</tr>
+<tr>
+<td>definition</td>
+<td>The corresponding <code>work_item.v1</code>. Repeat for each item in any order</td>
+</tr>
+<tr>
+<td>service-key</td>
+<td>Public <code>gotm-key-bundle.v1</code> of the <code>uwg_service</code> that signed the receipts</td>
+</tr>
+<tr>
+<td>repositories</td>
+<td>The repository register <code>registries/repositories.json</code>, distinct from the standards registry</td>
 </tr>
 </tbody>
 </table>
+<p>Run <code>standards-audit</code> with <code>--dry-run</code>. Only a rehearsal can use these inputs. The caller
+names the key and the register. Their digests identify what the command read. They
+establish neither the authority of that key nor the independence of the register.
+Production needs separate evidence of the release and an independent root of trust,
+including checks of delegation, validity and revocation.</p>
+<p>Both Ed25519 and ML-DSA-65 signatures must cover the same canonical statement. The
+single subject gives the item id and candidate digest. The signed review record binds
+that candidate to the digest of the definition without <code>definition_sha256</code>. If the
+definition carries its own digest, that value must agree. There must be one final
+review at or above every required level, a pass for every acceptance gate and no
+failed extra gate. Two receipts for the same item stop the export.</p>
+<p>The capture must match one registered Git remote exactly by owner and repository
+name, including case. Each receipt must include work for that repository. Other
+targets must have their own exact <code>repo_key</code> in the definition and the register.
+A null remote stays local. The command prints only the number of other repositories
+whose histories still need checking.</p>
+<p>For the audited repository, the command checks the tree of each named commit in
+Git and requires the canonical base to be an ancestor. Work may start in another
+checkout, at a commit that this history does not hold. The receipt then has to name
+the tree of that working base. In every case it must be the tree of the canonical base. A
+shallow history or a graft stops the export. The reader accepts full Git identifiers
+of either length. The repository audit currently requires SHA-1.</p>
+<p>No earlier release or tag establishes coverage. The count of uncovered commits
+therefore starts at <strong>all roots</strong> reachable from the audited commit and includes
+that commit and both sides of every merge. Only a commit explicitly named as work
+counts as covered. The command prints the count and then each uncovered id on its
+own line. Review these gaps even when the command succeeds. They stay out of the
+six documents.</p>
 <p>Exit 0 writes the file and prints the status of every claim with its reason. Exit 2 writes
 nothing and says why. The export is refused when the files name different commits or
 repositories, or when a file is not the one that the audit read.</p>
@@ -2888,7 +2929,7 @@ SHA-256. Use the same repository and full Git commit ID throughout.</p>
 </tr>
 <tr>
 <td>rehearsal</td>
-<td>Boolean. True when a standard pack of the lock has no production signature</td>
+<td>Boolean. The exporter accepts only dry runs and writes <code>true</code></td>
 </tr>
 <tr>
 <td>targets</td>
@@ -2896,11 +2937,11 @@ SHA-256. Use the same repository and full Git commit ID throughout.</p>
 </tr>
 <tr>
 <td>inputs</td>
-<td>Written by the release exporter: the SHA-256 of each file that it read, by its argument, such as <code>audit_sha256</code>. A file that the audit did not have is null, and the receipts have their own key. The generator does not read <code>inputs</code>. The statement binds it with the digest of the whole document</td>
+<td>The exporter records the SHA-256 of the raw files, including <code>service_key_sha256</code>, <code>repositories_sha256</code> and <code>definition_1_sha256</code>, <code>definition_2_sha256</code> and so on in argument order. An absent optional file has a null digest. The statement binds <code>inputs</code> through the digest of the whole document</td>
 </tr>
 <tr>
 <td>receipts</td>
-<td>Nonempty array of completion receipt digests</td>
+<td>Nonempty array of SHA-256 digests of the canonical JSON receipts, in argument order</td>
 </tr>
 <tr>
 <td>lock</td>

@@ -4467,12 +4467,18 @@ retained.</p>
 <h2 id="release-documents-provisional">Release documents (provisional)<a class="headerlink" href="#release-documents-provisional" title="Permanent link">&para;</a></h2>
 <pre><code class="language-bash">rigor release-export --root CHECKOUT --claims conformance/claims.json \
   --audit STANDARDS.json --lock LOCK.json --snapshot snapshot.json --jobs ci-jobs.json \
-  --profile PROFILE.json --registry REGISTRY.json --receipt RECEIPT.json --output INPUT.json
+  --profile PROFILE.json --registry REGISTRY.json \
+  --service-key SERVICE.json --repositories repositories.json \
+  --receipt RECEIPT.json --definition ITEM.json --output INPUT.json
 rigor release-stage --root CHECKOUT --input INPUT.json --output NEW_DIR
 rigor release-commit --root CHECKOUT --tag vX.Y.Z
 </code></pre>
-<p>The provisional <code>release-export</code> command derives every claim of a release from files, and
-the provisional <code>release-stage</code> command writes the six documents from that export into a
+<p>Use an audit made with <code>--dry-run</code>. The provisional <code>release-export</code> command checks
+each receipt against its definition and the audited history. Repeat <code>--receipt</code> and
+<code>--definition</code> once per item. The public service key and the repository register come
+from the caller. The command permits rehearsals only. Read the count of other
+repositories and the list of uncovered commits before staging.</p>
+<p>The provisional <code>release-stage</code> command writes the six documents from that export into a
 new folder. The provisional <code>release-commit</code> command then checks that the commit of the
 release adds these documents to the audited commit and nothing else. All three open no
 connection and end with 2 when they refuse something.

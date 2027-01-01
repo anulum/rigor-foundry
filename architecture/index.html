@@ -472,6 +472,17 @@ RigorFoundry — link to the repository in the header of the site
 </li>
       
         <li class="md-nav__item">
+  <a href="#one-pass-over-the-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One pass over the files
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#repeated-python-architecture-scans" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2500,6 +2511,17 @@ RigorFoundry — link to the repository in the header of the site
 </li>
       
         <li class="md-nav__item">
+  <a href="#one-pass-over-the-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One pass over the files
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#repeated-python-architecture-scans" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2719,6 +2741,18 @@ candidate stands for, bound by the report digest. Every anchor, related ones
 included, is checked against the same inventory before report construction. Human-readable excerpts remain separate, whitespace-normalised,
 and limited to 512 UTF-8 bytes; large member sets carry a full count and
 SHA-256 with a bounded deterministic prefix.</p>
+<h2 id="one-pass-over-the-files">One pass over the files<a class="headerlink" href="#one-pass-over-the-files" title="Permanent link">&para;</a></h2>
+<p>Several rule families judge files one by one: tests, application security, reliability, data
+and privacy, numerical tests, operations, clocks in tests, size, module structure and the
+public names. <code>file_rules.py</code> names them, and <code>rule_families.py</code> hands them each tracked file
+in turn. A <code>SourceFile</code> is shared by all of them. It splits the text and runs the Python
+parser at most once, and only when a family asks; <code>SyntaxNodes</code> sorts the nodes of the parsed
+file by their kind in one walk. The tree is dropped before the next file is read, so the
+memory that a scan needs does not grow with the number of files.</p>
+<p>A family that compares files with each other, such as the one for module structure, keeps a
+few facts of each file and decides after the last one. The code cells of a notebook go through
+the same rules as far as they need no other file. The parser runs under the warning filters
+of the caller, and its warnings about a file appear once in a scan.</p>
 <h2 id="repeated-python-architecture-scans">Repeated Python architecture scans<a class="headerlink" href="#repeated-python-architecture-scans" title="Permanent link">&para;</a></h2>
 <p>The Python architecture scanner can reuse bounded source facts across
 scans in the same interpreter. Every scan runs the Python parser under the
