@@ -21,6 +21,7 @@ from typing import Final, Literal, cast
 from .audit_primitives import require_mapping, require_string, require_string_tuple
 from .import_guard import DynamicImportPolicy, forbidden_imports
 from .line_numbers import LineNumbers
+from .python_syntax import parse_python
 
 COVERAGE_RESIDUAL_SCHEMA_VERSION: Final = "1.2"
 DEFAULT_COVERAGE_RESIDUAL_MANIFEST: Final = Path("coverage-residuals.json")
@@ -329,7 +330,7 @@ class CoverageResidualManifest:
 def _symbol_source(text: str, symbol: str, path: Path) -> str:
     """Return exact source for one module or class-owned symbol."""
     try:
-        tree = ast.parse(text, filename=str(path))
+        tree = parse_python(text, str(path))
     except SyntaxError as exc:
         raise ValueError(f"cannot parse residual source {path}") from exc
     body: list[ast.stmt] = list(tree.body)

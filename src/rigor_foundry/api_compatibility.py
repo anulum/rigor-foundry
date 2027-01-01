@@ -22,6 +22,7 @@ from .candidate_anchor import RepositoryTreeAnchor, TrackedBlobAnchor
 from .git_inventory import GitInventory, TrackedFile
 from .language_capabilities import repository_path_under_roots
 from .models import AuditPolicy, Candidate
+from .python_syntax import DeepVisitor
 from .rule_families import scan_files
 from .rule_guidance import RuleGuidance, RuleGuidanceCase
 from .source_file import SourceFile
@@ -124,10 +125,11 @@ def _root_name(expression: ast.expr) -> str | None:
     return current.id if isinstance(current, ast.Name) else None
 
 
-class _PublicDeclarationMutation(ast.NodeVisitor):
+class _PublicDeclarationMutation(DeepVisitor):
     """Detect direct ``__all__`` writes without descending into nested scopes."""
 
     def __init__(self, *, evaluate_annotations: bool) -> None:
+        super().__init__()
         self.detected = False
         self.evaluate_annotations = evaluate_annotations
 
@@ -232,7 +234,7 @@ def _writes_public_declaration(
     ):
         return False
     detector = _PublicDeclarationMutation(evaluate_annotations=evaluate_annotations)
-    detector.visit(statement)
+    detector.read(statement)
     return detector.detected
 
 

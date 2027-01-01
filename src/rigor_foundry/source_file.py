@@ -15,7 +15,7 @@ from functools import cached_property
 
 from .git_inventory import TrackedFile
 from .line_numbers import text_lines
-from .python_syntax import SyntaxNodes
+from .python_syntax import SyntaxNodes, parse_python
 
 
 class SourceFile:
@@ -75,7 +75,7 @@ class SourceFile:
         if self.item.text is None or not self.item.path.endswith(self._suffix):
             return None
         try:
-            return ast.parse(self.item.text, filename=self.item.path)
+            return parse_python(self.item.text, self.item.path)
         except SyntaxError as error:
             return error
 
@@ -92,6 +92,16 @@ class SourceFile:
     def syntax_error(self) -> SyntaxError | None:
         """The reason why the parser refuses the file, or ``None``."""
         return self._parsed if isinstance(self._parsed, SyntaxError) else None
+
+    @property
+    def syntax_error_line(self) -> int:
+        """The line of the file that the parser names for its refusal.
+
+        It names none for a file that is too deeply nested, which gives the first line, and the
+        one behind the end for a block without a body, which gives the last.
+        """
+        named = getattr(self.syntax_error, "lineno", None) or 1
+        return max(1, min(named, len(self.lines)))
 
     @cached_property
     def syntax(self) -> SyntaxNodes | None:

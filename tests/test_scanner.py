@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — repository scan composition tests
@@ -115,7 +115,7 @@ def test_multilanguage_repository_has_stable_candidate_identity(tmp_path: Path) 
         [(item.rule_id, item.path, item.candidate_id) for item in report.candidates]
     )
 
-    assert candidate_identity == "e9046ede5435152743828b14fc1d7ebdb8eb3e6855326c452fb296b94717cf22"
+    assert candidate_identity == "fddfc81f8b72f488af46a0f3727d456c7506d20bbb321f1bf8f84b0c5acf2d66"
     yaml_candidate = next(item for item in report.candidates if item.path.endswith(".yaml"))
     assert yaml_candidate.rule_id == "GV002-unscanned-tracked-code"
     assert not any(

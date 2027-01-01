@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — static proof that detectors take candidate text only from RULE_GUIDANCE
@@ -225,7 +225,7 @@ def test_every_candidate_text_site_reads_its_own_rules_published_guidance() -> N
 
 
 def test_the_sites_reference_every_registered_rule_and_every_further_case() -> None:
-    """Across the 21 detectors the sites reach all 77 rules and each published case."""
+    """Across the 22 detectors the sites reach all 79 rules and each published case."""
     referenced: set[str] = set()
     cases: set[tuple[str, int]] = set()
     for path in _detector_modules():
@@ -241,7 +241,7 @@ def test_the_sites_reference_every_registered_rule_and_every_further_case() -> N
         for rule_id, guidance in module.RULE_GUIDANCE.items():
             for index in range(len(guidance.cases)):
                 assert (rule_id, index) in sites.case_indices, f"{rule_id} case {index} is unused"
-    assert len(_detector_modules()) == 21
+    assert len(_detector_modules()) == 22
     assert referenced == set(_RULE_IDS)
     assert cases == {
         ("AA001-unbound-api-manifest", 0),

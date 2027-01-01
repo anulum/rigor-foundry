@@ -26,6 +26,7 @@ import re
 import tomllib
 from collections.abc import Callable, Mapping
 
+from .python_syntax import parse_python
 from .tier0_commit_hooks import run_invokes_python_script
 from .tier0_core_evidence import (
     ARM_RUNNER,
@@ -121,7 +122,7 @@ def lean(view: Tier0View) -> Status:
 def _script_calls_griffe_breaking(src: str) -> bool:
     """Return True iff ``src`` parses as Python, imports ``griffe``, and calls ``find_breaking_changes(...)``."""
     try:
-        tree = ast.parse(src)
+        tree = parse_python(src)
     except SyntaxError:
         return False
     mod_aliases: set[str] = set()
@@ -304,7 +305,7 @@ def _runs_pydoclint(view: Tier0View) -> bool:
         if not (invocation.search(runs) or run_invokes_python_script(runs, path)):
             continue
         try:
-            tree = ast.parse(source)
+            tree = parse_python(source)
         except SyntaxError:
             continue
         if _visitor_budget(tree, view):

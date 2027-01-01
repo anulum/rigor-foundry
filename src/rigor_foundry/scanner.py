@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from types import MappingProxyType
 from typing import Final
 
@@ -32,14 +32,14 @@ from .github_actions import scan_github_actions
 from .godfiles import scan_size_registries
 from .historical_checkout import describe_historical_ignored_paths, historical_inventory
 from .ignored_inventory import collect_ignored_inventory
-from .language_capabilities import suffixes_with
 from .lockfile_integrity import scan_lockfile_findings
 from .models import AuditPolicy, AuditReport, Candidate
 from .native_analysis import scan_native
-from .notebook_analysis import NOTEBOOK_SUFFIXES, scan_notebooks
+from .notebook_analysis import scan_notebooks
 from .polyglot_architecture import scan_polyglot_architecture
 from .rule_guidance import RuleGuidance
 from .supply_chain import scan_supply_chain
+from .unread_code import scan_unread_content
 
 # Fixed rule guidance, the single source for the candidates below and the rule catalogue.
 RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
@@ -52,15 +52,6 @@ RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
                 "copying another project's assumptions."
             ),
         ),
-        "GV002-unscanned-tracked-code": RuleGuidance(
-            rationale="A tracked code or test path was outside the scanner's parsed scope.",
-            verification=(
-                "Inspect the Git object and worktree path directly, establish whether it "
-                "is an intentional symlink/submodule/binary/generated owner, and "
-                "configure a specific auditor; a clean claim is forbidden while the path "
-                "remains unexplained."
-            ),
-        ),
     }
 )
 
@@ -68,8 +59,6 @@ _DEFAULT_POLICY_PATHS = (
     Path("rigor-foundry-policy.json"),
     Path("config/rigor-foundry/policy.json"),
 )
-
-_SCANNABLE_EXTENSIONS = suffixes_with("scope") | NOTEBOOK_SUFFIXES
 
 
 def _governance_candidate(
@@ -134,36 +123,6 @@ def resolve_policy(
             ),
         ),
     )
-
-
-def _scope_candidates(inventory: GitInventory) -> tuple[Candidate, ...]:
-    """Return candidates for tracked code that static scanners could not parse."""
-    candidates: list[Candidate] = []
-    for item in inventory.files:
-        if item.text is not None:
-            continue
-        if (
-            item.content_kind != "gitlink"
-            and PurePosixPath(item.path).suffix.lower() not in _SCANNABLE_EXTENSIONS
-        ):
-            continue
-        candidates.append(
-            Candidate.build(
-                category="governance",
-                rule_id="GV002-unscanned-tracked-code",
-                anchor=(
-                    RepositoryTreeAnchor.build(inventory, path=item.path)
-                    if item.scanned_blob_id is None
-                    else TrackedBlobAnchor.build(item, line_start=1)
-                ),
-                symbol=item.content_kind,
-                evidence=f"content_kind={item.content_kind}; byte_size={item.byte_size}",
-                confidence="high",
-                rationale=RULE_GUIDANCE["GV002-unscanned-tracked-code"].rationale,
-                verification=RULE_GUIDANCE["GV002-unscanned-tracked-code"].verification,
-            )
-        )
-    return tuple(candidates)
 
 
 def scan_repository(
@@ -233,7 +192,7 @@ def _scan_inventory(
     candidates = (
         *governance,
         *domain_governance_candidates(policy, policy_anchor),
-        *_scope_candidates(inventory),
+        *scan_unread_content(inventory),
         *scan_notebooks(inventory, policy),
         *scan_file_rules(inventory, policy),
         *scan_polyglot_architecture(inventory, policy),

@@ -38,6 +38,7 @@ from rigor_foundry.language_capabilities import (
     repository_path_has_root,
     repository_path_under_roots,
 )
+from rigor_foundry.python_syntax import parse_python
 from rigor_foundry.tier0_repository import CommittedTree, OversizedReadError, RepositoryError
 from rigor_foundry.workflow_yaml import WorkflowFormatError, WorkflowValue, parse_workflow_yaml
 
@@ -172,8 +173,8 @@ def path_exclusion(path: str) -> SourceExclusion | None:
 def _is_bare_python(text: str) -> bool:
     """Return whether Python text holds only a docstring, future imports and dunder names."""
     try:
-        body = ast.parse(text).body
-    except (SyntaxError, ValueError, MemoryError, RecursionError):
+        body = parse_python(text).body
+    except SyntaxError:
         return False
     for node in body:
         match node:

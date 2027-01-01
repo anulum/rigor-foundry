@@ -20,6 +20,7 @@ from typing import Final, NoReturn, cast
 from .candidate_anchor import TrackedBlobAnchor
 from .file_rules import python_judges
 from .git_inventory import GitInventory, TrackedFile
+from .language_capabilities import NOTEBOOK_SUFFIXES
 from .line_numbers import LineNumbers
 from .models import AuditPolicy, Candidate
 from .rule_families import FileJudge
@@ -43,7 +44,6 @@ RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
     }
 )
 
-NOTEBOOK_SUFFIXES = frozenset({".ipynb"})
 MAX_NOTEBOOK_CELLS = 1_024
 MAX_JSON_DEPTH = 64
 
@@ -373,12 +373,9 @@ def _cell_candidates(
 ) -> tuple[Candidate, ...]:
     """Parse one code cell and hand it to every rule that judges Python by itself."""
     source = SourceFile(_virtual_item(item, cell))
-    try:
-        error: SyntaxError | UnicodeError | None = source.syntax_error
-    except UnicodeError as unreadable:  # a lone surrogate, which JSON can write
-        error = unreadable
+    error = source.syntax_error
     if error is not None:
-        line = error.lineno if isinstance(error, SyntaxError) and error.lineno is not None else 1
+        line = error.lineno if error.lineno is not None else 1
         mapped = cell.line_spans[line - 1][0] if 0 < line <= len(cell.line_spans) else 1
         return (_issue_candidate(item, _NotebookFormatError("unparseable-python-cell", mapped)),)
     return tuple(

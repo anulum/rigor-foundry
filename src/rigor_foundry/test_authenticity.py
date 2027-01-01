@@ -446,12 +446,11 @@ def python_test_candidates(
         return ()
     error = source.syntax_error
     if error is not None:
-        line = error.lineno if error.lineno is not None and error.lineno > 0 else 1
         return (
             Candidate.build(
                 category="test-authenticity",
                 rule_id="TA009-unparseable-python-test",
-                anchor=TrackedBlobAnchor.build(item, line_start=line),
+                anchor=TrackedBlobAnchor.build(item, line_start=source.syntax_error_line),
                 symbol="",
                 evidence=str(error.msg),
                 confidence="high",

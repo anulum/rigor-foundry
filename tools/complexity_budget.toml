@@ -183,7 +183,7 @@ verify_native_message_pair = 17
 
 [ceilings."src/rigor_foundry/performance.py"]
 _monkeypatch_controls = 11
-_scan_suite = 17
+_scan_suite = 15
 
 [ceilings."src/rigor_foundry/permit_anchor_journal_binding_v2.py"]
 verify_anchor_journal_binding_v24 = 17

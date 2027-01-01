@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from rigor_foundry.python_syntax import SyntaxNodes
+from rigor_foundry.python_syntax import SyntaxNodes, parse_python
 
 # Marks without a place in the file, of which the parser keeps one object for all uses.
 _MARKS = (ast.expr_context, ast.boolop, ast.operator, ast.unaryop, ast.cmpop)
@@ -180,3 +180,20 @@ def test_neighbours_keep_their_nodes_apart() -> None:
         "b": [1, 2],
         "c": [4],
     }
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("VALUE = = 1\n", "invalid syntax"),
+        ("-" * 100_000 + "1\n", "nested too deeply"),
+        ("1" + "+1" * 400_000 + "\n", "nested too deeply"),
+        ("VALUE = '\ud800'\n", "a character that the parser refuses"),
+    ],
+    ids=["syntax", "stack of the parser", "stack of Python", "half a pair"],
+)
+def test_every_refusal_of_the_parser_is_a_syntax_error(text: str, message: str) -> None:
+    """A reader of foreign files has one exception to expect, whatever stops the parser."""
+    with pytest.raises(SyntaxError, match=message):
+        parse_python(text, "foreign.py")
+    assert isinstance(parse_python("VALUE = 1\n").body[0], ast.Assign)

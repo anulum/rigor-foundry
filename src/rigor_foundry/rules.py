@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — repository-audit rule registry
@@ -16,7 +16,7 @@ from .audit_primitives import canonical_digest
 from .model_primitives import require_semantic_version
 
 RULE_PACK_SCHEMA_VERSION = "1.0"
-RULE_PACK_VERSION = "rigor-foundry/1.33.0"
+RULE_PACK_VERSION = "rigor-foundry/1.34.0"
 INITIAL_RULE_PACK_VERSION = "rigor-foundry/1.0.0"
 APPLICATION_SECURITY_RULE_PACK_VERSION = "rigor-foundry/1.2.0"
 JAVASCRIPT_RULE_PACK_VERSION = "rigor-foundry/1.3.0"
@@ -211,7 +211,7 @@ RULES: tuple[RuleDefinition, ...] = (
     RuleDefinition(
         "GV002-unscanned-tracked-code",
         "governance",
-        "Tracked code or test content could not be parsed as bounded UTF-8 text.",
+        "Tracked code is no bounded UTF-8 text, or Python that the scanner cannot parse.",
     ),
     RuleDefinition(
         "GV003-undeclared-audit-domain",

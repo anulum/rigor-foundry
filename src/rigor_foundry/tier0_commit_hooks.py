@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Tier 0 commit-message hook analysis
@@ -23,6 +23,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from .python_syntax import parse_python
 from .tier0_yaml_lines import (
     BLOCK_SCALAR_RE,
     read_block_scalar,
@@ -406,7 +407,7 @@ def _has_early_return_fallback(if_node: ast.If, parent_map: dict[ast.AST, ast.AS
 def _script_enforces_conventional_commits(src: str) -> bool:
     """Return True iff ``src`` AST-defines a Conventional Commits type set and enforces membership."""
     try:
-        tree = ast.parse(src)
+        tree = parse_python(src)
     except SyntaxError:
         return False
     type_vars: set[str] = set()

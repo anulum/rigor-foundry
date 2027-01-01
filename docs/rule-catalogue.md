@@ -274,13 +274,13 @@ Introduced in rigor-foundry/1.0.0.
 
 ### GV002-unscanned-tracked-code
 
-Tracked code or test content could not be parsed as bounded UTF-8 text.
+Tracked code is no bounded UTF-8 text, or Python that the scanner cannot parse.
 
 Introduced in rigor-foundry/1.0.0.
 
 **Why it matters.** A tracked code or test path was outside the scanner's parsed scope.
 
-**How to verify.** Inspect the Git object and worktree path directly, establish whether it is an intentional symlink/submodule/binary/generated owner, and configure a specific auditor; a clean claim is forbidden while the path remains unexplained.
+**How to verify.** Inspect the Git object and worktree path directly and establish whether it is an intentional symlink, submodule, binary or generated owner, or Python for a later version than the one that runs the scan. Scan with that version or configure a specific auditor; a clean claim is forbidden while the path remains unexplained.
 
 ### GV003-undeclared-audit-domain
 

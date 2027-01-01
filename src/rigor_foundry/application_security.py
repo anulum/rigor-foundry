@@ -153,11 +153,12 @@ _INSECURE_SSL = _Signal(
 
 def _call_target(node: ast.expr) -> str:
     """Return a readable dotted name for a call target expression."""
-    if isinstance(node, ast.Name):
-        return node.id
-    if isinstance(node, ast.Attribute):
-        return f"{_call_target(node.value)}.{node.attr}"
-    return "<expr>"
+    names: list[str] = []
+    while isinstance(node, ast.Attribute):
+        names.append(node.attr)
+        node = node.value
+    names.append(node.id if isinstance(node, ast.Name) else "<expr>")
+    return ".".join(reversed(names))
 
 
 def _has_shell_true(node: ast.Call) -> bool:

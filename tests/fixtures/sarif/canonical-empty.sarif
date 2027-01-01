@@ -3,7 +3,7 @@
   "runs": [
     {
       "automationDetails": {
-        "id": "rigor-foundry/ae1414f32d733628a17b8a93c6400f053664d81e17ded6600dd31d58e8ce28b3"
+        "id": "rigor-foundry/a5bfaefe21d2479d43bc782cf603a3363ac1fd624dcbf7002e57be7d43018ba7"
       },
       "properties": {
         "rigorFoundry/branch": "main",
@@ -12,9 +12,9 @@
         "rigorFoundry/headTree": "5c95b612dd40be4f2d7703c9c28fd369917849f7",
         "rigorFoundry/ignoredInventoryDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "rigorFoundry/policyDigest": "da95ae16342324aa2ce0ba1654087b9dd42d7a6484cd06cc6c8cb4cd118f4117",
-        "rigorFoundry/reportDigest": "ae1414f32d733628a17b8a93c6400f053664d81e17ded6600dd31d58e8ce28b3",
-        "rigorFoundry/rulePackDigest": "0dec88792141c07ceebd4261737c48d0d2a2ba9a8973136d18084a2bfda26eef",
-        "rigorFoundry/rulePackVersion": "rigor-foundry/1.33.0",
+        "rigorFoundry/reportDigest": "a5bfaefe21d2479d43bc782cf603a3363ac1fd624dcbf7002e57be7d43018ba7",
+        "rigorFoundry/rulePackDigest": "cefbd988507fd499352c403c1baab3585f36dc1b22bd4fbb5dc041f55c67f49a",
+        "rigorFoundry/rulePackVersion": "rigor-foundry/1.34.0",
         "rigorFoundry/trackedContentDigest": "c70921556482698f42f06f93a0a66ab7d8bdab747d8961c8939c0a05c77b7e28"
       },
       "results": [],
@@ -1106,8 +1106,8 @@
                 "text": "A tracked code or test path was outside the scanner's parsed scope."
               },
               "help": {
-                "markdown": "Tracked code or test content could not be parsed as bounded UTF-8 text.\n\n**Why it matters.** A tracked code or test path was outside the scanner's parsed scope.\n\n**How to verify.** Inspect the Git object and worktree path directly, establish whether it is an intentional symlink/submodule/binary/generated owner, and configure a specific auditor; a clean claim is forbidden while the path remains unexplained.\n\nA RigorFoundry result is an audit candidate for evidence review, never a defect verdict; only a validated review record decides it.",
-                "text": "Tracked code or test content could not be parsed as bounded UTF-8 text.\n\nWhy it matters: A tracked code or test path was outside the scanner's parsed scope.\nHow to verify: Inspect the Git object and worktree path directly, establish whether it is an intentional symlink/submodule/binary/generated owner, and configure a specific auditor; a clean claim is forbidden while the path remains unexplained."
+                "markdown": "Tracked code is no bounded UTF-8 text, or Python that the scanner cannot parse.\n\n**Why it matters.** A tracked code or test path was outside the scanner's parsed scope.\n\n**How to verify.** Inspect the Git object and worktree path directly and establish whether it is an intentional symlink, submodule, binary or generated owner, or Python for a later version than the one that runs the scan. Scan with that version or configure a specific auditor; a clean claim is forbidden while the path remains unexplained.\n\nA RigorFoundry result is an audit candidate for evidence review, never a defect verdict; only a validated review record decides it.",
+                "text": "Tracked code is no bounded UTF-8 text, or Python that the scanner cannot parse.\n\nWhy it matters: A tracked code or test path was outside the scanner's parsed scope.\nHow to verify: Inspect the Git object and worktree path directly and establish whether it is an intentional symlink, submodule, binary or generated owner, or Python for a later version than the one that runs the scan. Scan with that version or configure a specific auditor; a clean claim is forbidden while the path remains unexplained."
               },
               "helpUri": "https://github.com/anulum/RIGOR-FOUNDRY/blob/main/docs/rule-catalogue.md#gv002-unscanned-tracked-code",
               "id": "GV002-unscanned-tracked-code",
@@ -1136,7 +1136,7 @@
                 }
               ],
               "shortDescription": {
-                "text": "Tracked code or test content could not be parsed as bounded UTF-8 text."
+                "text": "Tracked code is no bounded UTF-8 text, or Python that the scanner cannot parse."
               }
             },
             {

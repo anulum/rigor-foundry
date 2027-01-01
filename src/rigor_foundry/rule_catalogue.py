@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — rule guidance provider and generated rule catalogue
@@ -34,6 +34,7 @@ from . import (
     scientific,
     supply_chain,
     test_authenticity,
+    unread_code,
 )
 from .cwe_mapping import CWE_RELATIONSHIP_KIND, cwe_catalogue, cwe_definition_uri
 from .rule_guidance import RuleGuidance
@@ -51,6 +52,7 @@ _GUIDANCE_OWNERS = (
     polyglot_architecture,
     godfiles,
     scanner,
+    unread_code,
     domains,
     notebook_analysis,
     application_security,

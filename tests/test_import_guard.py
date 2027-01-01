@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — import-syntax policy tests
@@ -58,6 +58,8 @@ def test_static_public_imports_and_allowed_dynamic_syntax_remain_clear() -> None
         "runner = runtime.exec",
         "runner = compile",
         "getattr(loader, '__import__')",
+        "getattr(loader, '__imp' + 'or' + 't__')",
+        "getattr(loader, '__import__'" + " + ''" * 2000 + ")",
         "getattr(loader, name='import_' + 'module')",
         "getattr(runtime, 'eval')",
         "globals()['__' + 'import__']",

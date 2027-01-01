@@ -28,6 +28,7 @@ RULE_MODULES: Final = (
     "line_numbers",
     "model_primitives",
     "path_presence",
+    "python_syntax",
     "release_commit",
     "release_identity",
     "same_repository_signer",

@@ -28,6 +28,7 @@ from .test_authenticity import (
     python_test_candidates,
     text_rule_candidates,
 )
+from .unread_code import unparsed_python_candidates
 
 
 def python_judges(inventory: GitInventory, policy: AuditPolicy) -> tuple[FileJudge, ...]:
@@ -82,4 +83,5 @@ def scan_file_rules(inventory: GitInventory, policy: AuditPolicy) -> tuple[Candi
         FileFamily(partial(large_file_candidates, policy=policy)),
         ArchitectureFamily(inventory, policy),
         ApiCompatibilityFamily(inventory, policy),
+        FileFamily(partial(unparsed_python_candidates, policy=policy)),
     )

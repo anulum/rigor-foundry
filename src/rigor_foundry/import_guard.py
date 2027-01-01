@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Python import-syntax guard
@@ -12,6 +12,8 @@ from __future__ import annotations
 import ast
 from typing import Final, Literal, cast
 
+from .python_syntax import parse_python
+
 DynamicImportPolicy = Literal["allow", "forbid-syntax"]
 _DYNAMIC_MODULES: Final = frozenset({"builtins", "importlib"})
 _DYNAMIC_NAMES: Final = frozenset({"__import__", "import_module"})
@@ -21,14 +23,16 @@ _RESERVED_NAMES: Final = _DYNAMIC_NAMES | _CODE_CALLS
 
 def _constant_string(node: ast.AST) -> str | None:
     """Fold a bounded constant string expression without executing code."""
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return node.value
-    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-        left = _constant_string(node.left)
-        right = _constant_string(node.right)
-        if left is not None and right is not None:
-            return left + right
-    return None
+    waiting, parts = [node], list[str]()
+    while waiting:
+        part = waiting.pop()
+        if isinstance(part, ast.BinOp) and isinstance(part.op, ast.Add):
+            waiting += (part.left, part.right)
+        elif isinstance(part, ast.Constant) and isinstance(part.value, str):
+            parts.append(part.value)
+        else:
+            return None
+    return "".join(reversed(parts))
 
 
 def _symbol_name(node: ast.AST) -> str | None:
@@ -104,7 +108,7 @@ def forbidden_imports(
     """
     if dynamic_import_policy not in {"allow", "forbid-syntax"}:
         raise ValueError("unsupported dynamic import policy")
-    tree = ast.parse(text)
+    tree = parse_python(text)
     matches: set[tuple[str, int]] = set()
     for node in ast.walk(tree):
         if isinstance(node, (ast.Import, ast.ImportFrom)):

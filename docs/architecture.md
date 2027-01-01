@@ -188,6 +188,11 @@ few facts of each file and decides after the last one. The code cells of a noteb
 the same rules as far as they need no other file. The parser runs under the warning filters
 of the caller, and its warnings about a file appear once in a scan.
 
+The parser is that of the Python that runs the scan. A file for a later version, or one that is
+nested too deeply, is a candidate of its own (`GV002-unscanned-tracked-code`, for a test
+`TA009-unparseable-python-test`), because no rule can find anything in it; the scan goes on with
+the other files. Run RigorFoundry with the newest Python that the repository is written for.
+
 ## Repeated Python architecture scans
 
 The Python architecture scanner can reuse bounded source facts across

@@ -43,6 +43,71 @@ _PLAIN_FIELDS: Final = frozenset(
 _FUNCTIONS: Final = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
+def parse_python(text: str, path: str = "<unknown>") -> ast.Module:
+    """Parse the text of a Python file that somebody else wrote.
+
+    The parser of Python has four ways to refuse a text. For one that is nested too deeply it runs
+    out of its own stack, and then one such file would end the scan of a whole repository.
+
+    Parameters
+    ----------
+    text : str
+        The source.
+    path : str, default="<unknown>"
+        The name of the file in the messages and the warnings of the parser.
+
+    Returns
+    -------
+    ast.Module
+        The syntax tree. The parser runs under the warning filters of the caller.
+
+    Raises
+    ------
+    SyntaxError
+        This Python cannot parse the text, for whatever reason.
+    """
+    try:
+        return ast.parse(text, filename=path)
+    except (MemoryError, RecursionError) as error:
+        raise SyntaxError("the source is nested too deeply for the parser") from error
+    except ValueError as error:  # a null byte before Python 3.12, or half of a surrogate pair
+        raise SyntaxError("the source holds a character that the parser refuses") from error
+
+
+class DeepVisitor(ast.NodeVisitor):
+    """Visit the nodes of a tree of any depth, in the order of the source.
+
+    The handlers are those of ``ast.NodeVisitor``. A node that one of them passes on waits in a
+    list and not on the stack of Python, which is full after some hundred calls in a chain.
+    """
+
+    def __init__(self) -> None:
+        self._waiting: list[ast.AST] = []
+
+    def visit(self, node: ast.AST) -> None:
+        """Let a handler pass one node on. Its turn comes when the handler is done."""
+        self._waiting.append(node)
+
+    def generic_visit(self, node: ast.AST) -> None:
+        """Pass the children of a node on."""
+        self._waiting.extend(ast.iter_child_nodes(node))
+
+    def read(self, node: ast.AST) -> None:
+        """Visit one node and all that its handlers pass on.
+
+        Parameters
+        ----------
+        node : ast.AST
+            The root of the part to visit.
+        """
+        self._waiting.append(node)
+        while self._waiting:
+            current = self._waiting.pop()
+            before = len(self._waiting)
+            getattr(self, f"visit_{type(current).__name__}", self.generic_visit)(current)
+            self._waiting[before:] = reversed(self._waiting[before:])
+
+
 def _child_fields(kind: type[ast.AST]) -> tuple[str, ...]:
     """Return the fields of one kind of node that can hold other nodes, the last one first."""
     if kind is ast.Constant:  # its value is the text or the number itself

@@ -94,12 +94,32 @@ def _has_broad_import_handler(node: ast.Try) -> bool:
     )
 
 
+def _flat_text(body: list[ast.stmt]) -> str:
+    """Write a body that is nested too deeply for ``ast.dump``, one part after the other."""
+    parts: list[str] = []
+    waiting: list[object] = [body]
+    while waiting:
+        part = waiting.pop()
+        if isinstance(part, ast.AST):
+            parts.append(f"{type(part).__name__}:{len(part._fields)}")
+            waiting.extend(getattr(part, name, None) for name in reversed(part._fields))
+        elif isinstance(part, list):
+            parts.append(f"list:{len(part)}")
+            waiting.extend(reversed(part))
+        else:
+            parts.append(repr(part))
+    return "\n".join(parts)
+
+
 def _definition_digest(node: ast.FunctionDef | ast.AsyncFunctionDef) -> str | None:
     """Hash the normalised body of a non-trivial definition."""
     statements = (child for child in ast.walk(node) if isinstance(child, ast.stmt))
     if next(islice(statements, _LEAST_STATEMENTS - 1, None), None) is None:
         return None
-    payload = ast.dump(ast.Module(body=node.body, type_ignores=[]), include_attributes=False)
+    try:
+        payload = ast.dump(ast.Module(body=node.body, type_ignores=[]), include_attributes=False)
+    except RecursionError:
+        payload = _flat_text(node.body)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 

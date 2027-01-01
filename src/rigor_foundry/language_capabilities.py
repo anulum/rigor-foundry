@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — typed language and path capability registry
@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from types import MappingProxyType
-from typing import Literal, NamedTuple
+from typing import Final, Literal, NamedTuple
 
 LanguageName = Literal[
     "c",
@@ -131,6 +131,9 @@ LANGUAGE_CAPABILITIES: Mapping[str, LanguageCapability] = MappingProxyType(
     {suffix: LanguageCapability(suffix, *traits) for suffix, traits in _CAPABILITY_TRAITS.items()}
 )
 """Read-only mapping from a unique lower-case suffix to scanner capabilities."""
+
+# A notebook is no source of one language; its code cells are read by the rules for Python.
+NOTEBOOK_SUFFIXES: Final = frozenset({".ipynb"})
 
 
 def suffixes_with(capability: Literal["scope", "responsibility", "polyglot"]) -> frozenset[str]:

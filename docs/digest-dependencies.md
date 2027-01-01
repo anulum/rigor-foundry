@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- Apache License 2.0; see LICENSE. -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- RigorFoundry — normative digest-dependency graph -->
@@ -61,7 +61,7 @@ duplicate owner/field pair is ambiguous.
 
 `policy_digest` and `review_digest` are first-class properties over the entire
 canonical serialisation. They remove caller-specific hashing conventions.
-Rule-pack schema 1.0 and rule-pack version `rigor-foundry/1.33.0` bind the
+Rule-pack schema 1.0 and rule-pack version `rigor-foundry/1.34.0` bind the
 registry version, ordered rule definitions, and every definition field into
 one envelope. Existing rules retain their original introduction version.
 

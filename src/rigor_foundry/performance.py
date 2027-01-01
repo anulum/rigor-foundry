@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 import ast
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from functools import partial
 from types import MappingProxyType
@@ -20,7 +20,7 @@ from .candidate_anchor import TrackedBlobAnchor
 from .git_inventory import GitInventory
 from .language_capabilities import is_test_path
 from .models import AuditPolicy, Candidate
-from .python_syntax import SyntaxNodes
+from .python_syntax import DeepVisitor, SyntaxNodes
 from .python_test_functions import collect_test_functions
 from .rule_families import FileFamily, scan_files
 from .rule_guidance import RuleGuidance
@@ -84,10 +84,11 @@ class _SuiteScan:
     exception_controls: frozenset[_ClockSource]
 
 
-class _ScopeBindings(ast.NodeVisitor):
+class _ScopeBindings(DeepVisitor):
     """Collect imports and conservative same-scope shadowing."""
 
     def __init__(self) -> None:
+        super().__init__()
         self.imports: dict[str, set[_Semantic]] = {}
         self.other: set[str] = set()
 
@@ -174,10 +175,11 @@ class _ScopeBindings(ast.NodeVisitor):
         self.generic_visit(node)
 
 
-class _ClockCalls(ast.NodeVisitor):
+class _ClockCalls(DeepVisitor):
     """Collect supported clock calls from one assertion expression."""
 
     def __init__(self, aliases: _Aliases) -> None:
+        super().__init__()
         self.aliases = aliases
         self.calls: list[tuple[int, _ClockSource]] = []
 
@@ -196,7 +198,7 @@ def _scope_bindings(statements: list[ast.stmt]) -> _ScopeBindings:
     """Return import and shadowing evidence for one lexical statement suite."""
     collector = _ScopeBindings()
     for statement in statements:
-        collector.visit(statement)
+        collector.read(statement)
     return collector
 
 
@@ -381,8 +383,27 @@ def _suite_has_break(statements: list[ast.stmt]) -> bool:
 def _assertion_calls(node: ast.Assert, aliases: _Aliases) -> tuple[tuple[int, _ClockSource], ...]:
     """Return supported clock calls evaluated by one assertion condition."""
     visitor = _ClockCalls(aliases)
-    visitor.visit(node.test)
+    visitor.read(node.test)
     return tuple(visitor.calls)
+
+
+def _branches(statement: ast.If) -> list[list[ast.stmt]]:
+    """Return the suites of ``if``, of every ``elif`` and of ``else``, which may be empty."""
+    suites = [statement.body]
+    while len(statement.orelse) == 1 and isinstance(statement.orelse[0], ast.If):
+        statement = statement.orelse[0]
+        suites.append(statement.body)
+    return [*suites, statement.orelse]
+
+
+def _either(suites: Iterable[_SuiteScan]) -> _SuiteScan:
+    """Join the scans of suites of which only one runs: what holds after each holds after all."""
+    scans = tuple(suites)
+    return _SuiteScan(
+        tuple(finding for scan in scans for finding in scan.findings),
+        frozenset.intersection(*(scan.patch_controls for scan in scans)),
+        frozenset.intersection(*(scan.exception_controls for scan in scans)),
+    )
 
 
 def _scan_suite(
@@ -446,12 +467,12 @@ def _scan_suite(
             exception_floor.intersection_update(body.exception_controls)
             current_patches = set(body.patch_controls)
         elif isinstance(statement, ast.If):
-            body = nested(statement.body, fixed_controls, inherited_patches)
-            orelse = nested(statement.orelse, fixed_controls, inherited_patches)
-            findings.extend(body.findings)
-            findings.extend(orelse.findings)
-            exception_floor.intersection_update(body.exception_controls, orelse.exception_controls)
-            current_patches = set(body.patch_controls & orelse.patch_controls)
+            either = _either(
+                nested(suite, fixed_controls, inherited_patches) for suite in _branches(statement)
+            )
+            findings.extend(either.findings)
+            exception_floor.intersection_update(either.exception_controls)
+            current_patches = set(either.patch_controls)
         elif isinstance(statement, (ast.For, ast.AsyncFor, ast.While)):
             body = nested(statement.body, fixed_controls, inherited_patches)
             loop_controls = inherited_patches & body.patch_controls
@@ -485,19 +506,15 @@ def _scan_suite(
                 *(result.exception_controls for result in handler_results),
             )
         elif isinstance(statement, ast.Match):
-            results: list[_SuiteScan] = []
-            for case in statement.cases:
-                result = nested(case.body, fixed_controls, inherited_patches)
-                findings.extend(result.findings)
-                results.append(result)
-            case_controls = set(results[0].patch_controls)
-            for result in results[1:]:
-                case_controls.intersection_update(result.patch_controls)
-            exception_floor.intersection_update(*(result.exception_controls for result in results))
+            either = _either(
+                nested(case.body, fixed_controls, inherited_patches) for case in statement.cases
+            )
+            findings.extend(either.findings)
+            exception_floor.intersection_update(either.exception_controls)
             if _match_is_exhaustive(statement):
-                current_patches = case_controls
+                current_patches = set(either.patch_controls)
             else:
-                current_patches.intersection_update(case_controls)
+                current_patches.intersection_update(either.patch_controls)
         exception_floor.intersection_update(current_patches)
     return _SuiteScan(
         tuple(findings),

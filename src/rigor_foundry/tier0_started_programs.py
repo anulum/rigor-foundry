@@ -25,6 +25,7 @@ import re
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from typing import Final
 
+from .python_syntax import parse_python
 from .tier0_make_recipes import enforced
 
 _EXPRESSION: Final = re.compile(r"\$\{\{.*?\}\}")
@@ -223,8 +224,8 @@ def script_nodes(text: str) -> list[ast.AST]:
         The parts; none when Python cannot read the code.
     """
     try:
-        return list(ast.walk(ast.parse(text)))
-    except (SyntaxError, ValueError, MemoryError, RecursionError):
+        return list(ast.walk(parse_python(text)))
+    except SyntaxError:
         return []
 
 
