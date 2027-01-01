@@ -586,11 +586,14 @@ the Git trust options), and embeds it, so the cells it relies on are its own.
   the registry have, each once: with a misspelt name the rules of that domain would
   otherwise be left out without a word. `domain` is another fact, which a condition reads,
   and may have any name.
-- **Kind of the repository.** A `v2` profile may also state a `kind`, such as `website`,
-  and a condition on `repo.kind` reads it. Only a name that a condition of the registry
-  compares the kind with is accepted, exactly as it stands there. A repository of another
-  kind leaves the field out. A `v1` profile states no kind. The option `--kind` is something
-  else: the place of the repository in the audit, `flagship`, `member` or `profile`.
+- **Kind of the repository.** A `v2` profile may also state a `kind`, and a condition on
+  `repo.kind` reads it. The object `repository_kinds` of the registry declares the kinds
+  with one definition each: a `website` is delivered for publication, a `tool` supplies
+  software for other projects. A profile states one of these names exactly as it stands
+  there, and the registry is refused when a condition compares the kind with another name.
+  A profile without a kind leaves a rule that asks for it `unknown`, never "does not
+  apply". A `v1` profile states no kind. The option `--kind` is something else: the place
+  of the repository in the audit, `flagship`, `member` or `profile`.
 - **Coverage.** Every control of the registry appears in the result, whether or
   not its pack was supplied, so a missing pack cannot shrink the audit.
 - **Engineering practices.** The registry also lists engineering practices, each

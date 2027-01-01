@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — tests of repository facts in a profile lock
@@ -183,7 +183,7 @@ def test_a_website_that_does_not_say_so_blocks_the_lock(
 
 def test_a_kind_is_compared_with_the_whole_registry() -> None:
     """A name that no condition knows is refused, whatever the profile leaves out."""
-    with pytest.raises(ValueError, match=r"the registry names: \['website'\]"):
+    with pytest.raises(ValueError, match=r"the registry names: \['tool', 'website'\]"):
         resolve(registry_bytes(), described(**{**_WEB, "kind": "web-site"}))
 
 

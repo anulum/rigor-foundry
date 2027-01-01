@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — the input of the release tables, derived from files
@@ -39,7 +39,7 @@ from .standards_assessment import render_adapter_locks
 from .standards_audit import STANDARDS_RESULT_SCHEMA
 from .standards_claims import ClaimedStandard, parse_standards_profile
 from .standards_publication import named_targets
-from .standards_registry import parse_registry, repository_kinds, scope_domains
+from .standards_registry import parse_registry, read_registry, scope_domains
 from .tier0_audit import parse_snapshot_facts
 from .tier0_core_languages import answerable_languages
 from .tier0_repository import CommittedTree, RepoKind, read_committed_tree
@@ -294,11 +294,11 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
     audit = _audit(files, tree)
     runs = parse_hosted_runs(files.jobs)
     visibility = _visibility(files, runs, tree)
-    registry = parse_registry(files.registry, expected_sha256=digest(files.registry))
+    registry = read_registry(files.registry, expected_sha256=digest(files.registry))
     sellable = parse_repository_profile(
         _object(files.profile, "repository profile"),
-        kinds=repository_kinds(registry),
-        domains=scope_domains(registry),
+        kinds=registry.kinds,
+        domains=scope_domains(registry.packs),
     ).deployable_and_sellable
     if sellable is None:
         raise ReleaseExportError("the repository profile leaves deployable_and_sellable open")

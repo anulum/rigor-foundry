@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — whether a standard's control applies to a repository
@@ -176,7 +176,7 @@ def parse_repository_profile(
     document : object
         The parsed JSON document.
     kinds : Set[str], default=frozenset()
-        The kinds that the pinned registry names, from ``repository_kinds``. A ``v2``
+        The kinds that the pinned registry declares, from ``read_registry``. A ``v2``
         document may state one of them; without them it can state none.
     domains : Set[str], default=frozenset()
         The scope domains of the pinned registry, from ``scope_domains``. The document may

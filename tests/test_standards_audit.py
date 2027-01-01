@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — standards audit tests, in process and through the CLI
@@ -429,20 +429,24 @@ def test_the_command_refuses_a_misspelt_scope_domain(
 def test_the_command_reads_the_kind_that_the_registry_names(
     tmp_path: Path, subject: Subject, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A website gets the rule for websites whatever its place in the audit; a typing error stops."""
-    for kind, status in (("website", 0), ("web-site", 2)):
+    """A website gets the rule for websites, a tool does not, and a typing error stops."""
+    for kind, expected in (
+        ("website", "applicable"),
+        ("tool", "not-applicable"),
+        ("web-site", None),
+    ):
         document = profile_v2(scope_domains=["web-publishing"], kind=kind)
         command = _command(tmp_path, subject)
         command[command.index("--repository-profile") + 1] = str(
             _write(tmp_path, f"{kind}.json", document)
         )
-        assert main(command) == status
+        assert main(command) == (2 if expected is None else 0)
         printed = capsys.readouterr()
-        if status:
-            assert "kind must be one that the registry names: ['website']" in printed.err
+        if expected is None:
+            assert "kind must be one that the registry names: ['tool', 'website']" in printed.err
         else:
             entries = {row["control_id"]: row for row in json.loads(printed.out)["controls"]}
-            assert entries["domain/site-access"]["applicability"] == "applicable"
+            assert entries["domain/site-access"]["applicability"] == expected
 
 
 def test_the_command_without_profile_or_trust_store_refuses_and_leaves_unknown(

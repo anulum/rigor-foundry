@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — a small standards registry and real signed packs for the standards tests
@@ -34,7 +34,7 @@ from rigor_foundry.standard_pack import (
 )
 from rigor_foundry.standards_admission import BASELINE_LICENCE
 from rigor_foundry.standards_applicability import RepositoryProfile, parse_repository_profile
-from rigor_foundry.standards_registry import parse_registry, repository_kinds, scope_domains
+from rigor_foundry.standards_registry import read_registry, scope_domains
 from rigor_foundry.tier0_profile import STATUSES, parse_tier0_profile
 from rigor_foundry.tier0_repository import RepoKind
 from rigor_foundry.tier0_result import Tier0Result, build_result
@@ -98,9 +98,13 @@ def _condition(reference: str, value: str | bool) -> dict[str, Any]:
 
 
 def registry_document() -> dict[str, Any]:
-    """Return a registry of two packs that covers every class and a condition."""
+    """Return a registry of two packs that covers every class, a condition and two kinds."""
     return {
         "schema_version": "1.0",
+        "repository_kinds": {
+            "tool": "The repository supplies software for other projects.",
+            "website": "The repository delivers a website for publication.",
+        },
         "standards": [
             _entry("sbom-core", "core", "NOW", "general"),
             _entry("signed-releases", "core", "ADOPT", "general"),
@@ -332,11 +336,11 @@ def parsed_profile(
     document: object = None, registry: dict[str, Any] | None = None
 ) -> RepositoryProfile:
     """Return a profile, the complete one by default, read with the names of a registry."""
-    packs = parse_registry(registry_bytes(registry), expected_sha256=registry_sha256(registry))
+    read = read_registry(registry_bytes(registry), expected_sha256=registry_sha256(registry))
     return parse_repository_profile(
         profile() if document is None else document,
-        kinds=repository_kinds(packs),
-        domains=scope_domains(packs),
+        kinds=read.kinds,
+        domains=scope_domains(read.packs),
     )
 
 

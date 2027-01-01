@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — the standards-audit command
@@ -41,12 +41,7 @@ from .standards_contract import (
 from .standards_generation import GenerationInputs
 from .standards_publication import PINNED_PUBLICATION_DECISION_SHA256
 from .standards_receipt_model import ReceiptInputs
-from .standards_registry import (
-    PINNED_REGISTRY_SHA256,
-    parse_registry,
-    repository_kinds,
-    scope_domains,
-)
+from .standards_registry import PINNED_REGISTRY_SHA256, read_registry, scope_domains
 from .standards_release import PINNED_SIGSTORE_ROOT_SHA256, PinnedInput, ReleaseInputs
 from .standards_release_records import (
     PINNED_CALLEE_POLICY_SHA256,
@@ -337,9 +332,9 @@ def _run(
     profile, profile_digest = None, None
     if args.repository_profile is not None:
         document, profile_digest = _read(args.repository_profile, "repository profile")
-        registry = parse_registry(registry_data, expected_sha256=args.registry_sha256)
+        registry = read_registry(registry_data, expected_sha256=args.registry_sha256)
         profile = parse_repository_profile(
-            document, kinds=repository_kinds(registry), domains=scope_domains(registry)
+            document, kinds=registry.kinds, domains=scope_domains(registry.packs)
         )
     trust_store = None
     if args.trust_store is not None:

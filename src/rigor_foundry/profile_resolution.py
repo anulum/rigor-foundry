@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — effective profile resolution
@@ -44,7 +44,7 @@ from .standards_applicability import (
     control_applicability,
     parse_repository_profile,
 )
-from .standards_registry import RegistryScope, parse_registry, repository_kinds, scope_domains
+from .standards_registry import RegistryScope, read_registry, scope_domains
 from .trust import VerificationTrustStore
 
 
@@ -87,15 +87,17 @@ class RepositoryFacts:
             The facts, with the digests of exactly these bytes.
         """
         registry_sha256 = hashlib.sha256(registry).hexdigest()
-        packs = parse_registry(registry, expected_sha256=registry_sha256)
+        standards = read_registry(registry, expected_sha256=registry_sha256)
         parsed = parse_repository_profile(
             load_json_document(profile, label="repository profile"),
-            kinds=repository_kinds(packs),
-            domains=scope_domains(packs),
+            kinds=standards.kinds,
+            domains=scope_domains(standards.packs),
         )
         return cls(
             profile=parsed,
-            scopes={name: scope for pack in packs.values() for name, scope in pack.scopes},
+            scopes={
+                name: scope for pack in standards.packs.values() for name, scope in pack.scopes
+            },
             locked=LockedRepository(
                 repository=parsed.repository,
                 kind=kind,

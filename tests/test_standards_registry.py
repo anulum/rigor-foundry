@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — standards registry recomputation tests
@@ -33,7 +33,7 @@ from rigor_foundry.standards_registry import (
     RegistryScope,
     StandardsRegistryError,
     parse_registry,
-    repository_kinds,
+    read_registry,
 )
 
 
@@ -191,25 +191,83 @@ def _group(operator: ConditionOperator, *children: ConditionExpression) -> Condi
     return ConditionExpression.build(operator, children=children)
 
 
-def _kinds_with(condition: ConditionExpression) -> frozenset[str]:
-    """Return the kinds of the test registry when one more standard has a condition."""
-    return repository_kinds(_parse(changed_registry(condition=condition.to_dict())))
+def _kinds(document: dict[str, Any]) -> frozenset[str]:
+    """Return the kinds of a registry pinned to its own bytes."""
+    data = registry_bytes(document)
+    return read_registry(data, expected_sha256=hashlib.sha256(data).hexdigest()).kinds
 
 
-def test_the_kinds_come_from_every_condition_of_the_registry() -> None:
-    """Each positive comparison gives a name, also inside others and in a practice."""
-    assert repository_kinds(_parse()) == {"website"}
-    assert _kinds_with(
-        _group(
-            "any",
-            _leaf("eq", "library"),
-            _group("not", _group("not", _leaf("eq", "service"))),
-            _group("not", _leaf("exists")),
-            ConditionExpression.build("eq", reference="repo.kindred", value=" other "),
-        )
-    ) == {"website", "library", "service"}
-    practice = practice_entry("pages", ["F04"], condition=_leaf("eq", "handbook").to_dict())
-    assert repository_kinds(_parse(registry_with_practices(practice))) == {"website", "handbook"}
+def _declaring(declared: object, **changes: Any) -> dict[str, Any]:
+    """Return the test registry with other kinds and a changed first entry."""
+    return {**changed_registry(**changes), "repository_kinds": declared}
+
+
+def test_the_kinds_are_those_that_the_registry_declares() -> None:
+    """A declared kind counts without a condition, and every condition may name one."""
+    assert _kinds(registry_document()) == {"tool", "website"}
+    declared = dict.fromkeys(("website", "library", "service", "a1-b2"), "One sentence.")
+    condition = _group(
+        "any",
+        _leaf("eq", "library"),
+        _group("not", _group("not", _leaf("eq", "service"))),
+        _group("not", _leaf("exists")),
+        ConditionExpression.build("eq", reference="repo.kindred", value=" other "),
+    )
+    assert _kinds(_declaring(declared, condition=condition.to_dict())) == set(declared)
+
+
+@pytest.mark.parametrize(
+    "condition",
+    [
+        _leaf("eq", "websites"),
+        _group("any", _leaf("eq", "website"), _leaf("eq", "handbook")),
+        _group("not", _group("not", _leaf("eq", "Website"))),
+    ],
+)
+def test_a_condition_with_an_undeclared_kind_is_refused(condition: ConditionExpression) -> None:
+    """A misspelt kind in a rule would leave the rule out for every repository."""
+    message = "repository_kinds does not declare"
+    with pytest.raises(StandardsRegistryError, match=f"^core/sbom-core: {message}"):
+        _kinds(changed_registry(condition=condition.to_dict()))
+    practice = practice_entry("pages", ["F04"], condition=condition.to_dict())
+    with pytest.raises(StandardsRegistryError, match=f"^practices/pages: {message}"):
+        _kinds(registry_with_practices(practice))
+
+
+@pytest.mark.parametrize("declared", [None, {}, [], ["website"], "website"])
+def test_a_registry_without_kinds_is_refused(declared: object) -> None:
+    """No kind is made up for a registry that declares none."""
+    with pytest.raises(StandardsRegistryError, match="the registry declares no repository_kinds"):
+        _kinds(_declaring(declared))
+    older = registry_document()
+    del older["repository_kinds"]
+    with pytest.raises(StandardsRegistryError, match="the registry declares no repository_kinds"):
+        _parse(older)
+
+
+@pytest.mark.parametrize(
+    "name", ["", " website", "Website", "web_site", "web--site", "-web", "web-", "1web", "wéb"]
+)
+def test_a_kind_has_a_plain_name(name: str) -> None:
+    """Only small letters, digits and single hyphens stand in the name of a kind."""
+    with pytest.raises(StandardsRegistryError, match="is no name of a kind"):
+        _kinds(_declaring({"website": "A website.", name: "Another one."}))
+
+
+@pytest.mark.parametrize(
+    "definition", ["", " ", " A tool.", "A tool. ", "A\ntool.", None, 5, ["A"]]
+)
+def test_a_kind_has_a_definition(definition: object) -> None:
+    """A name alone does not say which repositories it means."""
+    with pytest.raises(StandardsRegistryError, match="tool has no printable definition"):
+        _kinds(_declaring({"website": "A website.", "tool": definition}))
+
+
+def test_a_kind_is_declared_once() -> None:
+    """Two definitions under one name are refused, whichever a reader would take."""
+    data = registry_bytes().replace(b'"tool": ', b'"website": "Another meaning.", "tool": ', 1)
+    with pytest.raises(StandardsRegistryError, match="repeats the member name 'website'"):
+        read_registry(data, expected_sha256=hashlib.sha256(data).hexdigest())
 
 
 @pytest.mark.parametrize(
@@ -239,4 +297,4 @@ def test_a_registry_that_leaves_the_kinds_open_is_refused(
 ) -> None:
     """Any other use of the kind names the control and is not guessed at."""
     with pytest.raises(StandardsRegistryError, match=f"^core/sbom-core: repo.kind .*{message}"):
-        _kinds_with(condition)
+        _kinds(changed_registry(condition=condition.to_dict()))

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — the pinned standards registry behind the StandardPacks
@@ -18,11 +18,16 @@ contracts and their digests.
 The registry holds two lists. A repository can claim a standard of the
 ``standards`` list. It cannot claim a practice of the ``practices`` list: the
 checker rows that a practice names show whether it is followed.
+
+Its object ``repository_kinds`` says what a repository can be, such as a website or a tool,
+with one definition each. A condition may compare ``repo.kind`` only with a name that stands
+there, and a repository profile may state no other.
 """
 
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, cast
@@ -32,8 +37,8 @@ from .condition_language import ConditionExpression
 from .jcs import load_json_document
 from .standard_pack import PACK_COMPONENT_SCHEMA_VERSION
 
-PINNED_REGISTRY_SHA256: Final = "243d3ca6c273a1fda2beeef39e67cb6957bc2dd480dc064edeefcfc997292242"
-"""SHA-256 of the registry ORDINANTIA ``003b1f25`` compiles its five packs from."""
+PINNED_REGISTRY_SHA256: Final = "68741b02a95ba024657966dd77b5ff73134bbbb4aa5638093ca25bc7b9a77048"
+"""SHA-256 of the registry ORDINANTIA ``c90237d7`` compiles its five packs from."""
 
 STANDARD_CLASSES: Final = frozenset({"NOW", "ADOPT", "WHEN", "WATCH"})
 PRACTICE_CLASS: Final = "PRACTICE"
@@ -41,6 +46,8 @@ PRACTICE_CLASS: Final = "PRACTICE"
 
 KIND_REFERENCE: Final = "repo.kind"
 """The fact of a condition that asks what a repository is, such as a website."""
+
+_KIND_NAME: Final = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 
 
 class StandardsRegistryError(ValueError):
@@ -77,6 +84,14 @@ class RegistryPack:
     def scope(self, control_id: str) -> RegistryScope:
         """Return the scope of one of the pack's controls."""
         return dict(self.scopes)[control_id]
+
+
+@dataclass(frozen=True)
+class StandardsRegistry:
+    """The registry: what each pack must contain, and what a repository can be."""
+
+    packs: Mapping[str, RegistryPack]
+    kinds: frozenset[str]
 
 
 def _label(entry: Mapping[str, object]) -> str:
@@ -221,6 +236,24 @@ def _checker_rows(entry: Mapping[str, object]) -> tuple[str, ...]:
     return tuple(cast(list[str], rows))
 
 
+def _declared_kinds(document: Mapping[str, object]) -> frozenset[str]:
+    """Return the kinds of a repository that the registry declares, each with a definition."""
+    declared = document.get("repository_kinds")
+    if not isinstance(declared, dict) or not declared:
+        raise StandardsRegistryError("the registry declares no repository_kinds")
+    for name, definition in declared.items():
+        if _KIND_NAME.fullmatch(name) is None:
+            raise StandardsRegistryError(f"repository_kinds: {name!r} is no name of a kind")
+        if (
+            not isinstance(definition, str)
+            or not definition.isprintable()
+            or not definition
+            or definition != definition.strip()
+        ):
+            raise StandardsRegistryError(f"repository_kinds: {name} has no printable definition")
+    return frozenset(declared)
+
+
 def parse_registry(
     data: bytes, *, expected_sha256: str = PINNED_REGISTRY_SHA256
 ) -> dict[str, RegistryPack]:
@@ -230,19 +263,44 @@ def parse_registry(
     ----------
     data : bytes
         The registry document exactly as read.
-    expected_sha256 : str
-        The SHA-256 the bytes must have; the pinned registry by default.
+    expected_sha256 : str, default=PINNED_REGISTRY_SHA256
+        The SHA-256 the bytes must have.
 
     Returns
     -------
     dict[str, RegistryPack]
         One entry per pack identifier.
 
+    Notes
+    -----
+    A registry that ``read_registry`` refuses is refused here with the same error.
+    """
+    return dict(read_registry(data, expected_sha256=expected_sha256).packs)
+
+
+def read_registry(
+    data: bytes, *, expected_sha256: str = PINNED_REGISTRY_SHA256
+) -> StandardsRegistry:
+    """Return the packs and the kinds of a repository, from the pinned registry bytes.
+
+    Parameters
+    ----------
+    data : bytes
+        The registry document exactly as read.
+    expected_sha256 : str, default=PINNED_REGISTRY_SHA256
+        The SHA-256 the bytes must have.
+
+    Returns
+    -------
+    StandardsRegistry
+        One pack per pack identifier, and the names of the kinds.
+
     Raises
     ------
     StandardsRegistryError
-        When the bytes are not the pinned registry, or an entry is malformed, repeated
-        or in the wrong list.
+        When the bytes are not the pinned registry, when an entry is malformed, repeated
+        or in the wrong list, when a kind is declared badly or not at all, or when a
+        condition compares the kind with a name that is not declared.
     """
     actual = hashlib.sha256(data).hexdigest()
     if actual != expected_sha256:
@@ -278,7 +336,9 @@ def parse_registry(
                 if "practice_id" in entry
             ),
         )
-    return packs
+    kinds = _declared_kinds(cast(Mapping[str, object], document))
+    _check_kinds(packs, kinds)
+    return StandardsRegistry(packs=packs, kinds=kinds)
 
 
 def scope_domains(packs: Mapping[str, RegistryPack]) -> frozenset[str]:
@@ -335,35 +395,22 @@ def _named_kinds(expression: ConditionExpression, *, positive: bool = True) -> f
     return frozenset({cast(str, value)})
 
 
-def repository_kinds(packs: Mapping[str, RegistryPack]) -> frozenset[str]:
-    """Return the kinds of a repository that the conditions of a registry name.
+def _check_kinds(packs: Mapping[str, RegistryPack], kinds: frozenset[str]) -> None:
+    """Refuse a condition that compares the kind with a name that is not declared.
 
-    A repository profile may state one of these and no other: with a name that no condition
-    knows, a misspelt ``website`` would read as "the rule does not apply".
-
-    Parameters
-    ----------
-    packs : Mapping[str, RegistryPack]
-        Every pack of the registry, as ``parse_registry`` returns them. Packs that an audit
-        does not use count too.
-
-    Returns
-    -------
-    frozenset[str]
-        The names.
-
-    Raises
-    ------
-    StandardsRegistryError
-        When a condition uses the kind in another way than by equality with a name.
+    A misspelt ``website`` in a condition would otherwise read as "the rule does not apply"
+    for every website.
     """
-    kinds: set[str] = set()
     for pack in packs.values():
         for control in pack.controls:
             if control["condition"] is None:
                 continue
             try:
-                kinds |= _named_kinds(ConditionExpression.from_dict(control["condition"]))
+                named = _named_kinds(ConditionExpression.from_dict(control["condition"]))
             except ValueError as error:
                 raise StandardsRegistryError(f"{control['control_id']}: {error}") from error
-    return frozenset(kinds)
+            if not named <= kinds:
+                raise StandardsRegistryError(
+                    f"{control['control_id']}: repository_kinds does not declare "
+                    f"{sorted(named - kinds)}"
+                )
