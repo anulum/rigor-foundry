@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Apache License 2.0; see ../../../../LICENSE.
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // RigorFoundry — genuine Windows validation completion barrier
@@ -16,8 +16,19 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { mkdtemp, writeFile, stat } from "node:fs/promises";
 import { CommandExecutionFailure, runCli } from "../../src/cli.js";
-import type { ValidationBarrier } from "./repository.js";
 import { HANG_GUARD_MILLISECONDS } from "./hangGuard.js";
+
+/** Files coordinating a genuine CLI completion with an explicitly bounded POSIX test process. */
+export interface ValidationBarrier {
+  /** Owned executable that delegates unchanged arguments to the actual canonical CLI. */
+  readonly executable: string;
+  /** Published only after the real CLI has exited successfully. */
+  readonly readyPath: string;
+  /** Test-created release signal allowing that successful process to finish. */
+  readonly releasePath: string;
+  /** Actual CLI arguments, streams, status and input hashes captured by the delegating process. */
+  readonly tracePath: string;
+}
 
 /**
  * Create a finite native console process delegating unchanged arguments to the actual CLI.
