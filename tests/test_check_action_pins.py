@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — GitHub Action pin guard tests
@@ -11,6 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from hang_guard import HANG_GUARD_SECONDS
 
 from tools.check_action_pins import (
@@ -45,6 +46,39 @@ def test_action_guard_rejects_mutable_python_toolchain_selectors(tmp_path: Path)
         "line 11: setup-python version must include a patch release",
         "line 9: Python matrix versions must include patch releases",
     ]
+
+
+@pytest.mark.parametrize(
+    ("version", "exact"),
+    [
+        ("3.16.0-alpha.3", True),
+        ("3.16.0-rc.1", True),
+        ("3.16.0-alpha", False),
+        ("3.16.0-dev.1", False),
+        ("3.16-dev", False),
+    ],
+)
+def test_a_prerelease_is_exact_with_its_number(tmp_path: Path, version: str, exact: bool) -> None:
+    """A prerelease without a number is another build tomorrow.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the workflow.
+    version : str
+        The Python version that setup-python gets.
+    exact : bool
+        Whether it names one release.
+    """
+    workflow = tmp_path / "next.yml"
+    workflow.write_text(
+        "permissions:\n  contents: read\nconcurrency:\n  group: test\njobs:\n  test:\n"
+        "    steps:\n      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0\n"
+        f"        with:\n          python-version: {version}\n",
+        encoding="utf-8",
+    )
+    message = "line 8: setup-python version must include a patch release"
+    assert workflow_errors(workflow) == ([] if exact else [message])
 
 
 def test_action_guard_accepts_exact_python_matrix_selector(tmp_path: Path) -> None:

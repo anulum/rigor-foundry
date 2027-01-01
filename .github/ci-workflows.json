@@ -130,7 +130,8 @@
       "owner": "@anulum",
       "category": "test",
       "jobs": [
-        "lane"
+        "lane",
+        "next-python"
       ]
     },
     ".github/workflows/devcontainer.yml": {

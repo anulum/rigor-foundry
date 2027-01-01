@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: Apache-2.0
 Apache License 2.0; see LICENSE.
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — Interpreter test partitions and coverage
@@ -297,6 +297,16 @@ To run a lane here, with `uv` on the path and in an activated environment or wit
 
 ```bash
 bash tools/run_compatibility_lane.sh lowest-direct /tmp/lowest
+```
+
+The job `next-python` of the same workflow looks at CPython 3.16, which is still a prerelease.
+`cryptography` cannot be installed there yet, because its dependency `cffi` does not build. The
+job therefore runs the tests of the package twice without it, on 3.15 and on 3.16, and fails only
+for a test that passes on 3.15 and not on 3.16. A test that needs `cryptography` passes on
+neither, and the log counts it. To run it here, with both versions installed:
+
+```bash
+bash tools/run_next_python_lane.sh /tmp/next-python python3.16 python3.15
 ```
 
 ## Development container

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — reasons for the findings of the search for dead code
@@ -67,6 +67,8 @@ findings = [
     "tests/trivy_installer_support.py: unused method 'do_GET'",
     "tests/trivy_installer_support.py: unused method 'log_message'",
     "tests/trivy_installer_support.py: unused method 'log_message'",
+    "tools/next_python.py: unused attribute 'StartDoctypeDeclHandler'",
+    "tools/next_python.py: unused attribute 'StartElementHandler'",
     "tools/pinned_download.py: unused attribute 'addheaders'",
     "tools/pytest_native_tests.py: unused function 'pytest_configure'",
     "tools/pytest_test_shards.py: unused attribute 'testscollected'",

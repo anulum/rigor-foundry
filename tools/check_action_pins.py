@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — GitHub Actions supply-chain guard
@@ -19,7 +19,7 @@ ACTION_PATTERN = re.compile(r"^\s*-?\s*uses:\s*([^\s#]+)", re.MULTILINE)
 SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 CHECKOUT_PREFIX = "actions/checkout@"
 SETUP_PYTHON_PREFIX = "actions/setup-python@"
-PYTHON_VERSION_PATTERN = re.compile(r"^3\.\d+\.\d+$")
+PYTHON_VERSION_PATTERN = re.compile(r"^3\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$")
 DOCKER_IMAGE_PATTERN = re.compile(r'^\s*image:\s*"?(docker://[^"\s]+)"?\s*$', re.MULTILINE)
 RELEASE_PATTERN = re.compile(r"(?<![\w.])(3\.1[1-9])\.(\d+)(?!\w|\.\d)")
 PAGE_RELEASE_PATTERN = re.compile(r"\bPython\s+`?(3\.1[1-9])\.(\d+)(?!\w|\.\d)")
