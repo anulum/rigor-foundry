@@ -18,8 +18,8 @@ from __future__ import annotations
 import posixpath
 import re
 
-from .tier0_hosted_commands import hosted_jobs
-from .tier0_started_programs import script_nodes, script_programs
+from .tier0_hosted_commands import hosted_jobs, hosted_scripts
+from .tier0_started_programs import programs, script_nodes, script_programs
 from .tier0_view import Tier0View, words_in_order
 
 _INSTALLED_HYPOTHESIS = words_in_order(r"(?:\binstall|--with)\b", r"\bhypothesis\b")
@@ -37,8 +37,33 @@ UNPINNED_PROPERTY_TOOL = r"[\"']hypothesis(?:\[[\w,-]+\])?[\"']"
 MUTATION_NAME = r"(?<![A-Za-z])muta(?:nt|tion)"
 """Either word in the name of a repository's own mutation tool, never a ``permutation``."""
 
-OWN_MUTATION_TOOL = rf"^(\.github|tools|scripts)/.*{MUTATION_NAME}"
-"""A mutation tool or workflow of the repository, by its path."""
+_OWN_MUTATION_TOOL = rf"^(?:tools|scripts)/.*{MUTATION_NAME}"
+"""A file of the repository's own mutation tool, by its path."""
+
+_MUTATION_TOOL = r"mutmut|cosmic.?ray|cargo(?:.?|[ \t]+\+\S+[ \t]+)mutants"
+
+_MUTATION_RUNS = {
+    "python": (
+        (
+            "mutmut",
+            r"\bmutmut[ \t]+run\b",
+            r"\bmutmut[ \t]+(?:results|export-cicd-stats|junitxml)",
+        ),
+        ("cosmic-ray", r"\bcosmic-ray[ \t]+exec\b", r"\bcr-rate\b[^\n]*--fail-over|\bcr-report\b"),
+    ),
+    "rust": (("cargo", r"\bcargo(?:[ \t]+\+\S+)?[ \t]+mutants\b", r""),),
+}
+"""For each language a program, how it changes the source, and how a job sees what survived.
+
+``mutmut run`` and ``cosmic-ray exec`` end with success whatever the tests let pass, so a job
+has to look at the result. ``cargo mutants`` ends with an error.
+"""
+
+_READS_RUST_RESULTS = r"\bmutants\.out/(?:caught|missed|outcomes)\b"
+"""A step that judges the result of ``cargo mutants`` by itself, after a run that may fail."""
+
+_CHANGES = {"python": r"\.py\b|\bast\b", "rust": r"\.rs\b|\bcargo\b"}
+"""What the files of an own tool name when it changes sources of a language."""
 
 SANITIZER = (
     r"sanitizers?[\"']?\s*[=:]\s*(?:\[[^\[\]]*?|(?:-\s+\S+\s+){0,9}-\s+)?"
@@ -278,14 +303,47 @@ def rust_property_tests(view: Tier0View) -> bool:
     return view.has(r"\bproptest\b")
 
 
+def names_mutation_tests(view: Tier0View) -> bool:
+    """Return whether the repository has a mutation tool, whoever starts it and when.
+
+    A test with such a name may test a mutation of data, and it may be the tool.
+    """
+    return view.has(_MUTATION_TOOL) or any(
+        view.file(name)
+        for name in (
+            _OWN_MUTATION_TOOL,
+            rf"^\.github/.*{MUTATION_NAME}",
+            TEST_PATH + MUTATION_NAME,
+        )
+    )
+
+
+def _runs_mutation_tests(view: Tier0View, language: str) -> bool:
+    """Return whether a hosted job changes the sources of a language and sees what survives."""
+    for job in hosted_jobs(view, python=False):
+        started = {posixpath.basename(name).removesuffix(".py") for name in programs(job)}
+        if any(
+            program in started and re.search(run, job) and re.search(seen, job)
+            for program, run, seen in _MUTATION_RUNS[language]
+        ):
+            return True
+        if language == "rust" and re.search(_READS_RUST_RESULTS, job):
+            return True
+    return any(re.search(_OWN_MUTATION_TOOL, path) for path in hosted_scripts(view)) and any(
+        re.search(_CHANGES[language], view.committed.show(path))
+        for path in view.committed.files
+        if re.search(_OWN_MUTATION_TOOL, path)
+    )
+
+
 def python_mutation_tests(view: Tier0View) -> bool:
-    """Return whether the repository uses a Python mutation tool or has its own."""
-    return view.has(r"mutmut|cosmic.?ray") or view.file(OWN_MUTATION_TOOL)
+    """Return whether a hosted job changes Python sources to see whether a test fails."""
+    return _runs_mutation_tests(view, "python")
 
 
 def rust_mutation_tests(view: Tier0View) -> bool:
-    """Return whether the repository uses cargo-mutants or has its own mutation tool."""
-    return view.has(r"cargo.?mutants") or view.file(OWN_MUTATION_TOOL)
+    """Return whether a hosted job changes Rust sources to see whether a test fails."""
+    return _runs_mutation_tests(view, "rust")
 
 
 def notebooks(view: Tier0View) -> bool:

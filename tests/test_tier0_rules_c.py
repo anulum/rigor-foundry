@@ -42,6 +42,7 @@ WORKFLOW = (
     "      - run: python -m pytest --allow-prereleases 3.16\n"
     "      - run: pip install --upgrade-deps canary\n"
     "      - run: pytest --nbmake notebooks\n"
+    "      - run: mutmut run && mutmut results\n"
     "      - run: cargo +nightly msrv check\n"
     "      - run: cosign sign-blob models/weights.safetensors\n"
 )

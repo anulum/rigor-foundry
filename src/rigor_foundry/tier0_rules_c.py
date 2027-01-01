@@ -29,15 +29,14 @@ from collections.abc import Callable
 from .tier0_commit_hooks import run_invokes_python_script
 from .tier0_core_evidence import (
     ARM_RUNNER,
-    MUTATION_NAME,
     NEXT_PYTHON,
     SANITIZER,
-    TEST_PATH,
     WARNINGS_ARE_ERRORS,
     benchmarks,
     executes_notebooks,
     fuzz_targets,
     measured_uncertainty,
+    names_mutation_tests,
     notebooks,
     python_mutation_tests,
     python_property_tests,
@@ -75,17 +74,17 @@ PUBLIC_DOCSTRING_RULES = frozenset(
 
 
 def mutation_testing_status(view: Tier0View) -> Status:
-    """C05: a mutation tool in use, by its name or as the repository's own tool.
+    """C05: a hosted job changes the source and ends when the tests do not notice.
 
-    Test files with such a name show less: they may test a mutation of data. Alone they
-    are ``check``.
+    A tool that no hosted job starts, and a job that does not look at what survived, are
+    ``check``. So is a test with such a name, which may test a mutation of data.
     """
     return stage(
         view,
         "C",
         lambda: python_mutation_tests(view) or rust_mutation_tests(view),
         True,
-        "check" if view.file(TEST_PATH + MUTATION_NAME) else "gap",
+        "check" if names_mutation_tests(view) else "gap",
     )
 
 

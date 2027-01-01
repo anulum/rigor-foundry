@@ -59,12 +59,14 @@ PYTHON_MARKERS = {
 BOTH_MARKERS = {"C02", "C05", "C08"}
 
 MARKERS = (
-    "pip install hypothesis mutmut doctest-modules griffe check import-linter\n"
+    "pip install hypothesis doctest-modules griffe check import-linter\n"
     "lowest-direct pytest-randomly xenon --max-absolute B pint syrupy\n"
     "\tdeptry .\n\tvulture src\n"
 )
 MARKED = {
     "Makefile": MARKERS,
+    ".github/workflows/ci.yml": "on: push\njobs:\n  change:\n    steps:\n"
+    "      - run: |\n          mutmut run\n          mutmut results | diff - known.txt\n",
     "tests/test_rank.py": "from hypothesis.stateful import RuleBasedStateMachine\n",
 }
 """Every Python marker at once, in files that are not first-party source."""
@@ -252,7 +254,6 @@ def test_python_beside_another_language_keeps_only_its_own_practices(tmp_path: P
     ("row", "python", "rust"),
     [
         ("C02", "pip install hypothesis", "proptest"),
-        ("C05", "mutmut", "cargo mutants"),
         ("C08", "griffe check", "cargo semver-checks"),
     ],
 )
@@ -285,33 +286,6 @@ def test_python_and_rust_each_need_their_own_marker(
     assert status("both-python", python, PYTHON, RUST) == "gap"
     assert status("both-rust", rust, PYTHON, RUST) == "gap"
     assert status("third", f"{python} {rust}", PYTHON, RUST, OTHERS["go"]) == "check"
-
-
-@pytest.mark.parametrize(
-    "tool",
-    [
-        ".github/workflows/mutation.yml",
-        "scripts/mutation.sh",
-        "tools/guard_mutation.py",
-        "tools/diff_mutant_gate.py",
-    ],
-)
-@pytest.mark.parametrize("source", [PYTHON, RUST], ids=["python", "rust"])
-def test_an_own_mutation_tool_answers_for_either_language(
-    tmp_path: Path, source: dict[str, str], tool: str
-) -> None:
-    """A repository's own mutation run closes C05 for its Python and for its Rust code.
-
-    Parameters
-    ----------
-    tmp_path : Path
-        Holds the repository.
-    source : dict[str, str]
-        The first-party source, in one language.
-    tool : str
-        The path of the repository's mutation tool or workflow.
-    """
-    assert _rows(tmp_path / "repository", source, {tool: "# A run\n"})["C05"] == "y"
 
 
 @pytest.mark.parametrize("source", [PYTHON, RUST], ids=["python", "rust"])

@@ -83,6 +83,22 @@ def hosted_jobs(view: Tier0View, *, python: bool = True) -> tuple[str, ...]:
     )
 
 
+def hosted_scripts(view: Tier0View) -> frozenset[str]:
+    """Return the scripts of the repository that its hosted jobs start.
+
+    Parameters
+    ----------
+    view : Tier0View
+        The repository.
+
+    Returns
+    -------
+    frozenset[str]
+        The path of each script that the text of a job in :func:`hosted_jobs` holds.
+    """
+    return frozenset(path for _, scripts in _walked(view) for path in scripts)
+
+
 def _walked(view: Tier0View) -> list[tuple[list[_Commands], frozenset[str]]]:
     """Return for each hosted job everything that it runs, and the scripts among it.
 
