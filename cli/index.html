@@ -1271,6 +1271,23 @@ RigorFoundry — link to the repository in the header of the site
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Languages that a row leaves out">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#typescript-and-javascript" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TypeScript and JavaScript
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -2956,6 +2973,23 @@ RigorFoundry — link to the repository in the header of the site
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Languages that a row leaves out">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#typescript-and-javascript" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TypeScript and JavaScript
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -3568,9 +3602,10 @@ image is pinned by digest.</p>
 <p>The result is printed, or written to a new file with <code>--out</code>. Without <code>--baseline</code> the
 command exits 0 once the audit is complete, whatever the cells say.</p>
 <h3 id="languages-that-a-row-leaves-out">Languages that a row leaves out<a class="headerlink" href="#languages-that-a-row-leaves-out" title="Permanent link">&para;</a></h3>
-<p>The marker of many core rows knows only Python, and that of C02, C05 and C08 knows Python
-and Rust. In a repository with source in further languages, a met row therefore proves its
-practice only for a part of the source. The result names the rest:</p>
+<p>The marker of a core row knows the tools of a few languages: Python for most rows, Rust for C02,
+C05 and C08, and <a href="#typescript-and-javascript">TypeScript and JavaScript</a> for twelve of them. In a
+repository with source in further languages, a met row therefore proves its practice only for a
+part of the source. The result names the rest:</p>
 <pre><code class="language-json">{
   &quot;cells&quot;: {&quot;C07&quot;: &quot;y&quot;, &quot;C18&quot;: &quot;gap&quot;},
   &quot;unjudged_languages&quot;: {&quot;C07&quot;: [&quot;rust&quot;], &quot;C18&quot;: [&quot;rust&quot;]},
@@ -3615,10 +3650,83 @@ practice only for a part of the source. The result names the rest:</p>
 <td>A crate with <code>publish = false</code>, or without a library</td>
 <td>Nothing; <code>cargo semver-checks</code> passes over it too</td>
 </tr>
+<tr>
+<td>A <code>package.json</code> with a name and a version that is not private</td>
+<td>API Extractor, publint or Are The Types Wrong</td>
+</tr>
+<tr>
+<td>A private package, and an extension of VS Code</td>
+<td>Nothing</td>
+</tr>
 </tbody>
 </table>
-<p>When neither a package nor such a crate is there, C08 is <code>check</code> while the repository could
+<p>When none of these packages is there, C08 is <code>check</code> while the repository could
 still <a href="#where-there-is-no-package">hold a package</a>, and <code>n/a</code> otherwise.</p>
+<h4 id="typescript-and-javascript">TypeScript and JavaScript<a class="headerlink" href="#typescript-and-javascript" title="Permanent link">&para;</a></h4>
+<p>A tool counts only when a hosted job starts it. The reader follows the scripts of a <code>package.json</code>
+that the job calls through npm, pnpm, Yarn or Bun, and the scripts that Node runs from a folder
+such as <code>scripts</code> or <code>tools</code>. A dependency or a settings file alone proves nothing.</p>
+<table>
+<thead>
+<tr>
+<th>Row</th>
+<th>What meets it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C02</td>
+<td>Tests that use fast-check</td>
+</tr>
+<tr>
+<td>C05</td>
+<td><code>stryker run</code></td>
+</tr>
+<tr>
+<td>C08</td>
+<td>See the table above. API Extractor counts without <code>--local</code>, which writes the report anew</td>
+</tr>
+<tr>
+<td>C18</td>
+<td>dependency-cruiser, or a rule of eslint-plugin-boundaries as an error</td>
+</tr>
+<tr>
+<td>C19</td>
+<td>Knip or depcheck</td>
+</tr>
+<tr>
+<td>C21</td>
+<td>Vitest with <code>sequence.shuffle</code>, Jest with <code>randomize</code>, or <code>node --test --test-randomize</code></td>
+</tr>
+<tr>
+<td>C22</td>
+<td>The ESLint rule <code>complexity</code> as an error, or <code>noExcessiveCognitiveComplexity</code> of Biome</td>
+</tr>
+<tr>
+<td>C23</td>
+<td><code>jsdoc/require-jsdoc</code> as an error, or TypeDoc with <code>notDocumented</code> and warnings as errors</td>
+</tr>
+<tr>
+<td>C24</td>
+<td>Knip or ts-prune</td>
+</tr>
+<tr>
+<td>C29</td>
+<td>ESLint with <code>--max-warnings 0</code>, or Biome with <code>--error-on-warnings</code></td>
+</tr>
+<tr>
+<td>C32</td>
+<td>Tests with model runs of fast-check</td>
+</tr>
+<tr>
+<td>C34</td>
+<td>Tests with snapshots</td>
+</tr>
+</tbody>
+</table>
+<p>C07, C20 and C31 have no usual tool for these languages. They leave them out, and the result says
+so under <code>row_notes</code>. The reader searches the settings and does not run them, so a rule that only a
+shared configuration switches on is not seen.</p>
 <p>What a row asks of Lean proofs:</p>
 <table>
 <thead>
@@ -3671,9 +3779,9 @@ no kind has this name.</p>
   those three, or says that a proof may not depend on any axiom.</li>
 </ul>
 <p>The audit reads each job by itself: its steps, the local actions, the Make targets that it
-calls, the tasks of <code>pixi.toml</code> that it starts with <code>pixi run</code>, and the scripts of the repository
-that any of them starts. A target or a task that a script calls and a script that a Python script
-imports belong to them. A script is named by its path in the
+calls, the tasks of <code>pixi.toml</code> that it starts with <code>pixi run</code>, the scripts of a <code>package.json</code>, and
+the scripts of the repository that any of them starts. A target or a task that a script calls and a
+script that a Python script imports belong to them. A script is named by its path in the
 repository, or by a name in the folder of its step. A command that only reads a script, such as
 <code>mypy tools/gate.py</code>, starts nothing. A step or a job with
 <code>continue-on-error: true</code>, and a command with <code>|| true</code>, count for nothing. The same holds for a
@@ -3839,14 +3947,19 @@ marker knows:</p>
 <td><code>n/a</code> without Python code</td>
 </tr>
 <tr>
-<td>C07, C18 to C24, C29, C31, C32, C34</td>
+<td>C07, C20, C31</td>
 <td>Python</td>
 <td><code>check</code> when there is another language</td>
 </tr>
 <tr>
+<td>C18, C19, C21 to C24, C29, C32, C34</td>
+<td>Python, TypeScript and JavaScript, each with its own tool</td>
+<td><code>check</code> when there is another language</td>
+</tr>
+<tr>
 <td>C02, C05, C08</td>
-<td>Python and Rust, each with its own tool</td>
-<td><code>check</code> when there is a third language</td>
+<td>The same and Rust</td>
+<td><code>check</code> when there is another language</td>
 </tr>
 </tbody>
 </table>

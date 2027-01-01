@@ -2991,6 +2991,10 @@ says so:</p>
 between <code>&lt;!-- standards:start --&gt;</code> and <code>&lt;!-- standards:end --&gt;</code> immediately
 before the logo block. Keep the text and data mining reservation after the logos.
 Older documents with one centred HTML logo block retain their existing format.</p>
+<p>A foundation repository can have a Standards section written by hand, with the comment
+<code>&lt;!-- tier0v2:hand-written pending-regeneration --&gt;</code> as its first line. The first release
+documents replace that section, remove the comment and put the logo comments around the
+centred logo block behind it. Nobody has to prepare the file.</p>
 <p>The checkout also supplies <code>LICENSE</code>, <code>SECURITY.md</code>, <code>CONTRIBUTING.md</code> and
 <code>REUSE.toml</code> with explicit annotation sections. Each path
 rule links to its source line. Review the REUSE audit separately. A project under
