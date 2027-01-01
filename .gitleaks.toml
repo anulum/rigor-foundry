@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Gitleaks configuration
@@ -12,13 +12,15 @@ title = "RigorFoundry gitleaks configuration"
 useDefault = true
 
 [allowlist]
-description = "Test-only invalid email domains, documented secret field names, names of a CI cache and one typed parameter"
+description = "Test-only invalid email domains, documented secret field names, names of a CI cache and two typed parameters"
 regexTarget = "line"
 regexes = [
     '''example\.invalid''',
     '''secret-provider reference''',
-    # The two lines below hold no value: the prefix of the cache with the test durations, and
-    # a parameter named key with its type. Each pattern covers the whole line and nothing else.
+    # The three lines below hold no value: the prefix of the cache with the test durations, and
+    # two functions with a parameter named key and its type. Each pattern covers the whole line
+    # and nothing else.
     '''^\s*restore-keys: rigor-test-timings-v\d+-\d+\.\d+\.\d+-$''',
     '''^\s*def pem\(key: Ed25519PrivateKey \| MLDSA65PrivateKey, path: Path\) -> Path:$''',
+    '''^\s*def _key_file\(path: Path, key: Ed25519PrivateKey \| MLDSA65PrivateKey\) -> str:$''',
 ]
