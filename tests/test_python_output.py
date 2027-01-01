@@ -117,6 +117,28 @@ def test_nested_builtins_aliases_and_class_definition_timing() -> None:
     assert _lines(class_timing) == (13, 15, 18)
 
 
+def test_a_starred_target_binds_its_name_like_any_other() -> None:
+    """Assignment, loop, context manager and comprehension all accept ``*print`` in a target."""
+    source = """
+    def assigned(values):
+        first, *print = values
+        print('local')
+    def looped(rows):
+        for first, [*print] in rows:
+            print('local')
+    def managed(manager):
+        with manager as (first, *print):
+            print('local')
+    def collected(rows):
+        return [print(first) for first, *print in rows]
+    def elsewhere(values):
+        first, *values[0] = values
+        print('builtin')
+    """
+
+    assert _lines(source) == (15,)
+
+
 def test_pep695_type_bindings_when_supported() -> None:
     """Exclude supported PEP695 aliases and type parameters that shadow print."""
     if not _pep695_supported():

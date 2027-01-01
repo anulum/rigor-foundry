@@ -26,6 +26,8 @@ def bound_target_names(node: ast.expr) -> frozenset[str]:
         return frozenset({node.id})
     if isinstance(node, (ast.Tuple, ast.List)):
         return frozenset(name for item in node.elts for name in bound_target_names(item))
+    if isinstance(node, ast.Starred):
+        return bound_target_names(node.value)
     return frozenset()
 
 

@@ -12,11 +12,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.candidate_anchor import RepositoryTreeAnchor
 from rigor_foundry.git_inventory import load_git_inventory
-from rigor_foundry.godfiles import scan_godfiles
+from rigor_foundry.godfiles import scan_godfiles, scan_size_registries
 from rigor_foundry.models import AuditPolicy
 from rigor_foundry.scanner import scan_repository
 from tools._repository import ROOT
@@ -94,6 +95,40 @@ def test_size_registry_reports_missing_invalid_incomplete_and_drift(tmp_path: Pa
 
     missing_policy = repository.write_policy(registries=["tools/absent.json"])
     assert "GF002-missing-size-registry" in _rules(repository, missing_policy)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "symbol"),
+    [
+        ("lines", "900", "src/pkg/owner.py"),
+        ("lines", True, "src/pkg/owner.py"),
+        ("lines", None, "src/pkg/owner.py"),
+        ("path", 7, "row-0"),
+        ("path", " ", "row-0"),
+        ("responsibility", 7, "src/pkg/owner.py"),
+        ("reassess_when", "", "src/pkg/owner.py"),
+    ],
+)
+def test_a_size_decision_with_a_value_of_another_type_is_not_accepted(
+    field: str, value: object, symbol: str, tmp_path: Path
+) -> None:
+    """A count in quotes agrees with no file, so the entry cannot pass without a finding."""
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_text("src/pkg/owner.py", "VALUE = 1\n")
+    row = {
+        "path": "src/pkg/owner.py",
+        "lines": 1,
+        "responsibility": "one constant owner",
+        "dependency_boundary": "no dependencies",
+        "reassess_when": "a second lifecycle appears",
+        field: value,
+    }
+    repository.write_text("sizes.json", json.dumps({"files": [row]}))
+    policy = AuditPolicy.from_path(repository.write_policy(registries=["sizes.json"]))
+    repository.commit()
+    (found,) = scan_size_registries(load_git_inventory(repository.root), policy)
+    assert found.rule_id == "GF004-incomplete-size-decision"
+    assert (found.evidence, found.symbol) == (f"missing_or_invalid={field}", symbol)
 
 
 def test_non_code_and_below_threshold_files_do_not_open_size_review(tmp_path: Path) -> None:

@@ -108,6 +108,13 @@ _COMMON_TOKENS = frozenset(
         "default",
     }
 )
+_DECISION_FIELDS: Final = (
+    "path",
+    "lines",
+    "responsibility",
+    "dependency_boundary",
+    "reassess_when",
+)
 
 
 def _physical_lines(text: str) -> int:
@@ -229,6 +236,13 @@ def _registry_rows(value: object) -> tuple[dict[str, object], ...]:
     return tuple(rows)
 
 
+def _is_stated(field: str, value: object) -> bool:
+    """Return whether one field of a size decision has a value of its own type."""
+    if field == "lines":
+        return isinstance(value, int) and not isinstance(value, bool)
+    return isinstance(value, str) and bool(value.strip())
+
+
 def scan_size_registries(
     inventory: GitInventory,
     policy: AuditPolicy,
@@ -249,7 +263,6 @@ def scan_size_registries(
     """
     by_path = {item.path: item for item in inventory.files}
     candidates: list[Candidate] = []
-    required = ("path", "lines", "responsibility", "dependency_boundary", "reassess_when")
     for registry_path in policy.module_size_registries:
         registry = by_path.get(registry_path)
         if registry is None or registry.text is None:
@@ -290,14 +303,8 @@ def scan_size_registries(
             )
             continue
         for index, row in enumerate(rows):
-            missing = tuple(
-                field
-                for field in required
-                if field not in row or not isinstance(row[field], (str, int)) or row[field] == ""
-            )
-            path_value = row.get("path")
-            recorded_lines = row.get("lines")
-            if missing:
+            invalid = [name for name in _DECISION_FIELDS if not _is_stated(name, row.get(name))]
+            if invalid:
                 candidates.append(
                     Candidate.build(
                         category="godfile",
@@ -307,20 +314,15 @@ def scan_size_registries(
                             line_start=1,
                             line_end=max(1, _physical_lines(registry.text)),
                         ),
-                        symbol=str(path_value or f"row-{index}"),
-                        evidence=f"missing_or_invalid={','.join(missing)}",
+                        symbol=f"row-{index}" if "path" in invalid else cast(str, row["path"]),
+                        evidence=f"missing_or_invalid={','.join(invalid)}",
                         confidence="high",
                         rationale=RULE_GUIDANCE["GF004-incomplete-size-decision"].rationale,
                         verification=RULE_GUIDANCE["GF004-incomplete-size-decision"].verification,
                     )
                 )
                 continue
-            if (
-                not isinstance(path_value, str)
-                or isinstance(recorded_lines, bool)
-                or not isinstance(recorded_lines, int)
-            ):
-                continue
+            path_value, recorded_lines = cast(str, row["path"]), cast(int, row["lines"])
             owner = by_path.get(path_value)
             if owner is None or owner.text is None:
                 evidence = f"registered path unavailable; recorded_lines={recorded_lines}"
