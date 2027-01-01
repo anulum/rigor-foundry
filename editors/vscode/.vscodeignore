@@ -17,6 +17,7 @@ tsconfig*.json
 tsconfig*.json.license
 typedoc.json
 knip.json
+eslint-suppressions.json
 *.config.*
 package-lock.json.license
 package.json.license

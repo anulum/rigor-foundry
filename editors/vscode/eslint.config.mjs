@@ -53,6 +53,7 @@ const shared = {
   rules: {
     "@typescript-eslint/consistent-type-imports": "error",
     "@typescript-eslint/switch-exhaustiveness-check": "error",
+    complexity: ["error", 10],
     "jsdoc/require-description": "error",
     "jsdoc/require-file-overview": [
       "error",

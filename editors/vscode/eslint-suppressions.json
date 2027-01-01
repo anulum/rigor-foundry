@@ -1,0 +1,87 @@
+{
+  "scripts/editor-coverage.mjs": {
+    "complexity": {
+      "count": 3
+    }
+  },
+  "scripts/editor-evidence.mjs": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "scripts/npm-audit-gate.mjs": {
+    "complexity": {
+      "count": 3
+    }
+  },
+  "src/extension.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/fileAccess.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/treeView.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/windowsCommand.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/windowsEvidence.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "src/windowsProcess.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/windowsResources.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/windowsWorker.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "test/suite/cli.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "test/suite/commandOutput.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "test/unit/developmentCommands.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "test/unit/editorCoverageMetadata.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "test/unit/launchers.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "test/unit/windowsNativeAsset.test.ts": {
+    "complexity": {
+      "count": 1
+    }
+  }
+}

@@ -148,6 +148,11 @@ that nothing uses, and a package that is used and not declared. The second one r
 ships, so it also refuses an export that only a test uses. An export that scripts and tests need
 has `@public` in its comment and the reason beside it.
 
+A function has a cyclomatic complexity of at most 10, and the lint refuses a new one above it.
+`eslint-suppressions.json` holds how many older functions above the limit each file has, and
+`test/unit/complexity.test.ts` holds the complexity of each. When one falls, lower its line there,
+and run `npx eslint . --prune-suppressions` and `npm run format` when it has left the list.
+
 The Linux verification path also runs `npm run test:linux-filesystem`. It
 compares actual CLI report bytes with real procfs and sysfs regular files,
 requiring refusal when readable bytes exceed the declared size or EOF arrives
