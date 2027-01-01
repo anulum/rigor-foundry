@@ -129,13 +129,10 @@ The npm audit includes development dependencies and uses the default failure
 threshold. Advisory findings and registry errors block the jobs, except a finding
 that an unexpired waiver in `.github/dependency-waivers.json` covers (see below).
 
-The extension's lock overrides glob to 15.0.20 and minimatch to 11.0.33 for every
-development tool that requires them, fixing GHSA-3g3m-2fjr-6pw4,
-GHSA-qxr8-q827-836c, GHSA-hp5p-9wvv-f553, GHSA-c2rc-mfgr-7g6v,
-GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3 and GHSA-c239-qjhw-c3qg in glob and
-GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4,
-GHSA-2mvf-44v5-7m6v, GHSA-49wm-jrhm-7jr8, GHSA-x3pc-7mcg-p4r2,
-GHSA-j45f-28x4-x885 and GHSA-58cg-cf7x-xrp8 in minimatch on those paths.
+The extension's lock overrides glob to 15.0.21 and minimatch to 11.0.33 for every
+development tool that requires them. No advisory that the two projects had published
+by 1 January 2027 covers these releases. The newest are GHSA-wrmj-w8jm-xw4g in glob
+and GHSA-58cg-cf7x-xrp8 in minimatch.
 cross-spawn is locked at 7.1.2 inside ESLint's declared range
 (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh) and needs no override. The typedoc
 0.28.20 command searches for its source files with minimatch's `matchOne`, which
@@ -145,9 +142,9 @@ minimatch 11 made private
 TypeScript project through its public interface, and the search does not run.
 `tests/test_editor_dependency_overrides.py` pins the override set
 and fails if a package resolves an unpatched copy. The npm audit does not
-report ten of the fifteen advisories in glob and minimatch, nor those that six
-further packages repair; `tests/test_repaired_releases.py` holds the releases. None of these
-development tools is packaged into the extension.
+report the newest of these advisories, nor those that six further packages repair;
+`tests/test_repaired_releases.py` holds the releases. None of these development tools
+is packaged into the extension.
 
 After these audits `python -m tools.check_osv_locks` compares all locks with the
 [OSV database](https://osv.dev), which also holds the reports of the OpenSSF about malicious

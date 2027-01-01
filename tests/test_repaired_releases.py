@@ -53,18 +53,18 @@ def test_the_python_lock_holds_the_repaired_release(
 @pytest.mark.parametrize(
     ("package", "repaired"),
     [
-        # GHSA-c239-qjhw-c3qg, GHSA-w4g8-mp59-hhc3
-        ("glob", "15.0.20"),
-        # GHSA-5r2g-5pfx-4x5m
-        ("@isaacs/nonrecursive-glob-match", "1.1.4"),
+        # GHSA-wrmj-w8jm-xw4g, GHSA-c239-qjhw-c3qg, GHSA-w4g8-mp59-hhc3
+        ("glob", "15.0.21"),
+        # GHSA-5prq-qm3m-j776, GHSA-5r2g-5pfx-4x5m
+        ("@isaacs/nonrecursive-glob-match", "1.1.13"),
         # GHSA-6jwq-xf8q-xcwh
         ("brace-expansion", "5.0.13"),
         # GHSA-362p-2g6x-jgj9, GHSA-rpvg-j7px-h4mj, GHSA-2pmx-fqfh-7m9p, GHSA-w3xw-5r53-33f3
         ("flatted", "3.6.1"),
         # GHSA-x9jh-v8j6-qjhm
         ("linkify-it", "5.0.4"),
-        # GHSA-jhpg-x5vq-g93g, GHSA-j5w4-mvg7-mr9m, GHSA-fr4w-pm8g-6jv6, GHSA-jjvp-r8pp-c49x
-        # and quadratic time with sparse numeric keys, which has no number
+        # GHSA-jhpg-x5vq-g93g, GHSA-j5w4-mvg7-mr9m, GHSA-fr4w-pm8g-6jv6, GHSA-jjvp-r8pp-c49x,
+        # GHSA-h3w3-h3f6-6jhg
         ("markdown-it", "14.5.0"),
         # GHSA-j45f-28x4-x885, GHSA-58cg-cf7x-xrp8
         ("minimatch", "11.0.33"),
