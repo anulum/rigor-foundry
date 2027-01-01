@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — the repository that a released package belongs to
@@ -138,6 +138,28 @@ _LAKEFILES: Final = frozenset({"lakefile.lean", "lakefile.toml"})
 """At the root they state a package; in a folder they build proofs about the repository."""
 
 
+def states_a_package(path: str, read: Callable[[str], bytes]) -> bool:
+    """Return whether a committed file is a manifest that states a package.
+
+    Parameters
+    ----------
+    path : str
+        The path of the file in the repository.
+    read : Callable[[str], bytes]
+        Gives the bytes of a file by its path. Only a manifest is read.
+
+    Returns
+    -------
+    bool
+        ``True`` for a manifest that states a package or cannot be read. Helpers of the
+        workflows below ``.github`` are no packages of the repository.
+    """
+    judge = _STATES_A_PACKAGE.get(path.rpartition("/")[2])
+    return path in _LAKEFILES or (
+        judge is not None and not path.startswith(".github/") and judge(read(path))
+    )
+
+
 def package_manifest(git: Callable[..., bytes], revision: str) -> str | None:
     """Return the first committed manifest that states a package, in any folder.
 
@@ -151,17 +173,11 @@ def package_manifest(git: Callable[..., bytes], revision: str) -> str | None:
     Returns
     -------
     str | None
-        The path, or ``None``. Helpers of the workflows below ``.github`` are no packages of
-        the repository. A manifest that cannot be read counts as one.
+        The path, or ``None``. :func:`states_a_package` says what counts.
     """
     listed = git("ls-tree", "-r", "-z", "--name-only", revision)
     for path in sorted(listed.decode("utf-8", "surrogateescape").split("\0")):
-        judge = _STATES_A_PACKAGE.get(path.rpartition("/")[2])
-        if path in _LAKEFILES or (
-            judge is not None
-            and not path.startswith(".github/")
-            and judge(git("show", f"{revision}:{path}"))
-        ):
+        if states_a_package(path, lambda name: git("show", f"{revision}:{name}")):
             return path
     return None
 

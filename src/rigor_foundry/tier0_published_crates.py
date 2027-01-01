@@ -19,7 +19,7 @@ import tomllib
 from collections.abc import Mapping
 
 from .tier0_repository import CommittedTree
-from .tier0_source import source_exclusion
+from .tier0_source import path_exclusion, source_exclusion
 
 
 def publishes_a_library(committed: CommittedTree) -> bool:
@@ -37,18 +37,46 @@ def publishes_a_library(committed: CommittedTree) -> bool:
         manifest of a test or of a vendored crate does not count. One that is not well-formed
         may allow it, so it counts.
     """
-    manifests: dict[str, dict[str, object]] = {}
-    for path in committed.files:
-        if posixpath.basename(path) == "Cargo.toml":
-            try:
-                manifests[posixpath.dirname(path)] = tomllib.loads(committed.show(path))
-            except tomllib.TOMLDecodeError:
-                return True
-    return any(
+    manifests = _manifests(committed)
+    return manifests is None or any(
         _allows_publication(folder, manifests) and _has_library(committed, folder, manifest)
         for folder, manifest in manifests.items()
         if "package" in manifest
     )
+
+
+def publishes_a_crate(committed: CommittedTree) -> bool:
+    """Return whether Cargo may publish a crate of the repository, with or without a library.
+
+    Parameters
+    ----------
+    committed : CommittedTree
+        The repository.
+
+    Returns
+    -------
+    bool
+        True when a first-party manifest allows it, or when one is not well-formed.
+    """
+    manifests = _manifests(committed)
+    return manifests is None or any(
+        "package" in manifest
+        and path_exclusion(posixpath.join(folder, "Cargo.toml")) is None
+        and _allows_publication(folder, manifests)
+        for folder, manifest in manifests.items()
+    )
+
+
+def _manifests(committed: CommittedTree) -> dict[str, dict[str, object]] | None:
+    """Return the Cargo manifests by their folder, or nothing when one is not well-formed."""
+    try:
+        return {
+            posixpath.dirname(path): tomllib.loads(committed.show(path))
+            for path in committed.files
+            if posixpath.basename(path) == "Cargo.toml"
+        }
+    except tomllib.TOMLDecodeError:
+        return None
 
 
 def _table(manifest: Mapping[str, object], *names: str) -> Mapping[str, object]:

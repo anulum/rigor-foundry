@@ -10,5 +10,5 @@ RigorFoundry — unreleased change
 
 - Row C08 of `rigor tier0-audit` asks for a check of the public interface only where others can
   install it: a Python package, and a crate with a library that Cargo may publish. Python tools
-  that no package holds and crates with `publish = false` were a gap before. The result names
-  them in `out_of_scope_languages` with the reason.
+  that no package holds and crates with `publish = false` were a gap before. Beside a package, the
+  result names them in `out_of_scope_languages` with the reason.

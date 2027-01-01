@@ -158,6 +158,8 @@ def test_the_view_names_what_started_the_stage(
 def test_source_in_any_language_starts_the_stage(tmp_path: Path, language: str) -> None:
     """No row waits, no Python practice applies, and no Python or Rust marker answers.
 
+    None of these repositories holds a package, so nobody asks for a public interface.
+
     Parameters
     ----------
     tmp_path : Path
@@ -168,16 +170,15 @@ def test_source_in_any_language_starts_the_stage(tmp_path: Path, language: str) 
     rows = _rows(tmp_path / "repository", MARKED, OTHERS[language])
     assert "pending" not in rows.values()
     assert {rows[row] for row in PYTHON_PRACTICES} == {"n/a"}
-    assert {rows[row] for row in PYTHON_MARKERS | BOTH_MARKERS} == {"check"}
-    others = {
-        row: rows[row] for row in rows.keys() - PYTHON_PRACTICES - PYTHON_MARKERS - BOTH_MARKERS
-    }
+    unanswered = PYTHON_MARKERS | (BOTH_MARKERS - {"C08"})
+    assert {rows[row] for row in unanswered} == {"check"}
+    others = {row: rows[row] for row in rows.keys() - PYTHON_PRACTICES - unanswered}
     assert others == {
         **dict.fromkeys(("C03", "C06", "C09", "C10", "C11", "C26", "C28"), "gap"),
         **dict.fromkeys(("C16", "C44", "C45", "C49"), "check"),
         **dict.fromkeys(("C04", "C12", "C13", "C14", "C17", "C30", "C35", "C36", "C37"), "n/a"),
         **dict.fromkeys(("C38", "C39", "C40", "C41", "C42", "C43", "C46", "C47"), "n/a"),
-        **dict.fromkeys(("C01", "C48", "C50"), "n/a"),
+        **dict.fromkeys(("C01", "C08", "C48", "C50"), "n/a"),
     }
 
 
@@ -308,8 +309,8 @@ def test_test_files_named_after_a_mutation_ask_for_a_check(
 @pytest.mark.parametrize(
     ("files", "status"),
     [
-        ({}, "n/a"),
-        ({"setup.cfg": "[flake8]\nmax-line-length = 99\n"}, "n/a"),
+        ({}, "check"),
+        ({"setup.cfg": "[flake8]\nmax-line-length = 99\n"}, "check"),
         ({"pyproject.toml": "[tool.ruff]\nline-length = 99\n"}, "check"),
         ({"pyproject.toml": '[tool.demo]\nnote = "a [build-system] table"\n'}, "check"),
         ({"pyproject.toml": "[tool.ruff]\n", "native/setup.py": "SETUP = 1\n"}, "check"),
@@ -422,11 +423,12 @@ def test_a_check_for_an_unknown_language_names_it(tmp_path: Path) -> None:
     tmp_path : Path
         Holds the repositories.
     """
-    assert _left_out(tmp_path / "go", MARKED, OTHERS["go"]) == dict.fromkeys(
+    module = {"go.mod": "module example.invalid/demo\n"}
+    assert _left_out(tmp_path / "go", MARKED, OTHERS["go"], module) == dict.fromkeys(
         PYTHON_MARKERS | BOTH_MARKERS, ("go",)
     )
     assert _left_out(tmp_path / "shell", SHELL) == dict.fromkeys(
-        PYTHON_MARKERS | BOTH_MARKERS, ("shell",)
+        PYTHON_MARKERS | (BOTH_MARKERS - {"C08"}), ("shell",)
     )
     assert _left_out(tmp_path / "rust", RUST) == dict.fromkeys(PYTHON_MARKERS, ("rust",))
     assert _left_out(tmp_path / "scaffold", {"README.md": "# Demo\n"}) == {}

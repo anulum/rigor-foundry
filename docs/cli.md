@@ -337,8 +337,8 @@ C08 asks for a check of each public interface that others can install:
 | Python that no package holds, such as tools and tests | Nothing |
 | A crate with `publish = false`, or without a library | Nothing; `cargo semver-checks` passes over it too |
 
-When neither a package nor such a crate is there, C08 is `check` beside a `pyproject.toml` that
-only configures tools, and `n/a` without one, like C01.
+When neither a package nor such a crate is there, C08 is `check` while the repository could
+still [hold a package](#where-there-is-no-package), and `n/a` otherwise.
 
 What a row asks of Lean proofs:
 
@@ -518,9 +518,23 @@ marker knows:
 Shell counts here only when it is the only language, so a helper script does not turn
 the rows of a Python repository into `check`.
 
-C01, C46 and C47 are about a Python package, whatever other languages the repository has.
-They are `check` when `pyproject.toml` only configures tools and nothing else declares a
-package, and `n/a` without either.
+#### Where there is no package
+
+C01, C46 and C47 are about a Python package, whatever other languages the repository has, and C08
+is about any interface that others can install. A repository that only holds tools, tests,
+documents or proofs has no package, and the four rows are `n/a`. The result gives the reason
+under `row_notes`. A package that is added later changes the answer by itself.
+
+They are `check` while there could be a package that the root does not declare:
+
+- Python code lies in `src/`, or beside an `__init__.py` outside `tools/`, `scripts/` and tests;
+- a manifest in any folder states a package, such as a `pyproject.toml` with `[project]`, a
+  `go.mod`, a `package.json` without `"private": true` or a `Project.toml` of Julia with `name`
+  and `uuid`;
+- Cargo may publish one of the crates.
+
+Manifests of tests, of vendored code and below `.github/` do not count. Without a
+`pyproject.toml`, a package of another language leaves C01, C46 and C47 at `n/a`.
 
 **Known limit.** A repository with a `[project]` table keeps the answers it always had.
 Its code in other languages is not judged by these rows. The result names

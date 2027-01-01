@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — first-party source files of a committed tree
@@ -140,8 +140,19 @@ def source_language(path: str) -> LanguageName | None:
     return capability.language if capability and capability.language in _COMMENT else None
 
 
-def _path_exclusion(path: str) -> SourceExclusion | None:
-    """Return why a path alone shows that a file is not first-party source."""
+def path_exclusion(path: str) -> SourceExclusion | None:
+    """Return why a path alone shows that a file is not first-party source.
+
+    Parameters
+    ----------
+    path : str
+        A tracked path, of any kind of file.
+
+    Returns
+    -------
+    SourceExclusion | None
+        The first reason that applies, or ``None``.
+    """
     lowered = path.lower()
     if repository_path_under_roots(lowered, (".github",)):
         return SourceExclusion.CI
@@ -224,7 +235,7 @@ def source_exclusion(committed: CommittedTree, path: str) -> SourceExclusion | N
         raise ValueError(f"{path!r} is in no source language")
     if path in committed.symlinks:
         return SourceExclusion.LINK
-    by_path = _path_exclusion(path)
+    by_path = path_exclusion(path)
     if by_path is not None:
         return by_path
     try:
@@ -277,7 +288,7 @@ def _step_language(step: WorkflowValue) -> LanguageName | None:
 
 def _action_languages(committed: CommittedTree, path: str) -> set[LanguageName]:
     """Return the languages of the scripts that a first-party composite action holds."""
-    if path in committed.symlinks or _path_exclusion(path) is not None:
+    if path in committed.symlinks or path_exclusion(path) is not None:
         return set()
     text = committed.show(path)
     try:

@@ -190,14 +190,13 @@ def _source_status(scope: _Scope, row_id: str, rule: Rule) -> Status:
         return "n/a"
     if row_id in PYTHON_MARKERS and languages != {"python"}:
         return "check"
-    markers = LANGUAGE_MARKERS.get(row_id)
-    if markers is None or not languages:
-        return rule(view)
+    markers, status = LANGUAGE_MARKERS.get(row_id), rule(view)
+    if markers is None or not languages or status == "n/a":
+        return status
     if not languages <= markers.keys():
         return "check"
     if all(markers[language](view) for language in languages):
         return "y"
-    status = rule(view)
     # One language's tool closes the rule, never the row for the other language.
     return "gap" if status == "y" else status
 

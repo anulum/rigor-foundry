@@ -41,9 +41,10 @@ NEVER_OF_PROOFS = {"C08", "C18", "C19", "C20", "C21", "C22", "C31", "C34"}
 """Rows that nobody asks of proofs beside a program, whatever a job does with them."""
 
 OPEN_FOR_LEAN_ALONE = {
-    *("C02", "C05", "C07", "C08", "C18", "C19", "C20", "C21"),
+    *("C02", "C05", "C07", "C18", "C19", "C20", "C21"),
     *("C22", "C23", "C24", "C29", "C31", "C32", "C34"),
 }
+"""Every row whose marker knows no Lean. C08 is none of them without a package."""
 
 
 @pytest.mark.parametrize("table", [True, False], ids=["with a project table", "without"])

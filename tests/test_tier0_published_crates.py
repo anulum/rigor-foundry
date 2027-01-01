@@ -81,8 +81,9 @@ def test_a_crate_takes_the_answer_of_its_workspace(
 @pytest.mark.parametrize(
     ("files", "status", "not_asked"),
     [
-        (TOOL, "check", {"python"}),
-        ({**TOOL, "Makefile": "griffe check demo\n"}, "y", {"python"}),
+        (TOOL, "n/a", set()),
+        ({**TOOL, "Makefile": "griffe check demo\n"}, "n/a", set()),
+        ({**TOOL, "src/demo.py": "A = 1\n"}, "check", {"python"}),
         ({"tools/gate.py": "print(1)\n"}, "n/a", set()),
         ({**TOOL, "Cargo.toml": CRATE, "src/lib.rs": LIBRARY}, "gap", {"python"}),
         (
@@ -97,10 +98,11 @@ def test_a_crate_takes_the_answer_of_its_workspace(
         ),
         (
             {**TOOL, "Cargo.toml": CRATE + "publish = false\n", "src/lib.rs": LIBRARY},
-            "check",
-            {"python", "rust"},
+            "n/a",
+            set(),
         ),
-        ({**TOOL, "web/rank.ts": "export const rank = 1;\n"}, "check", {"python"}),
+        ({**TOOL, "web/rank.ts": "export const rank = 1;\n"}, "n/a", set()),
+        ({**TOOL, "web/a.ts": "export const a = 1;\n", "package.json": "{}"}, "check", {"python"}),
         ({"demo/a.py": "A = 1\n", "setup.py": "import setuptools\n"}, "gap", set()),
     ],
 )

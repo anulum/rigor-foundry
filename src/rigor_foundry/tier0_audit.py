@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Tier 0 v2 repository audit
@@ -33,6 +33,7 @@ from .tier0_release_tags import unrelated_release_tags
 from .tier0_repository import CommittedTree, RemoteFacts, Tier0Snapshot
 from .tier0_result import OPEN_STATUSES, Tier0Result, build_result
 from .tier0_row_exceptions import RowException
+from .tier0_rules_c import package_notes
 from .tier0_rules_digest import audit_rules_sha256
 from .tier0_rules_f import evaluate_foundation_rows
 from .tier0_rules_p import (
@@ -281,7 +282,10 @@ def audit_repository(
         decided_rows=decided,
         row_notes={
             row_id: note
-            for row_id, note in publication_notes(view, statuses).items()
+            for row_id, note in {
+                **package_notes(view, statuses),
+                **publication_notes(view, statuses),
+            }.items()
             if row_id not in decided
         },
     )

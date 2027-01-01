@@ -24,7 +24,7 @@ from __future__ import annotations
 import ast
 import re
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from .tier0_commit_hooks import run_invokes_python_script
 from .tier0_core_evidence import (
@@ -48,6 +48,11 @@ from .tier0_core_evidence import (
 )
 from .tier0_hosted_commands import hosted_jobs
 from .tier0_lean import lean_proofs
+from .tier0_package_scope import (
+    NO_PACKAGE,
+    could_hold_a_package,
+    could_hold_a_python_package,
+)
 from .tier0_published_crates import publishes_a_library
 from .tier0_rules_f import docker
 from .tier0_view import LINE_START, Rule, Status, Tier0View, always, at, stage, words_in_order
@@ -181,8 +186,8 @@ def public_api_status(view: Tier0View) -> Status:
     """C08: a gate for each public interface that others can install.
 
     That is a Python package and a library crate that Cargo may publish. Nobody outside
-    imports the tools of a repository, so without both the row stands like C01: ``check``
-    beside a ``pyproject.toml`` that only configures tools, otherwise ``n/a``.
+    imports the tools of a repository, so the row does not apply where there is no package
+    of any language. Another package than these two is ``check``.
     """
     package, crate = has_python_package(view), publishes_a_library(view.committed)
     python = package or not crate
@@ -193,7 +198,7 @@ def public_api_status(view: Tier0View) -> Status:
         )
 
     published = package or crate
-    applies = published or bool(view.pyproject)
+    applies = published or could_hold_a_package(view.committed)
     return stage(view, "C", gated, applies, "gap" if published else "check")
 
 
@@ -375,16 +380,47 @@ def has_python_package(view: Tier0View) -> bool:
     )
 
 
+def _may_be_undeclared(view: Tier0View) -> bool:
+    """Return whether the repository may hold a package that its own files do not declare.
+
+    Beside a ``pyproject.toml``, which then only configures tools, a package of any language
+    leaves the question open.
+    """
+    return could_hold_a_python_package(view.committed) or (
+        bool(view.pyproject) and could_hold_a_package(view.committed)
+    )
+
+
+def package_notes(view: Tier0View, statuses: Mapping[str, str]) -> dict[str, str]:
+    """Return why the rows about a package do not apply, where there is none.
+
+    Parameters
+    ----------
+    view : Tier0View
+        The repository.
+    statuses : Mapping[str, str]
+        Row id to status, before an owner decision takes a row out.
+
+    Returns
+    -------
+    dict[str, str]
+        The reason for each of these rows that is ``n/a``. A package that is added later
+        changes the answer by itself.
+    """
+    rows = [row_id for row_id in ("C01", "C08", "C46", "C47") if statuses[row_id] == "n/a"]
+    return dict.fromkeys(rows, NO_PACKAGE) if not could_hold_a_package(view.committed) else {}
+
+
 def _packaged(ok: Callable[[Tier0View], bool]) -> Rule:
     """Return the rule of a row about a Python package's own files.
 
-    A ``pyproject.toml`` that only configures tools declares no package, so its absent
-    status is ``check``. The row does not apply to a repository with neither.
+    Without a declared package the row is ``check`` while there could be one, and otherwise
+    it does not apply.
     """
 
     def check(view: Tier0View) -> Status:
         package = has_python_package(view)
-        applies = package or bool(view.pyproject)
+        applies = package or _may_be_undeclared(view)
         return stage(view, "C", lambda: ok(view), applies, "gap" if package else "check")
 
     return check
