@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — descriptive production naming guard tests
@@ -296,6 +296,92 @@ def test_real_guard_rejects_queue_hierarchy_snake_case_and_priority_prose(
     assert any("coded identifier segment" in error for error in errors)
     assert any("priority code appears in public prose" in error for error in errors)
     assert any("Python text could not be inspected" in error for error in errors)
+
+
+def _every_kind_of_code() -> list[str]:
+    """Return every short code, and each form of the longer ones, built from parts."""
+    last = {"A": 16, "G": 8, "M": 7, "E": 5, "C": 2, "D": 2, "R": 2}
+    short = [
+        f"{letter}{number}"
+        for letter, end in last.items()
+        for number in range(letter != "A", end + 1)
+    ]
+    numbered = [f"{name}-{number}" for name in ("BL", "WS", "QWC") for number in (0, 7, 120)]
+    queues = ["CO" + "1-A", "CO" + "-".join(("12", "AB", "2")), "K" + "1-D2", "K" + "12-D34"]
+    hierarchy = ["MOAT" + "-A", "MOAT" + "-P2-A2"]
+    stages = [
+        f"{name}{between}{letter}{number}"
+        for name in ("CRA", "cra", "Cra")
+        for between in (" ", "-", "__", " _-")
+        for letter in "Pp"
+        for number in (0, 12)
+    ]
+    joined = ["crap" + "1", "CRA" + "p12", "cra_" + "p1_store", "cra-" + "P1x"]
+    segments = [f"{letter}{number}_state" for letter in "AGEMCDRagemcdr" for number in (0, 12)]
+    inner = [f"MAX_{segment}" for segment in segments]
+    camel = [f"Lane{letter}{number}Store" for letter in "AGEMCDRP" for number in (0, 12)]
+    return [
+        *short, *numbered, *queues, *hierarchy, *stages, *joined, *segments, *inner, *camel
+    ]  # fmt: skip
+
+
+def test_each_kind_of_code_is_found_alone_in_a_long_text(tmp_path: Path) -> None:
+    """The guard reads only lines that can hold a code, and leaves out none of them."""
+    root = _repository(tmp_path)
+    codes = _every_kind_of_code()
+    around = "A plain line.\n" * 3
+    for number, code in enumerate(codes):
+        _write(root, f"data/{number}.toml", f"{around}# see {code}\r\n{around}")
+    errors = descriptive_naming_errors(root)
+    named = {re.match(r"data/(\d+)\.toml:4: ", error) for error in errors}
+    assert None not in named
+    missed = set(range(len(codes))) - {int(one[1]) for one in named if one is not None}
+    assert [codes[number] for number in sorted(missed)] == []
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        "P{}",
+        "P\\x3{}",
+        "P\\6{}",
+        "P\\u003{}",
+        "P\\\n{}",
+        "\\x50{}",
+        "\\120{}",
+        "\\u0050{}",
+        "\\U00000050{}",
+        "\\N{{LATIN CAPITAL LETTER P}}{}",
+    ],
+)
+@pytest.mark.parametrize("ending", ["\n", "\r"], ids=["lines", "a bare carriage return"])
+def test_a_priority_code_is_found_however_python_writes_it(
+    tmp_path: Path, written: str, ending: str
+) -> None:
+    """The slow reading is left out only where no such code can be.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    written : str
+        The code in the source, with a place for its digit.
+    ending : str
+        Stands in a comment after the text.
+    """
+    root = _repository(tmp_path)
+    source = f'NOTE = "priority {written.format(1)} is next"\n# end{ending}'
+    (root / "notes.py").write_text(source, encoding="utf-8", newline="")
+    errors = descriptive_naming_errors(root)
+    assert errors == ["notes.py:1: priority code appears in prose"]
+
+
+def test_python_that_does_not_parse_is_refused_without_any_code(tmp_path: Path) -> None:
+    """A text that nobody could read has not passed."""
+    root = _repository(tmp_path)
+    _write(root, "broken.py", "'''without an end\n")
+    _write(root, "plain.py", "VALUE = 1\n")
+    assert descriptive_naming_errors(root) == ["broken.py:1: Python text could not be inspected"]
 
 
 def test_real_guard_ignores_private_ignored_state_binary_and_generated_lock_content(

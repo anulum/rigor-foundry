@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Repository conformance audit
@@ -236,7 +236,7 @@ def audit_errors(root: Path = ROOT, *, strict_authoring: bool = False) -> list[s
                 errors.append(f"legacy or incompatible public term in {path.as_posix()}: {term}")
         lowered = text.casefold()
         for label in FORBIDDEN_QUALITY_LABELS:
-            if re.search(rf"\b{re.escape(label)}\b", lowered):
+            if label in lowered and re.search(rf"\b{re.escape(label)}\b", lowered):
                 errors.append(f"internal quality label is public in {path.as_posix()}")
 
     origin = run("git", "remote", "get-url", "origin", cwd=root)

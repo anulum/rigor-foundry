@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Redaction-safe secret guard tests
@@ -78,7 +78,9 @@ def test_secret_guard_redacts_value_and_raw_path(tmp_path: Path) -> None:
     [
         (_private_key_marker(), "private-key"),
         (_aws_access_key(), "aws-access-key"),
+        (_aws_access_key().replace("AKIA", "ASIA"), "aws-access-key"),
         (_credential_url(), "credential-url"),
+        (_credential_url().upper(), "credential-url"),
         ("password = " + '"credential-value"', "credential-assignment"),
         (_folder("home", "somebody", "work"), "machine-folder"),
         ("made in 'file://" + _folder("Users", "Some.Body") + "'", "machine-folder"),

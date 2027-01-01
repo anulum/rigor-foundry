@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Local-only data-boundary guard tests
@@ -72,6 +72,66 @@ def test_approved_yaml_runtime_does_not_authorise_network_imports(tmp_path: Path
     assert data_boundary_errors(root) == [
         "network-capable import 'requests' in local-only core: src/rigor_foundry/subsystem/core.py"
     ]
+
+
+@pytest.mark.parametrize(
+    ("source", "module"),
+    [
+        ("import aiohttp\n", "aiohttp"),
+        ("import ftplib\n", "ftplib"),
+        ("from http import client\n", "http"),
+        ("import httpx as client\n", "httpx"),
+        ("import requests\n", "requests"),
+        ("import smtplib\n", "smtplib"),
+        ("def late():\n    import socket\n", "socket"),
+        ("class Late:\n    async def call(self):\n        import socket\n", "socket"),
+        ("if True:\n    pass\nelif True:\n    import socket\n", "socket"),
+        ("for one in ():\n    pass\nelse:\n    import socket\n", "socket"),
+        ("while True:\n    with one:\n        import socket\n", "socket"),
+        ("try:\n    pass\nexcept ValueError:\n    import socket\n", "socket"),
+        ("try:\n    pass\nexcept* ValueError:\n    import socket\n", "socket"),
+        ("try:\n    pass\nfinally:\n    import socket\n", "socket"),
+        ("match one:\n    case 1:\n        import socket\n", "socket"),
+        ("import ｓｏｃｋｅｔ\n", "socket"),
+        ("import telnetlib\n", "telnetlib"),
+        ("from urllib.request import urlopen\n", "urllib"),
+        ("import websockets.sync\n", "websockets"),
+    ],
+)
+def test_each_network_module_is_found_alone_in_a_text(
+    tmp_path: Path, source: str, module: str
+) -> None:
+    """An import counts at any depth and in any spelling that Python reads as the name.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Holds the repository.
+    source : str
+        A module of the package.
+    module : str
+        What it imports.
+    """
+    root = _repository(
+        tmp_path / "repository",
+        dependencies='["cryptography>=50,<52", "PyYAML>=6.0.3,<7"]',
+        source=source,
+    )
+    assert data_boundary_errors(root) == [
+        f"network-capable import '{module}' in local-only core: "
+        "src/rigor_foundry/subsystem/core.py"
+    ]
+
+
+def test_a_module_that_does_not_parse_is_refused_without_a_network_name(tmp_path: Path) -> None:
+    """A text that nobody could read has not passed."""
+    root = _repository(
+        tmp_path / "repository",
+        dependencies='["cryptography>=50,<52", "PyYAML>=6.0.3,<7"]',
+        source="def broken(:\n",
+    )
+    with pytest.raises(SyntaxError):
+        data_boundary_errors(root)
 
 
 def test_data_boundary_rejects_dependencies_and_network_clients(tmp_path: Path) -> None:

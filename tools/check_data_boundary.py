@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Local-only data-boundary guard
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 import tomllib
+from collections.abc import Iterator
 from pathlib import Path
 
 from tools._repository import ROOT, redacted_guard_exit_code
@@ -57,11 +58,24 @@ _URL_PARSING_NAMES = frozenset(
 )
 
 
+def _statements(tree: ast.Module) -> Iterator[ast.AST]:
+    """Yield every statement of a module at any depth, without the expressions.
+
+    An import is a statement, and most of the nodes of a module belong to expressions.
+    """
+    waiting: list[ast.AST] = [tree]
+    while waiting:
+        node = waiting.pop()
+        yield node
+        for field in ("body", "orelse", "finalbody", "handlers", "cases"):
+            waiting += getattr(node, field, ())
+
+
 def _imported_network_modules(path: Path) -> tuple[str, ...]:
     """Return network-capable top-level imports in one Python module."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     modules: set[str] = set()
-    for node in ast.walk(tree):
+    for node in _statements(tree):
         names: tuple[str, ...] = ()
         if isinstance(node, ast.Import):
             names = tuple(alias.name for alias in node.names if alias.name != "urllib.parse")

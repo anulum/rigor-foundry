@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Redaction-safe secret guard
@@ -34,6 +34,13 @@ RULES = {
         r"|[A-Za-z]:\\+Users\\+)[\w.@-]+"
     ),
 }
+# What every match of a rule holds, and a search finds without looking behind each character.
+# A text without it is not read with the rule itself.
+_HELD_BY_MATCHES = {
+    "aws-access-key": re.compile("AKIA|ASIA"),
+    "credential-url": re.compile(r"://[^\s/:@]+:[^\s/@]+@"),
+    "machine-folder": re.compile(r"/home/|/Users/|/media/|/mnt/|Users\\"),
+}
 REFERENCE_MARKERS = ("${{ secrets.", "${", "$ENV", "secret-provider", "example", "redacted")
 
 
@@ -52,6 +59,9 @@ def secret_errors(root: Path = ROOT) -> list[str]:
         if text is None:
             continue
         for rule_id, pattern in RULES.items():
+            held = _HELD_BY_MATCHES.get(rule_id)
+            if held is not None and not held.search(text):
+                continue
             for match in pattern.finditer(text):
                 line_start = text.rfind("\n", 0, match.start()) + 1
                 line_end = text.find("\n", match.end())

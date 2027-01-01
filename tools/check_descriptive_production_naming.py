@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — descriptive production naming guard
@@ -16,7 +16,9 @@ import io
 import json
 import re
 import tokenize
-from collections.abc import Sequence
+from bisect import bisect_right
+from collections.abc import Iterator, Sequence
+from itertools import accumulate
 from pathlib import Path
 from typing import cast
 
@@ -95,6 +97,25 @@ _HYBRID_VALUE = re.compile(
 _ENVELOPE_PAYLOAD = re.compile(
     r'(?P<name>\\?"payload\\?": ?)\\?"(?P<value>[A-Za-z0-9+/]+={0,2})\\?"'
 )
+# What every match of a pattern holds, and a search finds without looking behind each character.
+# A text without it is not read with the pattern itself.
+_HELD_BY_MATCHES: tuple[tuple[re.Pattern[str], tuple[re.Pattern[str], ...]], ...] = (
+    (
+        re.compile(r"[AGMECDRP][0-9]{1,2}(?![A-Za-z0-9_.-])"),
+        (_PLANNING_PATTERNS[0][1], _SEVERITY_CODE),
+    ),
+    (re.compile(r"BL-[0-9]|WS-[0-9]|QWC-[0-9]|CO[0-9]|K[0-9]+-D"), (_PLANNING_PATTERNS[1][1],)),
+    (re.compile(r"MOAT-"), (_PLANNING_PATTERNS[2][1],)),
+    (re.compile(r"cra[ _-]*p[0-9]", re.I), (_PLANNING_PATTERNS[3][1], _PLANNING_PATTERNS[4][1])),
+    (re.compile(r"[AGEMCDRagemcdr][0-9]{1,2}_"), (_PLANNING_PATTERNS[5][1],)),
+    (re.compile(r"[AGEMCDRP][0-9]{1,2}[A-Z]"), (_PLANNING_PATTERNS[6][1],)),
+    # The line of a payload is decoded before the planning patterns read it. What else is set
+    # aside in a line, such as a public key, only takes codes away.
+    (re.compile(r'"payload'), (_ENVELOPE_PAYLOAD,)),
+)
+# Every way to write a priority code in Python: the letter or its escape, then a digit, an escape
+# or the end of a continued line.
+_MAY_HOLD_SEVERITY = re.compile(r"P[0-9\\]|\\(?:x50|120|u0050|U00000050|N\{)")
 
 
 def _is_private(path: Path) -> bool:
@@ -146,8 +167,23 @@ def _path_errors(path: Path, registry_pattern: re.Pattern[str] | None) -> list[s
     return errors
 
 
+def _parses(text: str) -> bool:
+    """Return whether Python can read a text."""
+    try:
+        ast.parse(text)
+    except (SyntaxError, ValueError):
+        return False
+    return True
+
+
 def _python_prose_errors(path: Path, text: str) -> list[str]:
-    """Reject campaign-stage severity tokens in Python prose, not exact values."""
+    """Reject campaign-stage severity tokens in Python prose, not exact values.
+
+    The tokeniser is slow, so a text without a way to write such a code only has to parse. One
+    that does not parse is given to the tokeniser, which says whether it can be read.
+    """
+    if not _MAY_HOLD_SEVERITY.search(text) and _parses(text):
+        return []
     errors: list[str] = []
     try:
         tokens = tokenize.generate_tokens(io.StringIO(text).readline)
@@ -175,6 +211,28 @@ def _python_prose_errors(path: Path, text: str) -> list[str]:
     return errors
 
 
+def _lines_to_read(
+    text: str, registry_pattern: re.Pattern[str] | None
+) -> Iterator[tuple[int, str]]:
+    """Yield the number and the text of each line that can hold a failure.
+
+    No pattern reaches over the end of a line, and none of their borders takes one for a part
+    of a name. So a search of the whole text finds the lines that a search of each would find.
+    """
+    patterns = [
+        pattern for held, several in _HELD_BY_MATCHES if held.search(text) for pattern in several
+    ]
+    if registry_pattern is not None:
+        patterns.append(registry_pattern)
+    found = {match.start() for pattern in patterns for match in pattern.finditer(text)}
+    if not found:
+        return
+    lines = text.splitlines(keepends=True)
+    starts = [*accumulate(map(len, lines), initial=0)]
+    for number in sorted({bisect_right(starts, position) for position in found}):
+        yield number, lines[number - 1].splitlines()[0]
+
+
 def _content_errors(
     path: Path,
     text: str,
@@ -186,7 +244,7 @@ def _content_errors(
         text = _without_integrity_digest(text)
     if path.suffix == ".svg":
         text = _SVG_PATH_DATA.sub(' d=""', text)
-    for line_number, raw_line in enumerate(text.splitlines(), start=1):
+    for line_number, raw_line in _lines_to_read(text, registry_pattern):
         line = _HYBRID_VALUE.sub('""', _with_plain_payloads(_without_ssh_public_keys(raw_line)))
         line = _STANDARD_ALGORITHM_NAMES.sub("MLDSA", line)
         line = _FAIR_PRINCIPLES_NAME.sub("FAIR", line)

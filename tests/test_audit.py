@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Repository conformance audit tests
@@ -201,8 +201,8 @@ def test_repository_audit_rejects_force_added_memory_in_clean_clone(tmp_path: Pa
     assert "private-root-content-cached" in audit_errors(repository.root)
 
 
-def test_licence_terms_are_admitted_only_where_the_licence_is_declared(tmp_path: Path) -> None:
-    """The generator and its test may name an adopter's licence; a stray file may not."""
+def test_a_term_that_a_file_may_not_hold_is_named_with_the_file(tmp_path: Path) -> None:
+    """The generator and its test may name an adopter's licence, and no page a quality label."""
     repository = _snapshot_visible_repository(tmp_path / "repository")
     term = "AGPL-" + "3.0"
     assert sorted(ADOPTER_LICENCE_FILES) == [
@@ -219,8 +219,12 @@ def test_licence_terms_are_admitted_only_where_the_licence_is_declared(tmp_path:
         generator.read_text(encoding="utf-8") + f"# {retired}\n", encoding="utf-8"
     )
     repository.write_text("licence-probe.md", f"Released under {term}-or-later.\n")
+    label = "El" + "ite"
+    repository.write_text("label-probe.md", f"An {label} tool.\n")
+    repository.write_text("other-probe.md", f"The {label}s are another word.\n")
     repository.commit()
     assert audit_errors(repository.root) == [
+        "internal quality label is public in label-probe.md",
         f"legacy or incompatible public term in licence-probe.md: {term}",
         f"legacy or incompatible public term in src/rigor_foundry/conformance.py: {retired}",
     ]
