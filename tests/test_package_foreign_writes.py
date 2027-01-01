@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — no package module writes another module's names
@@ -44,6 +44,7 @@ REVIEWED_IMPORT_TIME_CALLS = {
     # Callees from the package itself.
     "DigestReading": "constructs a frozen dataclass",
     "DiscoveryLimits": "constructs a frozen dataclass that validates its fields",
+    "PYTHON_TOOLS.items": "reads a constant table of this package",
     "PolicyReadBudget1.build": "classmethod that constructs a frozen, validated budget",
     "RuleGuidance": "constructs a frozen dataclass that validates its fields",
     "RuleGuidanceCase": "constructs a frozen dataclass",
