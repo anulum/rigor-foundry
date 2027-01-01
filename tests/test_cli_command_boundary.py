@@ -1,113 +1,154 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# RigorFoundry — the command boundary module-size-decisions.json records for cli.py
-"""Keep ``cli.py`` to the frozen 1.0 commands; every later command registers from its own module.
+# RigorFoundry — the command line loads the command that it runs
+"""Hold the table of commands against the modules that add them, and the start of each command.
 
-``module-size-decisions.json`` records ``cli.py``'s responsibility on that boundary. These
-checks read the source, so a new command handler written into ``cli.py`` fails here, whatever
-the file's length.
+``rigor --help`` and a wrong command are answered from the table alone. These checks compare the
+table with what the modules really add, so a changed command cannot leave an old line there.
 """
 
 from __future__ import annotations
 
+import argparse
 import ast
-import json
+import subprocess
+import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "src" / "rigor_foundry" / "cli.py"
-FROZEN_COMMANDS = frozenset(
-    {
-        "bootstrap",
-        "campaign-compare",
-        "campaign-create",
-        "campaign-run",
-        "contract",
-        "gate",
-        "maturity-evaluate",
-        "promote",
-        "residuals-check",
-        "review-template",
-        "sarif",
-        "scan",
-        "scan-revision",
-        "validate-review",
-    }
-)
-FROZEN_HANDLERS = frozenset(
-    {
-        "_bootstrap_command",
-        "_campaign_compare_command",
-        "_campaign_create_command",
-        "_campaign_run_command",
-        "_contract_command",
-        "_gate_command",
-        "_maturity_evaluate_command",
-        "_promote_command",
-        "_residuals_check_command",
-        "_review_template_command",
-        "_sarif_command",
-        "_scan_command",
-        "_validate_review_command",
-    }
-)
+import pytest
+from hang_guard import HANG_GUARD_SECONDS
+
+from rigor_foundry import cli, cli_commands
+from rigor_foundry.cli import main
+from rigor_foundry.cli_commands import COMMAND_GROUPS, COMMANDS
 
 
-def _tree() -> ast.Module:
-    """Parse the entry point's source."""
-    return ast.parse(CLI.read_text(encoding="utf-8"))
+def _run(*arguments: str) -> tuple[int, str, str, set[str]]:
+    """Run the command line in a new interpreter: status, output, errors, package modules."""
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import atexit, sys\n"
+            "from rigor_foundry.cli import main\n"
+            "atexit.register(lambda: print(*(name for name in sys.modules"
+            " if name.startswith('rigor_foundry.')), sep='\\n', file=open(sys.argv.pop(), 'w')))\n"
+            "raise SystemExit(main(sys.argv[1:-1]))",
+            *arguments,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=HANG_GUARD_SECONDS,
+    )
+    loaded = Path(arguments[-1]).read_text(encoding="utf-8").split()
+    return (
+        completed.returncode,
+        completed.stdout,
+        completed.stderr,
+        {name.removeprefix("rigor_foundry.") for name in loaded},
+    )
 
 
-def test_the_entry_point_adds_only_the_frozen_commands_itself() -> None:
-    """Every ``add_parser`` written in ``cli.py`` names a frozen 1.0 command."""
-    names = {
-        node.args[0].value
-        for node in ast.walk(_tree())
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "add_parser"
-        and node.args
-        and isinstance(node.args[0], ast.Constant)
-    }
-    assert names == FROZEN_COMMANDS
+def test_the_table_names_what_each_module_adds() -> None:
+    """Names, order and lines of help are those of the real parsers, group by group."""
+    for group in COMMAND_GROUPS:
+        subparsers = argparse.ArgumentParser().add_subparsers()
+        group.add(subparsers)
+        added = {action.dest: action.help for action in subparsers._get_subactions()}
+        assert list(added.items()) == list(group.summaries.items())
+    assert sum(len(group.summaries) for group in COMMAND_GROUPS) == len(COMMANDS)
 
 
-def test_the_entry_point_defines_only_the_frozen_handlers() -> None:
-    """No module-level command handler beyond the frozen ones lives in ``cli.py``."""
-    handlers = {
+def test_every_command_comes_from_its_own_cli_module() -> None:
+    """The entry point adds no command itself, and the table reads only ``*_cli`` modules."""
+    tree = ast.parse(Path(cli.__file__).read_text(encoding="utf-8"))
+    assert [
         node.name
-        for node in _tree().body
-        if isinstance(node, ast.FunctionDef) and node.name.endswith("_command")
-    }
-    assert handlers == FROZEN_HANDLERS
-
-
-def test_every_other_command_is_registered_from_its_own_cli_module() -> None:
-    """Each ``add_…_command`` called in ``cli.py`` is imported from a ``*_cli`` module."""
-    tree = _tree()
-    imported = {
-        alias.name: node.module or ""
-        for node in tree.body
-        if isinstance(node, ast.ImportFrom)
-        for alias in node.names
-    }
-    registrations = {
-        node.func.id
         for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id.startswith("add_")
+        if isinstance(node, ast.FunctionDef) and node.name.endswith("_command")
+    ] == []
+    table = ast.parse(Path(cli_commands.__file__).read_text(encoding="utf-8"))
+    inside = [
+        node.module or ""
+        for function in table.body
+        if isinstance(function, ast.FunctionDef)
+        for node in ast.walk(function)
+        if isinstance(node, ast.ImportFrom)
+    ]
+    assert len(set(inside)) >= len(COMMAND_GROUPS)
+    assert all(module.endswith("_cli") for module in inside)
+
+
+@pytest.mark.parametrize(
+    ("arguments", "status"),
+    [(["--version"], 0), (["--help"], 0), (["-h"], 0), (["no-such-command"], 2), ([], 2)],
+)
+def test_an_answer_from_the_table_reads_no_module_of_a_command(
+    arguments: list[str], status: int, tmp_path: Path
+) -> None:
+    """The version, the general help and a wrong command need the names alone."""
+    found, output, errors, loaded = _run(*arguments, str(tmp_path / "loaded"))
+    assert found == status
+    assert loaded == {
+        "cli",
+        "cli_commands",
+        "cli_parsers",
+        "public_names",
+        "render_output",
+        "version",
     }
-    assert registrations
-    assert all(imported.get(name, "").endswith("_cli") for name in registrations)
+    if arguments in (["--help"], ["-h"]):
+        assert all(f"    {name}" in output for name in COMMANDS)
+    if arguments == ["no-such-command"]:
+        assert all(name in errors for name in COMMANDS)
 
 
-def test_the_size_decision_still_states_this_boundary() -> None:
-    """The recorded responsibility names the boundary these checks hold."""
-    rows = json.loads((ROOT / "module-size-decisions.json").read_text(encoding="utf-8"))["files"]
-    row = next(row for row in rows if row["path"] == "src/rigor_foundry/cli.py")
-    assert "own *_cli module" in row["dependency_boundary"]
+@pytest.mark.parametrize(
+    ("command", "module"),
+    [("contract", "stable_contract_cli"), ("release-stage", "release_stage_cli")],
+)
+def test_a_command_loads_its_own_module_and_no_other_command(
+    command: str, module: str, tmp_path: Path
+) -> None:
+    """The scanner and the modules of other commands stay unread."""
+    status, output, _, loaded = _run(command, "--help", str(tmp_path / "loaded"))
+    assert status == 0
+    assert output.startswith(f"usage: -c {command} ")
+    assert module in loaded
+    assert {name for name in loaded if name.endswith("_cli")} == {module}
+    assert "scanner" not in loaded
+
+
+@pytest.mark.parametrize(("option", "answer"), [("--vers", "rigor "), ("--he", "usage: ")])
+def test_a_shortened_option_keeps_its_meaning(
+    option: str, answer: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The parser completes a shortened option as before, whatever follows it."""
+    with pytest.raises(SystemExit) as end:
+        main([option, "contract", "--unknown"])
+    assert end.value.code == 0
+    assert capsys.readouterr().out.startswith(answer)
+
+
+def test_two_dashes_before_a_command_are_left_to_the_parser(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Some versions of Python refuse them here and others pass over them to the command."""
+    assert main(["contract"]) == 0
+    direct = capsys.readouterr().out
+    status: object
+    try:
+        status = main(["--", "contract"])
+    except SystemExit as end:
+        status = end.code
+    printed = capsys.readouterr()
+    if status == 0:
+        assert printed.out == direct
+    else:
+        assert status == 2
+        assert "invalid choice: '--'" in printed.err

@@ -165,6 +165,14 @@ included, is checked against the same inventory before report construction. Huma
 and limited to 512 UTF-8 bytes; large member sets carry a full count and
 SHA-256 with a bounded deterministic prefix.
 
+## Start of a command
+
+Each command of `rigor` stands in a module whose name ends in `_cli`. The table in
+`cli_commands.py` gives every command its line of help and the function that adds it.
+`cli.py` reads the first argument, loads the module of that command and leaves the others
+unread. The version, the general help and a wrong command are answered from the table alone.
+A new command needs its module and its row in the table; the tests compare the two.
+
 ## One pass over the files
 
 Several rule families judge files one by one: tests, application security, reliability, data

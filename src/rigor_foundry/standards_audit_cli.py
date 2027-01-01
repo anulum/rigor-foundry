@@ -383,8 +383,9 @@ def add_standards_audit_command(
         "standards-audit",
         help=(
             "Audit one repository commit against the StandardPacks of the pinned standards "
-            "registry and the standards it claims, with its Tier 0 result computed in the "
-            "same run; no control passes without a pack-signing binding."
+            "registry and the standards it claims, with the result of the "
+            "repository profile computed in the same run; no control passes without a "
+            "pack-signing binding."
         ),
     )
     add_tier0_input_arguments(parser)

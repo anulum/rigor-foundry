@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — the tier0-audit command
@@ -265,7 +265,7 @@ def add_tier0_audit_command(
     parser = subparsers.add_parser(
         "tier0-audit",
         help=(
-            "Audit one repository against the pinned Tier 0 v2 profile; mirror and PyPI "
+            "Audit one repository against the pinned repository profile; mirror and PyPI "
             "facts come from a captured snapshot, never from the network."
         ),
     )
