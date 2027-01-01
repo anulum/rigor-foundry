@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Final, cast
@@ -25,11 +25,12 @@ from .addendum_g import (
     conformance_inputs,
     inspect_repository,
 )
+from .completion_receipts import ReceiptWork, check_completion_receipts
 from .conformance import digest
 from .effective_profile import EffectiveProfileLock
 from .git_provenance import GitRunner
 from .hosted_jobs import HostedRuns, parse_hosted_runs
-from .jcs import jcs_sha256, load_json_document
+from .jcs import load_json_document
 from .language_capabilities import LanguageName
 from .release_claims import ClaimFacts, DerivedClaim, derive_claim, parse_release_claims
 from .release_identity import project_key
@@ -79,6 +80,12 @@ class ReleaseFiles:
         The completion receipts.
     standards_profile : bytes | None, default=None
         The standards profile of the audit, when the repository has one.
+    definitions : tuple[bytes, ...]
+        One work item for each completion receipt.
+    service_key : bytes
+        The caller's public service key bundle.
+    repositories : bytes
+        The caller's register of repository keys and remotes.
     """
 
     audit: bytes
@@ -89,14 +96,27 @@ class ReleaseFiles:
     registry: bytes
     receipts: tuple[bytes, ...]
     standards_profile: bytes | None = None
+    _: KW_ONLY
+    definitions: tuple[bytes, ...]
+    service_key: bytes
+    repositories: bytes
 
 
 @dataclass(frozen=True)
 class ReleaseExport:
-    """The adapter's input and the derived claims behind it."""
+    """A rehearsal, including limits on what its receipts can establish."""
 
     document: dict[str, object]
     claims: tuple[DerivedClaim, ...]
+    uncovered_commits: tuple[str, ...] = field(kw_only=True)
+    unchecked_repositories: int = field(kw_only=True)
+    notice: str = field(
+        init=False,
+        default=(
+            "Rehearsal only. The service key and repository register are named by the caller "
+            "and are not trusted. This export cannot authorise a release."
+        ),
+    )
 
 
 def _object(data: bytes, label: str) -> Document:
@@ -118,7 +138,7 @@ def _audit(files: ReleaseFiles, tree: CommittedTree) -> Document:
         raise ReleaseExportError("the audit result is for another repository or commit")
     used = cast(Document, audit["inputs"])
     claimed = files.standards_profile
-    for label, field, actual in (
+    for label, input_name, actual in (
         ("registry", "registry_sha256", digest(files.registry)),
         ("repository profile", "repository_profile_sha256", digest(files.profile)),
         (
@@ -127,8 +147,12 @@ def _audit(files: ReleaseFiles, tree: CommittedTree) -> Document:
             None if claimed is None else digest(claimed),
         ),
     ):
-        if used[field] != actual:
+        if used[input_name] != actual:
             raise ReleaseExportError(f"the audit used another {label}")
+    if audit.get("dry_run") is not True:
+        raise ReleaseExportError(
+            "production export needs independent release evidence. Use a dry run for rehearsal"
+        )
     return audit
 
 
@@ -179,6 +203,9 @@ def _input_digests(files: ReleaseFiles, claims: bytes) -> dict[str, str | None]:
         "lock": files.lock,
         "profile": files.profile,
         "registry": files.registry,
+        "repositories": files.repositories,
+        "service_key": files.service_key,
+        **{f"definition_{i}": data for i, data in enumerate(files.definitions, 1)},
         "snapshot": files.snapshot,
         "standards_profile": files.standards_profile,
     }
@@ -229,6 +256,84 @@ def _facts(
     )
 
 
+def _history(tree: CommittedTree) -> tuple[dict[str, str], dict[str, list[str]]]:
+    """Walk every root once, using the audited id and no mutable tag or cached graph."""
+    facts = tree.runner.run(
+        tree.path, "rev-parse", "--is-shallow-repository", "--git-path", "info/grafts"
+    ).stdout
+    shallow, location = facts.decode("utf-8").splitlines()
+    grafts = tree.path / location
+    if shallow != "false" or grafts.exists() or grafts.is_symlink():
+        raise ReleaseExportError("receipt coverage requires full history without grafts")
+    # Request the root tree objects as well as the ids in commit headers. Missing
+    # objects must stop the walk. The runner disables replacements and lazy fetches.
+    rows = tree.runner.run(
+        tree.path,
+        "-c",
+        "core.commitGraph=false",
+        "rev-list",
+        "--topo-order",
+        "--reverse",
+        "--no-commit-header",
+        "--format=C %H %T %P",
+        "--objects",
+        "--no-object-names",
+        "--filter=tree:1",
+        "--missing=error",
+        tree.revision,
+        "--",
+    ).stdout
+    roots: dict[str, str] = {}
+    parents: dict[str, list[str]] = {}
+    objects: set[str] = set()
+    for line in rows.decode("ascii").splitlines():
+        if line.startswith("C "):
+            _, commit, root, *previous = line.split()
+            roots[commit] = root
+            parents[commit] = previous
+        else:
+            objects.add(line)
+    if tree.revision not in roots or set(roots.values()) != objects:
+        raise ReleaseExportError("incomplete commit or tree inventory")
+    return roots, parents
+
+
+def _precedes(base: str, commit: str, parents: Mapping[str, list[str]]) -> bool:
+    """Check strict ancestry, including side parents of a merge."""
+    pending = parents[commit].copy()
+    seen: set[str] = set()
+    while pending:
+        current = pending.pop()
+        if current == base:
+            return True
+        if current not in seen:
+            seen.add(current)
+            pending.extend(parents[current])
+    return False
+
+
+def _uncovered(tree: CommittedTree, work: tuple[ReceiptWork, ...]) -> tuple[str, ...]:
+    """Count only commit ids named by receipts, never a base or an inferred range."""
+    roots, parents = _history(tree)
+    covered: set[str] = set()
+    for row in set(work):
+        if roots.get(row.commit) != row.tree:
+            raise ReleaseExportError("receipt commit and tree do not match the released history")
+        canonical = roots.get(row.canonical_base)
+        # Work from another checkout starts at a commit that this history does not hold.
+        # The signed record then has to name the tree of that commit.
+        working = roots.get(row.base, row.base_tree)
+        if (
+            canonical is None
+            or working != canonical
+            or (row.base_tree is not None and row.base_tree != canonical)
+            or not _precedes(row.canonical_base, row.commit, parents)
+        ):
+            raise ReleaseExportError("receipt base does not match the history of its commit")
+        covered.add(row.commit)
+    return tuple(commit for commit in roots if commit not in covered)
+
+
 def read_release_commit(root: Path, files: ReleaseFiles) -> CommittedTree:
     """Return the commit that the audit result names.
 
@@ -275,7 +380,8 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
     Returns
     -------
     ReleaseExport
-        The input, which the adapter has already accepted once, and the claims.
+        The rehearsal input, its claims, the exact gaps in the audited history and
+        the scope of the comparison. The result conveys no release authority.
 
     Raises
     ------
@@ -284,7 +390,8 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
         resolved with the facts that the audit used, the changelog of the commit does not
         date its version, the tag of that version names a history without the commit, the
         lock leaves out a control that the audit applies or leaves open, or the claims do
-        not cover the lock.
+        not cover the lock. A production audit, a shallow history or a receipt
+        whose work does not agree with the history is also refused.
 
     Notes
     -----
@@ -294,6 +401,14 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
     audit = _audit(files, tree)
     runs = parse_hosted_runs(files.jobs)
     visibility = _visibility(files, runs, tree)
+    receipts = check_completion_receipts(
+        receipts=files.receipts,
+        definitions=files.definitions,
+        service_key=files.service_key,
+        repositories=files.repositories,
+        repository=runs.repository,
+    )
+    gaps = _uncovered(tree, receipts.work)
     registry = read_registry(files.registry, expected_sha256=digest(files.registry))
     sellable = parse_repository_profile(
         _object(files.profile, "repository profile"),
@@ -332,9 +447,7 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
         "rehearsal": audit["dry_run"],
         "targets": named_targets(cast(Mapping[str, Sequence[str]], targets)),
         "inputs": _input_digests(files, committed),
-        "receipts": [
-            jcs_sha256(_object(receipt, "completion receipt")) for receipt in files.receipts
-        ],
+        "receipts": list(receipts.digests),
         "lock": lock.to_dict(),
         "scan": {
             "repository": runs.repository,
@@ -348,4 +461,9 @@ def export_release(tree: CommittedTree, files: ReleaseFiles, *, claims_path: str
     if project_key(package) != project_key(runs.repository.rsplit("/", 1)[-1]):
         document["package"] = package
     conformance_inputs(collect_addendum_inputs(tree.path, document, revision=tree.revision))
-    return ReleaseExport(document, derived)
+    return ReleaseExport(
+        document,
+        derived,
+        uncovered_commits=gaps,
+        unchecked_repositories=receipts.unchecked_repositories,
+    )

@@ -178,7 +178,7 @@ explicit policy/evidence paths and no remediation authority.
 | `rigor attempt-judge` | Judge one attempt of an operation from the hub's signed evidence bundle and sign the statement with the operator's gate keys. |
 | `rigor project-profile-seal` | Compute the digests of a project profile that was written by hand. |
 | `rigor profile-lock` | Resolve the profile lock of a repository from its profiles, the standards registry and the signed packs. |
-| `rigor release-export` | Derive the claims of a release from the audit, the profile lock, the captured settings and CI jobs of one commit. |
+| `rigor release-export` | Rehearse the claims of a release from the audit, profile lock, signed completion receipts, settings and CI jobs of one commit. |
 | `rigor release-stage` | Stage the six release documents of one commit for review and signing. |
 | `rigor release-commit` | Check that the commit of a release adds only these documents to the audited commit. |
 | `rigor adapter-statement` | State the files, rules, command and environment of one gate tool's run. |

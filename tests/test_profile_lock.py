@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — tests of the profile lock command
@@ -322,6 +322,9 @@ def test_the_commands_lead_from_the_audit_to_the_documents(tmp_path: Path) -> No
         "snapshot": release.files.snapshot,
         "jobs": release.files.jobs,
         "receipt": release.files.receipts[0],
+        "definition": release.files.definitions[0],
+        "repositories": release.files.repositories,
+        "service-key": release.files.service_key,
         **{f"pack{number}": data for number, data in enumerate(files.packs)},
     }
     for name, data in contents.items():
@@ -359,6 +362,9 @@ def test_the_commands_lead_from_the_audit_to_the_documents(tmp_path: Path) -> No
         registry="registry",
         standards_profile="standards",
         receipt="receipt",
+        definition="definition",
+        service_key="service-key",
+        repositories="repositories",
         output="input.json",
     )
     run("release-stage", "--root", root, input="input.json", output="staged")
@@ -369,6 +375,9 @@ def test_the_commands_lead_from_the_audit_to_the_documents(tmp_path: Path) -> No
     decided = json.loads(audit)["inputs"]["publication_decision_sha256"]
     assert decided == digest(contents["decision"])
     assert document["inputs"]["audit_sha256"] == digest(audit)
+    assert document["inputs"]["repositories_sha256"] == digest(contents["repositories"])
+    assert document["inputs"]["service_key_sha256"] == digest(contents["service-key"])
+    assert document["inputs"]["definition_1_sha256"] == digest(contents["definition"])
     assert document["deployable_and_sellable"] is True
     assert {path.name for path in (folder / "staged").iterdir()} == set(OUTPUTS)
     predicate = statement["predicate"]

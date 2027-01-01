@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — contracts for the imports inside the package
@@ -133,6 +133,7 @@ ignored_imports = [
     "rigor_foundry.native_analysis -> tree_sitter_julia",
     "rigor_foundry.native_analysis -> tree_sitter_rust",
     "rigor_foundry.native_analysis -> tree_sitter_typescript",
+    "rigor_foundry.completion_receipts -> cryptography",
     "rigor_foundry.hub_evidence_bundle -> cryptography",
     "rigor_foundry.operator_keys -> cryptography",
     "rigor_foundry.plan_admission -> cryptography",

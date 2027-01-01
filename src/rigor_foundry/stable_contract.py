@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — 1.0 stable compatibility contract
@@ -39,13 +39,16 @@ PROVISIONAL_CLI_COMMANDS: Mapping[str, CliCommandContract] = MappingProxyType(
         "release-export": _command(
             "--audit",
             "--claims",
+            "--definition",
             "--jobs",
             "--lock",
             "--output",
             "--profile",
             "--receipt",
             "--registry",
+            "--repositories",
             "--root",
+            "--service-key",
             "--snapshot",
             "--standards-profile",
         ),

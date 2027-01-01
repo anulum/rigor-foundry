@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — tests of the release export
@@ -33,6 +33,7 @@ from release_export_support import (
     Release,
     build_release,
     claim,
+    release_arguments,
     scanner,
     sha256,
     standard_row,
@@ -164,7 +165,7 @@ def test_the_document_holds_only_what_the_files_say(release: Release) -> None:
     assert document["deployable_and_sellable"] is True
     assert document["rehearsal"] is True
     assert document["targets"] == {}
-    assert document["receipts"] == [jcs_sha256({"a": 2, "b": 1})]
+    assert document["receipts"] == [jcs_sha256(json.loads(release.files.receipts[0]))]
     assert document["lock"] == lock
     job = {
         "repository": REPOSITORY,
@@ -323,6 +324,9 @@ def test_the_document_names_every_file_that_it_was_made_from(release: Release) -
         "lock": files.lock,
         "profile": files.profile,
         "registry": files.registry,
+        "repositories": files.repositories,
+        "service_key": files.service_key,
+        "definition_1": files.definitions[0],
         "snapshot": files.snapshot,
         "standards_profile": files.standards_profile,
     }
@@ -479,17 +483,19 @@ def test_a_snapshot_without_its_commit_is_refused(release: Release) -> None:
 
 def test_files_that_are_no_object_and_an_absent_claims_file_are_refused(release: Release) -> None:
     """A list instead of an object names the file that holds it."""
+    with pytest.raises(ValueError, match="the audit result is not an object"):
+        _export(release, replace(release.files, audit=b"[]"))
     with pytest.raises(ValueError, match="the completion receipt is not an object"):
         _export(release, replace(release.files, receipts=(b"[]",)))
     with pytest.raises(ValueError, match=r"the claims file none\.json is not committed"):
         export_release(release.tree, release.files, claims_path="none.json")
 
 
-def test_a_real_audit_is_no_rehearsal(release: Release) -> None:
-    """The flag is the audit's, which admits rehearsal packs only in a dry run."""
-    assert (
-        _export(release, release.with_json("audit", dry_run=False)).document["rehearsal"] is False
-    )
+@pytest.mark.parametrize("flag", [False, 0, 1, None, "true"])
+def test_only_a_dry_run_can_use_caller_supplied_keys(release: Release, flag: object) -> None:
+    """A production audit needs separate evidence even for a well-signed rehearsal."""
+    with pytest.raises(ValueError, match="production export needs independent release evidence"):
+        _export(release, release.with_json("audit", dry_run=flag))
 
 
 @pytest.mark.parametrize("arguments", [("--no-annotate",), ("--annotate", "--message", "x")])
@@ -574,22 +580,15 @@ def test_a_claim_cannot_state_a_status_or_half_a_job(
         parse_release_claims(b'{"schema_version": "rigor.release.claims.v1", "claims": {"a": 1}}')
 
 
-def _arguments(release: Release, folder: Path) -> list[str]:
-    """Write the files of a release and return the arguments of the command."""
-    folder.mkdir()
-    arguments = ["release-export", "--root", str(release.tree.path), "--claims", CLAIMS]
-    for name in ("audit", "lock", "jobs", "snapshot", "profile", "registry", "standards_profile"):
-        (folder / name).write_bytes(getattr(release.files, name))
-        arguments += [f"--{name.replace('_', '-')}", str(folder / name)]
-    (folder / "receipt").write_bytes(release.files.receipts[0])
-    return [*arguments, "--receipt", str(folder / "receipt")]
-
-
 def test_the_command_writes_the_input_once(
     release: Release, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The file is the document, the output gives the reasons, and nothing is overwritten."""
-    arguments = [*_arguments(release, tmp_path / "in"), "--output", str(tmp_path / "input.json")]
+    arguments = [
+        *release_arguments(release, tmp_path / "in"),
+        "--output",
+        str(tmp_path / "input.json"),
+    ]
     assert main(arguments) == 0
     written = (tmp_path / "input.json").read_text(encoding="utf-8")
     assert json.loads(written) == json.loads(json.dumps(_export(release).document))
@@ -603,7 +602,7 @@ def test_the_command_without_a_standards_profile_refuses_an_audit_that_had_one(
     release: Release, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Leaving an input out is as wrong as giving another one, and writes no file."""
-    arguments = _arguments(release, tmp_path / "in")
+    arguments = release_arguments(release, tmp_path / "in")
     place = arguments.index("--standards-profile")
     del arguments[place : place + 2]
     output = tmp_path / "input.json"
@@ -616,7 +615,7 @@ def test_the_command_runs_as_a_program(release: Release, tmp_path: Path) -> None
     """The documented command exits with the status of the export."""
     output = tmp_path / "input.json"
     command = [sys.executable, "-W", "error", "-m", "rigor_foundry"]
-    command += [*_arguments(release, tmp_path / "in"), "--output", str(output)]
+    command += [*release_arguments(release, tmp_path / "in"), "--output", str(output)]
     completed = subprocess.run(command, check=False, capture_output=True, text=True)
     assert (completed.returncode, completed.stderr) == (0, "")
     assert output.is_file()

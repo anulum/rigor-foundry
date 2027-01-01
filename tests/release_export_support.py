@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — a real release for the export tests
@@ -9,14 +9,19 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 from collections.abc import Mapping
+from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from repository_audit_git_repository import GitRepository
 from signing_fixtures import trust_store
 from standards_support import (
@@ -37,8 +42,11 @@ from rigor_foundry.effective_profile import (
     PackVerification,
 )
 from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.hybrid_envelope import hybrid_dsse_message
+from rigor_foundry.jcs import canonical_json_bytes, jcs_sha256
 from rigor_foundry.language_capabilities import LanguageName
 from rigor_foundry.locked_repository import LockedRepository
+from rigor_foundry.plan_admission import MEDIA_TYPE, ML_DSA_CONTEXT
 from rigor_foundry.project_profile import (
     REQUIRED_INTENT_CATEGORIES,
     PackSelection,
@@ -166,6 +174,7 @@ class Parts:
     waived: frozenset[str] = frozenset()
     accepted: frozenset[str] = frozenset()
     tag: str | None = None
+    with_merge: bool = False
     name: str = "demo"
     facts: Mapping[str, str] | None = field(default_factory=dict)
     audited_tools: tuple[AdapterLock, ...] | None = (scanner(),)
@@ -185,6 +194,236 @@ class Release:
         document = json.loads(getattr(self.files, name))
         changed: dict[str, Any] = {name: json.dumps({**document, **changes}).encode()}
         return replace(self.files, **changed)
+
+
+def _b64(raw: bytes) -> str:
+    """Encode one key, payload or signature."""
+    return base64.b64encode(raw).decode("ascii")
+
+
+@dataclass
+class Completion:
+    """One work item and its evidence under a fresh service pair."""
+
+    definition: dict[str, Any]
+    statement: dict[str, Any]
+    register: dict[str, Any]
+    ed: Ed25519PrivateKey = field(default_factory=Ed25519PrivateKey.generate, repr=False)
+    ml: MLDSA65PrivateKey = field(default_factory=MLDSA65PrivateKey.generate, repr=False)
+
+    def public_bundle(self) -> dict[str, Any]:
+        """Return only the public keys of this test service."""
+        return {
+            "schema": "gotm-key-bundle.v1",
+            "role": "uwg_service",
+            "epoch": 4,
+            "algs": ["ed25519", "ml-dsa-65"],
+            "pubkeys": {
+                "ed25519": _b64(self.ed.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)),
+                "ml-dsa-65": _b64(
+                    self.ml.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+                ),
+            },
+        }
+
+    def bind_review(self) -> None:
+        """Recompute the pin of the definition, then the final review of that candidate."""
+        definition = dict(self.definition)
+        definition.pop("definition_sha256", None)
+        pin = jcs_sha256(definition)
+        self.definition["definition_sha256"] = pin
+        review = self.statement["predicate"]["reviews"][0]
+        record = {
+            "definition_sha256": pin,
+            "candidate_bundle_sha256": self.statement["subject"][0]["digest"]["sha256"],
+            "disposition": review["disposition"],
+            "qualification": review.get("qualification"),
+            "transcripts": review["transcripts"],
+        }
+        review["review_record_sha256"] = jcs_sha256(record)
+
+    def signed(self, payload: bytes | None = None) -> dict[str, Any]:
+        """Sign the chosen bytes with real keys, including for a non-canonical example."""
+        if payload is None:
+            payload = canonical_json_bytes(self.statement)
+        stem = f"gotm:key:uwg_service:e4:{jcs_sha256(self.public_bundle())}"
+        message = hybrid_dsse_message(stem, MEDIA_TYPE, payload)
+        halves = (
+            ("ed25519", self.ed.sign(message)),
+            ("ml-dsa-65", self.ml.sign(message, context=ML_DSA_CONTEXT)),
+        )
+        return {
+            "schema_version": "completion_receipt.v1",
+            "statement": self.statement,
+            "dsse_envelope": {
+                "payloadType": MEDIA_TYPE,
+                "payload": _b64(payload),
+                "signatures": [
+                    {"keyid": f"{stem}:{alg}", "algorithm": alg, "sig": _b64(sig)}
+                    for alg, sig in halves
+                ],
+            },
+        }
+
+    def inputs(self) -> dict[str, Any]:
+        """Give the four arguments that carry completion evidence."""
+        return {
+            "receipts": (canonical_json_bytes(self.signed()),),
+            "definitions": (canonical_json_bytes(self.definition),),
+            "service_key": canonical_json_bytes(self.public_bundle()),
+            "repositories": canonical_json_bytes(self.register),
+        }
+
+
+def registration(key: str, remote: str | None) -> dict[str, Any]:
+    """Describe a Git repository, including one that has no remote."""
+    return {
+        "repo_key": key,
+        "display_name": key.upper(),
+        "owner_group": "DEMO",
+        "monorepo_relpath": f"projects/{key}",
+        "kind": "code_repo",
+        "has_git": True,
+        "remote": remote,
+        "access_tier": "internal_standard",
+        "deployable_and_sellable": False,
+        "licence_baseline": "Apache-2.0",
+        "hybrid_licensing_reserved": True,
+        "untracked_todo_paths": [],
+        "outward_formats": ["json"],
+        "applicability": {"applicability_status": "not_applicable", "data_categories": ["none"]},
+    }
+
+
+def completion(repository: GitRepository, revision: str, *, item: str = "TEST-1") -> Completion:
+    """Make a review, a definition and a work record of a real non-root commit."""
+    name = "demo-repo"
+    base, base_tree, tree = repository.git_command(
+        "rev-parse", f"{revision}^", f"{revision}^^{{tree}}", f"{revision}^{{tree}}"
+    ).stdout.splitlines()
+    definition = {
+        "schema_version": "work_item.v1",
+        "id": item,
+        "kind": "code",
+        "target_kind": "code_repo",
+        "claimable": True,
+        "title": "Read a signed report",
+        "outcome": "The reader accepts the report and checks its version.",
+        "owner_group": "DEMO",
+        "lane": "DEMO",
+        "class": "feature",
+        "permanence": "reversible",
+        "lane_policy": "standard",
+        "repositories": [name],
+        "acceptance": [
+            {"gate_id": "version", "kind": "command", "required_verification": "verified_exact"}
+        ],
+        "edges": [],
+        "requires": {"estimate_hours": 1, "isolation": "shared", "resource_class": "light"},
+        "intake": {"source": "request", "evidence_level": "A", "record_ref": "request:11"},
+    }
+    row = {
+        "repository": name,
+        "base": base,
+        "canonical_base": base,
+        "base_tree": base_tree,
+        "tree": tree,
+        "commit": revision,
+        "trailers": ["Reviewed: yes"],
+    }
+    reviewer = {"provider": "review", "model_id": "reader", "session_id": "session-1"}
+    author = {"provider": "build", "model_id": "builder", "session_id": "session-2"}
+    landing = {"provider": "land", "model_id": "lander", "session_id": "session-3"}
+    predicate = {
+        "item_id": item,
+        "work": [row],
+        "gates": [{"gate_id": "version", "status": "pass"}],
+        "reviews": [
+            {
+                "seat": "reviewer",
+                "vendor": "review",
+                "transcripts": [reviewer],
+                "disposition": "verified_exact",
+                "qualification": None,
+            }
+        ],
+        "segments": [
+            {
+                "seat": "author",
+                "vendor": "build",
+                "host": "local",
+                "transcripts": [author],
+                "started_at_utc": "2026-12-30T09:00:00Z",
+                "ended_at_utc": "2026-12-30T09:30:00Z",
+                "ended_by": "submitted",
+            }
+        ],
+        "landing": {
+            "lander_seat": "lander",
+            "landed_at_utc": "2026-12-30T10:00:00.123456Z",
+            "remote_sync_status": "local_only",
+            "scratch_reaped_bytes_remaining": 0,
+            "transcripts": [landing],
+        },
+        "event_chain_head": sha256("event head"),
+        "artifacts": [],
+        "publications": [],
+        "delivery": None,
+    }
+    statement = {
+        "_type": "https://in-toto.io/Statement/v1",
+        "predicateType": "https://anulum.li/schemas/ordinantia/completion_receipt/v1",
+        "subject": [{"name": item, "digest": {"sha256": sha256(f"bundle for {revision}")}}],
+        "predicate": predicate,
+    }
+    register = {
+        "registry": "repositories",
+        "schema_version": "1.0",
+        "repositories": [registration(name, f"https://github.com/{REPOSITORY}.git")],
+    }
+    case = Completion(definition, statement, register)
+    case.bind_review()
+    return case
+
+
+def second_item(case: Completion) -> Completion:
+    """Make a second item under the same key, with its own review."""
+    item = replace(case, definition=deepcopy(case.definition), statement=deepcopy(case.statement))
+    item.definition["id"] = "TEST-2"
+    item.statement["predicate"]["item_id"] = "TEST-2"
+    item.statement["subject"][0]["name"] = "TEST-2"
+    item.bind_review()
+    return item
+
+
+def release_arguments(release: Release, folder: Path) -> list[str]:
+    """Write the files of a release and return the arguments of the command."""
+    folder.mkdir()
+    arguments = ["release-export", "--root", str(release.tree.path), "--claims", CLAIMS]
+    for name in (
+        "audit",
+        "lock",
+        "jobs",
+        "snapshot",
+        "profile",
+        "registry",
+        "standards_profile",
+        "service_key",
+        "repositories",
+    ):
+        data = getattr(release.files, name)
+        if data is not None:
+            (folder / name).write_bytes(data)
+            arguments += [f"--{name.replace('_', '-')}", str(folder / name)]
+    for name, files in (
+        ("receipt", release.files.receipts),
+        ("definition", release.files.definitions),
+    ):
+        for index, raw in enumerate(files):
+            path = folder / f"{name}-{index}"
+            path.write_bytes(raw)
+            arguments += [f"--{name}", str(path)]
+    return arguments
 
 
 def _lock(audit: Mapping[str, Any], packs: tuple[StandardPack, ...], parts: Parts) -> bytes:
@@ -270,6 +509,7 @@ def build_release(root: Path, parts: Parts | None = None) -> Release:
     """Commit and audit one release, tag it when asked, and return the files an export reads."""
     parts = parts or Parts()
     repository = GitRepository.create(root)
+    repository.git_command("commit", "--allow-empty", "-m", "test: establish the base of the work")
     sources = {**SOURCES, **parts.sources}
     sources[CLAIMS] = json.dumps(
         {"schema_version": "rigor.release.claims.v1", "claims": parts.claims}
@@ -279,6 +519,13 @@ def build_release(root: Path, parts: Parts | None = None) -> Release:
     for name, text in sources.items():
         repository.write_text(name, text)
     revision = repository.commit()
+    if parts.with_merge:
+        side = repository.git_command(
+            "commit-tree", "HEAD^^{tree}", "-p", "HEAD^", "-m", "test: a second parent"
+        ).stdout.strip()
+        repository.git_command("merge", "--no-ff", "--no-edit", side)
+        repository.git_command("commit", "--allow-empty", "-m", "test: work after the merge")
+        revision = repository.git_command("rev-parse", "HEAD").stdout.strip()
     if parts.tag is not None:
         repository.git_command("tag", "--annotate", "--message", "release", parts.tag)
     tree = read_committed_tree(GitRunner(), parts.name, root, RepoKind.FLAGSHIP)
@@ -332,7 +579,7 @@ def build_release(root: Path, parts: Parts | None = None) -> Release:
         ).encode(),
         profile=profile_data,
         registry=registry_bytes(REGISTRY),
-        receipts=(b'{"b": 1, "a": 2}',),
         standards_profile=claimed,
+        **completion(repository, revision).inputs(),
     )
     return Release(repository, tree, files)

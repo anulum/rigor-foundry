@@ -21,7 +21,8 @@ rigor release-export --root CHECKOUT \
   --claims conformance/claims.json --audit STANDARDS.json --lock LOCK.json \
   --snapshot snapshot.json --jobs ci-jobs.json --profile PROFILE.json \
   --registry REGISTRY.json --standards-profile STANDARDS_PROFILE.json \
-  --receipt RECEIPT.json --output INPUT.json
+  --service-key SERVICE.json --repositories repositories.json \
+  --receipt RECEIPT.json --definition ITEM.json --output INPUT.json
 ```
 
 | Argument | File |
@@ -31,7 +32,43 @@ rigor release-export --root CHECKOUT \
 | lock | The file that `rigor profile-lock` writes, an EffectiveProfileLock of schema 1.2. The repository, its kind and the digests of profile and registry must be those of the audit, and its tools those of the audit's adapter locks |
 | snapshot, jobs | Both files of `tools/capture_release_facts.py` for that commit |
 | profile, registry, standards-profile | The same files that the audit read. Leave standards-profile out when the audit had none |
-| receipt | Completion receipt. Repeat the argument for several |
+| receipt | A signed `completion_receipt.v1`. Supply one for each item |
+| definition | The corresponding `work_item.v1`. Repeat for each item in any order |
+| service-key | Public `gotm-key-bundle.v1` of the `uwg_service` that signed the receipts |
+| repositories | The repository register `registries/repositories.json`, distinct from the standards registry |
+
+Run `standards-audit` with `--dry-run`. Only a rehearsal can use these inputs. The caller
+names the key and the register. Their digests identify what the command read. They
+establish neither the authority of that key nor the independence of the register.
+Production needs separate evidence of the release and an independent root of trust,
+including checks of delegation, validity and revocation.
+
+Both Ed25519 and ML-DSA-65 signatures must cover the same canonical statement. The
+single subject gives the item id and candidate digest. The signed review record binds
+that candidate to the digest of the definition without `definition_sha256`. If the
+definition carries its own digest, that value must agree. There must be one final
+review at or above every required level, a pass for every acceptance gate and no
+failed extra gate. Two receipts for the same item stop the export.
+
+The capture must match one registered Git remote exactly by owner and repository
+name, including case. Each receipt must include work for that repository. Other
+targets must have their own exact `repo_key` in the definition and the register.
+A null remote stays local. The command prints only the number of other repositories
+whose histories still need checking.
+
+For the audited repository, the command checks the tree of each named commit in
+Git and requires the canonical base to be an ancestor. Work may start in another
+checkout, at a commit that this history does not hold. The receipt then has to name
+the tree of that working base. In every case it must be the tree of the canonical base. A
+shallow history or a graft stops the export. The reader accepts full Git identifiers
+of either length. The repository audit currently requires SHA-1.
+
+No earlier release or tag establishes coverage. The count of uncovered commits
+therefore starts at **all roots** reachable from the audited commit and includes
+that commit and both sides of every merge. Only a commit explicitly named as work
+counts as covered. The command prints the count and then each uncovered id on its
+own line. Review these gaps even when the command succeeds. They stay out of the
+six documents.
 
 Exit 0 writes the file and prints the status of every claim with its reason. Exit 2 writes
 nothing and says why. The export is refused when the files name different commits or
@@ -113,10 +150,10 @@ SHA-256. Use the same repository and full Git commit ID throughout.
 | settings_snapshot | The settings snapshot of the same repository and commit, in the second form or the third. It has to agree with visibility. Required for a public LicenseRef project |
 | date | ISO calendar date |
 | deployable_and_sellable | Boolean regulatory trigger |
-| rehearsal | Boolean. True when a standard pack of the lock has no production signature |
+| rehearsal | Boolean. The exporter accepts only dry runs and writes `true` |
 | targets | The external standards that the repository holds only as targets, each by its public name, with `open` or `not applicable yet`. COMPLIANCE.md lists them after its table and states none of them as reached. A target that was reached is a claim with its proof. The release exporter takes them from the publication block of the audit result |
-| inputs | Written by the release exporter: the SHA-256 of each file that it read, by its argument, such as `audit_sha256`. A file that the audit did not have is null, and the receipts have their own key. The generator does not read `inputs`. The statement binds it with the digest of the whole document |
-| receipts | Nonempty array of completion receipt digests |
+| inputs | The exporter records the SHA-256 of the raw files, including `service_key_sha256`, `repositories_sha256` and `definition_1_sha256`, `definition_2_sha256` and so on in argument order. An absent optional file has a null digest. The statement binds `inputs` through the digest of the whole document |
+| receipts | Nonempty array of SHA-256 digests of the canonical JSON receipts, in argument order |
 | lock | Complete serialised EffectiveProfileLock |
 | scan | Object with repository, revision, lock_digest and claims |
 | ci | Object keyed by control for exactly the CI-backed claims |
