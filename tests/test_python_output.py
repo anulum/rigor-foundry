@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Python process-output lexical resolution tests
@@ -10,7 +10,10 @@
 from __future__ import annotations
 
 import ast
+import cProfile
 import textwrap
+
+import pytest
 
 from rigor_foundry.python_output import print_lines
 
@@ -182,3 +185,92 @@ def test_builtin_module_alias_lexical_scopes() -> None:
     ) == (6,)
     if _pep695_supported():
         assert _lines("def generic[runtime]():\n    runtime.print('type parameter')\n") == ()
+
+
+@pytest.mark.parametrize(
+    "binding",
+    [
+        "(first, [print]) = values",
+        "print: object = values",
+        "print += values",
+        "(print := values)",
+        "for print in values: pass",
+        "with values as print: pass",
+        "with values, values as print: pass",
+        "try: pass\nexcept ValueError as print: pass",
+        "match values:\n    case [*print]: pass",
+        "match values:\n    case {'a': 1, **print}: pass",
+        "def print(): pass",
+        "class print: pass",
+        "import runtime as print",
+        "import print.parts",
+        "from runtime import output as print",
+        "del print",
+    ],
+)
+def test_every_binding_of_a_scope_hides_the_builtin(binding: str) -> None:
+    """A module or function that binds the name in any way no longer calls the builtin."""
+    call = "print('local')"
+    function = "def output(values):\n" + textwrap.indent(f"{binding}\n{call}", "    ")
+    assert _lines(f"{binding}\n{call}\n") == ()
+    assert _lines(function) == ()
+    assert _lines(f"{binding.replace('print', 'other')}\n{call}\n") == (binding.count("\n") + 2,)
+
+
+def test_assignment_to_an_attribute_or_an_item_binds_no_name() -> None:
+    """Only a plain name hides the builtin; ``values.print`` and ``values['print']`` do not."""
+    assert _lines("values.print = str\nvalues['print'] = str\nprint('builtin')\n") == (3,)
+
+
+def test_global_outweighs_an_import_in_the_same_function() -> None:
+    """A name declared ``global`` is looked up in the module, whatever the function imports."""
+    source = (
+        "def output():\n    global show\n    from builtins import print as show\n    show(1)\n"
+    )
+    assert _lines(source) == ()
+    assert _lines("from builtins import print as show\n" + source) == (5,)
+
+
+def test_import_beside_another_binding_and_in_an_outer_scope() -> None:
+    """One other binding outweighs an import, and ``nonlocal`` hands an import outwards."""
+    assert _lines("from builtins import print as show\nshow = str\nshow('local')\n") == ()
+    assert _lines(
+        """
+            def output():
+                from builtins import print as show
+                show('explicit')
+            def replaced():
+                from builtins import print as show
+                show = str
+                show('local')
+            def parameter(show):
+                from builtins import print as show
+                show('parameter')
+            def outer():
+                show = str
+                def inner():
+                    nonlocal show
+                    from builtins import print as show
+                    show('handed outwards')
+                def reader():
+                    nonlocal show
+                    show('closure')
+            """
+    ) == (4, 17)
+
+
+def _visited_children(source: str) -> int:
+    """Count how often the analysis asks for the children of a syntax node."""
+    profile = cProfile.Profile()
+    assert profile.runcall(print_lines, ast.parse(source))
+    return sum(
+        entry.callcount
+        for entry in profile.getstats()
+        if entry.code is ast.iter_child_nodes.__code__
+    )
+
+
+def test_work_grows_with_the_file_and_not_with_calls_times_scope() -> None:
+    """Twice the calls in one large function cost about twice the work, not four times."""
+    source = "def output(values):\n" + "    print(values)\n" * 200
+    assert _visited_children(source + "    print(values)\n" * 200) < 3 * _visited_children(source)

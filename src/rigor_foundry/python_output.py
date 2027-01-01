@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Python process-output lexical resolution
@@ -10,10 +10,12 @@
 from __future__ import annotations
 
 import ast
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
 
 _Comprehension = ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp
 _Function = ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
+_Owner = ast.Module | ast.ClassDef | _Function
+_Import = Callable[[ast.AST, str], bool]
 
 
 def bound_target_names(node: ast.expr) -> frozenset[str]:
@@ -86,113 +88,88 @@ def _bound_names(node: ast.AST) -> frozenset[str]:
     return frozenset()
 
 
-def _function_body(function: _Function) -> Sequence[ast.AST]:
-    """Return syntax evaluated in one function or lambda body."""
-    return (function.body,) if isinstance(function, ast.Lambda) else function.body
-
-
-def _builtin_print_aliases(body: Sequence[ast.AST]) -> frozenset[str]:
-    """Return explicit names imported from ``builtins.print`` in one scope."""
-    return frozenset(
-        alias.asname or "print"
-        for node in _scope_nodes(body)
-        if isinstance(node, ast.ImportFrom) and node.module == "builtins"
-        for alias in node.names
-        if alias.name == "print"
-    )
-
-
-def _builtin_module_aliases(body: Sequence[ast.AST]) -> frozenset[str]:
-    """Return explicit aliases introduced by ``import builtins`` in one scope."""
-    return frozenset(
-        alias.asname or "builtins"
-        for node in _scope_nodes(body)
-        if isinstance(node, ast.Import)
-        for alias in node.names
-        if alias.name == "builtins"
-    )
-
-
-def _module_bindings(tree: ast.Module) -> frozenset[str]:
-    """Return non-builtin-print names explicitly bound at module scope."""
-    aliases = _builtin_print_aliases(tree.body)
-    return frozenset(
-        name
-        for node in _scope_nodes(tree.body)
-        for name in _bound_names(node)
-        if not (
-            name in aliases
-            and isinstance(node, ast.ImportFrom)
-            and node.module == "builtins"
-            and any(
-                alias.name == "print" and (alias.asname or "print") == name for alias in node.names
-            )
+def _is_builtin_print_import(node: ast.AST, name: str) -> bool:
+    """Return whether one node explicitly imports builtin ``print`` under a name."""
+    return (
+        isinstance(node, ast.ImportFrom)
+        and node.module == "builtins"
+        and any(
+            alias.name == "print" and (alias.asname or "print") == name for alias in node.names
         )
     )
 
 
-def _module_binds_builtin_module(tree: ast.Module, name: str) -> bool:
-    """Return whether a module binding shadows one ``builtins`` module alias."""
-    return any(
-        name in _bound_names(node) and not _is_builtin_module_import(node, name)
-        for node in _scope_nodes(tree.body)
+def _is_builtin_module_import(node: ast.AST, name: str) -> bool:
+    """Return whether one node binds a name through ``import builtins``."""
+    return isinstance(node, ast.Import) and any(
+        alias.name == "builtins" and (alias.asname or "builtins") == name for alias in node.names
     )
 
 
-def _function_declaration(function: _Function, name: str) -> str | None:
-    """Return an explicit ``global`` or ``nonlocal`` declaration for one name."""
-    for node in _scope_nodes(_function_body(function)):
-        if isinstance(node, ast.Global) and name in node.names:
-            return "global"
-        if isinstance(node, ast.Nonlocal) and name in node.names:
-            return "nonlocal"
-    return None
+class _Scopes:
+    """The names that each lexical scope of one file binds and declares, read once.
 
+    Parameters
+    ----------
+    tree : ast.Module
+        The parsed file.
+    """
 
-def _function_binds(function: _Function, name: str) -> bool:
-    """Return whether Python resolves one name as local to the function."""
-    if _function_declaration(function, name) is not None:
-        return False
-    if name in _type_parameter_names(function):
-        return True
-    arguments = (*function.args.posonlyargs, *function.args.args, *function.args.kwonlyargs)
-    if any(argument.arg == name for argument in arguments):
-        return True
-    if function.args.vararg is not None and function.args.vararg.arg == name:
-        return True
-    if function.args.kwarg is not None and function.args.kwarg.arg == name:
-        return True
-    aliases = _builtin_print_aliases(_function_body(function))
-    return any(
-        name in _bound_names(node)
-        and not (
-            name in aliases
-            and isinstance(node, ast.ImportFrom)
-            and node.module == "builtins"
-            and any(
-                alias.name == "print" and (alias.asname or "print") == name for alias in node.names
-            )
+    def __init__(self, tree: ast.Module) -> None:
+        self.tree = tree
+        self.parents = {
+            child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)
+        }
+        self._binders: dict[_Owner, dict[str, list[ast.AST]]] = {}
+        self._declared: dict[_Owner, dict[str, str]] = {}
+
+    def enclosing(self, node: ast.AST) -> Iterator[tuple[ast.AST, ast.AST]]:
+        """Yield every node around one, from the inside, with the child that leads to it."""
+        below, current = node, self.parents.get(node)
+        while current is not None:
+            yield below, current
+            below, current = current, self.parents.get(current)
+
+    def _read(self, owner: _Owner) -> None:
+        """Read one scope: who binds each name, in source order, and what is declared."""
+        binders: dict[str, list[ast.AST]] = {}
+        declared: dict[str, str] = {}
+        body = (owner.body,) if isinstance(owner, ast.Lambda) else owner.body
+        for node in _scope_nodes(body):
+            for name in _bound_names(node):
+                binders.setdefault(name, []).append(node)
+            if isinstance(node, (ast.Global, ast.Nonlocal)):
+                for name in node.names:
+                    declared.setdefault(name, type(node).__name__.lower())
+        self._binders[owner] = binders
+        self._declared[owner] = declared
+
+    def binders(self, owner: _Owner, name: str) -> Sequence[ast.AST]:
+        """Return the nodes of a scope that bind one name, in the order of the scope."""
+        if owner not in self._binders:
+            self._read(owner)
+        return self._binders[owner].get(name, ())
+
+    def declaration(self, function: _Function, name: str) -> str | None:
+        """Return the first ``global`` or ``nonlocal`` declaration of a name in a function."""
+        if function not in self._declared:
+            self._read(function)
+        return self._declared[function].get(name)
+
+    def hands_to_module(self, scope: ast.AST, name: str) -> bool:
+        """Return whether a function declares a name ``global``, so that no scope between counts."""
+        return (
+            isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
+            and self.declaration(scope, name) == "global"
         )
-        for node in _scope_nodes(_function_body(function))
-    )
 
 
-def _function_binds_builtin_module(function: _Function, name: str) -> bool:
-    """Return whether a function binding shadows one ``builtins`` module alias."""
-    if _function_declaration(function, name) is not None:
-        return False
-    if name in _type_parameter_names(function):
-        return True
-    arguments = (*function.args.posonlyargs, *function.args.args, *function.args.kwonlyargs)
-    if any(argument.arg == name for argument in arguments):
-        return True
-    if function.args.vararg is not None and function.args.vararg.arg == name:
-        return True
-    if function.args.kwarg is not None and function.args.kwarg.arg == name:
-        return True
-    return any(
-        name in _bound_names(node) and not _is_builtin_module_import(node, name)
-        for node in _scope_nodes(_function_body(function))
+def _has_parameter(function: _Function, name: str) -> bool:
+    """Return whether a parameter or a type parameter of the function has the name."""
+    given = function.args
+    arguments = (*given.posonlyargs, *given.args, *given.kwonlyargs, given.vararg, given.kwarg)
+    return name in _type_parameter_names(function) or any(
+        argument is not None and argument.arg == name for argument in arguments
     )
 
 
@@ -226,155 +203,139 @@ def _comprehension_bindings(
     )
 
 
-def _is_builtin_print_import(node: ast.AST, name: str) -> bool:
-    """Return whether one node explicitly imports builtin ``print``."""
-    return (
-        isinstance(node, ast.ImportFrom)
-        and node.module == "builtins"
-        and any(
-            alias.name == "print" and (alias.asname or "print") == name for alias in node.names
-        )
-    )
-
-
-def _is_builtin_module_import(node: ast.AST, name: str) -> bool:
-    """Return whether one node binds a name through ``import builtins``."""
-    return isinstance(node, ast.Import) and any(
-        alias.name == "builtins" and (alias.asname or "builtins") == name for alias in node.names
-    )
-
-
 def _class_binding(
-    scope: ast.ClassDef, node: ast.AST, name: str, *, module_alias: bool = False
+    scopes: _Scopes, scope: ast.ClassDef, node: ast.AST, name: str, imports: _Import
 ) -> bool | None:
     """Return class-suite binding state established before one call."""
     state: bool | None = False if name in _type_parameter_names(scope) else None
     position = (getattr(node, "lineno", 0), getattr(node, "col_offset", 0))
-    for candidate in _scope_nodes(scope.body):
+    for candidate in scopes.binders(scope, name):
         candidate_position = (
             getattr(candidate, "lineno", 0),
             getattr(candidate, "col_offset", 0),
         )
-        if candidate_position >= position or name not in _bound_names(candidate):
-            continue
-        if isinstance(candidate, ast.Delete):
-            state = None
-        elif module_alias:
-            state = _is_builtin_module_import(candidate, name)
-        else:
-            state = _is_builtin_print_import(candidate, name)
+        if candidate_position < position:
+            state = None if isinstance(candidate, ast.Delete) else imports(candidate, name)
     return state
 
 
-def _function_scope_active(
-    scope: _Function, node: ast.AST, parents: dict[ast.AST, ast.AST]
-) -> bool:
-    """Return whether a call executes inside a function body, not its definition syntax."""
-    if isinstance(scope, ast.Lambda):
-        return _contains(node, scope.body, parents)
-    return any(_contains(node, statement, parents) for statement in scope.body)
+def _function_binding(
+    scopes: _Scopes, scope: _Function, name: str, imports: _Import
+) -> bool | None:
+    """Return whether the import alone binds a name in a function, or ``None`` without a binding."""
+    declared = scopes.declaration(scope, name)
+    if declared == "global":
+        return None
+    binders = scopes.binders(scope, name)
+    if declared is not None:
+        # The name lives in an outer function, and an import here gives it the meaning there.
+        return True if any(imports(node, name) for node in binders) else None
+    if _has_parameter(scope, name):
+        return False
+    return all(imports(node, name) for node in binders) if binders else None
 
 
-def _name_resolves_to_builtin_print(
-    name: str,
-    node: ast.AST,
-    parents: dict[ast.AST, ast.AST],
-    module_bindings: frozenset[str],
-    module_aliases: frozenset[str],
+def _executes(function: _Function, below: ast.AST) -> bool:
+    """Return whether a child of a function belongs to its body.
+
+    Only a body holds statements. Defaults, decorators and annotations run in the scope outside.
+    """
+    return (
+        below is function.body if isinstance(function, ast.Lambda) else isinstance(below, ast.stmt)
+    )
+
+
+def _scope_binding(
+    scopes: _Scopes, scope: ast.AST, below: ast.AST, node: ast.AST, name: str, imports: _Import
+) -> tuple[bool, bool | None]:
+    """Return whether a call runs in a scope, and whether the import alone binds its name there."""
+    if isinstance(scope, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+        bindings = _comprehension_bindings(scope, node, scopes.parents)
+        return bindings is not None, False if bindings and name in bindings else None
+    if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+        if _executes(scope, below):
+            return True, _function_binding(scopes, scope, name, imports)
+    elif isinstance(scope, ast.ClassDef):
+        return True, _class_binding(scopes, scope, node, name, imports)
+    return False, None
+
+
+def _resolves(
+    scopes: _Scopes, name: str, node: ast.AST, imports: _Import, *, builtin: bool
 ) -> bool:
-    """Return whether one lexical name resolves to builtin ``print``."""
-    current = parents.get(node)
+    """Return whether a called name means what ``imports`` recognises.
+
+    ``builtin`` says whether the name has that meaning where no scope binds it. A class suite
+    is seen only by the code directly in it, not by the functions and comprehensions inside.
+    """
     class_visible = True
-    while current is not None:
-        if isinstance(current, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
-            bindings = _comprehension_bindings(current, node, parents)
-            if bindings is not None:
-                if name in bindings:
-                    return False
-                class_visible = False
-        elif isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
-            if _function_scope_active(current, node, parents):
-                declaration = _function_declaration(current, name)
-                if declaration == "global":
-                    break
-                aliases = _builtin_print_aliases(_function_body(current))
-                if name in aliases and not _function_binds(current, name):
-                    return True
-                if _function_binds(current, name):
-                    return False
-                class_visible = False
-        elif isinstance(current, ast.ClassDef):
-            if class_visible:
-                binding = _class_binding(current, node, name)
-                if binding is not None:
-                    return binding
-            class_visible = False
-        current = parents.get(current)
-    return (name == "print" or name in module_aliases) and name not in module_bindings
+    for below, scope in scopes.enclosing(node):
+        if isinstance(scope, ast.ClassDef) and not class_visible:
+            continue
+        entered, binding = _scope_binding(scopes, scope, below, node, name, imports)
+        if binding is not None:
+            return binding
+        class_visible = class_visible and not entered
+        if entered and scopes.hands_to_module(scope, name):
+            break
+    binders = scopes.binders(scopes.tree, name)
+    return (builtin or bool(binders)) and all(imports(item, name) for item in binders)
 
 
-def _name_resolves_to_builtin_module(
-    name: str,
-    node: ast.AST,
-    tree: ast.Module,
-    parents: dict[ast.AST, ast.AST],
-    module_aliases: frozenset[str],
-) -> bool:
-    """Return whether one lexical name resolves to the ``builtins`` module."""
-    current = parents.get(node)
-    class_visible = True
-    while current is not None:
-        if isinstance(current, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
-            bindings = _comprehension_bindings(current, node, parents)
-            if bindings is not None:
-                if name in bindings:
-                    return False
-                class_visible = False
-        elif isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
-            if _function_scope_active(current, node, parents):
-                declaration = _function_declaration(current, name)
-                if declaration == "global":
-                    break
-                aliases = _builtin_module_aliases(_function_body(current))
-                if name in aliases and not _function_binds_builtin_module(current, name):
-                    return True
-                if _function_binds_builtin_module(current, name):
-                    return False
-                class_visible = False
-        elif isinstance(current, ast.ClassDef):
-            if class_visible:
-                binding = _class_binding(current, node, name, module_alias=True)
-                if binding is not None:
-                    return binding
-            class_visible = False
-        current = parents.get(current)
-    return name in module_aliases and not _module_binds_builtin_module(tree, name)
+def _imported_names(tree: ast.Module) -> tuple[frozenset[str], frozenset[str]]:
+    """Return the names that any import of the file gives to ``print`` and to ``builtins``."""
+    functions: set[str] = set()
+    modules: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "builtins":
+            functions.update(
+                alias.asname or "print" for alias in node.names if alias.name == "print"
+            )
+        elif isinstance(node, ast.Import):
+            modules.update(
+                alias.asname or "builtins" for alias in node.names if alias.name == "builtins"
+            )
+    return frozenset(functions), frozenset(modules)
 
 
 def print_lines(tree: ast.Module) -> tuple[int, ...]:
-    """Return calls that resolve to builtin print rather than a lexical binding."""
-    module_bindings = _module_bindings(tree)
-    module_aliases = _builtin_print_aliases(tree.body)
-    builtins_aliases = _builtin_module_aliases(tree.body)
-    parents = {
-        child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)
-    }
+    """Return the lines of the calls that reach builtin ``print``.
+
+    A name reaches the function only as ``print`` or under a name that an import somewhere in
+    the file gives it. The scopes are read for such calls alone, and each scope once, so the
+    work grows with the size of the file and not with its calls times its scopes.
+
+    Parameters
+    ----------
+    tree : ast.Module
+        The parsed file.
+
+    Returns
+    -------
+    tuple[int, ...]
+        The lines in ascending order, each once. A call whose name a scope binds to
+        something else is left out.
+    """
+    functions, modules = _imported_names(tree)
+    functions |= {"print"}
+    scopes: _Scopes | None = None
     lines: set[int] = set()
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
-        if (
-            isinstance(node.func, ast.Attribute)
-            and isinstance(node.func.value, ast.Name)
-            and _name_resolves_to_builtin_module(
-                node.func.value.id, node, tree, parents, builtins_aliases
-            )
-            and node.func.attr == "print"
+        called = node.func
+        if isinstance(called, ast.Name) and called.id in functions:
+            name, imports, builtin = called.id, _is_builtin_print_import, called.id == "print"
+        elif (
+            isinstance(called, ast.Attribute)
+            and called.attr == "print"
+            and isinstance(called.value, ast.Name)
+            and called.value.id in modules
         ):
-            lines.add(node.lineno)
+            name, imports, builtin = called.value.id, _is_builtin_module_import, False
+        else:
             continue
-        if isinstance(node.func, ast.Name) and _name_resolves_to_builtin_print(
-            node.func.id, node, parents, module_bindings, module_aliases
-        ):
+        scopes = scopes or _Scopes(tree)
+        if _resolves(scopes, name, node, imports, builtin=builtin):
             lines.add(node.lineno)
     return tuple(sorted(lines))

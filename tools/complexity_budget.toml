@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — recorded complexity ceilings
@@ -252,8 +252,6 @@ prepare_protected_file_publication = 18
 
 [ceilings."src/rigor_foundry/python_output.py"]
 _bound_names = 12
-_name_resolves_to_builtin_module = 13
-_name_resolves_to_builtin_print = 13
 
 [ceilings."src/rigor_foundry/quality_projection_v3.py"]
 validate_quality_projection = 13
