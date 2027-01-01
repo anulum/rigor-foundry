@@ -143,6 +143,15 @@ python -m pytest tests/test_cli.py --randomly-seed=51500268987 --randomly-dont-r
 The Windows and macOS jobs run in the order of the files. Their command switches the plugin off,
 so an environment that holds it gives the same order.
 
+The unit tests of the editor run in a random order too, on every system and before each commit.
+The runner of Node changes the order of the files and of the tests in each file, and prints
+`Randomized test order seed` with the number. To repeat an order, give it that number in
+`editors/vscode`, after `npm run compile`:
+
+```bash
+node --experimental-test-module-mocks --test --test-random-seed=2881004673 out/test/unit/*.test.js
+```
+
 ## Declared types at run time
 
 The job `test-types` runs every partition a second time on Python 3.12, with
