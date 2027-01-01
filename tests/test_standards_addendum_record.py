@@ -72,6 +72,7 @@ REVIEWED_CLOSURE = (
     "lockfile_model",
     "model_primitives",
     "models",
+    "path_presence",
     "policy_models",
     "project_profile",
     "protocol_fields",

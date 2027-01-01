@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — CRA component-evidence storage
@@ -38,6 +38,7 @@ from .cra_store import (
     _write_once_or_verify,
 )
 from .internal_storage import exclusive_lock
+from .path_presence import entry_exists
 
 MAX_COMPONENT_EVIDENCE_RECORD_BYTES = 32 * 1024 * 1024
 
@@ -59,7 +60,7 @@ def _component_evidence_records(
     digest_name: str,
 ) -> tuple[_Record, ...]:
     """Replay component evidence through the stable import-file boundary."""
-    if not directory.exists():
+    if not entry_exists(directory):
         return ()
     _safe_directory(directory, label="CRA component-evidence record directory")
     records: list[_Record] = []

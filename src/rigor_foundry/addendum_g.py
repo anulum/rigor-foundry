@@ -46,6 +46,7 @@ from .git_provenance import GitRunner
 from .language_capabilities import language_titles
 from .line_numbers import text_lines
 from .model_primitives import require_digest
+from .path_presence import entry_exists
 from .public_licence import (
     captured_visibility,
     declared_licence_texts,
@@ -628,7 +629,7 @@ _REFUSED: Final = "the input or the destination is refused"
 
 def _require_new_folder(root: Path, output: Path) -> None:
     """Refuse a destination that exists or lies in the checkout."""
-    if output.exists() or output.is_symlink() or output.resolve().is_relative_to(root.resolve()):
+    if entry_exists(output) or output.resolve().is_relative_to(root.resolve()):
         raise ValueError("new external directory required")
 
 

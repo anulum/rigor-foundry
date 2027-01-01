@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — private project-memory generation store
@@ -21,6 +21,7 @@ from .internal_storage import (
     resolve_ignored_path,
     write_new_text,
 )
+from .path_presence import entry_exists
 from .project_memory_models import ProjectMemoryManifest, ProjectMemoryRecord
 from .project_memory_primitives import (
     PROJECT_MEMORY_MAX_CONTENT_BYTES,
@@ -299,7 +300,7 @@ def _validate_transition(
 
 def _retain_history_manifest(path: Path, payload: bytes) -> None:
     """Create one immutable history object or accept only byte-identical retry."""
-    if path.exists() or path.is_symlink():
+    if entry_exists(path):
         observed = _read_private_file(
             path,
             label="project-memory history manifest",
@@ -358,7 +359,7 @@ def commit_project_memory_generation(
     _ensure_directory(manifests, "project-memory manifest-history directory")
     with exclusive_lock(root / PROJECT_MEMORY_LOCK):
         current_path = root / PROJECT_MEMORY_MANIFEST
-        if current_path.exists() or current_path.is_symlink():
+        if entry_exists(current_path):
             previous = _load_manifest(current_path, "current project-memory manifest")
             previous_history = _history_path(root, previous)
             if (

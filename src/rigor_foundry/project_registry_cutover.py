@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — project registry consumer cutover
@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from .internal_storage import atomic_replace_text, exclusive_lock, fsync_directory, write_new_text
+from .path_presence import entry_exists
 from .project_record_survey import RecordFoldersInvalid, survey_record_folders
 from .project_registry_models import (
     PROJECT_REGISTRY_MAX_BYTES,
@@ -93,7 +94,7 @@ def _resolve_path(root: Path, relative: str, label: str) -> Path:
 
 
 def _read_optional(path: Path, maximum: int, label: str) -> bytes | None:
-    if not path.exists() and not path.is_symlink():
+    if not entry_exists(path):
         return None
     descriptor: int | None = None
     try:
@@ -514,7 +515,7 @@ def apply_project_registry_cutover(
     transactions = _validate_root(transaction_root, "transaction root", owner_only=True)
     registry_target = _resolve_path(root, registry_path, "registry path")
     transaction_directory = _transaction_directory(transactions, plan)
-    if transaction_directory.exists():
+    if entry_exists(transaction_directory):
         raise ProjectRegistryCutoverInvalid("transaction generation already has a snapshot")
     consumer_paths = tuple(
         _resolve_path(root, update.output.target_path, "consumer path") for update in plan.updates

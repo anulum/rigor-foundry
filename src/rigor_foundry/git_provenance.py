@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — trusted Git executable provenance
@@ -28,6 +28,7 @@ from .audit_primitives import (
     require_string,
 )
 from .git_isolation import NO_CONNECTION, isolated
+from .path_presence import entry_exists
 from .stable_reads import require_no_follow_descriptor_traversal
 from .trusted_executable import (
     ExecutableSnapshot,
@@ -407,7 +408,7 @@ class GitRunner:
                 raise RuntimeError("configured Git trust root is not native to this platform")
             for executable_name in executable_names:
                 candidate = root / executable_name
-                if candidate.exists() or candidate.is_symlink():
+                if entry_exists(candidate):
                     return self._validate_path(root, executable_name)
         raise RuntimeError("Git executable is unavailable below configured trusted roots")
 
@@ -750,10 +751,10 @@ class GitRunner:
         """
         self._reject_protected_config_overrides(arguments)
         hooks = Path(self.provenance.trusted_root) / ".rigor-foundry-disabled-hooks"
-        if hooks.exists() or hooks.is_symlink():
+        if entry_exists(hooks):
             raise RuntimeError("reserved disabled-hooks path exists inside Git trust root")
         signer = Path(self.provenance.trusted_root) / ".rigor-foundry-disabled-signer"
-        if signer.exists() or signer.is_symlink():
+        if entry_exists(signer):
             raise RuntimeError("reserved disabled-signer path exists inside Git trust root")
         hooks_path = str(hooks)
         # Signature programs named by the repository's configuration never run; a
@@ -805,7 +806,7 @@ class GitRunner:
         """
         for value in self.policy.trusted_roots:
             root = Path(value)
-            if (root / name).exists() or (root / name).is_symlink():
+            if entry_exists(root / name):
                 try:
                     return self._validate_path(root, Path(name))[0]
                 except RuntimeError:

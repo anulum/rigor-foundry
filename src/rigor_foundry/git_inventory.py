@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Git-tracked repository inventory
@@ -23,6 +23,7 @@ from .lockfile_kinds import (
     is_npm_tarball_path,
     is_python_archive_lockfile_path,
 )
+from .path_presence import entry_exists
 from .stable_reads import (
     MAX_TEXT_BYTES,
     StableGitRead,
@@ -443,19 +444,7 @@ def _read_tracked_file(
         )
     if absolute.is_symlink():
         raise RuntimeError(f"tracked regular file is a symlink: {relative}")
-    if not absolute.exists():
-        return TrackedFile(
-            path=relative,
-            absolute_path=absolute,
-            text=None,
-            content_kind="missing",
-            byte_size=0,
-            content_digest=hashlib.sha256(b"").hexdigest(),
-            git_mode=entry.git_mode,
-            object_id=entry.object_id,
-            scanned_blob_id=None,
-        )
-    if not absolute.is_file():
+    if not entry_exists(absolute) or not absolute.is_file():
         return TrackedFile(
             path=relative,
             absolute_path=absolute,

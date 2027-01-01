@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — public CLI rejection routing tests
@@ -251,3 +251,16 @@ def test_cli_rejects_invalid_outputs_reviews_selection_and_weaker_mode(
         == 2
     )
     assert "cannot weaken repository enforcement" in capsys.readouterr().err
+
+
+def test_gate_refuses_a_review_ledger_that_is_no_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A folder in the place of the ledger is not the same as a repository without reviews."""
+    repository = cli_repository(tmp_path / "repository")
+    arguments = ["gate", "--root", str(repository.root), "--policy", POLICY]
+    assert main(arguments) in {0, 1}
+    assert "passed" in json.loads(capsys.readouterr().out)
+    (repository.root / "docs/internal/audit/reviews.json").mkdir(parents=True)
+    assert main(arguments) == 2
+    assert "cannot read audit reviews" in capsys.readouterr().err

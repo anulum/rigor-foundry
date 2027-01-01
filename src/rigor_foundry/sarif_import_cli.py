@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — the import-sarif and verify-import commands of the public CLI
@@ -18,6 +18,7 @@ from pathlib import Path
 from .cli_parsers import SubParsers
 from .git_inventory import GitInventory, load_git_inventory
 from .git_provenance import GitTrustPolicy
+from .path_presence import entry_exists
 from .safe_output import write_new_output
 from .sarif_import import import_executed_sarif, import_sarif
 from .sarif_import_binding import verify_executed_binding, verify_executed_import
@@ -78,7 +79,7 @@ def _execute(args: argparse.Namespace, inventory: GitInventory) -> int:
     if args.output.resolve() == args.binding_output.resolve():
         raise ValueError("--output and --binding-output must be two different paths")
     for path in (args.output, args.binding_output):
-        if path.exists() or path.is_symlink():
+        if entry_exists(path):
             raise ValueError(f"the output path already exists: {path}")
     profile = import_profile_by_name(args.execute)
     run = run_import_profile(

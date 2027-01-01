@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Repository validation primitives
@@ -16,6 +16,7 @@ from contextvars import ContextVar
 from pathlib import Path
 
 from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.path_presence import entry_exists
 from tools.command_limit import COMMAND_SECONDS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -119,9 +120,7 @@ def visible_files(root: Path = ROOT) -> tuple[Path, ...]:
         detail = result.stderr.strip() or "Git inventory failed"
         raise RepositoryError(detail)
     paths = (
-        Path(value)
-        for value in result.stdout.split("\0")
-        if value and ((root / value).exists() or (root / value).is_symlink())
+        Path(value) for value in result.stdout.split("\0") if value and entry_exists(root / value)
     )
     return tuple(sorted(paths, key=lambda path: path.as_posix()))
 

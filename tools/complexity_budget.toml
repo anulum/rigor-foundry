@@ -123,7 +123,7 @@ scan_journal_tail_v21 = 13
 evaluate_enforcement = 14
 
 [ceilings."src/rigor_foundry/git_inventory.py"]
-_read_tracked_file = 14
+_read_tracked_file = 13
 
 [ceilings."src/rigor_foundry/git_provenance.py"]
 "GitRunner._execute" = 11

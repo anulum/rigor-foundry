@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — safe append-only CRA repository storage
@@ -38,6 +38,7 @@ from .internal_storage import (
     write_new_text,
 )
 from .model_primitives import require_identifier
+from .path_presence import entry_exists
 from .stable_reads import StableReadError, open_directory_no_follow, read_stable_regular_file_at
 from .version import __version__
 
@@ -153,7 +154,7 @@ def _parse_records(
     digest_name: str,
 ) -> tuple[_Record, ...]:
     """Parse every JSON record and bind its filename to its embedded digest."""
-    if not directory.exists():
+    if not entry_exists(directory):
         return ()
     _safe_directory(directory, label="CRA record directory")
     records: list[_Record] = []
@@ -314,7 +315,7 @@ class CraRepository:
         repository = repository_root.resolve(strict=True)
         registration = ProductRegistration.from_dict(registration.to_dict())
         storage = resolve_ignored_path(repository, _ROOT, label="CRA storage")
-        if storage.exists():
+        if entry_exists(storage):
             raise ValueError("CRA storage already exists")
         _mkdir(storage.parent)
         os.mkdir(storage, 0o700)

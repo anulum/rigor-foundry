@@ -17,6 +17,7 @@ from .cli_parsers import SubParsers
 from .enforcement import evaluate_enforcement
 from .git_trust_cli import add_git_trust_arguments, git_trust_policy
 from .models import reviews_from_path
+from .path_presence import entry_exists
 from .render_output import json_document
 from .rule_maturity import RuleMaturityReport
 from .safe_output import write_new_output
@@ -38,7 +39,7 @@ def _gate_command(args: argparse.Namespace) -> int:
     if ranks[requested_mode] < ranks[policy.enforcement_mode]:
         raise ValueError("command-line mode cannot weaken repository enforcement")
     ledger_path = args.review or repository / policy.review_ledger
-    if ledger_path.is_file():
+    if entry_exists(ledger_path):
         reviews = reviews_from_path(ledger_path)
     else:
         reviews = ()

@@ -32,6 +32,7 @@ from .git_provenance import GitRunner
 from .hosted_jobs import HostedRuns, parse_hosted_runs
 from .jcs import load_json_document
 from .language_capabilities import LanguageName
+from .path_presence import entry_exists
 from .release_claims import ClaimFacts, DerivedClaim, derive_claim, parse_release_claims
 from .release_identity import project_key
 from .settings_snapshot import parse_snapshot_source
@@ -263,7 +264,7 @@ def _history(tree: CommittedTree) -> tuple[dict[str, str], dict[str, list[str]]]
     ).stdout
     shallow, location = facts.decode("utf-8").splitlines()
     grafts = tree.path / location
-    if shallow != "false" or grafts.exists() or grafts.is_symlink():
+    if shallow != "false" or entry_exists(grafts):
         raise ReleaseExportError("receipt coverage requires full history without grafts")
     # Request the root tree objects as well as the ids in commit headers. Missing
     # objects must stop the walk. The runner disables replacements and lazy fetches.

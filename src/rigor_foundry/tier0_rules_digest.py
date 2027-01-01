@@ -27,6 +27,7 @@ RULE_MODULES: Final = (
     "language_capabilities",
     "line_numbers",
     "model_primitives",
+    "path_presence",
     "release_commit",
     "release_identity",
     "same_repository_signer",
