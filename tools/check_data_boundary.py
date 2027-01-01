@@ -18,16 +18,28 @@ from tools._repository import ROOT, redacted_guard_exit_code
 
 _NETWORK_MODULES = frozenset(
     {
+        "_socket",
+        "_ssl",
         "aiohttp",
+        "asyncio",
         "ftplib",
         "http",
         "httpx",
+        "imaplib",
+        "nntplib",
+        "poplib",
         "requests",
         "smtplib",
         "socket",
+        "socketserver",
+        "ssl",
         "telnetlib",
         "urllib",
+        "urllib3",
+        "webbrowser",
         "websockets",
+        "wsgiref",
+        "xmlrpc",
     }
 )
 _ALLOWED_RUNTIME_DEPENDENCIES = ("cryptography>=50,<52", "PyYAML>=6.0.3,<7")

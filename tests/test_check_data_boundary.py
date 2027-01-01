@@ -77,10 +77,16 @@ def test_approved_yaml_runtime_does_not_authorise_network_imports(tmp_path: Path
 @pytest.mark.parametrize(
     ("source", "module"),
     [
+        ("import _socket\n", "_socket"),
+        ("import _ssl\n", "_ssl"),
         ("import aiohttp\n", "aiohttp"),
+        ("import asyncio.streams\n", "asyncio"),
         ("import ftplib\n", "ftplib"),
         ("from http import client\n", "http"),
         ("import httpx as client\n", "httpx"),
+        ("import imaplib\n", "imaplib"),
+        ("import nntplib\n", "nntplib"),
+        ("import poplib\n", "poplib"),
         ("import requests\n", "requests"),
         ("import smtplib\n", "smtplib"),
         ("def late():\n    import socket\n", "socket"),
@@ -93,9 +99,15 @@ def test_approved_yaml_runtime_does_not_authorise_network_imports(tmp_path: Path
         ("try:\n    pass\nfinally:\n    import socket\n", "socket"),
         ("match one:\n    case 1:\n        import socket\n", "socket"),
         ("import ｓｏｃｋｅｔ\n", "socket"),
+        ("import socketserver\n", "socketserver"),
+        ("import ssl\n", "ssl"),
         ("import telnetlib\n", "telnetlib"),
         ("from urllib.request import urlopen\n", "urllib"),
+        ("import urllib3\n", "urllib3"),
+        ("import webbrowser\n", "webbrowser"),
         ("import websockets.sync\n", "websockets"),
+        ("from wsgiref import simple_server\n", "wsgiref"),
+        ("import xmlrpc.client\n", "xmlrpc"),
     ],
 )
 def test_each_network_module_is_found_alone_in_a_text(
