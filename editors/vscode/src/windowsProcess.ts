@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Apache License 2.0; see ../../../LICENSE.
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // RigorFoundry — owned Windows process trees
@@ -12,10 +12,10 @@
  * @module
  */
 
-import { stat } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import * as abi from "./windowsAbi.js";
+import { commandLine, environmentBlock, executablePath } from "./windowsCommand.js";
 import {
   checkBufferProbe,
   checkExact,
@@ -90,96 +90,6 @@ export class WindowsCommandFailure extends Error {
   }
 }
 
-/**
- * Quote one literal Windows CRT argument, including quotes and trailing backslashes.
- * @param argument - Exact non-NUL argument.
- * @returns One fully quoted command-line argument without shell processing.
- */
-function quoteArgument(argument: string): string {
-  let output = '"';
-  let slashes = 0;
-  for (const character of argument) {
-    if (character === "\\") {
-      slashes += 1;
-      continue;
-    }
-    output += "\\".repeat(character === '"' ? slashes * 2 + 1 : slashes) + character;
-    slashes = 0;
-  }
-  return output + "\\".repeat(slashes * 2) + '"';
-}
-
-/**
- * Select an actual native executable using the caller's explicit environment.
- * @param executable - Absolute/relative executable path or PATH command name.
- * @param options - Exact caller environment and working directory.
- * @returns Explicit drive-absolute image path; resource guards still validate it.
- */
-async function executablePath(
-  executable: string,
-  options: WindowsCommandOptions,
-): Promise<string> {
-  if (/^[A-Za-z]:[^\\/]/.test(executable))
-    throw new Error("drive-relative executable paths are ambiguous");
-  const direct = path.win32.isAbsolute(executable) || /[\\/]/.test(executable);
-  const candidates = direct
-    ? [path.win32.resolve(options.cwd, executable)]
-    : (Object.entries(options.environment)
-        .find(([key]) => key.toUpperCase() === "PATH")?.[1]
-        ?.split(";")
-        .filter((root) => path.win32.isAbsolute(root))
-        .map((root) => path.win32.join(root, executable)) ?? []);
-  let missing: Error | undefined;
-  for (const candidate of candidates) {
-    const image = path.win32.extname(candidate) === "" ? candidate + ".exe" : candidate;
-    if (path.win32.extname(image).toLowerCase() !== ".exe")
-      throw new Error("native Windows CLI requires a PE executable");
-    try {
-      if ((await stat(image)).isFile()) return image;
-    } catch (error: unknown) {
-      if (
-        !(error instanceof Error) ||
-        !("code" in error) ||
-        !["ENOENT", "ENOTDIR"].includes(String(error.code))
-      )
-        throw error;
-      missing = error;
-    }
-  }
-  if (missing !== undefined) throw missing;
-  throw new Error("configured native Windows executable was not found");
-}
-
-/**
- * Validate and encode the caller's exact case-insensitive Windows environment.
- * @param environment - Explicit complete caller environment.
- * @returns NUL-terminated UTF-16 environment block.
- */
-function environmentBlock(environment: NodeJS.ProcessEnv): Buffer {
-  const entries = Object.entries(environment).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined,
-  );
-  if (
-    entries.some(([key, value]) => !key || key.includes("=") || (key + value).includes("\0")) ||
-    new Set(entries.map(([key]) => key.toUpperCase())).size !== entries.length
-  ) {
-    throw new Error("native Windows environment names and values must be unambiguous");
-  }
-  // Names are unique ignoring case (checked above), so an ordinal upper-case order is total.
-  entries.sort(
-    ([left], [right]) =>
-      Number(left.toUpperCase() > right.toUpperCase()) -
-      Number(left.toUpperCase() < right.toUpperCase()),
-  );
-  const block = Buffer.from(
-    entries.map(([key, value]) => `${key}=${value}`).join("\0") + "\0\0",
-    "utf16le",
-  );
-  if (block.length > 2097152)
-    throw new Error("native Windows environment exceeds its finite bound");
-  return block;
-}
-
 /** Retain rare pending native writes until their actual callbacks permit safe handle release. */
 const pendingResourceReleases = new Set<Promise<void>>();
 
@@ -223,7 +133,14 @@ export async function runWindowsCommand(
   }
   const environment = environmentBlock(options.environment);
   const deadline = performance.now() + options.timeoutMilliseconds;
-  const imagePath = await executablePath(executable, options);
+  /** Refuse to go on once the deadline of the operation has passed. */
+  const refuseAfterDeadline = (): void => {
+    if (performance.now() >= deadline)
+      throw new Error(
+        `RigorFoundry CLI timed out after ${String(options.timeoutMilliseconds)} ms`,
+      );
+  };
+  const imagePath = await executablePath(executable, options.cwd, options.environment);
   const parent = WindowsDirectory.open(path.win32.dirname(imagePath));
   let image: ReturnType<WindowsDirectory["file"]> | undefined;
   const handles: bigint[] = [];
@@ -319,6 +236,7 @@ export async function runWindowsCommand(
     const { input, conversation } = options;
     if (conversation !== undefined && (input === undefined || input.length === 0))
       throw new Error("native worker conversation requires a finite initial request");
+    const command = commandLine([imagePath, ...args]);
     image = parent.file(path.win32.basename(imagePath));
     const originalImage = image.identity();
     if (originalImage.links !== 1)
@@ -410,12 +328,8 @@ export async function runWindowsCommand(
       },
       attributes: abi.koffi.address(attributes),
     });
-    const command = Buffer.from(
-      [imagePath, ...args].map(quoteArgument).join(" ") + "\0",
-      "utf16le",
-    );
-    if (command.length > 65534)
-      throw new Error("native command line exceeds the Windows character bound");
+    // The search for the program can have used up the time; then nothing is started.
+    refuseAfterDeadline();
     const info: abi.NativeProcessInfo = { process: null, thread: null, pid: 0, tid: 0 };
     checkWin32(
       "CreateProcessW",
@@ -533,10 +447,7 @@ export async function runWindowsCommand(
     ]);
     let leaderDone = false;
     while (pipes.size > 0 || !leaderDone || !inputIsComplete()) {
-      if (performance.now() >= deadline)
-        throw new Error(
-          `RigorFoundry CLI timed out after ${String(options.timeoutMilliseconds)} ms`,
-        );
+      refuseAfterDeadline();
       if (inputFailure !== undefined) throw inputFailure;
       const state = checkWait(
         "WaitForSingleObject",

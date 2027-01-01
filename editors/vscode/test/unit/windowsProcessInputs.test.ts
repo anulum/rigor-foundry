@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Apache License 2.0; see ../../../../LICENSE.
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // RigorFoundry — native process input, image and conversation refusals
@@ -185,8 +185,15 @@ void test(
       await import("../../src/windowsProcess.js");
     const { WindowsResourceError } = await import("../../src/windowsNativeChecks.js");
     const root = await workspace(context, "rigor-native-image-refusal-");
+    const systemRoot = process.env["SystemRoot"];
+    assert.ok(systemRoot !== undefined && path.win32.isAbsolute(systemRoot));
+    // This image is refused as well, when it is opened. The message shows which refusal comes
+    // first, and so that nothing was opened for a command line that Windows cannot take.
+    const single = path.join(root, "single.exe");
+    await copyFile(path.join(systemRoot, "System32", "whoami.exe"), single);
+    await link(single, path.join(root, "second-name.exe"));
     await assert.rejects(
-      runWindowsCommand(process.execPath, ["x".repeat(33_000)], options(root)),
+      runWindowsCommand(single, ["x".repeat(33_000)], options(root)),
       (error: unknown): boolean => {
         assert.ok(error instanceof WindowsCommandFailure);
         assert.equal(error.message, "native command line exceeds the Windows character bound");
@@ -211,16 +218,38 @@ void test(
         return true;
       },
     );
-    const systemRoot = process.env["SystemRoot"];
-    assert.ok(systemRoot !== undefined && path.win32.isAbsolute(systemRoot));
-    const single = path.join(root, "single.exe");
-    await copyFile(path.join(systemRoot, "System32", "whoami.exe"), single);
-    await link(single, path.join(root, "second-name.exe"));
     await assert.rejects(
       runWindowsCommand(single, [], options(root)),
       (error: unknown): boolean =>
         error instanceof WindowsCommandFailure &&
         error.message === "native executable must be a single-link regular file",
+    );
+  },
+);
+
+void test(
+  "a deadline that the search for the program used up starts nothing",
+  { skip: process.platform !== "win32" },
+  async (context) => {
+    const { runWindowsCommand, WindowsCommandFailure } =
+      await import("../../src/windowsProcess.js");
+    const root = await workspace(context, "rigor-native-deadline-");
+    // Each of these folders is asked for before the right one, which takes far more than the
+    // one millisecond. Windows would refuse the working directory, which is not there, when it
+    // starts the program. The message shows that it was not asked to.
+    const folders = Array.from({ length: 2_000 }, (_, index) =>
+      path.join(root, `absent-${String(index)}`),
+    );
+    const environment = { PATH: [...folders, path.dirname(process.execPath)].join(";") };
+    await assert.rejects(
+      runWindowsCommand(path.basename(process.execPath), ["-p", "1"], {
+        ...options(path.join(root, "absent"), environment),
+        timeoutMilliseconds: 1,
+      }),
+      (error: unknown): boolean =>
+        error instanceof WindowsCommandFailure &&
+        error.message === "RigorFoundry CLI timed out after 1 ms" &&
+        error.settled,
     );
   },
 );
