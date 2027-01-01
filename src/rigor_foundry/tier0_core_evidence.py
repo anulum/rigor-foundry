@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — evidence for the core rows of tier0-audit
@@ -15,8 +15,11 @@ rights holder's decision recorded in ``REUSE.toml``.
 
 from __future__ import annotations
 
+import posixpath
 import re
 
+from .tier0_hosted_commands import hosted_jobs
+from .tier0_started_programs import script_nodes, script_programs
 from .tier0_view import Tier0View, words_in_order
 
 _INSTALLED_HYPOTHESIS = words_in_order(r"(?:\binstall|--with)\b", r"\bhypothesis\b")
@@ -125,6 +128,20 @@ _VERSION = re.compile(r"(?<![\d.])(\d++\.\d++)(?:\.\d++)?(?![\d.])")
 _ARGUMENT = r"[ \t]+(?:-[\w-]|[$.{]|[\w.-]+/|src|test|tools|\S+$)"
 """What follows a program in a call, but not in a sentence that starts with its name."""
 
+_INSTALLS = re.compile(r"\b(?:install|sync)\b")
+_LOCK_NAME = re.compile(r"[\w./-]+\.(?:lock|toml|txt)\b")
+_MADE_WITH_THE_LOWEST = re.compile(
+    r"^#[^\n]*[ \t]--resolution(?:=|[ \t]+)lowest(?:-direct)?\b", re.MULTILINE
+)
+"""The command in the first lines of a lock, which the program that made it wrote there."""
+
+_LONGEST_HEADER = 4096
+"""The characters of a lock in which that command can stand."""
+
+_EXECUTES_NOTEBOOKS = r"nbmake|nbval|papermill|ExecutePreprocessor|nbclient|" + words_in_order(
+    "nbconvert", "--execute"
+)
+
 _BEFORE_A_PROGRAM = (
     r"(?:run:|&&|\|\||;|if|then|\$\(|-m"
     r"|(?:(?<![\w-])(?:npx|uvx)|(?:uv|poetry|pdm|hatch) run)(?:[ \t]+-\S+)*+)[ \t]*"
@@ -137,7 +154,8 @@ def runs_program(view: Tier0View, name: str) -> bool:
 
     An entry in a list of dependencies installs a program that nothing has to run, and a
     text can name it. Neither is accepted. A line that holds the name alone is a call only
-    under the tab of a Makefile or in a workflow; elsewhere it can be such an entry.
+    under the tab of a Makefile or in a workflow; elsewhere it can be such an entry. A script
+    in ``tools`` or ``scripts`` can start the program as a module of Python.
 
     Parameters
     ----------
@@ -163,7 +181,56 @@ def runs_program(view: Tier0View, name: str) -> bool:
     )
     alone_in_a_step = rf"(?<!\\\n)^ +{name}$"
     return view.has(rf"\b{name}") and (
-        view.has("|".join(uses)) or view.has(alone_in_a_step, view.wf)
+        view.has("|".join(uses))
+        or view.has(alone_in_a_step, view.wf)
+        or _a_tool_starts(view, name)
+    )
+
+
+def _a_tool_starts(view: Tier0View, name: str) -> bool:
+    """Return whether a Python script of the repository's tools starts a program."""
+    program = re.compile(rf"{name}(?:\.py)?")
+    return any(
+        program.fullmatch(posixpath.basename(started))
+        for text in view.tool_scripts.values()
+        if re.search(name, text)
+        for started in script_programs(script_nodes(text))
+    )
+
+
+def tests_the_lowest_versions(view: Tier0View) -> bool:
+    """Return whether a run uses the lowest versions that the package declares.
+
+    Parameters
+    ----------
+    view : Tier0View
+        The repository.
+
+    Returns
+    -------
+    bool
+        True when the configuration resolves to them, or when a hosted job installs a lock
+        whose first lines say that it was made so.
+    """
+    if view.has(r"lowest-direct|resolution[= ]lowest"):
+        return True
+    installed = {
+        posixpath.normpath(name)
+        for job in hosted_jobs(view, python=False)
+        for line in job.split("\n")
+        if _INSTALLS.search(line)
+        for name in _LOCK_NAME.findall(line)
+    }
+    return any(
+        _MADE_WITH_THE_LOWEST.search(view.committed.show(path)[:_LONGEST_HEADER])
+        for path in sorted(installed.intersection(view.committed.files))
+    )
+
+
+def executes_notebooks(view: Tier0View) -> bool:
+    """Return whether a workflow, or a script that a hosted job starts, executes notebooks."""
+    return view.has(_EXECUTES_NOTEBOOKS, view.wf) or any(
+        view.has(_EXECUTES_NOTEBOOKS, job) for job in hosted_jobs(view)
     )
 
 

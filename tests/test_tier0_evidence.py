@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — audit markers against words that only look like them
@@ -46,6 +46,23 @@ QUIET = {
 
 MEASURED = {"benchmarks/speed.py": "RUNS = 3\n"}
 """Benchmarks, for the rows that apply only beside them."""
+
+LOWEST = {
+    "requirements/lowest.txt": "# This file was made by uv via the following command:\n"
+    "#    uv pip compile --resolution lowest-direct pyproject.toml\npytest==9.0.0\n"
+}
+"""A lock that holds the lowest versions, which only its first lines tell."""
+
+INSTALLER = {
+    "tools/words.py": 'run([sys.executable, "-m", "pip", "install", "-r", "requirements/lowest.txt"])\n'
+}
+"""A script that installs this lock."""
+
+NOTEBOOK = {
+    "docs/demo.ipynb": '{"cells": []}\n',
+    "tools/words.py": "from nbclient import NotebookClient\nNotebookClient(book).execute()\n",
+}
+"""A notebook, and a script that executes it."""
 
 NEWEST = {
     CI: SCANS + "      - with: {python-version: 3.15.3}\n",
@@ -276,6 +293,12 @@ def _make(command: str) -> dict[str, str]:
         ("C21", _make("pip install git+https://example.invalid/tool.git#egg=pytest-randomly")),
         ("C24", _step("run: vulture src || test $? -eq 3")),
         ("C24", {"pyproject.toml": PROJECT + "[tool.vulture]\nmin_confidence = 80\n"}),
+        ("C24", {"tools/words.py": 'run([sys.executable, "-I", "-m", "vulture", *paths])\n'}),
+        ("C25", {"tools/words.py": 'CHECK = ("python", "-m", "basedpyright", "src")\n'}),
+        ("C20", _step("run: uv sync --resolution lowest-direct")),
+        ("C20", _step("run: pip install --require-hashes -r ./requirements/lowest.txt") | LOWEST),
+        ("C20", _step("run: python tools/words.py") | LOWEST | INSTALLER),
+        ("C30", _step("run: python tools/words.py") | NOTEBOOK),
         ("C26", _step("name: arm\n    runs-on: ubuntu-24.04-arm")),
         ("C26", _step("with: {runner: ubuntu-latest-arm}")),
         ("C26", _step("name: arm\n    runs-on: [self-hosted, Linux, ARM64]")),
@@ -405,6 +428,17 @@ def test_a_tool_in_use_satisfies_its_row(tmp_path: Path, row: str, files: dict[s
             "check",
         ),
         ("C26", _step("with: {runner: ubuntu-24.04-armour}"), "gap"),
+        ("C20", LOWEST, "gap"),
+        ("C20", _step("run: cat requirements/lowest.txt") | LOWEST, "gap"),
+        (
+            "C20",
+            _step("run: pip install -r requirements/lowest.txt")
+            | {"requirements/lowest.txt": "# never made with lowest versions\npytest==9.1.1\n"},
+            "gap",
+        ),
+        ("C24", {"tools/words.py": 'run(["pip", "install", "vulture"])\n'}, "gap"),
+        ("C30", NOTEBOOK, "gap"),
+        ("C30", _step("run: mypy tools/words.py") | NOTEBOOK, "gap"),
         ("C29", _make("pytest -c filterwarnings=errors.ini"), "gap"),
         (
             "C29",

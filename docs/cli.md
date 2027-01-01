@@ -280,6 +280,11 @@ practice where it configures or runs it. It does not prove that the last run pas
 - Texts and docstrings of the scripts in `tools/` and `scripts/` still count.
 - A sentence about a change is no evidence: the searches over the whole tree leave out
   `CHANGELOG.md` and the fragments in `changelog.d/`.
+- C20 is met by a configuration that resolves to the lowest versions. It is also met by a lock
+  whose first lines name `--resolution lowest-direct` or `lowest`, when a hosted job installs it.
+- C24 and C25 are also met by a Python script in `tools/` or `scripts/` that starts the program
+  as a module, such as `[sys.executable, "-m", "vulture", "src"]`.
+- C30 reads the workflows and the scripts that a hosted job starts.
 - C49 is met only when first-party source names CODATA 2022, in code or in a remark beside
   it. Pages, tests, vendored files and lists such as `conformance/release-claims.json`
   name the standard without using its values.

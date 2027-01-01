@@ -35,6 +35,7 @@ from .tier0_core_evidence import (
     TEST_PATH,
     WARNINGS_ARE_ERRORS,
     benchmarks,
+    executes_notebooks,
     fuzz_targets,
     measured_uncertainty,
     notebooks,
@@ -44,6 +45,7 @@ from .tier0_core_evidence import (
     runs_program,
     rust_mutation_tests,
     rust_property_tests,
+    tests_the_lowest_versions,
 )
 from .tier0_hosted_commands import hosted_jobs
 from .tier0_lean import lean_proofs
@@ -461,7 +463,7 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
         ),
     ),
     ("C19", _c(lambda view: runs_program(view, "deptry"))),
-    ("C20", _c(lambda view: view.has(r"lowest-direct|resolution[= ]lowest"))),
+    ("C20", _c(tests_the_lowest_versions)),
     ("C21", _c(lambda view: view.has(r"pytest-randomly"))),
     ("C22", _c(lambda view: view.has(r"\bxenon\b\s+--|radon cc|\"C90\"|\"C901\""))),
     ("C23", _c(has_docstring_enforcement)),
@@ -481,17 +483,7 @@ C_ROWS: tuple[tuple[str, Rule], ...] = (
         "C29",
         _c(lambda view: view.has(WARNINGS_ARE_ERRORS)),
     ),
-    (
-        "C30",
-        _c(
-            lambda view: view.has(
-                r"nbmake|nbval|papermill|ExecutePreprocessor|nbclient|"
-                + words_in_order("nbconvert", "--execute"),
-                view.wf,
-            ),
-            notebooks,
-        ),
-    ),
+    ("C30", _c(executes_notebooks, notebooks)),
     ("C31", _c(lambda view: view.has(r"\bpint\b|astropy\.units|\bunyt\b"), absent="check")),
     ("C32", _c(lambda view: view.tree(r"RuleBasedStateMachine", "tests"), absent="check")),
     ("C33", _c(lambda view: view.has(r"(?-i:typeguard)|beartype"))),
