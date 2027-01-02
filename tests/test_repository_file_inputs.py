@@ -35,6 +35,7 @@ from rigor_foundry.git_provenance import GitRunner, GitTrustPolicy
 from rigor_foundry.observation_scope import observation_scope
 from rigor_foundry.policy_read_budget import PolicyReadBudget1
 from rigor_foundry.repository_file_inputs import observe_repository_file_inputs
+from rigor_foundry.repository_git_inputs import observe_repository_git_inputs
 from rigor_foundry.stable_reads import StableReadError
 
 
@@ -291,6 +292,45 @@ def test_file_inputs_enforce_actual_file_and_transaction_budgets(
         )
 
 
+def test_a_link_that_is_longer_than_one_source_may_be_is_refused(tmp_path: Path) -> None:
+    """The text of a link counts like the bytes of a file, also before anybody commits it."""
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_text("source", "text\n")
+    baseline = repository.commit()
+    repository.symlink("link", "t" * 100)
+    observed = observe_repository_file_inputs(
+        repository.root,
+        baseline_head=baseline,
+        runner=GitRunner(),
+        budget=_budget(source=100, total=100000),
+    )
+    assert "link" in {row.relative_path for row in observed.current_files}
+    with pytest.raises(ValueError, match="exceed the byte budget"):
+        observe_repository_file_inputs(
+            repository.root,
+            baseline_head=baseline,
+            runner=GitRunner(),
+            budget=_budget(source=99, total=100000),
+        )
+
+
+def test_the_committed_files_cannot_take_more_than_git_left_of_the_limit(tmp_path: Path) -> None:
+    """The description of the blobs is an answer of Git too and counts like one."""
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_text("source", "text\n")
+    baseline = repository.commit()
+    used = observe_repository_git_inputs(
+        repository.root, baseline_head=baseline, runner=GitRunner(), budget=_budget()
+    ).source_bytes_read
+    with pytest.raises(ValueError, match="exceed the byte budget"):
+        observe_repository_file_inputs(
+            repository.root,
+            baseline_head=baseline,
+            runner=GitRunner(),
+            budget=_budget(total=used + 10),
+        )
+
+
 def test_file_inputs_refuse_corrupt_actual_git_blob_storage(tmp_path: Path) -> None:
     """Valid zlib bytes under an incorrect Git object name cannot attest baseline bytes."""
     repository = GitRepository.create(tmp_path / "repository")
@@ -316,7 +356,7 @@ def test_file_inputs_refuse_changed_git_state_during_actual_blob_capture(tmp_pat
     executable = tools / "git"
     marker = tmp_path / "changed"
     executable.write_text(
-        "#!/bin/sh\ncase \" $* \" in\n*' cat-file blob '*)\n"
+        "#!/bin/sh\ncase \" $* \" in\n*' cat-file --batch '*)\n"
         '/usr/bin/git "$@"\nresult=$?\n'
         f"if [ ! -e {shlex.quote(str(marker))} ]; then\n"
         f"  printf changed > {shlex.quote(str(marker))}\n"
@@ -473,6 +513,9 @@ def test_complete_capture_reports_exact_transaction_cost_for_real_enclosing_comp
     file_bytes = sum(
         row.byte_count or 0 for row in observed.baseline_files + observed.current_files
     )
+    # Git names each blob with its size once before the bytes and once with them.
+    lines = [f"{row.object_id} blob {row.byte_count}\n" for row in observed.baseline_files]
+    file_bytes += sum(2 * len(line) + 1 for line in lines)
     assert observed.source_bytes_read == observed.git.source_bytes_read + 2 * file_bytes
     assert (
         observe_repository_file_inputs(

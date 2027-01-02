@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — POSIX-only guards and Windows Git limits on actual Windows
@@ -150,6 +150,14 @@ class WindowsPlatformLimitTests(unittest.TestCase):
             self.root, "rev-parse", "--verify", "refs/heads/rigor-absent", check=False
         )
         self.assertEqual(unchecked.returncode, 128)
+
+    def test_windows_git_branch_refuses_an_input(self) -> None:
+        """An input that the native runner cannot give on is never dropped in silence."""
+        runner = GitRunner()
+        runner.run(self.root, "init", "--initial-branch=main")
+        with self.assertRaisesRegex(RuntimeError, r"Git takes no input on this platform yet"):
+            runner.run(self.root, "cat-file", "--batch-check", standard_input=b"HEAD\n")
+        self.assertEqual(runner.run(self.root, "cat-file", "--batch-check").stdout, b"")
 
     def test_windows_git_branch_reports_a_real_command_beyond_its_limit(self) -> None:
         """A real Git daemon that keeps serving is stopped at the one-second limit."""

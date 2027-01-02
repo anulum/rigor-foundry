@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 from .audit_primitives import require_integer
+from .git_blobs import git_blob_identity, read_git_blobs
 from .git_provenance import GitRunner
 from .model_primitives import require_git_object
 from .observation_scope import ObservationScope, observation_scope
@@ -58,17 +59,15 @@ class _ByteBudget:
 
     def consume(self, size: int) -> None:
         """Count complete bytes and refuse an exhausted transaction."""
-        if size > self.remaining or size > self.maximum_file:
+        if size > self.maximum_file:
+            raise ValueError("repository file inputs exceed the byte budget")
+        self.spend(size)
+
+    def spend(self, size: int) -> None:
+        """Count bytes that may belong to several files."""
+        if size > self.remaining:
             raise ValueError("repository file inputs exceed the byte budget")
         self.remaining -= size
-
-
-def _blob_identity(payload: bytes, object_format: str) -> str:
-    """Derive the Git blob identity from the same bytes used for SHA-256."""
-    digest = hashlib.new(object_format)
-    digest.update(f"blob {len(payload)}\0".encode("ascii"))
-    digest.update(payload)
-    return digest.hexdigest()
 
 
 def _metadata_identity(metadata: os.stat_result) -> tuple[int, ...]:
@@ -131,7 +130,7 @@ def _current_file(
                 relative,
                 "symlink",
                 "120000",
-                _blob_identity(payload, object_format),
+                git_blob_identity(payload, object_format),
                 hashlib.sha256(payload).hexdigest(),
                 len(payload),
                 None,
@@ -158,45 +157,26 @@ def _baseline_files(
     git: RepositoryGitInputs, descriptor: int, runner: GitRunner, budget: _ByteBudget
 ) -> tuple[RepositoryFileRow, ...]:
     """Read every baseline blob while retaining gitlinks as separate commit identities."""
-    rows: list[RepositoryFileRow] = []
-    for entry in git.baseline_entries.entries:
-        if entry.mode == "160000":
-            rows.append(
-                RepositoryFileRow(
-                    entry.relative_path,
-                    "gitlink",
-                    entry.mode,
-                    entry.object_id,
-                    None,
-                    None,
-                    None,
-                    None,
-                )
-            )
-            continue
-        result = runner.run(
+    entries = git.baseline_entries.entries
+    read = {
+        name: (hashlib.sha256(payload).hexdigest(), len(payload))
+        for name, payload in read_git_blobs(
+            runner,
+            git.root,
             Path(f"/proc/self/fd/{descriptor}"),
-            "-c",
-            f"safe.directory={git.root}",
-            "cat-file",
-            "blob",
-            entry.object_id,
-            output_limit=max(1, budget.limit()),
+            (entry.object_id for entry in entries if entry.mode != "160000"),
+            object_format=git.object_format,
+            maximum_blob=budget.maximum_file,
+            charge=budget.spend,
         )
-        budget.consume(len(result.stdout) + len(result.stderr))
-        payload = result.stdout
-        if _blob_identity(payload, git.object_format) != entry.object_id:
-            raise ValueError("baseline blob bytes differ from the Git object identity")
+    }
+    rows: list[RepositoryFileRow] = []
+    for entry in entries:
+        kind = {"160000": "gitlink", "120000": "symlink"}.get(entry.mode, "regular")
+        digest, size = (None, None) if kind == "gitlink" else read[entry.object_id]
         rows.append(
             RepositoryFileRow(
-                entry.relative_path,
-                "symlink" if entry.mode == "120000" else "regular",
-                entry.mode,
-                entry.object_id,
-                hashlib.sha256(payload).hexdigest(),
-                len(payload),
-                None,
-                None,
+                entry.relative_path, kind, entry.mode, entry.object_id, digest, size, None, None
             )
         )
     return tuple(rows)

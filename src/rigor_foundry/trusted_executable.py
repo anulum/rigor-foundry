@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — component-safe trusted executable runner
@@ -19,6 +19,7 @@ import time
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryFile
 from types import TracebackType
 from typing import Final
 
@@ -239,6 +240,23 @@ def _terminate_process_group(process: subprocess.Popen[bytes]) -> None:
         process.wait(timeout=2)
 
 
+def _input_descriptor(data: bytes) -> int:
+    """Hold the input of a program in a file without a name, or give it none.
+
+    A file holds any length, where a pipe would wait for its reader. Without input nothing
+    is written, so a program runs on a machine with read-only folders as well.
+    """
+    if not data:
+        return os.open(os.devnull, os.O_RDONLY)
+    try:
+        with TemporaryFile() as held:
+            held.write(data)
+            held.seek(0)
+            return os.dup(held.fileno())
+    except OSError as exc:
+        raise RuntimeError("the input of a trusted command could not be held") from exc
+
+
 def run_trusted_command(
     executable: TrustedExecutable,
     arguments: tuple[str, ...],
@@ -247,6 +265,7 @@ def run_trusted_command(
     timeout_seconds: int,
     output_limit: int,
     cwd: Path | None = None,
+    standard_input: bytes = b"",
 ) -> BoundedProcessResult:
     """Run a pinned descriptor with streaming output and process-tree bounds.
 
@@ -264,15 +283,19 @@ def run_trusted_command(
         Positive aggregate ceiling for standard output and standard error bytes.
     cwd : Path | None, default=None
         Explicit child working directory, or the caller's directory when omitted.
+    standard_input : bytes, default=b""
+        Complete input of the program. It never reads the input of this process.
     """
     if timeout_seconds < 1 or output_limit < 1:
         raise ValueError("trusted command bounds must be positive")
+    given = _input_descriptor(standard_input)
     try:
         process = subprocess.Popen(  # nosec B603
             (executable.execution_path, *arguments),
             env=environment,
             cwd=cwd,
             shell=False,
+            stdin=given,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             start_new_session=True,
@@ -280,6 +303,8 @@ def run_trusted_command(
         )
     except OSError as exc:
         raise RuntimeError("trusted executable metadata query failed") from exc
+    finally:
+        os.close(given)
     # Popen makes both streams when it is given PIPE for them.
     if process.stdout is None or process.stderr is None:  # pragma: no cover
         _terminate_process_group(process)

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — pinned native Windows Git execution
@@ -85,6 +85,7 @@ def run_windows_git(
     cwd: Path,
     timeout_seconds: int,
     output_limit: int,
+    standard_input: bytes = b"",
 ) -> subprocess.CompletedProcess[bytes]:
     """Run the exact previously captured image while retaining its real native resources.
 
@@ -104,6 +105,8 @@ def run_windows_git(
         Positive complete-operation deadline.
     output_limit : int
         Positive aggregate raw-stream byte ceiling.
+    standard_input : bytes, default=b""
+        Refused when it is not empty: the native runner gives a program no input.
 
     Returns
     -------
@@ -115,6 +118,8 @@ def run_windows_git(
     OSError, ValueError, RuntimeError, TimeoutError
         If image binding, native execution, bounds or completed cleanup fail.
     """
+    if standard_input:
+        raise RuntimeError("Git takes no input on this platform yet")
     with WindowsDirectory(path.parent) as parent, parent.open_file(path.name) as image:
         if _snapshot(image) != expected_snapshot:
             raise RuntimeError("trusted Git executable was replaced after provenance capture")

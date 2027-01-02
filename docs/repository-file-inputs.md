@@ -23,7 +23,9 @@ Current paths are the complete union of baseline paths, every index stage and
 nonignored untracked paths. Deleted or renamed baseline paths remain present;
 staged blob IDs remain distinct from actual current file-byte identities.
 
-Baseline blobs are read by their full object IDs. The API computes both their
+Baseline blobs are read by their full object IDs, in groups of at most 8 MiB
+for one start of Git. Git names every size first, so the length of each answer is
+known and counted before it is read. The API computes both their
 SHA-256 and Git blob identity from those actual bytes, refusing content that
 does not match the requested Git object. Baseline gitlinks retain commit
 identities without being coerced into file bytes. Regular current files use

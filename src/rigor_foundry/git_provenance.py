@@ -592,6 +592,7 @@ class GitRunner:
         timeout_seconds: int,
         output_limit: int,
         settings: Mapping[str, str] = MappingProxyType({}),
+        standard_input: bytes = b"",
     ) -> subprocess.CompletedProcess[bytes]:
         """Execute argv and verify the executable on both sides of the call."""
         environment = {**self._environment(), **settings}
@@ -620,6 +621,7 @@ class GitRunner:
                     cwd=cwd,
                     timeout_seconds=timeout_seconds,
                     output_limit=output_limit,
+                    standard_input=standard_input,
                 )
             except TimeoutError as exc:
                 raise RuntimeError(
@@ -681,6 +683,7 @@ class GitRunner:
                     environment=environment,
                     timeout_seconds=timeout_seconds,
                     output_limit=output_limit,
+                    standard_input=standard_input,
                 )
             except TrustedCommandTimeout as exc:
                 raise RuntimeError(
@@ -726,6 +729,7 @@ class GitRunner:
         check: bool = True,
         timeout_seconds: int = DEFAULT_COMMAND_TIMEOUT_SECONDS,
         output_limit: int = _COMMAND_OUTPUT_LIMIT,
+        standard_input: bytes = b"",
     ) -> subprocess.CompletedProcess[bytes]:
         """Run one fixed Git argv from ``cwd`` without shell or ambient PATH.
 
@@ -748,6 +752,9 @@ class GitRunner:
             Positive aggregate standard-output/error byte ceiling, checked while
             reading. Defaults to eight MiB; larger inventories require an explicit
             caller budget. Exceeding the limit refuses rather than truncates.
+        standard_input : bytes, default=b""
+            Complete input of the command, such as names for ``cat-file --batch``. Git
+            never reads the input of this process. Windows refuses an input.
         """
         self._reject_protected_config_overrides(arguments)
         hooks = Path(self.provenance.trusted_root) / ".rigor-foundry-disabled-hooks"
@@ -788,6 +795,7 @@ class GitRunner:
             timeout_seconds=timeout_seconds,
             output_limit=output_limit,
             settings=isolated(cwd, arguments, query),
+            standard_input=standard_input,
         )
 
     def trusted_program(self, name: str) -> Path | None:

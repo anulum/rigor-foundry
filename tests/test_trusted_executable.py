@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — trusted executable runner tests
@@ -10,6 +10,8 @@
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -397,3 +399,75 @@ print(json.dumps({'outcome':outcome,'leader_live':Path(f'/proc/{pid}').exists(),
         "leader_live": False,
         "descriptors_restored": True,
     }
+
+
+def test_a_program_reads_exactly_the_input_that_it_is_given(tmp_path: Path) -> None:
+    """Also more than a pipe holds, while the program writes as much at the same time."""
+    executable = _write_executable(tmp_path / "echo", "#!/bin/sh\nexec /usr/bin/cat\n")
+    given = bytes(range(256)) * 4096
+    with _open_fixture_executable(executable) as handle:
+        for data in (given, b""):
+            result = run_trusted_command(
+                handle,
+                (),
+                environment=_TEST_ENVIRONMENT,
+                timeout_seconds=HANG_GUARD_SECONDS,
+                output_limit=len(given),
+                standard_input=data,
+            )
+            assert (result.returncode, result.stdout) == (0, data)
+
+
+def _in_another_process(
+    folder: Path, executable: Path, body: str, given: str = ""
+) -> subprocess.CompletedProcess[str]:
+    """Run a command of a trusted program from a new interpreter that has an input of its own."""
+    program = folder / "program.py"
+    program.write_text(
+        "import os, resource, sys\n"
+        "from pathlib import Path\n"
+        "from rigor_foundry.trusted_executable import open_trusted_executable, run_trusted_command\n"
+        "handle = open_trusted_executable(Path(sys.argv[1]), required_owner_uid=os.getuid(),"
+        " forbidden_mode_bits=0o6022, require_single_link=True)\n"
+        "def run(data):\n"
+        "    return run_trusted_command(handle, (), environment={'PATH': '/usr/bin:/bin'},"
+        " timeout_seconds=60, output_limit=100, standard_input=data).stdout\n" + body,
+        encoding="utf-8",
+    )
+    return subprocess.run(
+        [sys.executable, "-B", str(program), str(executable)],
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+        input=given,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=HANG_GUARD_SECONDS,
+    )
+
+
+def test_a_program_never_reads_the_input_of_this_process(tmp_path: Path) -> None:
+    """A text that waits for the caller stays there."""
+    executable = _write_executable(tmp_path / "echo", "#!/bin/sh\nexec /usr/bin/cat\n")
+    ended = _in_another_process(
+        tmp_path, executable, "print(run(b''), sys.stdin.read())\n", "for the caller"
+    )
+    assert (ended.returncode, ended.stdout) == (0, "b'' for the caller\n"), ended.stderr
+
+
+def test_an_input_that_cannot_be_held_starts_nothing(tmp_path: Path) -> None:
+    """The system allows this process 10 bytes in a file, and no descriptor is left over."""
+    started = tmp_path / "started"
+    executable = _write_executable(tmp_path / "start", f"#!/bin/sh\n: > '{started}'\n")
+    body = (
+        "limits = resource.getrlimit(resource.RLIMIT_FSIZE)\n"
+        "resource.setrlimit(resource.RLIMIT_FSIZE, (10, limits[1]))\n"
+        "before = os.listdir('/proc/self/fd')\n"
+        "try:\n"
+        "    run(b'x' * 11)\n"
+        "except RuntimeError as refusal:\n"
+        "    print(refusal, os.listdir('/proc/self/fd') == before)\n"
+        "resource.setrlimit(resource.RLIMIT_FSIZE, limits)\n"
+    )
+    ended = _in_another_process(tmp_path, executable, body)
+    assert ended.stdout == "the input of a trusted command could not be held True\n", ended.stderr
+    assert not started.exists()
