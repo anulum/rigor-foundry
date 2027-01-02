@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — external-source capture provenance
@@ -14,7 +14,8 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from types import TracebackType
+from typing import Self, cast
 
 from .audit_primitives import (
     canonical_digest,
@@ -489,25 +490,134 @@ class SourceCapture:
         return capture
 
 
-def _read_source_file(absolute: Path, limit: int, *, buffer_limit: int) -> StableRegularRead:
-    """Read one exact file using the platform's retained no-follow resources."""
-    if os.name == "nt":
-        from .windows_file_io import read_regular_file
+class SourceFolders:
+    """Read many source files and open a folder once for all that follow each other in it.
 
-        return read_regular_file(absolute, buffer_limit=buffer_limit, maximum_bytes=limit)
+    Every component of the path to a folder is opened without following a link. The folder
+    of the last file stays open, so a folder that takes its place in between gives no file.
+    When the next file lies elsewhere, and at the end, the path has to lead to the same
+    folder still. Otherwise the reads are refused.
+    """
 
-    parent = open_directory_no_follow(absolute.parent)
-    try:
+    def __init__(self) -> None:
+        self._folder: Path | None = None
+        self._descriptor = -1
+
+    def __enter__(self) -> Self:
+        """Begin without an open folder."""
+        return self
+
+    def __exit__(
+        self,
+        kind: type[BaseException] | None,
+        error: BaseException | None,
+        trace: TracebackType | None,
+    ) -> None:
+        """Close the folder, and check it when every read has succeeded."""
+        self._leave(check=kind is None)
+
+    def _leave(self, *, check: bool) -> None:
+        """Close the open folder; its path has to lead to it still."""
+        folder, descriptor = self._folder, self._descriptor
+        if folder is None:
+            return
+        self._folder = None
+        try:
+            if check:
+                again = open_directory_no_follow(folder)
+                try:
+                    same = os.path.samestat(os.fstat(again), os.fstat(descriptor))
+                finally:
+                    os.close(again)
+                if not same:
+                    raise StableReadError("changed-while-read", str(folder))
+        finally:
+            os.close(descriptor)
+
+    def read(self, path: Path, *, maximum_bytes: int, buffer_limit: int) -> StableRegularRead:
+        """Read one bounded single-link file through its folder.
+
+        Parameters
+        ----------
+        path : Path
+            Regular-file path; every parent component must be canonical.
+        maximum_bytes : int
+            The largest file that is read.
+        buffer_limit : int
+            The largest file whose content is returned; a larger one gives its digest.
+
+        Returns
+        -------
+        StableRegularRead
+            Size, digest and content of the file.
+
+        Notes
+        -----
+        ``StableReadError`` refuses a file that is aliased, inaccessible, nonregular, too
+        large or changes during the read, and a former folder that is no longer at its path.
+        A folder that cannot be opened without following a link gives the ``OSError`` of the
+        system.
+        """
+        absolute = path.absolute()
+        if os.name == "nt":
+            from .windows_file_io import read_regular_file
+
+            return read_regular_file(
+                absolute, buffer_limit=buffer_limit, maximum_bytes=maximum_bytes
+            )
+        if absolute.parent != self._folder:
+            self._leave(check=True)
+            self._descriptor = open_directory_no_follow(absolute.parent)
+            self._folder = absolute.parent
         return read_stable_regular_file_at(
-            parent,
+            self._descriptor,
             absolute.name,
             str(absolute),
             buffer_limit=buffer_limit,
-            maximum_bytes=limit,
+            maximum_bytes=maximum_bytes,
             require_single_link=True,
         )
-    finally:
-        os.close(parent)
+
+
+def read_source(
+    path: Path, *, maximum_bytes: int, folders: SourceFolders | None = None
+) -> StableRegularRead:
+    """Read a bounded single-link source with its digest through stable descriptors.
+
+    Parameters
+    ----------
+    path : Path
+        Explicit regular-file path; every parent component must be canonical.
+    maximum_bytes : int
+        Positive payload ceiling, at most MAX_SOURCE_BYTES. Known oversized
+        files refuse before content reads; the reader also bounds stream growth.
+    folders : SourceFolders | None, default=None
+        Keeps the folder open for the next file of a caller that reads many.
+
+    Returns
+    -------
+    StableRegularRead
+        The complete stable payload within the ceiling, its size and its digest.
+
+    Raises
+    ------
+    ValueError
+        The ceiling is invalid or the payload exceeds it.
+    StableReadError
+        The file is aliased, inaccessible, nonregular or changes during reading.
+    """
+    limit = require_integer(maximum_bytes, "source payload maximum_bytes", minimum=1)
+    if limit > MAX_SOURCE_BYTES:
+        raise ValueError(f"source payload maximum_bytes must be <= {MAX_SOURCE_BYTES}")
+    try:
+        if folders is not None:
+            return folders.read(path, maximum_bytes=limit, buffer_limit=limit)
+        with SourceFolders() as alone:
+            return alone.read(path, maximum_bytes=limit, buffer_limit=limit)
+    except StableReadError as exc:
+        if exc.reason == "limit-exceeded":
+            raise ValueError("source payload exceeds the configured byte limit") from exc
+        raise
 
 
 def read_source_payload(path: Path, *, maximum_bytes: int) -> bytes:
@@ -526,24 +636,12 @@ def read_source_payload(path: Path, *, maximum_bytes: int) -> bytes:
     bytes
         Complete stable payload, including an empty file, within the ceiling.
 
-    Raises
-    ------
-    ValueError
-        The ceiling is invalid or the payload exceeds it.
-    StableReadError
-        The file is aliased, inaccessible, nonregular or changes during reading.
+    Notes
+    -----
+    It refuses what ``read_source`` refuses, with the same errors.
     """
-    limit = require_integer(maximum_bytes, "source payload maximum_bytes", minimum=1)
-    if limit > MAX_SOURCE_BYTES:
-        raise ValueError(f"source payload maximum_bytes must be <= {MAX_SOURCE_BYTES}")
-    try:
-        result = _read_source_file(path.absolute(), limit, buffer_limit=limit)
-    except StableReadError as exc:
-        if exc.reason == "limit-exceeded":
-            raise ValueError("source payload exceeds the configured byte limit") from exc
-        raise
     # Equal read and buffer ceilings retain every byte of any successful read.
-    return cast(bytes, result.payload)
+    return cast(bytes, read_source(path, maximum_bytes=maximum_bytes).payload)
 
 
 def hash_source_file(path: Path, *, maximum_bytes: int) -> str:
@@ -571,7 +669,8 @@ def hash_source_file(path: Path, *, maximum_bytes: int) -> str:
     """
     limit = require_integer(maximum_bytes, "source file maximum_bytes", minimum=1)
     try:
-        return _read_source_file(path.absolute(), limit, buffer_limit=0).content_digest
+        with SourceFolders() as folders:
+            return folders.read(path, maximum_bytes=limit, buffer_limit=0).content_digest
     except StableReadError as exc:
         if exc.reason == "limit-exceeded":
             raise ValueError("source file exceeds the byte limit") from exc

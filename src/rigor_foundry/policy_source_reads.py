@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — bounded policy document and source reads
@@ -11,13 +11,14 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
-from typing import NoReturn
+from typing import NoReturn, cast
 
 from .model_primitives import require_identifier
 from .policy_read_budget import PolicyReadBudget1
-from .source_capture import read_source_payload
+from .source_capture import SourceFolders, read_source, read_source_payload
+from .stable_reads import StableRegularRead
 
 
 def _checked_budget(budget: PolicyReadBudget1) -> PolicyReadBudget1:
@@ -156,6 +157,54 @@ def parse_policy_document_payload(payload: bytes, *, budget: PolicyReadBudget1) 
     return value
 
 
+def read_policy_sources(
+    paths: Mapping[str, Path], *, budget: PolicyReadBudget1
+) -> Iterator[tuple[str, StableRegularRead]]:
+    """Read a supplied source cohort one after the other under per-file and aggregate bounds.
+
+    Parameters
+    ----------
+    paths : Mapping[str, Path]
+        Exact source IDs and retained local files chosen by the owning caller.
+    budget : PolicyReadBudget1
+        Explicit ceilings for source count, each source and total retained bytes.
+
+    Yields
+    ------
+    tuple[str, StableRegularRead]
+        A source ID with its bytes and digest, in the order of the IDs. The cohort is
+        complete only when the iteration ends without an error.
+
+    Raises
+    ------
+    ValueError
+        Source identity, count, individual bytes or aggregate bytes are invalid.
+
+    Notes
+    -----
+    A source that cannot be opened gives the ``OSError`` of the system. ``StableReadError``
+    refuses one that is aliased, nonregular or changes during its read, and a folder that is
+    no longer at its path when its last source has been read.
+    """
+    checked = _checked_budget(budget)
+    if len(paths) > checked.max_sources:
+        raise ValueError("policy sources exceed the count budget")
+    items = tuple(paths.items())
+    for source_id, path in items:
+        require_identifier(source_id, "policy source identity")
+        if not isinstance(path, Path):
+            raise ValueError("policy source path must be a Path")
+    remaining = checked.max_total_source_bytes
+    with SourceFolders() as folders:
+        for source_id, path in sorted(items):
+            limit = min(checked.max_source_bytes, max(1, remaining))
+            source = read_source(path, maximum_bytes=limit, folders=folders)
+            if source.byte_size > remaining:
+                raise ValueError("policy sources exceed the total byte budget")
+            remaining -= source.byte_size
+            yield source_id, source
+
+
 def read_policy_source_payloads(
     paths: Mapping[str, Path], *, budget: PolicyReadBudget1
 ) -> dict[str, bytes]:
@@ -173,36 +222,14 @@ def read_policy_source_payloads(
     dict[str, bytes]
         Exact immutable payloads in source-ID order, only after all reads succeed.
 
-    Raises
-    ------
-    ValueError
-        Source identity, count, individual bytes or aggregate bytes are invalid.
-    OSError
-        A retained source cannot be opened.
-    StableReadError
-        A source is aliased, nonregular or changes during its read.
-
     Notes
     -----
-    This supplies bytes for compilation; caller-supplied paths authenticate no
-    producer, corpus completeness, policy meaning or live host selection.
+    It refuses what ``read_policy_sources`` refuses, with the same errors. This supplies
+    bytes for compilation; caller-supplied paths authenticate no producer, corpus
+    completeness, policy meaning or live host selection.
     """
-    checked = _checked_budget(budget)
-    if len(paths) > checked.max_sources:
-        raise ValueError("policy sources exceed the count budget")
-    items = tuple(paths.items())
-    for source_id, path in items:
-        require_identifier(source_id, "policy source identity")
-        if not isinstance(path, Path):
-            raise ValueError("policy source path must be a Path")
-    result: dict[str, bytes] = {}
-    used = 0
-    for source_id, path in sorted(items):
-        remaining = checked.max_total_source_bytes - used
-        limit = min(checked.max_source_bytes, max(1, remaining))
-        payload = read_source_payload(path, maximum_bytes=limit)
-        if len(payload) > remaining:
-            raise ValueError("policy sources exceed the total byte budget")
-        used += len(payload)
-        result[source_id] = payload
-    return result
+    # Each source is read with equal read and buffer ceilings, so its payload is there.
+    return {
+        source_id: cast(bytes, source.payload)
+        for source_id, source in read_policy_sources(paths, budget=budget)
+    }

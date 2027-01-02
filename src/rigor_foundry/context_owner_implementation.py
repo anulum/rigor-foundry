@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import os
 import sys
 from dataclasses import dataclass
@@ -19,7 +18,7 @@ from typing import Final
 from .audit_primitives import canonical_digest
 from .model_primitives import require_digest
 from .policy_read_budget import PolicyReadBudget1
-from .policy_source_reads import read_policy_source_payloads
+from .policy_source_reads import read_policy_sources
 from .source_capture import hash_source_file
 from .stable_reads import open_directory_no_follow
 
@@ -27,9 +26,9 @@ MAX_INTERPRETER_BYTES: Final = 256 * 1024 * 1024
 """The largest interpreter that is hashed; a static build of Python has 20 to 40 MB."""
 
 
-def _identity(path: Path) -> list[int]:
+def _identity(path: str | Path) -> list[int]:
     """Retain exact source-object and stability fields without access-time noise."""
-    value = path.lstat()
+    value = os.lstat(path)
     return [
         value.st_dev,
         value.st_ino,
@@ -41,12 +40,12 @@ def _identity(path: Path) -> list[int]:
     ]
 
 
-def _inventory(root: Path, limits: PolicyReadBudget1) -> tuple[dict[str, Path], str]:
+def _inventory(root: Path, limits: PolicyReadBudget1) -> tuple[dict[str, str], str]:
     """Enumerate every regular package input under explicit entry/file ceilings."""
     descriptor = open_directory_no_follow(root)
     os.close(descriptor)
-    pending = [(root, "")]
-    files: dict[str, Path] = {}
+    pending = [(str(root), "")]
+    files: dict[str, str] = {}
     identities: dict[str, object] = {".": _identity(root)}
     entries = 0
     while pending:
@@ -56,8 +55,7 @@ def _inventory(root: Path, limits: PolicyReadBudget1) -> tuple[dict[str, Path], 
                 entries += 1
                 if entries > limits.max_references:
                     raise ValueError("implementation census exceeds the reference budget")
-                path = directory / item.name
-                relative = prefix + item.name
+                path, relative = item.path, prefix + item.name
                 if item.is_symlink():
                     raise ValueError("implementation inputs cannot be symlinks")
                 if item.is_dir(follow_symlinks=False):
@@ -129,9 +127,9 @@ def observe_owner_implementation(
     interpreter = Path(sys.executable).resolve(strict=True)
     files, opening = _inventory(root, limits)
     interpreter_opening = _identity(interpreter)
-    paths = {f"code-{index:06d}": path for index, path in enumerate(files.values())}
+    paths = {f"code-{index:06d}": Path(path) for index, path in enumerate(files.values())}
     interpreter_sha256 = hash_source_file(interpreter, maximum_bytes=MAX_INTERPRETER_BYTES)
-    payloads = read_policy_source_payloads(paths, budget=limits)
+    sources = [source.content_digest for _, source in read_policy_sources(paths, budget=limits)]
     _, closing = _inventory(root, limits)
     interpreter_closing = _identity(interpreter)
     content = canonical_digest(
@@ -144,11 +142,8 @@ def observe_owner_implementation(
             },
             "interpreter_sha256": interpreter_sha256,
             "files": [
-                {
-                    "relative_path": name,
-                    "sha256": hashlib.sha256(payloads[f"code-{index:06d}"]).hexdigest(),
-                }
-                for index, name in enumerate(files)
+                {"relative_path": name, "sha256": digest}
+                for name, digest in zip(files, sources, strict=True)
             ],
         }
     )

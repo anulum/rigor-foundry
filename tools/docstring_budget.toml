@@ -439,7 +439,6 @@ policy_wire_size = ["DOC502"]
 
 [findings."src/rigor_foundry/policy_source_reads.py"]
 read_policy_document = ["DOC502"]
-read_policy_source_payloads = ["DOC503"]
 
 [findings."src/rigor_foundry/policy_source_records.py"]
 PolicySourceRecord1 = ["DOC601", "DOC603"]
