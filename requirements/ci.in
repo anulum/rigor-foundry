@@ -44,5 +44,5 @@ typeguard==4.8.0
 types-atheris==3.1.0.20261119
 types-PyYAML==6.0.12.20261230
 uv==0.14.0
-vulture==2.17
+vulture==2.18
 yamllint==1.38.0

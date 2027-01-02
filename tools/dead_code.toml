@@ -16,7 +16,6 @@
 text = "A library, the standard library or pytest calls or reads it by this name."
 findings = [
     "benchmarks/adapter_profiles.py: unused attribute 'compress_type'",
-    "src/rigor_foundry/api_compatibility.py: unused method 'visit_AnnAssign'",
     "src/rigor_foundry/api_compatibility.py: unused method 'visit_TypeAlias'",
     "src/rigor_foundry/performance.py: unused method 'visit_MatchAs'",
     "src/rigor_foundry/performance.py: unused method 'visit_MatchMapping'",
@@ -86,42 +85,10 @@ findings = [
 ]
 
 [[reason]]
-text = "A field of a record that the program fills or checks; a reader of the record needs it."
-findings = [
-    "src/rigor_foundry/adapter_workspace.py: unused variable 'input_bytes'",
-    "src/rigor_foundry/cra_registration.py: unused variable 'operator_role'",
-    "src/rigor_foundry/effective_profile.py: unused variable 'resolution_digest'",
-    "src/rigor_foundry/remediation_plan.py: unused variable 'approval_digest'",
-    "src/rigor_foundry/remediation_plan.py: unused variable 'current_status'",
-    "src/rigor_foundry/remediation_plan.py: unused variable 'gap_digest'",
-    "src/rigor_foundry/rule_chain_candidate_v2.py: unused variable 'source_relation_digest'",
-    "src/rigor_foundry/semantic_ratification_source.py: unused variable 'jsonl_line'",
-    "src/rigor_foundry/semantic_ratification_source.py: unused variable 'native_line_sha256'",
-    "src/rigor_foundry/semantic_ratification_source.py: unused variable 'text_sha256'",
-    "src/rigor_foundry/standards_addendum_record.py: unused variable 'generator_version'",
-    "src/rigor_foundry/standards_generation.py: unused variable 'generator_version'",
-    "src/rigor_foundry/standards_release_records.py: unused variable 'witness_url'",
-    "tools/build_release_csaf.py: unused variable 'acknowledgments'",
-    "tools/build_release_csaf.py: unused variable 'cve'",
-    "tools/build_release_csaf.py: unused variable 'cvss_v3'",
-    "tools/build_release_csaf.py: unused variable 'cvss_v4'",
-    "tools/build_release_csaf.py: unused variable 'cvss_v4_threat'",
-    "tools/build_release_csaf.py: unused variable 'mission_wellbeing'",
-    "tools/build_release_csaf.py: unused variable 'technical_impact'",
-    "tools/build_release_csaf.py: unused variable 'workaround'",
-]
-
-[[reason]]
 text = "Windows reads the structure that it belongs to."
 findings = [
     "src/rigor_foundry/windows_process.py: unused attribute 'cb'",
     "src/rigor_foundry/windows_process.py: unused attribute 'job_memory'",
-]
-
-[[reason]]
-text = "Python passes the argument; the method refuses every value of it."
-findings = [
-    "src/rigor_foundry/permit_consumption_ledger_v2.py: unused variable 'protocol'",
 ]
 
 [[reason]]

@@ -2531,9 +2531,9 @@ virtualenv==21.19.0 \
     --hash=sha256:123b198e16bd4700b02c01513d1c3c4e97fb0efb19cdb76c434bb1a3585e9d05 \
     --hash=sha256:184ab6a8b4653ad148ab9bedab2c8b5c79c83736b3a7ece1d5c629780cccbb5b
     # via pre-commit
-vulture==2.17 \
-    --hash=sha256:46e17380ff394ab343fe052a8740a8996725860aae8a48ec0619c8bcf00e3395 \
-    --hash=sha256:b4356e4971ee408a90dfb201cdc7d37b2147d44df81812bf87bd09f68d626864
+vulture==2.18 \
+    --hash=sha256:98307ddb3bdc67156fcd524aed763d74c7f1ca8d3972cf424274f965cdc76454 \
+    --hash=sha256:988d5b6c77ecc6260ac4f344cb287358a4f3099fe058485b8c91ed9839729509
     # via -r requirements/ci.in
 watchdog==7.1.1 \
     --hash=sha256:05e85c22dcd53f7152d1e03e785e241341d586b06a5115be7c0ea86436ccc1f6 \

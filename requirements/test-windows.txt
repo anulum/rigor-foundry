@@ -1488,9 +1488,9 @@ typing-extensions==4.16.0 \
     #   mypy
     #   pymarkdownlnt
     #   typeguard
-vulture==2.17 \
-    --hash=sha256:46e17380ff394ab343fe052a8740a8996725860aae8a48ec0619c8bcf00e3395 \
-    --hash=sha256:b4356e4971ee408a90dfb201cdc7d37b2147d44df81812bf87bd09f68d626864
+vulture==2.18 \
+    --hash=sha256:98307ddb3bdc67156fcd524aed763d74c7f1ca8d3972cf424274f965cdc76454 \
+    --hash=sha256:988d5b6c77ecc6260ac4f344cb287358a4f3099fe058485b8c91ed9839729509
     # via
     #   -c requirements/test.txt
     #   -r requirements/test.in
