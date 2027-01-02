@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — trusted Git executable provenance tests
@@ -422,8 +422,8 @@ def test_a_slow_git_command_is_read_to_its_end(tmp_path: Path) -> None:
         "  printf '%s\\n' 'git version 2.43.0'\n"
         "  exit 0\n"
         "fi\n"
-        "/usr/bin/sleep 31\n"
-        "printf 'done'\n",
+        # The runner reads the settings first. Only the command itself is slow.
+        'case " $* " in *" status "*) /usr/bin/sleep 31; printf done ;; esac\n',
         encoding="utf-8",
     )
     executable.chmod(0o755)

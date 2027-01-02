@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — the pinned strace installer against the real host and origin
@@ -22,7 +22,8 @@ import sys
 import threading
 import time
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
+from concurrent.futures import Future, ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -184,20 +185,29 @@ print(outcome)
 """
 
 
-def _download_through(
-    environment: dict[str, str],
-) -> tuple[subprocess.CompletedProcess[str], float]:
+@dataclasses.dataclass(frozen=True)
+class _Download:
+    """One finished download of a child and what its origin or proxy was asked."""
+
+    completed: subprocess.CompletedProcess[str]
+    seconds: float
+    requests: Counter[str]
+
+
+def _download_through(environment: dict[str, str], requests: Counter[str]) -> _Download:
     """Run the real download in a child that uses the given proxy settings.
 
     Parameters
     ----------
     environment : dict[str, str]
         The child's environment.
+    requests : Counter[str]
+        What the origin or the proxy counts.
 
     Returns
     -------
-    tuple[subprocess.CompletedProcess[str], float]
-        The finished child and its wall-clock seconds.
+    _Download
+        The finished child, its wall-clock seconds and the requests.
     """
     started = time.monotonic()
     completed = subprocess.run(
@@ -209,17 +219,35 @@ def _download_through(
         cwd=Path(__file__).resolve().parents[1],
         env=environment,
     )
-    return completed, time.monotonic() - started
+    return _Download(completed, time.monotonic() - started, requests)
 
 
-def test_transport_failures_are_tried_five_times_then_reported() -> None:
-    """A proxy that drops every connection is tried exactly five times, then reported.
+def _download_from(directory: Path, answer: str) -> _Download:
+    """Run the real download against an origin that answers in one way.
 
-    The proxy is a real loopback listener that accepts each connection and closes it
-    before answering, so every attempt fails in transport; it counts the attempts, and
-    the child reports one retry line per attempt that is tried again.
+    Parameters
+    ----------
+    directory : Path
+        Owned directory for the certificate.
+    answer : str
+        What ``ubuntu_origin`` answers.
+
+    Returns
+    -------
+    _Download
+        The finished child, its wall-clock seconds and the requests of the origin.
     """
-    attempts: list[int] = []
+    with ubuntu_origin(directory, answer) as (environment, requests):
+        return _download_through(environment, requests)
+
+
+def _download_through_a_dropping_proxy() -> _Download:
+    """Run the real download through a proxy that closes every connection before it answers.
+
+    The proxy is a real loopback listener, so every attempt fails in transport. It counts
+    the attempts.
+    """
+    attempts: Counter[str] = Counter()
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         listener.listen()
@@ -234,7 +262,7 @@ def test_transport_failures_are_tried_five_times_then_reported() -> None:
                     connection, _ = listener.accept()
                 except TimeoutError:
                     continue
-                attempts.append(1)
+                attempts["proxy"] += 1
                 connection.close()
 
         worker = threading.Thread(target=drop)
@@ -247,14 +275,70 @@ def test_transport_failures_are_tried_five_times_then_reported() -> None:
             "no_proxy": "",
         }
         try:
-            completed, _ = _download_through(environment)
+            return _download_through(environment, attempts)
         finally:
             stop.set()
             worker.join()
-    assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.splitlines()[-1] == "cannot retrieve pinned strace package|URLError"
-    assert len(attempts) == 5
-    assert completed.stderr.count(_RETRY_LINE) == 4
+
+
+@pytest.fixture(scope="module")
+def tried_five_times(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Iterator[Mapping[str, Future[_Download]]]:
+    """Run the downloads that use all five attempts beside each other.
+
+    Each one waits for half a minute between its attempts. Each has a proxy, an origin and a
+    child of its own, so they share nothing but that half minute.
+
+    Parameters
+    ----------
+    tmp_path_factory : pytest.TempPathFactory
+        Gives each origin a directory for its certificate.
+
+    Yields
+    ------
+    Mapping[str, Future[_Download]]
+        Each download by what goes wrong in it.
+    """
+    with ThreadPoolExecutor() as pool:
+        downloads = {"drop": pool.submit(_download_through_a_dropping_proxy)}
+        for answer in ("reset", "cut", "503"):
+            directory = tmp_path_factory.mktemp(answer)
+            downloads[answer] = pool.submit(_download_from, directory, answer)
+        yield downloads
+
+
+def _assert_five_attempts(download: _Download, asked: str) -> None:
+    """Assert that the child tried five times, said so and waited between the attempts.
+
+    Parameters
+    ----------
+    download : _Download
+        The finished download.
+    asked : str
+        The name under which the other side counts.
+    """
+    assert download.completed.returncode == 0, download.completed.stderr
+    assert download.requests == Counter({asked: 5})
+    assert download.completed.stderr.count(_RETRY_LINE) == 4
+    # Waits of 2, 4, 8 and 16 seconds lie between the five attempts.
+    assert download.seconds >= 30.0
+
+
+def test_transport_failures_are_tried_five_times_then_reported(
+    tried_five_times: Mapping[str, Future[_Download]],
+) -> None:
+    """A proxy that drops every connection is tried exactly five times, then reported.
+
+    Parameters
+    ----------
+    tried_five_times : Mapping[str, Future[_Download]]
+        The downloads that run beside each other.
+    """
+    download = tried_five_times["drop"].result()
+    _assert_five_attempts(download, "proxy")
+    outcome = download.completed.stdout.splitlines()[-1]
+    assert outcome == "cannot retrieve pinned strace package|URLError"
 
 
 _RETRY_LINE = "retrying the download of the strace package after a transport failure"
@@ -403,63 +487,52 @@ def ubuntu_origin(directory: Path, answer: str) -> Iterator[tuple[dict[str, str]
     ],
 )
 def test_a_body_that_breaks_off_is_retried_with_its_waits(
-    tmp_path: Path, answer: str, causes: tuple[str, ...]
+    tried_five_times: Mapping[str, Future[_Download]], answer: str, causes: tuple[str, ...]
 ) -> None:
     """A body reset or cut short is retried four times with growing waits, then final.
 
     Parameters
     ----------
-    tmp_path : Path
-        Owned directory for the certificate.
+    tried_five_times : Mapping[str, Future[_Download]]
+        The downloads that run beside each other.
     answer : str
         How the body breaks off.
     causes : tuple[str, ...]
         The transport errors the installer may report.
     """
-    with ubuntu_origin(tmp_path, answer) as (environment, requests):
-        completed, elapsed = _download_through(environment)
-    assert completed.returncode == 0, completed.stderr
-    outcome, cause = completed.stdout.splitlines()[-1].split("|")
+    download = tried_five_times[answer].result()
+    _assert_five_attempts(download, "security.ubuntu.com")
+    outcome, cause = download.completed.stdout.splitlines()[-1].split("|")
     assert outcome == "cannot retrieve pinned strace package"
     assert cause in causes, cause
-    assert requests == Counter({"security.ubuntu.com": 5})
-    assert completed.stderr.count(_RETRY_LINE) == 4
-    # Waits of 2, 4, 8 and 16 seconds lie between the five attempts.
-    assert elapsed >= 30.0
 
 
-@pytest.mark.parametrize(("answer", "attempts"), [("503", 5), ("404", 1)])
-def test_a_server_error_is_retried_and_a_client_error_is_final(
-    tmp_path: Path, answer: str, attempts: int
+def test_a_server_error_is_retried(
+    tried_five_times: Mapping[str, Future[_Download]],
 ) -> None:
-    """A 503 gets five attempts; a 404 is refused after the first.
+    """A 503 gets five attempts.
 
     Parameters
     ----------
-    tmp_path : Path
-        Owned directory for the certificate.
-    answer : str
-        The status the origin answers.
-    attempts : int
-        The attempts the installer must make.
+    tried_five_times : Mapping[str, Future[_Download]]
+        The downloads that run beside each other.
     """
-    with ubuntu_origin(tmp_path, answer) as (environment, requests):
-        completed, _ = _download_through(environment)
-    assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.splitlines()[-1] == "cannot retrieve pinned strace package|HTTPError"
-    assert requests == Counter({"security.ubuntu.com": attempts})
-    assert completed.stderr.count(_RETRY_LINE) == attempts - 1
+    download = tried_five_times["503"].result()
+    _assert_five_attempts(download, "security.ubuntu.com")
+    outcome = download.completed.stdout.splitlines()[-1]
+    assert outcome == "cannot retrieve pinned strace package|HTTPError"
 
 
 @pytest.mark.parametrize(
     ("answer", "refusal"),
     [
-        ("redirect", "strace package has an address outside its trusted hosts"),
-        ("size", "strace package declared size does not match the pin"),
+        ("404", "cannot retrieve pinned strace package|HTTPError"),
+        ("redirect", "strace package has an address outside its trusted hosts|NoneType"),
+        ("size", "strace package declared size does not match the pin|NoneType"),
     ],
 )
-def test_a_redirect_or_a_wrong_size_is_final(tmp_path: Path, answer: str, refusal: str) -> None:
-    """An origin that redirects elsewhere or declares another size is refused at once.
+def test_a_wrong_answer_is_final(tmp_path: Path, answer: str, refusal: str) -> None:
+    """A client error, a redirect elsewhere or another declared size is refused at once.
 
     Parameters
     ----------
@@ -468,14 +541,13 @@ def test_a_redirect_or_a_wrong_size_is_final(tmp_path: Path, answer: str, refusa
     answer : str
         How the origin misbehaves.
     refusal : str
-        The installer's refusal.
+        The installer's refusal and the kind of error behind it.
     """
-    with ubuntu_origin(tmp_path, answer) as (environment, requests):
-        completed, _ = _download_through(environment)
-    assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.splitlines()[-1] == f"{refusal}|NoneType"
-    assert requests == Counter({"security.ubuntu.com": 1})
-    assert _RETRY_LINE not in completed.stderr
+    download = _download_from(tmp_path, answer)
+    assert download.completed.returncode == 0, download.completed.stderr
+    assert download.completed.stdout.splitlines()[-1] == refusal
+    assert download.requests == Counter({"security.ubuntu.com": 1})
+    assert _RETRY_LINE not in download.completed.stderr
 
 
 def test_the_module_entry_point_verifies_the_host() -> None:
