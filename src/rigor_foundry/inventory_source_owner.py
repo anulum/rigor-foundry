@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
@@ -27,10 +28,10 @@ from .context_producer_contract import ContextProducerContract1
 from .context_source_lease import RetainedContextSource
 from .git_provenance import GitRunner
 from .maintained_inventory import MaintainedInventory1
+from .maintained_root_comparison import compare_root
 from .maintained_surface import MaintainedSurface1
 from .observation_scope import ObservationScope, observation_scope
 from .policy_read_budget import PolicyReadBudget1
-from .repository_file_inputs import RepositoryFileInputs
 from .repository_state import RepositoryState1
 from .repository_state_observations import RepositoryStateObservation, observe_repository_state
 from .task_registry_source_owners import OwnedSourceObservations
@@ -54,6 +55,11 @@ class OwnedMaintainedInventory:
     change: OwnedSourceObservations
     completeness: OwnedSourceObservations
     capture: RepositoryStateObservation
+
+
+def _union(parts: Iterable[frozenset[str]]) -> tuple[str, ...]:
+    """Return the sorted union of the facts of all roots."""
+    return tuple(sorted(frozenset().union(*parts)))
 
 
 class InventorySourceOwner:
@@ -182,81 +188,17 @@ class InventorySourceOwner:
             if capture.state != state:
                 raise ValueError("retained inventory state differs from actual complete roots")
             producer = cast(ContextProducerContract1, contract.read())
-            rows: list[tuple[str, str, str, str, str, str | None]] = []
-            changed: set[str] = set()
-            languages: set[str] = set()
-            roles: set[str] = set()
-            for before, current in zip(capture.baseline.roots, capture.inputs.roots, strict=True):
-                actual = current.inputs
-                old = {row.relative_path: row for row in before.files}
-                if isinstance(actual, RepositoryFileInputs):
-                    if actual.git.index.unmerged_paths:
-                        raise ValueError("unmerged inventory stages hold maintained completeness")
-                    files = actual.current_files
-                    index = {row.relative_path: row for row in actual.git.index.entries}
-                else:
-                    files, index = actual.files, {}
-                present = {row.relative_path: row for row in files}
-                for path in sorted(old.keys() | present.keys() | index.keys()):
-                    original, current_file = old.get(path), present.get(path)
-                    effective = (
-                        current_file
-                        if current_file is not None and current_file.kind != "deleted"
-                        else original
-                    )
-                    if (
-                        effective is None
-                        or effective.byte_digest is None
-                        or (original is not None and original.byte_digest is None)
-                    ):
-                        raise ValueError(
-                            f"maintained byte history is unresolved: {current.root.root_id}/{path}"
-                        )
-                    if effective.language is None or effective.role is None:
-                        raise ValueError(
-                            f"maintained classification is unresolved: {current.root.root_id}/{path}"
-                        )
-                    languages.add(effective.language)
-                    roles.add(effective.role)
-                    if original is not None:
-                        if original.language is None or original.role is None:
-                            raise ValueError(
-                                f"maintained before-classification is unresolved: {current.root.root_id}/{path}"
-                            )
-                        languages.add(original.language)
-                        roles.add(original.role)
-                    rows.append(
-                        (
-                            current.root.root_id,
-                            path,
-                            effective.role,
-                            effective.language,
-                            effective.byte_digest,
-                            None if original is None else original.byte_digest,
-                        )
-                    )
-                    fields = ("kind", "mode", "byte_digest", "byte_count", "language", "role")
-                    differs = (
-                        original is None
-                        or current_file is None
-                        or any(
-                            getattr(original, field) != getattr(current_file, field)
-                            for field in fields
-                        )
-                    )
-                    if isinstance(actual, RepositoryFileInputs):
-                        staged = index.get(path)
-                        differs = differs or (
-                            (None if original is None else (original.mode, original.object_id))
-                            != (None if staged is None else (staged.mode, staged.object_id))
-                        )
-                    if differs:
-                        changed.add(current.root.canonical_path + "/" + path)
+            compared = tuple(
+                compare_root(before, current)
+                for before, current in zip(
+                    capture.baseline.roots, capture.inputs.roots, strict=True
+                )
+            )
             values: dict[str, ConditionValue] = {
                 "inventory.roots": tuple(item.root.root_id for item in capture.inputs.roots),
-                "inventory.languages": tuple(sorted(languages)),
-                "inventory.roles": tuple(sorted(roles)),
-                "inventory.changed_paths": tuple(sorted(changed)),
+                "inventory.languages": _union(item.languages for item in compared),
+                "inventory.roles": _union(item.roles for item in compared),
+                "inventory.changed_paths": _union(item.changed_paths for item in compared),
                 "inventory.repository_state": state.repository_state_digest,
             }
             snapshot = canonical_digest(
@@ -312,17 +254,20 @@ class InventorySourceOwner:
             change, complete = owned
             surfaces = tuple(
                 MaintainedSurface1.build(
-                    surface_id=canonical_digest({"root_id": root, "relative_path": path}),
-                    root_id=root,
-                    relative_path=path,
-                    role=role,
-                    language=language,
-                    content_digest=digest,
-                    baseline_content_digest=old_digest,
+                    surface_id=canonical_digest(
+                        {"root_id": row.root_id, "relative_path": row.relative_path}
+                    ),
+                    root_id=row.root_id,
+                    relative_path=row.relative_path,
+                    role=row.role,
+                    language=row.language,
+                    content_digest=row.content_digest,
+                    baseline_content_digest=row.baseline_content_digest,
                     inventory_proof=change.proof,
                     budget=self._budget,
                 )
-                for root, path, role, language, digest, old_digest in rows
+                for item in compared
+                for row in item.rows
             )
             inventory = MaintainedInventory1.build(
                 project_id=state.project_id,

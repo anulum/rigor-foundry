@@ -148,9 +148,6 @@ resolve_instruction_action = 16
 [ceilings."src/rigor_foundry/internal_storage.py"]
 exclusive_lock = 14
 
-[ceilings."src/rigor_foundry/inventory_source_owner.py"]
-"InventorySourceOwner.observe" = 14
-
 [ceilings."src/rigor_foundry/inventory_source_selection.py"]
 read_inventory_domain_selection = 11
 
