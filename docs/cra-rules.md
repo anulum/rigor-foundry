@@ -100,8 +100,8 @@ that delay. No command sends or publishes content.
 
 `cra-pack` emits a real `StandardPack` signed with a caller-supplied Ed25519
 PEM key. Private key material is bounded-read, used in memory, and never copied
-into the repository or pack. On POSIX, the command rejects any signing-key file
-with group or other permissions:
+into the repository or pack. The command rejects any signing-key file with group or
+other permissions. It reads no key on Windows, where it cannot check them:
 
 ```bash
 rigor cra-pack \

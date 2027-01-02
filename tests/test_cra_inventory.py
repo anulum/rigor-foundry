@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — CRA component-inventory tests
@@ -273,6 +273,10 @@ def test_stable_import_reader_rejects_oversize_symlink_and_multiple_links(
 
     oversize = tmp_path / "oversize.json"
     oversize.write_bytes(b"123")
+    with pytest.raises(ValueError, match=r"^fixture exceeds the 2-byte import limit$"):
+        read_import_file(oversize, maximum_bytes=2, label="fixture")
+    # A tebibyte without blocks on the disk: to read it would take many minutes.
+    os.truncate(oversize, 1 << 40)
     with pytest.raises(ValueError, match="exceeds"):
         read_import_file(oversize, maximum_bytes=2, label="fixture")
 

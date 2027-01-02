@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — bounded imported-SBOM parser
@@ -19,7 +19,12 @@ from .cra_oci_inventory import OCI_SBOM_FORMAT, OciImageBinding
 from .cra_oci_spdx import oci_spdx_projection
 from .cra_spdx import spdx_components
 from .models import require_mapping, require_string
-from .stable_reads import open_directory_no_follow, read_stable_regular_file_at
+from .stable_reads import (
+    StableReadError,
+    StableRegularRead,
+    open_directory_no_follow,
+    read_stable_regular_file_at,
+)
 
 MAX_SBOM_BYTES = 16 * 1024 * 1024
 MAX_COMPONENTS = 100_000
@@ -67,22 +72,57 @@ def _strict_json(payload: bytes, label: str) -> object:
 
 
 def read_import_file(path: Path, *, maximum_bytes: int, label: str) -> tuple[bytes, str]:
-    """Read one bounded single-link regular file through no-follow descriptors."""
-    absolute = Path(os.path.abspath(path))
+    """Read one bounded single-link regular file without following a link.
+
+    Parameters
+    ----------
+    path : Path
+        The file. No part of its path may be a link.
+    maximum_bytes : int
+        Largest accepted size. A larger file is refused before its content is read.
+    label : str
+        Name of the input in a refusal.
+
+    Returns
+    -------
+    tuple[bytes, str]
+        The content and its SHA-256.
+
+    Raises
+    ------
+    ValueError
+        The file is larger than the limit.
+    StableReadError
+        The file is linked, is no regular file, is out of reach or changed during the read.
+    """
+    try:
+        observed = _stable_read(Path(os.path.abspath(path)), maximum_bytes, label)
+    except StableReadError as exc:
+        if exc.reason == "limit-exceeded":
+            raise ValueError(f"{label} exceeds the {maximum_bytes}-byte import limit") from exc
+        raise
+    # A read within this limit holds every byte.
+    return cast(bytes, observed.payload), observed.content_digest
+
+
+def _stable_read(absolute: Path, maximum_bytes: int, label: str) -> StableRegularRead:
+    """Read the file through the open folder, or on Windows through its held path."""
+    if os.name == "nt":
+        from .windows_file_io import read_regular_file
+
+        return read_regular_file(absolute, buffer_limit=maximum_bytes, maximum_bytes=maximum_bytes)
     parent_descriptor = open_directory_no_follow(absolute.parent)
     try:
-        observed = read_stable_regular_file_at(
+        return read_stable_regular_file_at(
             parent_descriptor,
             absolute.name,
             label,
             buffer_limit=maximum_bytes,
+            maximum_bytes=maximum_bytes,
             require_single_link=True,
         )
     finally:
         os.close(parent_descriptor)
-    if observed.payload is None:
-        raise ValueError(f"{label} exceeds the {maximum_bytes}-byte import limit")
-    return observed.payload, observed.content_digest
 
 
 def _component_array(value: object, field: str) -> list[object]:

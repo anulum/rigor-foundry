@@ -172,6 +172,8 @@ also has the digest of the audit rules (`rules_sha256`) and, under `core_stage`,
 started the core rows and the languages of the first-party source. Under
 `unjudged_languages` it names
 [the languages that a row leaves out](#languages-that-a-row-leaves-out).
+The command runs on Windows too, and the same commit with the same tags and inputs gives the
+same result there as on Linux, byte for byte.
 
 - **The profile** is read from the path given and refused unless its SHA-256 is the
   pinned digest. `--profile-sha256` names another digest for another revision.

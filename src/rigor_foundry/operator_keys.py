@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — operator-supplied private keys
@@ -45,8 +45,10 @@ def _identity(status: os.stat_result) -> tuple[int, ...]:
 def _load_private_key(path: Path, *, label: str, key_name: str) -> PrivateKeyTypes:
     """Load one unencrypted PEM private key from a private, stable, bounded file."""
     absolute = Path(os.path.abspath(path))
+    if os.name != "posix":
+        raise RuntimeError(f"{label} is read only where its permissions can be checked")
     before = absolute.stat(follow_symlinks=False)
-    if os.name == "posix" and stat.S_IMODE(before.st_mode) & (stat.S_IRWXG | stat.S_IRWXO):
+    if stat.S_IMODE(before.st_mode) & (stat.S_IRWXG | stat.S_IRWXO):
         raise ValueError(f"{label} must not grant group or other permissions")
     payload, _digest = read_import_file(absolute, maximum_bytes=MAX_PRIVATE_KEY_BYTES, label=label)
     if _identity(before) != _identity(absolute.stat(follow_symlinks=False)):
@@ -63,8 +65,8 @@ def load_ed25519_private_key(path: Path, *, label: str) -> Ed25519PrivateKey:
     Parameters
     ----------
     path : pathlib.Path
-        The operator's unencrypted PEM key file. On POSIX it must grant no group
-        or other permissions.
+        The operator's unencrypted PEM key file. It must grant no group or
+        other permissions, which only a POSIX system states.
     label : str
         The key's name in refusal messages.
 
@@ -92,8 +94,8 @@ def load_ml_dsa_65_private_key(path: Path, *, label: str) -> MLDSA65PrivateKey:
     Parameters
     ----------
     path : pathlib.Path
-        The operator's unencrypted PKCS #8 PEM key file. On POSIX it must grant no
-        group or other permissions.
+        The operator's unencrypted PKCS #8 PEM key file. It must grant no group
+        or other permissions, which only a POSIX system states.
     label : str
         The key's name in refusal messages.
 
