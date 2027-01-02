@@ -2698,7 +2698,8 @@ command needs it. Each rule has its reason in that file and a test that shows it
 <p><code>npm run unused</code> runs Knip twice. The first run refuses a file, an export or a declared package
 that nothing uses, and a package that is used and not declared. The second one reads only what
 ships, so it also refuses an export that only a test uses. An export that scripts and tests need
-has <code>@public</code> in its comment and the reason beside it.</p>
+has <code>@public</code> in its comment and the reason beside it. <code>knip.env</code> keeps its parser from
+reserving 6 GiB of memory at once, which a Windows machine with less than that refuses.</p>
 <p>A function has a cyclomatic complexity of at most 10, and the lint refuses a new one above it.
 <code>eslint-suppressions.json</code> holds how many older functions above the limit each file has, and
 <code>test/unit/complexity.test.ts</code> holds the complexity of each. When one falls, lower its line there,
