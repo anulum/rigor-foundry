@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -18,6 +19,7 @@ import pytest
 from hang_guard import HANG_GUARD_SECONDS
 from test_run_test_shard import place_plan, shard_environment, shard_repository
 
+from tools._repository import ROOT, visible_files
 from tools.ci_workflows import SHARD_COUNT, SHARD_MACHINES, SHARDS_TOGETHER
 from tools.shards_together import shards_of
 
@@ -91,6 +93,12 @@ def test_a_machine_runs_its_partitions_and_keeps_them_apart(
     for shard in ("1", "3"):
         assert re.search(rf"(?m)^\[{shard}\] \d+ passed", ended.stdout)
     assert all(re.match(r"\[[13]\] ", line) for line in ended.stdout.splitlines())
+    # A partition that still runs may read every visible file of the checkout, and not this.
+    subprocess.run(["git", "init", "--quiet"], cwd=root, check=True, timeout=HANG_GUARD_SECONDS)
+    shutil.copyfile(ROOT / ".gitignore", root / ".gitignore")
+    seen = {path.parts[0] for path in visible_files(root)}
+    assert "tests" in seen
+    assert not [name for name in seen if name.startswith(".rigor-")]
 
 
 def test_one_failed_partition_fails_the_machine_and_ends_no_other(tmp_path: Path) -> None:
