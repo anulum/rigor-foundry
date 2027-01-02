@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — actual native corpus source tests
@@ -27,6 +27,7 @@ from rigor_foundry.context_source_lease import RetainedContextSource
 from rigor_foundry.native_message_pair import NativeMessageSelector, NativeReadLimits
 from rigor_foundry.native_source_host import HostNativeSourceState
 from rigor_foundry.native_source_pin import NativeSourcePin
+from rigor_foundry.observation_scope import observation_scope
 from rigor_foundry.policy_read_budget import PolicyReadBudget1
 from rigor_foundry.policy_source_records import PolicySourceRecord1
 from rigor_foundry.policy_source_spans import SourceSpan1
@@ -495,6 +496,30 @@ def test_complete_question_budget_and_model_type_are_checked(
         invalid_arguments(pytestconfig, "rule_corpus_native", "ratification"),
     ):
         actual.verify(doc, cast(RuleCorpusRatification1, "not-a-ratification"))
+
+
+def test_a_revocation_after_the_check_is_found_when_the_scope_of_the_caller_closes(
+    tmp_path: Path,
+) -> None:
+    """The held answer passes inside, and the closing reads the state of the host again."""
+    doc, limits = source_document(), corpus_budget()
+    left = []
+    with (
+        corpus_native_selection(tmp_path / "native", doc, budget=limits) as selected,
+        RuleCorpusNativeOwner(**selected.arguments) as actual,
+    ):
+        state = selected.arguments["state"]
+        revoked = state.revoked_pin_digests
+        with (
+            pytest.raises(PermissionError, match="revoked"),
+            observation_scope() as scope,
+        ):
+            assert actual.verify(doc, selected.ratification, scope=scope) == selected.pin
+            object.__setattr__(state, "revoked_pin_digests", frozenset({selected.pin.pin_digest}))
+            left.append(actual.verify(doc, selected.ratification, scope=scope))
+        object.__setattr__(state, "revoked_pin_digests", revoked)
+        assert left == [selected.pin]
+        assert actual.verify(doc, selected.ratification) == selected.pin
 
 
 @pytest.mark.parametrize("fault", ["native-bytes", "native-metadata", "revocation-snapshot"])

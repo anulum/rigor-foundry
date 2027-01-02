@@ -303,7 +303,7 @@ resolve_policy_component = 11
 source_rule_dependency_order = 15
 
 [ceilings."src/rigor_foundry/source_universe_owner.py"]
-"SourceUniverseOwner._read" = 17
+"SourceUniverseOwner._read" = 15
 "SourceUniverseOwner.verify_partitions" = 13
 
 [ceilings."src/rigor_foundry/stable_contract.py"]

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — real held corpus verification tests
@@ -9,6 +9,9 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, fields, replace
@@ -17,6 +20,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from test_rule_chain_trust_v3 import selected_roles
 from test_rule_corpus_acceptance import signed_corpus_acceptance
@@ -288,6 +292,36 @@ def test_actual_verifier_configuration_and_exact_metadata_classes_are_closed(
                     targets=world.targets,
                 )
             )
+
+
+def test_one_held_use_proves_the_installed_package_twice_at_each_end(tmp_path: Path) -> None:
+    """Before and after the use, each check reads the package when it begins and when it ends."""
+    program = tmp_path / "program.py"
+    program.write_text(
+        "import sys\n"
+        "from pathlib import Path\n"
+        "from test_rule_corpus_verification import corpus_world\n"
+        "proofs = []\n"
+        "def seen(event, arguments):\n"
+        "    if event == 'open' and str(arguments[0]).endswith('source_universe_owner.py'):\n"
+        "        proofs.append(1)\n"
+        "with corpus_world(Path(sys.argv[1])) as world:\n"
+        "    sys.addaudithook(seen)\n"
+        "    with world.verifier.verified_context(world.acceptance, world.document,"
+        " world.native.ratification, targets=world.targets):\n"
+        "        before = len(proofs)\n"
+        "    print(before, len(proofs))\n",
+        encoding="utf-8",
+    )
+    ended = subprocess.run(
+        [sys.executable, "-B", str(program), str(tmp_path)],
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=HANG_GUARD_SECONDS,
+    )
+    assert (ended.returncode, ended.stdout) == (0, "2 4\n"), ended.stderr
 
 
 def test_held_current_signature_lifecycle_and_generation_are_rechecked(tmp_path: Path) -> None:

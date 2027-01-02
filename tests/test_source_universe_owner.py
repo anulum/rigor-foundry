@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Iterator
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TypedDict, cast
@@ -36,6 +36,7 @@ from rigor_foundry.context_owner_implementation import (
 from rigor_foundry.context_producer_contract import ContextProducerContract1, ContextRootBinding
 from rigor_foundry.context_source_lease import RetainedContextSource
 from rigor_foundry.native_source_pin import NativeSourcePin
+from rigor_foundry.observation_scope import observation_scope
 from rigor_foundry.policy_read_budget import PolicyReadBudget1
 from rigor_foundry.policy_source_records import PolicySourceRecord1
 from rigor_foundry.policy_source_regions import SourceRegion1
@@ -528,6 +529,35 @@ def test_excluded_sources_remain_present_without_claiming_decision_acceptance(
             assert len(entries) == 1 and entries[0].disposition_decision == "declared-exclusion"
             assert entries[0].read_state == "verified"
             assert actual.verify_partitions(entries, regions=(), spans=()) == ()
+
+
+@pytest.mark.parametrize("change", ("nothing", "source", "closed", "closed-last"))
+def test_every_question_within_one_scope_gets_the_cohort_that_its_closing_proves(
+    tmp_path: Path, change: str
+) -> None:
+    """The cohort is read once at each end, and no answer leaves after a later edit."""
+    answers = []
+    with (
+        pytest.raises(ValueError, match=r"identity changed|owner is closed")
+        if change != "nothing"
+        else nullcontext(),
+        universe_selection(tmp_path / "selected") as selected,
+    ):
+        actual = owner(selected)
+        with observation_scope() as scope:
+            entries = actual.observe(scope=scope)
+            assert actual.observe(scope=scope) is entries
+            if change == "source":
+                selected.actual.path.write_bytes(b"late original change")
+            elif change == "closed":
+                actual.close()
+            actual.verify(entries, scope=scope)
+            actual.verify_partitions(entries, regions=regions_for(selected), spans=(), scope=scope)
+            if change == "closed-last":
+                # The borrowed sources stay open, so only the owner itself can refuse now.
+                actual.close()
+        answers.append(entries)
+    assert bool(answers) is (change == "nothing")
 
 
 def test_actual_closing_failure_closes_owner_and_preserves_host_release_checks(

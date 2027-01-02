@@ -131,6 +131,12 @@ Owner closure revalidates the borrowed selections; their host closes the
 underlying leases afterwards. Repeated observations do not prove atomic or
 continuous multi-root custody between checks.
 
+`observe`, `verify`, `verify_partitions` and `verify_external_native_source` take
+an optional `scope`. They then share one reading of the cohort at the beginning
+and one at the end of the
+[whole observation](maintained-context.md#one-opening-and-one-closing-for-a-whole-observation),
+and the caller hands nothing on before it has closed the scope.
+
 ## Source entries and byte accounting
 
 `source_universe.SourceUniverseEntry1` has closed schema `1.0` fields:

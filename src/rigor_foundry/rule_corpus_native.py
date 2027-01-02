@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — retained native corpus statement owner
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Mapping
 from types import TracebackType
 
 from .audit_primitives import canonical_digest
@@ -18,6 +19,7 @@ from .context_source_lease import RetainedContextSource
 from .model_primitives import parse_utc_timestamp, require_digest, require_identifier
 from .native_source_host import HostNativeSourceState
 from .native_source_pin import NativeSourcePin
+from .observation_scope import ObservationScope, observation_scope
 from .policy_model_inputs import checked_policy_budget, policy_reference
 from .policy_read_budget import PolicyReadBudget1
 from .policy_source_records import PolicySourceRecord1
@@ -82,7 +84,11 @@ def rule_corpus_ratification_statement(
         Exact UTF8 approval line binding corpus, document, universe and decisions.
         Rendering neither sends a message nor supplies native issuer authority.
     """
-    binding = rule_corpus_document_digests(document, budget=budget)
+    return _statement(rule_corpus_document_digests(document, budget=budget))
+
+
+def _statement(binding: Mapping[str, str]) -> bytes:
+    """Write the decision line for digests that were derived from the whole document."""
     return (
         f"SCHVAĽUJEM rule-corpus {binding['corpus_id']} {binding['document_digest']} "
         f"{binding['universe_digest']} {binding['decision_set_digest']}"
@@ -111,13 +117,16 @@ def render_rule_corpus_question(
         appended LF. Interior newlines are retained; the final text byte is the
         decision line's last character. No history is fetched or sent.
 
-    Raises
-    ------
-    ValueError
-        The document or complete rendering exceeds its explicit original budget.
+    Notes
+    -----
+    A document or a complete rendering beyond the budget refuses with a ``ValueError``.
     """
     limits = checked_policy_budget(budget)
-    statement = rule_corpus_ratification_statement(document, budget=limits)
+    return _question(document, rule_corpus_ratification_statement(document, budget=limits), limits)
+
+
+def _question(document: RuleSourceDocument1, statement: bytes, limits: PolicyReadBudget1) -> bytes:
+    """Put the whole document and its decision line into one bounded text."""
     wire = document.to_dict(budget=limits)
     complete = json.dumps(
         wire, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False
@@ -279,6 +288,8 @@ class RuleCorpusNativeOwner:
         self,
         document: RuleSourceDocument1,
         ratification: RuleCorpusRatification1,
+        *,
+        scope: ObservationScope | None = None,
     ) -> NativeSourcePin:
         """Verify complete question, actual issuer selection and all three statement preimages.
 
@@ -288,6 +299,9 @@ class RuleCorpusNativeOwner:
             Entire exact corpus; its source compiler verification is separate.
         ratification : RuleCorpusRatification1
             Actual record binding this corpus to the selected original native pin.
+        scope : ObservationScope | None, default=None
+            Scope of a caller that closes it and hands nothing on before. Without one the
+            function opens and closes its own.
 
         Returns
         -------
@@ -301,55 +315,66 @@ class RuleCorpusNativeOwner:
             The source, scope, chronology, complete text, raw coordinates, native
             identity, revocation snapshot or closing retained check differs.
         """
-        pin, payload = self._check()
-        if type(ratification) is not RuleCorpusRatification1:
-            raise ValueError("actual corpus ratification is required")
-        native = RuleCorpusRatification1.from_dict(
-            ratification.to_dict(budget=self._budget), budget=self._budget
-        )
-        binding = rule_corpus_document_digests(document, budget=self._budget)
-        if self._corpus != binding["corpus_id"] or native.issuer_id != self._issuer:
-            raise PermissionError("ratification issuer or corpus is outside installed scope")
-        if any(
-            getattr(native, name) != binding[name]
-            for name in ("corpus_id", "document_digest", "universe_digest", "decision_set_digest")
-        ):
-            raise ValueError("native ratification does not bind the actual full corpus")
-        if native.native_capture != self._metadata.reference:
-            raise ValueError("ratification references a different original native source")
-        statement = rule_corpus_ratification_statement(document, budget=self._budget)
-        if (
-            self._question != render_rule_corpus_question(document, budget=self._budget) + b"\n"
-            or self._reply != statement + b"\n"
-        ):
-            raise PermissionError(
-                "actual native question or reply does not ratify the complete corpus"
+        with observation_scope(scope) as reads:
+            pin, payload = reads.read(
+                ("native corpus source", self),
+                self._check,
+                refusal="native corpus source changed during its verification",
             )
-        if parse_utc_timestamp(pin.reply.timestamp, "native reply") <= parse_utc_timestamp(
-            pin.question.timestamp, "native question"
-        ):
-            raise PermissionError("native corpus reply is not later than its exact question")
-        start, end = _line_bounds(payload, pin.reply.line_number)
-        span = native.statement_span
-        if (span.source_id, span.start_byte, span.end_byte, span.byte_digest) != (
-            pin.source_id,
-            start,
-            end,
-            pin.reply.line_digest,
-        ):
-            raise ValueError(
-                "ratification span is not the selected original user-message JSONL line"
+            if type(ratification) is not RuleCorpusRatification1:
+                raise ValueError("actual corpus ratification is required")
+            native = RuleCorpusRatification1.from_dict(
+                ratification.to_dict(budget=self._budget), budget=self._budget
             )
-        span.verify(payload)
-        if native.statement_digest != hashlib.sha256(statement).hexdigest():
-            raise ValueError("ratification statement digest differs from exact decoded UTF8 text")
-        pin.verify_with_host_pin(
-            expected_pin_digest=self._state.expected_pin_digest,
-            question_capture=self._question,
-            reply_capture=self._reply,
-        )
-        self._check()
-        return pin
+            binding = rule_corpus_document_digests(document, budget=self._budget)
+            if self._corpus != binding["corpus_id"] or native.issuer_id != self._issuer:
+                raise PermissionError("ratification issuer or corpus is outside installed scope")
+            if any(
+                getattr(native, name) != binding[name]
+                for name in (
+                    "corpus_id",
+                    "document_digest",
+                    "universe_digest",
+                    "decision_set_digest",
+                )
+            ):
+                raise ValueError("native ratification does not bind the actual full corpus")
+            if native.native_capture != self._metadata.reference:
+                raise ValueError("ratification references a different original native source")
+            statement = _statement(binding)
+            if (
+                self._question != _question(document, statement, self._budget) + b"\n"
+                or self._reply != statement + b"\n"
+            ):
+                raise PermissionError(
+                    "actual native question or reply does not ratify the complete corpus"
+                )
+            if parse_utc_timestamp(pin.reply.timestamp, "native reply") <= parse_utc_timestamp(
+                pin.question.timestamp, "native question"
+            ):
+                raise PermissionError("native corpus reply is not later than its exact question")
+            start, end = _line_bounds(payload, pin.reply.line_number)
+            span = native.statement_span
+            if (span.source_id, span.start_byte, span.end_byte, span.byte_digest) != (
+                pin.source_id,
+                start,
+                end,
+                pin.reply.line_digest,
+            ):
+                raise ValueError(
+                    "ratification span is not the selected original user-message JSONL line"
+                )
+            span.verify(payload)
+            if native.statement_digest != hashlib.sha256(statement).hexdigest():
+                raise ValueError(
+                    "ratification statement digest differs from exact decoded UTF8 text"
+                )
+            pin.verify_with_host_pin(
+                expected_pin_digest=self._state.expected_pin_digest,
+                question_capture=self._question,
+                reply_capture=self._reply,
+            )
+            return pin
 
     def close(self) -> None:
         """Recheck the actual entire selection and close only this borrowing owner."""

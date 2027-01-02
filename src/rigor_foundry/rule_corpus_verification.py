@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — held complete corpus verification
@@ -16,6 +16,7 @@ from datetime import datetime
 
 from .audit_primitives import canonical_digest
 from .model_primitives import require_digest
+from .observation_scope import ObservationScope, observation_scope
 from .policy_model_inputs import checked_policy_budget
 from .policy_read_budget import PolicyReadBudget1
 from .rule_chain_trust_v3 import RuleObjectKindV3, TrustRolesV3
@@ -118,8 +119,21 @@ class RuleCorpusVerifier:
                 raise PermissionError(
                     "corpus signature or current selected lifecycle policy is invalid"
                 )
+        with observation_scope() as reads:
+            self._verify_sources(document, ratification, targets, limits, reads)
+        return accepted
+
+    def _verify_sources(
+        self,
+        document: RuleSourceDocument1,
+        ratification: RuleCorpusRatification1,
+        targets: tuple[tuple[TypedObjectRef1, object], ...],
+        limits: PolicyReadBudget1,
+        reads: ObservationScope,
+    ) -> None:
+        """Apply the relations to the original sources, which the scope proves at both ends."""
         verify_rule_source_document(
-            document, source_owner=self.source_owner, targets=targets, budget=limits
+            document, source_owner=self.source_owner, targets=targets, budget=limits, scope=reads
         )
         if any(
             entry.disposition == "included" and entry.read_state != "verified"
@@ -130,9 +144,8 @@ class RuleCorpusVerifier:
             )
         if any(region.disposition == "unresolved" for region in document.regions):
             raise PermissionError("unresolved source regions prevent corpus acceptance readiness")
-        native = self.native_owner.verify(document, ratification)
-        self.source_owner.verify_external_native_source(native)
-        return accepted
+        native = self.native_owner.verify(document, ratification, scope=reads)
+        self.source_owner.verify_external_native_source(native, scope=reads)
 
     @contextmanager
     def verified_context(

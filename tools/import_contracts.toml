@@ -133,8 +133,12 @@ allowed_importers = [
     "rigor_foundry.repository_file_inputs",
     "rigor_foundry.repository_git_inputs",
     "rigor_foundry.repository_state_observations",
+    "rigor_foundry.rule_corpus_native",
+    "rigor_foundry.rule_corpus_verification",
+    "rigor_foundry.rule_source_compiler",
     "rigor_foundry.source_fact_context",
     "rigor_foundry.source_task_context",
+    "rigor_foundry.source_universe_owner",
     "rigor_foundry.task_registry_source_owners",
 ]
 

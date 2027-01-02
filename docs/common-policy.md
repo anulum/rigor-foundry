@@ -645,8 +645,11 @@ approval to a transcript already hashed inside its own document changes that
 input and cannot ratify the unchanged document.
 
 All checks repeat on context closure, including current time, native revocations
-and retained source identities; a changed accepted generation refuses. The
-installed outer host holds the original leases and state through use and close.
+and retained source identities; a changed accepted generation refuses. Each of the
+two checks, before and after the use, reads the package, the sources and the
+state of the native host once when it begins and once when it ends, in an
+[observation scope](maintained-context.md#one-opening-and-one-closing-for-a-whole-observation)
+that is closed before its answer leaves. The installed outer host holds the original leases and state through use and close.
 Where original native source selection obtains a context internally, its
 adapter must borrow that already-held state without acquiring another producer
 generation. Caller-created owners, hashes or role markers install no authority.

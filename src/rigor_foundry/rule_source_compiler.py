@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — complete original source and component compilation
@@ -23,6 +23,7 @@ from .component_source_resolution import (
 )
 from .control_definition_v2 import ControlDefinition2
 from .legacy_control_binding import LegacyControlBinding1
+from .observation_scope import ObservationScope, observation_scope
 from .policy_model_inputs import checked_policy_budget, policy_wire_size
 from .policy_read_budget import PolicyReadBudget1
 from .policy_source_regions import SourceRegion1
@@ -356,6 +357,7 @@ def verify_rule_source_document(
     source_owner: SourceUniverseOwner,
     targets: tuple[tuple[TypedObjectRef1, object], ...],
     budget: PolicyReadBudget1,
+    scope: ObservationScope | None = None,
 ) -> tuple[str, ...]:
     """Verify complete source/component joins and return every dependency-first rule ID.
 
@@ -370,6 +372,9 @@ def verify_rule_source_document(
         supplied records, including unused support data, undergo full validation.
     budget : PolicyReadBudget1
         Explicit complete source/document/target allocation ceilings.
+    scope : ObservationScope | None, default=None
+        Scope of a caller that closes it and hands nothing on before. Without one the
+        function opens and closes its own.
 
     Returns
     -------
@@ -395,13 +400,16 @@ def verify_rule_source_document(
     document.to_dict(budget=limits)
     if document.compiler_contract_digest != rule_source_compiler_contract_digest():
         raise ValueError("source compiler contract identity differs")
-    source_owner.verify(document.universe)
-    order = source_rule_dependency_order(document.rules, document.decisions, budget=limits)
-    index = _index_targets(document, targets, limits)
-    _component_joins(document, index, limits)
-    spans = _source_joins(document)
-    source_owner.verify_partitions(document.universe, regions=document.regions, spans=spans)
-    return order
+    with observation_scope(scope) as reads:
+        source_owner.verify(document.universe, scope=reads)
+        order = source_rule_dependency_order(document.rules, document.decisions, budget=limits)
+        index = _index_targets(document, targets, limits)
+        _component_joins(document, index, limits)
+        spans = _source_joins(document)
+        source_owner.verify_partitions(
+            document.universe, regions=document.regions, spans=spans, scope=reads
+        )
+        return order
 
 
 def compile_rule_source_document(
@@ -452,21 +460,22 @@ def compile_rule_source_document(
     if type(source_owner) is not SourceUniverseOwner:
         raise ValueError("source compiler requires the actual original source owner")
     limits = checked_policy_budget(budget)
-    document = RuleSourceDocument1.build(
-        corpus_id=corpus_id,
-        universe=source_owner.observe(),
-        regions=regions,
-        rules=rules,
-        decisions=decisions,
-        qualitative_controls=qualitative_controls,
-        review_policies=review_policies,
-        legacy_control_bindings=legacy_control_bindings,
-        authority_bindings=authority_bindings,
-        freshness_policies=freshness_policies,
-        compiler_contract_digest=rule_source_compiler_contract_digest(),
-        budget=limits,
-    )
-    verify_rule_source_document(
-        document, source_owner=source_owner, targets=targets, budget=limits
-    )
-    return document
+    with observation_scope() as reads:
+        document = RuleSourceDocument1.build(
+            corpus_id=corpus_id,
+            universe=source_owner.observe(scope=reads),
+            regions=regions,
+            rules=rules,
+            decisions=decisions,
+            qualitative_controls=qualitative_controls,
+            review_policies=review_policies,
+            legacy_control_bindings=legacy_control_bindings,
+            authority_bindings=authority_bindings,
+            freshness_policies=freshness_policies,
+            compiler_contract_digest=rule_source_compiler_contract_digest(),
+            budget=limits,
+        )
+        verify_rule_source_document(
+            document, source_owner=source_owner, targets=targets, budget=limits, scope=reads
+        )
+        return document
