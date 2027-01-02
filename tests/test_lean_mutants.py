@@ -69,6 +69,12 @@ def _changes(source: str) -> list[str]:
         ("g ['/']", ["g []"]),
         ("[] ++ a", ["[] "]),
         ('a ++ ""', [' ""']),
+        ('a ++ " "', [' " "', "a "]),
+        ("[ ] ++ a", ["[ ] "]),
+        ("([]) ++ a", ["([]) "]),
+        ("a ++ [ ]", [" [ ]"]),
+        ("#[] ++ a", ["#[] "]),
+        ("a ++ ([] : List T)", [" ([] : List T)"]),
         ("[a, g b]", ["[]"]),
         ("g [[a], b]", ["g []", "g [[], b]"]),
         ("#[a]", ["#[]"]),
@@ -242,10 +248,15 @@ def test_two_alternatives_of_the_same_names_exchange_their_answers() -> None:
         ("'('", "('(')", False),
         ("'a'", "'b'", True),
         ('"a b"', '"c d"', True),
+        ('"a b"', '"a  b"', True),
+        ("g [ ]", "g []", False),
+        ("g a+b", "g  a + b", False),
+        ("g [a]", "g[a]", True),
+        ("g .a", "g.a", True),
     ],
 )
 def test_answers_that_say_the_same_are_not_exchanged(one: str, other: str, differ: bool) -> None:
-    """Brackets around a whole answer and comments say nothing; a literal does.
+    """Brackets around a whole answer, comments and most gaps say nothing; a literal does.
 
     Parameters
     ----------

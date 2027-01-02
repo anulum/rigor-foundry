@@ -116,8 +116,14 @@ _OPERANDS: Final[Mapping[str, re.Pattern[str]]] = {
     "::": re.compile(rf"{_BRACKET}|{_ENDS}|{_INNER}|\+\+|::"),
 }
 """What ends an operand of each sign, from the one that binds least to the one that binds most."""
-_EMPTY: Final = frozenset({"[]", '""'})
-"""What a list or a text can lose, or be joined with, and stays the same."""
+_EMPTY: Final = re.compile(r"(?:#?\[\]|\"\")(?::.*)?", re.DOTALL)
+"""What a list or a text can lose, or be joined with, and stays the same; its type may follow."""
+_GAP: Final = re.compile(
+    rf"{_NO_CODE.pattern}|(?<=[(\[{{⟨])\s+|\s+(?=[)\]}}⟩])"
+    r"|\s*(?P<sign>[-+*/^%<>=≠≤≥&|:∧∨∈∉→↔,;])\s*|(?P<space>\s+)",
+    re.DOTALL,
+)
+"""A literal, or a gap: beside a sign and inside a bracket it says nothing."""
 _LIST: Final = re.compile(r"(?<![\w)\]}'@])\[")
 _SAME_NAMES: Final = re.compile(r"\|\s*[\w']*\.[\w']+\s+(\S.*?)\s*=>", re.DOTALL)
 """An alternative for one constructor; the group holds the names that it gives to the fields."""
@@ -137,8 +143,15 @@ def _blank(text: str) -> str:
     return re.sub(r"[^\n]", " ", text)
 
 
+def _narrow(found: re.Match[str]) -> str:
+    """Return the shortest gap that says the same, and a literal as it is."""
+    if found[0][0] in "\"'":
+        return found[0]
+    return found["sign"] or (" " if found["space"] else "")
+
+
 def _bare(code: str, terms: str) -> str:
-    """Return a term with single spaces and without the brackets around the whole of it.
+    """Return a term with the shortest gaps and without the brackets around the whole of it.
 
     Parameters
     ----------
@@ -158,7 +171,7 @@ def _bare(code: str, terms: str) -> str:
         end = start + len(code[start:end].rstrip())
         depths = list(accumulate((sign == "(") - (sign == ")") for sign in code[start:end]))
         if code[start:end][:1] != "(" or depths[-1] or 0 in depths[:-1]:
-            return " ".join(terms[start:end].split())
+            return _GAP.sub(_narrow, terms[start:end])
         start, end = start + 1, end - 1
 
 
@@ -288,7 +301,7 @@ def _operands(code: str) -> Iterator[tuple[int, int]]:
     for sign, bounds in _OPERANDS.items():
         for begin, end, before, behind in _terms(code, bounds):
             term = code[begin:end]
-            if sign == "++" and term.strip() in _EMPTY:
+            if sign == "++" and _EMPTY.fullmatch(_bare(term, term)):
                 continue
             if behind == sign:
                 yield end - len(term.lstrip()), end + len(sign)
