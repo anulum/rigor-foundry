@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — tests of the contracts for the imports inside the package
@@ -28,7 +28,8 @@ CIRCLES = "Modules do not import each other in a circle"
 COMMANDS = "Only commands import a command"
 PACKAGES = "Packages of others have named users"
 PROCESSES = "Programs and system calls have named owners"
-NAMES = (FLOW, CIRCLES, COMMANDS, PACKAGES, PROCESSES)
+OBSERVATIONS = "Only observers share an observation"
+NAMES = (FLOW, CIRCLES, COMMANDS, OBSERVATIONS, PACKAGES, PROCESSES)
 
 
 def _contracts() -> dict[str, dict[str, list[str]]]:
@@ -82,7 +83,7 @@ def _results(output: str) -> dict[str, str]:
 
 
 def test_the_package_keeps_every_contract() -> None:
-    """The command of the quality job passes, and its report names the five contracts."""
+    """The command of the quality job passes, and its report names the six contracts."""
     completed = subprocess.run(
         [sys.executable, "-m", "tools.check_import_contracts"],
         cwd=ROOT,
@@ -105,6 +106,7 @@ def test_the_package_keeps_every_contract() -> None:
         ("rule_maturity", "from .enforcement import evaluate_enforcement", {FLOW, CIRCLES}),
         ("lockfile_json", "from .lockfile_manifest import compare_to_release", {CIRCLES}),
         ("trust", "from .condition_evaluation_cli import main", {COMMANDS}),
+        ("safe_output", "from .observation_scope import observation_scope", {OBSERVATIONS}),
         ("trust", "import tree_sitter_go", {PACKAGES}),
         ("trust", "from yaml import safe_load", {PACKAGES}),
         ("trust", "import subprocess", {PROCESSES}),
