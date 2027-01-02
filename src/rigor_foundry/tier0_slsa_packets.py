@@ -90,7 +90,8 @@ def decode_b64_json(text: str) -> dict[str, object] | None:
     Parameters
     ----------
     text : str
-        The base64 text; whitespace is ignored and missing padding is restored.
+        The base64 text; whitespace is ignored and missing padding is restored. Any other
+        character outside the alphabets is refused, so no two payloads are read as one.
 
     Returns
     -------
@@ -102,7 +103,7 @@ def decode_b64_json(text: str) -> dict[str, object] | None:
         return None
     padded = cleaned + "=" * (-len(cleaned) % 4)
     try:
-        raw = base64.b64decode(padded.replace("-", "+").replace("_", "/"))
+        raw = base64.b64decode(padded.replace("-", "+").replace("_", "/"), validate=True)
         parsed = json.loads(raw.decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
         return None

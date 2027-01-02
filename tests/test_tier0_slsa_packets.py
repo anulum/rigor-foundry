@@ -409,6 +409,7 @@ def test_base64_json_is_decoded_or_refused() -> None:
     assert decode_b64_json(url_safe.replace("-", "+", 1)) == {"k": "~~~>>>???"}
     assert decode_b64_json("  \n ") is None
     assert decode_b64_json("!!!") is None
+    assert decode_b64_json("!" + _b64({"a": 1})) is None
     assert decode_b64_json(base64.b64encode(b"\xff\xfe").decode("ascii")) is None
     assert decode_b64_json(_b64([1, 2])) is None
 
