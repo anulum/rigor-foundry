@@ -14,12 +14,12 @@ refuses the file as ``unparseable``.
 
 from __future__ import annotations
 
-import tomllib
 from collections import Counter
 from typing import Final
 
 from .line_numbers import text_lines
 from .lockfile_model import LockfileRefusal
+from .toml_documents import parse_toml
 
 _HEADER: Final = "[[package]]"
 
@@ -43,8 +43,8 @@ def load_document(text: str) -> dict[str, object]:
         ``unparseable`` when the text is not TOML.
     """
     try:
-        return tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
+        return parse_toml(text)
+    except ValueError:
         raise LockfileRefusal("unparseable") from None
 
 

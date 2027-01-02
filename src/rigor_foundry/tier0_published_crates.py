@@ -15,11 +15,11 @@ for it asks for the other crates only.
 from __future__ import annotations
 
 import posixpath
-import tomllib
 from collections.abc import Mapping
 
 from .tier0_repository import CommittedTree
 from .tier0_source import path_exclusion, source_exclusion
+from .toml_documents import parse_toml
 
 
 def publishes_a_library(committed: CommittedTree) -> bool:
@@ -69,13 +69,14 @@ def publishes_a_crate(committed: CommittedTree) -> bool:
 
 def _manifests(committed: CommittedTree) -> dict[str, dict[str, object]] | None:
     """Return the Cargo manifests by their folder, or nothing when one is not well-formed."""
+    texts = {
+        posixpath.dirname(path): committed.show(path)
+        for path in committed.files
+        if posixpath.basename(path) == "Cargo.toml"
+    }
     try:
-        return {
-            posixpath.dirname(path): tomllib.loads(committed.show(path))
-            for path in committed.files
-            if posixpath.basename(path) == "Cargo.toml"
-        }
-    except tomllib.TOMLDecodeError:
+        return {folder: parse_toml(text) for folder, text in texts.items()}
+    except ValueError:
         return None
 
 

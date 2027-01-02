@@ -20,15 +20,11 @@ from pathlib import Path
 
 import pytest
 from repository_audit_git_repository import GitRepository
+from tier0_profile_of_all_rows import profile_of_all_rows
 
 from rigor_foundry.cli import main
 from rigor_foundry.cra_sbom import read_import_file
 from rigor_foundry.operator_keys import load_ed25519_private_key, load_ml_dsa_65_private_key
-from rigor_foundry.tier0_profile import STATUSES
-from rigor_foundry.tier0_rules_c import C_ROWS
-from rigor_foundry.tier0_rules_f import F_ROWS
-from rigor_foundry.tier0_rules_p import P_ROWS, T_ROWS
-from rigor_foundry.tier0_rules_r import R_ROWS
 
 
 def test_an_input_file_is_read_whole_and_refused_when_it_is_no_single_file(
@@ -80,32 +76,9 @@ def test_the_repository_audit_runs_and_names_the_same_rows_as_elsewhere(
         "on: push\njobs:\n  test:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: pytest\n",
     )
     head = repository.commit()
-    families = (F_ROWS, P_ROWS, C_ROWS, R_ROWS, T_ROWS)
-    rows = [
-        {
-            "id": row,
-            "practice": f"practice {row}",
-            "stage": row[0],
-            "phase": "local_scaffold",
-            "applicability": "all",
-            "marker": "tracked files",
-            "status": "decided",
-        }
-        for family in families
-        for row, _rule in family
-    ]
     profile = tmp_path / "profile.json"
-    profile.write_text(
-        json.dumps(
-            {
-                "revision": "test",
-                "checker_statuses": list(STATUSES),
-                "practice_row_count": len(rows),
-                "practice_rows": rows,
-            }
-        ),
-        encoding="utf-8",
-    )
+    wanted = profile_of_all_rows()
+    profile.write_text(json.dumps(wanted), encoding="utf-8")
     decision = tmp_path / "decision.md"
     decision.write_bytes(b"# decision\r\n")
     arguments = ["tier0-audit", "--profile", str(profile), "--repository", str(repository.root)]
@@ -119,7 +92,7 @@ def test_the_repository_audit_runs_and_names_the_same_rows_as_elsewhere(
     assert main(arguments) == 0, capsys.readouterr().err
     printed = json.loads(capsys.readouterr().out)
     assert printed["commit_sha"] == head
-    assert set(printed["cells"]) == {row["id"] for row in rows}
+    assert set(printed["cells"]) == {row["id"] for row in wanted["practice_rows"]}
     assert printed["evidence_digests"] == {
         "decision:decision.md": hashlib.sha256(b"# decision\r\n").hexdigest()
     }

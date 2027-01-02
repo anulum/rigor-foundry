@@ -20,7 +20,6 @@ import argparse
 import json
 import re
 import sys
-import tomllib
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
@@ -61,6 +60,7 @@ from .release_identity import (
     release_table,
     require_bound_repository,
 )
+from .toml_documents import parse_toml
 from .workflow_yaml import parse_workflow_yaml
 
 Row = dict[str, Any]
@@ -298,7 +298,7 @@ def _project_licenses(expression: object) -> tuple[str, ...]:
 
 
 def _annotation_licenses(text: str, baseline: tuple[str, ...]) -> dict[str, str]:
-    annotations = tomllib.loads(text)["annotations"]
+    annotations = parse_toml(text)["annotations"]
     lines = [
         n
         for n, line in enumerate(text_lines(text), 1)
@@ -329,12 +329,12 @@ def _release(inputs: AddendumInputs) -> Row:
         citation, codemeta = (_blob(inputs, name) for name in DESCRIPTIONS)
         named = inputs.document.get("repository")
         return described_release(citation, codemeta, repository=named)
-    python = tomllib.loads(manifest.decode())
+    python = parse_toml(manifest.decode())
     if "project" not in python:
-        return release_table(tomllib.loads(_blob(inputs, "Cargo.toml").decode()), "package")
+        return release_table(parse_toml(_blob(inputs, "Cargo.toml").decode()), "package")
     project = release_table(python, "project")
     if "Cargo.toml" in inputs.blobs:
-        cargo = tomllib.loads(inputs.blobs["Cargo.toml"].decode())
+        cargo = parse_toml(inputs.blobs["Cargo.toml"].decode())
         if "package" in cargo:
             package = release_table(cargo, "package")
             if any(project[k] != package[k] for k in ("name", "version", "license")):

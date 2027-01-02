@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — the package sources a Poetry project declares
@@ -29,9 +29,10 @@ A source named ``pypi``, in any case, keeps PyPI in every generation.
 
 from __future__ import annotations
 
-import tomllib
 from dataclasses import dataclass
 from typing import Final
+
+from .toml_documents import parse_toml
 
 _PYPI_NAME: Final = "pypi"
 _LEGACY_KEYS: Final = ("default", "secondary")
@@ -179,8 +180,8 @@ def read_poetry_declaration(text: str | None) -> PoetryDeclaration | None:
     if text is None:
         return None
     try:
-        document = tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
+        document = parse_toml(text)
+    except ValueError:
         return None
     tool = document.get("tool", {})
     poetry = tool.get("poetry", {}) if isinstance(tool, dict) else None

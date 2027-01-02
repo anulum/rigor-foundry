@@ -215,3 +215,14 @@ ignored_imports = [
     "rigor_foundry.windows_process -> ctypes",
     "rigor_foundry.windows_process -> subprocess",
 ]
+
+# A repository decides how deep its TOML is nested, and the parser of Python raises another
+# error for that than for a fault of the syntax. One module turns both into the same refusal.
+[[tool.importlinter.contracts]]
+id = "toml"
+name = "One module parses TOML"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["rigor_foundry"]
+forbidden_modules = ["tomllib"]
+ignored_imports = ["rigor_foundry.toml_documents -> tomllib"]

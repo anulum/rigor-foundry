@@ -29,7 +29,8 @@ COMMANDS = "Only commands import a command"
 PACKAGES = "Packages of others have named users"
 PROCESSES = "Programs and system calls have named owners"
 OBSERVATIONS = "Only observers share an observation"
-NAMES = (FLOW, CIRCLES, COMMANDS, OBSERVATIONS, PACKAGES, PROCESSES)
+TOML = "One module parses TOML"
+NAMES = (FLOW, CIRCLES, COMMANDS, OBSERVATIONS, PACKAGES, PROCESSES, TOML)
 
 
 def _contracts() -> dict[str, dict[str, list[str]]]:
@@ -83,7 +84,7 @@ def _results(output: str) -> dict[str, str]:
 
 
 def test_the_package_keeps_every_contract() -> None:
-    """The command of the quality job passes, and its report names the six contracts."""
+    """The command of the quality job passes, and its report names the seven contracts."""
     completed = subprocess.run(
         [sys.executable, "-m", "tools.check_import_contracts"],
         cwd=ROOT,
@@ -111,6 +112,7 @@ def test_the_package_keeps_every_contract() -> None:
         ("trust", "from yaml import safe_load", {PACKAGES}),
         ("trust", "import subprocess", {PROCESSES}),
         ("trust", "from ctypes import CDLL", {PROCESSES}),
+        ("trust", "import tomllib", {TOML}),
     ],
 )
 def test_one_more_import_breaks_its_contract(

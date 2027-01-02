@@ -18,7 +18,6 @@ open source.
 from __future__ import annotations
 
 import re
-import tomllib
 from collections.abc import Iterable, Mapping
 from typing import Final
 
@@ -31,6 +30,7 @@ from .conformance import (
     readme_prefix,
 )
 from .settings_snapshot import snapshot_fields
+from .toml_documents import parse_toml
 
 _OWN: Final = re.compile(r"LicenseRef-[A-Za-z0-9.-]+")
 _GENERATED: Final = re.compile(
@@ -62,7 +62,7 @@ def declared_licence_texts(manifest: bytes, *, table: str = "project") -> frozen
         identifier, which the generator refuses when it reads it.
     """
     try:
-        expression = tomllib.loads(manifest.decode())[table]["license"]
+        expression = parse_toml(manifest.decode())[table]["license"]
     except (ValueError, KeyError, TypeError):
         return frozenset()
     if not isinstance(expression, str):

@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import hashlib
 import re
-import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -26,6 +25,7 @@ from .line_numbers import text_lines
 from .models import AuditPolicy, Candidate
 from .rule_guidance import RuleGuidance
 from .source_file import SourceFile
+from .toml_documents import parse_toml
 
 # Fixed rule guidance, the single source for the candidates below and the rule catalogue.
 RULE_GUIDANCE: Final[Mapping[str, RuleGuidance]] = MappingProxyType(
@@ -125,7 +125,7 @@ def _project_identity(inventory: GitInventory) -> _ProjectIdentity | None:
     if len(matches) != 1:
         return None
     try:
-        parsed: object = tomllib.loads(matches[0].text or "")
+        parsed: object = parse_toml(matches[0].text or "")
         document = require_mapping(parsed, "pyproject")
         project = require_mapping(document.get("project"), "pyproject.project")
         name = require_string(project.get("name"), "pyproject.project.name")

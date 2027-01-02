@@ -83,6 +83,7 @@ REVIEWED_CLOSURE = (
     "settings_snapshot",
     "stable_reads",
     "standard_pack",
+    "toml_documents",
     "tool_versions",
     "trust",
     "trusted_executable",

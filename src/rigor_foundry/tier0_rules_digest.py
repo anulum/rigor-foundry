@@ -64,6 +64,7 @@ RULE_MODULES: Final = (
     "tier0_view",
     "tier0_workflow_yaml",
     "tier0_yaml_lines",
+    "toml_documents",
     "workflow_yaml",
 )
 """The modules of this package that decide a row, sorted by name."""

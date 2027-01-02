@@ -19,11 +19,11 @@ from __future__ import annotations
 
 import re
 import string
-import tomllib
 from collections.abc import Callable, Mapping
 from typing import Any, Final
 
 from .jcs import load_json_document
+from .toml_documents import parse_toml
 from .workflow_yaml import parse_workflow_yaml
 
 _NOT_IN_A_LABEL: Final = str.maketrans("", "", string.punctuation + string.whitespace)
@@ -94,7 +94,7 @@ _SPDX_LICENCE: Final = re.compile(r"(?!LicenseRef-)[A-Za-z0-9.-]+")
 def _is_python_package(data: bytes) -> bool:
     """Return whether a ``pyproject.toml`` states a package, or a workspace that holds some."""
     try:
-        manifest = tomllib.loads(data.decode())
+        manifest = parse_toml(data.decode())
     except ValueError:
         return True
     tools = manifest.get("tool")
@@ -109,7 +109,7 @@ def _is_python_package(data: bytes) -> bool:
 def _is_julia_package(data: bytes) -> bool:
     """Return whether a ``Project.toml`` states a package and not only an environment."""
     try:
-        return {"name", "uuid"} <= tomllib.loads(data.decode()).keys()
+        return {"name", "uuid"} <= parse_toml(data.decode()).keys()
     except ValueError:
         return True
 
@@ -203,7 +203,7 @@ def has_no_package(python: bytes, cargo: bytes | None) -> bool:
     if cargo is not None:
         return False
     try:
-        return "project" not in tomllib.loads(python.decode())
+        return "project" not in parse_toml(python.decode())
     except ValueError:
         return False
 
@@ -322,11 +322,11 @@ def require_bound_repository(
         return
     if "package" not in document:
         raise ValueError("repository mismatch")
-    linked = _linked_repositories(tomllib.loads(python.decode()))
+    linked = _linked_repositories(parse_toml(python.decode()))
     if linked:
         bound = linked == {repository.lower()}
     elif cargo is not None:
-        bound = project_key(_sole_binary(tomllib.loads(cargo.decode()), project)) == name
+        bound = project_key(_sole_binary(parse_toml(cargo.decode()), project)) == name
     else:
         raise ValueError("project.urls has no source link that names the repository")
     if not bound:

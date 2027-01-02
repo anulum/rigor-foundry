@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — lockfile integrity rules over a repository
@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import os
 import posixpath
-import tomllib
 from collections.abc import Callable, Mapping
 from typing import Final, Literal
 
@@ -92,6 +91,7 @@ from .lockfile_yarnrc_yml import (
     read_yarnrc_yml,
 )
 from .models import Candidate
+from .toml_documents import parse_toml
 
 _NPMRC: Final = ".npmrc"
 _YARNRC: Final = ".yarnrc"
@@ -297,8 +297,8 @@ def _manifest_document(
     if text is None:
         return True, None
     try:
-        return True, tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
+        return True, parse_toml(text)
+    except ValueError:
         return False, None
 
 

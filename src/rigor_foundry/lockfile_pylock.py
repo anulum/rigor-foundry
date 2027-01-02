@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — PEP 751 pylock.toml classification
@@ -37,7 +37,6 @@ hashes against its inventory. ``[tool.*]``, ``size``, ``upload-time`` and
 from __future__ import annotations
 
 import re
-import tomllib
 from collections import Counter
 from dataclasses import dataclass
 from typing import Final
@@ -60,12 +59,13 @@ from .lockfile_forms import (
 )
 from .lockfile_model import EntryFinding, LockedEntry, LockfileRefusal
 from .lockfile_toml import load_document, tables, text_field
+from .toml_documents import parse_toml
 
 LOCK_VERSION: Final = "1.0"
 _WEAK: Final = frozenset({"md5", "sha1"})
 _SOURCES: Final = ("vcs", "directory", "archive")
 # A line shaped like an array-of-tables header, and one shaped like a key assignment. Each key is
-# then read by tomllib, so a quoted or escaped spelling of "packages" counts as the same name.
+# then read by the TOML parser, so a quoted or escaped spelling of "packages" counts as the same name.
 _TABLE_ARRAY: Final = re.compile(
     r"^[ \t]*\[\[(?P<key>[^\n]*?)\]\][ \t]*(?:#[^\n]*)?$", re.MULTILINE
 )
@@ -314,8 +314,8 @@ def _classify(
 def _names_packages(snippet: str, parsed: object) -> bool:
     """Return whether a one-line TOML snippet parses to ``parsed``, the ``packages`` key."""
     try:
-        return tomllib.loads(snippet) == parsed
-    except tomllib.TOMLDecodeError:
+        return parse_toml(snippet) == parsed
+    except ValueError:
         return False
 
 

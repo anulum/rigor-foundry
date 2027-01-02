@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Poetry and Pipenv manifest-hash comparison
@@ -35,11 +35,11 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import tomllib
 from dataclasses import dataclass
 from typing import Final, Literal
 
 from .lockfile_json import json_key_lines
+from .toml_documents import parse_toml
 
 ManifestState = Literal[
     "fresh", "drift", "manifest-missing", "manifest-uncertain", "manifest-unparseable"
@@ -303,8 +303,8 @@ def _decide(
 def _parsed(text: str) -> dict[str, object] | None:
     """Return a parsed TOML document, or ``None`` when it does not parse."""
     try:
-        return tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
+        return parse_toml(text)
+    except ValueError:
         return None
 
 

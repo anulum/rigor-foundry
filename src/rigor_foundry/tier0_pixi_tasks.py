@@ -14,11 +14,11 @@ of the repository is read, so a call with ``--manifest-path`` starts nothing her
 
 from __future__ import annotations
 
-import tomllib
 from collections.abc import Iterator, Mapping
 
 from .tier0_make_recipes import enforced
 from .tier0_started_programs import as_line, programs
+from .toml_documents import parse_toml
 
 
 def pixi_manifest(pixi: str, project: str) -> Mapping[str, object]:
@@ -37,8 +37,8 @@ def pixi_manifest(pixi: str, project: str) -> Mapping[str, object]:
         The tables of the manifest; none when the file is not well-formed.
     """
     try:
-        return tomllib.loads(pixi) if pixi else _table(tomllib.loads(project), "tool", "pixi")
-    except tomllib.TOMLDecodeError:
+        return parse_toml(pixi) if pixi else _table(parse_toml(project), "tool", "pixi")
+    except ValueError:
         return {}
 
 

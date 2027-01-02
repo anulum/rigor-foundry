@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import ast
 import re
-import tomllib
 from collections.abc import Callable, Mapping
 
 from .python_syntax import parse_python
@@ -58,6 +57,7 @@ from .tier0_package_scope import (
 from .tier0_published_crates import publishes_a_library
 from .tier0_rules_f import docker
 from .tier0_view import LINE_START, Rule, Status, Tier0View, always, at, stage, words_in_order
+from .toml_documents import parse_toml
 
 WEIGHT_FILE_RE = re.compile(r"\.(safetensors|pkl|pickle|pt|pth)$", re.IGNORECASE)
 
@@ -226,8 +226,8 @@ def _breaks_docstring_rules(codes: object) -> bool:
 def _is_docstring_record(text: str) -> bool:
     """Recognise a ceiling for each pydoclint rule, or the rules that each definition breaks."""
     try:
-        record = tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
+        record = parse_toml(text)
+    except ValueError:
         return False
     match record:
         case {"ceilings": dict(ceilings)}:
@@ -316,8 +316,8 @@ def _runs_pydoclint(view: Tier0View) -> bool:
 def has_docstring_enforcement(view: Tier0View) -> bool:
     """C23 requires NumPy Ruff D coverage and a committed pydoclint CI step."""
     try:
-        tool = tomllib.loads(view.pyproject).get("tool", {})
-    except tomllib.TOMLDecodeError:
+        tool = parse_toml(view.pyproject).get("tool", {})
+    except ValueError:
         return False
     if not isinstance(tool, dict) or not isinstance(ruff := tool.get("ruff"), dict):
         return False
