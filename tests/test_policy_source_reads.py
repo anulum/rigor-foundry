@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — bounded policy source read tests
@@ -226,6 +226,6 @@ def test_invalid_budget_and_source_path_types_refuse_before_io(
         read_policy_document(tmp_path / "absent", budget=invalid_budget)
     with (
         pytest.raises(ValueError, match="Path"),
-        invalid_arguments(pytestconfig, "policy_source_reads", "paths"),
+        invalid_arguments(pytestconfig, "policy_source_reads", "paths", "paths"),
     ):
         read_policy_source_payloads({"a": cast(Path, "source")}, budget=budget())

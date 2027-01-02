@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 
 from rigor_foundry.git_provenance import GitRunner, GitTrustPolicy
 
@@ -125,5 +126,5 @@ def test_another_thread_keeps_the_full_proof(program: Path) -> None:
     runner = _runner(program)
     with runner.series(), ThreadPoolExecutor(max_workers=1) as other:
         before = _bytes_read()
-        other.submit(runner.run, program.parent, "--version").result(timeout=60)
+        other.submit(runner.run, program.parent, "--version").result(timeout=HANG_GUARD_SECONDS)
         assert _bytes_read() - before > 2 * program.stat().st_size

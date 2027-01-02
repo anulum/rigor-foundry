@@ -296,7 +296,11 @@ def test_actual_changed_root_refuses_task_verification_and_closure(tmp_path: Pat
 
 
 def test_one_context_reads_the_package_and_each_source_once_at_each_end(tmp_path: Path) -> None:
-    """However often its owners use each other; the interpreter reports every open file."""
+    """However often its owners use each other; the interpreter reports every open file.
+
+    The package opens its sources with ``os.open``, which has no mode. Coverage reads a module
+    with ``open`` when Python reports the executed lines to it, as from 3.14 on.
+    """
     program = tmp_path / "program.py"
     program.write_text(
         "import sys\n"
@@ -305,9 +309,11 @@ def test_one_context_reads_the_package_and_each_source_once_at_each_end(tmp_path
         "from rigor_foundry.source_task_context import observe_source_task_context\n"
         "proofs, sources = [], []\n"
         "def seen(event, arguments):\n"
-        "    if event == 'open' and str(arguments[0]).endswith('source_task_context.py'):\n"
+        "    if event != 'open' or arguments[1] is not None:\n"
+        "        return\n"
+        "    if str(arguments[0]).endswith('source_task_context.py'):\n"
         "        proofs.append(1)\n"
-        "    if event == 'open' and str(arguments[0]).endswith('source.json'):\n"
+        "    if str(arguments[0]).endswith('source.json'):\n"
         "        sources.append(1)\n"
         "with owner_selection(Path(sys.argv[1])) as chosen:\n"
         "    sys.addaudithook(seen)\n"
