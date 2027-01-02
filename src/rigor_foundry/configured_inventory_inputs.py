@@ -119,6 +119,7 @@ def _ignored(
     monorepo_root: Path,
     runner: GitRunner,
     budget: _CollectionBudget,
+    reads: ObservationScope,
 ) -> None:
     """Require a real containing Git root, untracked scope and actual ignore result."""
     path = PurePosixPath(root.canonical_path)
@@ -136,20 +137,32 @@ def _ignored(
         for entry in inputs.git.index.entries
     ):
         raise ValueError("ignored inventory root overlaps actual tracked index paths")
-    result = runner.run(
-        monorepo_root / parent.canonical_path,
-        "-c",
-        f"safe.directory={monorepo_root / parent.canonical_path}",
-        "check-ignore",
-        "--quiet",
-        "--no-index",
-        "--",
-        relative.as_posix(),
-        check=False,
-        output_limit=max(1, min(budget.limits.max_document_bytes, budget.remaining_bytes)),
+    place = monorepo_root / parent.canonical_path
+    limit = max(1, min(budget.limits.max_document_bytes, budget.remaining_bytes))
+
+    def ask() -> tuple[int, int]:
+        """Return Git's answer and the bytes that it took."""
+        result = runner.run(
+            place,
+            "-c",
+            f"safe.directory={place}",
+            "check-ignore",
+            "--quiet",
+            "--no-index",
+            "--",
+            relative.as_posix(),
+            check=False,
+            output_limit=limit,
+        )
+        return result.returncode, len(result.stdout) + len(result.stderr)
+
+    status, size = reads.read(
+        ("ignored", place, relative, runner),
+        ask,
+        refusal="the ignore answer of Git changed during capture",
     )
-    budget.consume(len(result.stdout) + len(result.stderr), 0)
-    if result.returncode != 0:
+    budget.consume(2 * size, 0)
+    if status != 0:
         raise ValueError("declared ignored inventory root is not actually ignored")
 
 
@@ -282,6 +295,7 @@ def observe_configured_inventory_inputs(
                     runner=runner,
                     budget=costs.git_limits(),
                     maximum_paths=costs.remaining_entries,
+                    scope=reads,
                 )
                 costs.consume(files.source_bytes_read, len(files.current_files))
                 git_inputs.append((root, files))
@@ -301,12 +315,13 @@ def observe_configured_inventory_inputs(
         for root in domain.roots:
             if root.source_kind != "git":
                 if root.source_kind == "ignored":
-                    _ignored(root, git_roots, monorepo_root, runner, costs)
+                    _ignored(root, git_roots, monorepo_root, runner, costs, reads)
                 directory = observe_directory_file_inputs(
                     monorepo_root / root.canonical_path,
                     budget=limits,
                     maximum_total_bytes=costs.remaining_bytes,
                     maximum_entries=costs.remaining_entries,
+                    scope=reads,
                 )
                 costs.consume(
                     directory.source_bytes_read,
@@ -319,8 +334,6 @@ def observe_configured_inventory_inputs(
                         files=classifier.classify(directory.files, root_id=root.root_id),
                     ),
                 )
-                if root.source_kind == "ignored":
-                    _ignored(root, git_roots, monorepo_root, runner, costs)
         roots = tuple(captured[root.root_id] for root in domain.roots)
         owners = _path_owners(domain, roots, limits)
         read_inventory_domain_selection(*sources, actual)

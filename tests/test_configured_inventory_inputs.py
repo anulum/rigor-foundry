@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — actual configured root collection tests
@@ -359,6 +359,11 @@ def test_combined_capture_exact_byte_boundary_includes_late_ignore_diagnostics(
         )
         executable.chmod(0o755)
         args["runner"] = GitRunner(GitTrustPolicy(trusted_roots=(str(tools),)))
+        with pytest.raises(ValueError, match="ignore answer of Git changed"):
+            observe_configured_inventory_inputs(**args)
+        core = original.roots[0].inputs
+        assert isinstance(core, RepositoryFileInputs)
+        args["budget"] = implementation_budget(max_total_source_bytes=core.source_bytes_read)
         with pytest.raises(ValueError, match="combined input budget"):
             observe_configured_inventory_inputs(**args)
 
@@ -495,7 +500,7 @@ def test_actual_configured_source_and_host_changes_refuse(
                 and stop.entering
                 and stop.number == 257
                 and stop.path == str(private)
-                and private_opens == 3
+                and private_opens == 2
             ) or (
                 not overlap
                 and data_seen

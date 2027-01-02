@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — complete bounded directory file observations
@@ -12,13 +12,18 @@ from __future__ import annotations
 import hashlib
 import os
 import stat
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .audit_primitives import require_integer
+from .observation_scope import ObservationScope, observation_scope
 from .policy_read_budget import PolicyReadBudget1
 from .repository_inventory_rows import RepositoryFileRow, require_inventory_path
-from .stable_reads import open_directory_no_follow, read_stable_regular_file_at
+from .stable_reads import (
+    open_directory_no_follow,
+    read_stable_regular_file_at,
+    require_named_directory,
+)
 
 
 @dataclass(frozen=True)
@@ -175,12 +180,41 @@ class _DirectoryCapture:
         return files, directories, identities
 
 
+@dataclass(frozen=True)
+class _DirectoryRead:
+    """One complete traversal, with the identity of each entry and of the root."""
+
+    files: tuple[RepositoryFileRow, ...]
+    directories: tuple[str, ...]
+    identities: tuple[tuple[str, tuple[int, ...]], ...]
+    size: int = field(compare=False)
+
+
+def _read_directory(root: Path, capture: _DirectoryCapture) -> _DirectoryRead:
+    """Traverse the directory that the path names now and count the entries from zero."""
+    available = capture.remaining
+    capture.entries = 0
+    descriptor = open_directory_no_follow(root)
+    try:
+        files, directories, identities = capture.walk(descriptor, "", 0)
+        require_named_directory(descriptor, root, refusal="selected directory root object changed")
+    finally:
+        os.close(descriptor)
+    return _DirectoryRead(
+        tuple(sorted(files, key=lambda row: row.relative_path)),
+        tuple(sorted(directories)),
+        tuple(identities),
+        available - capture.remaining,
+    )
+
+
 def observe_directory_file_inputs(
     root: Path,
     *,
     budget: PolicyReadBudget1,
     maximum_total_bytes: int | None = None,
     maximum_entries: int | None = None,
+    scope: ObservationScope | None = None,
 ) -> DirectoryFileInputs:
     """Observe every current leaf and directory under one already-authorised root.
 
@@ -200,11 +234,14 @@ def observe_directory_file_inputs(
     maximum_entries : int | None, default=None
         Optional nonnegative remaining enclosing entry allowance. It only
         tightens the original source/reference ceilings and counts directories.
+    scope : ObservationScope | None, default=None
+        Scope of a caller that closes it and hands nothing on before. Without one the
+        function opens and closes its own.
 
     Returns
     -------
     DirectoryFileInputs
-        Two agreeing complete traversals and unchanged root pathname identity.
+        Complete traversals that agreed at both ends, under an unchanged root path.
         No Git object, history, classification or ignored/generated origin is
         invented. Unsupported leaves remain visible and cannot prove admission.
 
@@ -236,29 +273,17 @@ def observe_directory_file_inputs(
     )
     if entries > entry_ceiling:
         raise ValueError("remaining directory entries exceed the original budget")
-    descriptor = open_directory_no_follow(root)
-    try:
-        original = _identity(os.fstat(descriptor))
-        capture = _DirectoryCapture(limits, maximum, entries)
-        first = capture.walk(descriptor, "", 0)
-        capture.entries = 0
-        second = capture.walk(descriptor, "", 0)
-        closing_descriptor = open_directory_no_follow(root)
-        try:
-            closing = _identity(os.fstat(closing_descriptor))
-        finally:
-            os.close(closing_descriptor)
-        if original != closing:
-            raise ValueError("selected directory root object changed")
-        if first != second:
-            raise ValueError("directory input observations changed during capture")
-        return DirectoryFileInputs(
-            root,
-            original[0],
-            original[1],
-            tuple(sorted(first[0], key=lambda row: row.relative_path)),
-            tuple(sorted(first[1])),
-            maximum - capture.remaining,
+    capture = _DirectoryCapture(limits, maximum, entries)
+    with observation_scope(scope) as reads:
+        held = reads.read(
+            ("directory files", root, limits, maximum, entries),
+            lambda: _read_directory(root, capture),
+            refusal="directory input observations changed during capture",
         )
-    finally:
-        os.close(descriptor)
+        both_ends = 2 * held.size
+        if both_ends > maximum:
+            raise ValueError("directory input transaction exceeds the total byte budget")
+        _, identity = held.identities[0]
+        return DirectoryFileInputs(
+            root, identity[0], identity[1], held.files, held.directories, both_ends
+        )

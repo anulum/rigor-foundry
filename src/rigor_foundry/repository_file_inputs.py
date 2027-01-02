@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — bounded repository file input observations
@@ -12,16 +12,21 @@ from __future__ import annotations
 import hashlib
 import os
 import stat
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 from .audit_primitives import require_integer
 from .git_provenance import GitRunner
 from .model_primitives import require_git_object
+from .observation_scope import ObservationScope, observation_scope
 from .policy_read_budget import PolicyReadBudget1
 from .repository_git_inputs import RepositoryGitInputs, observe_repository_git_inputs
 from .repository_inventory_rows import RepositoryFileRow
-from .stable_reads import open_directory_no_follow, read_stable_regular_file_at
+from .stable_reads import (
+    open_directory_no_follow,
+    read_stable_regular_file_at,
+    require_named_directory,
+)
 
 
 @dataclass(frozen=True)
@@ -83,7 +88,7 @@ def _metadata_identity(metadata: os.stat_result) -> tuple[int, ...]:
 
 def _current_file(
     descriptor: int, relative: str, object_format: str, budget: _ByteBudget
-) -> RepositoryFileRow:
+) -> tuple[RepositoryFileRow, tuple[int, ...] | None]:
     """Inspect a single actual leaf through retained no-follow parent descriptors."""
     parts = PurePosixPath(relative).parts
     parent = os.dup(descriptor)
@@ -135,13 +140,14 @@ def _current_file(
         else:
             row = RepositoryFileRow(relative, "unsupported", None, None, None, None, None, None)
         after = os.stat(name, dir_fd=parent, follow_symlinks=False)
-        if _metadata_identity(before) != _metadata_identity(after):
+        identity = _metadata_identity(before)
+        if identity != _metadata_identity(after):
             raise ValueError("repository file metadata changed during observation")
-        return row
+        return row, identity
     except FileNotFoundError as exc:
         if before is not None:
             raise ValueError("repository file disappeared during observation") from exc
-        return RepositoryFileRow(relative, "deleted", None, None, None, None, None, None)
+        return RepositoryFileRow(relative, "deleted", None, None, None, None, None, None), None
     except OSError as exc:
         raise RuntimeError(f"cannot inspect repository file path: {relative}") from exc
     finally:
@@ -196,6 +202,40 @@ def _baseline_files(
     return tuple(rows)
 
 
+@dataclass(frozen=True)
+class _FileRead:
+    """One complete pass over all files, with the identity of each current one."""
+
+    root: tuple[int, int]
+    baseline_files: tuple[RepositoryFileRow, ...]
+    current_files: tuple[RepositoryFileRow, ...]
+    identities: tuple[tuple[int, ...] | None, ...]
+    size: int = field(compare=False)
+
+
+def _read_files(
+    git: RepositoryGitInputs, paths: tuple[str, ...], runner: GitRunner, budget: _ByteBudget
+) -> _FileRead:
+    """Consume the complete fixed path union without dropping unknown rows."""
+    available = budget.remaining
+    descriptor = open_directory_no_follow(git.root)
+    try:
+        baseline = _baseline_files(git, descriptor, runner, budget)
+        current = [_current_file(descriptor, path, git.object_format, budget) for path in paths]
+        found = require_named_directory(
+            descriptor, git.root, refusal="selected repository directory object changed"
+        )
+    finally:
+        os.close(descriptor)
+    return _FileRead(
+        found,
+        baseline,
+        tuple(row for row, _ in current),
+        tuple(identity for _, identity in current),
+        available - budget.remaining,
+    )
+
+
 def observe_repository_file_inputs(
     root: Path,
     *,
@@ -203,6 +243,7 @@ def observe_repository_file_inputs(
     runner: GitRunner,
     budget: PolicyReadBudget1,
     maximum_paths: int | None = None,
+    scope: ObservationScope | None = None,
 ) -> RepositoryFileInputs:
     """Read complete baseline/current bytes within an already-authorised Git domain.
 
@@ -219,11 +260,14 @@ def observe_repository_file_inputs(
     maximum_paths : int | None, default=None
         Optional nonnegative remaining enclosing path allowance. This may only
         tighten the source/reference ceilings; zero permits an actual empty tree.
+    scope : ObservationScope | None, default=None
+        Scope of a caller that closes it and hands nothing on before. Without one the
+        function opens and closes its own.
 
     Returns
     -------
     RepositoryFileInputs
-        Two agreeing complete file observations and matching bounding Git state.
+        Complete file observations that agreed at both ends, inside a matching Git state.
         Ignored/generated domain completeness and snapshot authority are absent.
 
     Raises
@@ -244,15 +288,12 @@ def observe_repository_file_inputs(
     )
     if maximum > path_ceiling:
         raise ValueError("remaining repository paths exceed the original budget")
-    descriptor = open_directory_no_follow(root)
-    try:
-        original = os.fstat(descriptor)
+    with observation_scope(scope) as reads:
         git = observe_repository_git_inputs(
-            root, baseline_head=baseline_head, runner=runner, budget=checked
+            root, baseline_head=baseline_head, runner=runner, budget=checked, scope=reads
         )
-        file_budget = _ByteBudget(
-            checked.max_source_bytes, checked.max_total_source_bytes - git.source_bytes_read
-        )
+        remaining = checked.max_total_source_bytes - git.source_bytes_read
+        file_budget = _ByteBudget(checked.max_source_bytes, remaining)
         paths = tuple(
             sorted(
                 {
@@ -269,45 +310,14 @@ def observe_repository_file_inputs(
             raise ValueError("repository file inputs exceed the path budget")
         if any(len(PurePosixPath(path).parts) > checked.max_depth for path in paths):
             raise ValueError("repository file inputs exceed the path depth budget")
-
-        def read() -> RepositoryFileInputs:
-            """Consume the complete fixed path union without dropping unknown rows."""
-            return RepositoryFileInputs(
-                git,
-                _baseline_files(git, descriptor, runner, file_budget),
-                tuple(
-                    _current_file(descriptor, path, git.object_format, file_budget)
-                    for path in paths
-                ),
-            )
-
-        first, second = read(), read()
-        metadata = PolicyReadBudget1.build(
-            max_document_bytes=checked.max_document_bytes,
-            max_source_bytes=checked.max_source_bytes,
-            max_total_source_bytes=file_budget.remaining,
-            max_sources=checked.max_sources,
-            max_rules=checked.max_rules,
-            max_references=checked.max_references,
-            max_depth=checked.max_depth,
+        held = reads.read(
+            ("repository files", root, git.baseline_head, runner, checked),
+            lambda: _read_files(git, paths, runner, file_budget),
+            refusal="repository file input observations changed during capture",
         )
-        closing = observe_repository_git_inputs(
-            root, baseline_head=baseline_head, runner=runner, budget=metadata
+        both_ends = 2 * held.size
+        if both_ends > remaining:
+            raise ValueError("repository file inputs exceed the byte budget")
+        return RepositoryFileInputs(
+            git, held.baseline_files, held.current_files, git.source_bytes_read + both_ends
         )
-        with_root = open_directory_no_follow(root)
-        try:
-            current = os.fstat(with_root)
-            if (original.st_dev, original.st_ino) != (current.st_dev, current.st_ino):
-                raise ValueError("selected repository directory object changed")
-        finally:
-            os.close(with_root)
-        if first != second or git != closing:
-            raise ValueError("repository file input observations changed during capture")
-        return replace(
-            first,
-            source_bytes_read=checked.max_total_source_bytes
-            - file_budget.remaining
-            + closing.source_bytes_read,
-        )
-    finally:
-        os.close(descriptor)

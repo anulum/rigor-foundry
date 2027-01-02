@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import shlex
+import shutil
 import subprocess
 from pathlib import Path
 from typing import cast
@@ -20,6 +21,7 @@ from invalid_arguments import invalid_arguments
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.git_provenance import GitRunner, GitTrustPolicy
+from rigor_foundry.observation_scope import observation_scope
 from rigor_foundry.policy_read_budget import PolicyReadBudget1
 from rigor_foundry.repository_git_inputs import (
     observe_repository_git_inputs,
@@ -358,7 +360,7 @@ def test_repository_inputs_refuse_relative_roots_and_noncommit_baselines(
         )
 
 
-@pytest.mark.parametrize("change", ("untracked", "root-object", "object-format"))
+@pytest.mark.parametrize("change", ("untracked", "head-and-back", "root-object", "object-format"))
 def test_repository_inputs_refuse_actual_changes_at_git_process_boundaries(
     tmp_path: Path, change: str
 ) -> None:
@@ -376,6 +378,10 @@ def test_repository_inputs_refuse_actual_changes_at_git_process_boundaries(
     retained = tmp_path / "retained-repository"
     if change == "untracked":
         mutation = "printf changed > " + shlex.quote(str(repository.root / "new.py")) + "\n"
+    elif change == "head-and-back":
+        repository.git_command("branch", "other")
+        head = "/usr/bin/git -C " + shlex.quote(str(repository.root)) + " symbolic-ref HEAD "
+        mutation = f"{head}refs/heads/other\n{head}refs/heads/main\n"
     else:
         mutation = (
             "if [ -e " + shlex.quote(str(marker)) + " ]; then\n"
@@ -406,6 +412,7 @@ def test_repository_inputs_refuse_actual_changes_at_git_process_boundaries(
     runner = GitRunner(GitTrustPolicy(trusted_roots=(str(tools),)))
     expected = {
         "untracked": "observations changed",
+        "head-and-back": "observations changed",
         "root-object": "directory object changed",
         "object-format": "inconsistent formats",
     }
@@ -415,3 +422,128 @@ def test_repository_inputs_refuse_actual_changes_at_git_process_boundaries(
         )
     if change == "root-object":
         assert (retained / ".git/HEAD").is_file()
+
+
+PLACES = (
+    "HEAD",
+    "branch",
+    "index",
+    "packed-refs",
+    "config",
+    "info/exclude",
+    "reftable/tables.list",
+)
+"""The places from which Git answers a question by name."""
+
+
+def _move_and_return(repository: GitRepository, place: str, commit: str) -> None:
+    """Change one place as Git or an editor does, and bring the former state back."""
+    command = repository.git_command
+    if place == "HEAD":
+        command("symbolic-ref", "HEAD", "refs/heads/other")
+        command("symbolic-ref", "HEAD", "refs/heads/main")
+    elif place == "branch":
+        command("update-ref", "refs/heads/main", f"{commit}~1")
+        command("update-ref", "refs/heads/main", commit)
+    elif place == "index":
+        command("rm", "--cached", "--quiet", "source")
+        command("add", "source")
+    else:
+        file = repository.root / ".git" / place
+        before = file.read_bytes()
+        file.write_bytes(before + b"# moved\n")
+        file.write_bytes(before)
+
+
+@pytest.mark.parametrize("linked", (False, True), ids=("checkout", "worktree"))
+@pytest.mark.parametrize("place", PLACES)
+def test_a_place_of_git_that_moved_and_came_back_is_refused(
+    tmp_path: Path, place: str, linked: bool
+) -> None:
+    """Git answers the same at both ends, and still the observation does not hold."""
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.commit()
+    repository.write_text("source", "text\n")
+    commit = repository.commit()
+    repository.git_command("branch", "other")
+    repository.git_command("pack-refs", "--all")
+    repository.git_command("update-ref", "refs/heads/main", commit)
+    for name in ("info/exclude", "reftable/tables.list"):
+        file = repository.root / ".git" / name
+        file.parent.mkdir(exist_ok=True)
+        file.write_text("", encoding="utf-8")
+    watched = repository
+    if linked:
+        repository.git_command("checkout", "--quiet", "--detach")
+        repository.git_command("worktree", "add", "--quiet", str(tmp_path / "linked"), "main")
+        watched = GitRepository(tmp_path / "linked", repository.git)
+    runner = GitRunner()
+
+    def observe(move: bool) -> None:
+        """Observe the repository twice within one scope, with or without a move."""
+        with observation_scope() as scope:
+            first = observe_repository_git_inputs(
+                watched.root, baseline_head=commit, runner=runner, budget=_budget(), scope=scope
+            )
+            if move and linked and place in {"HEAD", "branch", "index"}:
+                _move_and_return(watched, place, commit)
+            elif move:
+                _move_and_return(repository, place, commit)
+            second = observe_repository_git_inputs(
+                watched.root, baseline_head=commit, runner=runner, budget=_budget(), scope=scope
+            )
+            assert first == second
+
+    observe(move=False)
+    with pytest.raises(ValueError, match="observations changed during capture"):
+        observe(move=True)
+    now = observe_repository_git_inputs(
+        watched.root, baseline_head=commit, runner=runner, budget=_budget()
+    )
+    assert (now.head, now.status_bytes) == (commit, b"")
+
+
+def test_the_limit_holds_for_the_reads_at_both_ends(tmp_path: Path) -> None:
+    """A limit that only the opening read keeps refuses before the closing."""
+    repository = GitRepository.create(tmp_path / "repository")
+    baseline = repository.commit()
+    runner = GitRunner()
+    observed = observe_repository_git_inputs(
+        repository.root, baseline_head=baseline, runner=runner, budget=_budget()
+    )
+    exact = _budget(total=observed.source_bytes_read)
+    assert (
+        observe_repository_git_inputs(
+            repository.root, baseline_head=baseline, runner=runner, budget=exact
+        )
+        == observed
+    )
+    with pytest.raises(ValueError, match="total byte budget"):
+        observe_repository_git_inputs(
+            repository.root,
+            baseline_head=baseline,
+            runner=runner,
+            budget=_budget(total=observed.source_bytes_read - 1),
+        )
+
+
+def test_a_line_break_in_the_path_of_a_repository_is_no_separator(tmp_path: Path) -> None:
+    """Git prints both folders line by line, and only an ambiguous answer refuses."""
+    repository = GitRepository.create(tmp_path / "two\nlines")
+    baseline = repository.commit()
+    linked = tmp_path / "linked"
+    repository.git_command("worktree", "add", "--quiet", "--detach", str(linked), baseline)
+    runner = GitRunner()
+    for root in (repository.root, linked):
+        observed = observe_repository_git_inputs(
+            root, baseline_head=baseline, runner=runner, budget=_budget()
+        )
+        assert observed.head == baseline
+    common = tmp_path / "another\nplace"
+    shutil.copytree(repository.root / ".git", common)
+    own = Path((linked / ".git").read_text(encoding="utf-8").removeprefix("gitdir: ").strip("\n"))
+    (own / "commondir").write_text(f"{common}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="cannot be told apart"):
+        observe_repository_git_inputs(
+            linked, baseline_head=baseline, runner=runner, budget=_budget()
+        )

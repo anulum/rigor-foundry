@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — complete directory observation tests
@@ -29,6 +29,7 @@ from project_registry_syscall_scheduler import (
 from test_inventory_domain import domain_budget
 
 from rigor_foundry.directory_file_inputs import observe_directory_file_inputs
+from rigor_foundry.observation_scope import observation_scope
 from rigor_foundry.policy_read_budget import PolicyReadBudget1
 
 
@@ -314,3 +315,20 @@ def test_enclosing_allowances_only_tighten_original_limits_and_preserve_real_emp
         observe_directory_file_inputs(root, budget=limits, maximum_entries=0)
     with pytest.raises(ValueError, match="total byte budget"):
         observe_directory_file_inputs(root, budget=limits, maximum_total_bytes=0)
+
+
+def test_a_directory_read_within_one_scope_is_read_again_only_at_its_end(tmp_path: Path) -> None:
+    """An entry that was removed and made again is refused, although it looks the same."""
+    root = tmp_path / "directory"
+    (root / "empty").mkdir(parents=True)
+    (root / "data").write_bytes(b"text")
+    limits = domain_budget()
+    with observation_scope() as scope:
+        first = observe_directory_file_inputs(root, budget=limits, scope=scope)
+        second = observe_directory_file_inputs(root, budget=limits, scope=scope)
+        assert first == second
+        assert first.files is second.files
+    with pytest.raises(ValueError, match="observations changed"), observation_scope() as scope:
+        observe_directory_file_inputs(root, budget=limits, scope=scope)
+        (root / "data").unlink()
+        (root / "data").write_bytes(b"text")

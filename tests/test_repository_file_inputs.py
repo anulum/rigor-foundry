@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — actual repository file input tests
@@ -32,6 +32,7 @@ from project_registry_syscall_scheduler import (
 from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.git_provenance import GitRunner, GitTrustPolicy
+from rigor_foundry.observation_scope import observation_scope
 from rigor_foundry.policy_read_budget import PolicyReadBudget1
 from rigor_foundry.repository_file_inputs import observe_repository_file_inputs
 from rigor_foundry.stable_reads import StableReadError
@@ -461,7 +462,7 @@ else:
 def test_complete_capture_reports_exact_transaction_cost_for_real_enclosing_composition(
     tmp_path: Path,
 ) -> None:
-    """The reported counter includes both Git snapshots and complete file passes."""
+    """The reported counter includes the Git state and the files, each at both ends."""
     repository = GitRepository.create(tmp_path / "repository")
     repository.write_bytes("data", b"actual baseline bytes")
     baseline = repository.commit()
@@ -472,7 +473,7 @@ def test_complete_capture_reports_exact_transaction_cost_for_real_enclosing_comp
     file_bytes = sum(
         row.byte_count or 0 for row in observed.baseline_files + observed.current_files
     )
-    assert observed.source_bytes_read == 2 * observed.git.source_bytes_read + 2 * file_bytes
+    assert observed.source_bytes_read == observed.git.source_bytes_read + 2 * file_bytes
     assert (
         observe_repository_file_inputs(
             repository.root,
@@ -526,3 +527,26 @@ def test_zero_remaining_path_allowance_accepts_only_an_actual_empty_git_tree(
     assert observed.baseline_files == observed.current_files == ()
     assert observed.git.baseline_entries.entries == observed.git.index.entries == ()
     assert observed.source_bytes_read > 0
+
+
+def test_files_read_within_one_scope_are_read_again_only_at_its_end(tmp_path: Path) -> None:
+    """A file that got its former bytes back in between is refused, because it was rewritten."""
+    repository = GitRepository.create(tmp_path / "repository")
+    source = repository.write_text("source", "text\n")
+    baseline = repository.commit()
+    runner = GitRunner()
+    with observation_scope() as scope:
+        first = observe_repository_file_inputs(
+            repository.root, baseline_head=baseline, runner=runner, budget=_budget(), scope=scope
+        )
+        second = observe_repository_file_inputs(
+            repository.root, baseline_head=baseline, runner=runner, budget=_budget(), scope=scope
+        )
+        assert first == second
+        assert first.current_files is second.current_files
+    with pytest.raises(ValueError, match="observations changed"), observation_scope() as scope:
+        observe_repository_file_inputs(
+            repository.root, baseline_head=baseline, runner=runner, budget=_budget(), scope=scope
+        )
+        source.write_text("other\n", encoding="utf-8")
+        source.write_text("text\n", encoding="utf-8")

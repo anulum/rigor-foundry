@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: Apache-2.0
 Apache License 2.0; see LICENSE.
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — repository file input observations
@@ -36,14 +36,15 @@ their separate maintained-root owner is still required.
 All rows keep null language and role until an independent owner classifies
 them. No unknown row is discarded or declared outside maintained scope.
 
-The transaction counts the actual standard-output/error bytes of its first
-Git observation, then both complete file observations, and supplies only the
-remaining byte budget to the closing Git observation. Each Git observation
-includes its own two matching reads. Baseline/current file
-observations must agree, bounding Git state must agree, and the root pathname
-must still name the retained directory object. Unique path count, path depth,
-individual file bytes and aggregate bytes are bounded. Refusal returns no
-partial inventory or alternate root.
+The Git state and all files are read at the opening and once more at the closing,
+the files first and the Git state after them, so the Git state encloses them.
+Baseline/current file observations must agree, and so must the identity of each
+current file: one that got its former bytes back in between was rewritten and is
+refused. The bounding Git state must agree, and the root pathname must still name
+the retained directory object. Unique path count, path depth, individual file
+bytes and the bytes of both ends are bounded. Refusal returns no partial
+inventory or alternate root. An optional `scope` joins this observation with
+[others](maintained-context.md#one-opening-and-one-closing-for-a-whole-observation).
 
 The returned `source_bytes_read` counts the complete actual transaction,
 including the closing Git observation. It is auxiliary accounting and does not

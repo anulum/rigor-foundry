@@ -114,6 +114,7 @@ def observe_classified_git_root(
             baseline_head=baseline_head,
             runner=runner,
             budget=limits,
+            scope=reads,
         )
         classified = classify_repository_file_inputs(
             inputs, root_id=selected, domain=domain, budget=limits

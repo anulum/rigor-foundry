@@ -89,8 +89,9 @@ that are not proven yet and must not hand them on before it has closed the scope
 covers reads only. Whatever has an effect looks at its sources itself, directly before, and the
 import contracts of the repository keep the scope out of those modules.
 
-Today a scope covers the installed package with its interpreter and the directory of the
-monorepo root. Retained sources, Git inputs and files keep their own repeated reads.
+A scope covers the installed package with its interpreter, the directory of the monorepo
+root, and the Git state, the files and the ignore answers of every root. Retained sources
+keep their own repeated reads.
 
 ## Closed fact data
 
