@@ -17,6 +17,7 @@ from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.git_blobs import MAX_GROUP_BYTES, git_blob_identity, read_git_blobs
 from rigor_foundry.git_provenance import GitRunner, GitTrustPolicy
+from rigor_foundry.trusted_executable import CommandOutputLimit
 
 
 def _free(size: int) -> None:
@@ -80,10 +81,12 @@ def test_each_blob_comes_once_in_the_order_of_its_first_name(
 
 
 def test_large_blobs_are_read_in_groups_and_none_starts_nothing(tmp_path: Path) -> None:
-    """The real starts of Git are counted by a program that stands before it."""
+    """A group is filled to the last byte; the real starts of Git are counted before it."""
+    assert MAX_GROUP_BYTES == 8_388_608
     repository = GitRepository.create(tmp_path / "repository")
-    third = MAX_GROUP_BYTES // 3
-    contents = [b"a" * third, b"b" * third, b"c" * (third + 3), b"d" * (MAX_GROUP_BYTES + 1), b"e"]
+    half = MAX_GROUP_BYTES // 2
+    contents = [letter * half for letter in (b"a", b"b", b"c", b"d")]
+    contents += [b"e" * (MAX_GROUP_BYTES + 1), b"f"]
     names = []
     for number, content in enumerate(contents):
         file = repository.write_bytes(f"file{number}", content)
@@ -171,9 +174,30 @@ def test_the_exact_length_is_charged_before_a_group_is_read(tmp_path: Path) -> N
 
 
 @pytest.mark.parametrize(
+    ("size", "error", "message"),
+    (
+        ("9" * 19, ValueError, "byte budget of one source"),
+        ("1" + "0" * 19, CommandOutputLimit, "exceeded"),
+    ),
+    ids=("nineteen digits", "twenty digits"),
+)
+def test_a_description_is_as_long_as_the_largest_size_and_no_longer(
+    tmp_path: Path, size: str, error: type[Exception], message: str
+) -> None:
+    """A size that no file of a system can have ends the read before it is a number."""
+    repository = GitRepository.create(tmp_path / "repository")
+    file = repository.write_bytes("file", b"12345")
+    blob = repository.git_command("hash-object", "-w", str(file)).stdout.strip()
+    runner = _delegate(tmp_path / "tools", f"echo '{blob} blob {size}'; exit 0;;")
+    with pytest.raises(error, match=message):
+        _read(repository, [blob], runner=runner)
+
+
+@pytest.mark.parametrize(
     ("body", "message"),
     (
         ("/usr/bin/git \"$@\" | /usr/bin/sed '1d'; exit 0;;", "does not describe each blob"),
+        ("/usr/bin/git \"$@\" | /usr/bin/sed 's/.* //'; exit 0;;", "Git has no blob"),
         (
             "case \"$*\" in *--batch) /usr/bin/git \"$@\" | /usr/bin/tr 'x' 'y'; exit 0;; esac;;",
             "differ from the Git object identity",
@@ -183,7 +207,7 @@ def test_the_exact_length_is_charged_before_a_group_is_read(tmp_path: Path) -> N
             "answers for another blob",
         ),
     ),
-    ids=("a line less", "other bytes", "another order"),
+    ids=("a line less", "only the sizes", "other bytes", "another order"),
 )
 def test_an_answer_that_does_not_fit_the_question_is_refused(
     tmp_path: Path, body: str, message: str

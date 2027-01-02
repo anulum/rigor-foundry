@@ -26,7 +26,11 @@ from rigor_foundry.context_owner_implementation import (
     installed_owner_implementation,
     observe_owner_implementation,
 )
-from rigor_foundry.observation_scope import ObservationScope, observation_scope
+from rigor_foundry.observation_scope import (
+    ObservationScope,
+    observation_scope,
+    require_open_owner,
+)
 
 
 class CountedFile:
@@ -251,6 +255,32 @@ def test_a_block_is_left_when_the_body_or_the_closing_refuses(tmp_path: Path) ->
         file.through(scope)
         file.path.write_text("after", encoding="utf-8")
     assert not lock.exists()
+
+
+def test_an_owner_is_asked_now_and_once_more_when_the_scope_closes() -> None:
+    """Without a scope the answer of now is the only one; a closed owner refuses each time."""
+    asked: list[bool] = []
+    closed = False
+
+    def require() -> None:
+        """Answer for an owner that its host can close."""
+        asked.append(closed)
+        if closed:
+            raise ValueError("the owner is closed")
+
+    require_open_owner(None, "owner", require)
+    assert asked == [False]
+    with observation_scope() as scope:
+        require_open_owner(scope, "owner", require)
+        assert asked[1:]
+        before = len(asked)
+    assert len(asked) == before + 1
+    with pytest.raises(ValueError, match="the owner is closed"), observation_scope() as scope:
+        require_open_owner(scope, "owner", require)
+        closed = True
+    for given in (None, ObservationScope()):
+        with pytest.raises(ValueError, match="the owner is closed"):
+            require_open_owner(given, "owner", require)
 
 
 def test_the_installed_package_is_observed_now_or_twice_for_a_scope() -> None:

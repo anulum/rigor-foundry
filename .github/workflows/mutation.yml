@@ -18,7 +18,10 @@ on:
       - src/rigor_foundry/attempt_judge.py
       - src/rigor_foundry/attempt_statement.py
       - src/rigor_foundry/gate_commands.py
+      - src/rigor_foundry/git_blobs.py
       - src/rigor_foundry/hub_evidence_bundle.py
+      - src/rigor_foundry/jcs.py
+      - src/rigor_foundry/observation_scope.py
       - src/rigor_foundry/offline_verification.py
       - src/rigor_foundry/plan_evaluation.py
       - src/rigor_foundry/release_quorum.py
@@ -32,7 +35,10 @@ on:
       - tests/test_attempt_statement.py
       - tests/test_attempt_statement_vectors.py
       - tests/test_gate_commands.py
+      - tests/test_git_blobs.py
       - tests/test_hub_evidence_bundle.py
+      - tests/test_jcs.py
+      - tests/test_observation_scope.py
       - tests/test_offline_verification.py
       - tests/test_plan_evaluation.py
       - tests/test_release_quorum.py

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — RFC 8785 canonicalisation tests
@@ -100,6 +100,7 @@ def test_the_boundaries_between_notations(value: float, text: str) -> None:
 
 def test_integers_within_the_safe_range_and_literals() -> None:
     """Integers serialise exactly; booleans are literals, never numbers."""
+    assert MAX_SAFE_INTEGER == 9_007_199_254_740_991
     assert canonical_json_bytes([0, -1, MAX_SAFE_INTEGER, -MAX_SAFE_INTEGER, True, False]) == (
         f"[0,-1,{MAX_SAFE_INTEGER},-{MAX_SAFE_INTEGER},true,false]".encode("ascii")
     )
@@ -121,11 +122,16 @@ def test_strings_escape_only_what_rfc_8785_requires() -> None:
     )
 
 
-@pytest.mark.parametrize("value", ["\ud800", {"\udc00": 1}])
+@pytest.mark.parametrize("value", ["\ud800", "\udfff", {"\udc00": 1}])
 def test_unpaired_surrogates_are_refused(value: object) -> None:
     """A lone surrogate has no UTF-8 encoding, in a value or a member name."""
     with pytest.raises(CanonicalJsonError, match="unpaired surrogate"):
         canonical_json_bytes(value)
+
+
+def test_the_characters_beside_the_surrogates_are_kept() -> None:
+    """The last character before the surrogates and the first one after them are text."""
+    assert canonical_json_bytes("\ud7ff\ue000") == b'"\xed\x9f\xbf\xee\x80\x80"'
 
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
@@ -150,13 +156,18 @@ def test_values_outside_json_are_refused(value: object, message: str) -> None:
 
 
 def test_nesting_is_bounded() -> None:
-    """The deepest accepted value has MAX_NESTING levels below the top."""
+    """The deepest accepted value has 128 levels below the top, lists and objects alike."""
+    assert MAX_NESTING == 128
     accepted: object = []
-    for _ in range(MAX_NESTING):
+    members: object = {}
+    for _ in range(128):
         accepted = [accepted]
-    assert canonical_json_bytes(accepted) == b"[" * (MAX_NESTING + 1) + b"]" * (MAX_NESTING + 1)
-    with pytest.raises(CanonicalJsonError, match="nest deeper"):
-        canonical_json_bytes([accepted])
+        members = {"a": members}
+    assert canonical_json_bytes(accepted) == b"[" * 129 + b"]" * 129
+    assert canonical_json_bytes(members) == b'{"a":' * 128 + b"{}" + b"}" * 128
+    for deeper in ([accepted], {"a": members}, [members], {"a": accepted}):
+        with pytest.raises(CanonicalJsonError, match="nest deeper than 128 levels"):
+            canonical_json_bytes(deeper)
 
 
 def test_the_digest_is_sha256_of_the_canonical_bytes() -> None:

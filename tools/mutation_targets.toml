@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — targets of the mutation testing: module, tests and floor
@@ -109,4 +109,34 @@ name = "plan-evaluation"
 module = "src/rigor_foundry/plan_evaluation.py"
 tests = ["tests/test_plan_evaluation.py"]
 floor = "1/1"
+timeout = 300
+
+[[target]]
+name = "observation-scope"
+module = "src/rigor_foundry/observation_scope.py"
+tests = ["tests/test_observation_scope.py"]
+floor = "1/1"
+timeout = 300
+
+# Four changes stay unnoticed. Each lets ``zip`` accept lists of different lengths. The lengths are
+# compared before the first one, and the lists of the other three grow together.
+[[target]]
+name = "git-blobs"
+module = "src/rigor_foundry/git_blobs.py"
+tests = ["tests/test_git_blobs.py"]
+floor = "41/45"
+timeout = 300
+
+# Five changes stay unnoticed, all at a limit that an earlier branch has already decided:
+# - One takes the point after digit 21 out of the second notation. A double has at most 17 digits,
+#   so the first notation has written such a number.
+# - One lets the third notation begin with the point after digit 1, which the second one writes.
+# - Two move the limit between the signs of the exponent to 0 or to 1. The notations before
+#   have written the numbers with these exponents.
+# - One gives a sign to zero, which has returned before.
+[[target]]
+name = "canonical-json"
+module = "src/rigor_foundry/jcs.py"
+tests = ["tests/test_jcs.py"]
+floor = "60/65"
 timeout = 300
