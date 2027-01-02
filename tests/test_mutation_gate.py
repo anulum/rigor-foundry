@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — tests of mutation testing against recorded floors
@@ -446,3 +446,10 @@ def test_a_change_of_each_tool_that_the_gate_loads_starts_the_workflow() -> None
     assert "tools/module_mutants.py" in loaded
     paths = read_workflow(ROOT / ".github/workflows/mutation.yml")["on"]["push"]["paths"]
     assert loaded <= set(paths)
+
+
+def test_a_change_of_each_measured_module_and_of_its_tests_starts_the_workflow() -> None:
+    """A test that got weaker, or the repair of one, would wait for the weekly run as well."""
+    paths = read_workflow(ROOT / ".github/workflows/mutation.yml")["on"]["push"]["paths"]
+    measured = {path for target in load_targets(ROOT) for path in (target.module, *target.tests)}
+    assert measured <= set(paths)

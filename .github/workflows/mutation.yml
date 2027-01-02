@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — mutation testing of the modules that decide about trust
@@ -15,6 +15,34 @@ on:
     branches: [main]
     paths:
       - .github/workflows/mutation.yml
+      - src/rigor_foundry/attempt_judge.py
+      - src/rigor_foundry/attempt_statement.py
+      - src/rigor_foundry/gate_commands.py
+      - src/rigor_foundry/hub_evidence_bundle.py
+      - src/rigor_foundry/offline_verification.py
+      - src/rigor_foundry/plan_evaluation.py
+      - src/rigor_foundry/release_quorum.py
+      - src/rigor_foundry/safe_output.py
+      - src/rigor_foundry/same_repository_signer.py
+      - src/rigor_foundry/signing_commands.py
+      - src/rigor_foundry/standards_release_signature.py
+      - src/rigor_foundry/trust.py
+      - src/rigor_foundry/verification_policy.py
+      - tests/test_attempt_judge.py
+      - tests/test_attempt_statement.py
+      - tests/test_attempt_statement_vectors.py
+      - tests/test_gate_commands.py
+      - tests/test_hub_evidence_bundle.py
+      - tests/test_offline_verification.py
+      - tests/test_plan_evaluation.py
+      - tests/test_release_quorum.py
+      - tests/test_safe_output.py
+      - tests/test_same_repository_signer.py
+      - tests/test_signature_domains.py
+      - tests/test_signing_commands.py
+      - tests/test_standards_release_signature.py
+      - tests/test_trust.py
+      - tests/test_verification_policy.py
       - tools/_repository.py
       - tools/command_limit.py
       - tools/coverage_exclusions.py
