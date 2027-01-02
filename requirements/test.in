@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Python test lock inputs
@@ -15,7 +15,7 @@ hatchling==1.33.0
 hypothesis==6.179.0
 import-linter==2.18
 mypy==2.5.0
-pydoclint==0.12.1
+pydoclint==0.13.0
 pymarkdownlnt==0.9.43
 pytest==9.2.0
 pytest-cov==7.1.0

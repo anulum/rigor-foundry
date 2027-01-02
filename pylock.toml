@@ -1741,9 +1741,9 @@ wheels = [{ url = "https://files.pythonhosted.org/packages/27/38/56b67abdbf67974
 
 [[packages]]
 name = "pycparser"
-version = "3.12"
+version = "3.13"
 marker = "implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'"
-wheels = [{ url = "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl", upload-time = 2026-10-22T13:40:02Z, size = 62600, hashes = { sha256 = "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e" } }]
+wheels = [{ url = "https://files.pythonhosted.org/packages/cc/88/e9432f1d81b57f103f0e83fe3885d095a3aea1ca4fc361f2411bbf0e3b58/pycparser-3.13-py3-none-any.whl", upload-time = 2027-01-01T12:20:32Z, size = 64215, hashes = { sha256 = "45f3f62c019d9db141bffdf06f487b8c9407ba655e03e2718ef4e7f9b53b71d0" } }]
 
 [[packages]]
 name = "pydantic"
@@ -1883,8 +1883,8 @@ wheels = [
 
 [[packages]]
 name = "pydoclint"
-version = "0.12.1"
-wheels = [{ url = "https://files.pythonhosted.org/packages/20/dc/fd89109eb052b7fcffe9f2bdea4d8158aa612806566fd6864606bd1e1548/pydoclint-0.12.1-py3-none-any.whl", upload-time = 2026-12-24T08:17:48Z, size = 102967, hashes = { sha256 = "b4db1244f981ca5ea4658d7969861dd8090a5ea0fd7a72bcff0bd9c15095fdcf" } }]
+version = "0.13.0"
+wheels = [{ url = "https://files.pythonhosted.org/packages/54/45/7a84f089e39951d9576bea9512e39578610c42327d1d8a8666e212e1343b/pydoclint-0.13.0-py3-none-any.whl", upload-time = 2027-01-01T05:15:29Z, size = 105969, hashes = { sha256 = "65357ac2dbde0a3544c1b27669ffb6c2639215d3200b4c30b40492ce07214b7b" } }]
 
 [[packages]]
 name = "pygments"

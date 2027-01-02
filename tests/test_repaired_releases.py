@@ -30,14 +30,14 @@ from tools._repository import ROOT
         ("ci", "mkdocs-material", "9.8.3"),
         # GHSA-g36m-r6gw-cj73, GHSA-rj4j-hmqp-rh3q
         ("semgrep", "anyio", "4.17.0"),
-        # GHSA-pp9p-82pw-f8cj; wcmatch 13.0.2 needs bracex 3.4.
+        # GHSA-pp9p-82pw-f8cj; wcmatch 13.0.3 needs bracex 3.4.
         ("semgrep", "bracex", "3.4"),
         # GHSA-qj86-fwff-p8c8, GHSA-v2qr-c7qm-5hwr, GHSA-2mhv-3mch-9wvq
         ("semgrep", "python-multipart", "0.0.36"),
         # GHSA-g2cf-gvmv-xqv6, GHSA-r9ph-x68w-rx5r, GHSA-c375-xmjr-3hg8, GHSA-x93w-7jmp-whwp
         ("semgrep", "starlette", "1.11.2"),
-        # GHSA-h4vr-vm2g-mqw3
-        ("semgrep", "wcmatch", "13.0.2"),
+        # GHSA-59c9-8cvm-25mj, GHSA-h4vr-vm2g-mqw3
+        ("semgrep", "wcmatch", "13.0.3"),
     ],
 )
 def test_the_python_lock_holds_the_repaired_release(
