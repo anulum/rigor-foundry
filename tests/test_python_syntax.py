@@ -197,3 +197,17 @@ def test_every_refusal_of_the_parser_is_a_syntax_error(text: str, message: str) 
     with pytest.raises(SyntaxError, match=message):
         parse_python(text, "foreign.py")
     assert isinstance(parse_python("VALUE = 1\n").body[0], ast.Assign)
+
+
+def _parsed_below(calls: int, text: str) -> ast.Module:
+    """Parse the text that many calls further down."""
+    return _parsed_below(calls - 1, text) if calls else parse_python(text, "foreign.py")
+
+
+def test_a_reader_that_is_deep_in_calls_gets_the_same_tree() -> None:
+    """Python 3.11 counts the calls of the reader too. The parser still warns only once."""
+    text = "def chain(made):\n    return made" + ".add(1)" * 1400 + ".add('\\d')\n"
+    with pytest.warns((DeprecationWarning, SyntaxWarning), match="invalid escape") as warned:
+        tree = _parsed_below(300, text)
+    assert len(warned) == 1
+    assert len(SyntaxNodes(tree).nodes(ast.Call)) == 1401

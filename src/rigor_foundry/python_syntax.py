@@ -10,9 +10,12 @@
 from __future__ import annotations
 
 import ast
+import warnings
 from bisect import bisect_left
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
 from functools import cached_property
+from threading import Thread
 from typing import Final, TypeVar, cast
 
 _Node = TypeVar("_Node", bound=ast.AST)
@@ -43,11 +46,39 @@ _PLAIN_FIELDS: Final = frozenset(
 _FUNCTIONS: Final = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
+def _attempt(text: str, path: str) -> ast.Module | None:
+    """Parse, or return ``None`` when the text is nested too deeply for the stack that is left."""
+    with suppress(MemoryError, RecursionError):
+        return ast.parse(text, filename=path)
+    return None
+
+
+def _attempt_apart(text: str, path: str) -> ast.Module | None:
+    """Parse a text that was nested too deeply once more, in a thread of its own.
+
+    Python 3.11 counts the calls around the parser against the same limit as the nesting of the
+    text. A new thread has next to none, so no file is refused because its reader is deep in calls.
+    """
+    found: list[ast.Module | None] = [None]
+
+    def attempt() -> None:
+        with suppress(SyntaxError, ValueError):  # the first attempt has said why it is refused
+            found.append(_attempt(text, path))
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # the parser gave them in the first attempt
+        thread = Thread(target=attempt)
+        thread.start()
+        thread.join()
+    return found[-1]
+
+
 def parse_python(text: str, path: str = "<unknown>") -> ast.Module:
     """Parse the text of a Python file that somebody else wrote.
 
     The parser of Python has four ways to refuse a text. For one that is nested too deeply it runs
-    out of its own stack, and then one such file would end the scan of a whole repository.
+    out of its own stack, and then one such file would end the scan of a whole repository. Such a
+    text has a second attempt without the calls of the caller around it.
 
     Parameters
     ----------
@@ -67,11 +98,12 @@ def parse_python(text: str, path: str = "<unknown>") -> ast.Module:
         This Python cannot parse the text, for whatever reason.
     """
     try:
-        return ast.parse(text, filename=path)
-    except (MemoryError, RecursionError) as error:
-        raise SyntaxError("the source is nested too deeply for the parser") from error
+        tree = _attempt(text, path) or _attempt_apart(text, path)
     except ValueError as error:  # a null byte before Python 3.12, or half of a surrogate pair
         raise SyntaxError("the source holds a character that the parser refuses") from error
+    if tree is None:
+        raise SyntaxError("the source is nested too deeply for the parser")
+    return tree
 
 
 class DeepVisitor(ast.NodeVisitor):

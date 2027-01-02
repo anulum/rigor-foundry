@@ -13,5 +13,6 @@ RigorFoundry — unreleased change
   candidate (`TA009`); for every other file the scan said nothing, although no rule had read it.
 - One file can no longer end the scan of a repository: code that is nested too deeply for the
   parser is such a candidate too, and a chain of some hundred calls or some hundred `elif`
-  branches is read by every rule.
+  branches is read by every rule. On Python 3.11 it no longer depends on the calls around the
+  parser whether such a file is read.
 - The rule pack is `rigor-foundry/1.34.0`. It also holds the extended `SN002` of this release.

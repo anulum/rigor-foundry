@@ -17,7 +17,7 @@ from repository_audit_git_repository import GitRepository
 from rigor_foundry.models import Candidate
 from rigor_foundry.scanner import scan_repository
 
-_BRANCHES = 1500
+_BRANCHES = 1400  # Python 3.11 parses hardly more than this
 
 
 def _found(path: Path, files: dict[str, str]) -> tuple[Candidate, ...]:
