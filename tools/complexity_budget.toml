@@ -192,9 +192,6 @@ verify_anchor_journal_binding_v24 = 17
 advance_anchor_selection_v24 = 13
 parse_anchor_record_v24 = 13
 
-[ceilings."src/rigor_foundry/policy_model_inputs.py"]
-_wire_size = 12
-
 [ceilings."src/rigor_foundry/policy_models.py"]
 "AuditPolicy.from_dict" = 13
 

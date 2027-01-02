@@ -73,6 +73,7 @@ REVIEWED_IMPORT_TIME_CALLS = {
     "datetime": "constructs a date and time value",
     "field": "declares one dataclass field",
     "final": "marks one class or method final",
+    "json.JSONEncoder": "constructs an encoder that keeps its options",
     "overload": "records a signature that only typing.get_overloads reads",
     "re.compile": "compiles a pattern, which only re's own cache keeps",
     "re.escape": "returns an escaped string",

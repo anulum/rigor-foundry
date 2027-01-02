@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — descriptor-anchored stable file reads
@@ -166,10 +166,7 @@ def read_stable_regular_file_at(
     try:
         before = os.fstat(descriptor)
         path_before = os.stat(name, dir_fd=parent_descriptor, follow_symlinks=False)
-        if not stat.S_ISREG(before.st_mode) or _file_snapshot(path_before)[:2] != (
-            before.st_dev,
-            before.st_ino,
-        ):
+        if not stat.S_ISREG(before.st_mode) or not os.path.samestat(path_before, before):
             raise StableReadError("not-regular-file", relative)
         if require_single_link and before.st_nlink != 1:
             raise StableReadError("multiple-links", relative)
@@ -206,12 +203,8 @@ def read_stable_regular_file_at(
         raise StableReadError("inaccessible", relative) from exc
     finally:
         os.close(descriptor)
-    if (
-        byte_count != before.st_size
-        or _file_snapshot(after) != _file_snapshot(before)
-        or _file_snapshot(path_before) != _file_snapshot(before)
-        or _file_snapshot(path_after) != _file_snapshot(before)
-    ):
+    looks = {_file_snapshot(look) for look in (path_before, before, after, path_after)}
+    if byte_count != before.st_size or len(looks) != 1:
         raise StableReadError("changed-while-read", relative)
     payload = None if buffered is None else bytes(buffered)
     digest = content_digest.hexdigest()

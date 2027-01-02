@@ -122,44 +122,47 @@ def _encodable(text: str, field: str) -> str:
     return text
 
 
-def _mapping(value: object, field: str) -> dict[str, object]:
+def require_mapping(value: object, field: str) -> dict[str, object]:
     """Return ``value`` as a string-keyed mapping or reject it."""
     if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
         raise ValueError(f"{field} must be an object with string keys")
-    for key in value:
-        _encodable(key, f"{field} keys")
+    _encodable("".join(value), f"{field} keys")
     return cast(dict[str, object], value)
 
 
-def _string(value: object, field: str, *, allow_empty: bool = False) -> str:
+def require_string(value: object, field: str, *, allow_empty: bool = False) -> str:
     """Return one validated string field."""
     if not isinstance(value, str) or (not allow_empty and not value.strip()):
         raise ValueError(f"{field} must be a non-empty string")
     return _encodable(value, field)
 
 
-def _integer(value: object, field: str, *, minimum: int = 0) -> int:
+def require_integer(value: object, field: str, *, minimum: int = 0) -> int:
     """Return one validated integer field."""
     if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
         raise ValueError(f"{field} must be an integer >= {minimum}")
     return value
 
 
-def _string_tuple(value: object, field: str) -> tuple[str, ...]:
+def require_string_tuple(value: object, field: str) -> tuple[str, ...]:
     """Return one validated string-array field."""
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         raise ValueError(f"{field} must be a string array")
-    return tuple(_encodable(item, f"{field} items") for item in cast(list[str], value))
+    items = cast(list[str], value)
+    _encodable("".join(items), f"{field} items")
+    return tuple(items)
+
+
+# The names under which the sibling modules know the same checks.
+_mapping = require_mapping
+_string = require_string
+_integer = require_integer
+_string_tuple = require_string_tuple
 
 
 def canonical_digest(value: object) -> str:
     """Return the canonical SHA-256 used by audit protocol records."""
     return _sha256(value)
-
-
-def require_mapping(value: object, field: str) -> dict[str, object]:
-    """Expose strict mapping validation to sibling protocol modules."""
-    return _mapping(value, field)
 
 
 def refuse_unknown_fields(value: Mapping[str, object], known: Collection[str], field: str) -> None:
@@ -212,24 +215,9 @@ def require_record(
     -----
     A value that is no mapping and a mapping with an unknown field raise :class:`ValueError`.
     """
-    data = _mapping(value, field)
+    data = require_mapping(value, field)
     refuse_unknown_fields(data, {*others, *(item.name for item in fields(record))}, field)
     return data
-
-
-def require_string(value: object, field: str, *, allow_empty: bool = False) -> str:
-    """Expose strict string validation to sibling protocol modules."""
-    return _string(value, field, allow_empty=allow_empty)
-
-
-def require_integer(value: object, field: str, *, minimum: int = 0) -> int:
-    """Expose strict integer validation to sibling protocol modules."""
-    return _integer(value, field, minimum=minimum)
-
-
-def require_string_tuple(value: object, field: str) -> tuple[str, ...]:
-    """Expose strict string-array validation to sibling protocol modules."""
-    return _string_tuple(value, field)
 
 
 def require_exact_fields(

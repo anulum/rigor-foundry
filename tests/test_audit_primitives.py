@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — audit protocol primitive tests
@@ -70,6 +70,8 @@ def test_a_text_that_no_file_can_hold_is_refused(text: str) -> None:
         require_string_tuple(["name", text], "record.names")
     with pytest.raises(ValueError, match=f"record keys {refusal}"):
         require_mapping({"name": 1, text: 2}, "record")
+    with pytest.raises(ValueError, match=f"record.names items {refusal}"):
+        require_string_tuple(["\ud83d", "\ude00"], "record.names")
     with pytest.raises(ValueError, match=f"a record {refusal}") as caught:
         canonical_digest({"name": [text]})
     assert type(caught.value) is ValueError

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — policy input allocation boundary tests
@@ -15,7 +15,10 @@ from dataclasses import replace
 from typing import cast
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 from invalid_arguments import invalid_arguments
+from property_strategies import JSON_SCALARS
 
 from rigor_foundry.audit_primitives import canonical_digest
 from rigor_foundry.condition_language import ConditionExpression
@@ -74,6 +77,39 @@ def test_byte_count_matches_the_original_canonical_encoding(value: object) -> No
     if len(encoded) > 1:
         with pytest.raises(ValueError, match="byte budget"):
             policy_wire_size(value, budget=budget(size=len(encoded) - 1))
+
+
+@given(st.recursive(JSON_SCALARS, lambda item: st.lists(item) | st.dictionaries(st.text(), item)))
+def test_every_document_has_the_size_of_its_canonical_text(value: object) -> None:
+    """The limit is exact as well: one byte less is refused."""
+    size = len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    assert policy_wire_size(value, budget=budget(size=max(size, 1))) == size
+    if size > 1:
+        with pytest.raises(ValueError, match="byte budget"):
+            policy_wire_size(value, budget=budget(size=size - 1))
+
+
+def test_many_values_are_counted_in_groups() -> None:
+    """A document with more values than one group holds keeps its exact size."""
+    value = {f"k{number}": [number, "é"] for number in range(12_000)}
+    size = len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    assert policy_wire_size(value, budget=budget(size=size)) == size
+    with pytest.raises(ValueError, match="byte budget"):
+        policy_wire_size(value, budget=budget(size=size - 1))
+
+
+def test_a_value_inside_many_others_counts_as_often_as_it_is_written() -> None:
+    """Thirty doublings would be a thousand million lists, and the budget ends them at once."""
+    value: list[object] = ["a"]
+    for _ in range(3):
+        value = [value, value]
+    assert policy_wire_size(value, budget=budget()) == len(
+        json.dumps(value, separators=(",", ":"))
+    )
+    for _ in range(27):
+        value = [value, value]
+    with pytest.raises(ValueError, match="byte budget"):
+        policy_wire_size(value, budget=budget())
 
 
 @pytest.mark.parametrize(

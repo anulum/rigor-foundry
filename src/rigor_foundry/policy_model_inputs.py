@@ -10,6 +10,8 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Collection
+from dataclasses import replace
 from typing import cast
 
 from .audit_primitives import require_exact_fields, require_mapping
@@ -24,48 +26,70 @@ from .policy_read_budget import PolicyReadBudget1
 from .policy_source_spans import SourceSpan1
 from .typed_object_reference import TypedObjectRef1
 
-_SCALAR = json.JSONEncoder(ensure_ascii=False, allow_nan=False)
-"""One encoder for every scalar; ``json.dumps`` makes a new one for each value."""
+_COMPACT = json.JSONEncoder(ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+"""One encoder for every value; ``json.dumps`` makes a new one for each of them."""
+_SCALARS = frozenset({str, int, float, bool, type(None)})
+_CONTAINERS = frozenset({dict, list})
+_GROUP = 10_000
+"""So many keys and scalars wait at most before they are encoded and counted."""
 
 
 def checked_policy_budget(value: PolicyReadBudget1) -> PolicyReadBudget1:
     """Snapshot an exact, revalidated allocation budget without granting authority."""
     if type(value) is not PolicyReadBudget1:
         raise ValueError("an exact policy read budget is required")
-    return PolicyReadBudget1.from_dict(value.to_dict())
+    return replace(value)
 
 
-def _wire_size(value: object, depth: int, remaining: int, maximum_depth: int) -> int:
-    """Count exact canonical UTF8 bytes without constructing an enclosing JSON string."""
-    if type(value) in {dict, list} and depth > maximum_depth:
-        raise ValueError("policy input exceeds the depth budget")
-    if type(value) is dict:
-        mapping = cast(dict[object, object], value)
-        size = 2 + max(0, len(mapping) - 1)
-        if size > remaining:
-            raise ValueError("policy input exceeds the document byte budget")
-        for key, item in mapping.items():
-            if type(key) is not str:
-                raise ValueError("policy input requires string object keys")
-            size += _wire_size(key, depth + 1, remaining - size, maximum_depth) + 1
-            size += _wire_size(item, depth + 1, remaining - size, maximum_depth)
-        return size
-    if type(value) is list:
-        items = cast(list[object], value)
-        size = 2 + max(0, len(items) - 1)
-        if size > remaining:
-            raise ValueError("policy input exceeds the document byte budget")
-        for item in items:
-            size += _wire_size(item, depth + 1, remaining - size, maximum_depth)
-        return size
-    if value is not None and type(value) not in {str, int, float, bool}:
+def _scalar_bytes(keys: list[object], values: list[object], remaining: int) -> int:
+    """Count the canonical UTF-8 bytes of some keys and of values that hold no others."""
+    if not {str}.issuperset(map(type, keys)):
+        raise ValueError("policy input requires string object keys")
+    if not _SCALARS.issuperset(map(type, values)):
         raise ValueError("policy input must contain inert JSON values")
-    if isinstance(value, str) and len(value) > remaining:
+    texts = [*keys, *values]
+    # The length in characters is known before anything is encoded.
+    if sum(len(text) for text in texts if isinstance(text, str)) > remaining:
         raise ValueError("policy input exceeds the document byte budget")
-    size = len(_SCALAR.encode(value).encode("utf-8"))
+    size = len(_COMPACT.encode(texts).encode("utf-8")) - 2 - max(0, len(texts) - 1)
     if size > remaining:
         raise ValueError("policy input exceeds the document byte budget")
     return size
+
+
+def _wire_size(value: object, limit: int, maximum_depth: int) -> int:
+    """Count exact canonical UTF-8 bytes without the JSON text of the whole document.
+
+    One level of nesting follows the other. Brackets, commas and colons are counted at once,
+    keys and scalars in groups, which one call of the encoder turns into text.
+    """
+    size, depth = 0, 1
+    keys: list[object] = []
+    values: list[object] = []
+    level = [value] if type(value) in _CONTAINERS else []
+    if not level:
+        values.append(value)
+    while level:
+        if depth > maximum_depth:
+            raise ValueError("policy input exceeds the depth budget")
+        below: list[object] = []
+        for container in level:
+            children = cast(Collection[object], container)
+            size += 2 + max(0, len(children) - 1)
+            if isinstance(container, dict):
+                keys.extend(container)
+                size += len(container)
+                children = container.values()
+            if size > limit:
+                raise ValueError("policy input exceeds the document byte budget")
+            for child in children:
+                (below if type(child) in _CONTAINERS else values).append(child)
+            if len(keys) + len(values) > _GROUP:
+                size += _scalar_bytes(keys, values, limit - size)
+                keys, values = [], []
+        level = below
+        depth += 1
+    return size + _scalar_bytes(keys, values, limit - size)
 
 
 def policy_wire_size(value: object, *, budget: PolicyReadBudget1) -> int:
@@ -92,7 +116,7 @@ def policy_wire_size(value: object, *, budget: PolicyReadBudget1) -> int:
         The input is not bounded JSON or the budget is malformed.
     """
     limits = checked_policy_budget(budget)
-    return _wire_size(value, 1, limits.max_document_bytes, limits.max_depth)
+    return _wire_size(value, limits.max_document_bytes, limits.max_depth)
 
 
 def policy_record_mapping(
