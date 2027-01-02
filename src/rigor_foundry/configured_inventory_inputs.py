@@ -266,7 +266,7 @@ def observe_configured_inventory_inputs(
         if implementation != actual:
             raise ValueError("selected inventory implementation or source identity changed")
         sources = (domain_source, registry_source, contract_source)
-        domain = read_inventory_domain_selection(*sources, actual)
+        domain = read_inventory_domain_selection(*sources, actual, scope=reads)
         if type(baselines) is not tuple or any(
             type(item) is not InventoryGitBaseline for item in baselines
         ):
@@ -336,7 +336,7 @@ def observe_configured_inventory_inputs(
                 )
         roots = tuple(captured[root.root_id] for root in domain.roots)
         owners = _path_owners(domain, roots, limits)
-        read_inventory_domain_selection(*sources, actual)
+        selected = tuple(source.observe(reads) for source in sources)
         snapshot = canonical_digest(
             {
                 "implementation_snapshot": actual.snapshot_digest,
@@ -345,7 +345,7 @@ def observe_configured_inventory_inputs(
                         "reference": source.reference.to_dict(),
                         "snapshot_id": source.snapshot_id,
                     }
-                    for source in sources
+                    for source in selected
                 ],
                 "root_ids": [root.root.root_id for root in roots],
             }
@@ -353,9 +353,9 @@ def observe_configured_inventory_inputs(
         return ConfiguredInventoryInputs(
             roots,
             owners,
-            domain_source.reference,
-            registry_source.reference,
-            contract_source.reference,
+            selected[0].reference,
+            selected[1].reference,
+            selected[2].reference,
             snapshot,
             limits.max_total_source_bytes - costs.remaining_bytes,
         )

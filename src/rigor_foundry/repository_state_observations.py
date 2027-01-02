@@ -26,7 +26,7 @@ from .git_provenance import GitRunner
 from .inventory_baseline import InventoryBaseline1, InventoryBaselineRoot
 from .inventory_source_selection import read_inventory_domain_selection
 from .model_primitives import require_identifier
-from .observation_scope import ObservationScope
+from .observation_scope import ObservationScope, observation_scope
 from .policy_read_budget import PolicyReadBudget1
 from .project_registry_models import ProjectRegistry
 from .repository_file_inputs import RepositoryFileInputs
@@ -195,130 +195,138 @@ def observe_repository_state(
     if type(baseline_source) is not RetainedContextSource or type(budget) is not PolicyReadBudget1:
         raise ValueError("actual retained baseline and policy read budget are required")
     limits = PolicyReadBudget1.from_dict(budget.to_dict())
-    target = baseline_source.read()
-    if type(target) is not InventoryBaseline1:
-        raise ValueError("retained baseline source has the wrong owning kind")
-    baseline = InventoryBaseline1.from_dict(target.to_dict(), budget=limits)
-    baselines = tuple(
-        InventoryGitBaseline(item.root.root_id, item.git_head)
-        for item in baseline.roots
-        if item.git_head is not None
-    )
-    inputs = observe_configured_inventory_inputs(
-        baselines=baselines,
-        monorepo_root=monorepo_root,
-        domain_source=domain_source,
-        registry_source=registry_source,
-        contract_source=contract_source,
-        implementation=implementation,
-        runner=runner,
-        budget=limits,
-        scope=scope,
-    )
-    domain = read_inventory_domain_selection(
-        domain_source, registry_source, contract_source, implementation
-    )
-    registry = cast(ProjectRegistry, registry_source.read())
-    contract = cast(ContextProducerContract1, contract_source.read())
-    reference = baseline_source.reference
-    if (reference.kind, reference.format_version) not in contract.source_formats:
-        raise ValueError("inventory contract excludes the selected baseline source format")
-    if (
-        baseline.project_id != domain.project_id
-        or baseline.domain_reference != inputs.domain_reference
-        or baseline.registry_reference != inputs.registry_reference
-        or tuple(item.root for item in baseline.roots) != tuple(item.root for item in inputs.roots)
-    ):
-        raise ValueError("retained baseline differs from the complete current source selection")
-    git_roots: list[dict[str, object]] = []
-    directory_roots: list[dict[str, object]] = []
-    generated_roots: list[dict[str, object]] = []
-    directory_objects: list[dict[str, object]] = []
-    index_rows: list[dict[str, object]] = []
-    untracked_rows: list[dict[str, object]] = []
-    current_rows: list[dict[str, object]] = []
-    selected_inputs: RepositoryFileInputs | None = None
-    for before, current in zip(baseline.roots, inputs.roots, strict=True):
-        actual = current.inputs
-        if isinstance(actual, RepositoryFileInputs):
-            if before.files != actual.baseline_files:
-                raise ValueError("retained Git baseline preimages differ from actual commit blobs")
-            git = actual.git
-            if current.root.root_id == selected:
-                selected_inputs = actual
-            git_roots.append(
-                {
-                    "root_id": current.root.root_id,
-                    "baseline_head": git.baseline_head,
-                    "baseline_tree": git.baseline_tree,
-                    "head": git.head,
-                    "head_tree": git.head_tree,
-                    "object_format": git.object_format,
-                    "git_provenance": git.git_provenance.to_dict(),
-                    "status_bytes_hex": git.status_bytes.hex(),
-                }
-            )
-            index_rows.append({"root_id": current.root.root_id, "index": git.index.to_dict()})
-            untracked = frozenset(git.untracked_paths)
-            untracked_rows.append(
-                {
-                    "root_id": current.root.root_id,
-                    "paths": list(git.untracked_paths),
-                    "files": [
-                        row.to_dict()
-                        for row in actual.current_files
-                        if row.relative_path in untracked
-                    ],
-                }
-            )
-            rows = actual.current_files
-        else:
-            directory_objects.append(
-                {
-                    "root_id": current.root.root_id,
-                    "device": actual.root_device,
-                    "inode": actual.root_inode,
-                }
-            )
-            directory: dict[str, object] = {
-                "root": current.root.to_dict(),
-                "files": [row.to_dict() for row in actual.files],
-                "directories": list(actual.directories),
-            }
-            directory_roots.append(directory)
-            if current.root.source_kind == "generated":
-                generated_roots.append(directory)
-            rows = actual.files
-        current_rows.append(
-            {"root": current.root.to_dict(), "files": [row.to_dict() for row in rows]}
+    with observation_scope(scope) as reads:
+        selected_baseline = baseline_source.observe(reads)
+        target = selected_baseline.target
+        if type(target) is not InventoryBaseline1:
+            raise ValueError("retained baseline source has the wrong owning kind")
+        baseline = InventoryBaseline1.from_dict(target.to_dict(), budget=limits)
+        baselines = tuple(
+            InventoryGitBaseline(item.root.root_id, item.git_head)
+            for item in baseline.roots
+            if item.git_head is not None
         )
-    if selected_inputs is None:
-        raise ValueError("repository state root must name an actually captured declared Git root")
-    state = RepositoryState1.build(
-        project_id=domain.project_id,
-        root_id=selected,
-        registry_generation_id=registry.generation_id,
-        registry_sha256=registry.registry_sha256,
-        baseline_head=selected_inputs.git.baseline_head,
-        head=selected_inputs.git.head,
-        head_tree=selected_inputs.git.head_tree,
-        baseline_inventory_digest=baseline.baseline_digest,
-        index_state_digest=canonical_digest(index_rows),
-        worktree_state_digest=canonical_digest(
-            {"git": git_roots, "files": current_rows, "directories": directory_roots}
-        ),
-        untracked_state_digest=canonical_digest(untracked_rows),
-        generated_state_digest=canonical_digest(generated_roots),
-        configured_roots_digest=domain.domain_digest,
-    )
-    baseline_source.read()
-    snapshot = canonical_digest(
-        {
-            "configured_sources": inputs.source_snapshot_digest,
-            "baseline_reference": reference.to_dict(),
-            "baseline_snapshot": baseline_source.snapshot_id,
-            "repository_state": state.repository_state_digest,
-            "directory_objects": directory_objects,
-        }
-    )
-    return RepositoryStateObservation(state, inputs, baseline, snapshot)
+        inputs = observe_configured_inventory_inputs(
+            baselines=baselines,
+            monorepo_root=monorepo_root,
+            domain_source=domain_source,
+            registry_source=registry_source,
+            contract_source=contract_source,
+            implementation=implementation,
+            runner=runner,
+            budget=limits,
+            scope=reads,
+        )
+        domain = read_inventory_domain_selection(
+            domain_source, registry_source, contract_source, implementation, scope=reads
+        )
+        registry = cast(ProjectRegistry, registry_source.observe(reads).target)
+        contract = cast(ContextProducerContract1, contract_source.observe(reads).target)
+        reference = selected_baseline.reference
+        if (reference.kind, reference.format_version) not in contract.source_formats:
+            raise ValueError("inventory contract excludes the selected baseline source format")
+        if (
+            baseline.project_id != domain.project_id
+            or baseline.domain_reference != inputs.domain_reference
+            or baseline.registry_reference != inputs.registry_reference
+            or tuple(item.root for item in baseline.roots)
+            != tuple(item.root for item in inputs.roots)
+        ):
+            raise ValueError(
+                "retained baseline differs from the complete current source selection"
+            )
+        git_roots: list[dict[str, object]] = []
+        directory_roots: list[dict[str, object]] = []
+        generated_roots: list[dict[str, object]] = []
+        directory_objects: list[dict[str, object]] = []
+        index_rows: list[dict[str, object]] = []
+        untracked_rows: list[dict[str, object]] = []
+        current_rows: list[dict[str, object]] = []
+        selected_inputs: RepositoryFileInputs | None = None
+        for before, current in zip(baseline.roots, inputs.roots, strict=True):
+            actual = current.inputs
+            if isinstance(actual, RepositoryFileInputs):
+                if before.files != actual.baseline_files:
+                    raise ValueError(
+                        "retained Git baseline preimages differ from actual commit blobs"
+                    )
+                git = actual.git
+                if current.root.root_id == selected:
+                    selected_inputs = actual
+                git_roots.append(
+                    {
+                        "root_id": current.root.root_id,
+                        "baseline_head": git.baseline_head,
+                        "baseline_tree": git.baseline_tree,
+                        "head": git.head,
+                        "head_tree": git.head_tree,
+                        "object_format": git.object_format,
+                        "git_provenance": git.git_provenance.to_dict(),
+                        "status_bytes_hex": git.status_bytes.hex(),
+                    }
+                )
+                index_rows.append({"root_id": current.root.root_id, "index": git.index.to_dict()})
+                untracked = frozenset(git.untracked_paths)
+                untracked_rows.append(
+                    {
+                        "root_id": current.root.root_id,
+                        "paths": list(git.untracked_paths),
+                        "files": [
+                            row.to_dict()
+                            for row in actual.current_files
+                            if row.relative_path in untracked
+                        ],
+                    }
+                )
+                rows = actual.current_files
+            else:
+                directory_objects.append(
+                    {
+                        "root_id": current.root.root_id,
+                        "device": actual.root_device,
+                        "inode": actual.root_inode,
+                    }
+                )
+                directory: dict[str, object] = {
+                    "root": current.root.to_dict(),
+                    "files": [row.to_dict() for row in actual.files],
+                    "directories": list(actual.directories),
+                }
+                directory_roots.append(directory)
+                if current.root.source_kind == "generated":
+                    generated_roots.append(directory)
+                rows = actual.files
+            current_rows.append(
+                {"root": current.root.to_dict(), "files": [row.to_dict() for row in rows]}
+            )
+        if selected_inputs is None:
+            raise ValueError(
+                "repository state root must name an actually captured declared Git root"
+            )
+        state = RepositoryState1.build(
+            project_id=domain.project_id,
+            root_id=selected,
+            registry_generation_id=registry.generation_id,
+            registry_sha256=registry.registry_sha256,
+            baseline_head=selected_inputs.git.baseline_head,
+            head=selected_inputs.git.head,
+            head_tree=selected_inputs.git.head_tree,
+            baseline_inventory_digest=baseline.baseline_digest,
+            index_state_digest=canonical_digest(index_rows),
+            worktree_state_digest=canonical_digest(
+                {"git": git_roots, "files": current_rows, "directories": directory_roots}
+            ),
+            untracked_state_digest=canonical_digest(untracked_rows),
+            generated_state_digest=canonical_digest(generated_roots),
+            configured_roots_digest=domain.domain_digest,
+        )
+        snapshot = canonical_digest(
+            {
+                "configured_sources": inputs.source_snapshot_digest,
+                "baseline_reference": reference.to_dict(),
+                "baseline_snapshot": selected_baseline.snapshot_id,
+                "repository_state": state.repository_state_digest,
+                "directory_objects": directory_objects,
+            }
+        )
+        return RepositoryStateObservation(state, inputs, baseline, snapshot)

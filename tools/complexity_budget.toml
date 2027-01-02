@@ -346,7 +346,7 @@ callee_shape = 12
 "TaskContext1._body" = 17
 
 [ceilings."src/rigor_foundry/task_registry_source_owners.py"]
-"TaskRegistrySourceOwners._read" = 12
+"TaskRegistrySourceOwners._read" = 11
 
 [ceilings."src/rigor_foundry/tier0_builtin/atomic_file_replace_invocation.py"]
 "AtomicFileReplaceInvocationV2.from_bytes" = 19

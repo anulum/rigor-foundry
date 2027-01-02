@@ -105,7 +105,7 @@ def observe_classified_git_root(
         if actual != implementation:
             raise ValueError("selected inventory implementation or source identity changed")
         selected = require_identifier(root_id, "selected inventory root")
-        domain = read_inventory_domain_selection(*sources, actual)
+        domain = read_inventory_domain_selection(*sources, actual, scope=reads)
         root = next((item for item in domain.roots if item.root_id == selected), None)
         if root is None or root.source_kind != "git":
             raise ValueError("selected inventory root does not use Git file inputs")
@@ -119,7 +119,7 @@ def observe_classified_git_root(
         classified = classify_repository_file_inputs(
             inputs, root_id=selected, domain=domain, budget=limits
         )
-        read_inventory_domain_selection(*sources, actual)
+        observed = tuple(source.observe(reads) for source in sources)
         snapshot = canonical_digest(
             {
                 "implementation_snapshot": actual.snapshot_digest,
@@ -129,15 +129,15 @@ def observe_classified_git_root(
                         "reference": source.reference.to_dict(),
                         "snapshot_id": source.snapshot_id,
                     }
-                    for source in sources
+                    for source in observed
                 ],
             }
         )
         return InventoryRootObservation(
             root,
-            domain_source.reference,
-            registry_source.reference,
-            contract_source.reference,
+            observed[0].reference,
+            observed[1].reference,
+            observed[2].reference,
             classified,
             snapshot,
         )

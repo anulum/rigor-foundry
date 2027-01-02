@@ -142,7 +142,7 @@ class InventorySourceOwner:
             raise ValueError("inventory owner selection is closed")
         if installed_owner_implementation(scope, budget=self._budget) != self._implementation:
             raise ValueError("selected inventory owner implementation changed")
-        state = self._sources[4].read()
+        state = self._sources[4].observe(scope).target
         if type(state) is not RepositoryState1:
             raise ValueError("inventory state source has the wrong fixed owning kind")
         return state
@@ -162,128 +162,130 @@ class InventorySourceOwner:
             Every declared root and original preimage, plus current verified data.
             This is a bounded agreeing observation, not an atomic or effect grant.
 
-        Raises
-        ------
-        ValueError
-            If actual state differs, classification/history is unresolved, a merge
-            is unmerged, source roles are wrong or a selected source/code changes.
-        RuntimeError, OSError
-            If original trusted Git or safe filesystem observation refuses.
+        Notes
+        -----
+        A ``ValueError`` refuses a state that differs, an unresolved classification or
+        history, an unfinished merge, a wrong source role and a selected source or code that
+        changed. Trusted Git and the safe reading of files refuse with a ``RuntimeError`` or
+        an ``OSError``. Within one scope the inventory is derived once.
         """
         with observation_scope(scope) as reads:
             state = self._selected_state(reads)
-            domain, registry, contract, baseline, state_source = self._sources
-            capture = observe_repository_state(
-                root_id=state.root_id,
-                baseline_source=baseline,
-                monorepo_root=self._root,
-                domain_source=domain,
-                registry_source=registry,
-                contract_source=contract,
-                implementation=self._implementation,
-                runner=self._runner,
-                budget=self._budget,
-                scope=reads,
+            return reads.derived(
+                ("maintained inventory", self), lambda: self._derive(state, reads)
             )
-            if capture.state != state:
-                raise ValueError("retained inventory state differs from actual complete roots")
-            producer = cast(ContextProducerContract1, contract.read())
-            compared = tuple(
-                compare_root(before, current)
-                for before, current in zip(
-                    capture.baseline.roots, capture.inputs.roots, strict=True
-                )
-            )
-            values: dict[str, ConditionValue] = {
-                "inventory.roots": tuple(item.root.root_id for item in capture.inputs.roots),
-                "inventory.languages": _union(item.languages for item in compared),
-                "inventory.roles": _union(item.roles for item in compared),
-                "inventory.changed_paths": _union(item.changed_paths for item in compared),
-                "inventory.repository_state": state.repository_state_digest,
+
+    def _derive(
+        self, state: RepositoryState1, reads: ObservationScope
+    ) -> OwnedMaintainedInventory:
+        """Compare the retained state with the actual roots and build every proof from them."""
+        domain, registry, contract, baseline, _ = self._sources
+        capture = observe_repository_state(
+            root_id=state.root_id,
+            baseline_source=baseline,
+            monorepo_root=self._root,
+            domain_source=domain,
+            registry_source=registry,
+            contract_source=contract,
+            implementation=self._implementation,
+            runner=self._runner,
+            budget=self._budget,
+            scope=reads,
+        )
+        if capture.state != state:
+            raise ValueError("retained inventory state differs from actual complete roots")
+        selected = tuple(source.observe(reads) for source in self._sources)
+        producer = cast(ContextProducerContract1, selected[2].target)
+        compared = tuple(
+            compare_root(before, current)
+            for before, current in zip(capture.baseline.roots, capture.inputs.roots, strict=True)
+        )
+        values: dict[str, ConditionValue] = {
+            "inventory.roots": tuple(item.root.root_id for item in capture.inputs.roots),
+            "inventory.languages": _union(item.languages for item in compared),
+            "inventory.roles": _union(item.roles for item in compared),
+            "inventory.changed_paths": _union(item.changed_paths for item in compared),
+            "inventory.repository_state": state.repository_state_digest,
+        }
+        snapshot = canonical_digest(
+            {
+                "selection_id": self._selection_id,
+                "owner_id": producer.owner_id,
+                "implementation_snapshot": self._implementation.snapshot_digest,
+                "capture_snapshot": capture.source_snapshot_digest,
+                "sources": [
+                    {
+                        "reference": source.reference.to_dict(),
+                        "snapshot_id": source.snapshot_id,
+                    }
+                    for source in selected
+                ],
             }
-            snapshot = canonical_digest(
-                {
-                    "selection_id": self._selection_id,
-                    "owner_id": producer.owner_id,
-                    "implementation_snapshot": self._implementation.snapshot_digest,
-                    "capture_snapshot": capture.source_snapshot_digest,
-                    "sources": [
-                        {
-                            "reference": source.reference.to_dict(),
-                            "snapshot_id": source.snapshot_id,
-                        }
-                        for source in self._sources
-                    ],
-                }
-            )
-            owned: list[OwnedSourceObservations] = []
-            for source, subject_kind, subject, observations in (
-                (
-                    state_source,
-                    "repository-state",
-                    state.repository_state_digest,
-                    tuple(
-                        OwnerObservation(
-                            name, "known", values[name], state.repository_state_digest
-                        )
-                        for name in producer.fact_references
-                    ),
+        )
+        owned: list[OwnedSourceObservations] = []
+        for source, subject_kind, subject, observations in (
+            (
+                selected[4],
+                "repository-state",
+                state.repository_state_digest,
+                tuple(
+                    OwnerObservation(name, "known", values[name], state.repository_state_digest)
+                    for name in producer.fact_references
                 ),
-                (baseline, "baseline-inventory", capture.baseline.baseline_digest, ()),
-            ):
-                observation = ContextProducerObservation1(
-                    producer.owner_id,
-                    contract.reference.ref_digest,
-                    source.reference.ref_digest,
-                    snapshot,
-                    subject_kind,
-                    subject,
-                    observations,
-                )
-                proof = OwnerProof1.build(
-                    owner_id=producer.owner_id,
-                    owner_class="inventory",
-                    owner_contract=contract.reference,
-                    subject_digest=subject,
-                    source_object=source.reference,
-                    snapshot_id=snapshot,
-                    observation_digest=observation.digest(budget=self._budget),
-                    budget=self._budget,
-                )
-                owned.append(OwnedSourceObservations(observation, proof))
-            change, complete = owned
-            surfaces = tuple(
-                MaintainedSurface1.build(
-                    surface_id=canonical_digest(
-                        {"root_id": row.root_id, "relative_path": row.relative_path}
-                    ),
-                    root_id=row.root_id,
-                    relative_path=row.relative_path,
-                    role=row.role,
-                    language=row.language,
-                    content_digest=row.content_digest,
-                    baseline_content_digest=row.baseline_content_digest,
-                    inventory_proof=change.proof,
-                    budget=self._budget,
-                )
-                for item in compared
-                for row in item.rows
+            ),
+            (selected[3], "baseline-inventory", capture.baseline.baseline_digest, ()),
+        ):
+            observation = ContextProducerObservation1(
+                producer.owner_id,
+                selected[2].reference.ref_digest,
+                source.reference.ref_digest,
+                snapshot,
+                subject_kind,
+                subject,
+                observations,
             )
-            inventory = MaintainedInventory1.build(
-                project_id=state.project_id,
-                registry_generation_id=state.registry_generation_id,
-                registry_sha256=state.registry_sha256,
-                repository_state_digest=state.repository_state_digest,
-                baseline_inventory_digest=state.baseline_inventory_digest,
-                root_ids=tuple(item.root.root_id for item in capture.inputs.roots),
-                surfaces=surfaces,
-                change_inventory_proof=change.proof,
-                completeness_proof=complete.proof,
+            proof = OwnerProof1.build(
+                owner_id=producer.owner_id,
+                owner_class="inventory",
+                owner_contract=selected[2].reference,
+                subject_digest=subject,
+                source_object=source.reference,
+                snapshot_id=snapshot,
+                observation_digest=observation.digest(budget=self._budget),
                 budget=self._budget,
             )
-            for source in self._sources:
-                source.read()
-            return OwnedMaintainedInventory(inventory, change, complete, capture)
+            owned.append(OwnedSourceObservations(observation, proof))
+        change, complete = owned
+        surfaces = tuple(
+            MaintainedSurface1.build(
+                surface_id=canonical_digest(
+                    {"root_id": row.root_id, "relative_path": row.relative_path}
+                ),
+                root_id=row.root_id,
+                relative_path=row.relative_path,
+                role=row.role,
+                language=row.language,
+                content_digest=row.content_digest,
+                baseline_content_digest=row.baseline_content_digest,
+                inventory_proof=change.proof,
+                budget=self._budget,
+            )
+            for item in compared
+            for row in item.rows
+        )
+        inventory = MaintainedInventory1.build(
+            project_id=state.project_id,
+            registry_generation_id=state.registry_generation_id,
+            registry_sha256=state.registry_sha256,
+            repository_state_digest=state.repository_state_digest,
+            baseline_inventory_digest=state.baseline_inventory_digest,
+            root_ids=tuple(item.root.root_id for item in capture.inputs.roots),
+            surfaces=surfaces,
+            change_inventory_proof=change.proof,
+            completeness_proof=complete.proof,
+            budget=self._budget,
+        )
+        return OwnedMaintainedInventory(inventory, change, complete, capture)
 
     def verify(
         self, value: OwnedMaintainedInventory, *, scope: ObservationScope | None = None

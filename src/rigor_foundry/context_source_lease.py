@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — retained context source lifetime
@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import os
 import stat
+from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
 from typing import cast
@@ -20,6 +21,7 @@ from uuid import uuid4
 from .audit_primitives import canonical_digest
 from .context_source_resolution import ContextSourceTarget, parse_context_source_target
 from .model_primitives import require_digest
+from .observation_scope import ObservationScope
 from .policy_read_budget import PolicyReadBudget1
 from .policy_source_reads import parse_policy_document_payload
 from .project_registry_models import ProjectRegistry
@@ -39,6 +41,15 @@ def _identity(metadata: os.stat_result) -> tuple[int, ...]:
         metadata.st_mtime_ns,
         metadata.st_ctime_ns,
     )
+
+
+@dataclass(frozen=True)
+class RetainedContextObservation:
+    """What one retained source held and what it is when it was read."""
+
+    target: ContextSourceTarget
+    reference: TypedObjectRef1
+    snapshot_id: str
 
 
 class RetainedContextSource:
@@ -65,6 +76,7 @@ class RetainedContextSource:
         self._parent = -1
         self._file = -1
         self._closed = False
+        self._target: ContextSourceTarget | None = None
         try:
             self._parent = open_directory_no_follow(self._path.parent)
             self._file = os.open(
@@ -124,7 +136,12 @@ class RetainedContextSource:
             os.close(parent)
 
     def read(self) -> ContextSourceTarget:
-        """Revalidate retained identity, bounded original bytes and the actual owning parser."""
+        """Revalidate the retained identity and the bounded original bytes.
+
+        The owning parser runs for the first read. Its result is immutable and follows from
+        the bytes, the reference and the budget alone, so later reads that find the same bytes
+        return it.
+        """
         self._check_identity()
         payload = read_stable_regular_file_at(
             self._parent,
@@ -139,12 +156,40 @@ class RetainedContextSource:
         self._check_identity()
         if hashlib.sha256(payload).hexdigest() != self._raw_digest:
             raise ValueError("context source byte digest differs from installed selection")
-        value = parse_policy_document_payload(payload, budget=self._budget)
-        target = parse_context_source_target(self._reference, value, budget=self._budget)
-        if isinstance(target, ProjectRegistry) and target.to_bytes() != payload:
-            raise ValueError("selected registry bytes are not canonical")
-        self._check_identity()
-        return target
+        if self._target is None:
+            value = parse_policy_document_payload(payload, budget=self._budget)
+            target = parse_context_source_target(self._reference, value, budget=self._budget)
+            if isinstance(target, ProjectRegistry) and target.to_bytes() != payload:
+                raise ValueError("selected registry bytes are not canonical")
+            self._check_identity()
+            self._target = target
+        return self._target
+
+    def observe(self, scope: ObservationScope | None = None) -> RetainedContextObservation:
+        """Return the target, the reference and the snapshot identity of one read.
+
+        Parameters
+        ----------
+        scope : ObservationScope | None, default=None
+            Scope of a caller that closes it and hands nothing on before. The source is then
+            read once at each end, however many observers need it. Without one it is read now.
+
+        Returns
+        -------
+        RetainedContextObservation
+            The immutable target and the two identities that stand for this source.
+        """
+        if scope is None:
+            return self._observation()
+        return scope.read(
+            ("retained context source", self),
+            self._observation,
+            refusal="retained context source changed during observation",
+        )
+
+    def _observation(self) -> RetainedContextObservation:
+        """Read the source completely and name it."""
+        return RetainedContextObservation(self.read(), self._reference, self._snapshot_id)
 
     def _release(self) -> None:
         """Release owned descriptors exactly once, including a failed constructor."""

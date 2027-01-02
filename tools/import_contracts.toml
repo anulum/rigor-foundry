@@ -125,9 +125,11 @@ protected_modules = ["rigor_foundry.observation_scope"]
 allowed_importers = [
     "rigor_foundry.configured_inventory_inputs",
     "rigor_foundry.context_owner_implementation",
+    "rigor_foundry.context_source_lease",
     "rigor_foundry.directory_file_inputs",
     "rigor_foundry.inventory_source_observations",
     "rigor_foundry.inventory_source_owner",
+    "rigor_foundry.inventory_source_selection",
     "rigor_foundry.repository_file_inputs",
     "rigor_foundry.repository_git_inputs",
     "rigor_foundry.repository_state_observations",

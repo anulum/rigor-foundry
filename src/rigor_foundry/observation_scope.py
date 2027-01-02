@@ -36,6 +36,7 @@ class ObservationScope:
 
     def __init__(self) -> None:
         self._held: dict[tuple[Hashable, ...], tuple[object, Callable[[], object], str]] = {}
+        self._derived: dict[tuple[Hashable, ...], object] = {}
         self._retained: list[int] = []
         self._around: set[tuple[Hashable, ...]] = set()
         self._blocks = ExitStack[bool | None]()
@@ -69,6 +70,27 @@ class ObservationScope:
         if key not in self._held:
             self._held[key] = (source(), source, refusal)
         return cast(Observed, self._held[key][0])
+
+    def derived(self, key: tuple[Hashable, ...], compute: Callable[[], Observed]) -> Observed:
+        """Return a value that follows from reads of this scope, and compute it once.
+
+        Parameters
+        ----------
+        key : tuple[Hashable, ...]
+            Kind of the value and everything that it depends on.
+        compute : Callable[[], Observed]
+            Computes an immutable value from reads that it makes through this scope and from
+            nothing else that can change. The closing repeats those reads and not this.
+
+        Returns
+        -------
+        Observed
+            The value, which is proven when the scope has closed.
+        """
+        self._require_opening()
+        if key not in self._derived:
+            self._derived[key] = compute()
+        return cast(Observed, self._derived[key])
 
     def directory(self, path: Path, *, refusal: str) -> None:
         """Require that a path names the same directory at the opening and at the closing.

@@ -111,9 +111,16 @@ with RetainedContextSource(
 
 The reader holds both file and parent-directory descriptors. It refuses
 symlink traversal, hardlinked/nonregular sources and oversized or unstable
-reads. Each read checks the selected object identities, exact raw bytes and
-owning parser. Registry files additionally require their original canonical
-bytes. A successful return does not replace source-access authorisation.
+reads. Each read checks the selected object identities and the exact raw bytes.
+The owning parser runs for the first read. Its result is immutable and follows
+from the bytes, the reference and the budget alone, so a later read that finds
+the same bytes returns it. Registry files additionally require their original
+canonical bytes. A successful return does not replace source-access authorisation.
+
+`retained.observe()` returns the target, the reference and the snapshot identity
+of one read. With the `scope` of a caller, the source is read once when it is first
+needed and once more at the end of the
+[whole observation](maintained-context.md#one-opening-and-one-closing-for-a-whole-observation).
 
 The selected read budget also bounds the complete work-record event chain;
 a reference valid under a larger budget does not bypass a smaller reader limit.

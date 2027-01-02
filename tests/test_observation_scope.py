@@ -150,6 +150,41 @@ def test_a_directory_may_change_inside_and_leaves_no_open_handle(tmp_path: Path)
     assert len(os.listdir("/proc/self/fd")) == before
 
 
+def test_a_derived_value_is_computed_once_and_its_reads_are_repeated(tmp_path: Path) -> None:
+    """The closing reads the source again and does not compute the value again."""
+    order: list[str] = []
+    file = CountedFile(tmp_path / "source", "text", order)
+    with observation_scope() as scope:
+
+        def length() -> int:
+            """Count the characters of the file."""
+            order.append("computed")
+            return len(file.through(scope))
+
+        assert [scope.derived(("length", file.path), length) for _ in range(3)] == [4, 4, 4]
+        assert order == ["computed", "source"]
+    assert order == ["computed", "source", "source"]
+    with pytest.raises(RuntimeError, match="takes no further source"):
+        scope.derived(("length", file.path), length)
+
+
+def test_a_derived_value_falls_with_the_read_that_it_follows_from(tmp_path: Path) -> None:
+    """It leaves the scope only when the source still agrees."""
+    file = CountedFile(tmp_path / "source", "before", [])
+    with pytest.raises(ValueError, match="source changed"), observation_scope() as scope:
+        assert scope.derived(("length",), lambda: len(file.through(scope))) == 6
+        file.path.write_text("after", encoding="utf-8")
+
+
+def test_a_computation_that_refuses_is_not_remembered(tmp_path: Path) -> None:
+    """The next observer hears the same refusal and no value that was never computed."""
+    file = CountedFile(tmp_path / "source", "no number", [])
+    with observation_scope() as scope:
+        for _ in range(2):
+            with pytest.raises(ValueError, match="invalid literal"):
+                scope.derived(("number",), lambda: int(file.through(scope)))
+
+
 @contextmanager
 def _locked(order: list[str], lock: Path) -> Iterator[None]:
     """Hold a real lock file, and refuse when it is not there any more at the end."""

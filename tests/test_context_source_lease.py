@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — actual source lifetime tests
@@ -24,6 +24,7 @@ from test_typed_object_reference import reference
 
 from rigor_foundry.context_source_lease import RetainedContextSource
 from rigor_foundry.context_source_resolution import SUPPORTED_CONTEXT_TARGET_FORMATS
+from rigor_foundry.observation_scope import observation_scope
 from rigor_foundry.policy_read_budget import PolicyReadBudget1
 from rigor_foundry.project_registry_models import ProjectRegistry
 from rigor_foundry.stable_reads import StableReadError
@@ -125,6 +126,50 @@ def test_same_source_cannot_reconstruct_another_retained_selection(tmp_path: Pat
     ):
         assert first.read() == second.read()
         assert first.snapshot_id != second.snapshot_id
+
+
+def test_the_owning_parser_runs_once_for_the_bytes_of_a_source(tmp_path: Path) -> None:
+    """Every later read proves the same bytes again and returns the same immutable target."""
+    path, ref, digest = source_file(tmp_path / "source")
+    with RetainedContextSource(path, reference=ref, raw_digest=digest, budget=budget()) as lease:
+        target = lease.read()
+        assert target == definition()
+        assert lease.read() is target
+        seen = lease.observe()
+        assert seen.target is target
+        assert (seen.reference, seen.snapshot_id) == (ref, lease.snapshot_id)
+        path.write_bytes(path.read_bytes())
+        with pytest.raises(ValueError, match="identity changed"):
+            lease.read()
+        with pytest.raises(ValueError, match="identity changed"):
+            lease.observe()
+        with pytest.raises(ValueError, match="identity changed"):
+            lease.close()
+
+
+@pytest.mark.parametrize("change", ("nothing", "edit", "close"))
+def test_a_source_in_a_scope_is_proven_again_at_the_closing(tmp_path: Path, change: str) -> None:
+    """All observers get the opening read, and none of it leaves when the source changed."""
+    path, ref, digest = source_file(tmp_path / "source")
+    lease = RetainedContextSource(path, reference=ref, raw_digest=digest, budget=budget())
+    refusals = {"edit": "identity changed", "close": "lease is closed"}
+    left = []
+    try:
+        with observation_scope() as scope:
+            opening = lease.observe(scope)
+            if change == "edit":
+                path.write_bytes(path.read_bytes() + b" ")
+            elif change == "close":
+                lease.close()
+            assert lease.observe(scope) is opening
+        left.append(opening)
+    except ValueError as error:
+        assert refusals[change] in str(error)
+    assert bool(left) is (change == "nothing")
+    if change == "edit":
+        with pytest.raises(ValueError, match="identity changed"):
+            lease.close()
+    lease.close()
 
 
 @pytest.mark.parametrize(

@@ -22,7 +22,7 @@ from .context_owner_implementation import (
 from .context_owner_observations import ContextProducerObservation1, OwnerObservation
 from .context_owner_proof import OwnerProof1
 from .context_producer_contract import ContextProducerContract1, ContextRootBinding
-from .context_source_lease import RetainedContextSource
+from .context_source_lease import RetainedContextObservation, RetainedContextSource
 from .observation_scope import ObservationScope, observation_scope
 from .policy_read_budget import PolicyReadBudget1
 from .project_registry_models import ProjectRegistration, ProjectRegistry
@@ -75,20 +75,27 @@ class TaskRegistrySourceOwners:
         self._closed = False
         self._read()
 
+    def _require_open(self) -> None:
+        """Refuse an owner that its host has closed."""
+        if self._closed:
+            raise ValueError("source owner selection is closed")
+
+    def _selected(self, scope: ObservationScope | None) -> tuple[RetainedContextObservation, ...]:
+        """Observe the task, the registry and the two contracts."""
+        return tuple(source.observe(scope) for source in self._sources)
+
     def _read(
         self, scope: ObservationScope | None = None
     ) -> tuple[
         TaskDefinition1, ProjectRegistry, ContextProducerContract1, ContextProducerContract1
     ]:
         """Revalidate the same code and original source objects before each observation."""
-        if self._closed:
-            raise ValueError("source owner selection is closed")
+        self._require_open()
         actual = installed_owner_implementation(scope, budget=self._budget)
         if actual != self._implementation:
             raise ValueError("selected owner implementation or source identity changed")
-        task, registry, task_contract, registry_contract = (
-            source.read() for source in self._sources
-        )
+        selected = self._selected(scope)
+        task, registry, task_contract, registry_contract = (source.target for source in selected)
         if (
             type(task) is not TaskDefinition1
             or type(registry) is not ProjectRegistry
@@ -106,7 +113,7 @@ class TaskRegistrySourceOwners:
                 contract.implementation_digest,
             ) != (owner_class, implementation_id, actual.implementation_digest):
                 raise ValueError("producer contract differs from the fixed actual implementation")
-            registry_ref = self._sources[1].reference
+            registry_ref = selected[1].reference
             if (registry_ref.kind, registry_ref.format_version) not in contract.source_formats:
                 raise ValueError("producer contract excludes the actual selected registry format")
             for root in contract.root_bindings:
@@ -170,7 +177,11 @@ class TaskRegistrySourceOwners:
         """
         return self._read(scope)[2].root_bindings
 
-    def _snapshot(self, contract: ContextProducerContract1) -> str:
+    def _snapshot(
+        self,
+        contract: ContextProducerContract1,
+        selected: tuple[RetainedContextObservation, ...],
+    ) -> str:
         """Bind the actual owning entry, full source selection and code snapshot."""
         return canonical_digest(
             {
@@ -180,7 +191,7 @@ class TaskRegistrySourceOwners:
                 "implementation_snapshot": self._implementation.snapshot_digest,
                 "sources": [
                     {"reference": source.reference.to_dict(), "snapshot_id": source.snapshot_id}
-                    for source in self._sources
+                    for source in selected
                 ],
             }
         )
@@ -202,70 +213,78 @@ class TaskRegistrySourceOwners:
         if not isinstance(owner_class, str) or owner_class not in {"task", "registry"}:
             raise ValueError("source owner implementation is unavailable")
         with observation_scope(scope) as reads:
-            task, registry, task_contract, registry_contract = self._read(reads)
-            identity = task.identity_digest(
-                actor_id=actor_id, root_id=root_id, budget=self._budget
+            self._require_open()
+            return reads.derived(
+                ("source owner observations", self, actor_id, root_id, owner_class),
+                lambda: self._derive(actor_id, root_id, owner_class, reads),
             )
-            project = self._project(registry, task.project_id)
-            if owner_class == "task":
-                contract, source, subject, subject_kind = (
-                    task_contract,
-                    self._sources[0],
-                    identity,
-                    "task-identity",
-                )
-                values = {
-                    "task.id": task.task_id,
-                    "task.revision": task.revision,
-                    "task.actor": actor_id,
-                    "task.project": task.project_id,
-                    "task.group": task.group_id,
-                    "task.root": root_id,
-                    "task.lifecycle": task.lifecycle,
-                }
-                contract_source = self._sources[2]
-            else:
-                contract, source, subject, subject_kind = (
-                    registry_contract,
-                    self._sources[1],
-                    registry.registry_sha256,
-                    "registry-generation",
-                )
-                values = {
-                    "project.id": project.project_id,
-                    "project.group": project.owning_group_id,
-                    "project.lifecycle": project.lifecycle_state,
-                    "project.target_kind": project.target_kind,
-                    "project.visibility": project.visibility,
-                    "project.memory_state": project.memory_state,
-                    "registry.generation": registry.generation_id,
-                    "registry.digest": registry.registry_sha256,
-                }
-                contract_source = self._sources[3]
-            observed = ContextProducerObservation1(
-                contract.owner_id,
-                contract_source.reference.ref_digest,
-                source.reference.ref_digest,
-                self._snapshot(contract),
-                subject_kind,
-                subject,
-                tuple(
-                    OwnerObservation(name, "known", values[name], subject)
-                    for name in contract.fact_references
-                ),
+
+    def _derive(
+        self, actor_id: str, root_id: str, owner_class: str, reads: ObservationScope
+    ) -> OwnedSourceObservations:
+        """Build the facts of one owner and their proof from the selected sources."""
+        task, registry, task_contract, registry_contract = self._read(reads)
+        selected = self._selected(reads)
+        identity = task.identity_digest(actor_id=actor_id, root_id=root_id, budget=self._budget)
+        project = self._project(registry, task.project_id)
+        if owner_class == "task":
+            contract, source, subject, subject_kind = (
+                task_contract,
+                selected[0],
+                identity,
+                "task-identity",
             )
-            proof = OwnerProof1.build(
-                owner_id=contract.owner_id,
-                owner_class=contract.owner_class,
-                owner_contract=contract_source.reference,
-                subject_digest=subject,
-                source_object=source.reference,
-                snapshot_id=observed.snapshot_id,
-                observation_digest=observed.digest(budget=self._budget),
-                budget=self._budget,
+            values = {
+                "task.id": task.task_id,
+                "task.revision": task.revision,
+                "task.actor": actor_id,
+                "task.project": task.project_id,
+                "task.group": task.group_id,
+                "task.root": root_id,
+                "task.lifecycle": task.lifecycle,
+            }
+            contract_source = selected[2]
+        else:
+            contract, source, subject, subject_kind = (
+                registry_contract,
+                selected[1],
+                registry.registry_sha256,
+                "registry-generation",
             )
-            self._read(reads)
-            return OwnedSourceObservations(observed, proof)
+            values = {
+                "project.id": project.project_id,
+                "project.group": project.owning_group_id,
+                "project.lifecycle": project.lifecycle_state,
+                "project.target_kind": project.target_kind,
+                "project.visibility": project.visibility,
+                "project.memory_state": project.memory_state,
+                "registry.generation": registry.generation_id,
+                "registry.digest": registry.registry_sha256,
+            }
+            contract_source = selected[3]
+        observed = ContextProducerObservation1(
+            contract.owner_id,
+            contract_source.reference.ref_digest,
+            source.reference.ref_digest,
+            self._snapshot(contract, selected),
+            subject_kind,
+            subject,
+            tuple(
+                OwnerObservation(name, "known", values[name], subject)
+                for name in contract.fact_references
+            ),
+        )
+        proof = OwnerProof1.build(
+            owner_id=contract.owner_id,
+            owner_class=contract.owner_class,
+            owner_contract=contract_source.reference,
+            subject_digest=subject,
+            source_object=source.reference,
+            snapshot_id=observed.snapshot_id,
+            observation_digest=observed.digest(budget=self._budget),
+            budget=self._budget,
+        )
+        return OwnedSourceObservations(observed, proof)
 
     def verify(
         self,

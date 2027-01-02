@@ -276,7 +276,6 @@ observe_classified_git_root = ["DOC101", "DOC103", "DOC110", "DOC501", "DOC503"]
 [findings."src/rigor_foundry/inventory_source_owner.py"]
 "InventorySourceOwner.__init__" = ["DOC101", "DOC103", "DOC301"]
 "InventorySourceOwner.close" = ["DOC502"]
-"InventorySourceOwner.observe" = ["DOC503"]
 "InventorySourceOwner.verify" = ["DOC503"]
 OwnedMaintainedInventory = ["DOC601", "DOC603"]
 

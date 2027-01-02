@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — real task and registry source ownership tests
@@ -32,6 +32,7 @@ from rigor_foundry.context_owner_observations import OwnerObservation
 from rigor_foundry.context_owner_proof import OwnerProof1
 from rigor_foundry.context_producer_contract import ContextProducerContract1, ContextRootBinding
 from rigor_foundry.context_source_lease import RetainedContextSource
+from rigor_foundry.observation_scope import observation_scope
 from rigor_foundry.policy_read_budget import PolicyReadBudget1
 from rigor_foundry.task_definition import TaskDefinition1
 from rigor_foundry.task_registry_source_owners import (
@@ -231,6 +232,28 @@ def test_actual_generated_task_and_registry_values_and_original_proofs(tmp_path:
     chosen.owners.close()
     with pytest.raises(ValueError, match="closed"):
         chosen.owners.observe(actor_id="actor", root_id="code", owner_class="task")
+
+
+def test_a_closed_owner_gives_nothing_from_a_scope_that_holds_its_facts(tmp_path: Path) -> None:
+    """The facts of one task are derived once, and another root or a closed owner refuses."""
+    with selection(tmp_path / "sources") as chosen, observation_scope() as scope:
+        held = chosen.owners.observe(
+            actor_id="actor", root_id="code", owner_class="task", scope=scope
+        )
+        again = chosen.owners.observe(
+            actor_id="actor", root_id="code", owner_class="task", scope=scope
+        )
+        assert again is held
+        assert held == chosen.owners.observe(actor_id="actor", root_id="code", owner_class="task")
+        with pytest.raises(ValueError, match="root"):
+            chosen.owners.observe(
+                actor_id="actor", root_id="elsewhere", owner_class="task", scope=scope
+            )
+        chosen.owners.close()
+        with pytest.raises(ValueError, match="selection is closed"):
+            chosen.owners.observe(
+                actor_id="actor", root_id="code", owner_class="task", scope=scope
+            )
 
 
 def test_rehashed_forged_value_cannot_replace_actual_source_observation(tmp_path: Path) -> None:

@@ -295,7 +295,7 @@ def test_actual_changed_root_refuses_task_verification_and_closure(tmp_path: Pat
         chosen.owner.close()
 
 
-def test_one_context_proves_the_installed_package_once_at_each_end(tmp_path: Path) -> None:
+def test_one_context_reads_the_package_and_each_source_once_at_each_end(tmp_path: Path) -> None:
     """However often its owners use each other; the interpreter reports every open file."""
     program = tmp_path / "program.py"
     program.write_text(
@@ -303,16 +303,18 @@ def test_one_context_proves_the_installed_package_once_at_each_end(tmp_path: Pat
         "from pathlib import Path\n"
         "from test_inventory_source_owner import owner_selection\n"
         "from rigor_foundry.source_task_context import observe_source_task_context\n"
-        "proofs = []\n"
+        "proofs, sources = [], []\n"
         "def seen(event, arguments):\n"
         "    if event == 'open' and str(arguments[0]).endswith('source_task_context.py'):\n"
         "        proofs.append(1)\n"
+        "    if event == 'open' and str(arguments[0]).endswith('source.json'):\n"
+        "        sources.append(1)\n"
         "with owner_selection(Path(sys.argv[1])) as chosen:\n"
         "    sys.addaudithook(seen)\n"
         "    observe_source_task_context(task_owners=chosen.tasks,"
         " inventory_owner=chosen.owner, actor_id='actor', root_id='core',"
         " event='verification', budget=chosen.budget)\n"
-        "    print(len(proofs))\n",
+        "    print(len(proofs), len(sources))\n",
         encoding="utf-8",
     )
     ended = subprocess.run(
@@ -323,4 +325,5 @@ def test_one_context_proves_the_installed_package_once_at_each_end(tmp_path: Pat
         check=False,
         timeout=HANG_GUARD_SECONDS,
     )
-    assert (ended.returncode, ended.stdout) == (0, "2\n"), ended.stderr
+    # Six of the eight retained sources have this name.
+    assert (ended.returncode, ended.stdout) == (0, "2 12\n"), ended.stderr
