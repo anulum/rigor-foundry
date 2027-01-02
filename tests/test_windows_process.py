@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — native public process execution contracts
@@ -89,7 +89,7 @@ class WindowsProcessTests(unittest.TestCase):
         self.addCleanup(self.image.close)
 
     def run_python(
-        self, source: str, *, timeout: int = 10, limit: int = 4096
+        self, source: str, *, timeout: int = 10, limit: int = 4096, given: bytes = b""
     ) -> tuple[int, bytes, bytes]:
         """Execute actual Python code under the public pinned-image runner."""
         return run_windows_process(
@@ -100,6 +100,7 @@ class WindowsProcessTests(unittest.TestCase):
             cwd=self.root,
             timeout_seconds=timeout,
             output_limit=limit,
+            standard_input=given,
         )
 
     def test_actual_exit_status_and_independent_streams(self) -> None:
@@ -141,6 +142,39 @@ class WindowsProcessTests(unittest.TestCase):
         with self.assertRaisesRegex(TimeoutError, "deadline"):
             self.run_python("import time;time.sleep(10)", timeout=1)
         self.assertEqual(self.run_python("pass"), (0, b"", b""))
+
+    def test_a_program_reads_its_whole_input_and_then_the_end(self) -> None:
+        """The input is longer than the pipe, and the program answers while it still reads."""
+        given = bytes(range(256)) * 1200
+        source = (
+            "import sys\n"
+            "while piece := sys.stdin.buffer.read(1000):\n"
+            "    sys.stdout.buffer.write(piece[::-1]); sys.stdout.buffer.flush()\n"
+        )
+        expected = b"".join(
+            given[start : start + 1000][::-1] for start in range(0, len(given), 1000)
+        )
+        result = self.run_python(source, given=given, limit=len(given), timeout=60)
+        self.assertEqual(result, (0, expected, b""))
+        count = "import sys;print(len(sys.stdin.buffer.read()))"
+        for length in (0, 1, 4096, 65536):
+            with self.subTest(length=length):
+                self.assertEqual(
+                    self.run_python(count, given=b"x" * length)[:2],
+                    (0, f"{length}\r\n".encode("ascii")),
+                )
+
+    def test_a_program_may_end_or_hang_without_reading_its_input(self) -> None:
+        """Its exit status decides when it ends, and the deadline when it does not."""
+        given = b"x" * 1_000_000
+        self.assertEqual(
+            self.run_python("import sys;print('done');sys.exit(5)", given=given),
+            (5, b"done\r\n", b""),
+        )
+        closed = "import os,time;os.close(0);time.sleep(1);print('later')"
+        self.assertEqual(self.run_python(closed, given=given), (0, b"later\r\n", b""))
+        with self.assertRaisesRegex(TimeoutError, "deadline"):
+            self.run_python("import time;time.sleep(30)", given=given, timeout=1)
 
     def test_missing_working_directory_preserves_actual_launch_failure(self) -> None:
         """Propagate the genuine CreateProcessW failure and release all partially prepared resources."""

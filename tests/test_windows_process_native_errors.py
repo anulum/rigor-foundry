@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — genuine native process API error propagation contracts
@@ -67,7 +67,7 @@ class WindowsProcessNativeErrorTests(unittest.TestCase):
         self.assertEqual(name, "kernel32")
         return self.kernel
 
-    def run_python(self) -> tuple[int, bytes, bytes]:
+    def run_python(self, given: bytes = b"") -> tuple[int, bytes, bytes]:
         """Invoke the public runner with an actual pinned image and finite bounds."""
         return windows_process.run_windows_process(
             self.python,
@@ -77,6 +77,7 @@ class WindowsProcessNativeErrorTests(unittest.TestCase):
             cwd=self.root,
             timeout_seconds=10,
             output_limit=4096,
+            standard_input=given,
         )
 
     def handle_count(self) -> int:
@@ -152,6 +153,18 @@ class WindowsProcessNativeErrorTests(unittest.TestCase):
                 self.assertIn(outcomes[-1][0], (None, 0, 0xFFFFFFFF))
                 self.assert_handle_count()
                 self.assertEqual(self.run_python(), (0, b"native output", b""))
+
+    def test_a_failure_to_give_the_input_is_reported_and_releases_everything(self) -> None:
+        """Neither the mode of the pipe nor a write can fail in silence."""
+        for name in ("SetNamedPipeHandleState", "WriteFile"):
+            with self.subTest(api=name):
+                outcomes: list[tuple[int | None, int]] = []
+                failing = self.bind_actual_failure(name, 0, w.HANDLE(-3), outcomes)
+                with patch.object(self.kernel, name, failing), self.assertRaises(OSError):
+                    self.run_python(b"input")
+                self.assertEqual(outcomes, [(0, 6)])
+                self.assert_handle_count()
+                self.assertEqual(self.run_python(b"input"), (0, b"native output", b""))
 
     def test_actual_second_attribute_initialization_failure_releases_allocated_state(self) -> None:
         """Preserve the real size query and reject unsupported flags on actual list initialization."""

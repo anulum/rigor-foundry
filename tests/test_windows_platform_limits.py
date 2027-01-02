@@ -31,6 +31,7 @@ from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.git_provenance import GitRunner
 from rigor_foundry.stable_reads import open_directory_no_follow
+from rigor_foundry.tier0_repository import RepoKind, read_committed_tree
 from rigor_foundry.trusted_executable import open_trusted_executable
 
 
@@ -154,19 +155,43 @@ class WindowsPlatformLimitTests(unittest.TestCase):
     def test_windows_git_branch_runs_a_series(self) -> None:
         """Each command of a series keeps its own full proof on Windows."""
         runner = GitRunner()
-        self.assertFalse(runner.takes_input)
         with runner.series():
             runner.run(self.root, "init", "--initial-branch=main")
             head = runner.run(self.root, "symbolic-ref", "HEAD")
         self.assertEqual(head.stdout, b"refs/heads/main\n")
 
-    def test_windows_git_branch_refuses_an_input(self) -> None:
-        """An input that the native runner cannot give on is never dropped in silence."""
+    def test_windows_git_branch_gives_git_its_input(self) -> None:
+        """Git answers for every name that it is given, and for none without an input."""
         runner = GitRunner()
         runner.run(self.root, "init", "--initial-branch=main")
-        with self.assertRaisesRegex(RuntimeError, r"Git takes no input on this platform yet"):
-            runner.run(self.root, "cat-file", "--batch-check", standard_input=b"HEAD\n")
+        names = [f"{number:040x}" for number in range(4000)]
+        answer = runner.run(
+            self.root,
+            "cat-file",
+            "--batch-check",
+            standard_input="".join(f"{name}\n" for name in names).encode("ascii"),
+        )
+        self.assertEqual(
+            answer.stdout.decode("ascii").split(),
+            [word for name in names for word in (name, "missing")],
+        )
         self.assertEqual(runner.run(self.root, "cat-file", "--batch-check").stdout, b"")
+
+    def test_committed_files_are_read_ahead_with_their_exact_bytes(self) -> None:
+        """Two files come from one answer of Git, without a changed line end or byte."""
+        worktree = Path(self.enterContext(tempfile.TemporaryDirectory(dir=self.root)))
+        repository = GitRepository.create(worktree / "r")
+        files = {"all.bin": bytes(range(256)) * 300, "ends.txt": b"one\r\ntwo\nthree\x1a\r\n"}
+        for name, content in files.items():
+            repository.write_bytes(name, content)
+        repository.commit()
+        tree = read_committed_tree(GitRunner(), "r", repository.root, RepoKind.FLAGSHIP)
+        tree.read_ahead(files)
+        shutil.move(repository.root / ".git/objects", worktree / "moved")
+        try:
+            self.assertEqual({name: tree.blob(name) for name in files}, files)
+        finally:
+            shutil.move(worktree / "moved", repository.root / ".git/objects")
 
     def test_windows_git_branch_reports_a_real_command_beyond_its_limit(self) -> None:
         """A real Git daemon that keeps serving is stopped at the one-second limit."""

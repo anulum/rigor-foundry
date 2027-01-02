@@ -106,7 +106,7 @@ def run_windows_git(
     output_limit : int
         Positive aggregate raw-stream byte ceiling.
     standard_input : bytes, default=b""
-        Refused when it is not empty: the native runner gives a program no input.
+        Complete input of the command.
 
     Returns
     -------
@@ -118,8 +118,6 @@ def run_windows_git(
     OSError, ValueError, RuntimeError, TimeoutError
         If image binding, native execution, bounds or completed cleanup fail.
     """
-    if standard_input:
-        raise RuntimeError("Git takes no input on this platform yet")
     with WindowsDirectory(path.parent) as parent, parent.open_file(path.name) as image:
         if _snapshot(image) != expected_snapshot:
             raise RuntimeError("trusted Git executable was replaced after provenance capture")
@@ -131,6 +129,7 @@ def run_windows_git(
             environment=environment,
             timeout_seconds=timeout_seconds,
             output_limit=output_limit,
+            standard_input=standard_input,
         )
         if _snapshot(image) != expected_snapshot:
             raise RuntimeError("trusted Git executable changed during execution")

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — native identity changes between paired observations
@@ -87,6 +87,7 @@ class WindowsIdentityRaceTests(unittest.TestCase):
             cwd: Path,
             timeout_seconds: int,
             output_limit: int,
+            standard_input: bytes,
         ) -> tuple[int, bytes, bytes]:
             """Run the genuine pinned process, then change the real image's attributes."""
             nonlocal runs
@@ -99,6 +100,7 @@ class WindowsIdentityRaceTests(unittest.TestCase):
                 cwd=cwd,
                 timeout_seconds=timeout_seconds,
                 output_limit=output_limit,
+                standard_input=standard_input,
             )
             os.chmod(self.image, stat.S_IREAD)
             return result

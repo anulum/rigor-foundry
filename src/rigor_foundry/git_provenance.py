@@ -375,8 +375,6 @@ class GitRunner:
     revalidates the pathname after completion.
     """
 
-    takes_input: Final = os.name != "nt"  # The native runner of Windows gives no input.
-
     def __init__(self, policy: GitTrustPolicy | None = None) -> None:
         """Resolve and attest one executable under ``policy``."""
         self.policy = policy or GitTrustPolicy()
@@ -739,7 +737,7 @@ class GitRunner:
             caller budget. Exceeding the limit refuses rather than truncates.
         standard_input : bytes, default=b""
             Complete input of the command, such as names for ``cat-file --batch``. Git
-            never reads the input of this process. Windows refuses an input.
+            never reads the input of this process.
         """
         self._reject_protected_config_overrides(arguments)
         hooks = Path(self.provenance.trusted_root) / ".rigor-foundry-disabled-hooks"

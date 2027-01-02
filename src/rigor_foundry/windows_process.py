@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — bounded Windows process and job ownership
@@ -20,6 +20,13 @@ from pathlib import Path
 
 from .trusted_executable import CommandOutputLimit
 from .windows_abi import windows_error, windows_last_error, windows_library
+
+_PIPE_NOWAIT = 1
+_INPUT_PIECE = 4096
+_PIPE_BYTES = 65_536
+_SHORTEST_PAUSE = 0.0005
+_LONGEST_PAUSE = 0.01
+_READER_GONE = (109, 232)  # ERROR_BROKEN_PIPE and ERROR_NO_DATA
 
 
 class _SecurityAttributes(ctypes.Structure):
@@ -184,7 +191,69 @@ def _library() -> ctypes.CDLL:
     k.PeekNamedPipe.restype = w.BOOL
     k.ReadFile.argtypes = [w.HANDLE, w.LPVOID, w.DWORD, ctypes.POINTER(w.DWORD), w.LPVOID]
     k.ReadFile.restype = w.BOOL
+    k.WriteFile.argtypes = [w.HANDLE, w.LPCVOID, w.DWORD, ctypes.POINTER(w.DWORD), w.LPVOID]
+    k.WriteFile.restype = w.BOOL
+    k.SetNamedPipeHandleState.argtypes = [
+        w.HANDLE,
+        ctypes.POINTER(w.DWORD),
+        ctypes.POINTER(w.DWORD),
+        ctypes.POINTER(w.DWORD),
+    ]
+    k.SetNamedPipeHandleState.restype = w.BOOL
     return k
+
+
+class _GivenInput:
+    """Give a program its input piece by piece, between the reads of its output.
+
+    A write that waits for the program could wait for ever, because the program may wait
+    until somebody reads what it has written. So no write waits. Without input the pipe is
+    closed at once.
+
+    Parameters
+    ----------
+    kernel : ctypes.CDLL
+        The bound system library.
+    writer : int
+        The writing end of the program's input, which the caller owns.
+    data : bytes
+        The complete input.
+    release : Callable[[int], None]
+        Closes the writing end after the last byte.
+    """
+
+    def __init__(
+        self, kernel: ctypes.CDLL, writer: int, data: bytes, release: Callable[[int], None]
+    ) -> None:
+        self._kernel, self._writer, self._release = kernel, writer, release
+        self._left = memoryview(data)
+        if not data:
+            release(writer)
+        else:
+            self._never_wait()
+
+    def _never_wait(self) -> None:
+        """Let a write return at once with the number of bytes that the pipe took."""
+        mode = w.DWORD(_PIPE_NOWAIT)
+        if not self._kernel.SetNamedPipeHandleState(self._writer, ctypes.byref(mode), None, None):
+            raise windows_error()
+
+    def advance(self) -> bool:
+        """Write what the pipe takes now, and close it after the last byte."""
+        if not self._left:
+            return False
+        piece = bytes(self._left[:_INPUT_PIECE])
+        written = w.DWORD()
+        if self._kernel.WriteFile(self._writer, piece, len(piece), ctypes.byref(written), None):
+            self._left = self._left[written.value :]
+        elif windows_last_error() in _READER_GONE:
+            # A program may end before it has read everything; its exit status decides.
+            self._left = self._left[:0]
+        else:
+            raise windows_error()
+        if not self._left:
+            self._release(self._writer)
+        return not self._left or written.value > 0
 
 
 def wait_windows_job_empty(job_handle: int, *, timeout_seconds: int = 2) -> None:
@@ -258,6 +327,7 @@ def run_windows_process(
     cwd: Path,
     timeout_seconds: int,
     output_limit: int,
+    standard_input: bytes = b"",
 ) -> tuple[int, bytes, bytes]:
     """Run a caller-pinned image with literal argv, bounded pipes and an owned process tree.
 
@@ -278,6 +348,9 @@ def run_windows_process(
         an additional two-second leader wait and two-second owned-job drain.
     output_limit : int
         Positive aggregate raw stdout/stderr byte ceiling.
+    standard_input : bytes, default=b""
+        Complete input of the program, followed by its end. The program never reads the
+        input of this process, and it may end without reading all of its own.
 
     Returns
     -------
@@ -344,7 +417,9 @@ def run_windows_process(
     def pipe() -> tuple[int, int]:
         reader, writer = w.HANDLE(), w.HANDLE()
         security = _SecurityAttributes(ctypes.sizeof(_SecurityAttributes), None, False)
-        if not k.CreatePipe(ctypes.byref(reader), ctypes.byref(writer), ctypes.byref(security), 0):
+        if not k.CreatePipe(
+            ctypes.byref(reader), ctypes.byref(writer), ctypes.byref(security), _PIPE_BYTES
+        ):
             raise windows_error()
         return own(reader.value), own(writer.value)
 
@@ -352,7 +427,7 @@ def run_windows_process(
         stdin_read, stdin_write = pipe()
         stdout_read, stdout_write = pipe()
         stderr_read, stderr_write = pipe()
-        release(stdin_write)
+        given = _GivenInput(k, stdin_write, standard_input, release)
         job = own(k.CreateJobObjectW(None, None))
         limits = _ExtendedLimits()
         limits.basic.flags = 0x2000 | 0x200
@@ -430,6 +505,7 @@ def run_windows_process(
         buffers = [bytearray(), bytearray()]
         pipes = {stdout_read: 0, stderr_read: 1}
         done = False
+        pause = _SHORTEST_PAUSE
         while pipes or not done:
             if time.monotonic() >= deadline:
                 raise TimeoutError("native command exceeded its deadline")
@@ -440,7 +516,7 @@ def run_windows_process(
                     raise windows_error()
             elif state not in (0, 258):
                 raise windows_error()
-            progress = False
+            progress = given.advance()
             for reader, index in tuple(pipes.items()):
                 available = w.DWORD()
                 if not k.PeekNamedPipe(reader, None, 0, None, ctypes.byref(available), None):
@@ -451,7 +527,9 @@ def run_windows_process(
                 if not available.value:
                     continue
                 remaining = output_limit - sum(map(len, buffers))
-                block = ctypes.create_string_buffer(min(8192, available.value, remaining + 1))
+                block = ctypes.create_string_buffer(
+                    min(_PIPE_BYTES, available.value, remaining + 1)
+                )
                 read = w.DWORD()
                 if not k.ReadFile(reader, block, len(block), ctypes.byref(read), None):
                     raise windows_error()
@@ -459,8 +537,9 @@ def run_windows_process(
                     raise CommandOutputLimit("native command exceeded its output limit")
                 buffers[index].extend(block.raw[: read.value])
                 progress = True
+            pause = _SHORTEST_PAUSE if progress else min(2 * pause, _LONGEST_PAUSE)
             if not progress and (pipes or not done):
-                time.sleep(min(0.01, max(0, deadline - time.monotonic())))
+                time.sleep(min(pause, max(0, deadline - time.monotonic())))
         code = w.DWORD()
         if not k.GetExitCodeProcess(process.process, ctypes.byref(code)):
             raise windows_error()

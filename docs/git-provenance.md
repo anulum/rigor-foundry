@@ -53,7 +53,9 @@ Executable inspection opens the leaf with nonblocking I/O before checking its
 actual descriptor type. A FIFO cannot block that regular-file check.
 
 The public `run(cwd, *arguments, check=True, timeout_seconds=300,
-output_limit=8388608)` method uses the shared streaming process runner. Its output
+output_limit=8388608, standard_input=b"")` method uses the shared streaming process runner.
+A command gets exactly the input that the caller gives, or none, and never the input of this
+process. Its output
 ceiling counts standard output and standard error together. It is checked during
 reading; an over-limit result raises rather than returning a truncated inventory.
 Exactly the permitted number of bytes succeeds. Version discovery has a separate

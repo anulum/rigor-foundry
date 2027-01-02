@@ -202,7 +202,7 @@ class CommittedTree:
             for path in paths
             if path in self._objects and path not in self.gitlinks
         } - self._contents.keys()
-        if len(wanted) < 2 or not self.runner.takes_input:
+        if len(wanted) < 2:
             return
         try:
             self._contents.update(
