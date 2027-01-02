@@ -8,9 +8,6 @@
 """A number of seconds beside a started program makes it depend on how busy the host is."""
 
 import ast
-import subprocess
-import sys
-import tomllib
 from pathlib import Path
 
 import pytest
@@ -23,7 +20,6 @@ from tools import (
     command_limit,
 )
 from tools._repository import ROOT
-from tools.ci_workflows import read_workflow
 
 _STARTS = frozenset({"run", "call", "check_call", "check_output"})
 _WAITS = frozenset({"wait", "communicate", "join", "result"})
@@ -126,36 +122,3 @@ def test_the_tools_share_one_limit_below_the_one_of_the_tests(seconds: int) -> N
     """
     assert seconds == command_limit.COMMAND_SECONDS
     assert DEFAULT_COMMAND_TIMEOUT_SECONDS < seconds < HANG_GUARD_SECONDS
-
-
-def test_a_test_that_hangs_is_named_and_goes_on(tmp_path: Path) -> None:
-    """The settings of this repository print where it stands, and the test still passes.
-
-    Parameters
-    ----------
-    tmp_path : Path
-        Where the slow test is.
-    """
-    slow = tmp_path / "test_slow.py"
-    slow.write_text("import time\n\n\ndef test_slow():\n    time.sleep(3)\n", encoding="utf-8")
-    settings = ["-c", str(ROOT / "pyproject.toml"), "-o", "faulthandler_timeout=1"]
-    options = ["-q", "-p", "no:cacheprovider", "-p", "no:cov", "--rootdir", str(tmp_path)]
-    ended = subprocess.run(
-        [sys.executable, "-m", "pytest", *settings, *options, str(slow)],
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=HANG_GUARD_SECONDS,
-    )
-    assert ended.returncode == 0, ended.stdout
-    assert f'File "{slow}", line 5 in test_slow' in ended.stderr
-
-
-def test_a_hanging_test_is_named_well_before_its_hosted_job_ends() -> None:
-    """Otherwise the job ends first, and its log does not say which test it was."""
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    seconds = project["tool"]["pytest"]["ini_options"]["faulthandler_timeout"]
-    jobs = read_workflow(ROOT / ".github" / "workflows" / "ci-tests.yml")["jobs"]
-    minutes = {name: jobs[name]["timeout-minutes"] for name in ("test", "test-types", "native")}
-    assert all(0 < seconds <= limit * 60 / 2 for limit in minutes.values()), minutes

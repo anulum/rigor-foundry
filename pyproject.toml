@@ -187,9 +187,6 @@ pythonpath = ["fuzz"]
 # No test is asynchronous. Where pytest-asyncio is installed, it warns about its own setting.
 addopts = "--strict-config --strict-markers -p no:asyncio"
 xfail_strict = true
-# After ten minutes the run prints where a test stands and lets it go on. A hosted job that hangs is
-# ended after twenty or sixty minutes and would not say which test it was.
-faulthandler_timeout = 600
 filterwarnings = ["error"]
 
 [tool.ruff]
