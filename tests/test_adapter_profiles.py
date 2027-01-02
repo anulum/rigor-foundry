@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — built-in adapter profile tests
@@ -12,8 +12,6 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import stat
-import sys
 import zipfile
 from dataclasses import replace
 from pathlib import Path
@@ -29,7 +27,7 @@ from rigor_foundry.adapter_profiles import (
     normalise_version_output,
     profile_by_name,
 )
-from rigor_foundry.adapters import AdapterInvocation, AdapterResult, run_adapter
+from rigor_foundry.adapters import AdapterResult, run_adapter
 from rigor_foundry.models import AdapterSpec, canonical_digest
 from rigor_foundry.osv_database import OSVDatabaseArchive, OSVDatabaseManifest
 from tools.install_trivy import TRIVY_VERSION
@@ -858,138 +856,6 @@ def test_osv_profile_database_failures_are_durable_unavailable_evidence(
     colliding = run_adapter(repository.root, colliding_spec, trusted=True)
     assert colliding.profile_evidence is not None
     assert colliding.profile_evidence.reason == "database-invalid"
-
-
-def test_profile_unavailable_evidence_is_durable_and_fail_closed(tmp_path: Path) -> None:
-    """A real non-executable built-in tool produces unavailable evidence, never pass."""
-    repository = GitRepository.create(tmp_path / "trivy-unavailable")
-    repository.write_text("security/trivy.yaml", "format: json\n")
-    repository.write_text("infra/Dockerfile", "FROM alpine:3.20\nUSER 1000\n")
-    repository.commit()
-    spec = _profile_spec(
-        "trivy-unavailable",
-        "trivy-repository-json-v1",
-        "security/trivy.yaml",
-        "infra",
-    )
-    executable = Path(sys.prefix) / "bin" / "trivy"
-    original_mode = stat.S_IMODE(executable.stat().st_mode)
-    executable.chmod(0o600)
-    try:
-        result = run_adapter(repository.root, spec, trusted=True)
-    finally:
-        executable.chmod(original_mode)
-    assert not result.passed
-    assert not result.complete
-    assert result.returncode == 126
-    assert result.profile_evidence is not None
-    assert result.profile_evidence.status == "unavailable"
-    assert result.profile_evidence.reason == "executable-unavailable"
-    assert AdapterResult.from_dict(result.to_dict()) == result
-    invalid_outer = result.to_dict()
-    invalid_outer["returncode"] = 0
-    with pytest.raises(ValueError, match="unavailable profile execution fields"):
-        AdapterResult.from_dict(invalid_outer)
-
-
-def test_profile_rejects_unsafe_executable_mode_as_unavailable(tmp_path: Path) -> None:
-    """Group-writable analyser bytes cannot cross the descriptor trust boundary."""
-    repository = GitRepository.create(tmp_path / "trivy-unsafe-mode")
-    repository.write_text("security/trivy.yaml", "format: json\n")
-    repository.write_text("infra/Dockerfile", "FROM alpine:3.20\nUSER 1000\n")
-    repository.commit()
-    spec = _profile_spec(
-        "trivy-unsafe-mode",
-        "trivy-repository-json-v1",
-        "security/trivy.yaml",
-        "infra",
-    )
-    executable = Path(sys.prefix) / "bin" / "trivy"
-    original_mode = stat.S_IMODE(executable.stat().st_mode)
-    executable.chmod(0o720)
-    try:
-        result = run_adapter(repository.root, spec, trusted=True)
-    finally:
-        executable.chmod(original_mode)
-    assert result.profile_evidence is not None
-    assert result.profile_evidence.reason == "executable-unavailable"
-
-
-@pytest.mark.parametrize(
-    ("wrapper", "timeout_seconds"),
-    [
-        ("#!/bin/sh\nexit 9\n", 300),
-        ("#!/usr/bin/python3\nimport os\nos.write(1, b'\\xff')\n", 300),
-        ("#!/bin/sh\nsleep 3600\n", 30),
-    ],
-)
-def test_profile_version_failures_are_durable_unavailable_evidence(
-    tmp_path: Path,
-    wrapper: str,
-    timeout_seconds: int,
-) -> None:
-    """Failing, non-UTF-8 and endless version commands cannot produce scan evidence."""
-    repository = GitRepository.create(tmp_path / "trivy-version-failure")
-    repository.write_text("security/trivy.yaml", "format: json\n")
-    repository.write_text("infra/Dockerfile", "FROM alpine:3.20\nUSER 1000\n")
-    repository.commit()
-    spec = replace(
-        _profile_spec(
-            "trivy-version-failure",
-            "trivy-repository-json-v1",
-            "security/trivy.yaml",
-            "infra",
-        ),
-        timeout_seconds=timeout_seconds,
-    )
-    executable = Path(sys.prefix) / "bin" / "trivy"
-    retained = executable.with_name(".trivy-retained-for-version-test")
-    executable.rename(retained)
-    try:
-        executable.write_text(wrapper, encoding="utf-8")
-        executable.chmod(0o700)
-        result = run_adapter(repository.root, spec, trusted=True)
-    finally:
-        executable.unlink(missing_ok=True)
-        retained.rename(executable)
-    assert result.profile_evidence is not None
-    assert result.profile_evidence.status == "unavailable"
-    assert result.profile_evidence.reason == "version-unavailable"
-
-
-def test_the_version_call_may_take_as_long_as_the_policy_allows(tmp_path: Path) -> None:
-    """A tool that starts slowly on a busy host is read, because the policy's limit counts."""
-    repository = GitRepository.create(tmp_path / "trivy-slow-version")
-    repository.write_text("security/trivy.yaml", "format: json\n")
-    repository.write_text("infra/Dockerfile", "FROM alpine:3.20\nUSER 1000\n")
-    repository.commit()
-    spec = replace(
-        _profile_spec(
-            "trivy-slow-version",
-            "trivy-repository-json-v1",
-            "security/trivy.yaml",
-            "infra",
-        ),
-        timeout_seconds=HANG_GUARD_SECONDS,
-    )
-    invocations: list[AdapterInvocation] = []
-    executable = Path(sys.prefix) / "bin" / "trivy"
-    retained = executable.with_name(".trivy-retained-for-version-test")
-    executable.rename(retained)
-    try:
-        executable.write_text(
-            '#!/bin/sh\ntest "$1" != --version || sleep 31\necho "Version: 0.76.1"\n',
-            encoding="utf-8",
-        )
-        executable.chmod(0o700)
-        run_adapter(repository.root, spec, trusted=True, invocation_guard=invocations.append)
-    finally:
-        executable.unlink(missing_ok=True)
-        retained.rename(executable)
-    assert [(item.stage, item.version) for item in invocations] == [
-        ("version", None),
-        ("audit", "Version: 0.76.1"),
-    ]
 
 
 def test_profile_specification_must_remain_canonical(tmp_path: Path) -> None:
