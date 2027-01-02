@@ -237,9 +237,13 @@ def _load_manifest(path: Path, label: str) -> ProjectMemoryManifest:
         raise ProjectMemoryStoreInvalid(f"{label} is invalid") from exc
 
 
-def _verify_manifest_content(root: Path, manifest: ProjectMemoryManifest) -> None:
-    """Verify every current record against its immutable content file."""
+def _verify_manifest_content(
+    root: Path, manifest: ProjectMemoryManifest, proven: set[ProjectMemoryRecord]
+) -> None:
+    """Verify each record that this call has not proven yet against its immutable file."""
     for record in manifest.records:
+        if record in proven:
+            continue
         path = root / record.content_path
         payload = _read_private_file(
             path,
@@ -247,6 +251,39 @@ def _verify_manifest_content(root: Path, manifest: ProjectMemoryManifest) -> Non
             maximum=PROJECT_MEMORY_MAX_CONTENT_BYTES,
         )
         _validate_content(record, payload)
+        proven.add(record)
+
+
+def _history_entries(history_root: Path) -> dict[str, tuple[str, Path]]:
+    """Return the generation and the file of every digest, and open none of the files."""
+    found: dict[str, tuple[str, Path]] = {}
+    try:
+        entries = os.scandir(history_root)
+    except OSError as exc:
+        raise ProjectMemoryStoreInvalid("project-memory history cannot be enumerated") from exc
+    with entries:
+        for entry in entries:
+            if len(found) == PROJECT_MEMORY_MAX_HISTORY_ENTRIES:
+                raise ProjectMemoryStoreInvalid(
+                    "project-memory history entry count is out of bounds"
+                )
+            if not entry.is_file(follow_symlinks=False):
+                raise ProjectMemoryStoreInvalid(
+                    "project-memory history contains a non-regular entry"
+                )
+            stem, separator, suffix = entry.name.partition("_")
+            if (
+                not separator
+                or len(stem) != 22
+                or len(suffix) != 69
+                or not suffix.endswith(".json")
+            ):
+                raise ProjectMemoryStoreInvalid("project-memory history filename is invalid")
+            digest = suffix[:-5]
+            if digest in found:
+                raise ProjectMemoryStoreInvalid("project-memory history digest is ambiguous")
+            found[digest] = (stem, Path(entry.path))
+    return found
 
 
 def _validate_transition(
@@ -374,7 +411,7 @@ def commit_project_memory_generation(
         else:
             previous = None
         _validate_transition(previous, manifest)
-        _verify_manifest_content(root, manifest)
+        _verify_manifest_content(root, manifest, set())
         payload = manifest.to_bytes()
         history_path = _history_path(root, manifest)
         _retain_history_manifest(history_path, payload)
@@ -426,7 +463,7 @@ def load_project_memory_generation(repository_root: Path) -> ProjectMemoryManife
     expected_index = manifest.index_text().encode("utf-8")
     if index != expected_index or hashlib.sha256(index).hexdigest() != manifest.index_sha256:
         raise ProjectMemoryStoreInvalid("current project-memory index does not match its manifest")
-    _verify_manifest_content(root, manifest)
+    _verify_manifest_content(root, manifest, set())
     history = _read_private_file(
         _history_path(root, manifest),
         label="current project-memory history manifest",
@@ -533,48 +570,23 @@ def verify_project_memory_history(repository_root: Path) -> tuple[str, ...]:
     history_root = root / PROJECT_MEMORY_HISTORY
     _validate_directory(history_root, "project-memory manifest-history directory")
     candidates: dict[str, ProjectMemoryManifest] = {}
-    observed_entries = 0
-    try:
-        entries = os.scandir(history_root)
-    except OSError as exc:
-        raise ProjectMemoryStoreInvalid("project-memory history cannot be enumerated") from exc
-    with entries:
-        for entry in entries:
-            observed_entries += 1
-            if observed_entries > PROJECT_MEMORY_MAX_HISTORY_ENTRIES:
-                raise ProjectMemoryStoreInvalid(
-                    "project-memory history entry count is out of bounds"
-                )
-            if not entry.is_file(follow_symlinks=False):
-                raise ProjectMemoryStoreInvalid(
-                    "project-memory history contains a non-regular entry"
-                )
-            name = entry.name
-            stem, separator, suffix = name.partition("_")
-            if (
-                not separator
-                or len(stem) != 22
-                or len(suffix) != 69
-                or not suffix.endswith(".json")
-            ):
-                raise ProjectMemoryStoreInvalid("project-memory history filename is invalid")
-            digest = suffix[:-5]
-            if digest in candidates:
-                raise ProjectMemoryStoreInvalid("project-memory history digest is ambiguous")
-            historical = _load_manifest(Path(entry.path), "project-memory history manifest")
-            if historical.generation_id != stem or historical.manifest_sha256 != digest:
-                raise ProjectMemoryStoreInvalid(
-                    "project-memory history filename does not match its manifest"
-                )
-            _verify_manifest_content(root, historical)
-            candidates[digest] = historical
-    chain: list[str] = []
+    # Generations share most of their records, and the file of a record never changes.
+    proven: set[ProjectMemoryRecord] = set()
+    for digest, (generation_id, path) in _history_entries(history_root).items():
+        historical = _load_manifest(path, "project-memory history manifest")
+        if historical.generation_id != generation_id or historical.manifest_sha256 != digest:
+            raise ProjectMemoryStoreInvalid(
+                "project-memory history filename does not match its manifest"
+            )
+        _verify_manifest_content(root, historical, proven)
+        candidates[digest] = historical
+    chain: dict[str, None] = {}
     cursor = current
     while True:
         # Every traversed edge strictly decreases generated_at before cursor assignment.
         if cursor.manifest_sha256 in chain:  # pragma: no cover
             raise ProjectMemoryStoreInvalid("project-memory history contains a digest cycle")
-        chain.append(cursor.manifest_sha256)
+        chain[cursor.manifest_sha256] = None
         historical_cursor = candidates.get(cursor.manifest_sha256)
         if historical_cursor is None:
             raise ProjectMemoryStoreInvalid("project-memory predecessor is missing from history")

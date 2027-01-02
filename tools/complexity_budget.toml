@@ -226,7 +226,6 @@ prepare_project_memory_activation_publication = 21
 
 [ceilings."src/rigor_foundry/project_memory_store.py"]
 _validate_transition = 15
-verify_project_memory_history = 15
 
 [ceilings."src/rigor_foundry/project_registry_cutover.py"]
 apply_project_registry_cutover = 19

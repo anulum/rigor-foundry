@@ -261,7 +261,7 @@
       "source_path": "src/rigor_foundry/project_memory_store.py",
       "symbol": "verify_project_memory_history",
       "guard": "project-memory history contains a digest cycle",
-      "source_digest": "9dc30bf99d1eac3c6467f903eb0d4898cee1a14b92f42b6dec299d3313125062",
+      "source_digest": "a2288b1e6c4f06d42fd7e43d190f712de0d37d71b2b7216e2de9698a79766d97",
       "owner": "project-memory",
       "rationale": "the walk goes only to a predecessor with an earlier generation time, so no manifest comes up twice",
       "public_verification": [
@@ -270,8 +270,8 @@
       "revisit_triggers": [
         "the order of the generation times is no longer compared before the walk goes on"
       ],
-      "reviewed_on": "2026-12-26",
-      "review_by": "2027-01-25"
+      "reviewed_on": "2027-01-02",
+      "review_by": "2027-02-01"
     },
     {
       "residual_id": "CR-MEMORY-HISTORY-DIGEST-INVARIANT",
@@ -279,7 +279,7 @@
       "source_path": "src/rigor_foundry/project_memory_store.py",
       "symbol": "verify_project_memory_history",
       "guard": "project-memory history digest resolves to other metadata",
-      "source_digest": "9dc30bf99d1eac3c6467f903eb0d4898cee1a14b92f42b6dec299d3313125062",
+      "source_digest": "a2288b1e6c4f06d42fd7e43d190f712de0d37d71b2b7216e2de9698a79766d97",
       "owner": "project-memory",
       "rationale": "both manifests are parsed from canonical bytes and their digests are computed again, so two of them under one digest would need a SHA-256 collision",
       "public_verification": [
@@ -289,8 +289,8 @@
         "a manifest enters the history without its digest computed from its bytes",
         "the digest of a manifest leaves out a compared field"
       ],
-      "reviewed_on": "2026-12-26",
-      "review_by": "2027-01-25"
+      "reviewed_on": "2027-01-02",
+      "review_by": "2027-02-01"
     },
     {
       "residual_id": "CR-QUORUM-HANDLER-INVARIANT",

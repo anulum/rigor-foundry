@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — project-memory store tests
@@ -12,7 +12,6 @@ from __future__ import annotations
 import subprocess
 import sys
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -198,21 +197,19 @@ def test_history_rejects_rehashed_project_or_time_discontinuity(
         verify_project_memory_history(root)
 
 
-def test_history_entry_quota_counts_real_retained_generations(tmp_path: Path) -> None:
-    """The public verifier refuses a real history directory beyond its quota."""
+def test_a_history_beyond_its_quota_is_refused_before_any_of_it_is_read(tmp_path: Path) -> None:
+    """The names alone decide: none of the files that are too many holds a manifest."""
     root = repository(tmp_path)
     payload = b"# Identity\n"
     item = record("identity-quota", payload)
     write_project_memory_record(root, item, payload)
     first = manifest("2026-09-04T12:01:00.000000Z", (item,))
     history = commit_project_memory_generation(root, first).parent
-    start = datetime(2026, 9, 4, 12, 2, tzinfo=UTC)
-    for offset in range(PROJECT_MEMORY_MAX_HISTORY_ENTRIES):
-        timestamp = (start + timedelta(seconds=offset)).strftime("%Y-%m-%dT%H:%M:%S.000000Z")
-        generation = manifest(timestamp, (item,))
-        path = history / f"{generation.generation_id}_{generation.manifest_sha256}.json"
-        path.write_bytes(generation.to_bytes())
-        path.chmod(0o600)
+    for number in range(PROJECT_MEMORY_MAX_HISTORY_ENTRIES):
+        (history / f"{first.generation_id}_{number:064x}.json").touch(mode=0o600)
     with pytest.raises(ProjectMemoryStoreInvalid, match="entry count is out of bounds"):
+        verify_project_memory_history(root)
+    (history / f"{first.generation_id}_{0:064x}.json").unlink()
+    with pytest.raises(ProjectMemoryStoreInvalid, match="history manifest"):
         verify_project_memory_history(root)
     assert load_project_memory_generation(root) == first
