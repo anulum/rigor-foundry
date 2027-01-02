@@ -2647,8 +2647,8 @@ that delay. No command sends or publishes content.</p>
 <h2 id="signed-cra-standardpack">Signed CRA StandardPack<a class="headerlink" href="#signed-cra-standardpack" title="Permanent link">&para;</a></h2>
 <p><code>cra-pack</code> emits a real <code>StandardPack</code> signed with a caller-supplied Ed25519
 PEM key. Private key material is bounded-read, used in memory, and never copied
-into the repository or pack. On POSIX, the command rejects any signing-key file
-with group or other permissions:</p>
+into the repository or pack. The command rejects any signing-key file with group or
+other permissions. It reads no key on Windows, where it cannot check them:</p>
 <pre><code class="language-bash">rigor cra-pack \
   --out cra-standard-pack.json \
   --signing-key /secure/path/cra-pack-key.pem \

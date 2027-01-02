@@ -2833,6 +2833,10 @@ pytest uses one, so each machine runs four partitions at the same time. Before a
 partition starts, one <code>shard-plan</code> job writes one plan per interpreter
 (<code>rigor.test-shard-plan.v1</code>), and every partition of that interpreter reads it; no
 partition chooses its own modules.</p>
+<p>The partitions wait for that plan alone. The Windows and macOS jobs run beside them, and
+the union at the end needs all of them. The tests that read what the two Windows jobs have
+recorded are in <code>tests/test_native_hosted_evidence.py</code>. The <code>native-quality</code> job downloads
+both records and runs that file on every interpreter, each with the ordinary record of its own.</p>
 <ul>
 <li><strong>Discovery.</strong> The plan job finds the modules without importing them: every
   <code>tests/**/test_*.py</code>, minus the separately required primary modules and the

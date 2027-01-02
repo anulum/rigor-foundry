@@ -2173,6 +2173,17 @@ RigorFoundry — link to the repository in the header of the site
 </li>
       
         <li class="md-nav__item">
+  <a href="#one-opening-and-one-closing-for-a-whole-observation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One opening and one closing for a whole observation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#closed-fact-data" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2467,6 +2478,17 @@ RigorFoundry — link to the repository in the header of the site
 </li>
       
         <li class="md-nav__item">
+  <a href="#one-opening-and-one-closing-for-a-whole-observation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One opening and one closing for a whole observation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#closed-fact-data" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2511,8 +2533,8 @@ RigorFoundry — link to the repository in the header of the site
 <!--
 SPDX-License-Identifier: Apache-2.0
 Apache License 2.0; see LICENSE.
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — maintained inventory and source-derived fact context
@@ -2570,6 +2592,27 @@ generator lineage and native toolchain acceptance. The owner verifies the full
 selected declared domain; enclosing host policy still owns which roots must
 be declared and the right to read them. Agreeing bounded reads do not establish
 an atomic snapshot, uninterrupted physical-root lease or effect permission.</p>
+<h2 id="one-opening-and-one-closing-for-a-whole-observation">One opening and one closing for a whole observation<a class="headerlink" href="#one-opening-and-one-closing-for-a-whole-observation" title="Permanent link">&para;</a></h2>
+<p>An observer proves that its sources stayed the same while it read them: it reads them at the
+beginning and again at the end. Observers use each other, and a context observes the task, the
+registry and the inventory several times. Without more, each of them would prove the complete
+installed package at its own beginning and end.</p>
+<p><code>observation_scope.observation_scope</code> joins these reads. Within one scope a source is read
+once, when it is first needed, and once more at the end, the last source first. Every
+difference refuses, also a file that got its old bytes back, because its identity belongs to
+the observation. A failure inside is not closed: its own error stands, and nothing is returned.</p>
+<p>The functions and owners on this page take an optional <code>scope</code>. Without one, each opens and
+closes its own, so it returns only what is proven. A caller that passes a scope gets values
+that are not proven yet and must not hand them on before it has closed the scope. The scope
+covers reads only. Whatever has an effect looks at its sources itself, directly before, and the
+import contracts of the repository keep the scope out of those modules.</p>
+<p>A scope covers the installed package with its interpreter, the directory of the monorepo
+root, every retained source, and the Git state, the files and the ignore answers of every
+root. The Git program is hashed before the first of these reads and after the last one, in a
+<a href="../git-provenance/">series</a> that the scope holds open.</p>
+<p>What an owner derives from these reads is computed once within a scope. When a caller verifies
+a value in the scope in which it was observed, the comparison therefore proves no more than the
+closing does. A value from elsewhere is compared with what the sources give now.</p>
 <h2 id="closed-fact-data">Closed fact data<a class="headerlink" href="#closed-fact-data" title="Permanent link">&para;</a></h2>
 <p><code>fact_context.FactObservation1</code> retains an exact dotted reference, explicit
 state/value, independent subject, nullable provenance and final digest.

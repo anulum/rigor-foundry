@@ -3464,7 +3464,9 @@ profile row (all 133), the status counts, and the digests of the inputs it used.
 also has the digest of the audit rules (<code>rules_sha256</code>) and, under <code>core_stage</code>, what
 started the core rows and the languages of the first-party source. Under
 <code>unjudged_languages</code> it names
-<a href="#languages-that-a-row-leaves-out">the languages that a row leaves out</a>.</p>
+<a href="#languages-that-a-row-leaves-out">the languages that a row leaves out</a>.
+The command runs on Windows too, and the same commit with the same tags and inputs gives the
+same result there as on Linux, byte for byte.</p>
 <ul>
 <li><strong>The profile</strong> is read from the path given and refused unless its SHA-256 is the
   pinned digest. <code>--profile-sha256</code> names another digest for another revision.</li>
