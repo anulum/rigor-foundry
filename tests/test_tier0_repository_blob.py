@@ -144,7 +144,10 @@ def _before_git(folder: Path, body: str) -> GitRunner:
 
 
 def test_git_is_asked_once_for_each_content(tmp_path: Path) -> None:
-    """Files read ahead, a second question and the same commit by its name start nothing."""
+    """Files read ahead, a second question and the same commit by its name start nothing.
+
+    Nor does the list of the paths, which the tree was made from.
+    """
     repository = _repository(tmp_path / "demo")
     repository.write_text("copy.md", "# Guide\n")
     repository.commit("test: add a file with the same content")
@@ -162,7 +165,6 @@ def test_git_is_asked_once_for_each_content(tmp_path: Path) -> None:
     tree.read_ahead(["empty.txt", "docs/guide.md", "copy.md"])
     asked = [line.split("safe.directory=")[1] for line in log.read_text().splitlines()]
     assert [line.split(" ", 1)[1] for line in asked] == [
-        f"ls-tree -rz {tree.revision}",
         "cat-file --batch-check",
         "cat-file --batch",
         f"show {tree.revision}:empty.txt",
@@ -209,8 +211,21 @@ def test_a_tree_moved_to_another_commit_reads_that_commit(tmp_path: Path) -> Non
     repository.write_text("docs/guide.md", "# Second\n")
     second = repository.commit("test: change the guide")
     assert replace(first, revision=second).show("docs/guide.md") == "# Second\n"
+    assert replace(first, revision="").show("docs/guide.md") == ""
     assert first.show("docs/guide.md") == "# Guide\n"
     assert first.blob_at(second, "docs/guide.md") == b"# Second\n"
+
+
+def test_the_paths_are_listed_once_when_the_tree_is_read(tmp_path: Path) -> None:
+    """A later question about a file does not list the whole commit again."""
+    repository = _repository(tmp_path / "demo")
+    tree = read_committed_tree(_runner(), "demo", tmp_path / "demo", RepoKind.FLAGSHIP)
+    folder = repository.git_command("rev-parse", "HEAD:docs").stdout.strip()
+    (repository.root / ".git/objects" / folder[:2] / folder[2:]).unlink()
+    assert tree.blob("link.md/none") is None
+    assert tree.blob("empty.txt") == b""
+    with pytest.raises(RepositoryError, match="git ls-tree failed"):
+        read_committed_tree(_runner(), "demo", tmp_path / "demo", RepoKind.FLAGSHIP)
 
 
 def test_the_own_commit_gives_links_and_no_submodule(tmp_path: Path) -> None:

@@ -19,12 +19,13 @@ network or the filesystem itself and every cell is reproducible from its inputs.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from functools import cached_property
 from pathlib import Path
+from types import MappingProxyType
 
 from rigor_foundry.git_blobs import MAX_GROUP_BYTES, git_blob_identity, read_git_blobs
 from rigor_foundry.git_provenance import GitRunner
@@ -155,6 +156,10 @@ class CommittedTree:
     runner: GitRunner = field(compare=False, repr=False)
     gitlinks: frozenset[str] = frozenset()
     symlinks: frozenset[str] = frozenset()
+    listing: tuple[str, Mapping[str, tuple[bytes, str]]] = field(
+        default=("", MappingProxyType({})), compare=False, repr=False
+    )
+    """A revision, and the Git file mode and the object of each path that it tracks."""
 
     @property
     def unborn_head(self) -> bool:
@@ -162,8 +167,12 @@ class CommittedTree:
         return not self.revision
 
     @cached_property
-    def _objects(self) -> dict[str, tuple[bytes, str]]:
+    def _objects(self) -> Mapping[str, tuple[bytes, str]]:
         """Return the Git file mode and the object of each tracked path."""
+        revision, held = self.listing
+        # A copy of this view for another revision has to ask Git itself.
+        if revision == self.revision:
+            return held
         return _list_tree(self.runner, self.path, self.revision) if self.revision else {}
 
     @cached_property
@@ -685,4 +694,5 @@ def read_committed_tree(
         runner=runner,
         gitlinks=frozenset(name for name, (mode, _item) in listed.items() if mode == b"160000"),
         symlinks=frozenset(name for name, (mode, _item) in listed.items() if mode == b"120000"),
+        listing=(resolved, MappingProxyType(listed)),
     )
