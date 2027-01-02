@@ -26,7 +26,7 @@
     'web/package-lock.json:83: node_modules/ms unpinned (missing-digest)',
     'web/package-lock.json:88: node_modules/odd unclassified (unknown-form)',
     'yarn.lock:119: is-number@github:jonschlinkert/is-number#98e8ff1da1a89f93d1397a24d7413ed15421c139 unpinned (missing-digest)',
-    'report_digest 85ea832f6074562cbb1d1b184eaf57c18328ba105ae03003283bc7cdcb91966c',
+    'report_digest <report digest>',
     '',
   ])
 # ---

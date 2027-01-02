@@ -4,7 +4,7 @@
     '',
     '### [P1] Narrow optional dependency exception boundary',
     '',
-    '- [ ] Verified audit finding `53bf6978cc773bdf409c6d08ac59eda593b5129b6f2f51d145be5915b872e9de` from report `281a61d0e0c61129e7c20d3b092fe0f740a1df921ad640486a67281eb9ab332b` at HEAD `1111111111111111111111111111111111111111`.',
+    '- [ ] Verified audit finding `53bf6978cc773bdf409c6d08ac59eda593b5129b6f2f51d145be5915b872e9de` from report `<report digest>` at HEAD `1111111111111111111111111111111111111111`.',
     '  - Rule/category: `AR003-broad-optional-import-boundary` / `architecture`.',
     '  - Location: `src/pkg/optional.py:1` (repository-tree) (`pkg.optional`).',
     '  - Machine anchor: tree `2222222222222222222222222222222222222222`; tracked content SHA-256 `3333333333333333333333333333333333333333333333333333333333333333`.',

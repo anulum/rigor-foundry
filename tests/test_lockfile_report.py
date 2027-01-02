@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — lockfile integrity report and command witnesses
@@ -72,10 +72,9 @@ def test_the_command_prints_the_text_summary_and_exits_zero(
     assert "pip/Pipfile.lock: refused (missing-version)\n" in text
     assert "web/package-lock.json:" in text and "(floating-ref)" in text
     assert "node_modules/bundle-dependencies/node_modules/yargs" not in text
-    assert text.endswith(
-        f"report_digest {json.loads(GOLDEN.read_text(encoding='utf-8'))['report_digest']}\n"
-    )
-    assert text.split("\n") == snapshot
+    digest = json.loads(GOLDEN.read_text(encoding="utf-8"))["report_digest"]
+    assert text.endswith(f"report_digest {digest}\n")
+    assert text.replace(digest, "<report digest>").split("\n") == snapshot
 
 
 def test_the_command_prints_the_full_json_report(

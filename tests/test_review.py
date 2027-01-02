@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — evidence review and TODO promotion tests
@@ -112,7 +112,9 @@ def test_the_task_of_a_verified_finding_is_the_approved_one(snapshot: SnapshotAs
     """A person reads this block in the task list, so every line of it is approved."""
     report = _report(PurePosixPath("/srv/example"))
     entry = render_todo_entry(report, _valid_review(report))
-    assert entry.split("\n") == snapshot
+    # The digest covers the version of the rule pack, which this text has nothing to do with.
+    assert entry.count(report.report_digest) == 1
+    assert entry.replace(report.report_digest, "<report digest>").split("\n") == snapshot
 
 
 def test_review_validation_requires_identity_evidence_expiry_and_valid_fields(
