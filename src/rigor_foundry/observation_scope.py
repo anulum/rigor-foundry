@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Hashable, Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, ExitStack, contextmanager
 from pathlib import Path
 from typing import TypeVar, cast
 
@@ -37,6 +37,8 @@ class ObservationScope:
     def __init__(self) -> None:
         self._held: dict[tuple[Hashable, ...], tuple[object, Callable[[], object], str]] = {}
         self._retained: list[int] = []
+        self._around: set[tuple[Hashable, ...]] = set()
+        self._blocks = ExitStack[bool | None]()
         self._reading = True
 
     def read(
@@ -95,6 +97,27 @@ class ObservationScope:
 
             self._held[key] = (named(), named, refusal)
 
+    def around(
+        self, key: tuple[Hashable, ...], block: Callable[[], AbstractContextManager[None]]
+    ) -> None:
+        """Enter a block once and leave it after the last read of the closing.
+
+        A program that many reads start is proven this way at both ends of the scope and not
+        at both ends of each read. Ask for it before the first read that relies on it.
+
+        Parameters
+        ----------
+        key : tuple[Hashable, ...]
+            What the block is about, such as the runner of a program. One key is entered once.
+        block : Callable[[], AbstractContextManager[None]]
+            Makes the context manager. An error at its end refuses the scope, also when the
+            body failed before, whose error is then the context of the new one.
+        """
+        self._require_opening()
+        if key not in self._around:
+            self._blocks.enter_context(block())
+            self._around.add(key)
+
     def _require_opening(self) -> None:
         """Refuse a source that nobody would read again."""
         if not self._reading:
@@ -131,14 +154,16 @@ def observation_scope(outer: ObservationScope | None = None) -> Iterator[Observa
     Notes
     -----
     A source that differs at the closing raises ``ValueError`` with the text of its read. A
-    body that fails is not closed: its own error stands, and no result leaves it.
+    body that fails is not closed: its own error stands, and no result leaves it. Only the end
+    of a block that the scope holds open can replace that error.
     """
     if outer is not None:
         yield outer
         return
     scope = ObservationScope()
     try:
-        yield scope
-        scope._close()
+        with scope._blocks:
+            yield scope
+            scope._close()
     finally:
         scope._release()

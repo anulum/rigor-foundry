@@ -13,6 +13,8 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -146,6 +148,74 @@ def test_a_directory_may_change_inside_and_leaves_no_open_handle(tmp_path: Path)
         (tmp_path / "new").write_text("text", encoding="utf-8")
         assert len(os.listdir("/proc/self/fd")) == before + 1
     assert len(os.listdir("/proc/self/fd")) == before
+
+
+@contextmanager
+def _locked(order: list[str], lock: Path) -> Iterator[None]:
+    """Hold a real lock file, and refuse when it is not there any more at the end."""
+    lock.touch(exist_ok=False)
+    order.append("locked")
+    try:
+        yield
+    finally:
+        order.append("freed")
+        lock.unlink()
+
+
+def test_a_block_is_entered_once_and_left_after_the_last_closing_read(tmp_path: Path) -> None:
+    """So it holds for every read, and a second observer enters nothing."""
+    order: list[str] = []
+    lock = tmp_path / "lock"
+    file = CountedFile(tmp_path / "source", "text", order)
+    with observation_scope() as scope:
+        for _ in range(2):
+            scope.around(("lock", lock), lambda: _locked(order, lock))
+            file.through(scope)
+    assert order == ["locked", "source", "source", "freed"]
+    assert not lock.exists()
+    with pytest.raises(RuntimeError, match="takes no further source"):
+        scope.around(("lock", lock), lambda: _locked(order, lock))
+    assert not lock.exists()
+
+
+def test_a_block_that_cannot_begin_is_not_held(tmp_path: Path) -> None:
+    """Its error reaches the observer, and the scope neither leaves nor remembers it."""
+    order: list[str] = []
+    lock = tmp_path / "lock"
+    lock.touch()
+    with observation_scope() as scope:
+        with pytest.raises(FileExistsError):
+            scope.around(("lock", lock), lambda: _locked(order, lock))
+        lock.unlink()
+        scope.around(("lock", lock), lambda: _locked(order, lock))
+    assert order == ["locked", "freed"]
+
+
+@pytest.mark.parametrize("fails", (False, True), ids=("body holds", "body fails"))
+def test_a_block_that_ends_with_an_error_refuses_the_scope(tmp_path: Path, fails: bool) -> None:
+    """An error of the body is not lost; it stands behind the one of the block."""
+    lock = tmp_path / "lock"
+    with pytest.raises(FileNotFoundError) as refused, observation_scope() as scope:
+        scope.around(("lock", lock), lambda: _locked([], lock))
+        lock.unlink()
+        if fails:
+            raise LookupError("refused inside")
+    assert isinstance(refused.value.__context__, LookupError) is fails
+
+
+def test_a_block_is_left_when_the_body_or_the_closing_refuses(tmp_path: Path) -> None:
+    """Nothing stays locked, and the refusal is the one of the body or of the source."""
+    lock = tmp_path / "lock"
+    with pytest.raises(LookupError, match="refused inside"), observation_scope() as scope:
+        scope.around(("lock", lock), lambda: _locked([], lock))
+        raise LookupError("refused inside")
+    assert not lock.exists()
+    file = CountedFile(tmp_path / "source", "before", [])
+    with pytest.raises(ValueError, match="source changed"), observation_scope() as scope:
+        scope.around(("lock", lock), lambda: _locked([], lock))
+        file.through(scope)
+        file.path.write_text("after", encoding="utf-8")
+    assert not lock.exists()
 
 
 def test_the_installed_package_is_observed_now_or_twice_for_a_scope() -> None:

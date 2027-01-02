@@ -547,3 +547,58 @@ def test_a_line_break_in_the_path_of_a_repository_is_no_separator(tmp_path: Path
         observe_repository_git_inputs(
             linked, baseline_head=baseline, runner=runner, budget=_budget()
         )
+
+
+def _bytes_read() -> int:
+    """Return how many bytes this process has read from files and pipes."""
+    return int(Path("/proc/self/io").read_text(encoding="ascii").split()[1])
+
+
+def _own_git(folder: Path) -> tuple[Path, GitRunner]:
+    """Copy the real Git into a folder of its own and trust only that one."""
+    folder.mkdir()
+    program = Path(shutil.copy2("/usr/bin/git", folder / "git"))
+    return program, GitRunner(GitTrustPolicy(trusted_roots=(str(folder),)))
+
+
+def test_the_git_program_is_proven_once_at_each_end_of_an_observation(tmp_path: Path) -> None:
+    """Two repositories in one scope need no more proofs of the program than one alone."""
+    program, runner = _own_git(tmp_path / "tools")
+    size = program.stat().st_size
+    heads = {}
+    for name in ("first", "second"):
+        repository = GitRepository.create(tmp_path / name)
+        repository.write_text("notes.txt", "text\n")
+        heads[repository.root] = repository.commit()
+    before = _bytes_read()
+    with observation_scope() as scope:
+        for root, head in heads.items():
+            observe_repository_git_inputs(
+                root, baseline_head=head, runner=runner, budget=_budget(), scope=scope
+            )
+    assert 2 * size < _bytes_read() - before < 3 * size
+
+
+def test_a_git_program_that_changed_after_the_last_command_is_refused(tmp_path: Path) -> None:
+    """The closing read has ended by then, and still no result leaves the scope."""
+    program, runner = _own_git(tmp_path / "tools")
+    repository = GitRepository.create(tmp_path / "repository")
+    repository.write_text("notes.txt", "text\n")
+    head = repository.commit()
+
+    def touched() -> None:
+        """Change the program when the closing repeats this read, which comes last."""
+        if reads:
+            program.touch()
+        reads.append("read")
+
+    reads: list[str] = []
+    with (
+        pytest.raises(RuntimeError, match="trusted Git executable"),
+        observation_scope() as scope,
+    ):
+        scope.read(("first read, so the last one again",), touched, refusal="never compared")
+        observe_repository_git_inputs(
+            repository.root, baseline_head=head, runner=runner, budget=_budget(), scope=scope
+        )
+    assert reads == ["read", "read"]

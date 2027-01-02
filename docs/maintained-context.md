@@ -90,8 +90,10 @@ covers reads only. Whatever has an effect looks at its sources itself, directly 
 import contracts of the repository keep the scope out of those modules.
 
 A scope covers the installed package with its interpreter, the directory of the monorepo
-root, and the Git state, the files and the ignore answers of every root. Retained sources
-keep their own repeated reads.
+root, and the Git state, the files and the ignore answers of every root. The Git program is
+hashed before the first of these reads and after the last one, in a
+[series](git-provenance.md) that the scope holds open. Retained sources keep their own
+repeated reads.
 
 ## Closed fact data
 

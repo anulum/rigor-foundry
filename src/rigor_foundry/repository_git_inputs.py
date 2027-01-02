@@ -301,6 +301,7 @@ def observe_repository_git_inputs(
         raise ValueError("repository root must be an exact absolute path")
     reader = _GitReader(root, baseline, runner, budget)
     with observation_scope(scope) as reads:
+        reads.around(("Git program", runner), runner.series)
         held = reads.read(
             ("repository Git inputs", root, baseline, runner, budget),
             reader.read,
