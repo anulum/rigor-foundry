@@ -15,9 +15,11 @@ import re
 import stat
 import subprocess  # nosec B404
 import sys
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
+from threading import get_ident
 from types import MappingProxyType
 from typing import Final
 
@@ -338,18 +340,29 @@ class GitExecutableProvenance:
         return provenance
 
 
+_FileIdentity = tuple[int, int, int, int, int, int, int]
+"""Device, object, mode, links, size, and the times of the last writing and change."""
+
+
 @dataclass(frozen=True)
 class _FileSnapshot:
     """Runtime-only identity used to detect executable replacement."""
 
-    device: int
-    inode: int
-    mode: int
-    links: int
-    size: int
-    modified_ns: int
-    changed_ns: int
+    identity: _FileIdentity
     digest: str
+
+
+def _file_identity(metadata: os.stat_result) -> _FileIdentity:
+    """Return what changes when a file is replaced, written, linked or given other rights."""
+    return (
+        metadata.st_dev,
+        metadata.st_ino,
+        metadata.st_mode,
+        metadata.st_nlink,
+        metadata.st_size,
+        metadata.st_mtime_ns,
+        metadata.st_ctime_ns,
+    )
 
 
 class GitRunner:
@@ -367,6 +380,7 @@ class GitRunner:
     def __init__(self, policy: GitTrustPolicy | None = None) -> None:
         """Resolve and attest one executable under ``policy``."""
         self.policy = policy or GitTrustPolicy()
+        self._series_of: int | None = None
         self._path, trusted_root = self._locate()
         self._snapshot = self._snapshot_file(self._path)
         version = self._read_version()
@@ -500,7 +514,8 @@ class GitRunner:
         if os.name == "nt":
             from .windows_git import snapshot_windows_git
 
-            return _FileSnapshot(*snapshot_windows_git(path))
+            image = snapshot_windows_git(path)
+            return _FileSnapshot(image[:7], image[7])
         try:
             descriptor = GitRunner._open_no_follow(path)
         except RuntimeError as exc:
@@ -515,57 +530,52 @@ class GitRunner:
             after = os.fstat(descriptor)
         finally:
             os.close(descriptor)
-        before_identity = (
-            before.st_dev,
-            before.st_ino,
-            before.st_mode,
-            before.st_nlink,
-            before.st_size,
-            before.st_mtime_ns,
-            before.st_ctime_ns,
-        )
-        after_identity = (
-            after.st_dev,
-            after.st_ino,
-            after.st_mode,
-            after.st_nlink,
-            after.st_size,
-            after.st_mtime_ns,
-            after.st_ctime_ns,
-        )
-        if before_identity != after_identity:
+        if _file_identity(before) != _file_identity(after):
             raise RuntimeError("trusted Git executable changed while hashing")
         GitRunner._validate_executable_metadata(path, after)
         try:
             pathname = path.stat(follow_symlinks=False)
         except OSError as exc:
             raise RuntimeError("trusted Git executable disappeared while hashing") from exc
-        pathname_identity = (
-            pathname.st_dev,
-            pathname.st_ino,
-            pathname.st_mode,
-            pathname.st_nlink,
-            pathname.st_size,
-            pathname.st_mtime_ns,
-            pathname.st_ctime_ns,
-        )
-        if pathname_identity != after_identity:
+        if _file_identity(pathname) != _file_identity(after):
             raise RuntimeError("trusted Git executable changed while hashing")
-        return _FileSnapshot(
-            device=after.st_dev,
-            inode=after.st_ino,
-            mode=after.st_mode,
-            links=after.st_nlink,
-            size=after.st_size,
-            modified_ns=after.st_mtime_ns,
-            changed_ns=after.st_ctime_ns,
-            digest=digest.hexdigest(),
-        )
+        return _FileSnapshot(_file_identity(after), digest.hexdigest())
 
     def _verify_unchanged(self) -> None:
         """Fail before or after execution if the trusted binary changed."""
-        if self._snapshot_file(self._path) != self._snapshot:
+        if self._series_of == get_ident():
+            descriptor = self._open_no_follow(self._path)
+            try:
+                same = _file_identity(os.fstat(descriptor)) == self._snapshot.identity
+            finally:
+                os.close(descriptor)
+        else:
+            same = self._snapshot_file(self._path) == self._snapshot
+        if not same:
             raise RuntimeError("trusted Git executable was replaced after provenance capture")
+
+    @contextmanager
+    def series(self) -> Iterator[None]:
+        """Hash the program once before and once after all commands of a block.
+
+        A command of its own hashes the program before and after it. In a series each
+        command still opens every part of the path without following a link, runs the
+        file that it opened, and refuses when that file or the one at the path is not
+        the hashed one: another object, size, mode or link count, or written or changed
+        since. What the commands gave may be used once the block has ended without an
+        error: both ends refuse another program with a ``RuntimeError``. Another thread
+        that uses the same runner keeps the full proof.
+        """
+        if self._series_of == get_ident():
+            yield
+            return
+        self._verify_unchanged()
+        self._series_of = get_ident()
+        try:
+            yield
+        finally:
+            self._series_of = None
+            self._verify_unchanged()
 
     def _environment(self) -> dict[str, str]:
         """Return a credential-free deterministic environment for Git plumbing."""
@@ -609,16 +619,7 @@ class GitRunner:
                 completed = run_windows_git(
                     self._path,
                     arguments,
-                    expected_snapshot=(
-                        self._snapshot.device,
-                        self._snapshot.inode,
-                        self._snapshot.mode,
-                        self._snapshot.links,
-                        self._snapshot.size,
-                        self._snapshot.modified_ns,
-                        self._snapshot.changed_ns,
-                        self._snapshot.digest,
-                    ),
+                    expected_snapshot=(*self._snapshot.identity, self._snapshot.digest),
                     environment=environment,
                     cwd=cwd,
                     timeout_seconds=timeout_seconds,
@@ -642,25 +643,7 @@ class GitRunner:
             except RuntimeError as exc:
                 raise RuntimeError("trusted Git executable disappeared before execution") from exc
             metadata = os.fstat(descriptor)
-            descriptor_identity = (
-                metadata.st_dev,
-                metadata.st_ino,
-                metadata.st_mode,
-                metadata.st_nlink,
-                metadata.st_size,
-                metadata.st_mtime_ns,
-                metadata.st_ctime_ns,
-            )
-            expected_identity = (
-                self._snapshot.device,
-                self._snapshot.inode,
-                self._snapshot.mode,
-                self._snapshot.links,
-                self._snapshot.size,
-                self._snapshot.modified_ns,
-                self._snapshot.changed_ns,
-            )
-            if descriptor_identity != expected_identity:
+            if _file_identity(metadata) != self._snapshot.identity:
                 raise RuntimeError("trusted Git executable changed before descriptor pinning")
             executable = TrustedExecutable(
                 self._path,

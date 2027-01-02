@@ -151,6 +151,15 @@ class WindowsPlatformLimitTests(unittest.TestCase):
         )
         self.assertEqual(unchecked.returncode, 128)
 
+    def test_windows_git_branch_runs_a_series(self) -> None:
+        """Each command of a series keeps its own full proof on Windows."""
+        runner = GitRunner()
+        self.assertFalse(runner.takes_input)
+        with runner.series():
+            runner.run(self.root, "init", "--initial-branch=main")
+            head = runner.run(self.root, "symbolic-ref", "HEAD")
+        self.assertEqual(head.stdout, b"refs/heads/main\n")
+
     def test_windows_git_branch_refuses_an_input(self) -> None:
         """An input that the native runner cannot give on is never dropped in silence."""
         runner = GitRunner()

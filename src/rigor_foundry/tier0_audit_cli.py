@@ -165,41 +165,45 @@ def tier0_run(
         )[1]
     if args.evidence_root is not None and not args.evidence_root.is_dir():
         raise Tier0AuditError(f"evidence root {args.evidence_root} is not a directory")
-    committed = read_committed_tree(
-        GitRunner(git_policy(args)),
-        args.name or Path(args.repository).resolve().name,
-        args.repository,
-        RepoKind.FLAGSHIP if args.kind is None else RepoKind(args.kind),
-        revision=args.revision,
-    )
-    if source is not None and source.revision != committed.revision:
-        raise Tier0AuditError(
-            f"the snapshot was captured for commit {source.revision}, "
-            f"the audited commit is {committed.revision}"
+    runner = GitRunner(git_policy(args))
+    with runner.series():
+        committed = read_committed_tree(
+            runner,
+            args.name or Path(args.repository).resolve().name,
+            args.repository,
+            RepoKind.FLAGSHIP if args.kind is None else RepoKind(args.kind),
+            revision=args.revision,
         )
-    sellable: bool | None = None
-    if args.repository_profile is not None:
-        payload, inputs["repository-profile"] = read_import_file(
-            args.repository_profile, maximum_bytes=MAX_PROFILE_BYTES, label="repository profile"
+        if source is not None and source.revision != committed.revision:
+            raise Tier0AuditError(
+                f"the snapshot was captured for commit {source.revision}, "
+                f"the audited commit is {committed.revision}"
+            )
+        sellable: bool | None = None
+        if args.repository_profile is not None:
+            payload, inputs["repository-profile"] = read_import_file(
+                args.repository_profile,
+                maximum_bytes=MAX_PROFILE_BYTES,
+                label="repository profile",
+            )
+            sellable = stated_sale_trigger(
+                load_json_document(payload, label="repository profile"), committed.name
+            )
+        result = audit_repository(
+            profile,
+            committed,
+            remote=remote,
+            pypi_published=published,
+            decisions=decision_digests(records),
+            row_exceptions=decision_row_exceptions(records),
+            evidence_root=args.evidence_root,
+            allowed_signers=args.allowed_signers.resolve()
+            if args.allowed_signers is not None
+            else None,
+            deployable_and_sellable=sellable,
+            kind_stated=args.kind is not None,
+            input_digests=inputs,
         )
-        sellable = stated_sale_trigger(
-            load_json_document(payload, label="repository profile"), committed.name
-        )
-    result = audit_repository(
-        profile,
-        committed,
-        remote=remote,
-        pypi_published=published,
-        decisions=decision_digests(records),
-        row_exceptions=decision_row_exceptions(records),
-        evidence_root=args.evidence_root,
-        allowed_signers=args.allowed_signers.resolve()
-        if args.allowed_signers is not None
-        else None,
-        deployable_and_sellable=sellable,
-        kind_stated=args.kind is not None,
-        input_digests=inputs,
-    )
     return Tier0Run(profile, profile_bytes, committed, result, remote)
 
 

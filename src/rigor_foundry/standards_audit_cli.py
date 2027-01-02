@@ -343,28 +343,29 @@ def _run(
         read_import_file(path, maximum_bytes=MAX_DOCUMENT_BYTES, label="owner decision")[1]
         for path in args.owner_decision
     )
-    result = audit_standards(
-        StandardsInputs(
-            tier0=run.result,
-            tree=run.committed,
-            registry_data=registry_data,
-            registry_sha256=args.registry_sha256,
-            packs=[_read(path, "StandardPack")[0] for path in args.pack],
-            profile=profile,
-            profile_sha256=profile_digest,
-            trust_store=trust_store,
-            decision_digests=decisions,
-            dry_run=args.dry_run,
-            audited_at=audited_at,
-            claims=_claims(args, run),
-            assessments=_assessments(args),
-            publication=_publication(args),
-            bases=_bases(args),
-            release=_release(args),
-            generation=_generation(args),
-            remote=run.remote,
+    with run.committed.runner.series():
+        result = audit_standards(
+            StandardsInputs(
+                tier0=run.result,
+                tree=run.committed,
+                registry_data=registry_data,
+                registry_sha256=args.registry_sha256,
+                packs=[_read(path, "StandardPack")[0] for path in args.pack],
+                profile=profile,
+                profile_sha256=profile_digest,
+                trust_store=trust_store,
+                decision_digests=decisions,
+                dry_run=args.dry_run,
+                audited_at=audited_at,
+                claims=_claims(args, run),
+                assessments=_assessments(args),
+                publication=_publication(args),
+                bases=_bases(args),
+                release=_release(args),
+                generation=_generation(args),
+                remote=run.remote,
+            )
         )
-    )
     text = json.dumps(result, sort_keys=True, separators=(",", ":")) + "\n"
     if args.out is None:
         print(text, end="")

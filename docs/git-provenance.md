@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: Apache-2.0
 Apache License 2.0; see LICENSE.
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — Git command provenance and resource bounds
@@ -12,8 +12,9 @@ RigorFoundry — Git command provenance and resource bounds
 
 `rigor_foundry.git_provenance.GitRunner` runs Git through an inspected,
 descriptor-pinned executable. Its trust policy selects executable roots and a
-supported version interval. Each command checks executable content and filesystem
-identity before and after execution. Ambient `PATH`, global and system Git
+supported version interval. A command of its own checks the content and the filesystem
+identity of the executable before and after it runs. In a series the content is checked
+at both ends, and each command checks the identity. Ambient `PATH`, global and system Git
 configuration, replacement objects, optional locks and interactive credentials do
 not select the command.
 
@@ -32,6 +33,21 @@ each of them an empty command. A repository with more than 1,000 such settings i
   `fetch` may read a local file, such as a bundle.
 - A caller that asks Git for a patch passes `--no-ext-diff` and `--no-textconv`. No command of
   RigorFoundry asks for one.
+
+A command of its own hashes the program twice, which takes longer than most commands.
+`with runner.series():` hashes it once before and once after all commands of the block.
+
+- Each command in between still opens every part of the path without following a link, runs the
+  file that it opened, and looks at the file and at the path again afterwards. It refuses another
+  object, size, mode or link count, and a file that was written or changed since it was hashed.
+- What the commands gave may be used once the block has ended without an error. A program that
+  was replaced in between makes the end refuse, also after an error of the caller.
+- Between the two hashes the series relies on the file system, which gives a file a new time of
+  change at every write. To set that time back takes the rights of an administrator, through the
+  clock or the disk itself. Such a change is found only at the end, after the commands have run.
+- The series belongs to the thread that began it. Another thread with the same runner keeps the
+  full proof for each command, and so does each command on Windows. When a second thread begins a
+  series on that runner, the commands of the first one return to the full proof.
 
 Executable inspection opens the leaf with nonblocking I/O before checking its
 actual descriptor type. A FIFO cannot block that regular-file check.
