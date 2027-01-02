@@ -189,3 +189,27 @@ def observation_scope(outer: ObservationScope | None = None) -> Iterator[Observa
             scope._close()
     finally:
         scope._release()
+
+
+def require_open_owner(
+    scope: ObservationScope | None, owner: Hashable, require: Callable[[], None]
+) -> None:
+    """Refuse an owner that its host has closed, now and again when the scope closes.
+
+    Parameters
+    ----------
+    scope : ObservationScope | None
+        Scope that holds what the owner answers. Without one the owner is asked once, now.
+    owner : Hashable
+        The owner itself.
+    require : Callable[[], None]
+        Raises when the owner is closed.
+
+    Notes
+    -----
+    An owner reads its sources through a scope, and its closing would not notice that the owner
+    itself was closed in between: the sources are borrowed and stay open.
+    """
+    require()
+    if scope is not None:
+        scope.read(("open owner", owner), require, refusal="the owner of a source was closed")

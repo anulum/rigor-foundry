@@ -236,7 +236,11 @@ def test_actual_generated_task_and_registry_values_and_original_proofs(tmp_path:
 
 def test_a_closed_owner_gives_nothing_from_a_scope_that_holds_its_facts(tmp_path: Path) -> None:
     """The facts of one task are derived once, and another root or a closed owner refuses."""
-    with selection(tmp_path / "sources") as chosen, observation_scope() as scope:
+    with (
+        selection(tmp_path / "sources") as chosen,
+        pytest.raises(ValueError, match="selection is closed"),
+        observation_scope() as scope,
+    ):
         held = chosen.owners.observe(
             actor_id="actor", root_id="code", owner_class="task", scope=scope
         )
@@ -254,6 +258,27 @@ def test_a_closed_owner_gives_nothing_from_a_scope_that_holds_its_facts(tmp_path
             chosen.owners.observe(
                 actor_id="actor", root_id="code", owner_class="task", scope=scope
             )
+
+
+def test_facts_of_an_owner_that_is_closed_later_do_not_leave_the_scope(tmp_path: Path) -> None:
+    """The sources are borrowed and stay open, so the closing asks the owner itself."""
+    left = []
+    with selection(tmp_path / "sources") as chosen:
+        with (
+            pytest.raises(ValueError, match="selection is closed"),
+            observation_scope() as scope,
+        ):
+            held = chosen.owners.observe(
+                actor_id="actor", root_id="code", owner_class="task", scope=scope
+            )
+            chosen.owners.verify(
+                held, actor_id="actor", root_id="code", owner_class="task", scope=scope
+            )
+            chosen.owners.close()
+            left.append(held)
+        assert len(left) == 1
+        for source in chosen.sources:
+            source.observe()
 
 
 def test_rehashed_forged_value_cannot_replace_actual_source_observation(tmp_path: Path) -> None:

@@ -30,7 +30,7 @@ from .git_provenance import GitRunner
 from .maintained_inventory import MaintainedInventory1
 from .maintained_root_comparison import compare_root
 from .maintained_surface import MaintainedSurface1
-from .observation_scope import ObservationScope, observation_scope
+from .observation_scope import ObservationScope, observation_scope, require_open_owner
 from .policy_read_budget import PolicyReadBudget1
 from .repository_state import RepositoryState1
 from .repository_state_observations import RepositoryStateObservation, observe_repository_state
@@ -137,9 +137,13 @@ class InventorySourceOwner:
         self._closed = False
         self._selected_state()
 
-    def _selected_state(self, scope: ObservationScope | None = None) -> RepositoryState1:
+    def _require_open(self) -> None:
+        """Refuse an owner that its host has closed."""
         if self._closed:
             raise ValueError("inventory owner selection is closed")
+
+    def _selected_state(self, scope: ObservationScope | None = None) -> RepositoryState1:
+        require_open_owner(scope, self, self._require_open)
         if installed_owner_implementation(scope, budget=self._budget) != self._implementation:
             raise ValueError("selected inventory owner implementation changed")
         state = self._sources[4].observe(scope).target

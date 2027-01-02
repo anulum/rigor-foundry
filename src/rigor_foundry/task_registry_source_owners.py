@@ -23,7 +23,7 @@ from .context_owner_observations import ContextProducerObservation1, OwnerObserv
 from .context_owner_proof import OwnerProof1
 from .context_producer_contract import ContextProducerContract1, ContextRootBinding
 from .context_source_lease import RetainedContextObservation, RetainedContextSource
-from .observation_scope import ObservationScope, observation_scope
+from .observation_scope import ObservationScope, observation_scope, require_open_owner
 from .policy_read_budget import PolicyReadBudget1
 from .project_registry_models import ProjectRegistration, ProjectRegistry
 from .task_definition import TaskDefinition1
@@ -90,7 +90,7 @@ class TaskRegistrySourceOwners:
         TaskDefinition1, ProjectRegistry, ContextProducerContract1, ContextProducerContract1
     ]:
         """Revalidate the same code and original source objects before each observation."""
-        self._require_open()
+        require_open_owner(scope, self, self._require_open)
         actual = installed_owner_implementation(scope, budget=self._budget)
         if actual != self._implementation:
             raise ValueError("selected owner implementation or source identity changed")

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — actual maintained inventory source owner tests
@@ -38,6 +38,7 @@ from rigor_foundry.inventory_baseline import InventoryBaseline1
 from rigor_foundry.inventory_domain import InventoryClassificationRule, InventoryDomain1
 from rigor_foundry.inventory_source_owner import InventorySourceOwner, OwnedMaintainedInventory
 from rigor_foundry.maintained_inventory import MaintainedInventory1
+from rigor_foundry.observation_scope import observation_scope
 from rigor_foundry.policy_read_budget import PolicyReadBudget1
 from rigor_foundry.repository_state import RepositoryState1
 from rigor_foundry.repository_state_observations import (
@@ -499,6 +500,23 @@ def test_inventory_metadata_forgery_foreign_entry_and_context_lifetime_refuse(
                 other.verify(original)
         with pytest.raises(ValueError, match="selection is closed"):
             other.observe()
+
+
+def test_an_inventory_of_an_owner_that_is_closed_later_does_not_leave_the_scope(
+    tmp_path: Path,
+) -> None:
+    """Nothing in the scope changes but the owner, and the closing asks it once more."""
+    left = []
+    with owner_selection(tmp_path / "case") as chosen:
+        with (
+            pytest.raises(ValueError, match="selection is closed"),
+            observation_scope() as scope,
+        ):
+            held = chosen.owner.observe(scope=scope)
+            chosen.owner.verify(held, scope=scope)
+            chosen.owner.close()
+            left.append(held)
+        assert len(left) == 1
 
 
 @pytest.mark.parametrize(
