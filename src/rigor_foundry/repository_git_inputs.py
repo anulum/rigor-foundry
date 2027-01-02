@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — actual repository Git input observations
@@ -164,25 +164,35 @@ def observe_repository_git_inputs(
                     raise ValueError("Git input transaction exceeds the total byte budget")
                 return result.stdout
 
-            def identity(expression: str) -> str:
-                """Resolve a full object through Git without revision-name fallback."""
-                return require_git_object(
-                    command("rev-parse", "--verify", "--end-of-options", expression)
-                    .decode("ascii")
-                    .removesuffix("\n"),
-                    "observed Git object",
-                )
-
-            if command("rev-parse", "--show-toplevel").decode("utf-8").removesuffix("\n") != str(
-                root
-            ):
+            # Each start of Git costs more than its answer, so one command gives the place and
+            # the format, and one reads both commits with their trees.
+            place, _, rest = (
+                command("rev-parse", "--show-toplevel", "--show-object-format")
+                .removesuffix(b"\n")
+                .rpartition(b"\n")
+            )
+            if place.decode("utf-8") != str(root):
                 raise ValueError("selected path differs from the actual Git worktree root")
-            if identity(baseline + "^{commit}") != baseline:
+            object_format = rest.decode("ascii")
+            commits = [
+                tuple(require_git_object(name, "observed Git object") for name in row.split(" "))
+                for row in command(
+                    "rev-list",
+                    "--no-walk=unsorted",
+                    "--no-commit-header",
+                    "--format=%H %T",
+                    "--end-of-options",
+                    baseline + "^{commit}",
+                    "HEAD^{commit}",
+                    "--",
+                )
+                .decode("ascii")
+                .splitlines()
+            ]
+            # Git names a commit once when both are the same.
+            (observed, baseline_tree), (head, head_tree) = commits[0], commits[-1]
+            if observed != baseline:
                 raise ValueError("baseline must identify the exact commit object")
-            head = identity("HEAD^{commit}")
-            head_tree = identity(head + "^{tree}")
-            baseline_tree = identity(baseline + "^{tree}")
-            object_format = command("rev-parse", "--show-object-format").decode("ascii").strip()
             if object_format not in {"sha1", "sha256"} or any(
                 len(value) != (40 if object_format == "sha1" else 64)
                 for value in (baseline, baseline_tree, head, head_tree)

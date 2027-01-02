@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — actual Git repository input tests
@@ -196,6 +196,18 @@ def test_repository_inputs_refuse_missing_baseline_and_unborn_head(tmp_path: Pat
         )
 
 
+def test_repository_inputs_refuse_a_head_that_is_no_commit(tmp_path: Path) -> None:
+    """A detached HEAD with the identity of a tree gives no commit, and no empty answer."""
+    repository = GitRepository.create(tmp_path / "repository")
+    baseline = repository.commit()
+    tree = repository.git_command("rev-parse", "HEAD^{tree}").stdout.strip()
+    (repository.root / ".git" / "HEAD").write_text(f"{tree}\n", encoding="ascii")
+    with pytest.raises(RuntimeError, match="exit status"):
+        observe_repository_git_inputs(
+            repository.root, baseline_head=baseline, runner=GitRunner(), budget=_budget()
+        )
+
+
 def test_repository_inputs_enforce_actual_output_and_total_budgets(tmp_path: Path) -> None:
     """Actual plumbing output is refused under insufficient document or transaction bounds."""
     repository = GitRepository.create(tmp_path / "repository")
@@ -318,7 +330,7 @@ def test_untracked_format_parser_consumes_actual_git_output_and_refuses_corrupti
 def test_repository_inputs_refuse_relative_roots_and_noncommit_baselines(
     pytestconfig: pytest.Config, tmp_path: Path
 ) -> None:
-    """A relative root and a tag object's identity cannot substitute for exact inputs."""
+    """A relative root, a tag and a tree cannot substitute for exact inputs."""
     repository = GitRepository.create(tmp_path / "repository")
     baseline = repository.commit()
     runner = GitRunner()
@@ -331,6 +343,11 @@ def test_repository_inputs_refuse_relative_roots_and_noncommit_baselines(
     with pytest.raises(ValueError, match="exact commit object"):
         observe_repository_git_inputs(
             repository.root, baseline_head=tag, runner=runner, budget=_budget()
+        )
+    tree = repository.git_command("rev-parse", "HEAD^{tree}").stdout.strip()
+    with pytest.raises(RuntimeError, match="exit status"):
+        observe_repository_git_inputs(
+            repository.root, baseline_head=tree, runner=runner, budget=_budget()
         )
     with (
         pytest.raises(ValueError, match="actual Git runner"),
@@ -371,7 +388,8 @@ def test_repository_inputs_refuse_actual_changes_at_git_process_boundaries(
             "else\n  printf seen > " + shlex.quote(str(marker)) + "\nfi\n"
         )
     preamble = (
-        'case " $* " in *" --show-object-format "*) printf "sha512\\n"; exit 0;; esac\n'
+        'case " $* " in *" --show-object-format "*)\n'
+        "  /usr/bin/git \"$@\" | /usr/bin/sed 's/^sha1$/sha512/'; exit 0;; esac\n"
         if change == "object-format"
         else ""
     )

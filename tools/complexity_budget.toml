@@ -263,7 +263,7 @@ unresolved_journal_intents_v21 = 22
 "ReportDiff.build" = 11
 
 [ceilings."src/rigor_foundry/repository_git_inputs.py"]
-observe_repository_git_inputs = 12
+observe_repository_git_inputs = 11
 
 [ceilings."src/rigor_foundry/repository_state_observations.py"]
 observe_repository_state = 11
