@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — source files read and hashed on every system
@@ -23,7 +23,9 @@ import pytest
 
 from rigor_foundry.source_capture import (
     MAX_SOURCE_BYTES,
+    SourceFolders,
     hash_source_file,
+    read_source,
     read_source_payload,
 )
 from rigor_foundry.stable_reads import StableReadError
@@ -41,6 +43,22 @@ def test_bounded_source_reads_retain_empty_and_limit_sized_payloads(
     source = tmp_path / "source.bin"
     source.write_bytes(payload)
     assert read_source_payload(source, maximum_bytes=65_536) == payload
+
+
+def test_files_of_several_folders_come_through_one_reader(tmp_path: Path) -> None:
+    """Each file gives the same as alone, and one that is too large is refused."""
+    names = ("one/first", "one/second", "two/first", "one/first")
+    for name in names:
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_bytes(name.encode())
+    with SourceFolders() as folders:
+        for name in names:
+            read = read_source(tmp_path / name, maximum_bytes=10, folders=folders)
+            assert read == read_source(tmp_path / name, maximum_bytes=10)
+            assert read.payload == name.encode()
+        with pytest.raises(ValueError, match="exceeds the configured byte limit"):
+            read_source(tmp_path / "one/second", maximum_bytes=9, folders=folders)
+    (tmp_path / "one").rename(tmp_path / "three")
 
 
 @pytest.mark.parametrize("size", [0, 65_536, MAX_SOURCE_BYTES + 1])

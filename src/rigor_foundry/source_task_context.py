@@ -117,6 +117,8 @@ def observe_source_task_context(
         )
         inventory_owner.verify(inventory, scope=reads)
         if remediation_sources is not None:
+            # Each retained source refuses when it is no longer the one that was read above,
+            # so the second value cannot differ and is not compared.
             remediation_sources.observe(budget=budget)
         return result
 
