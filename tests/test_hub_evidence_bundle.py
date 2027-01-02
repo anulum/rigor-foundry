@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — reader of a hub's signed evidence bundle
@@ -325,6 +325,8 @@ def test_both_signatures_have_to_verify(signer: HubSigner) -> None:
         ({"value": "a"}, "the signature value is no URL-safe base64"),
         ({"value": "é"}, "the signature value is no URL-safe base64"),
         ({"value": "AA!AA"}, "the signature value is no URL-safe base64"),
+        ({"value": "AA+A"}, "the signature value is no URL-safe base64"),
+        ({"value": "AA/A"}, "the signature value is no URL-safe base64"),
         ({"value": "AB=="}, "the signature value is no canonical URL-safe base64"),
         ({"more": 1}, "the signature has unknown members"),
     ],
