@@ -2827,10 +2827,12 @@ RigorFoundry — Interpreter test partitions and coverage
 -->
 
 <h1 id="interpreter-tests-and-coverage">Interpreter tests and coverage<a class="headerlink" href="#interpreter-tests-and-coverage" title="Permanent link">&para;</a></h1>
-<p>Each advertised Python interpreter runs the complete pytest collection in eight
-partitions. Before any partition starts, one <code>shard-plan</code> job writes one plan per
-interpreter (<code>rigor.test-shard-plan.v1</code>), and every partition of that interpreter
-reads it; no partition chooses its own modules.</p>
+<p>Each advertised Python interpreter runs the complete pytest collection in 16
+partitions on four machines. A hosted machine has four processors and a run of
+pytest uses one, so each machine runs four partitions at the same time. Before any
+partition starts, one <code>shard-plan</code> job writes one plan per interpreter
+(<code>rigor.test-shard-plan.v1</code>), and every partition of that interpreter reads it; no
+partition chooses its own modules.</p>
 <ul>
 <li><strong>Discovery.</strong> The plan job finds the modules without importing them: every
   <code>tests/**/test_*.py</code>, minus the separately required primary modules and the
@@ -2847,15 +2849,18 @@ reads it; no partition chooses its own modules.</p>
   longer exists drops out. With no usable record, the plan is an even split by
   path, announced as a notice.</li>
 <li><strong>Matrix.</strong> The plan job proves that the test job's matrix runs exactly the
-  planned interpreters and partitions.</li>
+  planned interpreters, on the machines that share the planned partitions.</li>
 <li><strong>Growth.</strong> It warns when a partition is projected past 12 minutes (the job's
-  limit is 20), with the partition count that would fit and any module that
+  limit is 60), with the partition count that would fit and any module that
   alone passes the target.</li>
 </ul>
 <p>The durations are scheduling advice, never an allowlist.</p>
-<p>The workflow invokes <code>python -m tools.run_test_shard --index 0 --count 8</code> for
-each index from zero through seven, with <code>--random-order-seed</code> and the number of the run.
-This launcher requires the GitHub repository, run, attempt and head identity. It refuses existing output at <code>.rigor-test-shard</code>
+<p>The workflow invokes <code>python -m tools.run_test_shard --index 0 --count 4 --together 4</code>
+for each machine from zero through three, with <code>--random-order-seed</code> and the number of the
+run. Machine 3 runs the partitions 3, 7, 11 and 15, each in a process of its own, and every
+line of output begins with the number of its partition. Without <code>--together</code> the two numbers
+name one partition and their complete count.
+This launcher requires the GitHub repository, run, attempt and head identity. It refuses existing output at <code>.rigor-test-shard/shard-&lt;index&gt;</code>
 and activates the partition plugin only on its actual pytest command. Child
 pytest invocations retain their own arguments. Filters, collect-only and early
 termination cannot produce a successful shard.</p>
@@ -2894,8 +2899,8 @@ module. The job reports each partition's wall time beside the sum of its test
 times. The gap is import and collection time, which test times miss. A record
 that does not add up fails the job visibly.</p>
 <p>Each interpreter's union job downloads only artifacts from the same run attempt.
-<code>python -m tools.combine_test_shards --directory test-shards --count 8</code>, with the same
-<code>--random-order-seed</code>, requires exactly <code>shard-0</code> through <code>shard-7</code>, validates every input and refuses missing,
+<code>python -m tools.combine_test_shards --directory test-shards --count 16</code>, with the same
+<code>--random-order-seed</code>, requires exactly <code>shard-0</code> through <code>shard-15</code>, validates every input and refuses missing,
 corrupt, incomplete or mismatched evidence. Failed-job-only reruns cannot reuse
 successful partitions from an earlier attempt; rerun the complete workflow.
 The raw databases remain available after combining. Existing subprocess
@@ -2906,7 +2911,7 @@ has no independent package coverage threshold. Python 3.12 alone exports the
 original <code>coverage-python-3.12</code> artifact with exactly <code>coverage.xml</code>, which the
 separate coverage workflow publishes through OIDC with search disabled and
 upload errors fatal.</p>
-<p>The protected <code>quality</code>, <code>distribution</code>, <code>coverage</code> and three interpreter check
+<p>The protected <code>quality</code>, <code>distribution</code>, <code>coverage</code> and five interpreter check
 names are strict top-level aggregates. They accept only success of their complete
 execution categories; failure, cancellation, skipping or an absent result fails
 the aggregate. The final CI gate additionally requires every aggregate. The
@@ -2942,6 +2947,12 @@ Without a seed, the partitions run in the order of the files.</p>
 </code></pre>
 <p>The Windows and macOS jobs run in the order of the files. Their command switches the plugin off,
 so an environment that holds it gives the same order.</p>
+<p>The unit tests of the editor run in a random order too, on every system and before each commit.
+The runner of Node changes the order of the files and of the tests in each file, and prints
+<code>Randomized test order seed</code> with the number. To repeat an order, give it that number in
+<code>editors/vscode</code>, after <code>npm run compile</code>:</p>
+<pre><code class="language-bash">node --experimental-test-module-mocks --test --test-random-seed=2881004673 out/test/unit/*.test.js
+</code></pre>
 <h2 id="declared-types-at-run-time">Declared types at run time<a class="headerlink" href="#declared-types-at-run-time" title="Permanent link">&para;</a></h2>
 <p>The job <code>test-types</code> runs every partition a second time on Python 3.12, with
 <a href="https://typeguard.readthedocs.io/">Typeguard</a> over the package. It compares each argument,
@@ -3116,8 +3127,12 @@ before the site is published.</p>
 <h2 id="proofs-in-lean">Proofs in Lean<a class="headerlink" href="#proofs-in-lean" title="Permanent link">&para;</a></h2>
 <p><code>make proofs</code> builds the models in <code>formal/lean</code>, replays them through Lean's kernel, checks
 their axioms and computes the table of answers again. The workflow <code>formal.yml</code> runs it for
-every push with the release that <code>tools/lean_release.py</code> pins by its SHA-256. The tests hold
-the package to that table on every machine, also without Lean. See
+every push with the release that <code>tools/lean_release.py</code> pins by its SHA-256. Then
+<code>make proof-mutants</code> changes the definitions of the models in one place at a time, and a proof
+or the table has to fail. At last <code>python3 -m unittest tests/test_lean_mutation_gate.py</code> changes
+small models and compares each verdict of that gate with what Lean says; the other tests leave
+this file out, because they run without Lean. They hold the package to the table on every
+machine. See
 <a href="../formal-verification/">Formal verification</a>.</p>
 <h2 id="security-insights-schema">Security Insights schema<a class="headerlink" href="#security-insights-schema" title="Permanent link">&para;</a></h2>
 <p><code>SECURITY-INSIGHTS.yml</code> is checked twice.</p>

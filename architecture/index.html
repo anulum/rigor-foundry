@@ -472,6 +472,17 @@ RigorFoundry — link to the repository in the header of the site
 </li>
       
         <li class="md-nav__item">
+  <a href="#start-of-a-command" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start of a command
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#one-pass-over-the-files" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2511,6 +2522,17 @@ RigorFoundry — link to the repository in the header of the site
 </li>
       
         <li class="md-nav__item">
+  <a href="#start-of-a-command" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start of a command
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#one-pass-over-the-files" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2741,6 +2763,12 @@ candidate stands for, bound by the report digest. Every anchor, related ones
 included, is checked against the same inventory before report construction. Human-readable excerpts remain separate, whitespace-normalised,
 and limited to 512 UTF-8 bytes; large member sets carry a full count and
 SHA-256 with a bounded deterministic prefix.</p>
+<h2 id="start-of-a-command">Start of a command<a class="headerlink" href="#start-of-a-command" title="Permanent link">&para;</a></h2>
+<p>Each command of <code>rigor</code> stands in a module whose name ends in <code>_cli</code>. The table in
+<code>cli_commands.py</code> gives every command its line of help and the function that adds it.
+<code>cli.py</code> reads the first argument, loads the module of that command and leaves the others
+unread. The version, the general help and a wrong command are answered from the table alone.
+A new command needs its module and its row in the table; the tests compare the two.</p>
 <h2 id="one-pass-over-the-files">One pass over the files<a class="headerlink" href="#one-pass-over-the-files" title="Permanent link">&para;</a></h2>
 <p>Several rule families judge files one by one: tests, application security, reliability, data
 and privacy, numerical tests, operations, clocks in tests, size, module structure and the
@@ -2753,6 +2781,10 @@ memory that a scan needs does not grow with the number of files.</p>
 few facts of each file and decides after the last one. The code cells of a notebook go through
 the same rules as far as they need no other file. The parser runs under the warning filters
 of the caller, and its warnings about a file appear once in a scan.</p>
+<p>The parser is that of the Python that runs the scan. A file for a later version, or one that is
+nested too deeply, is a candidate of its own (<code>GV002-unscanned-tracked-code</code>, for a test
+<code>TA009-unparseable-python-test</code>), because no rule can find anything in it; the scan goes on with
+the other files. Run RigorFoundry with the newest Python that the repository is written for.</p>
 <h2 id="repeated-python-architecture-scans">Repeated Python architecture scans<a class="headerlink" href="#repeated-python-architecture-scans" title="Permanent link">&para;</a></h2>
 <p>The Python architecture scanner can reuse bounded source facts across
 scans in the same interpreter. Every scan runs the Python parser under the

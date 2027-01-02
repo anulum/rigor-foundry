@@ -4844,10 +4844,10 @@ CWE is a trademark of The MITRE Corporation.</p>
 <p><strong>Why it matters.</strong> Repository-specific audit ownership is missing or ambiguous.</p>
 <p><strong>How to verify.</strong> Read the repository rules and canonical internal TODO, then define the exact roots, packages, GodFile registries, and enforcement state without copying another project's assumptions.</p>
 <h3 id="gv002-unscanned-tracked-code">GV002-unscanned-tracked-code<a class="headerlink" href="#gv002-unscanned-tracked-code" title="Permanent link">&para;</a></h3>
-<p>Tracked code or test content could not be parsed as bounded UTF-8 text.</p>
+<p>Tracked code is no bounded UTF-8 text, or Python that the scanner cannot parse.</p>
 <p>Introduced in rigor-foundry/1.0.0.</p>
 <p><strong>Why it matters.</strong> A tracked code or test path was outside the scanner's parsed scope.</p>
-<p><strong>How to verify.</strong> Inspect the Git object and worktree path directly, establish whether it is an intentional symlink/submodule/binary/generated owner, and configure a specific auditor; a clean claim is forbidden while the path remains unexplained.</p>
+<p><strong>How to verify.</strong> Inspect the Git object and worktree path directly and establish whether it is an intentional symlink, submodule, binary or generated owner, or Python for a later version than the one that runs the scan. Scan with that version or configure a specific auditor; a clean claim is forbidden while the path remains unexplained.</p>
 <h3 id="gv003-undeclared-audit-domain">GV003-undeclared-audit-domain<a class="headerlink" href="#gv003-undeclared-audit-domain" title="Permanent link">&para;</a></h3>
 <p>Mandatory audit domain has no repository applicability decision.</p>
 <p>Introduced in rigor-foundry/1.0.0.</p>

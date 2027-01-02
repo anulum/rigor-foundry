@@ -2682,8 +2682,8 @@ excludes the staged Windows binding and vendor files from that archive.
 Byte comparisons require matching Node and VSCE versions and file permissions.
 Windows comparisons additionally require identical admitted native input bytes.</p>
 <p>Development uses Node.js 26.15.1. <code>npm run check</code> runs typed ESLint, formatting,
-both strict compiler projects, compilation, documentation validation and unit
-tests. <code>npm run test:coverage</code> runs that complete check plus the real host and
+both strict compiler projects, the layers of the modules, the check for unused code,
+compilation, documentation validation and unit tests. <code>npm run test:coverage</code> runs that complete check plus the real host and
 requires 100% statements, branches, functions and lines for every maintained
 TypeScript runtime, test and support file, development script and tool
 configuration. This Linux development route can expose gaps from another
@@ -2691,6 +2691,24 @@ supported platform; complete supported-platform acceptance requires the CI
 source union below. A unit-only result does not qualify the host or the complete
 coverage gate. Raw V8 observations
 and coverage reports are written below <code>out/</code> and excluded from the VSIX.</p>
+<p><code>npm run layers</code> holds every import of the extension, its tests and its scripts to
+<code>dependency-cruiser.config.mjs</code>. No module may read itself through another one. Only
+<code>extension.ts</code> and <code>treeView.ts</code> know the host, and the native Windows part loads when a
+command needs it. Each rule has its reason in that file and a test that shows its refusal.</p>
+<p><code>npm run unused</code> runs Knip twice. The first run refuses a file, an export or a declared package
+that nothing uses, and a package that is used and not declared. The second one reads only what
+ships, so it also refuses an export that only a test uses. An export that scripts and tests need
+has <code>@public</code> in its comment and the reason beside it.</p>
+<p>A function has a cyclomatic complexity of at most 10, and the lint refuses a new one above it.
+<code>eslint-suppressions.json</code> holds how many older functions above the limit each file has, and
+<code>test/unit/complexity.test.ts</code> holds the complexity of each. When one falls, lower its line there,
+and run <code>npx eslint . --prune-suppressions</code> and <code>npm run format</code> when it has left the list.</p>
+<p>Two unit test files try generated input with fast-check. They hold that a Windows program
+receives every argument as it was given, that an environment block keeps every variable, that no
+configured path leaves the workspace, and that the frames of the native worker arrive whole and
+in order, however the pipe cuts them. These are functions without a call into Windows, so every
+system tries them. A failure prints the smallest input that fails, its <code>seed</code> and its <code>path</code>.
+Give both to <code>fc.assert</code> to repeat it.</p>
 <p>The Linux verification path also runs <code>npm run test:linux-filesystem</code>. It
 compares actual CLI report bytes with real procfs and sysfs regular files,
 requiring refusal when readable bytes exceed the declared size or EOF arrives

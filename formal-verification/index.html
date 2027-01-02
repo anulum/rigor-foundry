@@ -2341,6 +2341,17 @@ RigorFoundry — link to the repository in the header of the site
 </li>
       
         <li class="md-nav__item">
+  <a href="#do-the-theorems-notice-a-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Do the theorems notice a change?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#run-it" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2522,6 +2533,17 @@ RigorFoundry — link to the repository in the header of the site
 </li>
       
         <li class="md-nav__item">
+  <a href="#do-the-theorems-notice-a-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Do the theorems notice a change?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#run-it" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2555,8 +2577,8 @@ RigorFoundry — link to the repository in the header of the site
 <!--
 SPDX-License-Identifier: Apache-2.0
 Apache License 2.0; see LICENSE.
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — what is proved in Lean, and what is not
@@ -2652,6 +2674,10 @@ while <code>a</code> is unknown, although each value of <code>a</code> makes it 
 <td>Consumption and recovery keep every complete row</td>
 </tr>
 <tr>
+<td><code>Rigor.Ledger.recovery_is_recorded</code></td>
+<td>A recovery adds one row, and that row names what was taken away</td>
+</tr>
+<tr>
 <td><code>Rigor.Ledger.anchor_stays</code></td>
 <td>A row count with its head stays valid for every ledger that grows out of the first one</td>
 </tr>
@@ -2704,11 +2730,28 @@ The <a href="../cli/">standards audit</a> resolves keys and names through a rost
 <code>tools/check_lean_axioms.py</code> reads the answer of Lean. A <code>sorry</code>, <code>admit</code>, <code>native_decide</code> or
 an <code>axiom</code> of our own fails the check. <code>leanchecker</code> then replays the compiled modules through
 Lean's kernel.</p>
+<h2 id="do-the-theorems-notice-a-change">Do the theorems notice a change?<a class="headerlink" href="#do-the-theorems-notice-a-change" title="Permanent link">&para;</a></h2>
+<p>A theorem can hold and say less about a definition than a reader thinks.
+<code>tools/lean_mutation_gate.py</code> changes the definitions of the three models in one place at a
+time: a relation, an operator, a constructor, a number, a condition. It takes away a premise, one
+side of a joined list or all that a list holds, and lets two alternatives exchange their answers.
+It builds the proofs again and, when they still hold, compares what the changed definitions
+compute with the table. A change that neither notices fails the workflow, and so does a table
+command that gives no answer. A definition without such a place, for example a type of data, is
+named in the output. An error that Lean reports in a file outside the package is no result, and the run ends with
+status 2.</p>
+<p>The theorems alone are not enough. Those about a quorum say that an accepted assessment had
+enough reviewers, and not that enough reviewers are always accepted. A model that asks for one
+reviewer too many passes them all. The worked examples at the end of each model and the table
+notice it. The removals found another gap: a recovery that left no row in the ledger passed every
+theorem, until <code>recovery_is_recorded</code> forbade it.</p>
+<p>Every name of the models has a docstring, and a missing one ends the build.</p>
 <h2 id="run-it">Run it<a class="headerlink" href="#run-it" title="Permanent link">&para;</a></h2>
 <p>Install <a href="https://github.com/leanprover/elan">elan</a>, or unpack the release that
 <code>python -m tools.lean_release url</code> names and put its <code>bin</code> folder on the path. Then run:</p>
 <pre><code class="language-bash">make proofs
 </code></pre>
+<p><code>make proof-mutants</code> runs after it and takes two to three minutes.</p>
 <p>After a change of a model, write the table again with
 <code>lake exe conformance &gt; conformance.json</code> in <code>formal/lean</code>.</p>
 

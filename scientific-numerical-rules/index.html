@@ -2473,8 +2473,9 @@ Decimal, container, and string comparisons, and explicit <code>approx</code> or 
 operands. Reviewers should replace accidental exactness with a justified
 absolute/relative tolerance, while preserving exact comparison when the test
 really specifies binary identity, parsing, or serialisation.</p>
-<p>SN002 resolves explicit module and direct imports for a bounded set of common
-draw APIs. It treats <code>random.seed</code>, <code>numpy.random.seed</code>, <code>random.Random</code>, and
+<p>SN002 resolves explicit module and direct imports of every function of <code>random</code>
+and <code>numpy.random</code> that draws from the shared generator. It treats <code>random.seed</code>,
+<code>numpy.random.seed</code>, <code>random.Random</code>, <code>numpy.random.RandomState</code> and
 <code>numpy.random.default_rng</code> as deterministic only when a non-<code>None</code> seed is
 supplied before the relevant draw. Module-level seeds, custom wrappers,
 fixtures, and arbitrary generator data flow are not inferred. Reviewers should
