@@ -308,6 +308,22 @@ def evidence_text(path: str, text: str) -> str:
     return _REMARK.sub("", text)
 
 
+_READ_FOR_THE_VIEW = re.compile(
+    "|".join(
+        (
+            r"^\.github/(?:workflows|actions)/",
+            r"^(?:Makefile|\.pre-commit-config\.yaml|README\.md|pyproject\.toml|REUSE\.toml)$",
+            r"^(?:LICENSE(?:\.md|\.txt)?|CITATION\.cff|GOVERNANCE\.md)$",
+            r"(?:^|/)paper\.md$",
+            rf"^(?:{CONFIG_FILE.pattern})$",
+            rf"^(?:{TOOL_SCRIPT_RE.pattern})$",
+            rf"(?i:{CLE_FILE_RE.pattern})",
+        )
+    )
+)
+"""Files that a view asks for. One that is missing here is read by its own command."""
+
+
 def build_view(committed: CommittedTree, snapshot: Tier0Snapshot) -> Tier0View:
     """Read the texts the markers search from ``committed`` and bind them to ``snapshot``.
 
@@ -327,6 +343,7 @@ def build_view(committed: CommittedTree, snapshot: Tier0Snapshot) -> Tier0View:
     """
     files = committed.files
     show = committed.show
+    committed.read_ahead(path for path in files if _READ_FOR_THE_VIEW.search(path))
     workflows = "\n".join(
         evidence_text(path, show(path))
         for path in files

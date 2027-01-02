@@ -19,29 +19,29 @@ network or the filesystem itself and every cell is reproducible from its inputs.
 from __future__ import annotations
 
 import os
-import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
+from functools import cached_property
 from pathlib import Path
 
+from rigor_foundry.git_blobs import MAX_GROUP_BYTES, git_blob_identity, read_git_blobs
 from rigor_foundry.git_provenance import GitRunner
 from rigor_foundry.path_presence import entry_exists
+from rigor_foundry.tier0_commit_record import (
+    # It was defined here, and callers of the package may import it from here.
+    AUTHORSHIP_TRAILERS as AUTHORSHIP_TRAILERS,
+)
+from rigor_foundry.tier0_commit_record import (
+    CommitRecord,
+    commit_signatures,
+    message_identities,
+)
 from rigor_foundry.tier0_row_exceptions import RowException
 from rigor_foundry.trusted_executable import CommandOutputLimit
 
 _HEX40 = frozenset("0123456789abcdef")
-AUTHORSHIP_TRAILERS = ("Seat", "Co-authored-by", "Signed-off-by")
-"""Trailer keys whose values name who made a commit; a key is matched case-insensitively."""
-
-_AUTHORSHIP_LINE = re.compile(
-    r"(?:" + "|".join(re.escape(key) for key in AUTHORSHIP_TRAILERS) + r")\s*:\s*(?P<value>.+)",
-    re.IGNORECASE,
-)
-_NAMED_ADDRESS = re.compile(r"(?P<name>(?:.*\S)?)\s*<(?P<address>[^<>]*)>\s*")
-_AUTHORED_BY = re.compile(r"Authored by (?P<names>.+?) \((?P<address>[^()\s]+)\)\s*")
-_NAME_SEPARATOR = re.compile(r"(?:(?<!\s)\s+)?(?:&|,|\band\b)\s*")
-_SIGNATURE_HEADERS = (b"gpgsig ", b"gpgsig-sha256 ")
 # Committed bytes as text, whatever attributes say, without entering submodules.
 _LINE_GREP = (
     "grep",
@@ -108,68 +108,6 @@ class Tier0Snapshot:
     deployable_and_sellable: bool | None = None  # None when no repository profile states it
 
 
-@dataclass(frozen=True)
-class CommitRecord:
-    """When Git recorded one commit, every identity that made it, and its signatures.
-
-    ``signatures`` holds every armoured signature the commit object carries, under
-    ``gpgsig`` and ``gpgsig-sha256``, exactly as written; an unsigned commit has
-    none. They are not verified here.
-    """
-
-    committed_at: datetime
-    identities: frozenset[str]
-    signatures: tuple[str, ...]
-
-
-def _named_identities(value: str) -> tuple[str, ...]:
-    """Return the name and the address of a ``Name <address>`` value, or the value itself."""
-    matched = _NAMED_ADDRESS.fullmatch(value)
-    if matched is None:
-        return (value,)
-    return matched["name"], matched["address"]
-
-
-def _message_identities(message: str) -> list[str]:
-    """Return the identities a commit message names as its makers.
-
-    Every line, wherever it stands, is read: an :data:`AUTHORSHIP_TRAILERS` line
-    gives its value (a ``Name <address>`` value gives both), and an
-    ``Authored by <names> (<address>)`` line gives each name and the address. A
-    line Git would not parse as a trailer still counts, so a commit cannot hide
-    a maker by breaking its trailer block.
-    """
-    identities: list[str] = []
-    for line in message.splitlines():
-        stripped = line.strip()
-        trailer = _AUTHORSHIP_LINE.fullmatch(stripped)
-        if trailer is not None:
-            identities.extend(_named_identities(trailer["value"].strip()))
-            continue
-        authored = _AUTHORED_BY.fullmatch(stripped)
-        if authored is not None:
-            identities.extend(_NAME_SEPARATOR.split(authored["names"]))
-            identities.append(authored["address"])
-    return identities
-
-
-def _signatures(commit_object: bytes) -> tuple[str, ...]:
-    """Return every armoured signature in a raw commit object's headers."""
-    headers = commit_object.split(b"\n\n", 1)[0].split(b"\n")
-    found: list[str] = []
-    for index, line in enumerate(headers):
-        header = next((name for name in _SIGNATURE_HEADERS if line.startswith(name)), None)
-        if header is None:
-            continue
-        lines = [line.removeprefix(header)]
-        for continuation in headers[index + 1 :]:
-            if not continuation.startswith(b" "):
-                break
-            lines.append(continuation[1:])
-        found.append(b"\n".join(lines).decode("utf-8", errors="replace"))
-    return tuple(found)
-
-
 def _is_commit_id(value: str) -> bool:
     """Return whether ``value`` is a full lower-case SHA-1 commit id."""
     return len(value) == 40 and set(value) <= _HEX40
@@ -223,15 +161,76 @@ class CommittedTree:
         """Return whether the head names a branch without a commit."""
         return not self.revision
 
+    @cached_property
+    def _objects(self) -> dict[str, tuple[bytes, str]]:
+        """Return the Git file mode and the object of each tracked path."""
+        return _list_tree(self.runner, self.path, self.revision) if self.revision else {}
+
+    @cached_property
+    def _contents(self) -> dict[str, bytes]:
+        """Hold the bytes of each object that was read; an object never changes."""
+        return {}
+
+    def read_ahead(self, paths: Iterable[str]) -> None:
+        """Read several tracked files at once, for the calls that ask for them afterwards.
+
+        A path that is not tracked, a submodule and a file that is too large for one read
+        are left to those calls, which answer or refuse as they do without this one.
+
+        Parameters
+        ----------
+        paths : Iterable[str]
+            Paths of the repository.
+
+        Raises
+        ------
+        RepositoryError
+            When Git fails, does not hold one of the files, or gives other bytes than the
+            tree names.
+        """
+        wanted = {
+            self._objects[path][1]
+            for path in paths
+            if path in self._objects and path not in self.gitlinks
+        } - self._contents.keys()
+        if len(wanted) < 2 or not self.runner.takes_input:
+            return
+        try:
+            self._contents.update(
+                read_git_blobs(
+                    self.runner,
+                    self.path,
+                    self.path,
+                    sorted(wanted),
+                    object_format="sha1",
+                    maximum_blob=MAX_GROUP_BYTES,
+                    charge=lambda _size: None,
+                    leave_larger=True,
+                )
+            )
+        except (RuntimeError, ValueError) as error:
+            raise RepositoryError(f"git cat-file failed in {self.path}: {error}") from error
+
+    def _tracked_bytes(self, relative: str) -> bytes:
+        """Return the bytes of a tracked file or link, which Git is asked for once."""
+        name = self._objects[relative][1]
+        if name not in self._contents:
+            _code, data = _run(self.runner, self.path, "show", f"{self.revision}:{relative}")
+            if git_blob_identity(data, "sha1") != name:
+                raise RepositoryError(
+                    f"git show gave other bytes of {relative} than the tree names"
+                )
+            self._contents[name] = data
+        return self._contents[name]
+
     def show(self, relative: str) -> str:
         """Return the text of a tracked file at the revision.
 
         An untracked path, a submodule gitlink and any path of an unborn head read as ``""``.
         """
-        if self.unborn_head or relative not in self.files or relative in self.gitlinks:
+        if relative not in self._objects or relative in self.gitlinks:
             return ""
-        _code, data = _run(self.runner, self.path, "show", f"{self.revision}:{relative}")
-        return data.decode("utf-8", errors="replace")
+        return self._tracked_bytes(relative).decode("utf-8", errors="replace")
 
     def blob(self, relative: str) -> bytes | None:
         """Return the exact bytes of a regular file at the revision, or ``None`` when absent.
@@ -255,34 +254,21 @@ class CommittedTree:
             or any(segment in {"", ".", ".."} for segment in segments)
         ):
             raise RepositoryError(f"{relative!r} is not a plain repository path")
-        if self.unborn_head:
+        if relative not in self._objects:
+            if any(path.startswith(f"{relative}/") for path in self._objects):
+                raise RepositoryError(f"{relative} is not a regular file (mode 040000)")
             return None
-        _code, listing = _run(
-            self.runner,
-            self.path,
-            "--literal-pathspecs",
-            "ls-tree",
-            "-z",
-            self.revision,
-            "--",
-            relative,
-        )
-        entries = [entry for entry in listing.split(b"\0") if entry]
-        named = [entry for entry in entries if entry.partition(b"\t")[2] == relative.encode()]
-        if not named:
-            return None
-        mode, _kind, oid = named[0].partition(b"\t")[0].split(b" ")
+        mode = self._objects[relative][0]
         if mode not in {b"100644", b"100755"}:
             raise RepositoryError(f"{relative} is not a regular file (mode {mode.decode()})")
-        _code, data = _run(self.runner, self.path, "cat-file", "blob", oid.decode())
-        return data
+        return self._tracked_bytes(relative)
 
     def commit_record(self) -> CommitRecord:
         """Return the revision's committer time, the identities that made it and its signatures.
 
         The identities are the author's and the committer's names and email
         addresses and every identity the message names as a maker (see
-        :func:`_message_identities`), each as the commit records it.
+        :func:`message_identities`), each as the commit records it.
 
         Returns
         -------
@@ -306,12 +292,12 @@ class CommittedTree:
             self.revision,
         )
         committed_at, *identities, message = data.decode("utf-8", errors="replace").split("\0", 5)
-        identities.extend(_message_identities(message))
+        identities.extend(message_identities(message))
         _code, commit_object = _run(self.runner, self.path, "cat-file", "commit", self.revision)
         return CommitRecord(
             committed_at=datetime.fromisoformat(committed_at),
             identities=frozenset(item.strip() for item in identities if item.strip()),
-            signatures=_signatures(commit_object),
+            signatures=commit_signatures(commit_object),
         )
 
     def release_tags(self) -> dict[str, str]:
@@ -528,6 +514,8 @@ class CommittedTree:
             The blob's bytes, undecoded, or ``None`` when the commit is not held or
             the path names no blob in it.
         """
+        if commit == self.revision and relative in self._objects:
+            return None if relative in self.gitlinks else self._tracked_bytes(relative)
         if not self.contains_commit(commit):
             return None
         code, data = _run(
@@ -639,11 +627,12 @@ def resolve_committed_revision(runner: GitRunner, path: Path) -> str:
     return _resolve_head(runner, _repository_root(runner, path))
 
 
-def _list_tree(runner: GitRunner, root: Path, revision: str) -> dict[str, bytes]:
-    """Return the tracked paths at ``revision`` in tree order, each with its Git file mode."""
+def _list_tree(runner: GitRunner, root: Path, revision: str) -> dict[str, tuple[bytes, str]]:
+    """Return the tracked paths at ``revision`` in tree order, with their mode and object."""
     _code, listing = _run(runner, root, "ls-tree", "-rz", revision)
     entries = (entry.partition(b"\t") for entry in listing.split(b"\0") if entry)
-    return {os.fsdecode(name): meta.split(b" ")[0] for meta, _tab, name in entries}
+    found = {os.fsdecode(name): meta.split(b" ") for meta, _tab, name in entries}
+    return {name: (mode, item.decode("ascii")) for name, (mode, _kind, item) in found.items()}
 
 
 def read_committed_tree(
@@ -686,14 +675,14 @@ def read_committed_tree(
         if code != 0:
             raise RepositoryError(f"pinned revision {revision} is not a commit of {name}")
         resolved = revision
-    modes = _list_tree(runner, root, resolved) if resolved else {}
+    listed = _list_tree(runner, root, resolved) if resolved else {}
     return CommittedTree(
         name=name,
         path=root,
         kind=kind,
         revision=resolved,
-        files=tuple(modes),
+        files=tuple(listed),
         runner=runner,
-        gitlinks=frozenset(name for name, mode in modes.items() if mode == b"160000"),
-        symlinks=frozenset(name for name, mode in modes.items() if mode == b"120000"),
+        gitlinks=frozenset(name for name, (mode, _item) in listed.items() if mode == b"160000"),
+        symlinks=frozenset(name for name, (mode, _item) in listed.items() if mode == b"120000"),
     )

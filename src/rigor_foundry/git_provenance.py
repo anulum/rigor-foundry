@@ -362,6 +362,8 @@ class GitRunner:
     revalidates the pathname after completion.
     """
 
+    takes_input: Final = os.name != "nt"  # The native runner of Windows gives no input.
+
     def __init__(self, policy: GitTrustPolicy | None = None) -> None:
         """Resolve and attest one executable under ``policy``."""
         self.policy = policy or GitTrustPolicy()

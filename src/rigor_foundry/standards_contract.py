@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — the evidence contract of one standards control
@@ -50,7 +50,8 @@ from .standard_pack import ControlDefinition
 from .standards_assessment import AdapterLocks, AssessmentSubject, SignedAssessment
 from .standards_evidence import Finding
 from .standards_reviewer_roster import Makers, ReviewerRoster
-from .tier0_repository import CommitRecord, CommittedTree, RepositoryError
+from .tier0_commit_record import CommitRecord
+from .tier0_repository import CommittedTree, RepositoryError
 from .verification_policy import OfflineTrustPolicy
 
 PINNED_REVIEWER_ROSTER_SHA256: Final[str | None] = None

@@ -17,7 +17,9 @@ from typing import Final
 from .git_provenance import GitRunner
 
 MAX_GROUP_BYTES: Final = 8 * 1024 * 1024
-"""Bytes of the blobs that one answer of Git holds, unless a single one is larger."""
+"""Bytes of the blobs that one answer of Git holds, unless a single one is larger.
+
+The line before each blob and the line end after it come on top of this."""
 
 
 def git_blob_identity(payload: bytes, object_format: str) -> str:
@@ -37,11 +39,13 @@ def read_git_blobs(
     object_format: str,
     maximum_blob: int,
     charge: Callable[[int], None],
+    leave_larger: bool = False,
 ) -> Iterator[tuple[str, bytes]]:
     """Yield each blob once, in the order in which its identity first comes.
 
-    Git names the size of every blob first. The blobs are then read in groups whose answers
-    have a length that is known before, so no answer can be larger than what was charged.
+    Git names the size of every blob first, in an answer whose length is limited by the
+    number of names and charged after it was read. The blobs are then read in groups whose
+    answers have a length that is known, and charged, before they are read.
 
     Parameters
     ----------
@@ -58,7 +62,9 @@ def read_git_blobs(
     maximum_blob : int
         Largest accepted blob.
     charge : Callable[[int], None]
-        Counts bytes of output before they are read, and refuses when there are too many.
+        Counts bytes of output, and refuses when there are too many.
+    leave_larger : bool, default=False
+        Leave out a blob that is too large, for a caller that reads it in another way.
 
     Yields
     ------
@@ -68,8 +74,8 @@ def read_git_blobs(
     Raises
     ------
     ValueError
-        If an object is missing or no blob, is too large, or has other bytes than its
-        identity says.
+        If an object is missing or no blob, is too large and not left out, or has other
+        bytes than its identity says.
     """
     names = list(dict.fromkeys(identities))
 
@@ -93,16 +99,21 @@ def read_git_blobs(
         raise ValueError("Git does not describe each blob that was asked for")
     group: list[str] = []
     answers: list[int] = []
+    held = 0
     for name, line in zip(names, lines, strict=True):
         size = _blob_size(name, line)
+        if size > maximum_blob and leave_larger:
+            continue
         if size > maximum_blob:
             raise ValueError("a baseline blob exceeds the byte budget of one source")
-        if group and sum(answers) + size > MAX_GROUP_BYTES:
+        if group and held + size > MAX_GROUP_BYTES:
             yield from _group(ask, group, answers, object_format, charge)
-            group, answers = [], []
+            group, answers, held = [], [], 0
         group.append(name)
         answers.append(size)
-    yield from _group(ask, group, answers, object_format, charge)
+        held += size
+    if group:
+        yield from _group(ask, group, answers, object_format, charge)
 
 
 def _blob_size(name: str, line: str) -> int:

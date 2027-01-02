@@ -100,6 +100,32 @@ def test_large_blobs_are_read_in_groups_and_none_starts_nothing(tmp_path: Path) 
     assert log.read_text(encoding="utf-8") == ""
 
 
+def test_a_blob_that_is_too_large_can_be_left_out(tmp_path: Path) -> None:
+    """The others are read; when none is left Git is not asked for an empty group."""
+    repository = GitRepository.create(tmp_path / "repository")
+    names = []
+    for number, content in enumerate((b"12345", b"123", b"123456")):
+        file = repository.write_bytes(f"file{number}", content)
+        names.append(repository.git_command("hash-object", "-w", str(file)).stdout.strip())
+
+    def read(maximum: int) -> list[bytes]:
+        """Read what is not larger."""
+        found = read_git_blobs(
+            GitRunner(),
+            repository.root,
+            repository.root,
+            names,
+            object_format="sha1",
+            maximum_blob=maximum,
+            charge=_free,
+            leave_larger=True,
+        )
+        return [payload for _name, payload in found]
+
+    assert read(5) == [b"12345", b"123"]
+    assert read(2) == []
+
+
 def test_an_object_that_is_no_blob_or_too_large_is_refused(tmp_path: Path) -> None:
     """Nothing is read before every size is known."""
     repository = GitRepository.create(tmp_path / "repository")

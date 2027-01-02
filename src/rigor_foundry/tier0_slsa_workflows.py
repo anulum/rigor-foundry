@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Tier 0 v2 SLSA Build L3 signer workflows
@@ -193,7 +193,9 @@ def matching_l3_signer_workflows(tree: CommittedTree, tag: str) -> list[tuple[st
         policy entry can establish.
     """
     matches: list[tuple[str, str]] = []
-    for path in filter(_WORKFLOW_FILE.fullmatch, tree.files):
+    workflows = [*filter(_WORKFLOW_FILE.fullmatch, tree.files)]
+    tree.read_ahead(workflows)
+    for path in workflows:
         caller = parse_workflow(tree.show(path))
         if not caller.triggers - {"workflow_call"}:
             continue

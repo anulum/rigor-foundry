@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — tests for who made a commit and when
@@ -20,8 +20,8 @@ from repository_audit_git_repository import GitRepository
 from standards_contract_support import commit_at, ssh_key_file
 
 from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.tier0_commit_record import AUTHORSHIP_TRAILERS
 from rigor_foundry.tier0_repository import (
-    AUTHORSHIP_TRAILERS,
     RepoKind,
     RepositoryError,
     read_committed_tree,

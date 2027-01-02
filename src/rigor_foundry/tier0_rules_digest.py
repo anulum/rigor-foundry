@@ -36,6 +36,7 @@ RULE_MODULES: Final = (
     "standards_release_records",
     "standards_release_workflow",
     "tier0_commit_hooks",
+    "tier0_commit_record",
     "tier0_core_evidence",
     "tier0_core_languages",
     "tier0_generated_pages",

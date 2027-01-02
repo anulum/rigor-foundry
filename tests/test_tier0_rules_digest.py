@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — tests of the digest of the tier0-audit rules
@@ -24,6 +24,7 @@ EVALUATED = (
 """What the audit calls for an answer; the last one says which tags start the release rows."""
 GIT_LAYER = {
     "audit_primitives",
+    "git_blobs",
     "git_isolation",
     "git_provenance",
     "stable_reads",
