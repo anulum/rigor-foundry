@@ -8,7 +8,7 @@ Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — unreleased change
 -->
 
-- A TOML file whose values are nested more deeply than Python follows them counts as malformed.
-  One such `pyproject.toml`, `Cargo.toml` or lock file used to end `rigor scan`,
-  `rigor lockfile-integrity` and `rigor tier0-audit` with "maximum recursion depth exceeded",
-  without a result and without the name of the file.
+- A TOML file whose tables and arrays are nested deeper than 128 levels counts as malformed; each
+  part of a dotted key is a level. One such `pyproject.toml`, `Cargo.toml` or lock file used to end
+  `rigor scan`, `rigor lockfile-integrity` and `rigor tier0-audit` with "maximum recursion depth
+  exceeded" or "Stack overflow", without a result and without the name of the file.

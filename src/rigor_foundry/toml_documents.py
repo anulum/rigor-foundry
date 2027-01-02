@@ -10,7 +10,10 @@
 from __future__ import annotations
 
 import tomllib
-from typing import Any
+from typing import Any, Final
+
+_DEEPEST: Final = 128
+"""More levels than any real document has, and few enough for every reader of its values."""
 
 
 def parse_toml(text: str) -> dict[str, Any]:
@@ -29,10 +32,21 @@ def parse_toml(text: str) -> dict[str, Any]:
     Raises
     ------
     ValueError
-        If the text is not TOML, or if its values or the parts of a key are nested more deeply
-        than the parser of Python follows them.
+        If the text is not TOML, or if its tables and arrays are nested deeper than 128 levels.
+        Each part of a dotted key is a table, and Python's parser reads any number of them.
     """
     try:
-        return tomllib.loads(text)
+        document = tomllib.loads(text)
     except RecursionError:
         raise ValueError("the TOML document is nested too deeply") from None
+    level: list[Any] = [document]
+    for _ in range(_DEEPEST):
+        level = [
+            inner
+            for outer in level
+            for inner in (outer.values() if isinstance(outer, dict) else outer)
+            if isinstance(inner, dict | list)
+        ]
+        if not level:
+            return document
+    raise ValueError("the TOML document is nested too deeply")
