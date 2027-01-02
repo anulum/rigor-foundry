@@ -23,7 +23,7 @@ NATIVE_METADATA_ENV = {
 NATIVE_METADATA_DOWNLOAD = {
     "uses": "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
     "with": {
-        "name": f"native-python-ordinary-win32-{PRIMARY_PYTHON}-${{{{ github.run_attempt }}}}",
+        "name": "native-python-ordinary-win32-${{ matrix.python-version }}-${{ github.run_attempt }}",
         "path": "${{ runner.temp }}/rigor-native-windows",
     },
 }
@@ -168,15 +168,16 @@ NATIVE_QUALITY_STEP = {
     "name": "Qualify complete native tools and maintained tests",
     "shell": "bash",
     "env": NATIVE_METADATA_ENV,
-    "run": """python -m pytest tests/test_run_native_tests.py tests/test_native_test_evidence.py tests/test_pytest_native_tests.py tests/test_native_coverage.py tests/test_native_test_profiles.py tests/test_ordinary_coverage.py tests/test_native_coverage_ownership.py tests/test_native_observation_identity.py --cov=tools.run_native_tests --cov=tools.native_test_evidence --cov=tools.pytest_native_tests --cov=tools.native_coverage --cov=test_run_native_tests --cov=test_native_test_evidence --cov=test_pytest_native_tests --cov=test_native_coverage --cov=tools.native_test_profiles --cov=tools.ordinary_coverage --cov=test_native_test_profiles --cov=test_ordinary_coverage --cov=test_native_coverage_ownership --cov=test_native_observation_identity --cov-branch --cov-report=term-missing --cov-fail-under=100
-python -m tools.check_full_file_coverage --data-file .coverage tools/native_test_evidence.py tools/run_native_tests.py tools/pytest_native_tests.py tools/native_coverage.py tests/test_native_test_evidence.py tests/test_run_native_tests.py tests/test_pytest_native_tests.py tests/test_native_coverage.py tools/native_test_profiles.py tools/ordinary_coverage.py tests/test_native_test_profiles.py tests/test_ordinary_coverage.py tests/test_native_coverage_ownership.py tests/test_native_observation_identity.py
+    "run": """python -m pytest tests/test_run_native_tests.py tests/test_native_test_evidence.py tests/test_pytest_native_tests.py tests/test_native_coverage.py tests/test_native_hosted_evidence.py tests/test_native_test_profiles.py tests/test_ordinary_coverage.py tests/test_native_coverage_ownership.py tests/test_native_observation_identity.py --cov=tools.run_native_tests --cov=tools.native_test_evidence --cov=tools.pytest_native_tests --cov=tools.native_coverage --cov=test_run_native_tests --cov=test_native_test_evidence --cov=test_pytest_native_tests --cov=test_native_coverage --cov=test_native_hosted_evidence --cov=tools.native_test_profiles --cov=tools.ordinary_coverage --cov=test_native_test_profiles --cov=test_ordinary_coverage --cov=test_native_coverage_ownership --cov=test_native_observation_identity --cov-branch --cov-report=term-missing --cov-fail-under=100
+python -m tools.check_full_file_coverage --data-file .coverage tools/native_test_evidence.py tools/run_native_tests.py tools/pytest_native_tests.py tools/native_coverage.py tests/test_native_test_evidence.py tests/test_run_native_tests.py tests/test_pytest_native_tests.py tests/test_native_coverage.py tests/test_native_hosted_evidence.py tools/native_test_profiles.py tools/ordinary_coverage.py tests/test_native_test_profiles.py tests/test_ordinary_coverage.py tests/test_native_coverage_ownership.py tests/test_native_observation_identity.py
 """,
 }
-NATIVE_QUALITY_JOB = {
+NATIVE_QUALITY_JOB: dict[str, Any] = {
     "if": "${{ always() }}",
     "needs": ["native", "native-primary"],
     "runs-on": "ubuntu-24.04",
     "timeout-minutes": 15,
+    "strategy": {"fail-fast": False, "matrix": {"python-version": PYTHON_VERSIONS}},
     "env": {
         "PYTHONPATH": "${{ github.workspace }}/src",
         "NATIVE_RESULT": "${{ needs.native.result }}",
@@ -196,7 +197,7 @@ NATIVE_QUALITY_JOB = {
         {
             "uses": "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
             "with": {
-                "python-version": PRIMARY_PYTHON,
+                "python-version": "${{ matrix.python-version }}",
                 "cache": "pip",
                 "cache-dependency-path": "requirements/bootstrap.txt\nrequirements/test.txt\nrequirements/runtime.txt\n",
             },
@@ -249,7 +250,7 @@ python -m tools.check_full_file_coverage --data-file .coverage \
 
 
 def check_native_jobs(jobs: Mapping[str, Any]) -> None:
-    """Require full native production and qualification before exhaustive Linux shards.
+    """Require full native production and the job that qualifies what it recorded.
 
     Parameters
     ----------
@@ -260,8 +261,8 @@ def check_native_jobs(jobs: Mapping[str, Any]) -> None:
     Raises
     ------
     ValueError
-        A native producer, its qualification or the actual metadata download is
-        absent, selective, conditional or configured differently.
+        A native producer or its qualification is absent, selective, conditional or
+        configured differently.
     """
     if (
         jobs["native"] != NATIVE_JOB
@@ -269,8 +270,3 @@ def check_native_jobs(jobs: Mapping[str, Any]) -> None:
         or jobs["native-quality"] != NATIVE_QUALITY_JOB
     ):
         raise ValueError("incomplete native CI workflow contract")
-    if any(
-        jobs["test"]["steps"].count(step) != 1
-        for step in (NATIVE_METADATA_DOWNLOAD, PRIMARY_METADATA_DOWNLOAD)
-    ):
-        raise ValueError("missing native metadata producer input")

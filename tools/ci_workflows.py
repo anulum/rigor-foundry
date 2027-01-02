@@ -18,7 +18,7 @@ import yaml
 
 from rigor_foundry.workflow_yaml import parse_workflow_yaml
 from tools._repository import ROOT
-from tools.ci_native_workflows import NATIVE_METADATA_ENV, PRIMARY_PYTHON
+from tools.ci_native_workflows import PRIMARY_PYTHON
 from tools.ci_native_workflows import PYTHON_VERSIONS as PYTHON_VERSIONS
 from tools.workflow_hardening import HARDEN_RUNNER_STEP
 
@@ -128,7 +128,6 @@ SHARD_STEP = {
         "RIGOR_DOCUMENTATION_PYTHON": "${{ runner.temp }}/rigor-docs-venv/bin/python",
         "RIGOR_SARIF_SCHEMA_PATH": "${{ runner.temp }}/sarif-schema-2.1.0.json",
         "RIGOR_SECURITY_INSIGHTS_SCHEMA_PATH": "${{ runner.temp }}/security-insights-2.2.0.cue",
-        **NATIVE_METADATA_ENV,
     },
     "run": "python -m tools.run_test_shard --index ${{ matrix.shard }} "
     f'--count {SHARD_MACHINES} --together {SHARDS_TOGETHER} --random-order-seed "$GITHUB_RUN_ID"',

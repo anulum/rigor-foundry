@@ -17,6 +17,11 @@ partition starts, one `shard-plan` job writes one plan per interpreter
 (`rigor.test-shard-plan.v1`), and every partition of that interpreter reads it; no
 partition chooses its own modules.
 
+The partitions wait for that plan alone. The Windows and macOS jobs run beside them, and
+the union at the end needs all of them. The tests that read what the two Windows jobs have
+recorded are in `tests/test_native_hosted_evidence.py`. The `native-quality` job downloads
+both records and runs that file on every interpreter, each with the ordinary record of its own.
+
 - **Discovery.** The plan job finds the modules without importing them: every
   `tests/**/test_*.py`, minus the separately required primary modules and the
   conftest's literal `collect_ignore` names, which are the rules collection

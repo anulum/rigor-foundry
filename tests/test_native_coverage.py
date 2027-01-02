@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Native coverage input and path qualification
@@ -9,20 +9,13 @@
 
 from __future__ import annotations
 
-import json
-import os
 import shutil
-import subprocess
 import sys
-import warnings
 from pathlib import Path
 
-import coverage
 import pytest
-from hang_guard import HANG_GUARD_SECONDS
 from test_run_native_tests import completed_native as completed_native
 
-from tools._repository import ROOT
 from tools.native_coverage import native_coverage_inputs
 from tools.test_shard_evidence import digest, read_record
 
@@ -115,113 +108,3 @@ def test_incomplete_or_different_platform_inputs_are_refused(
         native_coverage_inputs(
             completed_native, directory, identity, platforms=platforms, expected_venue="local"
         )
-
-
-def test_real_windows_data_maps_every_original_package_and_test_arc(
-    tmp_path: Path,
-) -> None:
-    """Read genuine foreign data and map paths without altering any branch or context.
-
-    This metadata-only test does not merge different interpreter executions.
-    Local qualification can supply the exact retained source snapshot of an
-    earlier Windows producer; hosted CI supplies the current source and artifact.
-
-    Parameters
-    ----------
-    tmp_path : Path
-        Owned mapped database and copied Windows artifact allocation.
-    """
-    value = os.environ.get("RIGOR_NATIVE_WINDOWS_EVIDENCE_DIR")
-    assert value, "Actual complete Windows producer evidence must be supplied"
-    source = Path(os.environ.get("RIGOR_NATIVE_WINDOWS_SOURCE_ROOT", str(ROOT)))
-    original = Path(value)
-    record = read_record(original / "receipt.json")
-    assert record["platform"] == "win32" and record["venue"] in {"local", "github"}
-    identity = record["identity"]
-    environment = {
-        "GITHUB_REPOSITORY": identity["repository"],
-        "GITHUB_RUN_ID": identity["run_id"],
-        "GITHUB_RUN_ATTEMPT": identity["run_attempt"],
-        "GITHUB_SHA": identity["head"],
-    }
-    actual = json.loads(
-        subprocess.check_output(
-            [
-                sys.executable,
-                "-P",
-                "-c",
-                "import json,os;from pathlib import Path;"
-                "from tools.test_shard_evidence import source_identity;"
-                "print(json.dumps(source_identity(Path.cwd(),dict(os.environ))))",
-            ],
-            cwd=source,
-            env={
-                **os.environ,
-                **environment,
-                "PYTHONPATH": os.pathsep.join((str(source / "src"), str(source))),
-            },
-            text=True,
-            timeout=HANG_GUARD_SECONDS,
-        )
-    )
-    assert all(actual[name] == identity[name] for name in identity if name != "python")
-    assert (
-        subprocess.check_output(
-            ["git", "-C", str(source), "rev-parse", "HEAD"], text=True, timeout=HANG_GUARD_SECONDS
-        ).strip()
-        == identity["head"]
-    )
-    directory = tmp_path / "native"
-    artifact = shutil.copytree(original, directory / "win32")
-    before = digest(artifact / ".coverage")
-    inputs, packages, tests = native_coverage_inputs(
-        source,
-        directory,
-        identity,
-        platforms=("win32",),
-        expected_venue=record["venue"],
-    )
-    measured = coverage.Coverage(config_file=False, data_file=str(tmp_path / ".coverage"))
-    measured.set_option(
-        "paths",
-        {
-            "rigor_foundry": [str(source / "src/rigor_foundry"), *packages],
-            "native_tests": [str(source / "tests"), *tests],
-        },
-    )
-    raw = coverage.CoverageData(basename=str(artifact / ".coverage"))
-    raw.read()
-    try:
-        with warnings.catch_warnings(record=True) as emitted:
-            warnings.simplefilter("always")
-            measured.combine(data_paths=inputs, strict=True, keep=True)
-        assert not emitted
-        measured.save()
-        mapped = measured.get_data()
-        assert raw.has_arcs() and mapped.has_arcs()
-        assert raw.measured_contexts() == mapped.measured_contexts()
-        expected: dict[str, set[tuple[int, int]]] = {}
-        groups = {
-            record["package_root"]: source / "src/rigor_foundry",
-            record["source_root"] + "/src/rigor_foundry": source / "src/rigor_foundry",
-            record["source_root"] + "/tests": source / "tests",
-        }
-        for filename in raw.measured_files():
-            normalized = filename.replace("\\", "/")
-            matches = [
-                (prefix, target)
-                for prefix, target in groups.items()
-                if normalized.startswith(prefix + "/")
-            ]
-            assert len(matches) == 1
-            prefix, target = matches[0]
-            suffix = normalized.removeprefix(prefix + "/")
-            local = str((target / suffix).resolve(strict=True))
-            expected.setdefault(local, set()).update(raw.arcs(filename) or [])
-        assert len(expected) == len(raw.measured_files())
-        assert set(mapped.measured_files()) == set(expected)
-        assert all(set(mapped.arcs(name) or []) == arcs for name, arcs in expected.items())
-        assert digest(artifact / ".coverage") == before
-    finally:
-        raw.close(force=True)
-        measured.get_data().close(force=True)

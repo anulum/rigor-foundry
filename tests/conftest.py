@@ -10,13 +10,16 @@
 ``test_owner_mark_licences.py`` imports the REUSE library, and the tool that
 ``test_build_release_csaf.py`` runs needs ``jsonschema``. Only the quality lock
 (``requirements/ci.txt``) installs the two. ``test_lean_mutation_gate.py`` asks Lean, which
-only the workflow ``formal.yml`` installs. The exhaustive shards install the test locks and do
+only the workflow ``formal.yml`` installs. ``test_native_hosted_evidence.py`` reads what the
+Windows jobs of the same run have uploaded. The exhaustive shards install the test locks and do
 not collect these files. The quality job runs the first two by path after ``reuse lint``, the
-workflow for the proofs runs the third, and the quality job type-checks all of ``tests``.
+workflow for the proofs runs the third, the job ``native-quality`` runs the fourth, and the
+quality job type-checks all of ``tests``.
 """
 
 collect_ignore = [
     "test_build_release_csaf.py",
     "test_lean_mutation_gate.py",
+    "test_native_hosted_evidence.py",
     "test_owner_mark_licences.py",
 ]

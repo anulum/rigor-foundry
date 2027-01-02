@@ -350,10 +350,10 @@ is read, the consumer checks database file and context metadata for reserved
 owners. Linux ordinary shards exclude those modules before collection imports;
 they remain mandatory in the separate primary acceptance job.
 
-Native tooling qualification consumes two distinct Windows Python 3.12 artifacts:
-`RIGOR_NATIVE_PRIMARY_EVIDENCE_DIR` names the primary artifact and
-`RIGOR_NATIVE_WINDOWS_EVIDENCE_DIR` names the ordinary artifact. They must never
-point at the same producer. A retained older ordinary artifact also needs its
+Native tooling qualification runs on every supported interpreter and consumes two distinct
+Windows artifacts: `RIGOR_NATIVE_PRIMARY_EVIDENCE_DIR` names the primary artifact of Python
+3.12 and `RIGOR_NATIVE_WINDOWS_EVIDENCE_DIR` names the ordinary artifact of the interpreter
+itself. They must never point at the same producer. A retained older ordinary artifact also needs its
 exact source checkout through `RIGOR_NATIVE_WINDOWS_SOURCE_ROOT`, and must meet
 the current versioned receipt contract. Local ordinary receipts retain their
 local venue; hosted admission requires the GitHub venue and current run identity.

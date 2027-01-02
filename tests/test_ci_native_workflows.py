@@ -18,7 +18,11 @@ import pytest
 from hang_guard import HANG_GUARD_SECONDS
 
 from tools._repository import ROOT
-from tools.ci_native_workflows import NATIVE_WHOLE_FILE_STEP, check_native_jobs
+from tools.ci_native_workflows import (
+    NATIVE_QUALITY_JOB,
+    NATIVE_WHOLE_FILE_STEP,
+    check_native_jobs,
+)
 from tools.ci_workflows import ci_jobs, read_workflow
 from tools.native_test_profiles import DARWIN_TEST_FILES
 from tools.workflow_hardening import HARDEN_RUNNER_STEP
@@ -44,7 +48,14 @@ def test_actual_native_workflow_passes_the_public_graph_guard() -> None:
         actual["native"]["steps"][4]["run"] == "python -m tools.run_native_tests --role ordinary"
     )
     assert actual["native-quality"]["needs"] == ["native", "native-primary"]
-    assert actual["test"]["needs"] == ["native", "native-primary", "shard-plan"]
+    assert (
+        actual["native-quality"]["strategy"]["matrix"]["python-version"]
+        == (matrix["python-version"])
+    )
+    # The suite starts beside the Windows and macOS jobs, and none of its tests reads their work.
+    for name in ("test", "test-types"):
+        assert actual[name]["needs"] == ["shard-plan"]
+        assert all("native-python-" not in str(step) for step in actual[name]["steps"])
     assert actual["test"]["strategy"]["matrix"]["shard"] == list(range(4))
     assert actual["test-coverage"]["needs"] == [
         "native",
@@ -64,8 +75,8 @@ def test_changed_native_job_or_consumer_input_is_refused(case: str) -> None:
     Parameters
     ----------
     case : str
-        Selective producer, missing provenance exercise, skipped qualification
-        or missing metadata dependency.
+        Selective producer, missing provenance exercise, skipped qualification, or an
+        artifact that the qualifying job does not download.
     """
     jobs = copy.deepcopy(read_workflow(ROOT / ".github/workflows/ci-tests.yml")["jobs"])
     if case == "producer":
@@ -83,16 +94,17 @@ def test_changed_native_job_or_consumer_input_is_refused(case: str) -> None:
     elif case == "qualification":
         jobs["native-quality"]["if"] = "${{ false() }}"
     else:
-        jobs["test"]["steps"] = [
+        jobs["native-quality"]["steps"] = [
             step
-            for step in jobs["test"]["steps"]
+            for step in jobs["native-quality"]["steps"]
             if step.get("with", {}).get("name")
             != (
                 "native-python-primary-win32-3.12.16-${{ github.run_attempt }}"
                 if case == "primary-metadata"
-                else "native-python-ordinary-win32-3.12.16-${{ github.run_attempt }}"
+                else "native-python-ordinary-win32-${{ matrix.python-version }}-${{ github.run_attempt }}"
             )
         ]
+        assert len(jobs["native-quality"]["steps"]) == len(NATIVE_QUALITY_JOB["steps"]) - 1
     with pytest.raises(ValueError):
         check_native_jobs(jobs)
 
