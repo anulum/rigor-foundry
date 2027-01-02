@@ -34,6 +34,13 @@ each of them an empty command. A repository with more than 1,000 such settings i
 - A caller that asks Git for a patch passes `--no-ext-diff` and `--no-textconv`. No command of
   RigorFoundry asks for one.
 
+Git runs a command such as `git status` again in every submodule that is checked out, and there
+again. When a submodule leads back to a folder in which Git has been, for example through a link
+to `.`, this never ends by itself: each process waits for the next one until the system allows no
+more. The runner walks the submodules first. Before such a command starts, it refuses a
+repository in which one leads back, in which they are nested deeper than 32 levels, or that has
+2,000 of them or more.
+
 A command of its own hashes the program twice, which takes longer than most commands.
 `with runner.series():` hashes it once before and once after all commands of the block.
 

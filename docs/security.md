@@ -18,7 +18,8 @@ and archive members as adversarial input.
   runner disables repository-local filesystem monitors and redirects hooks and
   signature programs to a reserved absent path under the trust root. It also
   switches off every content filter that the repository or a submodule configures and
-  opens no connection for a missing object
+  opens no connection for a missing object. A repository whose submodules lead back to a
+  folder in which Git has been is refused, because Git would start itself without an end
   ([Git command provenance](git-provenance.md)). The declared trust root must
   itself be protected from untrusted writers; an occupied reserved hook path
   fails closed.

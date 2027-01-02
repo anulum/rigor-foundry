@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — programs that the configuration of a repository names
@@ -19,6 +19,11 @@ its environment, which Git hands on to the commands that it runs inside a submod
   clone makes Git fetch it, with the program that the configuration names for the connection.
   No command here may open a connection. Only an explicit ``fetch`` may read a file. Git from
   2.45 on does not even try to fetch a missing object.
+
+Git itself runs such a command again in every submodule that is checked out, and there again. A
+submodule that leads back to a folder in which Git has been, for example a link to ``.``, makes
+that a chain of processes without an end. The submodules are walked before, and a repository
+with such a submodule, or with submodules that are nested too deeply, is refused.
 """
 
 from __future__ import annotations
@@ -62,8 +67,8 @@ _READS_NO_FILE: Final = frozenset(
     }
 )
 """Commands that neither compare nor write a file of the worktree."""
-_COMPARES: Final = re.compile(r"--m|-[^-]*m")
-"""The option with which ``ls-files`` compares files, shortened or joined with others too."""
+_COMPARES: Final = re.compile(r"--m|--rec|-[^-]*m")
+"""The options with which ``ls-files`` compares files or enters submodules, in every short form."""
 _OPTIONS_WITH_A_VALUE: Final = frozenset(
     {"-C", "-c", "--attr-source", "--config-env", "--git-dir", "--namespace", "--work-tree"}
 )
@@ -71,6 +76,10 @@ NO_CONNECTION: Final = MappingProxyType({"GIT_ALLOW_PROTOCOL": "", "GIT_NO_LAZY_
 """The environment in which no command fetches anything."""
 _MOST_SETTINGS: Final = 1000
 """More settings than any real repository has; the environment of a process is bounded."""
+_DEEPEST_SUBMODULE: Final = 32
+"""More levels than any real repository has; Git holds a process for each of them at once."""
+_MOST_SUBMODULES: Final = 2000
+"""More than any known repository has; each of them costs several starts of Git."""
 
 
 def isolated(cwd: Path, arguments: tuple[str, ...], query: GitQuery) -> dict[str, str]:
@@ -95,7 +104,8 @@ def isolated(cwd: Path, arguments: tuple[str, ...], query: GitQuery) -> dict[str
     Raises
     ------
     RuntimeError
-        If the filters cannot be read, or if there are too many of them.
+        If the filters or the submodules cannot be read, if there are too many of them, or if
+        Git would not come to an end in the submodules.
     """
     options, command, rest = _split(arguments)
     environment = {"GIT_ALLOW_PROTOCOL": "file"} if command == "fetch" else {}
@@ -138,7 +148,11 @@ def _reads_files(command: str, rest: tuple[str, ...]) -> bool:
 def _worktrees(
     cwd: Path, options: tuple[str, ...], query: GitQuery
 ) -> Iterator[tuple[Path, tuple[str, ...]]]:
-    """Yield the folder of the command and every checked-out submodule that Git would enter."""
+    """Yield the folder of the command and every checked-out submodule that Git would enter.
+
+    What Git does in a submodule depends on its folder alone. So a folder that comes a second
+    time would come without an end, or as often as the links to it multiply.
+    """
     yield cwd, options
     settings = tuple(
         item
@@ -146,28 +160,40 @@ def _worktrees(
         if options[index] == "-c"
         for item in options[index : index + 2]
     )
-    pending = [(cwd, options)]
+    pending = [(cwd, options, 0)]
     seen: set[tuple[int, int]] = set()
     while pending:
-        place, place_options = pending.pop()
+        place, place_options, depth = pending.pop()
         top = query(place, *place_options, "rev-parse", "--show-toplevel")
         if top.returncode != 0:
             continue
         root = Path(os.fsdecode(top.stdout.removesuffix(b"\n")))
+        if depth == 0:
+            seen.add(_folder(root))
         staged = query(
             place, *place_options, "ls-files", "--stage", "-z", "--full-name", "--", ":/"
         )
         if staged.returncode != 0:
             raise RuntimeError("Git cannot read which submodules the repository has")
-        for entry in staged.stdout.split(b"\0"):
-            if not entry.startswith(b"160000 "):
-                continue
-            submodule = root / os.fsdecode(entry.partition(b"\t")[2])
-            if not os.path.lexists(submodule / ".git"):
-                continue
-            metadata = submodule.stat()
-            if (metadata.st_dev, metadata.st_ino) in seen:
-                continue
-            seen.add((metadata.st_dev, metadata.st_ino))
+        entries = (item for item in staged.stdout.split(b"\0") if item.startswith(b"160000 "))
+        # A submodule in a conflict stands in the index up to three times.
+        names = dict.fromkeys(entry.partition(b"\t")[2] for entry in entries)
+        folders = [root / os.fsdecode(name) for name in names]
+        checked_out = [folder for folder in folders if (folder / ".git").exists()]
+        if len(seen) + len(checked_out) > _MOST_SUBMODULES:
+            raise RuntimeError(f"the repository has {_MOST_SUBMODULES} submodules or more")
+        for submodule in checked_out:
+            folder = _folder(submodule)
+            if folder in seen:
+                raise RuntimeError("a submodule leads back to a folder in which Git has been")
+            if depth == _DEEPEST_SUBMODULE:
+                raise RuntimeError(f"submodules are nested deeper than {depth} levels")
+            seen.add(folder)
             yield submodule, settings
-            pending.append((submodule, settings))
+            pending.append((submodule, settings, depth + 1))
+
+
+def _folder(path: Path) -> tuple[int, int]:
+    """Return what makes a folder the same one under every name."""
+    metadata = path.stat()
+    return metadata.st_dev, metadata.st_ino

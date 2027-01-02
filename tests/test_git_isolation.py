@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — programs that an audited repository names
@@ -19,7 +19,7 @@ from repository_audit_git_repository import GitRepository
 
 from rigor_foundry.git_inventory import load_git_inventory
 from rigor_foundry.git_isolation import isolated
-from rigor_foundry.git_provenance import GitRunner
+from rigor_foundry.git_provenance import GitRunner, GitTrustPolicy
 from rigor_foundry.scanner import scan_repository
 
 _STATUS = ("status", "--porcelain=v1", "-z")
@@ -299,20 +299,135 @@ def test_the_trust_of_a_folder_holds_for_its_submodules(tmp_path: Path) -> None:
     assert isolated(outer.root, ("status",), of_somebody_else) == {}
 
 
-def test_a_submodule_that_leads_back_is_entered_once(tmp_path: Path) -> None:
-    """A repository that names itself as its submodule, also through a link, ends."""
-    program, marker = _program(tmp_path)
+def _link_submodules(repository: GitRepository, *names: str) -> None:
+    """Enter submodules into the index, whatever is at their paths."""
+    head = repository.git_command("rev-parse", "HEAD").stdout.strip()
+    for name in names:
+        repository.git_command("update-index", "--add", "--cacheinfo", f"160000,{head},{name}")
+
+
+def _leads_back(repository: GitRepository, kind: str) -> None:
+    """Make a submodule in which Git would begin again with a folder it has been in."""
+    root = repository.root
+    if kind == "a link to the repository":
+        (root / "link").symlink_to(".")
+        _link_submodules(repository, "link")
+        return
+    if kind == "a worktree that is the repository":
+        part = _repository(root / "part")
+        _link_submodules(part, "part")
+        part.git_command("config", "core.worktree", str(root))
+        _link_submodules(repository, "part")
+        return
+    (root / "part").mkdir()
+    (root / "part/.git").write_text("gitdir: ../.git\n", encoding="utf-8")
+    _link_submodules(repository, "part")
+    if kind == "another folder with the same Git folder":
+        (root / "part/part").symlink_to("..")
+        return
+    (root / "also").symlink_to("part")
+    _link_submodules(repository, "also")
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "a link to the repository",
+        "another folder with the same Git folder",
+        "two names of one submodule",
+        "a worktree that is the repository",
+    ],
+)
+def test_a_submodule_that_leads_back_is_refused(tmp_path: Path, kind: str) -> None:
+    """Git would start itself again and again, so the command is never started.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Where the repository and the log of the starts are.
+    kind : str
+        How the submodule leads back.
+    """
+    repository = _repository(tmp_path / "repository")
+    log = tmp_path / "starts"
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    (tools / "git").write_text(
+        f"#!/bin/sh\necho \"$*\" >> '{log}'\nexec '{repository.git}' \"$@\"\n", encoding="utf-8"
+    )
+    (tools / "git").chmod(0o755)
+    runner = GitRunner(GitTrustPolicy(trusted_roots=(str(tools),)))
+    assert runner.run(repository.root, *_STATUS).returncode == 0
+    assert log.read_text(encoding="utf-8").count("status --porcelain=v1 -z\n") == 1
+    _leads_back(repository, kind)
+    log.write_text("", encoding="utf-8")
+    for command in (_STATUS, ("ls-files", "--recurse-submodules"), ("ls-files", "--rec", "-z")):
+        with pytest.raises(RuntimeError, match="leads back to a folder in which Git has been"):
+            runner.run(repository.root, *command)
+    starts = log.read_text(encoding="utf-8")
+    assert " rev-parse --show-toplevel\n" in starts
+    assert "status --porcelain" not in starts
+    assert " --rec" not in starts
+
+
+def test_submodules_are_entered_down_to_a_fixed_depth(tmp_path: Path) -> None:
+    """Git holds a process for each level, so a chain of folders has an end as well."""
+    repository = _repository(tmp_path / "repository")
+    _link_submodules(repository, "s")
+    folder = repository.root
+    for _level in range(32):
+        folder /= "s"
+        folder.mkdir()
+        (folder / ".git").write_text(f"gitdir: {repository.root}/.git\n", encoding="utf-8")
+    assert GitRunner().run(repository.root, *_STATUS).stdout == b"AM s\0"
+    (folder / "s").mkdir()
+    (folder / "s/.git").write_text(f"gitdir: {repository.root}/.git\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="submodules are nested deeper than 32 levels"):
+        GitRunner().run(repository.root, *_STATUS)
+
+
+def test_more_submodules_than_any_repository_has_are_refused(tmp_path: Path) -> None:
+    """Each of them costs several starts of Git, so they are counted before the first one."""
     repository = _repository(tmp_path / "repository")
     head = repository.git_command("rev-parse", "HEAD").stdout.strip()
+    names = [f"s{number:04d}" for number in range(2000)]
+    for name in names:
+        (repository.root / name).mkdir()
+        (repository.root / name / ".git").write_text("gitdir: ../.git\n", encoding="utf-8")
+    subprocess.run(
+        [repository.git, "update-index", "--index-info"],
+        cwd=repository.root,
+        input="".join(f"160000 {head}\t{name}\n" for name in names).encode(),
+        check=True,
+    )
+    with pytest.raises(RuntimeError, match="the repository has 2000 submodules or more"):
+        GitRunner().run(repository.root, *_STATUS)
+
+
+def test_a_submodule_without_its_git_folder_is_not_entered(tmp_path: Path) -> None:
+    """Git looks behind a link, so one that leads nowhere is no submodule for it."""
+    repository = _repository(tmp_path / "repository")
     (repository.root / "part").mkdir()
-    (repository.root / "part/.git").write_text("gitdir: ../.git\n", encoding="utf-8")
-    (repository.root / "part/up").symlink_to("..")
-    (repository.root / "up").symlink_to(".")
-    (repository.root / "link").symlink_to(".")
-    for name in ("part", "link", "gone", "up/part"):
-        repository.git_command("update-index", "--add", "--cacheinfo", f"160000,{head},{name}")
-    _names_a_program(repository, program)
-    GitRunner().run(repository.root, *_STATUS, check=False)
+    (repository.root / "part/.git").symlink_to("gone")
+    _link_submodules(repository, "part", "absent")
+    assert GitRunner().run(repository.root, *_STATUS).stdout == b"AD absent\0A  part\0"
+
+
+def test_a_submodule_in_a_conflict_is_one_submodule(tmp_path: Path) -> None:
+    """The index names it once for each side, and a filter of it still does not run."""
+    program, marker = _program(tmp_path)
+    repository = _repository(tmp_path / "repository")
+    part = _submodule(repository, _repository(tmp_path / "source"), "part")
+    head = part.git_command("rev-parse", "HEAD").stdout.strip()
+    sides = "".join(f"160000 {head} {stage}\tpart\n" for stage in (1, 2, 3))
+    subprocess.run(
+        [repository.git, "update-index", "--index-info"],
+        cwd=repository.root,
+        input=f"0 {'0' * 40}\tpart\n{sides}".encode(),
+        check=True,
+    )
+    _names_a_program(part, program)
+    assert GitRunner().run(repository.root, *_STATUS).stdout == b"UU part\0"
     assert not marker.exists()
 
 
