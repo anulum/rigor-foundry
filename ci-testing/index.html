@@ -3056,7 +3056,7 @@ read, and a comment that switches Vale off fails the check.</p>
 <p>Coverage shows that a test runs a line, and not that it would notice a mistake there. The
 workflow <code>mutation.yml</code> changes the modules that decide about trust, one operator or
 constant at a time, and runs the tests of the module after each change. It runs every week
-and after a change of the tool or its targets.</p>
+and after a change of the tool, its targets, a module that it measures or the tests of one.</p>
 <p><code>tools/mutation_targets.toml</code> names each module, its tests and the floor: the smallest
 accepted share of changes that a test notices. To run one target here:</p>
 <pre><code class="language-bash">python -m tools.mutation_gate --target trust
