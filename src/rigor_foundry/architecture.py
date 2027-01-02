@@ -21,6 +21,7 @@ from .candidate_anchor import (
     TrackedBlobAnchor,
     bounded_candidate_evidence,
 )
+from .dependency_cycles import dependency_cycles
 from .git_inventory import GitInventory, TrackedFile
 from .language_capabilities import (
     owning_repository_root,
@@ -149,52 +150,12 @@ def _import_edges(module: str, imports: tuple[str, ...], known: frozenset[str]) 
     )
 
 
-def _strongly_connected_components(
-    graph: dict[str, tuple[str, ...]],
-) -> tuple[tuple[str, ...], ...]:
-    """Return deterministic non-trivial Tarjan components."""
-    next_index = 0
-    indexes: dict[str, int] = {}
-    lowlinks: dict[str, int] = {}
-    stack: list[str] = []
-    on_stack: set[str] = set()
-    components: list[tuple[str, ...]] = []
-
-    def visit(node: str) -> None:
-        nonlocal next_index
-        indexes[node] = next_index
-        lowlinks[node] = next_index
-        next_index += 1
-        stack.append(node)
-        on_stack.add(node)
-        for target in graph.get(node, ()):
-            if target not in indexes:
-                visit(target)
-                lowlinks[node] = min(lowlinks[node], lowlinks[target])
-            elif target in on_stack:
-                lowlinks[node] = min(lowlinks[node], indexes[target])
-        if lowlinks[node] != indexes[node]:
-            return
-        component = [node]
-        while (member := stack.pop()) != node:
-            on_stack.remove(member)
-            component.append(member)
-        on_stack.remove(node)
-        if len(component) > 1:
-            components.append(tuple(sorted(component)))
-
-    for node in sorted(graph):
-        if node not in indexes:
-            visit(node)
-    return tuple(sorted(components))
-
-
 def _cycle_candidates(modules: tuple[_PythonModule, ...]) -> tuple[Candidate, ...]:
     """Return one candidate per non-trivial first-party import cycle."""
     graph = {module.name: module.edges for module in modules}
     by_name = {module.name: module for module in modules}
     candidates: list[Candidate] = []
-    for component in _strongly_connected_components(graph):
+    for component in dependency_cycles(graph):
         owner = by_name[component[0]]
         candidates.append(
             Candidate.build(

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — polyglot architecture scanner tests
@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from repository_audit_git_repository import GitRepository
@@ -153,3 +154,18 @@ def test_large_typescript_cycle_keeps_bounded_identity_evidence(tmp_path: Path) 
     assert len(cycle.evidence.encode("utf-8")) <= 512
     assert "count=20" in cycle.evidence
     assert "truncated=true" in cycle.evidence
+
+
+def test_a_long_chain_of_relative_imports_is_followed_to_its_end(tmp_path: Path) -> None:
+    """A repository with more files in a row than Python nests calls is scanned."""
+    repository = GitRepository.create(tmp_path / "repository")
+    count = sys.getrecursionlimit() + 200
+    for index in range(count):
+        repository.write_text(
+            f"studio/m{index:05d}.ts", f"import './m{(index + 1) % count:05d}';\n"
+        )
+    repository.commit()
+
+    candidates = scan_polyglot_architecture(load_git_inventory(repository.root), AuditPolicy())
+    (cycle,) = (item for item in candidates if item.rule_id == "AR007-relative-dependency-cycle")
+    assert f"count={count}" in cycle.evidence

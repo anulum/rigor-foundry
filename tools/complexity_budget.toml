@@ -201,9 +201,6 @@ verify_policy_source_regions = 12
 [ceilings."src/rigor_foundry/policy_source_selection.py"]
 "PolicySourceSelection.read" = 14
 
-[ceilings."src/rigor_foundry/polyglot_architecture.py"]
-_components = 11
-
 [ceilings."src/rigor_foundry/profile_resolution.py"]
 resolve_effective_profile = 29
 

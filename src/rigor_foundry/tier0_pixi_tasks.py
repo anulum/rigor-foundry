@@ -88,10 +88,14 @@ def _table(tables: Mapping[str, object], *names: str) -> Mapping[str, object]:
 
 def _tasks(tables: Mapping[str, object]) -> Iterator[tuple[str, object]]:
     """Yield the tasks of a manifest with those of its features and platforms."""
-    yield from _table(tables, "tasks").items()
-    for kind in ("feature", "target"):
-        for name in _table(tables, kind):
-            yield from _tasks(_table(tables, kind, name))
+    pending = [tables]
+    while pending:
+        inner = pending.pop()
+        yield from _table(inner, "tasks").items()
+        parts = [
+            _table(inner, kind, x) for kind in ("feature", "target") for x in _table(inner, kind)
+        ]
+        pending.extend(reversed(parts))
 
 
 def _names(wanted: object) -> list[str]:

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — non-Python dependency and test-owner scanner
@@ -21,6 +21,7 @@ from .candidate_anchor import (
     TrackedBlobAnchor,
     bounded_candidate_evidence,
 )
+from .dependency_cycles import dependency_cycles
 from .git_inventory import GitInventory, TrackedFile
 from .language_capabilities import (
     dependency_family_for,
@@ -120,51 +121,11 @@ def _dependency_graph(inventory: GitInventory) -> dict[str, tuple[str, ...]]:
     return graph
 
 
-def _components(graph: dict[str, tuple[str, ...]]) -> tuple[tuple[str, ...], ...]:
-    """Return deterministic non-trivial strongly connected components."""
-    index = 0
-    indexes: dict[str, int] = {}
-    lowlinks: dict[str, int] = {}
-    stack: list[str] = []
-    active: set[str] = set()
-    found: list[tuple[str, ...]] = []
-
-    def visit(node: str) -> None:
-        nonlocal index
-        indexes[node] = index
-        lowlinks[node] = index
-        index += 1
-        stack.append(node)
-        active.add(node)
-        for target in graph.get(node, ()):
-            if target not in indexes:
-                visit(target)
-                lowlinks[node] = min(lowlinks[node], lowlinks[target])
-            elif target in active:
-                lowlinks[node] = min(lowlinks[node], indexes[target])
-        if indexes[node] != lowlinks[node]:
-            return
-        component: list[str] = []
-        while stack:
-            member = stack.pop()
-            active.remove(member)
-            component.append(member)
-            if member == node:
-                break
-        if len(component) > 1:
-            found.append(tuple(sorted(component)))
-
-    for node in sorted(graph):
-        if node not in indexes:
-            visit(node)
-    return tuple(sorted(found))
-
-
 def _cycle_candidates(inventory: GitInventory) -> tuple[Candidate, ...]:
     """Return non-Python relative dependency cycle candidates."""
     candidates: list[Candidate] = []
     by_path = {item.path: item for item in inventory.files}
-    for component in _components(_dependency_graph(inventory)):
+    for component in dependency_cycles(_dependency_graph(inventory)):
         owner = by_path[component[0]]
         candidates.append(
             Candidate.build(

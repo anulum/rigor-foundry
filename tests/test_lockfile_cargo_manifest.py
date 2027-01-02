@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Cargo manifest path witnesses
@@ -176,6 +176,42 @@ def test_members_follow_globs_and_exclude_as_cargo_applies_them(
     paths = _paths(_edit(_workspace(), "Cargo.toml", old, new))
     assert paths.certain
     assert paths.members == (members or {"crates/a", "crates/b", "vendor/inrepo"})
+
+
+@pytest.mark.parametrize(
+    ("glob", "found"),
+    [
+        ("/".join(["**"] * 12 + ["crate"]), True),
+        ("/".join(["**", "deep"] * 12 + ["**", "crate"]), True),
+        ("/".join(["**", "deep"] * 24 + ["**", "crate"]), True),
+        ("/".join(["**", "deep"] * 25 + ["**", "crate"]), False),
+        ("/".join(["**"] * 12 + ["other"]), False),
+        ("/".join(["**"] * 12), None),
+        ("/".join(["?eep"] * 24 + ["cr*"]), True),
+        ("/".join(["?eep"] * 23 + ["cr*"]), False),
+        ("/".join(["?eep"] * 24 + ["cr*", "*"]), False),
+    ],
+)
+def test_a_glob_with_many_double_stars_is_answered_at_once(glob: str, found: bool | None) -> None:
+    """The time grows with the length of the glob and of the path, not with their combinations.
+
+    Parameters
+    ----------
+    glob : str
+        What the workspace names as its members.
+    found : bool | None
+        Whether the crate in the deep folder is one of them. ``None`` when the glob also takes
+        folders without a manifest, which leaves the result uncertain.
+    """
+    folder = "/".join(["deep"] * 24 + ["crate"])
+    paths = _paths(
+        {
+            "Cargo.toml": f'[workspace]\nmembers = ["{glob}"]\n',
+            f"{folder}/Cargo.toml": '[package]\nname = "crate"\nversion = "0.1.0"\n',
+        }
+    )
+    assert paths.certain == (found is not None)
+    assert paths.members == ({folder} if found is not False else set())
 
 
 def test_a_nested_crate_under_an_explicit_member_stays_a_member_despite_exclude() -> None:

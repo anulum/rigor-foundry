@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — remediation graph invariants
 """Provide graph, path-overlap, and adapter-command invariants for remediation."""
 
+from graphlib import CycleError, TopologicalSorter
 from pathlib import PurePosixPath
 from typing import Protocol
 
@@ -75,19 +76,7 @@ def assert_dag(nodes: set[str], edges: dict[str, tuple[str, ...]], field: str) -
     unknown = {dependency for values in edges.values() for dependency in values}.difference(nodes)
     if unknown:
         raise ValueError(f"{field} contains unknown dependencies: " + ", ".join(sorted(unknown)))
-    visiting: set[str] = set()
-    visited: set[str] = set()
-
-    def visit(node: str) -> None:
-        if node in visiting:
-            raise ValueError(f"{field} contains a cycle")
-        if node in visited:
-            return
-        visiting.add(node)
-        for dependency in edges[node]:
-            visit(dependency)
-        visiting.remove(node)
-        visited.add(node)
-
-    for node in sorted(nodes):
-        visit(node)
+    try:
+        TopologicalSorter({node: edges[node] for node in sorted(nodes)}).prepare()
+    except CycleError:
+        raise ValueError(f"{field} contains a cycle") from None

@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -74,6 +75,15 @@ def test_the_manifest_can_stand_in_the_project_file() -> None:
     assert tasks_run_by("pixi run words", pixi_manifest(MANIFEST, project)).split("\n") == WORDS
     for pixi, other in (("[tasks", project), ("", "[tool"), ("", ""), ("tasks = 3\n", "")):
         assert tasks_run_by("pixi run words", pixi_manifest(pixi, other)) == ""
+
+
+def test_tables_inside_each_other_are_followed_to_the_last() -> None:
+    """A manifest decides how deep its tables are; the order of the tasks stays that of it."""
+    manifest: dict[str, object] = {"tasks": {"words": "deepest"}}
+    for level in range(3 * sys.getrecursionlimit()):
+        manifest = {("feature", "target")[level % 2]: {"inner": manifest}}
+    manifest["tasks"] = {"words": "first"}
+    assert tasks_run_by("pixi run words", manifest) == "first\ndeepest"
 
 
 def test_a_task_leads_on_to_make_and_to_scripts(tmp_path: Path) -> None:

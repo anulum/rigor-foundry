@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — Cargo manifest paths for the lockfile integrity rules
@@ -342,12 +342,15 @@ def _ancestors(directory: str) -> Iterator[str]:
 
 def _segments_match(pattern: list[str], path: list[str]) -> bool:
     """Match path components against glob components, ``**`` spanning any number of them."""
-    if not pattern:
-        return not path
-    head, rest = pattern[0], pattern[1:]
-    if head == "**":
-        return any(_segments_match(rest, path[index:]) for index in range(len(path) + 1))
-    return bool(path) and fnmatchcase(path[0], head) and _segments_match(rest, path[1:])
+    used = {0}  # how many components of the path the pattern can have taken up to here
+    for part in pattern:
+        if part == "**":
+            used = set(range(min(used, default=len(path) + 1), len(path) + 1))
+        else:
+            used = {
+                index + 1 for index in used if index < len(path) and fnmatchcase(path[index], part)
+            }
+    return len(path) in used
 
 
 def _config_patches(walk: _Walk) -> Iterator[tuple[str, str, str]]:

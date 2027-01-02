@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — cross-repository campaign tests
@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import sys
+from itertools import pairwise
 from typing import cast
 
 import pytest
@@ -191,6 +193,25 @@ def test_campaign_build_rejects_invalid_graphs() -> None:
             snapshots=(available("repo-a"), available("repo-b")),
             edges=(edge("repo-a", "repo-b"), edge("repo-b", "repo-a")),
         )
+
+
+def test_a_long_chain_of_dependencies_is_followed_to_its_end() -> None:
+    """More repositories in a row than Python nests calls pass, and a cycle of them fails."""
+    names = [f"repo-{number:05d}" for number in range(sys.getrecursionlimit() + 200)]
+    row = tuple(edge(source, target) for source, target in pairwise(names))
+
+    def build(edges: tuple[InterRepositoryEdge, ...]) -> CrossRepositoryCampaign:
+        """Freeze all repositories with these dependencies."""
+        return CrossRepositoryCampaign.build(
+            campaign_id="long-row",
+            frozen_at="2026-07-15T10:00:00Z",
+            snapshots=tuple(available(name) for name in names),
+            edges=edges,
+        )
+
+    assert build(row).edges == row
+    with pytest.raises(ValueError, match=r"campaign\.edges contains a cycle"):
+        build((*row, edge(names[-1], names[0])))
 
 
 def test_campaign_from_dict_rejects_tampering() -> None:
