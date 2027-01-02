@@ -16,6 +16,7 @@ test/**
 tsconfig*.json
 tsconfig*.json.license
 typedoc.json
+knip.env
 knip.json
 eslint-suppressions.json
 *.config.*

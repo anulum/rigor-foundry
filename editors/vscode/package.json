@@ -171,7 +171,7 @@
     "format:check": "prettier --check \"{src,test,scripts}/**/*.{ts,mjs}\" \"*.mjs\" package.json tsconfig.json tsconfig.tools.json typedoc.json c8.config.json eslint-suppressions.json knip.json README.md",
     "format": "prettier --write \"{src,test,scripts}/**/*.{ts,mjs}\" \"*.mjs\" package.json tsconfig.json tsconfig.tools.json typedoc.json c8.config.json eslint-suppressions.json knip.json README.md",
     "layers": "depcruise --config dependency-cruiser.config.mjs src test scripts",
-    "unused": "knip --no-progress --treat-config-hints-as-errors --treat-tag-hints-as-errors && knip --no-progress --production",
+    "unused": "node --env-file=knip.env node_modules/knip/bin/knip.js --no-progress --treat-config-hints-as-errors --treat-tag-hints-as-errors && node --env-file=knip.env node_modules/knip/bin/knip.js --no-progress --production",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tools.json --noEmit",
     "docs": "node scripts/build-api-docs.mjs",
     "test:coverage": "c8 --config c8.config.json npm run verify",

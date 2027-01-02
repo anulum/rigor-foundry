@@ -146,7 +146,8 @@ command needs it. Each rule has its reason in that file and a test that shows it
 `npm run unused` runs Knip twice. The first run refuses a file, an export or a declared package
 that nothing uses, and a package that is used and not declared. The second one reads only what
 ships, so it also refuses an export that only a test uses. An export that scripts and tests need
-has `@public` in its comment and the reason beside it.
+has `@public` in its comment and the reason beside it. `knip.env` keeps its parser from
+reserving 6 GiB of memory at once, which a Windows machine with less than that refuses.
 
 A function has a cyclomatic complexity of at most 10, and the lint refuses a new one above it.
 `eslint-suppressions.json` holds how many older functions above the limit each file has, and

@@ -76,21 +76,28 @@ const UNUSED: readonly (readonly [what: string, file: string, text: string, said
  */
 async function refusal(root: string, files: Readonly<Record<string, string>>): Promise<string> {
   await mkdir(root);
-  for (const name of ["knip.json", "tsconfig.json"])
+  for (const name of ["knip.env", "knip.json", "tsconfig.json"])
     await cp(path.join(EDITOR, name), path.join(root, name));
   for (const [name, text] of Object.entries(files)) {
     await mkdir(path.dirname(path.join(root, name)), { recursive: true });
     await writeFile(path.join(root, name), text);
   }
-  const program = path.join(EDITOR, "node_modules/knip/bin/knip.js");
+  const program = "node_modules/knip/bin/knip.js";
   const own = JSON.parse(await readFile(path.join(EDITOR, "package.json"), "utf8")) as {
     readonly scripts: { readonly unused: string };
   };
-  const ways = own.scripts.unused.split(" && ").map((way) => way.split(" ").slice(1));
+  const ways = own.scripts.unused.split(" && ").map((way) => way.split(" "));
   assert.equal(ways.length, 2);
   const options = { cwd: root, timeoutMilliseconds: HANG_GUARD_MILLISECONDS };
   try {
-    for (const way of ways) await runCli(process.execPath, [program, ...way], options);
+    for (const [node, settings = "", knip, ...way] of ways) {
+      assert.deepEqual([node, knip], ["node", program]);
+      const args = [settings, path.join(EDITOR, program), ...way];
+      // Windows backs every byte that a program reserves, so Linux grants no more here either.
+      if (process.platform === "linux")
+        await runCli("/usr/bin/prlimit", ["--as=4294967296", process.execPath, ...args], options);
+      else await runCli(process.execPath, args, options);
+    }
     return "";
   } catch (error) {
     assert.ok(error instanceof CommandExecutionFailure, String(error));
