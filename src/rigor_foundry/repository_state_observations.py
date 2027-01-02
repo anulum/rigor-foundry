@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — actual configured repository state observations
@@ -26,6 +26,7 @@ from .git_provenance import GitRunner
 from .inventory_baseline import InventoryBaseline1, InventoryBaselineRoot
 from .inventory_source_selection import read_inventory_domain_selection
 from .model_primitives import require_identifier
+from .observation_scope import ObservationScope
 from .policy_read_budget import PolicyReadBudget1
 from .project_registry_models import ProjectRegistry
 from .repository_file_inputs import RepositoryFileInputs
@@ -152,6 +153,7 @@ def observe_repository_state(
     implementation: OwnerImplementationSnapshot,
     runner: GitRunner,
     budget: PolicyReadBudget1,
+    scope: ObservationScope | None = None,
 ) -> RepositoryStateObservation:
     """Derive state from every actual root and independently retained before-images.
 
@@ -167,6 +169,9 @@ def observe_repository_state(
     implementation, runner, budget:
         Same complete implementation, actual Git and explicit read ceilings
         required by the complete configured collector.
+    scope : ObservationScope | None, default=None
+        Scope of a caller that closes it and hands nothing on before. Without one the
+        collector opens and closes its own.
 
     Returns
     -------
@@ -208,6 +213,7 @@ def observe_repository_state(
         implementation=implementation,
         runner=runner,
         budget=limits,
+        scope=scope,
     )
     domain = read_inventory_domain_selection(
         domain_source, registry_source, contract_source, implementation

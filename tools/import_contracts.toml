@@ -114,6 +114,25 @@ allowed_importers = [
     "rigor_foundry.standards_audit_cli",
 ]
 
+# A value that was read within a scope is proven only when the scope has closed. Observers
+# that only read may share one. What writes, grants or signs looks at its sources itself,
+# directly before, so it is not in this list and must not get into it.
+[[tool.importlinter.contracts]]
+id = "observations"
+name = "Only observers share an observation"
+type = "protected"
+protected_modules = ["rigor_foundry.observation_scope"]
+allowed_importers = [
+    "rigor_foundry.configured_inventory_inputs",
+    "rigor_foundry.context_owner_implementation",
+    "rigor_foundry.inventory_source_observations",
+    "rigor_foundry.inventory_source_owner",
+    "rigor_foundry.repository_state_observations",
+    "rigor_foundry.source_fact_context",
+    "rigor_foundry.source_task_context",
+    "rigor_foundry.task_registry_source_owners",
+]
+
 # The packages of the extras are absent from a plain installation, and only one module reads
 # YAML. Another user of a package of others is a decision, and it is recorded here.
 [[tool.importlinter.contracts]]

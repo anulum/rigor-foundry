@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — actual task context source composition
@@ -14,6 +14,7 @@ from .condition_facts import ConditionFact, ConditionTruth
 from .condition_language import ConditionExpression
 from .inventory_source_owner import InventorySourceOwner
 from .model_primitives import require_identifier
+from .observation_scope import ObservationScope, observation_scope
 from .policy_read_budget import PolicyReadBudget1
 from .remediation_task_binding import RemediationSources
 from .source_fact_context import observe_source_fact_context
@@ -30,6 +31,7 @@ def observe_source_task_context(
     event: str,
     budget: PolicyReadBudget1,
     remediation_sources: RemediationSources | None = None,
+    scope: ObservationScope | None = None,
 ) -> TaskContext1:
     """Bind complete current source identity without authenticating a declared event.
 
@@ -45,6 +47,9 @@ def observe_source_task_context(
         Explicit unchanged source/context allocation ceiling.
     remediation_sources : RemediationSources or None
         Optional host-held original remediation sources; none for general work.
+    scope : ObservationScope | None, default=None
+        Scope of a caller that closes it and hands nothing on before. Without one the
+        function opens and closes its own.
 
     Returns
     -------
@@ -69,45 +74,51 @@ def observe_source_task_context(
         raise ValueError("unsupported declared task context event")
     if remediation_sources is not None and type(remediation_sources) is not RemediationSources:
         raise ValueError("actual retained remediation source selections are required")
-    facts = observe_source_fact_context(
-        task_owners=task_owners,
-        inventory_owner=inventory_owner,
-        actor_id=actor_id,
-        root_id=root_id,
-        budget=budget,
-    )
-    task = task_owners.observe(actor_id=actor_id, root_id=root_id, owner_class="task")
-    inventory = inventory_owner.observe()
-    observations = {row.reference: row for row in facts.observations}
-    remediation = (
-        None if remediation_sources is None else remediation_sources.observe(budget=budget)
-    )
-    result = TaskContext1.build(
-        task_id=task.proof.source_object.object_id,
-        task_definition=task.proof.source_object,
-        task_proof=task.proof,
-        actor_id=actor_id,
-        project_id=inventory.inventory.project_id,
-        group_id=require_identifier(observations["task.group"].value, "actual task group"),
-        root_id=root_id,
-        registry_generation_id=inventory.inventory.registry_generation_id,
-        registry_sha256=inventory.inventory.registry_sha256,
-        lifecycle=require_identifier(
-            observations["task.lifecycle"].value, "actual task lifecycle"
-        ),
-        event=declared,
-        inventory=inventory.inventory,
-        facts=facts,
-        claim_proof=None,
-        remediation=remediation,
-        task_identity_digest=task.proof.subject_digest,
-        budget=budget,
-    )
-    task_owners.verify(task, actor_id=actor_id, root_id=root_id, owner_class="task")
-    inventory_owner.verify(inventory)
-    if remediation_sources is not None:
-        remediation_sources.observe(budget=budget)
-    return result
+    with observation_scope(scope) as reads:
+        facts = observe_source_fact_context(
+            task_owners=task_owners,
+            inventory_owner=inventory_owner,
+            actor_id=actor_id,
+            root_id=root_id,
+            budget=budget,
+            scope=reads,
+        )
+        task = task_owners.observe(
+            actor_id=actor_id, root_id=root_id, owner_class="task", scope=reads
+        )
+        inventory = inventory_owner.observe(scope=reads)
+        observations = {row.reference: row for row in facts.observations}
+        remediation = (
+            None if remediation_sources is None else remediation_sources.observe(budget=budget)
+        )
+        result = TaskContext1.build(
+            task_id=task.proof.source_object.object_id,
+            task_definition=task.proof.source_object,
+            task_proof=task.proof,
+            actor_id=actor_id,
+            project_id=inventory.inventory.project_id,
+            group_id=require_identifier(observations["task.group"].value, "actual task group"),
+            root_id=root_id,
+            registry_generation_id=inventory.inventory.registry_generation_id,
+            registry_sha256=inventory.inventory.registry_sha256,
+            lifecycle=require_identifier(
+                observations["task.lifecycle"].value, "actual task lifecycle"
+            ),
+            event=declared,
+            inventory=inventory.inventory,
+            facts=facts,
+            claim_proof=None,
+            remediation=remediation,
+            task_identity_digest=task.proof.subject_digest,
+            budget=budget,
+        )
+        task_owners.verify(
+            task, actor_id=actor_id, root_id=root_id, owner_class="task", scope=reads
+        )
+        inventory_owner.verify(inventory, scope=reads)
+        if remediation_sources is not None:
+            remediation_sources.observe(budget=budget)
+        return result
 
 
 def verify_source_task_context(
@@ -120,6 +131,7 @@ def verify_source_task_context(
     event: str,
     budget: PolicyReadBudget1,
     remediation_sources: RemediationSources | None = None,
+    scope: ObservationScope | None = None,
 ) -> None:
     """Rebuild complete source data with the exact declared event and actual entries.
 
@@ -135,6 +147,9 @@ def verify_source_task_context(
         Explicit whole allocation ceiling.
     remediation_sources : RemediationSources or None
         Original optional source entries held through use and closing checks.
+    scope : ObservationScope | None, default=None
+        Scope of a caller that closes it and hands nothing on before. Without one the
+        function opens and closes its own.
 
     Raises
     ------
@@ -154,6 +169,7 @@ def verify_source_task_context(
         event=event,
         budget=budget,
         remediation_sources=remediation_sources,
+        scope=scope,
     )
     if checked != actual:
         raise ValueError("task context differs from actual original source selections")

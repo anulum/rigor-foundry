@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — source-derived verified fact context
@@ -16,6 +16,7 @@ from .context_producer_contract import ContextRootBinding
 from .fact_context import FactContext1, FactObservation1
 from .inventory_source_owner import InventorySourceOwner
 from .model_primitives import require_digest, require_identifier
+from .observation_scope import ObservationScope, observation_scope
 from .policy_read_budget import PolicyReadBudget1
 from .task_registry_source_owners import OwnedSourceObservations, TaskRegistrySourceOwners
 
@@ -73,6 +74,7 @@ def observe_source_fact_context(
     actor_id: str,
     root_id: str,
     budget: PolicyReadBudget1,
+    scope: ObservationScope | None = None,
 ) -> FactContext1:
     """Derive current task/registry/inventory facts and verify their actual owners.
 
@@ -86,6 +88,9 @@ def observe_source_fact_context(
         Declared task member and selected root, verified by the original task owner.
     budget : PolicyReadBudget1
         Explicit context allocation ceiling; no source-access or effect permission.
+    scope : ObservationScope | None, default=None
+        Scope of a caller that closes it and hands nothing on before. Without one the
+        function opens and closes its own.
 
     Returns
     -------
@@ -114,70 +119,81 @@ def observe_source_fact_context(
     if type(budget) is not PolicyReadBudget1:
         raise ValueError("policy read budget is required")
     limits = PolicyReadBudget1.from_dict(budget.to_dict())
-    task = task_owners.observe(actor_id=actor_id, root_id=root_id, owner_class="task")
-    registry = task_owners.observe(actor_id=actor_id, root_id=root_id, owner_class="registry")
-    inventory = inventory_owner.observe()
-    task_values = _facts(task, references=_TASK_REFERENCES, budget=limits)
-    registry_values = _facts(registry, references=_REGISTRY_REFERENCES, budget=limits)
-    _facts(inventory.change, references=_INVENTORY_REFERENCES, budget=limits)
-    selected = inventory.inventory
-    expected_roots = tuple(
-        ContextRootBinding(
-            item.root.root_id,
-            selected.project_id,
-            require_identifier(task_values["task.group"], "actual task group"),
-            item.root.canonical_path,
-            inventory.capture.state.configured_roots_digest,
+    with observation_scope(scope) as reads:
+        task = task_owners.observe(
+            actor_id=actor_id, root_id=root_id, owner_class="task", scope=reads
         )
-        for item in inventory.capture.inputs.roots
-    )
-    if (
-        root_id not in selected.root_ids
-        or task_owners.root_bindings() != expected_roots
-        or task_values["task.project"] != selected.project_id
-        or registry_values["registry.generation"] != selected.registry_generation_id
-        or registry_values["registry.digest"] != selected.registry_sha256
-        or len({task.proof.owner_id, registry.proof.owner_id, inventory.change.proof.owner_id})
-        != 3
-    ):
-        raise ValueError("actual task, registry and complete inventory owner selections disagree")
-    sources = (task, registry, inventory.change)
-    observations = tuple(
-        sorted(
-            (
-                FactObservation1.build(
-                    reference=item.reference,
-                    state=item.state,
-                    value=item.value,
-                    subject_digest=item.subject_digest,
-                    provenance=source.proof,
-                    budget=limits,
-                )
-                for source in sources
-                for item in source.observation.observations
+        registry = task_owners.observe(
+            actor_id=actor_id, root_id=root_id, owner_class="registry", scope=reads
+        )
+        inventory = inventory_owner.observe(scope=reads)
+        task_values = _facts(task, references=_TASK_REFERENCES, budget=limits)
+        registry_values = _facts(registry, references=_REGISTRY_REFERENCES, budget=limits)
+        _facts(inventory.change, references=_INVENTORY_REFERENCES, budget=limits)
+        selected = inventory.inventory
+        expected_roots = tuple(
+            ContextRootBinding(
+                item.root.root_id,
+                selected.project_id,
+                require_identifier(task_values["task.group"], "actual task group"),
+                item.root.canonical_path,
+                inventory.capture.state.configured_roots_digest,
+            )
+            for item in inventory.capture.inputs.roots
+        )
+        if (
+            root_id not in selected.root_ids
+            or task_owners.root_bindings(scope=reads) != expected_roots
+            or task_values["task.project"] != selected.project_id
+            or registry_values["registry.generation"] != selected.registry_generation_id
+            or registry_values["registry.digest"] != selected.registry_sha256
+            or len({task.proof.owner_id, registry.proof.owner_id, inventory.change.proof.owner_id})
+            != 3
+        ):
+            raise ValueError(
+                "actual task, registry and complete inventory owner selections disagree"
+            )
+        sources = (task, registry, inventory.change)
+        observations = tuple(
+            sorted(
+                (
+                    FactObservation1.build(
+                        reference=item.reference,
+                        state=item.state,
+                        value=item.value,
+                        subject_digest=item.subject_digest,
+                        provenance=source.proof,
+                        budget=limits,
+                    )
+                    for source in sources
+                    for item in source.observation.observations
+                ),
+                key=lambda item: item.reference,
+            )
+        )
+        context = FactContext1.build(
+            task_identity_digest=task.proof.subject_digest,
+            registry_generation_id=require_identifier(
+                registry_values["registry.generation"], "actual registry generation"
             ),
-            key=lambda item: item.reference,
+            registry_sha256=require_digest(
+                registry_values["registry.digest"], "actual registry digest"
+            ),
+            inventory_digest=selected.inventory_digest,
+            producer_proofs=tuple(
+                sorted((source.proof for source in sources), key=lambda item: item.proof_digest)
+            ),
+            observations=observations,
+            budget=limits,
         )
-    )
-    context = FactContext1.build(
-        task_identity_digest=task.proof.subject_digest,
-        registry_generation_id=require_identifier(
-            registry_values["registry.generation"], "actual registry generation"
-        ),
-        registry_sha256=require_digest(
-            registry_values["registry.digest"], "actual registry digest"
-        ),
-        inventory_digest=selected.inventory_digest,
-        producer_proofs=tuple(
-            sorted((source.proof for source in sources), key=lambda item: item.proof_digest)
-        ),
-        observations=observations,
-        budget=limits,
-    )
-    task_owners.verify(task, actor_id=actor_id, root_id=root_id, owner_class="task")
-    task_owners.verify(registry, actor_id=actor_id, root_id=root_id, owner_class="registry")
-    inventory_owner.verify(inventory)
-    return context
+        task_owners.verify(
+            task, actor_id=actor_id, root_id=root_id, owner_class="task", scope=reads
+        )
+        task_owners.verify(
+            registry, actor_id=actor_id, root_id=root_id, owner_class="registry", scope=reads
+        )
+        inventory_owner.verify(inventory, scope=reads)
+        return context
 
 
 def verify_source_fact_context(
@@ -188,6 +204,7 @@ def verify_source_fact_context(
     actor_id: str,
     root_id: str,
     budget: PolicyReadBudget1,
+    scope: ObservationScope | None = None,
 ) -> None:
     """Compare complete supplied data with newly derived actual source-owner facts.
 
@@ -201,6 +218,9 @@ def verify_source_fact_context(
         Exact original task member and root identities.
     budget : PolicyReadBudget1
         Explicit unchanged context allocation ceiling.
+    scope : ObservationScope | None, default=None
+        Scope of a caller that closes it and hands nothing on before. Without one the
+        function opens and closes its own.
 
     Raises
     ------
@@ -218,6 +238,7 @@ def verify_source_fact_context(
         actor_id=actor_id,
         root_id=root_id,
         budget=budget,
+        scope=scope,
     )
     if checked != actual:
         raise ValueError("fact context differs from the actual selected source owners")

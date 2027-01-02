@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: Apache-2.0
 Apache License 2.0; see LICENSE.
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 RigorFoundry — maintained inventory and source-derived fact context
@@ -70,6 +70,27 @@ generator lineage and native toolchain acceptance. The owner verifies the full
 selected declared domain; enclosing host policy still owns which roots must
 be declared and the right to read them. Agreeing bounded reads do not establish
 an atomic snapshot, uninterrupted physical-root lease or effect permission.
+
+## One opening and one closing for a whole observation
+
+An observer proves that its sources stayed the same while it read them: it reads them at the
+beginning and again at the end. Observers use each other, and a context observes the task, the
+registry and the inventory several times. Without more, each of them would prove the complete
+installed package at its own beginning and end.
+
+`observation_scope.observation_scope` joins these reads. Within one scope a source is read
+once, when it is first needed, and once more at the end, the last source first. Every
+difference refuses, also a file that got its old bytes back, because its identity belongs to
+the observation. A failure inside is not closed: its own error stands, and nothing is returned.
+
+The functions and owners on this page take an optional `scope`. Without one, each opens and
+closes its own, so it returns only what is proven. A caller that passes a scope gets values
+that are not proven yet and must not hand them on before it has closed the scope. The scope
+covers reads only. Whatever has an effect looks at its sources itself, directly before, and the
+import contracts of the repository keep the scope out of those modules.
+
+Today a scope covers the installed package with its interpreter and the directory of the
+monorepo root. Retained sources, Git inputs and files keep their own repeated reads.
 
 ## Closed fact data
 

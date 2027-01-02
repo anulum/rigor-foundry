@@ -60,7 +60,7 @@ _entry = 13
 "ConditionExpression.evaluate" = 14
 
 [ceilings."src/rigor_foundry/configured_inventory_inputs.py"]
-observe_configured_inventory_inputs = 16
+observe_configured_inventory_inputs = 14
 
 [ceilings."src/rigor_foundry/constraint_evaluation_boundary_v2.py"]
 evaluate_selected_constraint_v2 = 12

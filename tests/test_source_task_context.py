@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — actual task context composition tests
@@ -9,10 +9,14 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import cast
 
 import pytest
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from test_context_owner_implementation import implementation_budget
 from test_inventory_source_owner import owner_arguments, owner_selection
@@ -289,3 +293,34 @@ def test_actual_changed_root_refuses_task_verification_and_closure(tmp_path: Pat
                 budget=chosen.budget,
             )
         chosen.owner.close()
+
+
+def test_one_context_proves_the_installed_package_once_at_each_end(tmp_path: Path) -> None:
+    """However often its owners use each other; the interpreter reports every open file."""
+    program = tmp_path / "program.py"
+    program.write_text(
+        "import sys\n"
+        "from pathlib import Path\n"
+        "from test_inventory_source_owner import owner_selection\n"
+        "from rigor_foundry.source_task_context import observe_source_task_context\n"
+        "proofs = []\n"
+        "def seen(event, arguments):\n"
+        "    if event == 'open' and str(arguments[0]).endswith('source_task_context.py'):\n"
+        "        proofs.append(1)\n"
+        "with owner_selection(Path(sys.argv[1])) as chosen:\n"
+        "    sys.addaudithook(seen)\n"
+        "    observe_source_task_context(task_owners=chosen.tasks,"
+        " inventory_owner=chosen.owner, actor_id='actor', root_id='core',"
+        " event='verification', budget=chosen.budget)\n"
+        "    print(len(proofs))\n",
+        encoding="utf-8",
+    )
+    ended = subprocess.run(
+        [sys.executable, "-B", str(program), str(tmp_path / "case")],
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=HANG_GUARD_SECONDS,
+    )
+    assert (ended.returncode, ended.stdout) == (0, "2\n"), ended.stderr

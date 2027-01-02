@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Apache License 2.0; see LICENSE.
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # RigorFoundry — complete configured root input collection
@@ -9,12 +9,14 @@
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 
 from .audit_primitives import canonical_digest
-from .context_owner_implementation import OwnerImplementationSnapshot, observe_owner_implementation
+from .context_owner_implementation import (
+    OwnerImplementationSnapshot,
+    installed_owner_implementation,
+)
 from .context_source_lease import RetainedContextSource
 from .directory_file_inputs import DirectoryFileInputs, observe_directory_file_inputs
 from .git_provenance import GitRunner
@@ -22,10 +24,10 @@ from .inventory_classification import InventoryFileClassifier
 from .inventory_domain import InventoryDomain1, InventoryDomainRoot
 from .inventory_source_selection import read_inventory_domain_selection
 from .model_primitives import require_git_object, require_identifier
+from .observation_scope import ObservationScope, observation_scope
 from .policy_read_budget import PolicyReadBudget1
 from .repository_file_inputs import RepositoryFileInputs, observe_repository_file_inputs
 from .repository_inventory_rows import RepositoryFileRow
-from .stable_reads import open_directory_no_follow
 from .typed_object_reference import TypedObjectRef1
 
 
@@ -206,6 +208,7 @@ def observe_configured_inventory_inputs(
     implementation: OwnerImplementationSnapshot,
     runner: GitRunner,
     budget: PolicyReadBudget1,
+    scope: ObservationScope | None = None,
 ) -> ConfiguredInventoryInputs:
     """Capture every actual declared root and preserve its complete original inputs.
 
@@ -225,6 +228,9 @@ def observe_configured_inventory_inputs(
         Unchanged combined file/Git capture bytes, current topology entries and
         path-owner references. Separate code/source reads each retain their own
         original budget; enclosing whole-host resource guards remain required.
+    scope : ObservationScope | None, default=None
+        Scope of a caller that closes it and hands nothing on before. Without one the
+        function opens and closes its own.
 
     Returns
     -------
@@ -239,29 +245,30 @@ def observe_configured_inventory_inputs(
     limits = PolicyReadBudget1.from_dict(budget.to_dict())
     if type(implementation) is not OwnerImplementationSnapshot:
         raise ValueError("complete inventory implementation observation is required")
-    actual = observe_owner_implementation(Path(__file__).absolute().parent, budget=limits)
-    if implementation != actual:
-        raise ValueError("selected inventory implementation or source identity changed")
-    sources = (domain_source, registry_source, contract_source)
-    domain = read_inventory_domain_selection(*sources, actual)
-    if type(baselines) is not tuple or any(
-        type(item) is not InventoryGitBaseline for item in baselines
-    ):
-        raise ValueError("actual immutable inventory Git baselines are required")
-    for baseline in baselines:
-        baseline.__post_init__()
-    keys = tuple(item.root_id for item in baselines)
-    if keys != tuple(sorted(set(keys))) or set(keys) != {
-        root.root_id for root in domain.roots if root.source_kind == "git"
-    }:
-        raise ValueError("baseline roots differ from the complete configured Git selection")
     if not monorepo_root.is_absolute() or ".." in monorepo_root.parts:
         raise ValueError("host monorepo root must be an exact absolute path")
-    descriptor = open_directory_no_follow(monorepo_root)
-    try:
-        opening = os.fstat(descriptor)
+    with observation_scope(scope) as reads:
+        reads.directory(monorepo_root, refusal="selected host monorepo directory object changed")
+        actual = installed_owner_implementation(reads, budget=limits)
+        if implementation != actual:
+            raise ValueError("selected inventory implementation or source identity changed")
+        sources = (domain_source, registry_source, contract_source)
+        domain = read_inventory_domain_selection(*sources, actual)
+        if type(baselines) is not tuple or any(
+            type(item) is not InventoryGitBaseline for item in baselines
+        ):
+            raise ValueError("actual immutable inventory Git baselines are required")
+        for baseline in baselines:
+            baseline.__post_init__()
+        keys = tuple(item.root_id for item in baselines)
+        if keys != tuple(sorted(set(keys))) or set(keys) != {
+            root.root_id for root in domain.roots if root.source_kind == "git"
+        }:
+            raise ValueError("baseline roots differ from the complete configured Git selection")
         costs = _CollectionBudget(
-            limits, limits.max_total_source_bytes, min(limits.max_sources, limits.max_references)
+            limits,
+            limits.max_total_source_bytes,
+            min(limits.max_sources, limits.max_references),
         )
         classifier = InventoryFileClassifier(domain, limits)
         heads = {item.root_id: item.head for item in baselines}
@@ -302,7 +309,8 @@ def observe_configured_inventory_inputs(
                     maximum_entries=costs.remaining_entries,
                 )
                 costs.consume(
-                    directory.source_bytes_read, len(directory.files) + len(directory.directories)
+                    directory.source_bytes_read,
+                    len(directory.files) + len(directory.directories),
                 )
                 captured[root.root_id] = ConfiguredRootInput(
                     root,
@@ -316,20 +324,14 @@ def observe_configured_inventory_inputs(
         roots = tuple(captured[root.root_id] for root in domain.roots)
         owners = _path_owners(domain, roots, limits)
         read_inventory_domain_selection(*sources, actual)
-        if observe_owner_implementation(Path(__file__).absolute().parent, budget=limits) != actual:
-            raise ValueError("inventory implementation changed during observation")
-        closing_descriptor = open_directory_no_follow(monorepo_root)
-        try:
-            closing = os.fstat(closing_descriptor)
-            if (opening.st_dev, opening.st_ino) != (closing.st_dev, closing.st_ino):
-                raise ValueError("selected host monorepo directory object changed")
-        finally:
-            os.close(closing_descriptor)
         snapshot = canonical_digest(
             {
                 "implementation_snapshot": actual.snapshot_digest,
                 "sources": [
-                    {"reference": source.reference.to_dict(), "snapshot_id": source.snapshot_id}
+                    {
+                        "reference": source.reference.to_dict(),
+                        "snapshot_id": source.snapshot_id,
+                    }
                     for source in sources
                 ],
                 "root_ids": [root.root.root_id for root in roots],
@@ -344,5 +346,3 @@ def observe_configured_inventory_inputs(
             snapshot,
             limits.max_total_source_bytes - costs.remaining_bytes,
         )
-    finally:
-        os.close(descriptor)

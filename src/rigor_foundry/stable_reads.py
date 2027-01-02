@@ -257,3 +257,36 @@ def open_directory_no_follow(path: Path) -> int:
         os.close(descriptor)
         raise
     return descriptor
+
+
+def require_named_directory(descriptor: int, path: Path, *, refusal: str) -> tuple[int, int]:
+    """Require that a path still names the directory that a descriptor holds.
+
+    Parameters
+    ----------
+    descriptor : int
+        Open directory. While it is open, no new directory can get its number.
+    path : Path
+        Absolute path that named it when it was opened.
+    refusal : str
+        Text of the error when the path names another directory.
+
+    Returns
+    -------
+    tuple[int, int]
+        Device and number of the directory, for a comparison with a later read.
+
+    Raises
+    ------
+    ValueError
+        If the path names another directory.
+    """
+    held = os.fstat(descriptor)
+    current = open_directory_no_follow(path)
+    try:
+        named = os.fstat(current)
+    finally:
+        os.close(current)
+    if (held.st_dev, held.st_ino) != (named.st_dev, named.st_ino):
+        raise ValueError(refusal)
+    return held.st_dev, held.st_ino

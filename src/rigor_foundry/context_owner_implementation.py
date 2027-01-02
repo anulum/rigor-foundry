@@ -17,6 +17,7 @@ from typing import Final
 
 from .audit_primitives import canonical_digest
 from .model_primitives import require_digest
+from .observation_scope import ObservationScope
 from .policy_read_budget import PolicyReadBudget1
 from .policy_source_reads import read_policy_sources
 from .source_capture import hash_source_file
@@ -151,4 +152,37 @@ def observe_owner_implementation(
         content,
         canonical_digest({"package": opening, "interpreter": interpreter_opening}),
         canonical_digest({"package": closing, "interpreter": interpreter_closing}),
+    )
+
+
+def installed_owner_implementation(
+    scope: ObservationScope | None, *, budget: PolicyReadBudget1
+) -> OwnerImplementationSnapshot:
+    """Observe the package that this module belongs to, once for a whole scope.
+
+    Parameters
+    ----------
+    scope : ObservationScope | None
+        Scope that repeats the complete observation at its closing. Without one the
+        package is observed now, and nothing repeats it.
+    budget : PolicyReadBudget1
+        Explicit ceilings. Owners with different ceilings observe separately.
+
+    Returns
+    -------
+    OwnerImplementationSnapshot
+        The observation at the opening of the scope, or the one of now. The caller
+        compares it with its selection.
+
+    Notes
+    -----
+    A limit, a file or the package may refuse now and again when the scope closes.
+    """
+    package = Path(__file__).absolute().parent
+    if scope is None:
+        return observe_owner_implementation(package, budget=budget)
+    return scope.read(
+        ("owner implementation", package, budget),
+        lambda: observe_owner_implementation(package, budget=budget),
+        refusal="installed implementation changed during observation",
     )
