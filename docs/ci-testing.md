@@ -49,6 +49,8 @@ for each machine from zero through three, with `--random-order-seed` and the num
 run. Machine 3 runs the partitions 3, 7, 11 and 15, each in a process of its own, and every
 line of output begins with the number of its partition. Without `--together` the two numbers
 name one partition and their complete count.
+A test that takes more than ten minutes goes on, and the log then shows the line at which it
+stands.
 This launcher requires the GitHub repository, run, attempt and head identity. It refuses existing output at `.rigor-test-shard/shard-<index>`
 and activates the partition plugin only on its actual pytest command. Child
 pytest invocations retain their own arguments. Filters, collect-only and early
